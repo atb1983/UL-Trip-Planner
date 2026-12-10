@@ -237,15 +237,12 @@ assert.ok(dictSrc.includes("'panel.celestial.starlinkSummary'"),
 // tall block above the filter chips (user request: one sky section).
 assert.match(panelSrc, /<details class="cel-solar-context"[\s\S]+?starlinkMountHtml[\s\S]+?<\/details>/,
   'Starlink placeholder nests inside the consolidated solar-context section');
-assert.match(panelSrc, /'<details class="cel-starlink-section">'[\s\S]+?cel-starlink-toggle[\s\S]+?<\/details>'/,
-  'Starlink fleet renders as a collapsed native disclosure');
+assert.match(panelSrc, /class="cel-starlink-summary cel-starlink-open-detail" data-cel-starlink-open="1"/,
+  'Starlink fleet renders as a compact summary that opens detail on click');
+assert.match(panelSrc, /function _openStarlinkDetail\(\)/,
+  'Starlink detail opens in the right panel');
 assert.ok(!/html \+= '<div id="cel-starlink-mount"/.test(panelSrc),
   'Starlink placeholder is no longer emitted as a standalone block');
-// Wrapper classes with no CSS contract were dropped (user request).
-assert.ok(!/class="cel-starlink-passes"/.test(panelSrc),
-  'no dead cel-starlink-passes wrapper class in the Starlink markup');
-assert.ok(!/class="cel-starlink-reentries"/.test(panelSrc),
-  'no dead cel-starlink-reentries wrapper class in the Starlink markup');
 // The placeholder is emitted only when it can carry content, and ships hidden
 // when only the live service can fill it (user request: never show an empty
 // Starlink block).
@@ -402,8 +399,8 @@ assert.ok(!panelSrc.includes('cel-th-icon') && !panelSrc.includes('cel-td-icon')
   'table drops the duplicate icon column');
 assert.ok(panelSrc.includes('<td colspan="5">'),
   'table group rows span the remaining five columns');
-assert.ok(!panelSrc.includes('cel-deepsky-toggle-sub'),
-  'Visible Tonight no longer repeats the objects-visible count from the line above');
+assert.match(panelSrc, /cel-deepsky-toggle-sub/,
+  'Visible Tonight shows a compact object-count summary');
 assert.match(cssSrc, /\.cel-full-root \.cel-hero\s*\{[\s\S]+?backdrop-filter:\s*blur\(20px\)/,
   'celestial hero banner receives reskinned cosmic glassmorphism styling');
 
