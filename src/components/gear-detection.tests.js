@@ -652,6 +652,37 @@ function run() {
     assert.equal(det.repairTextRefiledRows(items), false, 'a second pass is a no-op');
   }
 
+  // ── 1h. A device mount keeps no isBackpack flag ─────────────────────
+  // User report 2026-12-10: a "Backpack Camera Holder Clip" filed Other >
+  // Electronics was listed as the trip's PACK. The flag is DERIVED from the
+  // name by the edit dialog, so the word 'backpack' wrote `isBackpack: true`
+  // onto a 70 g clip; the category was already right, which is why the refile
+  // below never ran and the stale flag survived. (The predicate is the
+  // taxonomy's; this stub stands in for it — the real one is tested in
+  // GearTaxonomy.tests.js.)
+  {
+    const taxStub = {
+      isDeviceAccessoryName: (n) => /\b(cameras?|phones?|gps|bottles?)\b/i.test(String(n))
+        && /\b(holders?|clips?|mounts?|brackets?)\b/i.test(String(n)),
+    };
+    const d = loadService(null, { GearTaxonomy: taxStub });
+    const rows = [{
+      name: 'Backpack Camera Holder Clip', category: 'Other 📦',
+      subcategory: 'Other 📦>Electronics', isBackpack: true, weight: 70,
+    }];
+    assert.equal(d.repairTextRefiledRows(rows), true,
+      'the stale isBackpack flag on a device mount is cleared');
+    assert.equal(rows[0].isBackpack, undefined, 'no flag is left on the row');
+    assert.equal(rows[0].category, 'Other 📦', 'its filing is untouched — it was already right');
+    assert.equal(rows[0].subcategory, 'Other 📦>Electronics', 'and its subcategory with it');
+    assert.equal(rows[0].weight, 70, 'nor is its weight touched');
+    assert.equal(d.repairTextRefiledRows(rows), false, 'a second pass is a no-op');
+
+    const packs = [{ name: 'Osprey Exos 58 Backpack', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', isBackpack: true }];
+    assert.equal(d.repairTextRefiledRows(packs), false, 'a real pack is never touched');
+    assert.equal(packs[0].isBackpack, true, '…its flag stays exactly as it was');
+  }
+
   console.log('gear-detection.tests.js: all assertions passed');
 }
 

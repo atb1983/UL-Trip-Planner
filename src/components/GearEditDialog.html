@@ -2293,9 +2293,19 @@
   // lookahead keeps Pack Liners, packable items and packing accessories out
   // (they match the generic pack rule, not the Backpack drawer).
   const _BP_NAME_RE = /\b(backpack|daypack|rucksack|fastpack|framepack|haul pack|hiking pack|day pack|trekking pack|overnight pack)\b/;
+  // …nor a MOUNT that happens to name the pack. "Backpack Camera Holder Clip"
+  // is filed Other > Electronics and is a 70 g clip; the word 'backpack' in it
+  // says where it hangs, and deriving `isBackpack` from that name wrote the flag
+  // onto the row so the pack listed a camera clip as the trip's PACK (user
+  // report 2026-12-10). The device-holder vocabulary is the taxonomy's ONE
+  // predicate when the bridge is present, with the same words as the fallback.
+  const _BP_DEVICE_ACC_RE = /\b(cameras?|gopro|cams?|phones?|smartphones?|mobiles?|gps|radios?|tripods?|bottles?|flasks?|keys?)\b[\s\S]*\b(holders?|clips?|clamps?|mounts?|cradles?|brackets?|adapters?|attachments?|pouch(?:es)?|pockets?)\b|\b(holders?|clips?|clamps?|mounts?|cradles?|brackets?)\b[\s\S]*\b(cameras?|phones?|gps|radios?)\b/;
   const _BP_NAME_EXCLUDE_RE = /(pack liner|packable|packing|pack cover|rain cover)/;
   function _isBackpackName(name) {
     const lower = String(name || '').toLowerCase();
+    if (_BP_DEVICE_ACC_RE.test(lower)) return false;
+    const tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+    if (tax && typeof tax.isDeviceAccessoryName === 'function' && tax.isDeviceAccessoryName(lower)) return false;
     return _BP_NAME_RE.test(lower) && !_BP_NAME_EXCLUDE_RE.test(lower);
   }
 
