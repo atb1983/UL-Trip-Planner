@@ -11991,6 +11991,28 @@ function mountGearPackWidget(slotEl, props) {
         if (qaClear) qaClear.hidden = true;
         return;
       }
+      /* THE TRIP'S OWN BAND, read ONCE: the relevance filter below and the
+         best-fit ranking under it must answer about the same trip. Temperature
+         is applied only from REAL context (live weather or explicit draft
+         temps) — `_getWeather` always fills intensity-derived defaults when a
+         draft exists, and filtering on those would pin the list to one band. */
+      var qaFitGk = _gk();
+      var qaFitAct = _tripActivityKey();
+      var qaFitBand = null;
+      try {
+        var qaHasLive = !!(wxCtx && wxCtx.tripTempKnown && wxCtx.hasLive);
+        var qaHasExplicit = !!(draft && (draft.tempHigh != null || draft.tempLow != null));
+        if ((qaHasLive || qaHasExplicit) && qaFitGk && typeof qaFitGk.bandForTemp === 'function') {
+          // The LIVE low outranks the draft's, and the draft's own temps are read
+          // when the forecast has not landed — the trip states a temperature even
+          // before the weather does, so the ranking can state a fit.
+          var qaBandTemp = (wxCtx && wxCtx.tempLow != null) ? wxCtx.tempLow
+            : ((draft && draft.tempLow != null) ? draft.tempLow
+              : ((wxCtx && wxCtx.tempHigh != null) ? wxCtx.tempHigh
+                : ((draft && draft.tempHigh != null) ? draft.tempHigh : null)));
+          qaFitBand = qaBandTemp != null ? qaFitGk.bandForTemp(qaBandTemp) : null;
+        }
+      } catch (_) { qaFitBand = null; }
       var matches = allCloset.filter(function (it) {
         // Context pill filter (user request): when the search opened from a
         // sub-chip or group ✚, only items of that category are offered — the
@@ -12023,16 +12045,10 @@ function mountGearPackWidget(slotEl, props) {
         // Fail-open when GearKit or trip context is missing so a blank
         // search never starves.
         if (_qaRelevanceOn) {
-          var relGk = _gk();
+          var relGk = qaFitGk;
           if (relGk && typeof relGk.matchForBandActivity === 'function') {
-            var relAct = _tripActivityKey();
-            var relHasLive = !!(wxCtx && wxCtx.tripTempKnown && wxCtx.hasLive);
-            var relHasExplicit = !!(draft && (draft.tempHigh != null || draft.tempLow != null));
-            var relBand = null;
-            if ((relHasLive || relHasExplicit) && wxCtx) {
-              relBand = wxCtx.tempLow != null ? relGk.bandForTemp(wxCtx.tempLow)
-                : (wxCtx.tempHigh != null ? relGk.bandForTemp(wxCtx.tempHigh) : null);
-            }
+            var relAct = qaFitAct;
+            var relBand = qaFitBand;
             if (relBand && !relGk.matchForBandActivity(it, relBand, relAct)) return false;
             if (!relBand && relAct && relAct !== 'any') {
               var relActs = Array.isArray(it.act) ? it.act
@@ -12057,14 +12073,58 @@ function mountGearPackWidget(slotEl, props) {
         var sub = _foldSearch(_subCaption(it) || (it.subcategory ? String(it.subcategory) : ''));
         return nm.indexOf(term) >= 0 || cat.indexOf(term) >= 0 || sub.indexOf(term) >= 0;
       });
-      // Lightest first (user request: sort results by weight) — same default
-      // as the Gear Picker's weight column (`_gpSort`/`_gpSortAsc`), name as
-      // the equal-weight tiebreak so the dropdown order is deterministic.
-      matches.sort(function (a, b) {
-        var d = (Number(a.weight) || 0) - (Number(b.weight) || 0);
+      /* BEST FIT FIRST (user request 2026-12-10: "sort by best fit"). The list
+         used to be lightest-first, which is a good tiebreak and a bad ranking:
+         a search opened beside a Pack Liner offered eight backpacks and put the
+         one that merely weighed least on top. Fit, in the order a reader means
+         it:
+           1. the SUB this search came from — the row it would replace (or the
+              sub chip it was opened from), so the list leads with things of the
+              kind being edited;
+           2. what THIS TRIP recommends (the same ✨ set the pack's advice draws);
+           3. what the trip's own band and activity admit (GearKit's matcher —
+              the same one the relevance toggle uses, never a private opinion).
+         Weight stays underneath as the tiebreak, exactly as before, so two
+         equally fitting rows still come out lightest-first and the order is
+         deterministic. */
+      // The recommendation set the ranking below reads, built BEFORE it: whether
+      // THIS TRIP recommends the item (the same ✨ set the advice list draws —
+      // the engine's pick per layer plus its gap-fill, and the trip's starters in
+      // Manual mode, keyed by the closet item's own name for an owned pick).
+      var _qaRecSet = {};
+      try {
+        var _qaRecRows = (typeof strategyMissing !== 'undefined' && strategyMissing) || [];
+        for (var _qri = 0; _qri < _qaRecRows.length; _qri++) {
+          var _qaRecRow = _qaRecRows[_qri] || {};
+          var _qaRecOwn = _qaRecRow._closetMatch && (_qaRecRow._closetMatch.name || _qaRecRow._closetMatch.item);
+          var _qaRecName = _qaRecOwn || _qaRecRow._name || _qaRecRow.name || _qaRecRow.item;
+          if (_qaRecName) _qaRecSet[_normGearName(_qaRecName)] = true;
+        }
+      } catch (_) {}
+      var qaWantSub = '';
+      try {
+        if (_qaPill && _qaPill.sub) qaWantSub = _foldSearch(String(_qaPill.sub));
+      } catch (_) { qaWantSub = ''; }
+      var qaFitScore = function (it) {
+        var score = 0;
+        var rawSub = String(it.subcategory == null ? '' : it.subcategory);
+        var tailF = _foldSearch(rawSub.indexOf('>') !== -1 ? rawSub.split('>').pop() : rawSub);
+        var capF = _foldSearch(_subCaption(it) || '');
+        if (qaWantSub && (capF === qaWantSub || tailF === qaWantSub)) score += 8;
+        if (_qaRecSet[_normGearName(it.name || it.item || '')] === true) score += 4;
+        if (qaFitBand && qaFitGk && typeof qaFitGk.matchForBandActivity === 'function'
+          && qaFitGk.matchForBandActivity(it, qaFitBand, qaFitAct)) score += 2;
+        return score;
+      };
+      var qaRanked = matches.map(function (it) { return { it: it, s: qaFitScore(it) }; });
+      qaRanked.sort(function (a, b) {
+        var d = b.s - a.s;
         if (d) return d;
-        return String(a.name || a.item || '').localeCompare(String(b.name || b.item || ''));
+        var wa = Number(a.it.weight) || 0, wb = Number(b.it.weight) || 0;
+        if (wa !== wb) return wa - wb;
+        return String(a.it.name || a.it.item || '').localeCompare(String(b.it.name || b.it.item || ''));
       });
+      matches = qaRanked.map(function (e) { return e.it; });
       if (qaClear) qaClear.hidden = !rawTerm;
       qaResults.hidden = false;
       if (qaInput && qaResults) {
@@ -12099,24 +12159,6 @@ function mountGearPackWidget(slotEl, props) {
       // ONE membership read for the whole list: is each result already on
       // the user's gear checklist? (See the note on each row below.)
       var presentSet = _checklistPresentSet(_getPackedState());
-      // …and ONE recommendation read: does THIS TRIP recommend the item? (User
-      // request: "if we are showing a recommended item, we should add the [✨
-      // Recommended] badge".) The rows asked are the same ones the pack's
-      // advice lists — the engine's pick per layer plus its gap-fill, and in
-      // Manual mode the trip's recommended starters — so a search result can
-      // never claim a recommendation the list beside it does not make. An
-      // OWNED recommendation is keyed by the closet item's own name
-      // (`_closetMatch`), which is what a search result is named by.
-      var _qaRecSet = {};
-      try {
-        var _qaRecRows = (typeof strategyMissing !== 'undefined' && strategyMissing) || [];
-        for (var _qri = 0; _qri < _qaRecRows.length; _qri++) {
-          var _qaRecRow = _qaRecRows[_qri] || {};
-          var _qaRecOwn = _qaRecRow._closetMatch && (_qaRecRow._closetMatch.name || _qaRecRow._closetMatch.item);
-          var _qaRecName = _qaRecOwn || _qaRecRow._name || _qaRecRow.name || _qaRecRow.item;
-          if (_qaRecName) _qaRecSet[_normGearName(_qaRecName)] = true;
-        }
-      } catch (_) {}
       matches.slice(0, 20).forEach(function (m) {
         var mName = m.name || m.item || '';
         var mCat = _catLabel(m.category || 'Essentials');

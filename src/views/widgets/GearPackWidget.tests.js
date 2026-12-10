@@ -7417,6 +7417,71 @@ async function runTests() {
     t.assert(search('Stove').indexOf('Stove') !== -1, 'name search is unaffected');
   });
 
+  await tester.group('quick add results are ranked by BEST FIT, not by weight alone', (t) => {
+    // User request 2026-12-10: "sort by best fit". Lightest-first is a good
+    // TIEBREAK and a bad ranking: a search beside a Pack Liner led with whichever
+    // backpack happened to weigh least. Fit is the trip's own band and activity
+    // (GearKit's matcher — the same one the relevance toggle uses), with the ✨
+    // recommendation above it, and weight still underneath so equal fits come
+    // out lightest-first and the order stays deterministic.
+    function search(term, items, draft) {
+      const sb = buildSandbox({
+        storage: {
+          'td_shell_designer_draft': JSON.stringify(draft || { origin: 'Sierra' }),
+          'td_gear_closet': JSON.stringify(items),
+        },
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      const handlers = {};
+      const qaInput = {
+        value: term, focused: false,
+        addEventListener(t, fn) { handlers[t] = fn; },
+        focus() { this.focused = true; },
+      };
+      const qaResults = { hidden: true, innerHTML: '' };
+      slot._els['.gp-qa-input'] = qaInput;
+      slot._els['.gp-qa-results'] = qaResults;
+      slot._els['.gp-qa-clear'] = { hidden: true };
+      sb.sandbox.window.mountGearPackWidget(slot);
+      if (handlers.input) handlers.input({ target: qaInput });
+      return String(qaResults.innerHTML || '');
+    }
+
+    // The travel test is COLD-PRICED vs UNSTATED: both survive the relevance
+    // filter (a pack that names no band fits every band), so the ranking is what
+    // decides — the pack that states this trip's band leads the 'Any' one.
+    const COLD_TRIP = { origin: 'Sierra', tempLow: -3, tempHigh: 2 };
+    const COLD_PACK = { name: 'Cold Rated Pack XL', category: 'Backpack', weight: 900, bestForTemp: 'range_lt0;range0_2' };
+    const WARM_PACK = { name: 'Any Weather Pack', category: 'Backpack', weight: 40 };
+
+    const coldHtml = search('pack', [COLD_PACK, WARM_PACK], COLD_TRIP);
+    const iCold = coldHtml.indexOf('Cold Rated Pack XL');
+    const iWarm = coldHtml.indexOf('Any Weather Pack');
+    t.assert(iCold !== -1 && iWarm !== -1, 'both packs are listed (got '
+      + JSON.stringify([iCold, iWarm]) + ')');
+    t.assert(iCold < iWarm,
+      'the pack that states this trip\u2019s band leads the one that states none, even at +860 g');
+
+    // …and fit is not a licence to ignore weight: two rows that fit the same
+    // come out lightest-first, so the old ordering survives as the tiebreak.
+    const BOTH_FIT = [
+      { name: 'Pack B Heavy', category: 'Backpack', weight: 700, bestForTemp: 'range_lt0;range0_2' },
+      { name: 'Pack A Light', category: 'Backpack', weight: 120, bestForTemp: 'range_lt0;range0_2' },
+    ];
+    const tieHtml = search('pack', BOTH_FIT, COLD_TRIP);
+    const a = tieHtml.indexOf('Pack A Light'), b = tieHtml.indexOf('Pack B Heavy');
+    t.assert(a !== -1 && b !== -1 && a < b,
+      'equally fitting rows stay lightest-first (got ' + JSON.stringify([a, b]) + ')');
+
+    // With no trip temperature stated there is no fit to rank on, so the list
+    // is the lightest-first it always was — the change is additive, not a new
+    // opinion about a trip nobody priced.
+    const noTemp = search('pack', [COLD_PACK, WARM_PACK], { origin: 'Sierra' });
+    t.assert(noTemp.indexOf('Any Weather Pack') < noTemp.indexOf('Cold Rated Pack XL'),
+      'no stated temperature \u2192 no invented fit, so the lighter row leads');
+  });
+
   await tester.group('quick add: ＋ Add never packs, the Pack CTA still does (user request)', (t) => {
     // The quick-add bar's ＋ Add is an ADD action: the row joins the checklist
     // unpacked. An explicit pack action (the recommendation's Pack CTA) keeps
@@ -13889,9 +13954,16 @@ async function runTests() {
     t.assert(html.indexOf('Walking') !== -1 && html.indexOf('+2') !== -1,
       'walk;hiking;running collapses to the first activity badge plus +2');
 
-    // Source pins (structure lives in one place).
-    t.assert(/matches\.sort\(function \(a, b\)/.test(mjsSrc),
-      'renderQaResults sorts matches by weight');
+    // Source pins (structure lives in one place). The list is ranked by BEST
+    // FIT with weight as the tiebreak (user request 2026-12-10: "sort by best
+    // fit") — the pin states that order, so a revert to weight-only sorting
+    // cannot pass silently.
+    t.assert(/qaRanked\.sort\(function \(a, b\)/.test(mjsSrc),
+      'renderQaResults sorts its ranked matches (fit first)')
+    ;
+    t.assert(/var qaFitScore = function \(it\)/.test(mjsSrc)
+      && /\+\= 8;/.test(mjsSrc) && /\+\= 4;/.test(mjsSrc) && /\+\= 2;/.test(mjsSrc),
+      '…on the three fit facts — the sub being edited, this trip\'s recommendation, the trip band');
     t.assert(/function _gpActBadgesHtml\(it\)/.test(mjsSrc),
       'activity badge builder is a named helper (GearKit.actBadgeLabel seam)');
     t.assert(/\.gp-qa-badge \{/.test(mjsSrc) &&
