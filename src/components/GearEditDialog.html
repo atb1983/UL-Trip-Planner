@@ -3546,29 +3546,37 @@
 
           <!-- 4. Brand -->
           <div class="field-group">
-            ${_fieldLabel('svgTag', _uiText('gear.edit.brand', 'Brand'))}
-            <input type="text" class="std-input" id="edit-gear-brand" list="edit-brand-suggestions" aria-label="${_uiText('gear.edit.brand', 'Brand')}" placeholder="${_uiText('gear.edit.brandPlaceholder', 'Brand (e.g. Therm-a-Rest)')}" value="${currentBrand.replace(/"/g, '&quot;')}">
+            <div class="cp-metric-pill emc-metric-pill emc-metric-pill--field">
+              <span class="cp-metric-pill-lbl"><span class="emc-lbl-ico" aria-hidden="true">${_uiIcon('svgTag')}</span><span class="cp-metric-pill-lbl-txt">${_uiText('gear.edit.brand', 'Brand')}</span></span>
+              <span class="cp-metric-pill-main">
+                <input type="text" class="cp-input cp-metric-pill-input" id="edit-gear-brand" list="edit-brand-suggestions" aria-label="${_uiText('gear.edit.brand', 'Brand')}" placeholder="${_uiText('gear.edit.brandPlaceholder', 'Brand (e.g. Therm-a-Rest)')}" value="${currentBrand.replace(/"/g, '&quot;')}">
+              </span>
+            </div>
           </div>
 
           <!-- 5. Product Link -->
           <div class="field-group">
-            ${_fieldLabel('svgLink', _uiText('gear.edit.productPageLink', 'Product Link'))}
-            <div class="popover-anchor">
-              <button type="button" class="link-attach-chip ${linkActive ? 'has-url is-link' : ''}" id="url-chip-btn" title="${linkActive ? _uiText('gear.edit.editProductLink', 'Edit product link') : _uiText('gear.edit.attachProductLink', 'Attach product link')}" aria-label="${linkActive ? _uiText('gear.edit.editProductLink', 'Edit product link') : _uiText('gear.edit.attachProductLink', 'Attach product link')}" aria-haspopup="dialog" aria-expanded="false">
-                <span aria-hidden="true">🔗</span>
-              </button>
+            <div class="cp-metric-pill emc-metric-pill emc-metric-pill--field">
+              <span class="cp-metric-pill-lbl"><span class="emc-lbl-ico" aria-hidden="true">${_uiIcon('svgLink')}</span><span class="cp-metric-pill-lbl-txt">${_uiText('gear.edit.productPageLink', 'Product Link')}</span></span>
+              <span class="cp-metric-pill-main">
+                <div class="popover-anchor">
+                  <button type="button" class="link-attach-chip ${linkActive ? 'has-url is-link' : ''}" id="url-chip-btn" title="${linkActive ? _uiText('gear.edit.editProductLink', 'Edit product link') : _uiText('gear.edit.attachProductLink', 'Attach product link')}" aria-label="${linkActive ? _uiText('gear.edit.editProductLink', 'Edit product link') : _uiText('gear.edit.attachProductLink', 'Attach product link')}" aria-haspopup="dialog" aria-expanded="false">
+                    <span aria-hidden="true">🔗</span>
+                  </button>
 
-              <div class="popover-box" id="url-popover" style="top: 52px; width: 300px;">
-                <div class="popover-header">
-                  <span>🌐 ${_uiText('gear.edit.productPageLink', 'Product Page Link')}</span>
-                  <button type="button" class="popover-close-btn" aria-label="${_uiText('gear.edit.closeProductLinkPopover', 'Close product link popover')}">✕</button>
+                  <div class="popover-box" id="url-popover" style="top: 52px; width: 300px;">
+                    <div class="popover-header">
+                      <span>🌐 ${_uiText('gear.edit.productPageLink', 'Product Page Link')}</span>
+                      <button type="button" class="popover-close-btn" aria-label="${_uiText('gear.edit.closeProductLinkPopover', 'Close product link popover')}">✕</button>
+                    </div>
+                    <input type="url" class="std-input" id="popover-prod-url" aria-label="${_uiText('gear.edit.productPageUrl', 'Product page URL')}" value="${currentUrl}" placeholder="${_uiText('gear.edit.productPageUrlPlaceholder', 'https://store.com/product')}" style="font-size: 12px;">
+                    <div style="display: flex; gap: 6px; align-items: center; justify-content: space-between;">
+                      <button type="button" class="emc-url-visit" id="url-visit-btn" hidden>${_uiText('gear.edit.visitProductPage', '↗ Visit product page')}</button>
+                      <button type="button" class="btn-primary popover-done-btn" style="padding: 7px 12px; font-size: 11px;">${_uiText('gear.edit.done', 'Done')}</button>
+                    </div>
+                  </div>
                 </div>
-                <input type="url" class="std-input" id="popover-prod-url" aria-label="${_uiText('gear.edit.productPageUrl', 'Product page URL')}" value="${currentUrl}" placeholder="${_uiText('gear.edit.productPageUrlPlaceholder', 'https://store.com/product')}" style="font-size: 12px;">
-                <div style="display: flex; gap: 6px; align-items: center; justify-content: space-between;">
-                  <button type="button" class="emc-url-visit" id="url-visit-btn" hidden>${_uiText('gear.edit.visitProductPage', '↗ Visit product page')}</button>
-                  <button type="button" class="btn-primary popover-done-btn" style="padding: 7px 12px; font-size: 11px;">${_uiText('gear.edit.done', 'Done')}</button>
-                </div>
-              </div>
+              </span>
             </div>
           </div>
           </div>
