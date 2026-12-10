@@ -8914,7 +8914,13 @@
 
   function _packRowsHtml(rows, canStep) {
     var icons = { water: _hnpUiIcon('water','💧'), cookWater: _hnpUiIcon('flame','🍲'), food: _hnpUiIcon('fruit','🍎'), electrolytes: _hnpUiIcon('salt','🧂'), petWater: _hnpUiIcon('paw','🐕'), petFood: _hnpUiIcon('bone','🦴') };
-    var steps = { water: 'water', food: 'food', electrolytes: 'tabs', petWater: 'petWater', petFood: 'petFood' };
+    // THE ANIMALS' SHARE IS NOT A KNOB (user request 2026-12-10): Pet Water is
+    // part of Water Carry the same way the cooking water is — a line under the
+    // total, not a bottle the reader sets. Without a step the row drops its − / +
+    // and states its litres + "included" exactly like Cook & soak water. Pet
+    // FOOD keeps its step: it is bought by energy, and how much of it to carry is
+    // the reader's call.
+    var steps = { water: 'water', food: 'food', electrolytes: 'tabs', petFood: 'petFood' };
     // One snapshot of today's consumption so every row shares the same read.
     var consumedMap = _consumedTodayMap();
     var html = '';
