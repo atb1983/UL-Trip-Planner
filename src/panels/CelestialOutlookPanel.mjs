@@ -1714,7 +1714,11 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     ev.stopPropagation();
     var pop = document.getElementById('cel-overflow-popover');
     if (pop) pop.hidden = true;
-    _openCelVisibilityDialog();
+    if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openPanel === 'function') {
+      window.globalRightInspector.openPanel('celestial-outlook-config');
+    } else {
+      _openCelVisibilityDialog();
+    }
   });
   document.addEventListener('click', function (ev) {
     var tile = ev && ev.target && ev.target.closest ? ev.target.closest('.cel-deepsky-tile[data-target-idx]') : null;
@@ -3199,7 +3203,11 @@ function celestialPanelMount(slotEl, props) {
         visBtn.addEventListener('click', function (e) {
           e.stopPropagation();
           if (ovPopover) ovPopover.hidden = true;
-          _openCelVisibilityDialog();
+          if (window.globalRightInspector && typeof window.globalRightInspector.openPanel === 'function') {
+            window.globalRightInspector.openPanel('celestial-outlook-config');
+          } else {
+            _openCelVisibilityDialog();
+          }
         });
       }
 
