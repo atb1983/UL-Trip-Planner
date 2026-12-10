@@ -197,7 +197,7 @@
   width: 100%;
   min-width: 0;
   min-height: 40px;
-  padding: 8px 10px;
+  padding: 2px 0;
   margin: 0;
   font: inherit;
   font-size: 11px;
@@ -207,24 +207,21 @@
   color: var(--text-secondary, #cbd5e1);
   cursor: pointer;
   list-style: none;
-  border: 1px solid rgba(251, 191, 36, 0.18);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.03);
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  transition: color 0.15s ease;
 }
 .cel-solar-context-summary-toggle::-webkit-details-marker { display: none; }
 .cel-solar-context-summary-toggle::after { content: none; }
 .cel-solar-context-summary-toggle:hover {
   color: var(--text-primary, #f8fafc);
-  background: rgba(251, 191, 36, 0.08);
-  border-color: rgba(251, 191, 36, 0.32);
 }
 .cel-solar-context-summary-toggle:focus-visible {
   color: var(--text-primary, #f8fafc);
-  background: rgba(251, 191, 36, 0.08);
-  border-color: rgba(251, 191, 36, 0.4);
   outline: 2px solid rgba(251, 191, 36, 0.45);
   outline-offset: 2px;
+  border-radius: 6px;
 }
 .cel-solar-context-summary-toggle b { color: var(--text-primary, #f8fafc); }
 .cel-solar-context-toggle-body { display: flex; flex: 1 1 auto; min-width: 0; }
@@ -248,10 +245,6 @@
 .cel-solar-context-chevron .ul-ico-svg,
 .cel-solar-context-chevron svg { width: 14px; height: 14px; }
 .cel-solar-context[open] .cel-solar-context-chevron { transform: rotate(180deg); }
-.cel-solar-context[open] .cel-solar-context-summary-toggle {
-  border-color: rgba(251, 191, 36, 0.28);
-  background: rgba(251, 191, 36, 0.06);
-}
 .cel-solar-context-body {
   display: flex;
   flex-direction: column;
