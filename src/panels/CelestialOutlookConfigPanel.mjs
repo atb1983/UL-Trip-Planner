@@ -430,9 +430,16 @@ function _necfgExpandBtn(groupKey) {
 }
 
 /**
- * ONE group frame: optional master switch, icon, title (+ count), description,
- * disclosure button, and the member rows hidden until expanded.
- * `o.switch` is markup; `o.count` is only passed by groups that own a master.
+ * ONE group frame: icon, title (+ count), description, then the optional master
+ * switch and the disclosure button at the trailing edge, then the member rows
+ * hidden until expanded.
+ *
+ * The switch is trailing, not leading, on purpose: only the three category
+ * groups own a master, so a leading switch left a dead 44px column on their
+ * heads while the two panel-only groups started at the icon — every group row
+ * now starts at the same left edge.
+ *
+ * `o.count` is only passed by groups that own a master.
  */
 function _necfgGroupFrame(o) {
   var title = o.count
@@ -441,9 +448,9 @@ function _necfgGroupFrame(o) {
     : '<div class="necfg-title">' + _necfgEsc(o.title) + '</div>';
   return '<section class="necfg-group" data-neg-key="' + _necfgEsc(o.key) + '">'
     + '<div class="necfg-row necfg-ghead">'
-    + (o.switch || '')
     + _necfgIcon(o.iconKey, 'necfg-row-ico necfg-row-ico--group')
     + '<div class="necfg-body">' + title + '<div class="necfg-desc">' + _necfgEsc(o.desc) + '</div></div>'
+    + (o.switch || '')
     + _necfgExpandBtn(o.key)
     + '</div>'
     + '<div class="necfg-group-items" id="necfg-items-' + _necfgEsc(o.key) + '" hidden>' + o.rows + '</div>'
@@ -478,7 +485,7 @@ function _nearEventsConfigGroupHtml(group) {
     desc: _nearEventsConfigT(group.descKey, group.desc),
     count: _nearEventsConfigT('widget.celestialOutlook.config.groupCount', '{n} of {m} on')
       .replace('{n}', state.on).replace('{m}', state.total),
-    switch: '<button type="button" role="switch" class="pref-switch necfg-gswitch" data-neg-key="' + _necfgEsc(group.key) + '"'
+    switch: '<button type="button" role="switch" class="pref-switch necfg-switch necfg-gswitch" data-neg-key="' + _necfgEsc(group.key) + '"'
       + ' aria-checked="' + checked + '"'
       + ' aria-label="' + _necfgEsc(_nearEventsConfigT('widget.celestialOutlook.config.toggleGroup', 'Toggle all {group} events').replace('{group}', title)) + '"></button>',
     rows: rows
@@ -528,14 +535,25 @@ function _necfgVisGroupHtml(group) {
 }
 
 function _nearEventsConfigBuildBodyHtml() {
-  var groups = _NEAR_EVENTS_GROUPS.map(_nearEventsConfigGroupHtml).join('');
-  var visGroups = _NECFG_PANEL_VIS_GROUPS.map(_necfgVisGroupHtml).join('');
+  var locale = _nearEventsConfigDetectLocale();
+  var sections = [];
+  _NEAR_EVENTS_GROUPS.forEach(function (group) {
+    sections.push({ title: _nearEventsConfigT(group.titleKey, group.title), html: _nearEventsConfigGroupHtml(group) });
+  });
+  _NECFG_PANEL_VIS_GROUPS.forEach(function (group) {
+    sections.push({ title: group.title, html: _necfgVisGroupHtml(group) });
+  });
+  // Groups list alphabetically by their displayed name (user request), so the
+  // order does not depend on which catalog a group lives in. Sorted on the
+  // LOCALIZED title, so the Spanish sheet is alphabetical too.
+  sections.sort(function (a, b) {
+    return a.title.localeCompare(b.title, locale, { sensitivity: 'base' });
+  });
   return '<div class="necfg">'
     + '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
     + '<div class="necfg-intro">' + _necfgEsc(_nearEventsConfigT('widget.celestialOutlook.config.intro', 'Choose what appears in Celestial Outlook and related sky views. Switch groups on or off, or expand a group to fine-tune items. Changes apply immediately.')) + '</div>'
     + _nearEventsConfigBuildBestTimesHtml()
-    + groups
-    + visGroups
+    + sections.map(function (section) { return section.html; }).join('')
     + '</div>';
 }
 
