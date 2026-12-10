@@ -3724,7 +3724,7 @@
             <!-- Notes -->
             <div class="field-group">
               ${_fieldLabel('svgNote', _uiText('gear.edit.notes', 'Notes'))}
-              <textarea class="std-input emc-notes-input" id="edit-gear-desc" aria-label="${_uiText('gear.edit.notes', 'Notes')}" rows="2" placeholder="${_uiText('gear.edit.notesPlaceholder', 'R-value 4.5, includes pump sack and repair kit')}" style="font-size: 12px;">${currentDesc.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</textarea>
+              <textarea class="std-input emc-notes-input" id="edit-gear-desc" aria-label="${_uiText('gear.edit.notes', 'Notes')}" rows="2" placeholder="${_uiText('gear.edit.notesPlaceholder', 'Condition, size, or what’s included')}" style="font-size: 12px;">${currentDesc.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</textarea>
             </div>
 
           </div>
@@ -4323,6 +4323,25 @@
       if (typeof syncCategorySubSummaries === 'function') syncCategorySubSummaries();
     };
 
+    const syncNotesPlaceholder = () => {
+      const notes = topDoc.getElementById('edit-gear-desc');
+      const catInput = topDoc.getElementById('edit-gear-category');
+      if (!notes) return;
+      const cats = window.globalSplitGearMultiValue(catInput ? catInput.value : '');
+      const main = String(cats[0] || '').toLowerCase();
+      const map = {
+        clothing: _gearEditT('gear.edit.notesPlaceholder.clothing', 'Size, material, or spare layer notes'),
+        sleep: _gearEditT('gear.edit.notesPlaceholder.sleep', 'R-value, size, or what’s included'),
+        shelter: _gearEditT('gear.edit.notesPlaceholder.shelter', 'Capacity, setup notes, or what’s included'),
+        'cook & hydration': _gearEditT('gear.edit.notesPlaceholder.cook', 'Volume, fuel type, or what’s included'),
+        essentials: _gearEditT('gear.edit.notesPlaceholder.essentials', 'Batteries, contents, or repair notes'),
+        backpack: _gearEditT('gear.edit.notesPlaceholder.backpack', 'Capacity, fit, or included accessories'),
+        companion: _gearEditT('gear.edit.notesPlaceholder.companion', 'Size, fit, or what’s included'),
+        other: _gearEditT('gear.edit.notesPlaceholder.other', 'Condition, size, or what’s included')
+      };
+      notes.placeholder = map[main] || _gearEditT('gear.edit.notesPlaceholder', 'Condition, size, or what’s included');
+    };
+
     const syncCategorySubSummaries = () => {
       const catInput = topDoc.getElementById('edit-gear-category');
       const subInput = topDoc.getElementById('edit-gear-subcategory');
@@ -4353,6 +4372,7 @@
       if (subChip) subChip.disabled = subDisabled;
       const subPop = topDoc.getElementById('gear-subcategory-popover');
       if (subPop && subDisabled) subPop.classList.remove('open');
+      if (typeof syncNotesPlaceholder === 'function') syncNotesPlaceholder();
     };
 
     const syncTempActivitySummaries = () => {
