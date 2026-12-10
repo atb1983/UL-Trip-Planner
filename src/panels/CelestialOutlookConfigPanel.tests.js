@@ -183,6 +183,15 @@ assert(satBlock.indexOf('data-necat-key="satellite"') !== -1
   'the Satellites disclosure holds the Starlink category and every tracked object');
 assert(html.indexOf('All tracked satellites') === -1,
   'the duplicate "All tracked satellites" master row is gone');
+// Every row draws its artwork. The tracked rows were the only ones with an empty
+// icon column: their id is `tracked-sat:<norad>`, which names no artwork, and
+// they passed no iconKey at all (user report 2026-12-10).
+const trackedChildRows = satBlock.match(/<div class="necfg-row necfg-row--cat necfg-row--child"><button[\s\S]*?<div class="necfg-title">/g) || [];
+assert(trackedChildRows.length > 0, 'the Satellites disclosure renders tracked child rows');
+trackedChildRows.forEach((row, i) => {
+  assert(row.indexOf('necfg-row-ico') !== -1, 'tracked row ' + i + ' draws an icon');
+  assert(row.indexOf('M7 17 17 7') !== -1, 'tracked row ' + i + ' draws the satellite glyph, not the meteor fallback');
+});
 assert(/data-neg-count="satellites">6 of 6 on/.test(html),
   'the Satellites group counts its merged tracked members (1 Starlink + 5 objects)');
 const satOff = loadPanel({}, null, ['tracked-sat:25544']).win.CelestialOutlookConfigPanel.getContent();
