@@ -7011,7 +7011,14 @@ function _gpRunPackAll(names, opts) {
             var topY;
             if (!boxH || belowTop + boxH <= floorY) topY = belowTop;
             else if (aboveTop >= MARGIN) topY = aboveTop;
-            else topY = Math.max(MARGIN, floorY - boxH);
+            // NEITHER SIDE FITS: anchor it AT THE ROW and let the panel scroll.
+            // The fallback used to pin the top to the viewport's top margin,
+            // which is only right for a panel that FITS the band — a panel taller
+            // than the whole modal body (the pack row's detail card at 900+px of
+            // content) was shoved to the top of the screen, hundreds of pixels
+            // from the row that opened it and over the modal header (user report
+            // 2026-12-10: "it is showing offset").
+            else topY = Math.max(MARGIN, Math.min(rowRect.top - 4, floorY - 80));
             var roomH = Math.max(80, floorY - topY);
             pop.style.maxHeight = Math.round(Math.min(roomH, vpH - 2 * MARGIN)) + 'px';
             pop.style.overflowY = 'auto';
