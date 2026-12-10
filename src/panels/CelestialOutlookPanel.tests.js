@@ -422,8 +422,8 @@ assert.match(cssSrc, /\.cel-detail-plan \{[^}]*flex:\s*1 1 0/,
 assert.match(panelSrc, /function _celInActiveTrip\(\)/, 'one active-trip predicate exists');
 assert.match(panelSrc, /if \(!_celInActiveTrip\(\)\) \{\s*\n\s*footerActions \+= '<button type="button" id="cel-detail-plan-trip"/,
   'Plan Trip is drawn only when no trip is live');
-assert.match(panelSrc, /if \(celNextMs > Date\.now\(\) && _celNotificationsReady\(\)\)/,
-  'the reminder CTA needs the notifications plugin and a future event');
+assert.match(panelSrc, /if \(celNextMs > Date\.now\(\)\)/,
+  'the reminder CTA is shown for future events');
 assert.match(panelSrc, /var nc = \(typeof window !== 'undefined'\) \? window\.NotificationCenter : null;/,
   'the reminder handler resolves the canonical NotificationCenter');
 assert.match(panelSrc, /nc\.scheduleEvent\(\{/,

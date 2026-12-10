@@ -2303,11 +2303,13 @@ function _openCelestialEventDetail(eventObj, opts) {
     moreActions += '<button type="button" id="cel-detail-add-to-calendar" data-cel-detail-add-to-calendar="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-menu-item" role="menuitem"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCalendarPlus', _celSvg('svgCalendar', '📅')) + '</span><span>' + _escCele(_celPlainLabel((S && typeof S.t === 'function') ? S.t('panel.celestial.addToCalendar', 'Add to calendar') : 'Add to calendar', 'Add to calendar')) + '</span></button>';
   }
 
-  if (celNextMs > Date.now() && _celNotificationsReady()) {
+  if (celNextMs > Date.now()) {
     var celNotifyId = 'celestial|' + eventObj.name + '|' + celNextMs;
     var celRemindSet = false;
     try {
-      celRemindSet = typeof window.NotificationCenter.isEventScheduled === 'function' &&
+      celRemindSet = typeof window.NotificationCenter !== 'undefined' &&
+        window.NotificationCenter &&
+        typeof window.NotificationCenter.isEventScheduled === 'function' &&
         window.NotificationCenter.isEventScheduled(celNotifyId);
     } catch (_) { /* treat as not scheduled */ }
     var celRemindLabel = _celPlainLabel(
@@ -2321,7 +2323,7 @@ function _openCelestialEventDetail(eventObj, opts) {
       + ' data-cel-notify-body="' + _escCele(dateStr + ' · ' + _celDescTranslated(S, eventObj)) + '"'
       + ' class="cel-detail-menu-item cel-detail-remind' + (celRemindSet ? ' is-scheduled' : '') + '"'
       + ' role="menuitem" aria-pressed="' + (celRemindSet ? 'true' : 'false') + '">'
-      + '<span class="cel-detail-cta-icon" aria-hidden="true">' + (celRemindSet ? _celSvg('svgCheck', '✓') : _celSvg('svgBell', '🔔')) + '</span>'
+      + '<span class="cel-detail-cta-icon" aria-hidden="true">' + (celRemindSet ? _celSvg('svgCheck', '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>') : _celSvg('svgBell', '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5"></path><path d="M9 17a3 3 0 0 0 6 0"></path></svg>')) + '</span>'
       + '<span>' + _escCele(celRemindLabel) + '</span></button>';
   }
 
@@ -2426,7 +2428,10 @@ function _openCelestialEventDetail(eventObj, opts) {
     if (remindBtn) {
       remindBtn.addEventListener('click', function () {
         var nc = (typeof window !== 'undefined') ? window.NotificationCenter : null;
-        if (!nc || typeof nc.scheduleEvent !== 'function') return;
+        if (!nc || typeof nc.scheduleEvent !== 'function') {
+          if (window.globalShowToast) window.globalShowToast(_celT(window._sharedPanel, 'panel.celestial.reminderFail', 'Could not set the reminder'), 'warning');
+          return;
+        }
         var scheduled = nc.scheduleEvent({
           id: remindBtn.getAttribute('data-cel-notify-id'),
           atMs: Number(remindBtn.getAttribute('data-cel-notify-at')),
