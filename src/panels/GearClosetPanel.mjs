@@ -1160,7 +1160,7 @@
       + '<td class="gc-td-brand"><button type="button" class="gc-td-inline-edit" data-gc-inline="brand" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '" aria-label="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '">' + _esc(item.brand || '—') + '</button></td>'
       + '<td class="gc-td-cat">' + _esc(_catLabel(item.category || 'Other')) + '</td>'
       + '<td class="gc-td-wt"><button type="button" class="gc-td-inline-edit" data-gc-inline="weight" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editWeight', 'Edit weight (grams)') + '" aria-label="' + _t('panel.gearCloset.editWeightAria', 'Edit weight in grams') + '">' + _fmtWeight(w) + '</button></td>'
-      + '<td class="gc-td-temp" title="' + _esc(tempCell.title || _t('panel.gearCloset.tempTitle', 'Best for temperature')) + '">' + tempCell.html + '</td>'
+      + '<td class="gc-td-temp"><button type="button" class="gc-td-inline-edit gc-temp-edit-btn" data-gc-inline="temp" data-idx="' + idx + '" title="' + _esc(_t('panel.gearCloset.editTemperature', 'Edit temperature rating')) + '" aria-label="' + _esc(_t('panel.gearCloset.editTemperature', 'Edit temperature rating')) + '">' + tempCell.html + '</button></td>'
       + (linkUrl
           ? '<td class="gc-td-link"><a class="gc-td-link-ico" href="' + _esc(linkUrl) + '" target="_blank" rel="noopener noreferrer" title="' + _t('panel.gearCloset.openProductPage', 'Open product page') + '" aria-label="' + _t('panel.gearCloset.openProductPageAria', 'Open product page of') + ' ' + _esc(item.name || item.displayName || 'item') + '">🔗</a></td>'
           : '<td class="gc-td-link"></td>')
@@ -5979,7 +5979,8 @@
         // The in-cell editor (input + ✓/✕ controls) lives inside the row —
         // its clicks must never bubble into this detail-opener.
         if (e.target.closest('input[type="checkbox"]') || e.target.closest('.gc-table-edit-btn')
-          || e.target.closest('.gc-inline-editor, .gc-inline-editor-act')) return;
+          || e.target.closest('.gc-inline-editor, .gc-inline-editor-act')
+          || e.target.closest('.gc-temp-popover, .gc-temp-edit-btn')) return;
         var checkbox = this.querySelector('.gc-item-checkbox');
         if (!checkbox) return;
         var idx = parseInt(checkbox.getAttribute('data-idx'), 10);
@@ -6212,6 +6213,10 @@
       merged.isWorn = patch.markedAsWeightType === 1;
       merged.isConsumable = patch.markedAsWeightType === 2;
     }
+    if ('bestForTemp' in patch) {
+      vocab.bestForTemp = patch.bestForTemp;
+      merged.bestForTemp = patch.bestForTemp;
+    }
     items[idx] = merged;
     window.cachedGearItems = items;
     try {
@@ -6275,9 +6280,170 @@
   // Swap a Name/Brand/Weight cell into a small inline editor (input + ✓/✕)
   // with Enter-commits / Esc-cancels. Commit builds a closet-key patch and
   // persists; cancel re-renders to restore the original cell.
+  function _beginTempInlineEdit(slotEl, buttonEl) {
+    if (!slotEl || !buttonEl) return;
+    var idx = parseInt(buttonEl.getAttribute('data-idx'), 10);
+    var items = _readItems();
+    var item = items[idx];
+    if (!item) return;
+    var cell = buttonEl.closest ? buttonEl.closest('td') : (buttonEl.parentElement || buttonEl.parentNode);
+    if (!cell) return;
+    // Close any existing temp popover.
+    var old = slotEl.querySelector('.gc-temp-popover');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+
+    var selected = {};
+    var toks = _tempTokens(item);
+    for (var ti = 0; ti < toks.length; ti++) selected[String(toks[ti])] = true;
+    if (!Object.keys(selected).length) selected.any = true;
+
+    var doc = (typeof window !== 'undefined' && window.document) ? window.document : null;
+    if (!doc) return;
+
+    var wrap = doc.createElement('div');
+    wrap.className = 'gc-temp-popover popover-box emc-picker-popover emc-picker-popover--multi open';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-label', _t('panel.gearCloset.editTemperature', 'Best for temperature'));
+
+    var head = doc.createElement('div');
+    head.className = 'popover-header';
+    var title = doc.createElement('span');
+    title.textContent = _t('panel.gearCloset.editTemperature', 'Best for temp');
+    var closeBtn = doc.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'popover-close-btn';
+    closeBtn.setAttribute('aria-label', _t('common.close', 'Close'));
+    closeBtn.textContent = '✕';
+    head.appendChild(title);
+    head.appendChild(closeBtn);
+
+    var help = doc.createElement('div');
+    help.className = 'emc-picker-help';
+    help.textContent = _t('panel.gearCloset.tempHelp', 'Select all that apply. Choosing a specific range clears Any.');
+
+    var grid = doc.createElement('div');
+    grid.className = 'temp-pills-grid emc-picker-options gc-temp-pills-grid';
+    grid.setAttribute('role', 'group');
+    grid.setAttribute('aria-label', _t('panel.gearCloset.editTemperature', 'Best for temperature'));
+
+    var options = [
+      { key: 'range_lt0', label: '🏔️ ≤−5°C' },
+      { key: 'range0_2', label: '🧊 −4–0°C' },
+      { key: 'range2_5', label: '❄️ 1–4°C' },
+      { key: 'range5_8', label: '🥶 5–8°C' },
+      { key: 'range8_12', label: '🌤️ 9–12°C' },
+      { key: 'range12_15', label: '🍃 13–16°C' },
+      { key: 'range15_18', label: '☀️ 17–20°C' },
+      { key: 'range_gt18', label: '🔥 21°C+' },
+      { key: 'any', label: '🌡️ ' + _t('panel.gearCloset.anyTemp', 'ANY TEMP').toUpperCase() }
+    ];
+
+    function syncPills() {
+      var btns = grid.querySelectorAll('[data-multi-val]');
+      for (var bi = 0; bi < btns.length; bi++) {
+        var k = btns[bi].getAttribute('data-multi-val');
+        var on = !!selected[k];
+        btns[bi].classList.toggle('active', on);
+        btns[bi].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+
+    for (var oi = 0; oi < options.length; oi++) {
+      (function (opt) {
+        var b = doc.createElement('button');
+        b.type = 'button';
+        b.className = 'temp-pill' + (selected[opt.key] ? ' active' : '');
+        b.setAttribute('data-temp', opt.key);
+        b.setAttribute('data-multi-val', opt.key);
+        b.setAttribute('aria-pressed', selected[opt.key] ? 'true' : 'false');
+        b.textContent = opt.label;
+        b.addEventListener('click', function (e) {
+          if (e) e.stopPropagation();
+          if (opt.key === 'any') {
+            selected = { any: true };
+          } else {
+            delete selected.any;
+            if (selected[opt.key]) delete selected[opt.key]; else selected[opt.key] = true;
+            if (!Object.keys(selected).length) selected.any = true;
+          }
+          syncPills();
+        });
+        grid.appendChild(b);
+      })(options[oi]);
+    }
+
+    var footer = doc.createElement('div');
+    footer.className = 'emc-picker-footer emc-picker-footer--split';
+    var clearBtn = doc.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'btn-ghost emc-picker-clear';
+    clearBtn.setAttribute('data-clear-multi', 'temp');
+    clearBtn.textContent = _t('panel.gearCloset.clearToAny', 'Clear to Any');
+    clearBtn.addEventListener('click', function (e) { if (e) e.stopPropagation(); selected = { any: true }; syncPills(); });
+    var doneBtn = doc.createElement('button');
+    doneBtn.type = 'button';
+    doneBtn.className = 'btn-primary popover-done-btn';
+    doneBtn.textContent = _t('common.done', 'Done');
+    footer.appendChild(clearBtn);
+    footer.appendChild(doneBtn);
+
+    wrap.appendChild(head);
+    wrap.appendChild(help);
+    wrap.appendChild(grid);
+    wrap.appendChild(footer);
+
+    var closed = false;
+    function closePopover() {
+      if (closed) return;
+      closed = true;
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      doc.removeEventListener('mousedown', onDocDown, true);
+      doc.removeEventListener('keydown', onKey, true);
+    }
+    function commitTemp() {
+      if (closed) return;
+      var keys = [];
+      for (var k in selected) if (selected[k]) keys.push(k);
+      if (!keys.length) keys = ['any'];
+      // Keep stable order except any.
+      var order = { range_lt0:1, range0_2:2, range2_5:3, range5_8:4, range8_12:5, range12_15:6, range15_18:7, range_gt18:8, any:99 };
+      keys.sort(function (a,b) { return (order[a]||50) - (order[b]||50); });
+      var val = keys.indexOf('any') !== -1 && keys.length === 1 ? 'any' : keys.filter(function (x) { return x !== 'any'; }).join(';');
+      if (!val) val = 'any';
+      closePopover();
+      _persistInlineEdit(slotEl, idx, { bestForTemp: val });
+    }
+    closeBtn.addEventListener('click', function (e) { if (e) e.stopPropagation(); closePopover(); });
+    doneBtn.addEventListener('click', function (e) { if (e) e.stopPropagation(); commitTemp(); });
+    wrap.addEventListener('click', function (e) { if (e) e.stopPropagation(); });
+
+    function onDocDown(e) {
+      if (!wrap.parentNode) return;
+      if (wrap.contains(e.target)) return;
+      if (buttonEl && buttonEl.contains && buttonEl.contains(e.target)) return;
+      closePopover();
+    }
+    function onKey(e) {
+      if (e && e.key === 'Escape') { e.preventDefault(); closePopover(); }
+    }
+    doc.addEventListener('mousedown', onDocDown, true);
+    doc.addEventListener('keydown', onKey, true);
+
+    // Position as fixed popover near the tapped cell (avoids table overflow clipping).
+    var r = (buttonEl && buttonEl.getBoundingClientRect) ? buttonEl.getBoundingClientRect() : { left: 8, bottom: 40 };
+    var vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1200;
+    var vh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 800;
+    wrap.style.position = 'fixed';
+    wrap.style.top = Math.max(8, Math.min((r.bottom || 0) + 6, vh - 360)) + 'px';
+    wrap.style.left = Math.max(8, Math.min((r.left || 0), vw - 360)) + 'px';
+    wrap.style.zIndex = '9999';
+    (doc.body || cell).appendChild(wrap);
+  }
+
   function _beginInlineEdit(slotEl, buttonEl) {
     if (!slotEl || !buttonEl) return;
     var kind = buttonEl.getAttribute('data-gc-inline');
+    if (kind === 'temp') { _beginTempInlineEdit(slotEl, buttonEl); return; }
     var idx = parseInt(buttonEl.getAttribute('data-idx'), 10);
     // The pencil lives directly inside its cell, so prefer the parent for the
     // td — closest('td') works in real browsers but not every test DOM.
