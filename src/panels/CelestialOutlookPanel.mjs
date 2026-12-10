@@ -1450,6 +1450,39 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (ev.preventDefault) ev.preventDefault();
     _openStarlinkDetail();
   });
+  document.addEventListener('click', function (ev) {
+    var tile = ev && ev.target && ev.target.closest ? ev.target.closest('.cel-deepsky-tile[data-target-idx]') : null;
+    if (!tile) return;
+    var idx = parseInt(tile.getAttribute('data-target-idx'), 10);
+    var targets = (typeof window !== 'undefined' && window._celTonightTargets) ? window._celTonightTargets : null;
+    if (isNaN(idx) || !targets || !targets[idx]) return;
+    if (ev.preventDefault) ev.preventDefault();
+    var t = targets[idx];
+    _openCelestialEventDetail({
+      name: t.name, type: t.type, date: null,
+      magnitude: t.magnitude, constellation: t.constellation,
+      bestAlt: t.bestAlt, altitude: t.bestAlt,
+      visibleTonight: t.visibleTonight, moonIllumPct: t.moonIllumPct,
+      description: t.name + (t.type ? ' (' + t.type + ')' : '') + ' — visible tonight'
+    });
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+    var tile = ev.target && ev.target.closest ? ev.target.closest('.cel-deepsky-tile[data-target-idx]') : null;
+    if (!tile) return;
+    var idx = parseInt(tile.getAttribute('data-target-idx'), 10);
+    var targets = (typeof window !== 'undefined' && window._celTonightTargets) ? window._celTonightTargets : null;
+    if (isNaN(idx) || !targets || !targets[idx]) return;
+    ev.preventDefault();
+    var t = targets[idx];
+    _openCelestialEventDetail({
+      name: t.name, type: t.type, date: null,
+      magnitude: t.magnitude, constellation: t.constellation,
+      bestAlt: t.bestAlt, altitude: t.bestAlt,
+      visibleTonight: t.visibleTonight, moonIllumPct: t.moonIllumPct,
+      description: t.name + (t.type ? ' (' + t.type + ')' : '') + ' — visible tonight'
+    });
+  });
 }
 
 function _openStarlinkDetail() {
@@ -3408,6 +3441,7 @@ function celestialPanelMount(slotEl, props) {
         }
       } catch (_) {}
       var tonightTargets = _celestialPanelTonightTargets(missionCtx, enrichedSky, starlinkSnap);
+      try { if (typeof window !== 'undefined') window._celTonightTargets = tonightTargets; } catch (_) {}
       // Tiles: deep-sky objects + planets + Starlink passes in the tonight grid
       var tiles = slotEl.querySelectorAll('.cel-deepsky-tile[data-target-idx]');
       for (var ti = 0; ti < tiles.length; ti++) {
