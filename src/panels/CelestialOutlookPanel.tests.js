@@ -228,25 +228,44 @@ assert.ok(dictSrc.includes("'panel.celestial.neos'") && dictSrc.includes("'panel
   'new NEO chip and timing labels exist in the i18n dictionary');
 assert.ok(dictSrc.includes("'panel.celestial.starlinkSummary'"),
   'collapsed Starlink summary label exists in the i18n dictionary');
-// Starlink is part of the consolidated current/next card, not a standalone
-// tall block above the filter chips (user request: one sky section).
-assert.match(panelSrc, /<details class="cel-solar-context"[\s\S]+?starlinkMountHtml[\s\S]+?<\/details>/,
-  'Starlink placeholder nests inside the consolidated solar-context section');
-assert.match(panelSrc, /class="cel-starlink-summary cel-starlink-open-detail" data-cel-starlink-open="1"/,
-  'Starlink fleet renders as a compact summary that opens detail on click');
-assert.match(panelSrc, /function _openStarlinkDetail\(\)/,
-  'Starlink detail opens in the right panel');
-assert.ok(!/html \+= '<div id="cel-starlink-mount"/.test(panelSrc),
-  'Starlink placeholder is no longer emitted as a standalone block');
-// The placeholder is emitted only when it can carry content, and ships hidden
-// when only the live service can fill it (user request: never show an empty
-// Starlink block).
-assert.match(panelSrc, /var starlinkAvailable = !!\(starlinkHtml \|\| starlinkCanFill\)[\s\S]+?var starlinkMountHtml = starlinkAvailable/,
-  'Starlink placeholder renders only when cached data or the live service can fill it');
-assert.match(panelSrc, /\+ \(starlinkHtml \? '' : ' hidden'\) \+/,
-  'placeholder ships hidden until the live payload lands');
-assert.match(panelSrc, /starlinkMountEl\.removeAttribute\('hidden'\)/,
-  'async fill reveals the hidden Starlink placeholder');
+// ONE satellites row now covers Starlink AND the tracked objects (user request
+// 2026-12-10): to a reader they are the same thing — hardware crossing the sky —
+// and two summary rows made them look like two systems. The row sits inside the
+// consolidated current/next card, like the block it replaces.
+assert.match(panelSrc, /<details class="cel-solar-context"[\s\S]+?satellitesMountHtml[\s\S]+?<\/details>/,
+  'the satellites row nests inside the consolidated solar-context section');
+assert.match(panelSrc, /class="cel-starlink-summary cel-satellites-open-detail" data-cel-satellites-open="1"/,
+  'one merged row opens the satellites sheet');
+assert.ok(!/data-cel-starlink-open="1"/.test(panelSrc) && !/data-cel-tracked-open="1"/.test(panelSrc),
+  'the two per-kind rows are gone — one concept, one row');
+assert.match(panelSrc,
+  /function _openSatellitesDetail\(\)[\s\S]+?bundle\.trackedPasses[\s\S]+?bundle\.starlinkPasses/,
+  'the sheet lists tracked objects and then the Starlink fleet from ONE bundle');
+assert.match(panelSrc, /function _celSatNextPass\(bundle\)/,
+  'the row advertises the soonest pass of EITHER kind');
+assert.match(panelSrc, /var satellitesComplete = [\s\S]+?data-satellites-rendered=/,
+  'the placeholder reports whether BOTH snapshots are present');
+assert.match(panelSrc, /satMountEl\.getAttribute\('data-satellites-rendered'\) !== '1'/,
+  'ONE async pass fills whichever snapshot is missing');
+assert.match(panelSrc, /\(satellitesHtml \? '' : ' hidden'\)/,
+  'the placeholder ships hidden until a payload can fill it');
+
+// Visible Tonight covers tracked satellites too (ISS, CSS, HST…), not just
+// Starlink passes: the block answers "what is up tonight", and a tracked pass is
+// the same kind of object as a Starlink pass (user report 2026-12-10).
+const tonightFnSrc = panelSrc.slice(
+  panelSrc.indexOf('function _celestialPanelTonightTargets'),
+  panelSrc.indexOf('function _celestialPanelTonightHtml'));
+assert(tonightFnSrc.indexOf('TrackedSatellitesService') !== -1
+  && tonightFnSrc.indexOf("type: 'tracked-satellite'") !== -1,
+  'Visible Tonight adds tracked satellite passes from the cached snapshot');
+
+// Next Up is the SOONEST event still ahead, not events[0]: the list is grouped
+// for reading, so its head was often hours away while an ISS pass left sooner.
+assert.match(panelSrc, /var nextEv = _celNextUpEvent\(events\);/,
+  'the hero asks the next-up resolver instead of taking the list head');
+assert.match(panelSrc, /function _celNextUpEvent\(events\)[\s\S]+?ms < nowMs/,
+  'the resolver ignores anything already past');
 assert.match(cssSrc, /\.cel-starlink-toggle \{/,
   'Starlink disclosure summary row is styled');
 assert.match(cssSrc, /\.cel-starlink-section\[open\] \.cel-starlink-chevron/,
@@ -703,16 +722,16 @@ assert(/if \(type === 'satellite'\) return event && event\.reEntry \? '🔥' : '
   /if \(type === 'tracked-satellite'\) return event && event\.reEntry \? '🔥' : '🛰️';/.test(panelSrc),
   'the fallback glyph resolver keeps them distinct too');
 
-// The Starlink fleet chip and the tracked-satellites chip both open a sheet id
-// that no panel owns, so openSubPanel() needs `props.html` to build the body. It
-// got `content:` — not a recognised option — so it returned null and the chips
-// opened nothing (user report 2026-12-10).
+// The satellites sheet uses an id no panel owns, so openSubPanel() needs
+// `props.html` to build the body. A call with `content:` instead (not a
+// recognised option) returns null before any overlay is built (user report
+// 2026-12-10).
 function _callBlock(src, at) {
   const ends = ['\n      });', '\n    });', '\n  });', '\n});']
     .map((s) => src.indexOf(s, at + 10)).filter((i) => i !== -1);
   return src.slice(at, Math.min(...ends) + 10);
 }
-['starlink-detail', 'tracked-satellites-detail'].forEach((id) => {
+['satellites-detail'].forEach((id) => {
   const re = new RegExp("openSubPanel\\('" + id + "'", 'g');
   let m;
   let seen = 0;
@@ -747,15 +766,14 @@ assert(/window\._celTonightTargets = tonightTargets;/.test(panelSrc),
 assert(/var tonightTargets = \(typeof window !== 'undefined' && window\._celTonightTargets\) \|\| \[\]/.test(panelSrc),
   'the wiring binds the tiles to the rendered list, not a recomputation');
 
-// A render that started with an EMPTY tracked snapshot draws no chip and no ISS
-// rows; the mount fetch fills the tracked block only. Promoting those passes
-// into the event list therefore has to rebuild the panel once, or the chip the
-// user was promised simply never appears (report: "I still don't see any").
+// A render that started with EMPTY snapshots fills the row only after the
+// services answer; the follow-up refresh is what puts the ISS rows and the chip
+// on screen. It must happen once, or the rebuild re-arms the fetch forever.
 assert.match(panelSrc,
-  /if \(!_celTrackedPromoted && trData\.passes\.length\)[\s\S]{0,260}?celestialPanelRefresh\(slotEl, props\)/,
-  'the first successful tracked fetch rebuilds the panel so its chip + rows appear');
+  /if \(_celSatellitesPromoted\) return;[\s\S]{0,220}?celestialPanelRefresh\(slotEl, props\)/,
+  'the first successful satellites fetch rebuilds the panel so its rows + chip appear');
 assert.match(panelSrc,
-  /var _celTrackedPromoted = false;/,
+  /var _celSatellitesPromoted = false;/,
   'the promotion is latched, so a rebuild cannot re-arm the fetch on every pass');
 // The fetch asks _resolveMissionContext() for coordinates and silently does
 // nothing without them. That context now reads the app's own home location
