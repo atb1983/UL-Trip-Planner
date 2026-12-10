@@ -661,4 +661,22 @@ const firstViewRuleAt = cssSrc.indexOf('.cel-full-root[data-cel-view=');
 assert.ok(hideAllAt !== -1 && firstViewRuleAt > hideAllAt,
   'the attribute rules come after the hide-everything rule, so they win the cascade');
 
+// ─── "Categories & visibility" opens the ONE config panel ─────────────────
+// The overflow action used to call globalRightInspector.openPanel(), which is
+// not an InspectorSlot method (it is mountPanel), and its fallback opened an
+// unregistered `celestial-visibility` sub-panel with `content:` where the shell
+// reads `props.html` — so the CTA did nothing at all. The registered
+// `celestial-outlook-config` panel is the surface that writes BOTH ne_cat_*
+// (card) and cel_visibility_v1 (this panel), so it is the only one to open.
+assert.match(panelSrc,
+  /function _celOpenVisibilityConfig\(\)[\s\S]+?mountPanel\('celestial-outlook-config'\)/,
+  'the visibility CTA mounts the registered config panel');
+assert.ok(!/globalRightInspector\.openPanel\(/.test(panelSrc),
+  'no caller reaches for a non-existent openPanel API');
+assert.ok(!/_openCelVisibilityDialog|cel-vis-dialog|cel-vis-check/.test(panelSrc + cssSrc),
+  'the unreachable duplicate visibility dialog and its orphan CSS are gone (one settings surface)');
+assert.match(panelSrc,
+  /function _celOpenVisibilityConfig\(\)[\s\S]+?globalShowToast\([\s\S]+?'warn'/,
+  'a refused mount explains itself instead of failing silently');
+
 console.log('CelestialOutlookPanel Cards & Group by tests passed');

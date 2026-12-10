@@ -132,9 +132,11 @@ renders a concept the card and the panel both show — Planets, the Moon, meteor
 NEOs, Starlink — as ONE row. The row's catalog entry declares both ids (`ne_cat_<key>` for the
 card, `cel_visibility_v1` for the panel) and the switch writes both, so there is no second
 "Planets" toggle under *Visible tonight objects*. Rows the panel alone filters (stars,
-galaxies, tracked satellites) write only `cel_visibility_v1`. The panel's own ⋯ → visibility
-dialog still writes `cel_visibility_v1` only; the shared row reads it, so the two never
-disagree about what is visible, but a dialog change does not flip the card's `ne_cat_*` flag.
+galaxies, tracked satellites) write only `cel_visibility_v1`. The panel's ⋯ → *Categories &
+visibility* action mounts that same config panel (`mountPanel('celestial-outlook-config')`) — it
+used to call a non-existent `openPanel` and fall back to a `celestial-visibility` sub-panel that
+was never registered, so the action did nothing. That bespoke dialog (and its `.cel-vis-*` CSS)
+is gone: one settings surface, and it is the only writer of `ne_cat_*`.
 
 Keyboard operation, focus visibility, accessible names, heading hierarchy, tokens, typography,
 spacing, radii, shadows and breakpoints are all sound. The outstanding a11y items are UX-2
