@@ -1446,6 +1446,9 @@ function _celestialPanelStarlinkHtml(data, S) {
 
 function _openStarlinkDetail() {
   var data = (typeof window !== 'undefined' && window._celStarlinkDetailData) ? window._celStarlinkDetailData : null;
+  if ((!data || !data.fleet) && typeof window !== 'undefined' && window.StarlinkDataService && typeof window.StarlinkDataService.getCached === 'function') {
+    try { data = window.StarlinkDataService.getCached() || null; } catch (_) { data = null; }
+  }
   if (!data || !data.fleet || typeof window === 'undefined' || !window.globalRightInspector || typeof window.globalRightInspector.openSubPanel !== 'function') return;
   var S = window._sharedPanel;
   var fleet = data.fleet;
@@ -1463,7 +1466,7 @@ function _openStarlinkDetail() {
       var pass = passes[p];
       var when = '';
       try { when = new Date(pass.timeMs || pass.time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_) { when = pass.time || ''; }
-      html += '<div class="cel-starlink-pass cel-item-clickable" data-pass-idx="' + p + '" role="button" tabindex="0">'
+      html += '<div class="cel-starlink-pass" data-pass-idx="' + p + '">'
         + '<span class="cel-starlink-pass-name">' + _escCele(pass.name) + '</span>'
         + '<span class="cel-starlink-pass-when">' + _escCele(when) + '</span>'
         + '<span class="cel-starlink-pass-meta">' + _escCele((pass.maxElev || '') + '° · ' + _celCompassDir(pass.azimuth) + ' · ' + (pass.durationMin || '') + 'min') + '</span>'
@@ -1474,7 +1477,7 @@ function _openStarlinkDetail() {
   if (reEntries.length) {
     html += '<div class="cel-starlink-reentry-title">🔥 ' + _escCele(_celT(S, 'panel.celestial.starlinkReentry', 'Re-entries in progress')) + '</div><div>';
     for (var r = 0; r < Math.min(reEntries.length, 6); r++) {
-      html += '<div class="cel-starlink-reentry cel-item-clickable" data-reentry-idx="' + r + '" role="button" tabindex="0"><span>' + _escCele(reEntries[r].name) + '</span><span class="cel-starlink-reentry-meta">' + _escCele((reEntries[r].epoch || '').slice(0, 10)) + '</span></div>';
+      html += '<div class="cel-starlink-reentry" data-reentry-idx="' + r + '"><span>' + _escCele(reEntries[r].name) + '</span><span class="cel-starlink-reentry-meta">' + _escCele((reEntries[r].epoch || '').slice(0, 10)) + '</span></div>';
     }
     html += '</div>';
   }
