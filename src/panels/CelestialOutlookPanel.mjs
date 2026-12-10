@@ -1378,15 +1378,14 @@ function _celestialPanelTonightHtml(targets, S) {
   if (!targets || !targets.length) return '';
   var previewLimit = 6;
   var showAll = targets.length > previewLimit;
-  var html = '<details class="cel-deepsky-section">'
-    + '<summary class="cel-deepsky-toggle">'
+  var html = '<div class="cel-deepsky-section">'
+    + '<div class="cel-deepsky-toggle cel-deepsky-heading">'
     +   '<span class="cel-deepsky-toggle-ico" aria-hidden="true">' + _celSvg('svgTelescope', '🔭') + '</span>'
     +   '<span class="cel-deepsky-toggle-body">'
     +     '<span class="cel-deepsky-toggle-title">' + _escCele(S.t('panel.celestial.visibleTonight', 'Visible Tonight')) + '</span>'
     +     '<span class="cel-deepsky-toggle-sub">' + _escCele(String(targets.length)) + ' ' + _escCele(S.t('panel.celestial.objectsVisibleTonight', 'objects visible tonight')) + '</span>'
     +   '</span>'
-    +   '<span class="cel-deepsky-chevron" aria-hidden="true">' + _celSvg('svgChevronDown', '⌄') + '</span>'
-    + '</summary>'
+    + '</div>'
     + '<div class="cel-deepsky-grid">';
   for (var i = 0; i < targets.length; i++) {
     var d = targets[i];
@@ -1417,7 +1416,7 @@ function _celestialPanelTonightHtml(targets, S) {
       + '</button>';
   }
   html += '<div class="cel-deepsky-empty" hidden>' + _escCele(S.t('panel.celestial.noTonightTargets', 'No objects for this filter tonight')) + '</div>'
-    + '</details>';
+    + '</div>';
   return html;
 }
 
@@ -1883,7 +1882,7 @@ function _celestialPanelBuildBodyHtml(props) {
   // less time-critical supplementary surface. Renders ABOVE the search
   // toolbar (user request 2026-08: the solar context was moved up from below
   // the toolbar).
-  html += '<details class="cel-solar-context" aria-label="' + _escCele(S.t('panel.celestial.currentNext', 'Current & next events')) + '">' + '<summary class="cel-solar-context-summary-toggle"><span class="cel-solar-context-icon" aria-hidden="true">' + _celSvg('svgSun', '☀️') + '</span><span class="cel-solar-context-toggle-body"><span class="cel-solar-context-toggle-title"><b>' + S.t('panel.celestial.tonightContext', 'Tonight') + '</b> · ' + S.t('panel.celestial.objectsTonight', '{n} objects visible tonight').replace('{n}', tonightTargets.length) + '</span></span><span class="cel-solar-context-chevron" aria-hidden="true">' + _celSvg('svgChevronDown', '⌄') + '</span></summary>'
+  html += '<details class="cel-solar-context" aria-label="' + _escCele(S.t('panel.celestial.currentNext', 'Current & next events')) + '">' + '<summary class="cel-solar-context-summary-toggle"><span class="cel-solar-context-icon" aria-hidden="true">' + _celSvg('svgSun', '☀️') + '</span><span class="cel-solar-context-toggle-body"><span class="cel-solar-context-toggle-title"><b>' + S.t('panel.celestial.tonightContext', 'Tonight') + '</b></span></span><span class="cel-solar-context-chevron" aria-hidden="true">' + _celSvg('svgChevronDown', '⌄') + '</span></summary>'
     + '<div class="cel-solar-context-body">'
     + (nextEv ? '<div class="cel-hero-spotlight cel-solar-context-next" data-mode="' + _escCele(nextEvMode) + '" role="button" tabindex="0" aria-label="' + _escCele(S.t('panel.celestial.nextUp', 'Next Up')) + ': ' + _escCele(nextEv.name) + '">'
         + '<span class="cel-hero-spot-ico" aria-hidden="true">' + _celTypeIconSvg(nextEv.type, nextEv) + '</span>'

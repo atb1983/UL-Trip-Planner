@@ -92,8 +92,8 @@ assert.ok(!/nextEvent: nextEv \? \{/.test(panelSrc),
   'hero no longer renders its own next-event spotlight (moved to the card)');
 assert.match(panelSrc, /class=\"cel-solar-context\"/,
   'solar-context card still exists as the combined current+next surface');
-assert.match(panelSrc, /cel-solar-context-summary-toggle[\s\S]+?panel\.celestial\.objectsTonight/,
-  'card hosts the collapsible Tonight summary with the all-category object count');
+assert.match(panelSrc, /cel-solar-context-summary-toggle[\s\S]+?panel\.celestial\.tonightContext/,
+  'card hosts the collapsible Tonight summary');
 assert.match(panelSrc, /cel-hero-spotlight cel-solar-context-next[\s\S]+?cel-hero-countdown/,
   'card hosts the next-event spotlight with its countdown');
 assert.match(panelSrc, /cel-solar-context-summary-toggle[\s\S]+?cel-solar-context-body[\s\S]+?cel-hero-spotlight cel-solar-context-next/,
@@ -135,19 +135,14 @@ assert.match(cssSrc, /\.cel-deepsky-empty \{/,
 // it now shows whenever Starlink data exists (user request).
 assert.match(panelSrc, /var satelliteChip = ctype\.id === 'satellite' && starlinkAvailable/,
   'the Starlink chip is available whenever Starlink data exists');
-// A native <details>/<summary> disclosure, not a JS-wired button: the panel
-// body also renders through getContent() in hosts (globalShowPanel modal
-// route) that never run mount()'s handlers.
-assert.match(panelSrc, /class="cel-deepsky-section">'[\s\S]+?class="cel-deepsky-toggle">/,
-  'deep-sky section is a details/summary disclosure');
-assert.match(panelSrc, /<\/summary>'[\s\S]+?class="cel-deepsky-grid">/,
-  'collapsed deep-sky disclosure keeps the tile grid as its body');
+// Visible Tonight is a plain section (no nested accordion) to keep the
+// Tonight card compact and avoid duplicated expand/collapse levels.
+assert.match(panelSrc, /class="cel-deepsky-section">'[\s\S]+?class="cel-deepsky-toggle cel-deepsky-heading">/,
+  'deep-sky section renders as a plain section heading (not a nested disclosure)');
+assert.match(panelSrc, /class="cel-deepsky-grid">/,
+  'visible-tonight grid renders directly in the section body');
 assert.ok(!panelSrc.includes('deepSkyToggle') && !panelSrc.includes("class=\"cel-deepsky-toggle\" id="),
-  'deep-sky disclosure needs no JS toggle wiring');
-assert.match(cssSrc, /\.cel-deepsky-section\[open\] \.cel-deepsky-chevron/,
-  'deep-sky chevron reflects the expanded state');
-assert.match(cssSrc, /\.cel-deepsky-toggle::-webkit-details-marker/,
-  'deep-sky summary drops the default disclosure marker');
+  'deep-sky section needs no JS toggle wiring');
 assert.match(cssSrc, /\.cel-deepsky-toggle::after\s*\{\s*content:\s*none/,
   'deep-sky summary drops the legacy global summary chevron');
 // User request: the in-card Inspect button was pushed down by the legacy
