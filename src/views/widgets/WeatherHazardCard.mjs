@@ -240,7 +240,10 @@
         (ctx.showRemind
           ? '<button type="button" class="fcf-haz-act" data-fcf-haz-remind="1"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg><span>' + _esc(labels.remind || 'Remind me') + '</span></button>'
           : '') +
-        '<button type="button" class="fcf-haz-act" data-fcf-haz-cal="1"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2"></rect><path d="M3.5 10h17"></path><path d="M8 3v4"></path><path d="M16 3v4"></path></svg><span>' + _esc(labels.cal || 'Add to calendar') + '</span></button>' +
+        '<button type="button" class="fcf-haz-act" data-fcf-haz-cal="1"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2"></rect><path d="M3.5 10h17"></path><path d="M8 3v4"></path><path d="M16 3v4"></path></svg><span>' + _esc(labels.calGoogle || labels.cal || 'Add to Google Calendar') + '</span></button>' +
+        (ctx.showInternalCal
+          ? '<button type="button" class="fcf-haz-act" data-fcf-haz-cal-internal="1"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2"></rect><path d="M3.5 10h17"></path><path d="M8 3v4"></path><path d="M16 3v4"></path><path d="M12 14v4"></path><path d="M10 16h4"></path></svg><span>' + _esc(labels.calInternal || 'Add to calendar') + '</span></button>'
+          : '') +
         '</div></div>';
     }
     return html;
@@ -267,7 +270,10 @@
   // timeline widgets use). Flips the button to a ✓ scheduled state.
   function _scheduleReminder(item, button, labels) {
     var nc = typeof window !== 'undefined' ? window.NotificationCenter : null;
-    if (!nc || typeof nc.scheduleEvent !== 'function') return;
+    if (!nc || typeof nc.scheduleEvent !== 'function') {
+      _toast(labels.reminderFailed || 'Reminders are not available right now', 'warning');
+      return;
+    }
     var atMs = Number(item.getAttribute && item.getAttribute('data-fcf-haz-at'));
     var name = (item.getAttribute && item.getAttribute('data-fcf-haz-name')) || 'Hazard alert';
     var sub = (item.getAttribute && item.getAttribute('data-fcf-haz-sub')) || '';
@@ -299,7 +305,7 @@
 
   // Add-to-calendar: canonical Google Calendar seam with an ICS download
   // fallback (same pattern as CelestialOutlookPanel / timeline widgets).
-  function _addToCalendar(item, labels) {
+  function _addToGoogleCalendar(item, labels) {
     var name = (item.getAttribute && item.getAttribute('data-fcf-haz-name')) || 'Weather hazard';
     var atMs = Number(item.getAttribute && item.getAttribute('data-fcf-haz-at'));
     if (!isFinite(atMs)) {
@@ -319,6 +325,45 @@
     } catch (_) {
       _toast(labels.eventFailed || 'Failed to add event to calendar', 'error');
     }
+  }
+
+  // Add to internal Trip Dialed calendar (PlannedTrips).
+  function _addToInternalCalendar(item, labels) {
+    var PT = (typeof window !== 'undefined' && window.PlannedTrips) ? window.PlannedTrips : null;
+    if (!PT || typeof PT.save !== 'function') {
+      _toast(labels.calInternalUnavailable || 'Calendar is not available right now', 'warning');
+      return;
+    }
+    var name = (item.getAttribute && item.getAttribute('data-fcf-haz-name')) || 'Weather hazard';
+    var atMs = Number(item.getAttribute && item.getAttribute('data-fcf-haz-at'));
+    if (!isFinite(atMs)) {
+      _toast(labels.noTime || 'Hazard time unavailable — try another day', 'warning');
+      return;
+    }
+    var evDate = new Date(atMs);
+    var y = evDate.getFullYear();
+    var m = String(evDate.getMonth() + 1).padStart(2, '0');
+    var d = String(evDate.getDate()).padStart(2, '0');
+    var iso = y + '-' + m + '-' + d;
+    try {
+      var existing = (typeof PT.list === 'function') ? PT.list() : [];
+      for (var i = 0; i < existing.length; i++) {
+        var ex = existing[i];
+        if (ex && ex.startDate === iso && String(ex.name || '') === String(name)) {
+          _toast(labels.calInternalAdded || 'Added to calendar', 'info');
+          return;
+        }
+      }
+    } catch (_) {}
+    var saved = PT.save({
+      name: name,
+      startDate: iso,
+      endDate: iso,
+      type: 'trip',
+      description: (item.getAttribute && item.getAttribute('data-fcf-haz-sub')) || 'Weather hazard from Trip Dialed'
+    });
+    if (saved) _toast(labels.calInternalAdded || 'Added to calendar', 'success');
+    else _toast(labels.calInternalUnavailable || 'Calendar is not available right now', 'warning');
   }
 
   function _downloadIcs(name, atMs, description, labels) {
@@ -382,7 +427,15 @@
         if (ev.preventDefault) ev.preventDefault();
         if (ev.stopPropagation) ev.stopPropagation();
         var item2 = _hazItemForAction(cal);
-        if (item2) _addToCalendar(item2, lab);
+        if (item2) _addToGoogleCalendar(item2, lab);
+        return;
+      }
+      var calInternal = target.closest('[data-fcf-haz-cal-internal]');
+      if (calInternal) {
+        if (ev.preventDefault) ev.preventDefault();
+        if (ev.stopPropagation) ev.stopPropagation();
+        var item3 = _hazItemForAction(calInternal);
+        if (item3) _addToInternalCalendar(item3, lab);
       }
     });
   }

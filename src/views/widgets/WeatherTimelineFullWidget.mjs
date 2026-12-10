@@ -522,6 +522,7 @@ import {
             return isFinite(ms) ? String(ms) : '';
           },
           showRemind: _notificationsPluginReady(),
+          showInternalCal: !!(typeof window !== 'undefined' && window.PlannedTrips && typeof window.PlannedTrips.save === 'function'),
           labels: labels
         })
         + '</div>';
