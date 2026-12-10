@@ -480,17 +480,24 @@ class StarlinkDataService {
     return results;
   }
 
+  /**
+   * UTC date parts — the units this sgp4 build wants for BOTH `propogate()` and
+   * `gstimeFromDate()`.
+   */
+  _utcParts(date) {
+    return [
+      date.getUTCFullYear(),
+      date.getUTCMonth() + 1,
+      date.getUTCDate(),
+      date.getUTCHours(),
+      date.getUTCMinutes(),
+      date.getUTCSeconds() + date.getUTCMilliseconds() / 1000,
+    ];
+  }
+
   _propagate(satrec, date) {
     try {
-      return sgp4.propogate(
-        satrec,
-        date.getUTCFullYear(),
-        date.getUTCMonth() + 1,
-        date.getUTCDate(),
-        date.getUTCHours(),
-        date.getUTCMinutes(),
-        date.getUTCSeconds() + date.getUTCMilliseconds() / 1000
-      );
+      return sgp4.propogate(satrec, ...this._utcParts(date));
     } catch (_) {
       return null;
     }
@@ -500,7 +507,11 @@ class StarlinkDataService {
   _elevationAt(satrec, observerGd, date) {
     const pv = this._propagate(satrec, date);
     if (!pv || !pv.position) return -90;
-    const gmst = sgp4.gstime(date);
+    // gstime() takes a JULIAN DATE. Handing it a Date produced a meaningless
+    // rotation angle, so the Earth never turned while the satellite moved: the
+    // pass scan searched a world with the wrong longitude under it. Always
+    // date parts, through gstimeFromDate().
+    const gmst = sgp4.gstimeFromDate(...this._utcParts(date));
     const ecf = sgp4.eciToEcf(pv.position, gmst);
     const topo = sgp4.topocentric(observerGd, ecf);
     const look = sgp4.topocentricToLookAngles(topo);
@@ -511,7 +522,11 @@ class StarlinkDataService {
   _elevationAzimuthAt(satrec, observerGd, date) {
     const pv = this._propagate(satrec, date);
     if (!pv || !pv.position) return { elev: -90, az: 0 };
-    const gmst = sgp4.gstime(date);
+    // gstime() takes a JULIAN DATE. Handing it a Date produced a meaningless
+    // rotation angle, so the Earth never turned while the satellite moved: the
+    // pass scan searched a world with the wrong longitude under it. Always
+    // date parts, through gstimeFromDate().
+    const gmst = sgp4.gstimeFromDate(...this._utcParts(date));
     const ecf = sgp4.eciToEcf(pv.position, gmst);
     const topo = sgp4.topocentric(observerGd, ecf);
     const look = sgp4.topocentricToLookAngles(topo);

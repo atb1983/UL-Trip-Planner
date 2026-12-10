@@ -27,6 +27,7 @@
  */
 
 const assert = require('node:assert/strict');
+const sgp4 = require('sgp4');
 
 const {
   StarlinkDataService,
@@ -117,6 +118,32 @@ async function run() {
     assert.ok(typeof p.maxElev === 'number' && p.maxElev >= 10, 'pass above 10°');
     assert.ok(p.timeMs > 0 && p.timeMs < Date.now() + 26 * 3600 * 1000, 'pass within the next 24h+');
     assert.ok(p.azimuth >= 0 && p.azimuth < 360, 'azimuth in range');
+  }
+
+  // ── 3b. Earth rotation angle ──────────────────────────────────────
+  // gstime() takes a JULIAN DATE; feeding it a Date made the sky rotate by a
+  // meaningless constant, so the pass scan searched a planet that did not turn.
+  // Pin the real geometry: the ISS over London at this instant is nearly
+  // overhead, and below the horizon on the far side of the globe at the SAME
+  // instant (longitude has to matter).
+  {
+    const iss = sgp4.twoline2rv(
+      '1 25544U 98067A   26343.84114906  .00007229  00000+0  13536-3 0  9991',
+      '2 25544  51.6298 150.7633 0007239 112.8990 247.2764 15.49809537598981',
+      sgp4.wgs84()
+    );
+    const at = new Date('2026-12-10T10:30:00Z');
+    const observerGd = (lonDeg) => ({
+      latitude: 51.5 * Math.PI / 180,
+      longitude: lonDeg * Math.PI / 180,
+      height: 0,
+    });
+    const here = service._elevationAt(iss, observerGd(-0.1), at);
+    assert.ok(here > 75 && here < 88,
+      'ISS is nearly overhead for the observer at the fixed instant (got ' + here.toFixed(1) + ')');
+    const farSide = service._elevationAt(iss, observerGd(179.9), at);
+    assert.ok(farSide < 0,
+      'the same instant is below the horizon on the far side (got ' + farSide.toFixed(1) + ')');
   }
 
   // ── 4. Caching ────────────────────────────────────────────────────
