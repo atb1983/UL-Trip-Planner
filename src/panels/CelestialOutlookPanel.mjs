@@ -1455,12 +1455,6 @@ function _celestialPanelTonightHtml(targets, S, tonightEvents) {
   targets = targets || [];
   tonightEvents = tonightEvents || [];
   var html = '<div class="cel-deepsky-section">'
-    + '<div class="cel-deepsky-toggle cel-deepsky-heading">'
-    +   '<span class="cel-deepsky-toggle-ico" aria-hidden="true">' + _celSvg('svgTelescope', '🔭') + '</span>'
-    +   '<span class="cel-deepsky-toggle-body">'
-    +     '<span class="cel-deepsky-toggle-title">' + _escCele(S.t('panel.celestial.visibleTonight', 'Visible Tonight')) + ' <span class="cel-deepsky-toggle-sub">· ' + _escCele(String(targets.length)) + '</span></span>'
-    +   '</span>'
-    + '</div>'
     + '<div class="cel-deepsky-grid">';
   for (var i = 0; i < targets.length; i++) {
     var d = targets[i];
@@ -2310,14 +2304,7 @@ function _celestialPanelBuildBodyHtml(props) {
     icon: '<img class="sheet-title-icon-img" src="assets/svg/plugins/celestial%20outlook.svg" alt="" aria-hidden="true" draggable="false">',
     title: S.t('panel.celestial.title', 'Celestial Outlook'),
     subtitle: S.t('panel.celestial.subtitle', 'Upcoming events, meteor showers, and moon moments.'),
-    // Inline day stepper, in the Sky panel's shape (‹ Today · Dec 13 ›). It
-    // heads the same card it steers: everything below renders for this day.
-    bodyExtra: _celDayNavHtml(S),
     mode: nextEvMode,
-    // No stats row: all three figures already sit on screen immediately
-    // below — the event count is the "All" chip, the shower count is the
-    // "Meteors" chip, and the countdown is the Next Up spotlight. The hero
-    // says what this panel is; the controls below carry the numbers.
     // Base-location home pill — renders INSIDE the hero (left of the ⋯
     // button, vertically centered) via buildHeroBanner's sidePill, so it
     // stays anchored to the hero rather than dropping below it. Clicking it
@@ -2429,6 +2416,7 @@ function _celestialPanelBuildBodyHtml(props) {
     : S.t('panel.celestial.nightOf', 'Night of {date}').replace('{date}', _celDayFocusLabel(dayFocusDate));
   html += '<details class="cel-solar-context" aria-label="' + _escCele(S.t('panel.celestial.currentNext', 'Current & next events')) + '">' + '<summary class="cel-solar-context-summary-toggle"><span class="cel-solar-context-icon" aria-hidden="true">' + _celSvg('svgSun', '☀️') + '</span><span class="cel-solar-context-toggle-body"><span class="cel-solar-context-toggle-title"><b>' + _escCele(tonightTitle) + '</b></span><span class="cel-solar-context-toggle-sub">' + tonightPeekSummary + '</span></span><span class="cel-solar-context-chevron" aria-hidden="true">' + _celSvg('svgChevronDown', '⌄') + '</span></summary>'
     + '<div class="cel-solar-context-body">'
+    + '<div class="cel-solar-context-daynav">' + _celDayNavHtml(S) + '</div>'
     + (nextEv ? '<div class="cel-hero-spotlight cel-solar-context-next" data-mode="' + _escCele(nextEvMode) + '" role="button" tabindex="0" aria-label="' + _escCele(S.t('panel.celestial.nextUp', 'Next Up')) + ': ' + _escCele(nextEv.name) + '">'
         + '<span class="cel-hero-spot-ico" aria-hidden="true">' + _celTypeIconSvg(nextEv.type, nextEv) + '</span>'
         + '<span class="cel-hero-spot-body">'

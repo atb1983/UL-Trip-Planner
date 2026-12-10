@@ -251,6 +251,7 @@
   gap: 8px;
   margin-top: 8px;
 }
+.cel-solar-context-daynav { display: flex; justify-content: center; margin: 0 0 4px; }
 .cel-solar-context-current {
   display: flex;
   align-items: center;
