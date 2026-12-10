@@ -67,8 +67,10 @@ test('the table group band carries a hover-revealed select-all checkbox', () => 
     'the group row starts with a checkbox cell in the item checkbox column');
   assert.match(PANEL, /data-gc-group-check="1"/,
     'the band control is identifiable apart from an item checkbox');
-  assert.match(PANEL, /<td colspan="7" class="gc-group-hdr-cell"/,
-    'the header cell takes the remaining seven columns so the row still sums to eight');
+  // Colspan is dynamic (category column is hidden for category/subcategory/activity grouping).
+  // With Notes column added: 8 remaining cols when category shown, 7 when hidden.
+  assert.match(PANEL, /<td colspan="' \+ \(\(\(_groupBy === 'category'\) \|\| \(_groupBy === 'subcategory'\) \|\| \(_groupBy === 'activity'\)\) \? '7' : '8'\) \+ '" class="gc-group-hdr-cell"/,
+    'the header cell spans remaining columns (dynamic for optional category column) so the row sums correctly');
   assert.match(PANEL, /function _groupItemRows\(groupRow\)/,
     'the band resolves its own descendant item rows');
   assert.match(PANEL, /function syncGroupCheckboxes\(\)/,
