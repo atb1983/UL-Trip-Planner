@@ -1490,8 +1490,17 @@ function _openStarlinkDetail() {
   if ((!data || !data.fleet) && typeof window !== 'undefined' && window.StarlinkDataService && typeof window.StarlinkDataService.getCached === 'function') {
     try { data = window.StarlinkDataService.getCached() || null; } catch (_) { data = null; }
   }
-  if (!data || !data.fleet || typeof window === 'undefined' || !window.globalRightInspector || typeof window.globalRightInspector.openSubPanel !== 'function') return;
+  if (typeof window === 'undefined' || !window.globalRightInspector || typeof window.globalRightInspector.openSubPanel !== 'function') return;
   var S = window._sharedPanel;
+  if (!data || !data.fleet) {
+    window.globalRightInspector.openSubPanel('starlink-detail', {
+      title: _celT(S, 'panel.celestial.starlinkFleet', 'Starlink fleet'),
+      icon: '🛰️',
+      content: '<div class="cel-detail-body"><div class="cel-detail-desc">' + _escCele(_celT(S, 'panel.celestial.starlinkNoData', 'Starlink data is not available right now.')) + '</div></div>',
+      nav: { scope: 'celestial' }
+    });
+    return;
+  }
   var fleet = data.fleet;
   var passes = (data.passes && Array.isArray(data.passes.passes)) ? data.passes.passes : [];
   var reEntries = (data.reEntries && Array.isArray(data.reEntries)) ? data.reEntries : [];
