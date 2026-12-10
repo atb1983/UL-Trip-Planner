@@ -10912,8 +10912,18 @@ function mountGearPackWidget(slotEl, props) {
         }
         var _planFacts = null;
         try { _planFacts = _planMealFacts[_normGearName(itemName)] || null; } catch (_) { _planFacts = null; }
+        // A DERIVED ROW STATES ITS CHECKLIST KEY (user request 2026-12-10:
+        // "allow me to pack this" — the Water Carry row drew `aria-checked="false"`
+        // under every press because the tick was written under the CAPTION while
+        // the checklist, the "n of m packed" count and the row's own
+        // `data-sync-id` all speak `hyd:water`: one press, two answers, and the
+        // row never stayed ticked). The row already carries the key it is read
+        // by; the press hands that same key to the one writer.
+        var rowSyncKey = (typeof itemEl.getAttribute === 'function')
+          ? String(itemEl.getAttribute('data-sync-id') || '') : '';
         var toggleOpts = {
           name: itemName,
+          syncKey: rowSyncKey || undefined,
           item: matchItem,
           missing: !!recCb,
           inCloset: inCloset,
