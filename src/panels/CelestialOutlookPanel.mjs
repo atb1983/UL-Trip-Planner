@@ -1444,6 +1444,15 @@ function _celestialPanelStarlinkHtml(data, S) {
     + '</button>';
 }
 
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('click', function (ev) {
+    var btn = ev && ev.target && ev.target.closest ? ev.target.closest('[data-cel-starlink-open]') : null;
+    if (!btn) return;
+    if (ev.preventDefault) ev.preventDefault();
+    _openStarlinkDetail();
+  });
+}
+
 function _openStarlinkDetail() {
   var data = (typeof window !== 'undefined' && window._celStarlinkDetailData) ? window._celStarlinkDetailData : null;
   if ((!data || !data.fleet) && typeof window !== 'undefined' && window.StarlinkDataService && typeof window.StarlinkDataService.getCached === 'function') {
