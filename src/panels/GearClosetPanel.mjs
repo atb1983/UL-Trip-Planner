@@ -1158,7 +1158,7 @@
       +   '</span></button>'
       +   '</span></td>'
       + '<td class="gc-td-brand"><button type="button" class="gc-td-inline-edit" data-gc-inline="brand" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '" aria-label="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '">' + _esc(item.brand || '—') + '</button></td>'
-      + '<td class="gc-td-cat">' + _esc(_catLabel(item.category || 'Other')) + '</td>'
+      + (((_groupBy === 'category') || (_groupBy === 'subcategory') || (_groupBy === 'activity')) ? '' : '<td class="gc-td-cat">' + _esc(_catLabel(item.category || 'Other')) + '</td>')
       + '<td class="gc-td-wt"><button type="button" class="gc-td-inline-edit" data-gc-inline="weight" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editWeight', 'Edit weight (grams)') + '" aria-label="' + _t('panel.gearCloset.editWeightAria', 'Edit weight in grams') + '">' + _fmtWeight(w) + '</button></td>'
       + '<td class="gc-td-temp"><button type="button" class="gc-td-inline-edit gc-temp-edit-btn" data-gc-inline="temp" data-idx="' + idx + '" title="' + _esc(_t('panel.gearCloset.editTemperature', 'Edit temperature rating')) + '" aria-label="' + _esc(_t('panel.gearCloset.editTemperature', 'Edit temperature rating')) + '">' + tempCell.html + '</button></td>'
       + (linkUrl
@@ -3347,7 +3347,7 @@
         + '<th><input type="checkbox" id="gc-select-all" class="gc-item-checkbox" title="' + _t('panel.gearCloset.selectAll', 'Select all') + '" /></th>'
         + _thCol({ sort: 'name', icon: 'svgBox', key: 'panel.gearCloset.colItem', label: 'Item / Model' })
         + _thCol({ sort: 'brand', icon: 'svgTag', key: 'panel.gearCloset.colBrand', label: 'Brand' })
-        + _thCol({ sort: 'cat', icon: 'svgLayers', key: 'panel.gearCloset.colCategory', label: 'Category' })
+        + (((_groupBy === 'category') || (_groupBy === 'subcategory') || (_groupBy === 'activity')) ? '' : _thCol({ sort: 'cat', icon: 'svgLayers', key: 'panel.gearCloset.colCategory', label: 'Category' }))
         + _thCol({ sort: 'weight', icon: 'svgScale', key: 'panel.gearCloset.colWeight', label: 'Weight' })
         + _thCol({ sort: 'temp', icon: 'svgThermometer', title: _t('panel.gearCloset.bestForTemp', 'Best for temperature'), key: 'panel.gearCloset.colTemp', label: 'Temp' })
         /* EVERY column header sorts, Link included (user request 2026-11-26:
