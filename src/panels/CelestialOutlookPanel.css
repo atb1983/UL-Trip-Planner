@@ -1671,3 +1671,5 @@
 .cel-tonight-peek-dot--sky { background: #22d3ee; box-shadow: 0 0 0 3px rgba(34,211,238,0.12); }
 .cel-tonight-peek-label { color: var(--text-secondary, #cbd5e1); font-weight:700; white-space:nowrap; }
 .cel-tonight-peek-value { color: var(--text-tertiary, #94a3b8); min-width:0; }
+.cel-solar-context-toggle-body { flex-direction: column; align-items: flex-start; gap: 2px; }
+.cel-solar-context-toggle-sub { font-size: 10px; color: var(--text-tertiary, #94a3b8); font-weight: 600; line-height: 1.3; }
