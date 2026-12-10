@@ -877,10 +877,50 @@ function _tierWord(which) {
     var byCat = {};
     var packedWt = 0, wornWt = 0, consWt = 0, count = 0;
     var unusedWt = 0, unusedCount = 0, flaggedCount = 0;
+    /* THE WATER BREAKDOWN IS A LINE UNDER WATER CARRY HERE TOO (user report
+       2026-12-10: the summary listed "Cook & soak water 1.8L" and "Pet Water
+       0.8L" as two rows of their own while the checklist drew the same plan as
+       ONE Water Carry row with two lines under it). One bag holds the person's
+       water, the meals' water and the animals' bottles, so the two shares are a
+       breakdown of the row that carries them — not items with a weight of their
+       own beside it, which is how the summary counted 2.6 kg of a 3.0 kg carry.
+
+       The anchor is the WATER row: without one packed there is nothing to state
+       a breakdown under, and the two rows are listed as themselves (the shape
+       every surface had before). `hydWinner` also settles WHICH spelling of a
+       plan row is the plan's: a derived row bakes its amount into its name, so a
+       stale "Water Carry 2.6L" from an earlier step can sit beside the current
+       "Water Carry 3.0L", and the summary would have listed both. The LAST
+       spelling wins — the same rule `gearPackCollapsePlanSpellings` applies to
+       the trip's own list. */
+    var HYDR_FAMILY = { water: true, cookWater: true, petWater: true };
+    var _hydKeyOf = function (nm) {
+      try { return gearPackHydrationKeyForName(nm) || ''; } catch (_) { return ''; }
+    };
+    var hydWinner = {};
+    for (var hi = 0; hi < filtered.length; hi++) {
+      var hit = filtered[hi];
+      var hnm = hit && (hit._name || hit.name || hit.item);
+      if (!hnm) continue;
+      var hk0 = _hydKeyOf(hnm);
+      if (HYDR_FAMILY[hk0]) hydWinner[hk0] = hnm;
+    }
+    // Fold only when the carrier is actually in this pack.
+    var waterAnchor = hydWinner.water && _packedKeyHas(packedKeys, hydWinner.water) ? hydWinner.water : '';
+    var waterEntry = null;
+    var waterShares = [];
     for (var i = 0; i < filtered.length; i++) {
       var it = filtered[i];
       var name = it && (it._name || it.name || it.item);
       if (!it || !name || !_packedKeyHas(packedKeys, name)) continue;
+      var hydKey = _hydKeyOf(name);
+      // A second spelling of a family already stated is the same row under an
+      // old amount — never a second row beside it.
+      if (HYDR_FAMILY[hydKey] && hydWinner[hydKey] && hydWinner[hydKey] !== name) continue;
+      if (waterAnchor && (hydKey === 'cookWater' || hydKey === 'petWater')) {
+        waterShares.push({ kind: hydKey === 'cookWater' ? 'cook' : 'pet', grams: gearRowWeight(it) });
+        continue;
+      }
       // ONE weight seam. This used to read `Number(it.weight || 0)`, which is
       // 0 for every weightless row — so the Packed Items Summary printed 0 g for
       // a Down Parka the engine weighs at 450 g, and the distribution card (which
@@ -921,7 +961,17 @@ function _tierWord(which) {
       // them once, at the bottom.
       var bucket = _summaryCatFor(it);
       if (!byCat[bucket]) byCat[bucket] = [];
-      byCat[bucket].push({ item: it, name: name, wt: wt, role: role, cat: cat, unused: isUnused });
+      var entry = { item: it, name: name, wt: wt, role: role, cat: cat, unused: isUnused };
+      byCat[bucket].push(entry);
+      if (waterAnchor && hydKey === 'water') waterEntry = entry;
+    }
+    // Attach the breakdown to the row that carries it, in the checklist's own
+    // order (the meals' water, then the animals'). The weights above already
+    // count them: they are the water the carry row states.
+    if (waterEntry && waterShares.length) {
+      waterEntry.shares = waterShares.sort(function (a, b) {
+        return (a.kind === 'cook' ? 0 : 1) - (b.kind === 'cook' ? 0 : 1);
+      });
     }
     /* The rows inside each category are ordered the way the CHECKLIST paints
        them — by canonical subcategory, in the taxonomy's `subs` order. This
@@ -951,6 +1001,40 @@ function _tierWord(which) {
       byCat: byCat, packedWt: packedWt, wornWt: wornWt, consWt: consWt, count: count,
       unusedWt: unusedWt, unusedCount: unusedCount, flaggedCount: flaggedCount
     };
+  }
+
+  /** The plan's water breakdown in the summary — the LINE shape, not a row.
+   *
+   * Same facts as the checklist's line under Water Carry (`_planShareLineHtml`),
+   * because the two surfaces describe one bag: the family glyph, what the line
+   * is, that it is part of the carry above it, and how much of it the bag holds.
+   * It carries NO role badge and NO weight of its own — the water it accounts
+   * for is already inside the carry row above, and a second weight beside it was
+   * how the summary counted 2.6 kg of a 3.0 kg carry (user report 2026-12-10:
+   * "the former should have 1 packed row with the water carry and then 2 more
+   * lines with the cooking water and the pet water"). */
+  function _packSummaryShareLinesHtml(shares) {
+    var base = _esc(_tR('widget.gearpack.partOfWaterCarry', 'Part of Water Carry'));
+    var html = '';
+    for (var i = 0; i < shares.length; i++) {
+      var s = shares[i] || {};
+      var isCook = s.kind === 'cook';
+      var label = isCook
+        ? _tR('widget.gearpack.cookShareLine', 'Cooking & soaking water')
+        : _tR('widget.gearpack.petShareLine', 'Pet water');
+      var tip = isCook
+        ? _tR('widget.gearpack.cookShareTip', 'Part of Water Carry — the plan carries this water for the meals, so there is nothing to pack separately')
+        : _tR('widget.gearpack.petShareTip', 'Part of Water Carry — the plan carries this water for the animals, so there is nothing to pack separately');
+      var grams = Math.max(0, Number(s.grams) || 0);
+      var amount = grams > 0 ? (grams / 1000).toFixed(2) + ' L' : '';
+      html += '<div class="summary-item-row summary-item-share" role="note" title="' + _esc(tip)
+        + '" aria-label="' + _esc(label + (amount ? ' ' + amount : '') + ' — ' + tip) + '">'
+        + '<div class="sum-item-left"><span class="summary-item-visual" aria-hidden="true">' + _esc(_derivedHydrationGlyph(isCook ? 'cookWater' : 'petWater')) + '</span>'
+        + '<div><span class="summary-item-name">' + _esc(label) + '</span> <span class="summary-item-meta">(' + base + ')</span></div></div>'
+        + (amount ? '<span class="summary-item-share-amt">' + _esc(amount) + '</span>' : '')
+        + '</div>';
+    }
+    return html;
   }
 
   function _packSummarySectionsHtml(model) {
@@ -1018,6 +1102,8 @@ function _tierWord(which) {
             ? '<span class="sum-role-badge role-unused">' + _esc(_tR('widget.gearpack.modal.deadweight.unused', 'Unused')) + '</span>'
             : '') +
           '<span style="font-family:var(--font-mono, monospace); font-size:11px; font-weight:700; color:var(--text-secondary,#94a3b8); min-width:45px; text-align:right;">' + _esc(_fmtWt(row.wt)) + '</span></div></div>';
+        // The water's breakdown, directly under the row that carries it.
+        if (row.shares && row.shares.length) html += _packSummaryShareLinesHtml(row.shares);
       }
       html += '</div></div>';
     }

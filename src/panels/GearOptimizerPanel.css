@@ -2344,6 +2344,23 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .summary-item-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .summary-item-name { font-weight: 750; color: #fff; line-height: 1.25; }
 .summary-item-meta { font-size: 10px; color: var(--text-secondary, #94a3b8); line-height: 1.25; }
+/* A WATER BREAKDOWN LINE under the row that carries it. The plan's cooking water
+   and the animals' bottles ride in the same bag as Water Carry, so they are a
+   line of it rather than a row of their own: indented under the carrier, no
+   role badge, and the amount stated as the measure it is (litres), not as a
+   weight the total already counted. */
+.summary-item-row.summary-item-share {
+  padding: 2px 0 2px 18px; font-size: 11px;
+  border-bottom-style: dashed; border-bottom-color: rgba(148, 163, 184, 0.14);
+}
+.summary-item-row.summary-item-share .summary-item-visual {
+  width: 18px; height: 18px; flex-basis: 18px; background: transparent; font-size: 12px;
+}
+.summary-item-row.summary-item-share .summary-item-name { color: var(--text-secondary, #94a3b8); font-weight: 650; }
+.summary-item-share-amt {
+  font-family: var(--font-mono, monospace); font-size: 10.5px; font-weight: 700;
+  color: var(--text-tertiary, #64748b); min-width: 45px; text-align: right; flex: 0 0 auto;
+}
 .summary-item-brand { color: var(--accent, #22d3ee); font-weight: 750; }
 .summary-item-visual {
   width: 24px; height: 24px; flex: 0 0 24px; display: inline-flex; align-items: center; justify-content: center;
