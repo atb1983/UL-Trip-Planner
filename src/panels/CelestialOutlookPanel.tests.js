@@ -135,10 +135,9 @@ assert.match(panelSrc, /class="cel-deepsky-empty" hidden/,
   'an empty-grid note explains a filter that matches no tonight target');
 assert.match(cssSrc, /\.cel-deepsky-empty \{/,
   'the empty-grid note is styled');
-// The Starlink chip was only shown when a pass sat in the lookahead window;
-// it now shows whenever Starlink data exists (user request).
-assert.match(panelSrc, /var satelliteChip = ctype\.id === 'satellite' && starlinkAvailable/,
-  'the Starlink chip is available whenever Starlink data exists');
+// Satellites chip (combined Starlink + tracked) shows when combined count>0 or Starlink data exists.
+assert.match(panelSrc, /var satCombined[\s\S]*starlinkAvailable/,
+  'the Satellites chip is available when there are combined satellite entries or Starlink data exists');
 // Visible Tonight is a plain section (no nested accordion) to keep the
 // Tonight card compact and avoid duplicated expand/collapse levels.
 assert.match(panelSrc, /class="cel-deepsky-section">'[\s\S]+?class="cel-deepsky-toggle cel-deepsky-heading">/,
