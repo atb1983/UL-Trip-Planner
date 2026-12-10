@@ -858,7 +858,10 @@ function run() {
       'Sleep': { isKit: false, baseRoles: 2, tempTiers: 2, anyOf: 0, planVariesByTemp: true, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
       'Shelter': { isKit: true, baseRoles: 1, tempTiers: 1, anyOf: 1, planVariesByTemp: true, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
       'Cook & Hydration': { isKit: true, baseRoles: 4, tempTiers: 1, anyOf: 0, planVariesByTemp: true, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
-      'Essentials': { isKit: true, baseRoles: 6, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
+      // Essentials gained an activity axis with trekking poles (2026-12-10): the
+      // pole role is a HIKE's, so the catalogue is no longer uniformly `act:
+      // ['any']` and the category's suggestions change with the activity.
+      'Essentials': { isKit: true, baseRoles: 6, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: true, declaresActivityAxis: true },
       'Companion': { isKit: false, baseRoles: 2, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: true, declaresActivityAxis: true },
       // Other has NO base role: miscellaneous gear is optional by definition,
       // and calling it base made every Other row claim "always carried" (user
@@ -882,13 +885,13 @@ function run() {
     }
     // The two rows D1 was about, spelled out so the fix cannot be undone by a
     // catalogue edit that is otherwise reasonable: a category that GAINS a
-    // pinned row gains an axis (Companion), and one whose rows are uniformly
-    // `act: ["any"]` has none (Essentials) — which is what the panel's gate now
-    // reads instead of a list.
+    // pinned row gains an axis. Companion was the live one the old gate removed;
+    // Essentials was the dead one it kept, until trekking poles (user request
+    // 2026-12-10) gave it the hike-pinned role it now has.
     assert.equal(k.categoryAxisProfile('Companion').actVariedRows, 3,
       'Companion pins 3 of its 6 catalog rows to activities (the live axis the old gate removed)');
-    assert.equal(k.categoryAxisProfile('Essentials').actVariedRows, 0,
-      'Essentials pins none (the dead axis the old gate preserved)');
+    assert.equal(k.categoryAxisProfile('Essentials').actVariedRows, 2,
+      'Essentials pins its two pole rows to hiking (the axis trekking poles made live)');
     assert.equal(k.categoryAxisProfile('Backpack').actVariedRows, 4,
       'Backpack pins its waterproof kit rows (liner, cover, ultralight trash bag) to hiking/walking, plus the running belt');
     // The declared and measured halves agree — the same contract `--check`
@@ -1646,6 +1649,34 @@ function run() {
       assert.equal(JSON.stringify(actual.req), JSON.stringify(expected), `${category} ${k.TEMPS[bandIndex].key} coverage matches fixture`);
       assert.equal(JSON.stringify(actual.anyOf), JSON.stringify(documented.anyOfRule || []), `${category} ${k.TEMPS[bandIndex].key} anyOf matches fixture`);
     }
+  }
+  // ── Trekking poles are a HIKE's role (user request 2026-12-10) ──────────
+  {
+    const hike = k.requiredLayersForMode('Essentials', 'range2_5', '', 'recommended', 'overnight', 'hiking');
+    const walk = k.requiredLayersForMode('Essentials', 'range2_5', '', 'recommended', 'overnight', 'walk');
+    const run = k.requiredLayersForMode('Essentials', 'range2_5', '', 'recommended', 'overnight', 'running');
+    assert.ok(hike.req.indexOf('poles') !== -1,
+      'a hike asks for poles (got ' + JSON.stringify(hike.req) + ')');
+    assert.ok(walk.req.indexOf('poles') === -1 && run.req.indexOf('poles') === -1,
+      'a walk or a run does not');
+    assert.equal(hike.tiers.poles, k.TIER.RECOMMENDED,
+      'and they are a recommendation, not a footnote');
+    const ul = k.requiredLayersForMode('Essentials', 'range2_5', '', 'ultralight', 'overnight', 'hiking');
+    assert.ok(ul.req.indexOf('poles') === -1 && ul.optional.indexOf('poles') !== -1,
+      'Ultralight OFFERS poles without counting them (got ' + JSON.stringify(ul) + ')');
+    // The phone is the role a demotion once stranded: never again.
+    assert.ok(hike.req.indexOf('phone') !== -1 && ul.req.indexOf('phone') !== -1,
+      'the phone stays REQUIRED in every mode');
+    const sugg = k.suggestFor('Essentials', 'range2_5', 'hiking', 'recommended', 'overnight', '');
+    assert.ok(sugg.some((s) => s.layer === 'poles'),
+      'and the catalog answers the role with a row (got '
+        + JSON.stringify(sugg.map((s) => s.layer)) + ')');
+    const suggUl = k.suggestFor('Essentials', 'range2_5', 'hiking', 'ultralight', 'overnight', '');
+    assert.ok(suggUl.some((s) => s.layer === 'poles' && /UL /.test(String(s.name))),
+      'Ultralight is offered the lighter poles');
+    const walkSugg = k.suggestFor('Essentials', 'range2_5', 'walk', 'recommended', 'overnight', '');
+    assert.ok(!walkSugg.some((s) => s.layer === 'poles'),
+      'and a walk is not offered any');
   }
   const fixtureSource = fs.readFileSync(path.join(__dirname, '..', '..', 'fixtures', 'gear-optimizer-engine.json5'), 'utf8');
   // The fixture states the advisory/required boundary in PROSE as well as in
