@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "ebc0c30c46fe4102",
+      "dest": "d4f163c693b882bf",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -30,7 +30,7 @@
         "src/components/DurationSelection.html": "bd17216404d81a4c",
         "src/components/Error.html": "e3b0c44298fc1c14",
         "src/components/FetchBadge.html": "06088c433ddcdc13",
-        "src/components/GearEditDialog.html": "9c70e16081d73581",
+        "src/components/GearEditDialog.html": "d581b0d607e92174",
         "src/components/GearItemDetail.mjs": "d1fd764eff5f4bec",
         "src/components/GearPreviewOverlay.html": "ee2ceecc8c4db9c3",
         "src/components/GearSwapDialog.mjs": "687d22c84312efae",
@@ -94,7 +94,7 @@
         "src/panels/ApiKeysPanel.mjs": "a31bd29f7a5cb76a",
         "src/panels/BriefingPanel.css": "fd747340b9b9ccdd",
         "src/panels/BriefingPanel.mjs": "dfcae727211e80a1",
-        "src/panels/CalendarPanel.css": "4b2367497090f36f",
+        "src/panels/CalendarPanel.css": "08dba483b722cddd",
         "src/panels/CalendarPanel.mjs": "890cc5cc922957a4",
         "src/panels/CelestialOutlookConfigPanel.css": "794c741264be3542",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
@@ -234,7 +234,7 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "38392452e9d200fe",
+        "src/utils/ver.html": "fbed7d6c3aeb801f",
         "src/views/ActiveTripView.html": "30da77818d2734df",
         "src/views/ActiveTripView.mjs": "5bcb9a2a73d5c1b0",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "1611ae9d7e0b6ad5",
+      "dest": "2d8a11a179575703",
       "inputs": {
         "src/views/Landing.html": "645011295865cd9d"
       }
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "2897acc09066df38",
+      "dest": "9853b1679cfaa79c",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"

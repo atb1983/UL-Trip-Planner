@@ -3594,9 +3594,9 @@
             ${_fieldLabel('svgBox', _uiText('gear.edit.backpackSpecs', 'Backpack Specs'))}
             <div class="backpack-specs-row">
               <div class="field-group" style="flex:1; min-width:140px;">
-                ${_fieldLabel('svgRuler', _uiText('gear.edit.capacity', 'Capacity') + ' <span class="emc-opt">' + _uiText('gear.edit.optional', 'Optional') + '</span>', { sub: true })}
                 <div class="popover-anchor">
                   <div class="cp-metric-pill emc-metric-pill" id="bp-capacity-chip">
+                    <span class="cp-metric-pill-lbl"><span class="emc-lbl-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="8" width="18" height="8" rx="1.5"></rect><path d="M7.5 8v3"></path><path d="M12 8v4"></path><path d="M16.5 8v3"></path></svg></span><span class="cp-metric-pill-lbl-txt">${_uiText('gear.edit.capacity', 'Capacity')}</span></span>
                     <span class="cp-metric-pill-main">
                       <input class="cp-input cp-metric-pill-input" id="bp-capacity-val" type="text" inputmode="decimal" maxlength="6"
                              aria-label="${_uiText('gear.edit.capacityL', 'Capacity (L)')}" placeholder="" value="${bpCapacityVal !== null ? bpCapacityVal : ''}" />
@@ -3618,9 +3618,9 @@
                 <input type="hidden" id="edit-gear-capacity" value="${currentCapacityL}">
               </div>
               <div class="field-group" style="flex:1; min-width:170px;">
-                ${_fieldLabel('svgScale', _uiText('gear.edit.comfortWeight', 'Comfort weight') + ' <span class="emc-opt">' + _uiText('gear.edit.optional', 'Optional') + '</span>', { sub: true })}
                 <div class="popover-anchor">
                   <div class="cp-metric-pill emc-metric-pill" id="bp-comfort-chip">
+                    <span class="cp-metric-pill-lbl"><span class="emc-lbl-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v18"></path><path d="M5 6h14"></path><path d="m5 6-3 6a3 3 0 0 0 6 0L5 6z"></path><path d="m19 6-3 6a3 3 0 0 0 6 0l-3-6z"></path><path d="M8 21h8"></path></svg></span><span class="cp-metric-pill-lbl-txt">${_uiText('gear.edit.comfortWeight', 'Comfort weight')}</span></span>
                     <span class="cp-metric-pill-main">
                       <input class="cp-input cp-metric-pill-input" id="bp-comfort-val" type="text" inputmode="decimal" maxlength="6"
                              aria-label="${_uiText('gear.edit.comfortWeightKg', 'Comfort weight (kg)')}" placeholder="" value="${bpComfortKgVal !== null ? bpComfortKgVal : ''}" />
