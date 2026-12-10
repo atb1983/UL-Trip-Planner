@@ -3686,6 +3686,33 @@ function celestialPanelMount(slotEl, props) {
       });
     }
 
+    // The grid CARD is a button in its own right (`role="button"`, tabindex 0),
+    // so tapping anywhere on it must open the same detail its Inspect button
+    // opens. It was excluded from the pass below — that selector skips cards
+    // containing an Inspect button so the button is not wired twice — and only
+    // the button had a listener, so the card body (most of the surface) did
+    // nothing at all (user report 2026-12-10).
+    var gridCards = slotEl.querySelectorAll('#cel-view-grid-container .cel-card[data-event-idx]');
+    for (var gci = 0; gci < gridCards.length; gci++) {
+      (function (card) {
+        function openGridCard(ev) {
+          // Nested controls (the Inspect button, any future action) own their tap.
+          if (ev.target && ev.target.closest && ev.target.closest('button, a')) return;
+          if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+          if (ev.type === 'keydown') ev.preventDefault();
+          ev.stopPropagation();
+          var idx = parseInt(card.getAttribute('data-event-idx'), 10);
+          if (!isNaN(idx) && events[idx]) {
+            _openCelestialEventDetail(Object.assign({}, events[idx], {
+              description: _celDescTranslated(S, events[idx])
+            }));
+          }
+        }
+        card.addEventListener('click', openGridCard);
+        card.addEventListener('keydown', openGridCard);
+      })(gridCards[gci]);
+    }
+
     var nonTableItems = slotEl.querySelectorAll('.sheet-condensed .cel-item-clickable, #cel-view-grid-container .cel-item-clickable:not(:has(.cel-card-inspect-btn))');
     for (var nti = 0; nti < nonTableItems.length; nti++) {
       (function (el) {
