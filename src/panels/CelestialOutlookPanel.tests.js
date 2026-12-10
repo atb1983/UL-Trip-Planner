@@ -287,8 +287,8 @@ assert.ok(dictSrc.includes("'panel.celestial.visibleThatNight'") && dictSrc.incl
 
 // The day stepper (‹ Today · Dec 13 ›) lives inside the Tonight context card
 // (cel-solar-context) so it steers that card directly.
-assert.match(panelSrc, /cel-solar-context-daynav[\s\S]*_celDayNavHtml\(S\)/,
-  'the day stepper is rendered inside the Tonight context card');
+assert.match(panelSrc, /cel-solar-context-daynav-inline[\s\S]*_celDayNavHtml\(S\)/,
+  'the day stepper is rendered inside the Tonight context card summary');
 assert.match(panelSrc, /id="cel-day-prev"/, 'the stepper has a previous-day button');
 assert.match(panelSrc, /id="cel-day-next"/, 'the stepper has a next-day button');
 assert.match(panelSrc, /lunar-nav-inline sky-nav-inline cel-day-nav/,
