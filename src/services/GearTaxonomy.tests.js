@@ -584,6 +584,40 @@ function run() {
       assert.equal(named('Something Totally Unknown'), null, 'and a name the table does not know');
       assert.equal(named(''), null, 'an empty name never answers');
     }
+    // SLEEP CLOTHING IS SLEEP GEAR, NOT DAYWEAR (user report 2026-12-10:
+    // "missing sleep bottoms"). A "Sleep Leggings" is what an overnight trip
+    // wears INSIDE the bag, and the pack asks for it as Sleep's own `bottom`
+    // role. Filing it as Clothing>Bottoms closed a loop: the recommendation was
+    // added, filed as daywear, and the Sleep ask it was added for still read
+    // "missing" — while the pair suppressed the day's actual Bottoms row.
+    const SLEEP = 'Sleep 🛌';
+    assert.equal(pair('', 'Thermal Sleep Leggings'), SLEEP + '|' + SLEEP + '>Bottoms',
+      'sleep leggings file as Sleep > Bottoms, not as daywear');
+    assert.equal(pair('', 'Sleep Shorts'), SLEEP + '|' + SLEEP + '>Bottoms', 'sleep shorts too');
+    assert.equal(pair('', 'Thermal Sleep Top'), SLEEP + '|' + SLEEP + '>Top',
+      'and the sleep top as Sleep > Top');
+    assert.equal(pair('', 'Light Sleep Tee'), SLEEP + '|' + SLEEP + '>Top',
+      'a sleep tee is no headlamp (it used to file as Essentials > Headlamp)');
+    assert.equal(pair('', 'Sleep Mask / Earplugs'), SLEEP + '|' + SLEEP + '>Accessories',
+      'the sleep mask is a Sleep accessory');
+    assert.equal(pair('', 'Down Quilt'), SLEEP + '|' + SLEEP + '>Bag',
+      'the bag rules still answer first for a quilt');
+    assert.equal(pair('', 'Sleeping Bag Liner'), SLEEP + '|' + SLEEP + '>Bag',
+      'a sleeping bag liner is a Bag, not a garment');
+    assert.equal(pair('', 'Merino Leggings'), CL + '|' + CL + '>Bottoms',
+      'daywear leggings without the word Sleep are untouched');
+
+    // A PHONE'S ACCESSORIES ARE NOT THE PHONE (user report 2026-12-10): a case,
+    // a charger or a bag must not answer the trip's Mobile requirement.
+    assert.equal(pair('', 'Phone Case'), 'Other 📦|Other 📦>Electronics',
+      'a phone case is not a phone — it files as an accessory');
+    assert.equal(pair('', 'Phone Charger'), 'Other 📦|Other 📦>Electronics',
+      'and a charger is not the phone it charges');
+    assert.equal(pair('', 'Waterproof Phone Pouch'), 'Other 📦|Other 📦>Electronics',
+      'nor a pouch');
+    assert.equal(pair('', 'Mobile Phone'), 'Essentials 🧭|Essentials 🧭>Mobile',
+      'a real phone still files as Mobile');
+
     const shoeCoverPair = pair('Silicone Waterproof Shoe Covers');
     assert.ok(shoeCoverPair && shoeCoverPair.indexOf('Other 📦|') === 0,
       'a shoe cover is not a shoe — it files under Other (got ' + shoeCoverPair + ')');

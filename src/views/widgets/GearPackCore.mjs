@@ -6903,6 +6903,19 @@ function _scanTripTemps(dayArr, draft) {
     // still asked for one. Measured on the hero's debug list — "Mobile Phone"
     // named as not packed beside a ticked "Teléfono móvil" (user report
     // 2026-11-29: "but we do have").
+    // A PHONE'S ACCESSORIES ARE NOT THE PHONE (user report 2026-12-10). The
+    // phone rule below matches the WORD, so a "Bike Mobile Holder Clip", a
+    // "Phone Case" and a "Phone Charger" all read as the phone role and one
+    // 70 g holder covered the trip's Mobile requirement. The predicate is the
+    // ENGINE's (`GearKit.isPhoneAccessoryName`) — the drift sweep pins the two
+    // classifiers, and a second word list here is how they stop agreeing.
+    var phoneAccessory = false;
+    try {
+      var _gkPhone = _gk();
+      phoneAccessory = !!(_gkPhone && typeof _gkPhone.isPhoneAccessoryName === 'function'
+        && _gkPhone.isPhoneAccessoryName(rawName));
+    } catch (_) { phoneAccessory = false; }
+    if (phoneAccessory) return LAYERS.other;
     if (/\b(?:phone|smartphone|cell ?phone|iphone|mobile|tel[eé]fonos?|celulares?|m[oó]vil(?:es)?)\b/.test(rawName)) return LAYERS.phone;
     // Eyewear has no role of its own: sunglasses, goggles and "eye protection"
     // are CLOTHING accessories, so they answer the Accessories requirement. The
@@ -7074,6 +7087,16 @@ function _scanTripTemps(dayArr, draft) {
     if (name.indexOf('puffy') >= 0 || name.indexOf('down') >= 0 || name.indexOf('insulated') >= 0 || name.indexOf('fleece') >= 0) return LAYERS.insulation;
     if (name.indexOf('shell') >= 0 || name.indexOf('rain') >= 0 || name.indexOf('hardshell') >= 0) return LAYERS.shell;
     if (name.indexOf('pants') >= 0 || name.indexOf('bottom') >= 0 || name.indexOf('short') >= 0) return LAYERS.bottom;
+    // SLEEP CLOTHING BY NAME, before the daywear Bottoms/Active rules can claim
+    // it (user report 2026-12-10: "missing sleep bottoms"). A row saved without
+    // a subcategory — or with a daywear one — is still what an overnight trip
+    // wears in the bag, and the pack asks for it as Sleep's own `bottom` role.
+    // `Sleep` has to be a WORD so a merino baselayer stays daywear.
+    if (/\bsleep(?:ing)?\b/.test(name)) {
+      if (/\b(?:bottoms?|leggings?|leggins?|tights?|pants?|shorts?)\b/.test(name)) return LAYERS.bottom;
+      if (/\b(?:tops?|tees?|shirts?|t-?shirts?|hoodies?)\b/.test(name)) return LAYERS.top;
+      if (/\b(?:masks?|eye masks?|earplugs?|ear plugs?|socks?|booties)\b/.test(name)) return LAYERS.accessory;
+    }
     if (name.indexOf('sock') >= 0) return LAYERS.socks;
     if (name.indexOf('shoe') >= 0 || name.indexOf('boot') >= 0 || name.indexOf('microspik') >= 0) return LAYERS.shoes;
     if (name.indexOf('glove') >= 0 || name.indexOf('mitten') >= 0) return LAYERS.gloves;
@@ -9257,8 +9280,15 @@ function _scanTripTemps(dayArr, draft) {
       // `_isBottomName`): this scan used to test bare substrings too, so a
       // short-sleeved tee marked BOTTOMS present and the pack never drew the
       // Bottoms row it was missing (user report 2026-12-06).
-      if (lyr.cls === 'active' || _isActiveName(nm)) hasActive = true;
-      if (lyr.cls === 'bottom' || _isBottomName(nm)) hasBottom = true;
+      // …and every one of these asks for a CLOTHING role, so the pair a reader
+      // wears INSIDE the sleeping bag cannot answer it (user report 2026-12-10:
+      // "missing sleep bottoms"). A "Thermal Sleep Leggings" classifies as
+      // Sleep's `bottom`, and the bare class test below read that as the day's
+      // Bottoms: the trip carried no trousers and the pack still withheld the
+      // row. The predicate is the same one the recommendation's coverage check
+      // uses, so presence and coverage cannot disagree about the same pair.
+      if (_satisfiesLayer(it, 'active', null, 'Clothing')) hasActive = true;
+      if (_satisfiesLayer(it, 'bottom', null, 'Clothing')) hasBottom = true;
       if (_satisfiesLayer(it, 'shoes', null, 'Clothing')) hasShoes = true;
       if (_satisfiesLayer(it, 'socks', null, 'Clothing')) hasSocks = true;
       if (_satisfiesLayer(it, 'gloves', null, 'Clothing')) hasGloves = true;
@@ -9308,8 +9338,10 @@ function _scanTripTemps(dayArr, draft) {
       if (accRole === 'Neck'
           || /\b(buffs?|neck gaiters?|neck warmers?|neck tubes?|bandanas?|scarves?|scarfs?|snoods?|balaclavas?)\b/.test(nm)) hasNeck = true;
       if (warmHat) hasWarmHat = true;
-      if (lyr.cls === 'insulation' || nm.indexOf('puffy') >= 0 || nm.indexOf('down') >= 0 || nm.indexOf('fleece') >= 0) hasInsulation = true;
-      if (lyr.cls === 'shell' || nm.indexOf('shell') >= 0 || nm.indexOf('rain') >= 0 || nm.indexOf('waterproof') >= 0) hasShell = true;
+      // Same category guard for the outer layers: a dog's fleece or a pack's
+      // rain cover is not the garment this trip wears.
+      if (_satisfiesLayer(it, 'insulation', null, 'Clothing')) hasInsulation = true;
+      if (_satisfiesLayer(it, 'shell', null, 'Clothing')) hasShell = true;
     }
 
     var tempLow = wxCtx && wxCtx.tempLow != null ? wxCtx.tempLow : null;

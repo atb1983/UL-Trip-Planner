@@ -555,6 +555,30 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   // under Other — but 'electronics' is a word a file uses, and the row should
   // keep it instead of falling to the mapped group heading.
   { re: /\b(electronics?|headphones?|earphones?|earbuds?|airpods?|headsets?|speakers?|soundbar|e-?readers?|kindle|bluetooth|bluetooh)\b/, category: 'Other', sub: 'Electronics' },
+  // SLEEP BEFORE THE GARMENTS (user report 2026-12-10: "missing sleep bottoms").
+  // Everything an overnight trip wears or lies on inside the bag files under
+  // Sleep, and these rules have to run BEFORE the Clothing rules below — a
+  // "Thermal Sleep Leggings" is a garment by its words, so the Bottoms rule
+  // claimed it and the pair was filed as DAYWEAR. That closed a self-defeating
+  // loop: the pack recommended a sleep bottom, the reader added it, the closet
+  // filed it under Clothing, and Sleep's own `bottom` requirement still read
+  // "missing" — while the same pair quietly counted as the day's Bottoms and
+  // suppressed THAT row instead. `sleep(?:ing)?` must be a WORD, so a merino
+  // baselayer or an ordinary shorts row is untouched.
+  { re: /\b(sleeping bags?|quilts?|sleep(?:ing)? liners?|sleep sacks?|bivy (?:bag|cover))\b/, category: 'Sleep', sub: 'Bag' },
+  { re: /\b(sleeping pads?|sleep(?:ing)? mats?|air ?mats?|mattress|pads?)\b/, category: 'Sleep', sub: 'Pad' },
+  { re: /(?=[\s\S]*\bsleep(?:ing)?\b)(?=[\s\S]*\b(?:bottoms?|leggings?|leggins?|tights?|pants?|shorts?)\b)/, category: 'Sleep', sub: 'Bottoms' },
+  { re: /(?=[\s\S]*\bsleep(?:ing)?\b)(?=[\s\S]*\b(?:tops?|tees?|shirts?|t-?shirts?|hoodies?|long sleeves?)\b)/, category: 'Sleep', sub: 'Top' },
+  { re: /(?=[\s\S]*\bsleep(?:ing)?\b)(?=[\s\S]*\b(?:masks?|eye masks?|earplugs?|ear plugs?|accessor(?:y|ies)|socks?|booties|pillows?)\b)/, category: 'Sleep', sub: 'Accessories' },
+  { re: /\bpillows?\b/, category: 'Sleep', sub: 'Accessories' },
+  // A PHONE'S ACCESSORIES ARE NOT THE PHONE (user report 2026-12-10). A "Bike
+  // Mobile Holder Clip", a "Phone Case" or a "Phone Charger" names the phone it
+  // is FOR, and the phone rule below filed all three as Essentials > Mobile — so
+  // one 70 g holder answered the trip's Mobile requirement and the pack stopped
+  // asking for the phone that goes in it. Filed where the camera-holder rule
+  // above puts these: Other > Electronics, an accessory whose device is named.
+  { re: /(?=[\s\S]*\b(?:phones?|smartphones?|mobiles?|iphones?|cell ?phones?|tel[e\u00e9]fonos?|celulares?|m[o\u00f3]vil(?:es)?)\b)(?=[\s\S]*\b(?:holders?|clips?|clamps?|mounts?|cradles?|cases?|covers?|sleeves?|pouch(?:es)?|stands?|tripods?|gimbals?|chargers?|cables?|cords?|docks?|brackets?|adapters?|straps?)\b)/,
+    category: 'Other', sub: 'Electronics' },
   // Feet, legs, hands and head first: 'waterproof pants', 'gaiters' and 'arm
   // warmers' are garments, so a broader rule ahead of them would misfile them.
   { re: /\b(socks?|injinji)\b/, category: 'Clothing', sub: 'Socks' },
@@ -594,10 +618,8 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   // (user report 2026-11-23).
   { re: /\b(bras?)\b/, category: 'Clothing', sub: 'Active Layer' },
   { re: /\b(softshells?|hardshells?|windbreakers?|wind ?shells?|rain ?shells?|shells?)\b/, category: 'Clothing', sub: 'Shell' },
-  // Sleep
-  { re: /\b(sleeping bags?|quilts?|sleep(?:ing)? liners?|sleep sacks?|bivy (?:bag|cover))\b/, category: 'Sleep', sub: 'Bag' },
-  { re: /\b(sleeping pads?|sleep(?:ing)? mats?|air ?mats?|mattress|pads?)\b/, category: 'Sleep', sub: 'Pad' },
-  { re: /\bpillows?\b/, category: 'Sleep', sub: 'Accessories' },
+  // (Sleep's bag/pad/clothing rules live ABOVE, before the Clothing rules —
+  // see the note there.)
   // AN ACCESSORY THAT HOLDS A DEVICE IS NOT THE THING IT ATTACHES TO (user
   // report 2026-12-07: "this is not a backpack, this is a 'other' category" for
   // a "Backpack Camera Holder Clip"). The row is a 70 g clip that carries a

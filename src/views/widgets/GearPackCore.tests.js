@@ -2892,6 +2892,49 @@ async function runTests() {
       'overnight trip includes Sleep recommendations');
   });
 
+  await tester.group('sleep clothing is Sleep’s own role, and a phone holder is not the phone', (t) => {
+    // User report 2026-12-10: "missing sleep bottoms". Two dead ends met here:
+    //  (1) a sleep bottom was recommended, added, and filed as Clothing >
+    //      Bottoms by the closet, so the pack still saw the Sleep role as
+    //      missing — and the day’s own Bottoms row disappeared because the
+    //      classification read as daywear;
+    //  (2) the `phone` role matched the WORD, so a holder/case/charger covered
+    //      the Mobile requirement and the pack stopped asking for a phone.
+    const coldWx = { tempHigh: 2, tempLow: -4, rain: 0, precip: '0%', nightTemp: '-4°C' };
+    const overnight = { isOvernight: true, activity: 'hiking', startDate: '2026-12-20T08:00', durationHours: 30 };
+    const { api: empty } = buildCore();
+    const rows = empty._detectMissingMandatory([], coldWx, overnight) || [];
+    const sleepBottom = rows.filter((r) => r.category === 'Sleep' && r._layer && r._layer.cls === 'bottom')[0];
+    t.assert(!!sleepBottom, 'a sub-freezing overnight trip asks for a sleep bottom');
+    t.assert(!!sleepBottom && sleepBottom._badge === 'recommended',
+      'and its row is the RECOMMENDED answer, not an optional suggestion (got '
+        + JSON.stringify(sleepBottom && sleepBottom._badge) + ')');
+    t.assert(!!sleepBottom && String(sleepBottom.subcategory || '') === 'Sleep>Bottoms',
+      'filed under Sleep > Bottoms (got ' + JSON.stringify(sleepBottom && sleepBottom.subcategory) + ')');
+
+    // The pair the reader now owns, filed the way the taxonomy files it.
+    const leggings = { name: 'Thermal Sleep Leggings', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bottoms', weight: 160 };
+    const { api: owned } = buildCore();
+    const after = owned._detectMissingMandatory([leggings], coldWx, overnight) || [];
+    t.assert(!after.some((r) => r.category === 'Sleep' && r._layer && r._layer.cls === 'bottom'),
+      'owning a Sleep > Bottoms pair clears the sleep bottom ask (no add-it-again loop)');
+    t.assert(after.some((r) => r.category === 'Clothing' && r._layer && r._layer.cls === 'bottom'),
+      'and it does NOT count as the day’s Bottoms — the Clothing row is still asked for');
+
+    // A phone HOLDER is not the phone: the Mobile row stays, and the holder
+    // never answers it.
+    const holder = { name: 'Bike Mobile Holder Clip', category: 'Other', subcategory: 'Other>Electronics', weight: 70 };
+    const { api: holderApi } = buildCore();
+    const holderRows = holderApi._detectMissingMandatory([holder], { tempHigh: 20, tempLow: 12, rain: 0, precip: '0%' }, { activity: 'hiking' }) || [];
+    t.assert(holderRows.some((r) => r._layer && r._layer.cls === 'phone'),
+      'a phone holder does not satisfy the Mobile requirement');
+    const phone = { name: 'iPhone 15', category: 'Essentials', subcategory: 'Essentials>Mobile', weight: 220 };
+    const { api: phoneApi } = buildCore();
+    const phoneRows = phoneApi._detectMissingMandatory([phone], { tempHigh: 20, tempLow: 12, rain: 0, precip: '0%' }, { activity: 'hiking' }) || [];
+    t.assert(!phoneRows.some((r) => r._layer && r._layer.cls === 'phone'),
+      'a real phone still answers it');
+  });
+
   await tester.group('_detectMissingMandatory: a 0 g closet item is not a recommendation', (t) => {
     // User report 2026-11-25: an owned pair of socks with no recorded grams
     // rendered as a ✨ RECOMMENDED row with a `--` weight. The checklist

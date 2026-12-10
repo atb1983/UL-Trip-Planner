@@ -86,6 +86,31 @@
       regex: /\bpad\b|\bmat\b|mattress|neoair|xlite|xtherm|tensor|zlite|switchback|flexmat|air pad|foam pad|sleeping pad/i
     },
     {
+      // SLEEP CLOTHING IS SLEEP GEAR, NOT DAYWEAR (user report 2026-12-10:
+      // "missing sleep bottoms"). A "Thermal Sleep Leggings" is what an
+      // overnight trip wears INSIDE the bag, and the pack asks for it as
+      // Sleep's own `bottom` role — but 'leggings'/'shorts'/'tee' fired the
+      // Clothing rules below, so the pair was filed as daywear. The loop that
+      // closed was: the pack recommended a sleep bottom, the reader added it,
+      // the closet filed it under Clothing, and the Sleep requirement still read
+      // "missing" while the pair counted as the day's Bottoms. Ordered BEFORE
+      // every Clothing rule, and after the bag/pad ones so a sleeping bag liner
+      // still files as a Bag. `sleep(?:ing)?` must be a WORD.
+      category: 'Sleep 🛌', subCategory: 'Bottoms', weightType: 0,
+      tags: ['sleep'],
+      regex: /(?=.*\bsleep(?:ing)?\b)(?=.*\b(?:bottoms?|leggings?|leggins?|tights?|pants?|shorts?)\b)/i
+    },
+    {
+      category: 'Sleep 🛌', subCategory: 'Top', weightType: 0,
+      tags: ['sleep'],
+      regex: /(?=.*\bsleep(?:ing)?\b)(?=.*\b(?:tops?|tees?|shirts?|t-?shirts?|hoodies?|long sleeves?)\b)/i
+    },
+    {
+      category: 'Sleep 🛌', subCategory: 'Accessories', weightType: 0,
+      tags: ['sleep', 'accessories'],
+      regex: /(?=.*\bsleep(?:ing)?\b)(?=.*\b(?:masks?|eye masks?|earplugs?|ear plugs?|socks?|booties)\b)/i
+    },
+    {
       // A PHONE HOLDER IS NOT A TENT STAKE. The Stakes rule used to carry a bare
       // `\bclips?\b`, so "Bike Mobile Holder Clip" imported as Shelter › Stakes
       // (user report 2026-12-06: "this is a ´others´ category not a shelter->
@@ -1187,7 +1212,20 @@
       }
       // DID THE DESCRIPTION FILE IT?
       var notes = String(item.notes || item.description || item.desc || '').trim();
-      var proved = false;
+      // A SLEEP GARMENT FILED AS DAYWEAR needs no further proof (user report
+      // 2026-12-10: "missing sleep bottoms"). The rows this heal exists for were
+      // written by a rule that put 'leggings'/'shorts'/'tee' before the word
+      // Sleep, and there is no daywear reading of "Thermal Sleep Leggings" to
+      // preserve — so the name alone is the evidence, exactly as the pack rule
+      // above treats its own misfilings. Narrow: the name must carry the WORD
+      // sleep and the answer must be Sleep.
+      var sleepWear = /\bsleep(?:ing)?\b/i.test(String(item.name))
+        && /^sleep/i.test(catKey(answer.category))
+        // The CLOTHING halves only: a bag/pad/accessory misfiling keeps the
+        // conservative notes rule (a liner filed under Stakes is not part of
+        // this report, and the reader's own filing still deserves its proof).
+        && /^(bottoms?|top)$/i.test(String(answer.subCategory || ''));
+      var proved = sleepWear;
       if (notes) {
         var wide = null;
         try { wide = detect(String(item.name) + ' ' + notes); } catch (_) { wide = null; }

@@ -621,6 +621,37 @@ function run() {
     assert.equal(det.detect('Small battery pack - powerbank').subCategory, 'Electronics', 'battery pack/powerbank is Electronics');
   }
 
+  // Sleep clothing is Sleep gear, not daywear (user report 2026-12-10:
+  // "missing sleep bottoms"). The detector filed a "Thermal Sleep Leggings" as
+  // Clothing > Bottoms because 'leggings' fired before the word Sleep, so the
+  // pair a reader added from the pack's own recommendation never answered the
+  // Sleep requirement it was added for.
+  {
+    const leggings = det.detect('Thermal Sleep Leggings');
+    assert.equal(leggings.category, 'Sleep 🛌', 'sleep leggings are Sleep, not Clothing');
+    assert.equal(leggings.subCategory, 'Bottoms', 'and land in the Bottoms sub');
+    assert.equal(det.detect('Sleep Shorts').subCategory, 'Bottoms', 'sleep shorts too');
+    assert.equal(det.detect('Thermal Sleep Top').subCategory, 'Top', 'the sleep top files as Top');
+    assert.equal(det.detect('Light Sleep Tee').subCategory, 'Top', 'and a sleep tee is no daywear tee');
+    assert.equal(det.detect('Sleep Mask / Earplugs').subCategory, 'Accessories',
+      'the sleep mask is a Sleep accessory');
+    assert.equal(det.detect('Merino Leggings').category, 'Clothing 🧥',
+      'daywear leggings without the word Sleep are untouched');
+
+    // The stored rows the old rule wrote are refiled — the same narrow heal the
+    // pack-accessory rows get, and only for a name that says Sleep.
+    const items = [
+      { name: 'Thermal Sleep Leggings', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', weight: 160 },
+      { name: 'Merino Leggings', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', weight: 140 },
+    ];
+    assert.equal(det.repairTextRefiledRows(items), true, 'the misfiled sleep bottom is repaired');
+    assert.equal(items[0].category, 'Sleep 🛌', 'the pair moves to Sleep');
+    assert.equal(items[0].subcategory, 'Sleep 🛌>Bottoms', 'under its own sub');
+    assert.equal(items[0].weight, 160, 'its own weight is untouched');
+    assert.equal(items[1].category, 'Clothing 🧥', 'daywear leggings are left exactly as they are');
+    assert.equal(det.repairTextRefiledRows(items), false, 'a second pass is a no-op');
+  }
+
   console.log('gear-detection.tests.js: all assertions passed');
 }
 
