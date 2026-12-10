@@ -11,7 +11,11 @@
  *
  * THE CONTRACT, both halves pinned here: with no stored preference the panel
  * offers unowned catalogue gear (and says so in the control), and with
- * `td_gop_suggest_unowned = 0` the same view offers none of it. A missing or
+ * `td_gop_suggest_unowned = 0` it hides the ADVICE — the extra layers the
+ * catalogue would sell. A layer the trip itself REQUIRES keeps its catalogue
+ * answer either way (user report 2026-12-10: "still not see bottom or top sleep
+ * elements" — a cold overnight needs a Sleep Top and Bottom, and turning advice
+ * off emptied both columns while the simulator drawer named them). A missing or
  * unreadable key must keep the planning surface — only an explicit OFF turns it
  * off — so the default case is asserted against a storage map that has no key
  * at all.
@@ -66,14 +70,19 @@ test('suggestions are ON by default, with no stored preference at all', () => {
     'and the matrix offers unowned catalogue gear (an empty closet still gets advice)');
 });
 
-test('turning the option off leaves only the gear the closet has', () => {
+test('turning the option off hides the advice, never a required layer\u2019s answer', () => {
   const html = loadPanel({ td_gop_suggest_unowned: '0' }).GearOptimizerPanel.getContent({});
   assert.ok(/id="gop-suggest-toggle"[^>]*aria-pressed="false"/.test(html),
     'the control reads OFF');
   assert.ok(html.indexOf('Suggest gear I don’t own (OFF)') !== -1,
     'and says so in its label');
-  assert.strictEqual(suggestionMarkers(html), 0,
-    'with no catalogue recommendation drawn anywhere in the view');
+  // The day-clothing ladder REQUIRES an active / bottom / shoes / socks answer
+  // at every band, so an empty closet still gets those answers. What the option
+  // removes is every column the trip does not state — it cannot leave a required
+  // cell blank, which is what made the sleep rows look missing.
+  assert.ok(suggestionMarkers(html) > 0,
+    'a required column still names its catalogue answer');
+  assert.ok(html.indexOf('data-chip-sug=') !== -1, 'drawn as a NOT-IN-CLOSET chip');
 });
 
 test('an unreadable preference keeps suggestions on', () => {
@@ -89,31 +98,42 @@ function cellHasReveal(html, key) {
   return String(html).slice(at, at + 1200).indexOf('data-m-sug-on') !== -1;
 }
 
-test('a column whose picks the option hides says so instead of looking empty', () => {
-  // User report 2026-12-10: "we are missing the recommendations for the sleep
-  // category in some subcategories, i.e. bottom, top and pad". The catalogue has
-  // an answer for all three at every band; the option was hiding it, and an
-  // empty cell looked identical to a column with no answer at all.
+/** The rendered band row for one temperature key ('' when it is not drawn). */
+function bandRow(html, bandKey) {
+  const rows = String(html).split('<tr class="gop-rule-row').slice(1);
+  for (const row of rows) {
+    if (row.indexOf('data-open-anatomy-temp="' + bandKey + '"') !== -1) return row;
+  }
+  return '';
+}
+
+test('the sleep top / bottom / pad answers survive the option being off', () => {
+  // User reports 2026-12-10, twice: "we are missing the recommendations for the
+  // sleep category in some subcategories, i.e. bottom, top and pad", then, after
+  // the ✨ reveal shipped, "still not see bottom or top sleep elements". A cold
+  // overnight REQUIRES the pad, the bag and a top and bottom to sleep in, so the
+  // catalogue's answer for those columns is the trip's answer, not advice.
   const off = loadPanel({
     td_gop_cat: 'Sleep', td_gop_style: 'overnight', td_gop_sim: '0',
     td_gop_suggest_unowned: '0',
   }).GearOptimizerPanel.getContent({});
-  assert.strictEqual(suggestionMarkers(off), 0,
-    'with the option off no catalogue chip is drawn');
-  assert.ok(off.indexOf('gop-cell-add--advice') !== -1,
-    'but the empty cells carry the reveal treatment, not the plain create ✚');
-  for (const layer of ['bottom', 'top', 'pad']) {
-    assert.ok(cellHasReveal(off, 'range2_5|any|' + layer),
-      'the ' + layer + ' cell offers to show the picks it is withholding');
-  }
+  const cold = bandRow(off, 'range2_5');
+  assert.ok(cold !== '', 'the 1–4 °C row rendered');
+  assert.ok(cold.indexOf('Merino Sleep Top') !== -1,
+    'the Sleep Top answer is drawn with the option off');
+  assert.ok(cold.indexOf('Sleep Leggings') !== -1,
+    'and so is the Sleep Bottom (got ' + cold.replace(/\s+/g, ' ').slice(0, 200) + ')');
+  assert.ok(cold.indexOf('Light Sleeping Pad') !== -1, 'and the Pad');
+  assert.strictEqual(off.indexOf('gop-cell-add--advice'), -1,
+    'no cell offers a ✨ reveal for a pick it already shows');
 
-  // …and that offer is true: turning the option on fills the same cells.
+  // …and turning the option ON changes nothing about those cells: they are the
+  // requirement, so their answer is not something the option owns.
   const on = loadPanel({
     td_gop_cat: 'Sleep', td_gop_style: 'overnight', td_gop_sim: '0',
   }).GearOptimizerPanel.getContent({});
-  assert.ok(suggestionMarkers(on) > 0, 'the catalogue picks are drawn once it is on');
-  for (const layer of ['bottom', 'top', 'pad']) {
-    assert.ok(!cellHasReveal(on, 'range2_5|any|' + layer),
-      'and no cell offers a reveal for a pick it already shows (' + layer + ')');
+  const warmOn = bandRow(on, 'range2_5');
+  for (const name of ['Merino Sleep Top', 'Sleep Leggings', 'Light Sleeping Pad']) {
+    assert.ok(warmOn.indexOf(name) !== -1, 'the same cell answers with the option on (' + name + ')');
   }
 });

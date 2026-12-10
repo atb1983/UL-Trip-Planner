@@ -2474,19 +2474,33 @@
         sugs.push(Object.assign({}, catalog[s], { required: isReq }));
       }
     }
+    // ═══ A REQUIRED LAYER KEEPS ITS ANSWER ═══
+    // "Suggest gear I don't own" governs ADVICE — the extra layers the catalogue
+    // would sell a reader — not the answer to a gap the TRIP states. The option
+    // used to empty the list for every column, so a cold overnight's Sleep Top
+    // and Sleep Bottom sat empty while the simulator drawer named them ("still
+    // not see bottom or top sleep elements", user report 2026-12-10 — twice, the
+    // second time after the ✨ reveal shipped: a control the reader has to find
+    // is not an answer). `isRequired` is the requirement scope — the temperature
+    // ladder, the weather rules and the trip shape all fold into it — so the
+    // catalogue answer for a required column stays visible, wearing the same
+    // NOT-IN-CLOSET badge as any other unowned pick. Advised-only columns (the
+    // any-of groups, which are alternatives rather than a stated need) still
+    // honour the option and keep the ✨ reveal.
+    var keepGapAnswer = !anyOnly && isRequired;
+    var hideAdvice = !_suggestUnowned && !keepGapAnswer;
     // A CARD THE OPTION IS HIDING IS STILL AN ANSWER (user report 2026-12-10:
     // "we are missing the recommendations for the sleep category in some
-    // subcategories, i.e. bottom, top and pad"). With "Suggest gear I don't
-    // own" OFF this list is emptied, so a required column with nothing in the
-    // closet drew the same bare ✚ as a column the catalogue has no answer for
-    // at all — the reader cannot tell "nothing exists" from "we have a pick and
-    // you turned its display off". The pre-gate list is kept so the cell can
-    // say which one it is.
-    var withheldSugs = _suggestUnowned ? [] : sugs.slice();
+    // subcategories, i.e. bottom, top and pad"). The pre-gate list is kept so a
+    // cell whose picks ARE withheld can say so instead of looking like a column
+    // the catalogue has no answer for.
+    var withheldSugs = hideAdvice ? sugs.slice() : [];
     // …and only while the reader asked for unowned suggestions (see
     // `_suggestUnowned`). Coverage is computed below from this list, so a cell
-    // stops claiming a purchase answers it.
-    sugs = _sugsFor(sugs);
+    // that hides its advice stops claiming a purchase answers it — while a
+    // REQUIRED layer keeps the list it just built (that is the same list the
+    // cell would draw, so there is nothing to gate a second time).
+    if (hideAdvice) sugs = [];
     // ONE PICK PER WEATHER ROLE (user report, 2026-11-23: the 2-5 C Running
     // carry cell recommended TWO items from the same category — "Daypack
     // 20-25 L" AND "Running Belt 1 L"). A cell asks one question ("what
