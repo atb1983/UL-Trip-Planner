@@ -1455,8 +1455,11 @@ await tester.group('the NOT-IN-CLOSET warning has MOVED to the pack advisory (no
       'Unpack All button captured a click handler');
     unpackAll._handlers.click();
     const afterNone = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(Object.keys(afterNone).length === 0,
-      'Unpack All clears the checklist');
+    // UNPACK IS NOT DELETE (user report 2026-12-10): the ticks clear and the
+    // rows stay, so the checklist still lists the gear the trip carries.
+    t.assert(Object.keys(afterNone).length > 0
+      && Object.keys(afterNone).every((k) => afterNone[k] === false),
+      'Unpack All untickes every row and keeps them (got ' + JSON.stringify(afterNone) + ')');
 
     // Confirm CTA: partial pack → persists packedComplete via _persistConfirm
     // (no globalFinishPacking in this context).

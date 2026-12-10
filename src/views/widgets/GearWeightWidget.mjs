@@ -883,7 +883,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
         unpackAllBtn.addEventListener('click', function () {
           gearPackChecklistMutation('unpackAll');
           _refreshSideAndPack();
-          if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('widget.gear.actions.unpackAll','Unpack All'))||'Unpack All'), ((window.globalT&&window.globalT('widget.gear.toast.unpackAll','Pack cleared.'))||'Pack cleared.'));
+          if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('widget.gear.actions.unpackAll','Unpack All'))||'Unpack All'), ((window.globalT&&window.globalT('widget.gear.toast.unpackAll','Every row unticked \u2014 your checklist is unchanged.'))||'Every row unticked \u2014 your checklist is unchanged.'));
         });
       }
       var confirmBtn = slotEl.querySelector('[data-gw-confirm]');

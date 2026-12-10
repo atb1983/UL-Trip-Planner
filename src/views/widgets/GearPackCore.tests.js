@@ -1638,8 +1638,9 @@ async function runTests() {
     const after = sb.api._getPackedState();
     t.assert(after['Cheese, crackers & olives'] === false,
       'the plan row survives the switch, still unpacked (got ' + JSON.stringify(after) + ')');
-    t.assert(after['Puffy Jacket'] === undefined,
-      'the user\u2019s own row is unpacked away as before');
+    t.assert(after['Puffy Jacket'] === false,
+      'the user\u2019s own row is unpacked, not dropped from the list (got '
+        + JSON.stringify(after['Puffy Jacket']) + ')');
   });
 
   await tester.group('_getPackedState: live checklist beats plan snapshot; legacy arrays heal', (t) => {
@@ -6192,16 +6193,20 @@ async function runTests() {
     t.assert(storage.td_gear_checklist.indexOf('true') !== -1,
       'precondition: the pack has packed rows');
     t.assert(api._setGearMode('ultralight') === 'ultralight', 'the mode write lands');
-    t.assert(storage.td_gear_checklist === '{}',
-      'and the switch unpacked every row (got ' + storage.td_gear_checklist + ')');
+    const switched = JSON.parse(storage.td_gear_checklist);
+    t.assert(switched['Rain Shell'] === false && switched['Puffer Jacket'] === false,
+      'and the switch untickes every row WITHOUT deleting it (got ' + storage.td_gear_checklist + ')');
+    t.assert(Object.keys(switched).every(function (k) { return switched[k] === false; }),
+      'no row is left claimed as packed (got ' + storage.td_gear_checklist + ')');
     // …not deleted them. The plan's rows have no closet record, so the ghost map
     // is their ONLY home: emptying it removed the rows from "From your meal
     // plan" when the strategy changed.
     const switchGhosts = api._getGhostPacked();
     t.assert(!!switchGhosts['Noodle Soup'],
       'the plan\u2019s own row is still there — the switch clears its tick, not the row');
-    t.assert(!switchGhosts['Trail Bar'],
-      'while a placeholder the user packed is cleared with every other tick');
+    t.assert(!!switchGhosts['Trail Bar'] && switchGhosts['Trail Bar'].list === true,
+      'while a placeholder the user packed keeps its row, unticked (got '
+        + JSON.stringify(switchGhosts['Trail Bar']) + ')');
     // …but re-writing the mode it is ALREADY on is not a switch: a re-render
     // that re-states the current mode must not wipe the user's ticks.
     api.gearPackChecklistMutation('toggle', { name: 'Rain Shell' });
@@ -6212,7 +6217,12 @@ async function runTests() {
       're-selecting the current mode leaves the pack alone (got ' + storage.td_gear_checklist + ')');
   });
 
-  await tester.group('Unpack All empties every row, plan rows included', (t) => {
+  // UNPACK IS NOT DELETE (user report 2026-12-10: "unpack all mean just unpack,
+  // do not remove the gear from the gear checklist"). The verb clears the ticks;
+  // the rows are the list and stay. In MANUAL the checklist's key set IS the
+  // list, so the old `{}` emptied the pack itself and left the footer offering
+  // Pack All on an empty list.
+  await tester.group('Unpack All untickes every row and keeps the rows', (t) => {
     const seed = () => ({
       'htfp_pack_mode': 'AUTO',
       'td_gear_checklist': JSON.stringify({ Tent: true, 'Water Carry 1.0L': true }),
@@ -6226,20 +6236,34 @@ async function runTests() {
     const auto = buildCore({ storage: seed() });
     const res = auto.api.gearPackChecklistMutation('unpackAll');
     const after = auto.api._getPackedState();
-    t.assert(Object.keys(after).length === 0,
-      'AUTO empties the plan row with the rest (got ' + JSON.stringify(after) + ')');
+    t.assert(after['Tent'] === false && after['Water Carry 1.0L'] === false,
+      'AUTO keeps both rows and untickes them (got ' + JSON.stringify(after) + ')');
+    t.assert(Object.keys(after).length >= 2,
+      'no row leaves the checklist (got ' + JSON.stringify(after) + ')');
+    t.assert(Object.keys(auto.api._packedKeySet(after)).length === 0,
+      'and nothing reads as packed any more');
     t.assert(res.changed === true,
       'and the press reports the change it made');
     const autoGhosts = auto.api._getGhostPacked();
     t.assert(!!autoGhosts['Noodle Soup'],
       'AUTO keeps the plan row\u2019s placeholder — the row is the plan\u2019s, not a packed claim');
-    t.assert(!autoGhosts['Trail Bar'],
-      'and clears a placeholder the user packed, like every other tick');
+    t.assert(!!autoGhosts['Trail Bar'] && autoGhosts['Trail Bar'].list === true,
+      'and a placeholder the user packed keeps its row, unticked (got '
+        + JSON.stringify(autoGhosts['Trail Bar']) + ')');
+    // The list still draws it, and draws it UNTICKED: `_mergeGhostRows` reads
+    // the tick from the checklist, never from the placeholder's presence.
+    const drawn = auto.api._mergeGhostRows([{ name: 'Tent', category: 'Shelter', weight: 900 }]);
+    const trailBar = drawn.filter(function (r) { return r && r.name === 'Trail Bar'; })[0];
+    t.assert(!!trailBar, 'so the row is still painted after the unpack');
+    t.assert(!!trailBar && trailBar.packed === false,
+      'as an unpacked row (got ' + JSON.stringify(trailBar && trailBar.packed) + ')');
 
     const manual = buildCore({ storage: Object.assign(seed(), { 'htfp_pack_mode': 'MANUAL' }) });
     manual.api.gearPackChecklistMutation('unpackAll');
-    t.assert(Object.keys(manual.api._getPackedState()).length === 0,
-      'MANUAL empties the whole pack too — the mode no longer decides who can untick');
+    const manualAfter = manual.api._getPackedState();
+    t.assert(manualAfter['Tent'] === false && manualAfter['Water Carry 1.0L'] === false
+      && Object.keys(manual.api._packedKeySet(manualAfter)).length === 0,
+      'MANUAL keeps its rows too, and untickes them — the mode no longer decides who can untick');
 
     const cleared = buildCore({ storage: seed() });
     cleared.api.gearPackChecklistMutation('clear');
@@ -6294,10 +6318,12 @@ async function runTests() {
     const all = buildCore({ storage: seed(), lastApiResult: { totalList: [{ name: 'Tent' }, { name: 'Headlamp' }] } });
     const unpacked = all.api.gearPackChecklistMutation('unpackAll');
     const afterAll = live(all.api);
-    t.assert(unpacked.changed === true && all.storage['td_gear_checklist'] === '{}',
-      'Unpack All empties the live checklist');
-    t.assert(Object.keys(afterAll.ghosts).length === 0,
-      'and clears the ghost map, which means "packed and not in your closet"');
+    t.assert(unpacked.changed === true
+        && all.storage['td_gear_checklist'] === '{"Tent":false,"Headlamp":false,"Bivy":false}',
+      'Unpack All untickes the live checklist and keeps its rows (got '
+        + all.storage['td_gear_checklist'] + ')');
+    t.assert(Object.keys(afterAll.ghosts).length === 1 && afterAll.ghosts.Bivy.list === true,
+      'and the placeholder row stays, unticked (got ' + JSON.stringify(afterAll.ghosts) + ')');
     t.assert(afterAll.progress.packed === 0,
       'so the count every surface states drops to 0 (got ' + afterAll.progress.packed + ')');
     t.assert(afterAll.painted.length === 0,
