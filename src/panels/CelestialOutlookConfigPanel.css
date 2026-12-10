@@ -1,12 +1,12 @@
 /* ═══════════════════════════════════════════════════════════════════
    CelestialOutlookConfigPanel — extracted from inline <style>
    ═══════════════════════════════════════════════════════════════════ */
-.necfg { padding: 4px 2px 8px; color: var(--text-primary, #f8fafc); }
-.necfg-intro { font-size: 11px; color: var(--text-secondary, #94a3b8); line-height: 1.5; margin-bottom: 12px; }
-.necfg-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; margin-bottom: 8px; }
+.necfg { padding: 2px 0 6px; color: var(--text-primary, #f8fafc); }
+.necfg-intro { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; margin: 0 2px 10px; }
+.necfg-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; margin-bottom: 6px; }
 .necfg-body { flex: 1; min-width: 0; }
-.necfg-title { font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc); }
-.necfg-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; margin-top: 2px; }
+.necfg-title { font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 700; color: var(--text-primary, #f8fafc); line-height: 1.25; }
+.necfg-desc { font-size: 10px; color: var(--text-secondary, #94a3b8); line-height: 1.35; margin-top: 2px; }
 
 /* ── Self-contained switch visuals ───────────────────────────────────
    The canonical .pref-switch track/knob styles live inside
@@ -91,11 +91,11 @@
 
 /* ── Best viewing times strip ──────────────────────────────────────── */
 .necfg-best-times {
-  margin-bottom: 14px;
-  padding: 10px 12px;
-  background: linear-gradient(135deg, rgba(56,189,248,0.08) 0%, rgba(16,185,129,0.06) 100%);
-  border: 1px solid rgba(56,189,248,0.18);
-  border-radius: 12px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  background: rgba(56,189,248,0.05);
+  border: 1px solid rgba(56,189,248,0.14);
+  border-radius: 10px;
 }
 .necfg-best-title {
   font-family: 'Sora', sans-serif;
@@ -108,33 +108,41 @@
 }
 .necfg-best-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 6px;
 }
 .necfg-best-item {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  background: rgba(0,0,0,0.25);
+  background: rgba(0,0,0,0.18);
   border-radius: 8px;
-  border: 1px solid rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.05);
+  min-width: 0;
 }
 .necfg-best-ico {
-  font-size: 14px;
-  line-height: 1;
+  width: 26px; height: 26px; border-radius: 7px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--necfg-tint, #f59e0b);
+  background: color-mix(in srgb, var(--necfg-tint, #f59e0b) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--necfg-tint, #f59e0b) 24%, transparent);
 }
+.necfg-best-ico .ul-ico-svg, .necfg-best-ico svg { width: 14px; height: 14px; display:block; }
+.necfg-best-copy { display:flex; flex-direction:column; min-width:0; }
 .necfg-best-label {
   font-size: 9px;
   font-weight: 700;
   color: var(--text-secondary, #94a3b8);
-  line-height: 1.3;
+  line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .necfg-best-time {
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--text-primary, #f8fafc);
   margin-top: 1px;
+  white-space: nowrap;
 }
 /* ── Grouped options (2026-09 user request) ─────────────────────────
    Nine flat category toggles was too many. Categories are now grouped
@@ -145,20 +153,20 @@
    The master switch reuses the canonical .necfg-row .necfg-switch track
    and knob styles above by sharing the .necfg-row class (no duplicated
    switch CSS), plus a "mixed" state for a partially-enabled group. */
-.necfg-group { margin-bottom: 10px; }
+.necfg-group { margin-bottom: 8px; }
 .necfg-ghead {
   margin-bottom: 0;
-  background: linear-gradient(135deg, rgba(56,189,248,0.06) 0%, rgba(255,255,255,0.01) 100%);
-  border-color: rgba(56,189,248,0.16);
+  background: rgba(255,255,255,0.03);
+  border-color: rgba(255,255,255,0.09);
+  align-items: flex-start;
 }
-.necfg-ghead .necfg-title { font-size: 12.5px; }
+.necfg-ghead .necfg-title { font-size: 12px; }
 .necfg-gsub {
-  margin-top: 4px;
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
   color: var(--text-tertiary, #64748b);
+  white-space: nowrap;
 }
 /* Partially-enabled group: amber half state, distinct from the green ✓. */
 .necfg-ghead .necfg-switch[aria-checked="mixed"]::before {
@@ -210,3 +218,36 @@
   border-left: 2px solid rgba(56, 189, 248, 0.2);
 }
 .necfg-group-items[hidden] { display: none; }
+
+/* Compact/icon polish */
+.necfg-row-ico {
+  width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--necfg-tint, #94a3b8);
+  background: color-mix(in srgb, var(--necfg-tint, #94a3b8) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--necfg-tint, #94a3b8) 22%, transparent);
+}
+.necfg-row-ico .ul-ico-svg, .necfg-row-ico svg { width: 14px; height: 14px; display:block; }
+.necfg-row-ico--group { width: 30px; height: 30px; border-radius: 9px; }
+.necfg-row-ico--group .ul-ico-svg, .necfg-row-ico--group svg { width: 15px; height: 15px; }
+.necfg-title-row { display:flex; align-items:baseline; gap:8px; justify-content:space-between; }
+.necfg-row--cat { padding: 7px 10px; margin-bottom: 4px; background: transparent; border-color: rgba(255,255,255,0.05); }
+.necfg-row--cat .necfg-desc { margin-top: 1px; }
+.necfg-group-items { padding: 6px 0 0 0; }
+.necfg-gexpand {
+  width: 28px; height: 28px; min-width: 28px; padding: 0; margin: 0;
+  border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
+  background: rgba(255,255,255,0.03); color: var(--text-secondary, #94a3b8);
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; flex-shrink: 0;
+}
+.necfg-gexpand:hover { background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc); }
+.necfg-gexpand:focus-visible { outline: 2px solid rgba(6,182,212,0.55); outline-offset: 2px; }
+.necfg-chevron { width: 14px; height: 14px; transition: transform .15s ease; }
+.necfg-gexpand.is-open .necfg-chevron { transform: rotate(180deg); }
+/* Make the switch slightly less dominant in compact rows */
+.necfg-row .pref-switch { align-self: center; }
+.necfg-ghead .pref-switch { align-self: flex-start; margin-top: 1px; }
+@media (max-width: 520px) {
+  .necfg-best-grid { grid-template-columns: 1fr; }
+}

@@ -52,6 +52,38 @@ var _NEAR_EVENTS_GROUPS = [
   { key: 'satellites', icon: '🛰️', titleKey: 'widget.celestialOutlook.config.group.satellites', title: 'Satellites',         descKey: 'widget.celestialOutlook.config.group.satellitesDesc', desc: 'Starlink passes and re-entry fireballs.' }
 ];
 
+function _necfgSvg(key) {
+  var icons = {
+    sun: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2.2M12 19.3v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"></path></svg>',
+    golden: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v2"></path><path d="M7 7l1.4 1.4"></path><path d="M3 13h2"></path><path d="M19 13h2"></path><path d="M15.6 8.4 17 7"></path><path d="M6 18h12"></path><path d="M8 18a4 4 0 1 1 8 0"></path></svg>',
+    moon: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"></path></svg>',
+    planet: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M3.5 14.5c2.2 2 6 2.6 9.8 1.4 3.8-1.2 6.6-3.8 7.2-6.4-2.2-2-6-2.6-9.8-1.4-3.8 1.2-6.6 3.8-7.2 6.4Z"></path></svg>',
+    meteor: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3c.6 4.6 3 7 7.6 7.6C15 11.2 12.6 13.6 12 18.2 11.4 13.6 9 11.2 4.4 10.6 9 10 11.4 7.6 12 3Z"></path><path d="M5 19l3-3"></path></svg>',
+    eclipse: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10" cy="12" r="5"></circle><path d="M14 7.5A5 5 0 0 1 14 16.5"></path></svg>',
+    neo: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2.5"></circle><path d="M3 12c2.5-3.5 6-5.5 9-5.5s6.5 2 9 5.5c-2.5 3.5-6 5.5-9 5.5S5.5 15.5 3 12Z"></path></svg>',
+    season: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2v4"></path><path d="M12 18v4"></path><path d="m4.9 4.9 2.8 2.8"></path><path d="m16.3 16.3 2.8 2.8"></path><path d="M2 12h4"></path><path d="M18 12h4"></path><path d="m4.9 19.1 2.8-2.8"></path><path d="m16.3 7.7 2.8-2.8"></path><circle cx="12" cy="12" r="3"></circle></svg>',
+    satellite: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7"></path><path d="M14 6l4 4"></path><path d="M6 14l4 4"></path><path d="m3 11 2-2 2 2-2 2Z"></path><path d="m17 13 2-2 2 2-2 2Z"></path></svg>',
+    major: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M3.5 14.5c2.2 2 6 2.6 9.8 1.4 3.8-1.2 6.6-3.8 7.2-6.4-2.2-2-6-2.6-9.8-1.4-3.8 1.2-6.6 3.8-7.2 6.4Z"></path></svg>',
+    events: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3c.6 4.6 3 7 7.6 7.6C15 11.2 12.6 13.6 12 18.2 11.4 13.6 9 11.2 4.4 10.6 9 10 11.4 7.6 12 3Z"></path><path d="M18.5 16.5v3"></path><path d="M17 18h3"></path></svg>',
+    satellites: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7"></path><path d="M14 6l4 4"></path><path d="M6 14l4 4"></path><path d="m3 11 2-2 2 2-2 2Z"></path><path d="m17 13 2-2 2 2-2 2Z"></path></svg>',
+    sunrise: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2v4"></path><path d="m8 6 4-4 4 4"></path><path d="M4 18h16"></path><path d="M6 18a6 6 0 0 1 12 0"></path></svg>',
+    sunset: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 10V6"></path><path d="m8 8 4 4 4-4"></path><path d="M4 18h16"></path><path d="M6 18a6 6 0 0 1 12 0"></path></svg>'
+  };
+  return icons[key] || icons.events;
+}
+function _necfgTint(key) {
+  var tints = {
+    sun: '#f59e0b', golden: '#fb923c', moon: '#a5b4fc', planet: '#a78bfa',
+    meteor: '#22d3ee', eclipse: '#fbbf24', neo: '#34d399', season: '#86efac',
+    satellite: '#38bdf8', major: '#a78bfa', events: '#22d3ee', satellites: '#38bdf8',
+    sunrise: '#fbbf24', sunset: '#fb7185'
+  };
+  return tints[key] || '#94a3b8';
+}
+function _necfgIcon(key, cls) {
+  return '<span class="necfg-ico ' + (cls || '') + '" style="--necfg-tint:' + _necfgTint(key) + '" aria-hidden="true">' + _necfgSvg(key) + '</span>';
+}
+
 /** Category keys belonging to a group, in render order. */
 function _nearEventsConfigGroupKeys(groupKey) {
   var keys = [];
@@ -194,30 +226,30 @@ function _nearEventsConfigBuildBestTimesHtml() {
     '<div class="necfg-best-grid">';
   if (bt.morningGolden) {
     html += '<div class="necfg-best-item">' +
-      '<span class="necfg-best-ico">🌅</span>' +
-      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.celestialOutlook.config.morningGolden', 'Morning golden hour') + '</span>' +
-      '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.morningGolden) + ' – ' + _nearEventsConfigFormatTime(bt.sunrise) + '</span>' +
+      _necfgIcon('golden', 'necfg-best-ico') +
+      '<div class="necfg-best-copy"><span class="necfg-best-label">' + _nearEventsConfigT('widget.celestialOutlook.config.morningGolden', 'Morning golden hour') + '</span>' +
+      '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.morningGolden) + ' – ' + _nearEventsConfigFormatTime(bt.sunrise) + '</span></div>' +
     '</div>';
   }
   if (bt.sunrise) {
     html += '<div class="necfg-best-item">' +
-      '<span class="necfg-best-ico">☀️</span>' +
-      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.celestialOutlook.config.sunrise', 'Sunrise') + '</span>' +
-      '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.sunrise) + '</span>' +
+      _necfgIcon('sunrise', 'necfg-best-ico') +
+      '<div class="necfg-best-copy"><span class="necfg-best-label">' + _nearEventsConfigT('widget.celestialOutlook.config.sunrise', 'Sunrise') + '</span>' +
+      '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.sunrise) + '</span></div>' +
     '</div>';
   }
   if (bt.sunset) {
     html += '<div class="necfg-best-item">' +
-      '<span class="necfg-best-ico">🌇</span>' +
-      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.celestialOutlook.config.sunset', 'Sunset') + '</span>' +
-      '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.sunset) + '</span>' +
+      _necfgIcon('sunset', 'necfg-best-ico') +
+      '<div class="necfg-best-copy"><span class="necfg-best-label">' + _nearEventsConfigT('widget.celestialOutlook.config.sunset', 'Sunset') + '</span>' +
+      '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.sunset) + '</span></div>' +
     '</div>';
   }
   if (bt.eveningGolden) {
     html += '<div class="necfg-best-item">' +
-      '<span class="necfg-best-ico">🌆</span>' +
-      '<span class="necfg-best-label">' + _nearEventsConfigT('widget.celestialOutlook.config.eveningGolden', 'Evening golden hour') + '</span>' +
-      '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.sunset) + ' – ' + _nearEventsConfigFormatTime(bt.eveningGolden) + '</span>' +
+      _necfgIcon('golden', 'necfg-best-ico') +
+      '<div class="necfg-best-copy"><span class="necfg-best-label">' + _nearEventsConfigT('widget.celestialOutlook.config.eveningGolden', 'Evening golden hour') + '</span>' +
+      '<span class="necfg-best-time">' + _nearEventsConfigFormatTime(bt.sunset) + ' – ' + _nearEventsConfigFormatTime(bt.eveningGolden) + '</span></div>' +
     '</div>';
   }
   html += '</div></div>';
@@ -229,10 +261,11 @@ function _nearEventsConfigCategoryRow(item) {
   var title = _nearEventsConfigT(item.titleKey, item.title);
   var desc = _nearEventsConfigT(item.descKey, item.desc);
   return ''
-    + '<div class="necfg-row">'
-    +   '<button type="button" role="switch" class="pref-switch necfg-switch" data-necat-key="' + item.key + '" aria-checked="' + (on ? 'true' : 'false') + '"></button>'
+    + '<div class="necfg-row necfg-row--cat">'
+    +   '<button type="button" role="switch" class="pref-switch necfg-switch" data-necat-key="' + item.key + '" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + _nearEventsConfigT('widget.celestialOutlook.config.toggleOne', 'Toggle {name}').replace('{name}', title) + '"></button>'
+    +   _necfgIcon(item.key, 'necfg-row-ico')
     +   '<div class="necfg-body">'
-    +     '<div class="necfg-title">' + item.icon + ' ' + title + '</div>'
+    +     '<div class="necfg-title">' + title + '</div>'
     +     '<div class="necfg-desc">' + desc + '</div>'
     +   '</div>'
     + '</div>';
@@ -253,19 +286,19 @@ function _nearEventsConfigGroupHtml(group) {
   return ''
     + '<section class="necfg-group" data-neg-key="' + group.key + '">'
     +   '<div class="necfg-row necfg-ghead">'
-    +     '<button type="button" role="switch" class="pref-switch necfg-gswitch" data-neg-key="' + group.key + '"'
+    +     '<button type="button" role="switch" class="pref-switch necfg-gswitch necfg-switch" data-neg-key="' + group.key + '"'
     +       ' aria-checked="' + checked + '"'
     +       ' aria-label="' + _nearEventsConfigT('widget.celestialOutlook.config.toggleGroup', 'Toggle all {group} events').replace('{group}', group.title) + '"></button>'
+    +     _necfgIcon(group.key, 'necfg-row-ico necfg-row-ico--group')
     +     '<div class="necfg-body">'
-    +       '<div class="necfg-title">' + group.icon + ' ' + _nearEventsConfigT(group.titleKey, group.title) + '</div>'
+    +       '<div class="necfg-title-row"><span class="necfg-title">' + _nearEventsConfigT(group.titleKey, group.title) + '</span><span class="necfg-gsub" data-neg-count="' + group.key + '">' + countLabel + '</span></div>'
     +       '<div class="necfg-desc">' + _nearEventsConfigT(group.descKey, group.desc) + '</div>'
-    +       '<div class="necfg-gsub" data-neg-count="' + group.key + '">' + countLabel + '</div>'
     +     '</div>'
     +     '<button type="button" class="necfg-gexpand" data-neg-expand="' + group.key + '"'
     +       ' aria-expanded="false" aria-controls="necfg-items-' + group.key + '"'
     +       ' aria-label="' + _nearEventsConfigT('widget.celestialOutlook.config.showCats', 'Show categories') + '"'
     +       ' title="' + _nearEventsConfigT('widget.celestialOutlook.config.showCats', 'Show categories') + '">'
-    +       '<span aria-hidden="true">⌄</span>'
+    +       '<svg class="ul-ico-svg necfg-chevron" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg>'
     +     '</button>'
     +   '</div>'
     +   '<div class="necfg-group-items" id="necfg-items-' + group.key + '" hidden>' + rows + '</div>'
@@ -389,10 +422,10 @@ function _nearEventsConfigFlashSave(scope) {
   if (badge._cfgSaveTimer) { clearTimeout(badge._cfgSaveTimer); badge._cfgSaveTimer = null; }
   badge.hidden = false;
   badge.setAttribute('data-state', 'saving');
-  badge.textContent = '⏳ Saving…';
+  badge.textContent = 'Saving…';
   badge._cfgSaveTimer = setTimeout(function () {
     badge.setAttribute('data-state', 'saved');
-    badge.textContent = '✓ Saved';
+    badge.textContent = 'Saved';
     badge._cfgSaveTimer = setTimeout(function () { badge.hidden = true; }, 1400);
   }, 250);
 }
