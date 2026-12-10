@@ -1042,8 +1042,10 @@
     var sub = _subLabel(item);
     return '<div class="gc-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-weight-class="' + (typeCls === 'worn' ? 'worn' : (typeCls === 'cons' ? 'consumable' : 'carry')) + '" data-photo="' + (_itemPhoto(item) ? '1' : '0') + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<div class="gc-card-top">'
-      + '<input type="checkbox" class="gc-card-checkbox gc-item-checkbox" data-idx="' + idx + '" />'
-      + '<div class="gc-card-ico-wrap" aria-hidden="true">' + _cardVisual(item) + '</div>'
+      + '<div class="gc-card-ico-wrap">'
+      + '<input type="checkbox" class="gc-card-checkbox gc-item-checkbox" data-idx="' + idx + '" aria-label="' + _esc(_t('panel.gearCloset.selectItem', 'Select item')) + '" />'
+      + '<span class="gc-card-ico-visual" aria-hidden="true">' + _cardVisual(item) + '</span>'
+      + '</div>'
       + '<div class="gc-card-body"><div class="gc-card-name">' + _esc(item.name || item.displayName || 'Item') + '</div>'
       + '<div class="gc-card-brand">' + _esc(brandCat) + '</div>'
       + (sub ? '<div class="gc-card-sub">' + _esc(sub) + '</div>' : '')
@@ -1054,11 +1056,9 @@
       + '</div>'
       + '</div>'
       + '<div class="gc-card-footer">'
-      + '<span class="gc-card-wt">' + _fmtCardWt(w) + '</span>'
-      + '<div class="gc-card-actions">'
       + '<span class="gc-card-type ' + typeCls + '">' + type + '</span>'
+      + '<span class="gc-card-wt">' + _fmtCardWt(w) + '</span>'
       + '<button type="button" class="gc-card-edit gc-edit-item-btn" data-idx="' + idx + '" title="' + _esc(_t('panel.gearCloset.editItem', 'Edit item')) + '" aria-label="' + _esc(_t('panel.gearCloset.editItem', 'Edit item')) + '">' + _GC_SVG_PENCIL + '</button>'
-      + '</div>'
       + '</div>'
       + '</div>';
   }
