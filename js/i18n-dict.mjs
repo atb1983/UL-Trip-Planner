@@ -5041,7 +5041,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.celestialOutlook.toastIcsSaved': 'Calendar event downloaded',
     'widget.celestialOutlook.toastIcsFailed': 'Failed to create calendar event',
     'widget.celestialOutlook.toastNoTime': 'Event time unavailable',
-    'widget.celestialOutlook.cat.satellite': 'Satellites',
+    // "Starlinks", not "Satellites": the row sits INSIDE the Satellites group and
+    // its own switch only governs Starlink passes/re-entries — a second
+    // "Satellites" label read like a duplicate of the group it lives in (user
+    // report 2026-12-10).
+    'widget.celestialOutlook.cat.satellite': 'Starlinks',
     'widget.celestialOutlook.cat.satelliteDesc': 'Starlink re-entries and passes.',
     'widget.celestialOutlook.starlinkReentryDetail': 'Deorbiting — re-entry fireball possible. Watch the horizon.',
     'widget.celestialOutlook.starlinkPassDetail': 'Passes over your location — {d} peak, visible about {m} min.',
@@ -18851,7 +18855,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.celestialOutlook.toastIcsSaved': 'Evento de calendario descargado',
     'widget.celestialOutlook.toastIcsFailed': 'No se pudo crear el evento de calendario',
     'widget.celestialOutlook.toastNoTime': 'Hora del evento no disponible',
-    'widget.celestialOutlook.cat.satellite': 'Satélites',
+    'widget.celestialOutlook.cat.satellite': 'Starlinks',
     'widget.celestialOutlook.cat.satelliteDesc': 'Reingresos y pasos de Starlink.',
     'widget.celestialOutlook.starlinkReentryDetail': 'Desorbitando — posible bola de fuego al reingresar. Vigila el horizonte.',
     'widget.celestialOutlook.starlinkPassDetail': 'Pasa sobre tu ubicación — {d} de pico, visible unos {m} min.',
