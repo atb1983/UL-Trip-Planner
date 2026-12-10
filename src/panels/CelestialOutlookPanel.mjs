@@ -1482,7 +1482,13 @@ function _celSetTypeHidden(typeId, hidden) {
 }
 
 function _openCelVisibilityDialog() {
-  if (typeof window === 'undefined' || !window.globalRightInspector || typeof window.globalRightInspector.openSubPanel !== 'function') return;
+  var insp = (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function')
+    ? window.globalRightInspector
+    : (typeof window !== 'undefined' && window.RightInspector && typeof window.RightInspector.openSubPanel === 'function' ? window.RightInspector : null);
+  if (!insp) {
+    try { if (window.globalShowToast) window.globalShowToast('Could not open visibility settings', 'warning'); } catch (_) {}
+    return;
+  }
   var S = window._sharedPanel;
   var hidden = _celVisHiddenSet();
   var groups = [
@@ -1535,7 +1541,7 @@ function _openCelVisibilityDialog() {
     html += '</div>';
   }
   html += '</div>';
-  window.globalRightInspector.openSubPanel('celestial-visibility', {
+  insp.openSubPanel('celestial-visibility', {
     title: _celT(S, 'panel.celestial.categoriesVisibility', 'Categories & visibility'),
     icon: '⚙️',
     content: html,
@@ -1659,6 +1665,15 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (!btn) return;
     if (ev.preventDefault) ev.preventDefault();
     _openTrackedSatellitesDetail();
+  });
+  document.addEventListener('click', function (ev) {
+    var btn = ev && ev.target && ev.target.closest ? ev.target.closest('#cel-visibility-btn') : null;
+    if (!btn) return;
+    if (ev.preventDefault) ev.preventDefault();
+    ev.stopPropagation();
+    var pop = document.getElementById('cel-overflow-popover');
+    if (pop) pop.hidden = true;
+    _openCelVisibilityDialog();
   });
   document.addEventListener('click', function (ev) {
     var tile = ev && ev.target && ev.target.closest ? ev.target.closest('.cel-deepsky-tile[data-target-idx]') : null;
