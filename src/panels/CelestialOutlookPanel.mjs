@@ -557,7 +557,7 @@ function _celDesc(ev) {
   if (ev.type === 'constellation') return 'Constellation · visible from this location';
   if (ev.type === 'galaxy' || ev.type === 'nebula' || ev.type === 'star' || ev.type === 'cluster') return 'Deep-sky object';
   if (ev.type === 'satellite') return ev.reEntry ? 'Deorbiting — re-entry fireball possible' : 'Starlink pass';
-  if (ev.type === 'tracked-satellite') return 'Tracked satellite pass';
+  if (ev.type === 'tracked-satellite') return ev.visible === false ? 'Tracked satellite pass (not visible)' : 'Tracked satellite pass';
   if (ev.type === 'milky-way') return 'Milky Way core · dark-sky target';
   if (ev.type === 'sun') return 'Sun · altitude ' + (ev.altitude || '—') + '°';
   if (ev.type === 'moon') return 'Moon · altitude ' + (ev.altitude || '—') + '°';
@@ -1064,10 +1064,12 @@ function _buildCelFlowCardHtml(ef, idx, S, isCarousel) {
   var optics = ef.type === 'neo' ? S.t('panel.celestial.telescope', 'Telescope') : (ef.type === 'sun' || ef.type === 'moon' || ef.type === 'planet' ? S.t('panel.celestial.binocularsEye', 'Binoculars / Eye') : (ef.type === 'galaxy' || ef.type === 'nebula' ? S.t('panel.celestial.telescope', 'Telescope') : S.t('panel.celestial.nakedEye', 'Naked Eye')));
   var customCls = isCarousel ? ' cel-carousel-card' : '';
 
+  var satIdAttr = (ef && ef.noradId) ? (' data-sat-id="' + _escCele(String(ef.noradId)) + '"') : '';
   return '<div class="flow-card-3d cel-item-clickable cel-flow-card' + (isToday ? ' active cel-is-today' : '') + customCls + '"'
     + ' data-flow-id="cel-ev-' + idx + '"'
     + ' data-event-idx="' + idx + '"'
     + ' data-cat="' + _escCele(ef.type) + '"'
+    + satIdAttr'
     + ' style="--flow-card-accent:' + accent + ';"'
     + ' role="article"'
     + ' tabindex="0">'
@@ -1524,7 +1526,13 @@ function _openCelVisibilityDialog() {
       label: _celT(S, 'panel.celestial.visibilitySatellites', 'Satellites'),
       items: [
         { id: 'satellite', label: _celT(S, 'panel.celestial.starlink', 'Starlink'), icon: _celSvg('svgRadio','🛰️'), tint: '#22d3ee' },
-        { id: 'tracked-satellite', label: _celT(S, 'panel.celestial.trackedSatellites', 'Tracked satellites (ISS, HST…)'), icon: _celSvg('svgRadio','🛰️'), tint: '#38bdf8', sub: 'ISS · CSS (Tianhe) · HST · BlueWalker 3 · ACS 3' }
+        { id: 'tracked-satellite', label: _celT(S, 'panel.celestial.trackedSatellites', 'Tracked satellites (ISS, HST…)'), icon: _celSvg('svgRadio','🛰️'), tint: '#38bdf8', sub: _celT(S, 'panel.celestial.trackedSatellitesSub', 'Select which tracked objects appear'), children: [
+          { id: 'tracked-sat:25544', label: 'ISS', sub: 'NORAD 25544' },
+          { id: 'tracked-sat:48274', label: 'CSS (Tianhe)', sub: 'NORAD 48274' },
+          { id: 'tracked-sat:20580', label: 'HST (Hubble)', sub: 'NORAD 20580' },
+          { id: 'tracked-sat:53807', label: 'BlueWalker 3', sub: 'NORAD 53807' },
+          { id: 'tracked-sat:59588', label: 'ACS 3', sub: 'NORAD 59588' }
+        ] }
       ]
     }
   ];
@@ -1536,13 +1544,27 @@ function _openCelVisibilityDialog() {
     for (var i = 0; i < group.items.length; i++) {
       var it = group.items[i];
       var on = !hidden[it.id];
-      html += '<label class="cel-vis-row">'
+      html += '<label class="cel-vis-row' + (it.children ? ' cel-vis-row--parent' : '') + '">'
         + '<span class="cel-vis-icon" style="--cel-vis-tint:' + _escCele(it.tint) + '" aria-hidden="true">' + it.icon + '</span>'
         + '<span class="cel-vis-text"><span class="cel-vis-label">' + _escCele(it.label) + '</span>'
         + (it.sub ? '<span class="cel-vis-sub">' + _escCele(it.sub) + '</span>' : '')
         + '</span>'
         + '<span class="cel-vis-toggle"><input type="checkbox" class="cel-vis-check" data-cel-vis-id="' + _escCele(it.id) + '"' + (on ? ' checked' : '') + '><span class="cel-vis-switch" aria-hidden="true"></span></span>'
         + '</label>';
+      if (it.children && it.children.length) {
+        html += '<div class="cel-vis-children"' + (!on ? ' aria-disabled="true"' : '') + '>';
+        for (var ci = 0; ci < it.children.length; ci++) {
+          var child = it.children[ci];
+          var childOn = on && !hidden[child.id];
+          html += '<label class="cel-vis-row cel-vis-row--child">'
+            + '<span class="cel-vis-text"><span class="cel-vis-label">' + _escCele(child.label) + '</span>'
+            + (child.sub ? '<span class="cel-vis-sub">' + _escCele(child.sub) + '</span>' : '')
+            + '</span>'
+            + '<span class="cel-vis-toggle"><input type="checkbox" class="cel-vis-check" data-cel-vis-id="' + _escCele(child.id) + '" data-cel-vis-parent="' + _escCele(it.id) + '"' + (childOn ? ' checked' : '') + (!on ? ' disabled' : '') + '><span class="cel-vis-switch" aria-hidden="true"></span></span>'
+            + '</label>';
+        }
+        html += '</div>';
+      }
     }
     html += '</div>';
   }
@@ -1570,6 +1592,16 @@ function _openCelVisibilityDialog() {
         if (!t) return;
         var id = t.getAttribute('data-cel-vis-id');
         _celSetTypeHidden(id, !t.checked);
+        // Parent toggles enable/disable children.
+        var parentId = t.getAttribute('data-cel-vis-parent');
+        if (!parentId) {
+          var kids = scope.querySelectorAll('[data-cel-vis-parent="' + id + '"]');
+          for (var k = 0; k < kids.length; k++) {
+            kids[k].disabled = !t.checked;
+            if (!t.checked) kids[k].checked = false;
+            else kids[k].checked = !_celIsTypeHidden(kids[k].getAttribute('data-cel-vis-id'));
+          }
+        }
         try { if (typeof window !== 'undefined' && typeof window._celApplyFilters === 'function') window._celApplyFilters(); } catch (_) {}
       });
     }
@@ -1585,6 +1617,7 @@ function _celestialPanelTrackedHtml(data, S) {
     var t = raw[i] && raw[i].timeMs != null ? raw[i].timeMs : (raw[i] ? raw[i].time : null);
     var ms = (typeof t === 'number') ? t : Date.parse(t);
     if (isFinite(ms) && ms < nowMs) continue;
+    if (raw[i] && raw[i].noradId && _celIsTypeHidden('tracked-sat:' + raw[i].noradId)) continue;
     passes.push(raw[i]);
   }
   data = { passes: passes, lastUpdated: data.lastUpdated, tracked: data.tracked };
@@ -1620,6 +1653,7 @@ function _openTrackedSatellitesDetail() {
       var ft = data.passes[fi] && data.passes[fi].timeMs != null ? data.passes[fi].timeMs : (data.passes[fi] ? data.passes[fi].time : null);
       var fms = (typeof ft === 'number') ? ft : Date.parse(ft);
       if (isFinite(fms) && fms < nowMs) continue;
+      if (data.passes[fi] && data.passes[fi].noradId && _celIsTypeHidden('tracked-sat:' + data.passes[fi].noradId)) continue;
       fp.push(data.passes[fi]);
     }
     data = { passes: fp, lastUpdated: data.lastUpdated, tracked: data.tracked };
@@ -1640,10 +1674,11 @@ function _openTrackedSatellitesDetail() {
       var pass = data.passes[p];
       var when = '';
       try { when = new Date(pass.timeMs).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_) { when = ''; }
+      var visLabel = pass.visible ? _celT(S, 'panel.celestial.passVisible', 'Visible pass') : _celT(S, 'panel.celestial.passNotVisible', 'Not visible');
       html += '<div class="cel-starlink-pass">'
         + '<span class="cel-starlink-pass-name">' + _escCele(pass.name) + '</span>'
         + '<span class="cel-starlink-pass-when">' + _escCele(when) + '</span>'
-        + '<span class="cel-starlink-pass-meta">' + _escCele(String(pass.maxElev || '') + '° · ' + _celCompassDir(pass.azimuth) + ' · ' + (pass.durationMin || '') + 'min') + '</span>'
+        + '<span class="cel-starlink-pass-meta">' + _escCele(String(pass.maxElev || '') + '° · ' + _celCompassDir(pass.azimuth) + ' · ' + (pass.durationMin || '') + 'min · ' + visLabel) + '</span>'
         + '</div>';
     }
     html += '</div>';
@@ -2011,7 +2046,8 @@ function _celestialPanelBuildBodyHtml(props) {
         maxElev: (typeof tPass.maxElev === 'number') ? tPass.maxElev : null,
         durationMin: (typeof tPass.durationMin === 'number') ? tPass.durationMin : null,
         azimuth: (typeof tPass.azimuth === 'number') ? tPass.azimuth : null,
-        noradId: tPass.noradId || ''
+        noradId: tPass.noradId || '',
+        visible: tPass.visible === true
       });
     }
   }
@@ -2338,7 +2374,7 @@ html += '<div id="cel-view-grid-container" class="cel-card-grid">';
     html += '<tr class="cel-group-row"><td colspan="5"><span aria-hidden="true">' + (tmgp.iconSvg || tmgp.icon || _celSvg('svgCalendar','📅')) + '</span> ' + _escCele(tmgp.label) + ' (' + tmgp.items.length + ')</td></tr>';
     for (var tmk = 0; tmk < tmgp.items.length; tmk++) {
       var etm = tmgp.items[tmk];
-      html += '<tr class="cel-table-row cel-item-clickable" data-event-idx="' + (events.indexOf(etm)) + '" data-cat="' + _escCele(etm.type) + '">'
+      html += '<tr class="cel-table-row cel-item-clickable" data-event-idx="' + (events.indexOf(etm)) + '" data-cat="' + _escCele(etm.type) + '"' + (etm && etm.noradId ? ' data-sat-id="' + _escCele(String(etm.noradId)) + '"' : '') + '>'
         + '<td class="cel-td-name">' + _escCele(etm.name) + '</td>'
         + '<td class="cel-td-cat">' + _escCele(S.t('panel.celestial.type.' + (etm.type || 'other'), etm.type || 'Other')) + '</td>'
         + '<td class="cel-td-date">' + _celEventDateStr(etm, S) + '</td>'
@@ -3372,7 +3408,11 @@ function celestialPanelMount(slotEl, props) {
     var mainShown = 0;
     for (var i = 0; i < items.length; i++) {
       var icat = items[i].getAttribute('data-cat');
+      var satId = items[i].getAttribute('data-sat-id');
       var typeHidden = _celIsTypeHidden(icat);
+      if (!typeHidden && icat === 'tracked-satellite' && satId) {
+        typeHidden = _celIsTypeHidden('tracked-sat:' + satId);
+      }
       var catHidden = typeHidden || (!allCats && !selected[icat]);
       var searchHidden = !!(q && _celFold(items[i].textContent).indexOf(q) === -1);
       var hidden = catHidden || searchHidden;
