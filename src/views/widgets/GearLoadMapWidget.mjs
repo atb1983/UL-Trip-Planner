@@ -255,6 +255,40 @@ function _wornRow(name, cat, layerKey, weightG, ghost) {
   };
 }
 
+/* FOOD IS CARRIED IN ONE BAG (user request 2026-12-10: "food is usually carried
+   in its own bag and not separated"). Four meals used to be drawn as four
+   separate blocks scattered across the base, which is a shape nobody packs: the
+   day's rations go into ONE stuff sack and that sack is one thing in the bag.
+
+   The fold only touches rows the map placed from the FOOD LAYER: a row whose
+   zone the user DECLARED (a snack pouch on the hip belt) is their own decision
+   and stays its own chip. A single food row is left exactly as it is — there is
+   no second meal to gather, and renaming it "Food bag" would be a claim about a
+   bag that is not there. The folded row keeps every gram, and carries the names
+   it gathered so the chip can state what is inside it. */
+function foldFoodBag(rows) {
+  var food = [];
+  var out = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (r && r.layer === 'food' && r.source !== 'declared') food.push(r);
+    else out.push(r);
+  }
+  if (food.length < 2) return rows;
+  var grams = 0;
+  var names = [];
+  var anyGhost = false;
+  for (var fi = 0; fi < food.length; fi++) {
+    grams += Number(food[fi].weightG) || 0;
+    names.push(food[fi].name);
+    if (food[fi].ghost) anyGhost = true;
+  }
+  var bag = _mapRow(_t('widget.gearPack.loadmap.foodBag', 'Food bag'), food[0].cat, 'food', grams, '', anyGhost);
+  bag.parts = names;
+  out.push(bag);
+  return out;
+}
+
 /* THE DEFAULT POPULATION is the ticked checklist, read through the summary.
    `over` is the OTHER population — see `openGearLoadMap`. */
 function buildModel(over) {
@@ -386,6 +420,7 @@ function buildModel(over) {
     });
   }
   packedWt = summary.packedWt;
+  rows = foldFoodBag(rows);
   rows.sort(function (a, b) { return b.weightG - a.weightG || String(a.name).localeCompare(String(b.name)); });
   // Heaviest worn item first, for the same reason the bag list does it: the
   // heaviest thing on your body is the one worth naming first.
@@ -1572,6 +1607,10 @@ function itemHtml(c, state, col) {
   }
   var on = state.row === c.row.name ? '1' : '';
   var lbl = chipAria(c.row.name, c.row.known, weight, c.zone);
+  if (c.row.parts && c.row.parts.length) {
+    lbl += ', ' + _t('widget.gearPack.loadmap.foodBagContents', 'Holds {n} items: {names}',
+      { n: c.row.parts.length, names: c.row.parts.join(', ') });
+  }
   /* FILL-IN ORDER + HEAT (audit follow-up: "packing order is implied, not
      shown", and "a weight heatmap toggle"). The delay is the box's own HEIGHT in
      the bag — the base fills first because the base is packed first — so the
@@ -1590,8 +1629,15 @@ function itemHtml(c, state, col) {
      the advice can never disagree about what counts as heavy. */
   var heavyG = (PACK_GUIDANCE && PACK_GUIDANCE.heavy && PACK_GUIDANCE.heavy.g) || 500;
   var heavyHigh = (c.zone === 'crown') && (Number(c.row.weightG) || 0) >= heavyG;
-  var itemTitle = chipTitle(c.row.name, weight, c.zone) +
-    (heavyHigh ? ' \u00b7 ' + _t('widget.gearPack.loadmap.heavyHigh', 'Heavy for the crown — move it down to the core or the base.') : '');
+  /* A FOLDED FOOD BAG STATES WHAT IT GATHERED — otherwise four meals silently
+     become one box and the reader cannot tell what the grams are. */
+  var contents = (c.row.parts && c.row.parts.length)
+    ? _t('widget.gearPack.loadmap.foodBagContents', 'Holds {n} items: {names}',
+      { n: c.row.parts.length, names: c.row.parts.join(', ') })
+    : '';
+  var itemTitle = chipTitle(c.row.name, weight, c.zone)
+    + (contents ? ' \u00b7 ' + contents : '')
+    + (heavyHigh ? ' \u00b7 ' + _t('widget.gearPack.loadmap.heavyHigh', 'Heavy for the crown — move it down to the core or the base.') : '');
   /* THE ITEM IS A BOX, not a card \u2014 and a box has FOUR walls.
      Two left/right faces left every item a shell open at the top and bottom, so
      tilting the bag showed the inside of a trough rather than a solid; measured
