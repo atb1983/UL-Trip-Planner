@@ -1419,9 +1419,18 @@ function _celestialPanelTonightHtml(targets, S) {
 function _celestialPanelStarlinkHtml(data, S) {
   if (!data || !data.fleet) return '';
   var fleet = data.fleet;
-  var passes = (data.passes && Array.isArray(data.passes.passes)) ? data.passes.passes : [];
+  var rawPasses = (data.passes && Array.isArray(data.passes.passes)) ? data.passes.passes : [];
+  var nowMs = Date.now();
+  var passes = [];
+  for (var pi = 0; pi < rawPasses.length; pi++) {
+    var pt = rawPasses[pi] && rawPasses[pi].timeMs != null ? rawPasses[pi].timeMs : (rawPasses[pi] ? rawPasses[pi].time : null);
+    var pms = (typeof pt === 'number') ? pt : Date.parse(pt);
+    if (isFinite(pms) && pms < nowMs) continue;
+    passes.push(rawPasses[pi]);
+  }
   var reEntries = (data.reEntries && Array.isArray(data.reEntries)) ? data.reEntries : [];
-  try { if (typeof window !== 'undefined') window._celStarlinkDetailData = data; } catch (_) {}
+  var filteredData = { fleet: data.fleet, passes: { passes: passes }, reEntries: reEntries, lastUpdated: data.lastUpdated };
+  try { if (typeof window !== 'undefined') window._celStarlinkDetailData = filteredData; } catch (_) {}
   var nextPass = passes.length ? passes[0] : null;
   var nextPassWhen = '';
   if (nextPass) {
@@ -1557,8 +1566,18 @@ function _openCelVisibilityDialog() {
 
 function _celestialPanelTrackedHtml(data, S) {
   if (!data || !Array.isArray(data.passes)) return '';
+  var raw = data.passes;
+  var nowMs = Date.now();
+  var passes = [];
+  for (var i = 0; i < raw.length; i++) {
+    var t = raw[i] && raw[i].timeMs != null ? raw[i].timeMs : (raw[i] ? raw[i].time : null);
+    var ms = (typeof t === 'number') ? t : Date.parse(t);
+    if (isFinite(ms) && ms < nowMs) continue;
+    passes.push(raw[i]);
+  }
+  data = { passes: passes, lastUpdated: data.lastUpdated, tracked: data.tracked };
   try { if (typeof window !== 'undefined') window._celTrackedDetailData = data; } catch (_) {}
-  var next = data.passes.length ? data.passes[0] : null;
+  var next = passes.length ? passes[0] : null;
   var when = '';
   if (next) {
     try { when = new Date(next.timeMs).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_) { when = ''; }
@@ -1582,6 +1601,17 @@ function _openTrackedSatellitesDetail() {
   }
   if (typeof window === 'undefined' || !window.globalRightInspector || typeof window.globalRightInspector.openSubPanel !== 'function') return;
   var S = window._sharedPanel;
+  if (data && Array.isArray(data.passes)) {
+    var nowMs = Date.now();
+    var fp = [];
+    for (var fi = 0; fi < data.passes.length; fi++) {
+      var ft = data.passes[fi] && data.passes[fi].timeMs != null ? data.passes[fi].timeMs : (data.passes[fi] ? data.passes[fi].time : null);
+      var fms = (typeof ft === 'number') ? ft : Date.parse(ft);
+      if (isFinite(fms) && fms < nowMs) continue;
+      fp.push(data.passes[fi]);
+    }
+    data = { passes: fp, lastUpdated: data.lastUpdated, tracked: data.tracked };
+  }
   if (!data || !Array.isArray(data.passes)) {
     window.globalRightInspector.openSubPanel('tracked-satellites-detail', {
       title: _celT(S, 'panel.celestial.trackedSatellites', 'Tracked satellites'),
@@ -1682,7 +1712,15 @@ function _openStarlinkDetail() {
     return;
   }
   var fleet = data.fleet;
-  var passes = (data.passes && Array.isArray(data.passes.passes)) ? data.passes.passes : [];
+  var rawPasses = (data.passes && Array.isArray(data.passes.passes)) ? data.passes.passes : [];
+  var nowMs = Date.now();
+  var passes = [];
+  for (var pi = 0; pi < rawPasses.length; pi++) {
+    var pt = rawPasses[pi] && rawPasses[pi].timeMs != null ? rawPasses[pi].timeMs : (rawPasses[pi] ? rawPasses[pi].time : null);
+    var pms = (typeof pt === 'number') ? pt : Date.parse(pt);
+    if (isFinite(pms) && pms < nowMs) continue;
+    passes.push(rawPasses[pi]);
+  }
   var reEntries = (data.reEntries && Array.isArray(data.reEntries)) ? data.reEntries : [];
   var html = '<div class="cel-detail-body cel-starlink-detail">'
     + '<div class="cel-starlink-stats">'
