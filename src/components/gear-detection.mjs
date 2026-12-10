@@ -135,23 +135,17 @@
       regex: /bear canister|bear bag|ursack|bearvault|bear vault|garcia/i
     },
     {
-      // Backpack-as-gear (docs/backpack-gear-feature.md): a real backpack
-      // resolves to the dialog's dedicated 'Backpack 🎒' main category (no
-      // subs) so the Backpack Specs drawer opens with the category AND the
-      // name/sub heuristics agree. Narrow explicit list placed BEFORE the
-      // generic pack rule — fanny / hip / chest packs, pack liners, stuff
-      // sacks and 'packable' items fall through to the generic rule below
-      // (Essentials, no Pack sub), so only genuine backpacks get the
-      // drawer + capacity/comfort estimates.
-      category: 'Backpack 🎒', subCategory: 'Pack', isBackpack: true, weightType: 0,
-      tags: ['essentials', 'carry'],
-      regex: /\b(backpack|daypack|rucksack|fastpack|framepack|haul pack|hiking pack|day pack|trekking pack|overnight pack)\b(?![ -]liner|able)/i
-    },
-    {
-      // The pack's waterproofing: a liner goes INSIDE the bag, a cover goes
-      // OVER it. Both belong to the Backpack category's own subs now (user
-      // request), and both are matched before the generic pack rule so a
-      // "Waterproof Pack Liner" is not filed as an anonymous pack.
+      // THE PACK'S ACCESSORIES BUY BEFORE THE PACK ITSELF. A liner goes INSIDE
+      // the bag and a cover goes OVER it; both belong to the Backpack category's
+      // own subs. They are matched BEFORE the backpack rule, because a product
+      // names where its accessory goes: "Backpack Naturehike - Rain Cover"
+      // starts with the word "backpack", and with the backpack rule first it
+      // filed as Backpack › Pack — the row said Pack on screens where the thing
+      // is a cover, and it inherited the `isBackpack` flag, so the Specs drawer
+      // offered it a comfort load it does not have (user report 2026-12-10: "it
+      // shows that it is in the PACK subcategory but it is not true; it is in
+      // the pack liner subcategory"). Order is this table's rule: the earlier,
+      // more specific entry wins.
       category: 'Backpack 🎒', subCategory: 'Pack Liner', weightType: 0,
       tags: ['essentials', 'carry'],
       regex: /pack liner|liner bag|nyloflume|compactor bag/i
@@ -160,6 +154,19 @@
       category: 'Backpack 🎒', subCategory: 'Waterproof Cover', weightType: 0,
       tags: ['essentials', 'carry'],
       regex: /pack cover|rain cover|backpack cover|waterproof cover/i
+    },
+    {
+      // Backpack-as-gear (docs/backpack-gear-feature.md): a real backpack
+      // resolves to the dialog's dedicated 'Backpack 🎒' main category (no
+      // subs) so the Backpack Specs drawer opens with the category AND the
+      // name/sub heuristics agree. Narrow explicit list placed AFTER the two
+      // accessory rules above and BEFORE the generic pack rule — fanny / hip /
+      // chest packs, stuff sacks and 'packable' items fall through to the
+      // generic rule below (Essentials, no Pack sub), so only genuine backpacks
+      // get the drawer + capacity/comfort estimates.
+      category: 'Backpack 🎒', subCategory: 'Pack', isBackpack: true, weightType: 0,
+      tags: ['essentials', 'carry'],
+      regex: /\b(backpack|daypack|rucksack|fastpack|framepack|haul pack|hiking pack|day pack|trekking pack|overnight pack)\b(?![ -]liner|able)/i
     },
     {
       category: 'Essentials 🧭', weightType: 0,
@@ -1137,6 +1144,33 @@
       } catch (_) { /* the raw comparison stands */ }
       return false;
     };
+    /* A PACK'S ACCESSORY STORED AS THE PACK ITSELF. The backpack rule used to
+     * run before the liner / cover rules, so a product that NAMED the pack it
+     * belongs to — "Backpack Naturehike - Rain Cover" — filed as Backpack › Pack
+     * and inherited the backpack-only facts (isBackpack, a comfort load). The
+     * rule order is fixed above; this is the stored rows that order already
+     * wrote (user report 2026-12-10: "it shows that it is in the PACK subcategory
+     * but it is not true; it is in the pack liner subcategory").
+     *
+     * Narrow on purpose, because a sub is the reader's filing: only the generic
+     * 'Pack' sub, only the two accessory subs the misfiled rule claimed, and only
+     * when the NAME alone classes there. A row filed as anything else — including
+     * a cover someone deliberately put under Pack › Other — never moves. */
+    var refilePackAccessorySub = function (item, answer) {
+      if (!/^backpack/i.test(catKey(item.category))) return false;
+      var sub = String(item.subcategory == null ? '' : item.subcategory);
+      var tail = (sub.indexOf('>') !== -1) ? sub.split('>').pop().trim() : sub.trim();
+      if (!/^pack$/i.test(tail)) return false;
+      var want = String(answer.subCategory || '').trim();
+      if (!/^(pack liner|waterproof cover)$/i.test(want)) return false;
+      var prefix = sub.indexOf('>') !== -1 ? sub.slice(0, sub.indexOf('>')) : String(item.category || answer.category);
+      item.subcategory = prefix + '>' + want;
+      // The backpack-only facts came from the filing that is leaving.
+      try { delete item.isBackpack; } catch (_) { item.isBackpack = false; }
+      try { delete item.capacityL; } catch (_) { /* noop */ }
+      try { delete item.comfortWeightG; } catch (_) { /* noop */ }
+      return true;
+    };
     var changed = false;
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
@@ -1147,7 +1181,10 @@
       var answer = null;
       try { answer = detect(String(item.name)); } catch (_) { answer = null; }
       if (!answer || !answer.category) continue;
-      if (sameCat(answer.category, stored)) continue;
+      if (sameCat(answer.category, stored)) {
+        if (refilePackAccessorySub(item, answer)) changed = true;
+        continue;
+      }
       // DID THE DESCRIPTION FILE IT?
       var notes = String(item.notes || item.description || item.desc || '').trim();
       var proved = false;
