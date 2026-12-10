@@ -110,7 +110,7 @@ assert.ok(!cssSrc.includes('.cel-solar-context-toggle {'),
 // Consolidation (user request 2026-09): the deep-sky "Visible Tonight" block
 // moved out of its own tall banner and into the solar-context card as a
 // collapsed-by-default disclosure, so tonight's sky reads as one section.
-assert.match(panelSrc, /var tonightHtml = _celestialPanelTonightHtml\(tonightTargets, S\);[\s\S]+?class="cel-solar-context"[\s\S]+?\+ tonightHtml[\s\S]+?<\/details>/,
+assert.match(panelSrc, /var tonightHtml = _celestialPanelTonightHtml\(tonightTargets, S(?:,\s*tonightEvents)?\);[\s\S]+?class="cel-solar-context"[\s\S]+?\+ tonightHtml[\s\S]+?<\/details>/,
   'the Visible Tonight block is nested inside the consolidated solar-context card');
 assert.equal((panelSrc.match(/html \+= _celestialPanelTonightHtml\(/g) || []).length, 0,
   'the tonight block no longer renders as a standalone banner below the toolbar');

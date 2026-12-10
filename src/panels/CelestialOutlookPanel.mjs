@@ -1374,8 +1374,27 @@ function _celestialPanelTonightTargets(ctx, enrichedSky, starlinkCached) {
  * @param {Array} targets - every visible-tonight target (all categories).
  * @param {object} S - i18n resolver.
  */
-function _celestialPanelTonightHtml(targets, S) {
-  if (!targets || !targets.length) return '';
+function _celestialPanelTonightHtml(targets, S, tonightEvents) {
+  if (!targets || !targets.length) {
+    if (!tonightEvents || !tonightEvents.length) return '';
+  }
+  targets = targets || [];
+  tonightEvents = tonightEvents || [];
+  var peek = '';
+  var eventNames = [];
+  for (var ei = 0; ei < tonightEvents.length && ei < 3; ei++) {
+    if (tonightEvents[ei] && tonightEvents[ei].name) eventNames.push(tonightEvents[ei].name);
+  }
+  var eventsLine = tonightEvents.length
+    ? (_escCele(String(tonightEvents.length)) + ' ' + _escCele(S.t('panel.celestial.tonightEvents', 'events tonight')) + (eventNames.length ? ': ' + _escCele(eventNames.join(' · ')) : ''))
+    : _escCele(S.t('panel.celestial.noEventsTonight', 'No main events tonight'));
+  var visibleLine = targets.length
+    ? (_escCele(String(targets.length)) + ' ' + _escCele(S.t('panel.celestial.visibleObjectsTonight', 'visible objects')))
+    : _escCele(S.t('panel.celestial.noVisibleTonight', 'No visible objects'));
+  peek = '<div class="cel-tonight-peek">'
+    + '<div class="cel-tonight-peek-row"><span class="cel-tonight-peek-dot" aria-hidden="true"></span><span class="cel-tonight-peek-label">' + _escCele(S.t('panel.celestial.tonightPeekEvents', 'Tonight’s events')) + '</span><span class="cel-tonight-peek-value">' + eventsLine + '</span></div>'
+    + '<div class="cel-tonight-peek-row"><span class="cel-tonight-peek-dot cel-tonight-peek-dot--sky" aria-hidden="true"></span><span class="cel-tonight-peek-label">' + _escCele(S.t('panel.celestial.tonightPeekVisible', 'Visible tonight')) + '</span><span class="cel-tonight-peek-value">' + visibleLine + '</span></div>'
+    + '</div>';
   var html = '<div class="cel-deepsky-section">'
     + '<div class="cel-deepsky-toggle cel-deepsky-heading">'
     +   '<span class="cel-deepsky-toggle-ico" aria-hidden="true">' + _celSvg('svgTelescope', '🔭') + '</span>'
@@ -1383,6 +1402,7 @@ function _celestialPanelTonightHtml(targets, S) {
     +     '<span class="cel-deepsky-toggle-title">' + _escCele(S.t('panel.celestial.visibleTonight', 'Visible Tonight')) + ' <span class="cel-deepsky-toggle-sub">· ' + _escCele(String(targets.length)) + '</span></span>'
     +   '</span>'
     + '</div>'
+    + peek
     + '<div class="cel-deepsky-grid">';
   for (var i = 0; i < targets.length; i++) {
     var d = targets[i];
@@ -2137,7 +2157,11 @@ function _celestialPanelBuildBodyHtml(props) {
   // deep-sky objects, solar-system bodies, and Starlink passes — replacing the
   // separate "Major Solar System Objects visibility" sub-panel.
   var tonightTargets = _celestialPanelTonightTargets(missionCtx, enrichedSky, starlinkCached);
-  var tonightHtml = _celestialPanelTonightHtml(tonightTargets, S);
+  var tonightEvents = [];
+  for (var te = 0; te < events.length; te++) {
+    if (events[te] && events[te].date && _celIsToday(events[te].date)) tonightEvents.push(events[te]);
+  }
+  var tonightHtml = _celestialPanelTonightHtml(tonightTargets, S, tonightEvents);
   // Starlink fleet + passes now lives inside the same consolidated
   // "tonight's sky" card (it used to be a standalone tall block above the
   // filter chips). `starlinkCached` was read above; the placeholder is

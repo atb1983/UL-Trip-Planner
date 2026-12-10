@@ -1663,3 +1663,11 @@
 .cel-vis-check:checked + .cel-vis-switch { background: rgba(34,211,238,0.28); border-color: rgba(34,211,238,0.45); }
 .cel-vis-check:checked + .cel-vis-switch::after { transform: translateX(16px); background: #67e8f9; }
 .cel-vis-check:focus-visible + .cel-vis-switch { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+/* Tonight peek summary */
+.cel-tonight-peek { display:flex; flex-direction:column; gap:6px; margin: 2px 0 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); }
+.cel-tonight-peek-row { display:flex; align-items:flex-start; gap:8px; font-size:11px; line-height:1.35; }
+.cel-tonight-peek-dot { width:7px; height:7px; border-radius:50%; margin-top:4px; flex-shrink:0; background: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,0.12); }
+.cel-tonight-peek-dot--sky { background: #22d3ee; box-shadow: 0 0 0 3px rgba(34,211,238,0.12); }
+.cel-tonight-peek-label { color: var(--text-secondary, #cbd5e1); font-weight:700; white-space:nowrap; }
+.cel-tonight-peek-value { color: var(--text-tertiary, #94a3b8); min-width:0; }
