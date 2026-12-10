@@ -1158,6 +1158,7 @@
       +   '</span>' : '')
       +   '</span></button>'
       +   '</span></td>'
+      + '<td class="gc-td-notes"><button type="button" class="gc-td-inline-edit gc-td-notes-btn" data-gc-inline="notes" data-idx="' + idx + '" title="' + _esc(((item.desc || item.description || ((item.notes && item.notes !== (item.desc || item.description || '')) ? item.notes : '') || '') ? (item.desc || item.description || ((item.notes && item.notes !== (item.desc || item.description || '')) ? item.notes : '')) : _t('panel.gearCloset.editNotes', 'Edit notes'))) + '" aria-label="' + _esc(_t('panel.gearCloset.editNotes', 'Edit notes')) + '">' + _esc((item.desc || item.description || ((item.notes && item.notes !== (item.desc || item.description || '')) ? item.notes : '') || '—')) + '</button></td>'
       + '<td class="gc-td-brand"><button type="button" class="gc-td-inline-edit" data-gc-inline="brand" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '" aria-label="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '">' + _esc(item.brand || '—') + '</button></td>'
       + (((_groupBy === 'category') || (_groupBy === 'subcategory') || (_groupBy === 'activity')) ? '' : '<td class="gc-td-cat">' + _esc(_catLabel(item.category || 'Other')) + '</td>')
       + '<td class="gc-td-wt"><button type="button" class="gc-td-inline-edit" data-gc-inline="weight" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editWeight', 'Edit weight (grams)') + '" aria-label="' + _t('panel.gearCloset.editWeightAria', 'Edit weight in grams') + '">' + _fmtWeight(w) + '</button></td>'
@@ -2278,6 +2279,7 @@
     if (field === 'weight') return _itemWeightG(item);
     if (field === 'name') return String(item.name || item.item || '').toLowerCase();
     if (field === 'brand') return String(item.brand || '').toLowerCase();
+    if (field === 'notes') return String(item.desc || item.description || item.notes || '').toLowerCase();
     if (field === 'cat') return String(_itemCategory(item) || '').toLowerCase();
     if (field === 'temp') return _tempRank(item.bestForTemp);
     // Link sorts by PRESENCE, matching the row's `data-link` (see `_thCol`):
@@ -3347,6 +3349,7 @@
         + '<table class="gc-table"><thead><tr>'
         + '<th><input type="checkbox" id="gc-select-all" class="gc-item-checkbox" title="' + _t('panel.gearCloset.selectAll', 'Select all') + '" /></th>'
         + _thCol({ sort: 'name', icon: 'svgBox', key: 'panel.gearCloset.colItem', label: 'Item / Model' })
+        + _thCol({ sort: 'notes', icon: 'svgNote', key: 'panel.gearCloset.colNotes', label: 'Notes' })
         + _thCol({ sort: 'brand', icon: 'svgTag', key: 'panel.gearCloset.colBrand', label: 'Brand' })
         + (((_groupBy === 'category') || (_groupBy === 'subcategory') || (_groupBy === 'activity')) ? '' : _thCol({ sort: 'cat', icon: 'svgLayers', key: 'panel.gearCloset.colCategory', label: 'Category' }))
         + _thCol({ sort: 'weight', icon: 'svgScale', key: 'panel.gearCloset.colWeight', label: 'Weight' })
@@ -3384,7 +3387,7 @@
             // by CSS like an item checkbox; the fold target ignores inputs, so
             // ticking it never collapses the group.
             + '<td class="gc-group-row-cb"><input type="checkbox" class="gc-item-checkbox gc-group-checkbox" data-gc-group-check="1" title="' + _esc(_t('panel.gearCloset.selectGroup', 'Select group')) + '" aria-label="' + _esc(_t('panel.gearCloset.selectGroupAria', 'Select all items in {group}').replace('{group}', grp.label)) + '" /></td>'
-            + '<td colspan="7" class="gc-group-hdr-cell" data-gc-depth="' + depth + '">'
+            + '<td colspan="' + (((_groupBy === 'category') || (_groupBy === 'subcategory') || (_groupBy === 'activity')) ? '7' : '8') + '" class="gc-group-hdr-cell" data-gc-depth="' + depth + '">'
             // The cell's contents are ONE inline-flex row, so the label, the
             // count pill and the 20px "+" share a centre line instead of
             // straddling the text baseline (user request). The td itself stays
@@ -6594,7 +6597,7 @@
     // The pencil lives directly inside its cell, so prefer the parent for the
     // td — closest('td') works in real browsers but not every test DOM.
     var cell = buttonEl.parentElement || buttonEl.parentNode;
-    if (!cell || (kind !== 'name' && kind !== 'brand' && kind !== 'weight')) return;
+    if (!cell || (kind !== 'name' && kind !== 'brand' && kind !== 'weight' && kind !== 'notes')) return;
     var doc = (typeof window !== 'undefined' && window.document) ? window.document : null;
     if (!doc) return;
     var items = _readItems();
@@ -6602,6 +6605,7 @@
     if (!item) return;
     var cur = (kind === 'name') ? (item.name || item.displayName || '')
       : (kind === 'brand') ? (item.brand || '')
+      : (kind === 'notes') ? (item.desc || item.description || ((item.notes && item.notes !== (item.desc || item.description || '')) ? item.notes : '') || '')
       : String((typeof item.weight === 'number' && isFinite(item.weight)) ? item.weight : 0);
     var input = doc.createElement('input');
     input.type = (kind === 'weight') ? 'number' : 'text';
@@ -6629,6 +6633,9 @@
         _persistInlineEdit(slotEl, idx, { name: nv });
       } else if (kind === 'brand') {
         _persistInlineEdit(slotEl, idx, { brand: String(raw).trim() });
+      } else if (kind === 'notes') {
+        var noteVal = String(raw).trim();
+        _persistInlineEdit(slotEl, idx, { desc: noteVal, description: noteVal, notes: noteVal });
       } else {
         var wv = parseFloat(raw);
         if (isNaN(wv) || wv < 0) { var scroll = _gcCaptureScroll(slotEl); mount(slotEl); _gcRestoreScroll(scroll); return; }
