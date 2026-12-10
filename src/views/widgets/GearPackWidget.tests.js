@@ -23032,6 +23032,20 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(last.style.maxHeight === '357px' && last.style.overflowY === 'auto',
       'clamped to the room between the row and the footer, so nothing is unreachable (got '
         + last.style.maxHeight + ')');
+
+    // A panel TALLER THAN THE BAND still belongs to its row (user report
+    // 2026-12-10: "it is showing offset" — a 900px detail card opened from a pack
+    // row was pinned to the viewport's top margin, over the modal header, with
+    // 135px of itself above the card). It scrolls inside the room it has instead
+    // of jumping to the top of the screen.
+    const tall = openInModal(
+      { top: 400, bottom: 450, left: 10, right: 510, width: 500 },
+      { top: 187, left: 177, width: 260, height: 900 });
+    const tallTopY = Number(String(tall.style.top).replace('px', '')) + 187;
+    t.assert(tallTopY === 396,
+      'a panel taller than the band starts at its own row (expected 396, got ' + tallTopY + ')');
+    t.assert(tall.style.maxHeight === '368px' && tall.style.overflowY === 'auto',
+      'and scrolls inside the room down to the footer (got ' + tall.style.maxHeight + ')');
   });
 
   await tester.group('only the engine PICK wears the recommended mark', (t) => {
