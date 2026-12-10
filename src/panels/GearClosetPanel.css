@@ -1425,7 +1425,13 @@
 .gc-table tr.selected td:first-child {
   box-shadow: inset 2px 0 0 var(--text-accent, #22d3ee);
 }
-.gc-table td:first-child { width: 36px; }
+.gc-table th:first-child,
+.gc-table td:first-child {
+  width: 28px;
+  padding-left: 6px;
+  padding-right: 2px;
+  text-align: center;
+}
 /* Table row affordances (checkbox + edit pencil): kept subtle until useful.
    Reveal on row hover/focus-within and keep visible when selected/checked/focused
    so selection state and keyboard access remain clear without constant clutter. */
