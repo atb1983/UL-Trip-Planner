@@ -127,6 +127,15 @@ Items already fixed were removed. Verdicts are 2026-10-04.
 
 ### 2.2 Standing a11y/design state
 
+**One switch per concept.** The inspector config panel (`CelestialOutlookConfigPanel.mjs`)
+renders a concept the card and the panel both show — Planets, the Moon, meteors, eclipses,
+NEOs, Starlink — as ONE row. The row's catalog entry declares both ids (`ne_cat_<key>` for the
+card, `cel_visibility_v1` for the panel) and the switch writes both, so there is no second
+"Planets" toggle under *Visible tonight objects*. Rows the panel alone filters (stars,
+galaxies, tracked satellites) write only `cel_visibility_v1`. The panel's own ⋯ → visibility
+dialog still writes `cel_visibility_v1` only; the shared row reads it, so the two never
+disagree about what is visible, but a dialog change does not flip the card's `ne_cat_*` flag.
+
 Keyboard operation, focus visibility, accessible names, heading hierarchy, tokens, typography,
 spacing, radii, shadows and breakpoints are all sound. The outstanding a11y items are UX-2
 (reduced motion), UX-6 (no-results announcement), UX-8 (skeleton a11y conflict), UX-9
