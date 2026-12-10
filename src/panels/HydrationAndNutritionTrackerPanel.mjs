@@ -5180,6 +5180,17 @@
       return _t('panel.hydrationNutrition.devBasisPricedAs', '{own} · priced as {priced}')
         .replace('{own}', ownTxt).replace('{priced}', pricedTxt);
     };
+    // WHAT THE ROUTE SAYS vs WHAT THE PLAN CHARGED (user report 2026-12-10): one
+    // row used to read "Route · 10 h active", where 10 was the day model's
+    // ceiling and the route's own estimate had been dropped for running past the
+    // window. Both facts are read here, once, so the rows below cannot disagree.
+    var routeEst = Number((scen && scen.routeEstimateHours) || (plan && plan.routeEstimateHours)) || 0;
+    var routeEstKm = Number((scen && scen.routeEstimateKm) || (plan && plan.routeEstimateKm)) || 0;
+    // A plan priced per kg·km was priced from the route even when it predates the
+    // `routePriced` flag: that model needs the route's own distance.
+    var routePriced = !!(scen ? scen.routePriced : (plan && plan.routePriced))
+      || String((plan && plan.caloriesSource) || '') === 'distance';
+    var fmtH = function (n) { return String(Math.round(Number(n) * 10) / 10); };
     var days = Number(plan && plan.tripDays) || Number(scen && scen.duration) || 0;
     var dates = (conds && conds.startAt) ? asDateTime(new Date(conds.startAt), '') : asDateTime(draft.startDate, draft.startTime);
     if (dates || days) {
@@ -5234,9 +5245,17 @@
     row('panel.hydrationNutrition.devBasisIntensity', 'Intensity', scenKey('intensity') || asText(plan && plan.intensity));
     // The route the plan was PRICED from, beside the trip's own figure — the
     // card says "Not set" while the engine priced 22.3 km from a resolved
-    // route, and both facts belong in a basis.
-    row('panel.hydrationNutrition.devBasisDistance', 'Distance',
-      priced(ownDistance, Number(plan && plan.distanceKm) || 0, ' km'));
+    // route, and both facts belong in a basis. When the route states a length
+    // the plan could not price (it ran past the window), the row states it as
+    // the ROUTE's length rather than claiming it was priced.
+    var distPricedKm = Number(plan && plan.distanceKm) || 0;
+    var distRow = priced(ownDistance, distPricedKm, ' km');
+    if (!distPricedKm && routeEstKm > 0) {
+      distRow = (distRow || _t('panel.hydrationNutrition.devBasisNotSet', 'not set')) + ' · '
+        + _t('panel.hydrationNutrition.devBasisRouteLength', 'route {km} km')
+          .replace('{km}', fmtH(routeEstKm));
+    }
+    row('panel.hydrationNutrition.devBasisDistance', 'Distance', distRow);
     var tempBand = scenKey('temperature') || asText(plan && plan.temperature);
     var tempC = (plan && Number(plan.temperatureC)) || (plan && plan.temperature && Number(plan.temperature.tempC)) || 0;
     // THE MULTIPLIER IS THE ANSWER, not the band: the heat tiers start at 25 °C,
@@ -5246,12 +5265,62 @@
     var tempBandText = tempBand + (tempC > 0 && tempBand.indexOf('°') === -1 ? ' · ' + tempC + '°C' : '');
     row('panel.hydrationNutrition.devBasisTemp', 'Temperature band (priced)',
       [tempBandText, '×' + tempMult + (tempMult === 1 ? ' (no heat adjustment)' : '')].filter(Boolean).join(' · '));
-    var routeBits = [];
-    if (plan && Number(plan.distanceKm) > 0) routeBits.push(Number(plan.distanceKm) + ' km');
-    if (plan && Number(plan.altitudeM) > 0) routeBits.push(Number(plan.altitudeM) + ' m ↑' + (Number(plan.altitudeMultiplier) > 1 ? ' ×' + plan.altitudeMultiplier : ''));
-    if (plan && Number(plan.activeHours) > 0) routeBits.push(Number(plan.activeHours) + ' h active');
-    row('panel.hydrationNutrition.devBasisRoute', 'Route', routeBits.join(' · '));
-    row('panel.hydrationNutrition.devBasisCalories', 'Calories priced from', (plan && plan.caloriesSource) || '');
+    // THE ROUTE AND THE HOURS THAT WERE PRICED ARE TWO DIFFERENT FACTS (user
+    // report 2026-12-10: "10 h active inside a 12.3 h window" — the row said
+    // "Route · 10 h active" while 10 was the day model's ceiling, and a route
+    // longer than the window had been dropped entirely). One row states what the
+    // route claims; the next states what the plan actually charges, and why.
+    // The elevation the altitude tier read, kept as its own row: it used to ride
+    // in the Route line, which this split replaces.
+    if (plan && Number(plan.altitudeM) > 0) {
+      row('panel.hydrationNutrition.devBasisAltitude', 'Mean elevation',
+        Number(plan.altitudeM) + ' m ↑' + (Number(plan.altitudeMultiplier) > 1 ? ' ×' + plan.altitudeMultiplier : ''));
+    }
+    if (routeEst > 0) {
+      row('panel.hydrationNutrition.devBasisRouteEstimate', 'Route estimate',
+        fmtH(routeEst) + ' h' + (routeEstKm > 0 ? ' · ' + fmtH(routeEstKm) + ' km' : ''));
+    }
+    var pricedActiveH = Number(plan && plan.activeHours) || 0;
+    if (pricedActiveH > 0) {
+      var winH = Math.round(winHours * 10) / 10 || 0;
+      var activeWhy;
+      if (routePriced) {
+        activeWhy = _t('panel.hydrationNutrition.devBasisActiveFromRoute', '{h} h — from the route')
+          .replace('{h}', fmtH(pricedActiveH));
+      } else if (routeEst > 0) {
+        activeWhy = _t('panel.hydrationNutrition.devBasisActiveCeilingRoute',
+          '{h} h — day model (route estimate {route} h ≥ window {window} h)')
+          .replace('{h}', fmtH(pricedActiveH)).replace('{route}', fmtH(routeEst))
+          .replace('{window}', fmtH(winH));
+      } else {
+        activeWhy = _t('panel.hydrationNutrition.devBasisActiveCeiling', '{h} h — day model (window {window} h)')
+          .replace('{h}', fmtH(pricedActiveH)).replace('{window}', fmtH(winH));
+      }
+      row('panel.hydrationNutrition.devBasisActiveHours', 'Active hours (priced)', activeWhy);
+    }
+    // CALORIES FROM WHICH MODEL, and why the rate one answered: the per-kg-km
+    // model is the calibrated one for running and riding, and it needs a route
+    // distance. "rate" alone left the reader to guess whether there was no
+    // route or the route simply was not usable.
+    var calSrc = String((plan && plan.caloriesSource) || '');
+    var calText = '';
+    if (calSrc === 'distance') {
+      calText = _t('panel.hydrationNutrition.devBasisCalDistance', 'distance (per kg·km)');
+    } else if (calSrc === 'rate') {
+      if (routeEst > 0 && routeEstKm > 0 && !routePriced) {
+        calText = _t('panel.hydrationNutrition.devBasisCalWindow', 'rate (route runs past the window)');
+      } else if (routeEst > 0 && !(routeEstKm > 0)) {
+        calText = _t('panel.hydrationNutrition.devBasisCalNoDistance', 'rate (route distance unavailable)');
+      } else if (!(routeEst > 0)) {
+        calText = _t('panel.hydrationNutrition.devBasisCalNoRoute', 'rate (no route)');
+      } else {
+        calText = calSrc;
+      }
+    }
+    if (routeEst > 0 && Number(plan && plan.distanceKm) > 0) {
+      calText = calText || 'distance';
+    }
+    row('panel.hydrationNutrition.devBasisCalories', 'Calories priced from', calText);
     if (plan && Number(plan.waterFloorPerDayL) > 0 || (plan && plan.waterFloorMult)) {
       // NAME the factor behind the multiplier. A bare "×1.1" read as a pet
       // modifier (user report 2026-12-09); it is the no-resupply stretch (a
@@ -5864,8 +5933,18 @@
         while (topUp.length && dayKcal[d] < perDay && guard++ < 60) {
           var deficit = perDay - dayKcal[d];
           var cand = null;
+          // VARIETY FIRST (user request 2026-12-10: "add variety … it is a bit
+          // boring" — 13 of 21 servings were one granola bar). The top-up used
+          // to restart at the heaviest serving that fits, so every extra portion
+          // landed on the same meal: the list grew long before it grew varied.
+          // Among the servings that fit the deficit, the one with the FEWEST so
+          // far wins (heaviest as the tie-break, since this list is heaviest
+          // first), so the extras spread across what the day already carries.
+          var fewest = Infinity;
           for (var ti = 0; ti < topUp.length; ti++) {
-            if (topUp[ti].kcal <= deficit) { cand = topUp[ti]; break; }
+            if (topUp[ti].kcal > deficit) continue;
+            var servedNow = Number((dayPlan[topUp[ti].id] || [])[d]) || 0;
+            if (servedNow < fewest) { cand = topUp[ti]; fewest = servedNow; }
           }
           // Nothing fits under the deficit: the LIGHTEST serving (last in the
           // heaviest-first list) is the smallest overshoot there is.
