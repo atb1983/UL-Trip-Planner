@@ -1069,7 +1069,7 @@ function _buildCelFlowCardHtml(ef, idx, S, isCarousel) {
     + ' data-flow-id="cel-ev-' + idx + '"'
     + ' data-event-idx="' + idx + '"'
     + ' data-cat="' + _escCele(ef.type) + '"'
-    + satIdAttr'
+    + satIdAttr
     + ' style="--flow-card-accent:' + accent + ';"'
     + ' role="article"'
     + ' tabindex="0">'
