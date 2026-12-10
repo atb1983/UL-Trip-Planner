@@ -515,6 +515,13 @@
 .hnp-sim{display:flex;flex-direction:column;gap:9px}
 .hnp-sim-hint{margin:0;color:var(--text-tertiary,#64748b);font-size:10.5px;line-height:1.45}
 .hnp-sim .sim-pills-row{gap:6px;margin-top:2px}
+/* WHAT THE ENGINE PRICES THE DAY AT (user request 2026-12-10): the active-hour
+   count, stated beside the pills it belongs to. It is a FACT, so it wears the
+   pill's anatomy without being a button: no caret, no hover lift, no pointer. */
+.hnp-sim .sim-param-fact{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:99px;border:1px dashed rgba(148,163,184,.28);background:rgba(148,163,184,.06);color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:750;white-space:nowrap}
+.hnp-sim .sim-param-fact .pill-ico{font-size:13px;opacity:.85}
+.hnp-sim .sim-param-fact .pill-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:var(--text-tertiary,#64748b);font-weight:800}
+.hnp-sim .sim-param-fact .pill-val{font-weight:800;color:var(--text-primary,#f8fafc)}
 .hnp-sim .sim-popover-picker{width:260px;max-width:calc(100vw - 24px)}
 .hnp-sim .sim-pill-wrap:last-child .sim-popover-picker{left:auto;right:0}
 /* "Add the best option, ×N": a quiet pill in the slot head, next to the target

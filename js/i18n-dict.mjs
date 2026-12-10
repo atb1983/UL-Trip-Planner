@@ -1736,6 +1736,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.simWeather': 'Weather',
     'panel.hydrationNutrition.simActivity': 'Activity',
     'panel.hydrationNutrition.simPeople': 'Crew',
+    'panel.hydrationNutrition.simActiveHours': 'Active',
+    'panel.hydrationNutrition.simActiveHoursUnit': '{n} h/day',
+    'panel.hydrationNutrition.simActiveHoursHint': 'Active hours per day this scenario is priced at — the water and calorie targets come from it.',
     'panel.hydrationNutrition.simOneDay': '1 day',
     'panel.hydrationNutrition.simDays': '{n} days',
     'panel.hydrationNutrition.simCool': 'Cool',
@@ -1778,6 +1781,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // A resupply stop, marked on the coverage bars: its tooltip, and the count
     // the bars state to a screen reader (the marks themselves are shapes).
     'panel.hydrationNutrition.resupplyStopMark': 'Resupply stop {n} of {total} — gather water here',
+    'panel.hydrationNutrition.resupplyLimitMark': 'Water limit reached — top up here',
+    'panel.hydrationNutrition.resupplyLimitMarkFood': 'Food limit reached — restock here',
     'panel.hydrationNutrition.resupplyAriaOne': '1 resupply stop marked',
     'panel.hydrationNutrition.resupplyAria': '{n} resupply stops marked',
     // What the bag really carries per leg, and what is picked up on the way.
@@ -15688,6 +15693,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.simWeather': 'Tiempo',
     'panel.hydrationNutrition.simActivity': 'Actividad',
     'panel.hydrationNutrition.simPeople': 'Equipo',
+    'panel.hydrationNutrition.simActiveHours': 'Activas',
+    'panel.hydrationNutrition.simActiveHoursUnit': '{n} h/día',
+    'panel.hydrationNutrition.simActiveHoursHint': 'Horas activas al día con las que se calcula este escenario: de ahí salen los objetivos de agua y calorías.',
     'panel.hydrationNutrition.simOneDay': '1 día',
     'panel.hydrationNutrition.simDays': '{n} días',
     'panel.hydrationNutrition.simCool': 'Fresco',
@@ -15724,6 +15732,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.chosenKcalTrip': '{chosen} / {target} kcal · viaje',
     'panel.hydrationNutrition.coverageAriaTrip': '{pct}% de las calorías del viaje cubiertas',
     'panel.hydrationNutrition.resupplyStopMark': 'Parada de reavituallamiento {n} de {total} — recoge agua aquí',
+    'panel.hydrationNutrition.resupplyLimitMark': 'Límite de agua alcanzado — rellena aquí',
+    'panel.hydrationNutrition.resupplyLimitMarkFood': 'Límite de comida alcanzado — repón aquí',
     'panel.hydrationNutrition.resupplyStopMarkFood': 'Parada de reavituallamiento {n} de {total} — recoge comida aquí',
     'panel.hydrationNutrition.resupplyAriaOne': '1 parada de reavituallamiento marcada',
     'panel.hydrationNutrition.resupplyAria': '{n} paradas de reavituallamiento marcadas',
