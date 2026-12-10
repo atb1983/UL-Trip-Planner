@@ -2436,6 +2436,15 @@
         sugs.push(Object.assign({}, catalog[s], { required: isReq }));
       }
     }
+    // A CARD THE OPTION IS HIDING IS STILL AN ANSWER (user report 2026-12-10:
+    // "we are missing the recommendations for the sleep category in some
+    // subcategories, i.e. bottom, top and pad"). With "Suggest gear I don't
+    // own" OFF this list is emptied, so a required column with nothing in the
+    // closet drew the same bare ✚ as a column the catalogue has no answer for
+    // at all — the reader cannot tell "nothing exists" from "we have a pick and
+    // you turned its display off". The pre-gate list is kept so the cell can
+    // say which one it is.
+    var withheldSugs = _suggestUnowned ? [] : sugs.slice();
     // …and only while the reader asked for unowned suggestions (see
     // `_suggestUnowned`). Coverage is computed below from this list, so a cell
     // stops claiming a purchase answers it.
@@ -2578,7 +2587,7 @@
     return {
       catKey: catKey, layer: layer, tempKey: anyOnly ? 'any' : tempKey,
       actKey: actKey, anyOnly: anyOnly,
-      hits: hits, reuse: reuse, xReuse: xReuse, sugs: sugs,
+      hits: hits, reuse: reuse, xReuse: xReuse, sugs: sugs, withheldSugs: withheldSugs,
       ultraCands: ultraCands, cellCands: cellCands,
       reuseRisky: reuseRisky, reuseRiskAxes: reuseRiskAxes, blockingReuse: blockingReuse,
       anyCovered: anyCovered, promotedSocks: promotedSocks,
@@ -3411,11 +3420,21 @@
       // under the first chip; clearance with no icon indents every cell).
       var whyIcon = _cellWhyIcon(resolved.reqReason);
       var whyAttr = whyIcon ? ' data-why="' + _escAttr(resolved.reqReason) + '"' : '';
+      // AN EMPTY CELL THAT HAS A CATALOGUE ANSWER SAYS SO. The option hides the
+      // chips, not the fact — so this cell offers the sparkle instead of the ✚:
+      // one click turns the option back on and the column fills with its picks.
+      // A cell the catalogue has nothing for keeps the plain ✚ (nothing here is
+      // being withheld), which is the distinction the reader could not see.
+      var adviceBtn = withheldSugArr.length
+        ? '<button type="button" class="gop-cell-add gop-cell-add--advice" data-m-sug-on="1" title="' + _t('panel.gearOptimizer.sugHiddenTitle', 'Catalogue picks are hidden — click to turn on "Suggest gear I don\u2019t own"') + '" aria-label="' + _t('panel.gearOptimizer.sugHiddenAria', 'Show the catalogue picks for this layer — turns on "Suggest gear I don\u2019t own"') + '">' +
+          _gopSvg('sparkles', '\u2728') +
+          '</button>'
+        : '<button type="button" class="gop-cell-add" data-m-add="' + mIdx + '" title="' + _t('panel.gearOptimizer.createForLayer', 'Create a new gear item for this layer') + '" aria-label="' + _t('panel.gearOptimizer.createForLayer', 'Create a new gear item for this layer') + '">' +
+          '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
+          '</button>';
       return '<div class="gop-cell gop-cell-empty' + (missingReq ? ' cell-req-missing-slot' : '') + '"' + (missingReq ? ' title="' + _t('panel.gearOptimizer.reqNoGear', 'Required layer — no gear assigned') + '"' : '') + whyAttr + ' data-heat="0" data-gop-cell="' + _escAttr(cellKey) + '">' +
-        whyIcon + reqBadge +
-        '<button type="button" class="gop-cell-add" data-m-add="' + mIdx + '" title="' + _t('panel.gearOptimizer.createForLayer', 'Create a new gear item for this layer') + '" aria-label="' + _t('panel.gearOptimizer.createForLayer', 'Create a new gear item for this layer') + '">' +
-        '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
-        '</button></div>';
+        whyIcon + reqBadge + adviceBtn +
+        '</div>';
     }
     // The chips this cell DRAWS — `renderInCell` keeps the pre-resolver rule
     // (a wildcard lives in the pinned Any row, except the promoted sock),
@@ -3432,6 +3451,9 @@
     // search filter, band × activity match) — so a suggestion that is not
     // coverage can no longer be drawn as if it were.
     var sugArr = resolved.sugs.filter(inColumn);
+    // Catalogue rows this column WOULD draw if the option were on (see
+    // `withheldSugs`). Only a cell with nothing else to show uses them.
+    var withheldSugArr = (resolved.withheldSugs || []).filter(inColumn);
     var reuse = resolved.reuse.filter(inColumn);
     var reuseRisky = resolved.reuseRisky;
     // The axis the risky reuse actually missed, resolved by the same helper
@@ -10031,6 +10053,25 @@
           _openNewItemFlow(_activeCat, ctx.tempKey, ctx.actKey, ctx.layer, null, ctx.sub);
         });
       })(addBtns[ai]);
+    }
+    // The ✨ reveal on an empty cell whose catalogue answer the option is
+    // hiding (see `withheldSugs`): ONE click turns "Suggest gear I don't own"
+    // back on, so the column fills with the picks it was withholding instead of
+    // leaving the reader to hunt the option down in view options.
+    var sugOnBtns = container.querySelectorAll('[data-m-sug-on]');
+    for (var so = 0; so < sugOnBtns.length; so++) {
+      (function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          _suggestUnowned = true;
+          _saveState();
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(_t('panel.gearOptimizer.toastSuggestOn', '✨ Suggestions on — the matrix offers catalog gear you don’t own yet.'));
+          }
+          _softRefreshAll();
+        });
+      })(sugOnBtns[so]);
     }
 
     var chips = container.querySelectorAll('.gop-chip');
