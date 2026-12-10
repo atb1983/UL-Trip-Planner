@@ -1516,10 +1516,10 @@
    value (dotted-edit button + name text) stretches to the cell edge with
    an ellipsis for very long names instead of the old 240px cap. */
 #gc-view-table th[data-sort="name"],
-.gc-table .gc-td-name { width: 100%; }
-.gc-table .gc-td-name .gc-td-inline-edit { flex: 1 1 auto; min-width: 0; }
-.gc-table .gc-td-name-inner { flex: 1 1 auto; min-width: 0; max-width: none; }
-.gc-table .gc-td-name-text { max-width: none; }
+.gc-table .gc-td-name { width: 280px; max-width: 280px; }
+.gc-table .gc-td-name .gc-td-inline-edit { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+.gc-table .gc-td-name-inner { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+.gc-table .gc-td-name-text { max-width: 100%; }
 /* The value button needs no border/box-shadow clearing either: it is declared
    `border: none` below, and its hover state only changes colour and background.
    The thick dark hover bar was the CELL's separator painting inside the flex
