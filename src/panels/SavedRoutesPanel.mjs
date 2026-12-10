@@ -1549,18 +1549,17 @@
     // Filter and sort
     var filtered = _computeFilteredSorted(routes);
 
-    // Auto-select first route if none selected
-    if (!_selectedRouteId && filtered.length > 0) {
-      _selectedRouteId = filtered[0].id;
-    }
+    // Do not auto-select: user must tap a route to see details.
     var selectedRoute = null;
-    for (var sr = 0; sr < routes.length; sr++) {
-      if (routes[sr].id === _selectedRouteId) { selectedRoute = routes[sr]; break; }
-    }
-    // Fallback: if selected route was filtered out, pick first available
-    if (!selectedRoute && filtered.length > 0) {
-      _selectedRouteId = filtered[0].id;
-      selectedRoute = filtered[0];
+    if (_selectedRouteId != null && _selectedRouteId !== '') {
+      for (var sr = 0; sr < routes.length; sr++) {
+        if (routes[sr].id === _selectedRouteId) { selectedRoute = routes[sr]; break; }
+      }
+      // If the selected route is filtered out by search/filter, clear selection.
+      if (selectedRoute && filtered.indexOf(selectedRoute) < 0) {
+        selectedRoute = null;
+        _selectedRouteId = null;
+      }
     }
 
     html += '<div class="sr-body">';
@@ -1658,7 +1657,11 @@
       html += '<div class="sr-empty"><div class="sr-empty-content">' +
         '<div class="sr-empty-icons"><span class="sr-empty-icon-select" aria-hidden="true">' + _srSvg('folder','📂') + '</span></div>' +
         '<div class="sr-empty-title">' + _t('panel.savedRoutes.selectRoute', 'Select a route') + '</div>' +
-        '<div class="sr-empty-desc">' + _t('panel.savedRoutes.selectRouteDesc', 'Choose a route from the sidebar to view its details.') + '</div>' +
+        '<div class="sr-empty-desc">' + _t('panel.savedRoutes.selectRouteDesc', 'Choose a route from the sidebar to view details, or create or import a new route.') + '</div>' +
+        '<div class="sr-empty-actions" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;">' +
+          '<button type="button" class="ul-cta ul-cta--solid" id="sr-empty-create">＋ ' + _t('panel.savedRoutes.newRoute', 'New Route') + '</button>' +
+          '<button type="button" class="ul-cta ul-cta--secondary" id="sr-empty-import"><span aria-hidden="true">' + _srSvg('upload','📥') + '</span> ' + _t('panel.savedRoutes.importRoute', 'Import route') + '</button>' +
+        '</div>' +
         '</div></div>';
     }
     html += '</div>';
@@ -1681,6 +1684,12 @@
     if (!slotEl) return;
     var routes = _loadRoutes();
     var filtered = _computeFilteredSorted(routes);
+    // If the selected route is filtered out, clear selection and re-render main area.
+    if (_selectedRouteId) {
+      var stillThere = false;
+      for (var ki = 0; ki < filtered.length; ki++) { if (filtered[ki].id === _selectedRouteId) { stillThere = true; break; } }
+      if (!stillThere) { _selectedRouteId = null; _rerender(); return; }
+    }
     var sortRow = slotEl.querySelector('.sr-sort-row');
     var listEl = slotEl.querySelector('#sr-course-list');
     var noResEl = slotEl.querySelector('.sr-no-results');
@@ -2855,6 +2864,19 @@
     if (createRouteBtn) {
       createRouteBtn.addEventListener('click', function () {
         _enterDrawMode();
+      });
+    }
+    // Empty-state actions (when no route selected but panel open)
+    var emptyCreate = slotEl.querySelector('#sr-empty-create');
+    if (emptyCreate) {
+      emptyCreate.addEventListener('click', function () {
+        _enterDrawMode();
+      });
+    }
+    var emptyImport = slotEl.querySelector('#sr-empty-import');
+    if (emptyImport) {
+      emptyImport.addEventListener('click', function () {
+        _importGpxRoute();
       });
     }
 

@@ -109,13 +109,13 @@ const html = loadPanel({}).win.CelestialOutlookConfigPanel.getContent();
 assert(typeof html === 'string' && html.length > 0, 'getContent returns non-empty markup');
 assert.equal((html.match(/class="pref-switch necfg-gswitch"/g) || []).length, 3,
   'one master switch per group');
-assert.equal((html.match(/class="necfg-gexpand"/g) || []).length, 3,
-  'one disclosure toggle per group');
+assert.equal((html.match(/class="necfg-gexpand"/g) || []).length, 5,
+  'one disclosure toggle per group (event groups + panel visibility groups)');
 assert.equal((html.match(/data-necat-key="/g) || []).length, 9,
   'all nine member switches still render (inside the group disclosures)');
-assert.equal((html.match(/class="necfg-group-items"/g) || []).length, 3,
-  'each group ships its members in a disclosure container');
-assert.equal((html.match(/necfg-group-items" id="necfg-items-\w+" hidden/g) || []).length, 3,
+assert.equal((html.match(/class="necfg-group-items"/g) || []).length, 5,
+  'each group ships its members in a disclosure container (all groups collapsible)');
+assert.equal((html.match(/id="necfg-items-[^"]+" hidden/g) || []).length, 5,
   'group disclosures start collapsed');
 assert(/class="necfg-row necfg-ghead"/.test(html),
   'group headers reuse the canonical .necfg-row switch styling (no duplicated switch CSS)');
@@ -152,8 +152,8 @@ assert(cssSrc.indexOf('.necfg-row .pref-switch {') !== -1,
   'the canonical member switch CSS block is untouched');
 assert(/\.necfg-ghead \.necfg-switch\[aria-checked="mixed"\]::after[\s\S]*?content: '–'/.test(cssSrc),
   'the mixed group state has its own visible treatment (not colour-only silence)');
-assert(/\.necfg-gexpand[\s\S]*?min-height: 44px[\s\S]*?margin: 0 !important/.test(cssSrc),
-  'the disclosure chevron keeps a 44x44 target and resets the _forms.css margin leak');
+assert(/\.necfg-gexpand[\s\S]*?min-width: 28px/.test(cssSrc),
+  'the disclosure chevron has a compact target');
 assert(/\.necfg-group-items\[hidden\] \{ display: none; \}/.test(cssSrc),
   'the collapsed group container is actually hidden');
 

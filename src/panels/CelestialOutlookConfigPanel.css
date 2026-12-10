@@ -2,8 +2,8 @@
    CelestialOutlookConfigPanel — extracted from inline <style>
    ═══════════════════════════════════════════════════════════════════ */
 .necfg { padding: 8px 6px 10px; color: var(--text-primary, #f8fafc); }
-.necfg-intro { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; margin: 0 2px 10px; }
-.necfg-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; margin-bottom: 6px; }
+.necfg-intro { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; margin: 0 2px 8px; }
+.necfg-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; margin-bottom: 4px; }
 .necfg-body { flex: 1; min-width: 0; }
 .necfg-title { font-family: 'Sora', sans-serif; font-size: 12px; font-weight: 700; color: var(--text-primary, #f8fafc); line-height: 1.25; }
 .necfg-desc { font-size: 10px; color: var(--text-secondary, #94a3b8); line-height: 1.35; margin-top: 2px; }
@@ -256,4 +256,3 @@
 .necfg-section-title { font-size:10px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color: var(--text-tertiary,#64748b); margin: 0 2px 8px; }
 .necfg-vis-children { margin: 0 0 4px 18px; padding-left: 10px; border-left: 1px solid rgba(255,255,255,0.08); }
 .necfg-row--child { padding: 7px 10px; margin-bottom: 4px; }
-.necfg-ghead--static { align-items:flex-start; }

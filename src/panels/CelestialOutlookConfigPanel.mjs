@@ -67,7 +67,13 @@ function _necfgSvg(key) {
     events: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3c.6 4.6 3 7 7.6 7.6C15 11.2 12.6 13.6 12 18.2 11.4 13.6 9 11.2 4.4 10.6 9 10 11.4 7.6 12 3Z"></path><path d="M18.5 16.5v3"></path><path d="M17 18h3"></path></svg>',
     satellites: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7"></path><path d="M14 6l4 4"></path><path d="M6 14l4 4"></path><path d="m3 11 2-2 2 2-2 2Z"></path><path d="m17 13 2-2 2 2-2 2Z"></path></svg>',
     sunrise: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2v4"></path><path d="m8 6 4-4 4 4"></path><path d="M4 18h16"></path><path d="M6 18a6 6 0 0 1 12 0"></path></svg>',
-    sunset: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 10V6"></path><path d="m8 8 4 4 4-4"></path><path d="M4 18h16"></path><path d="M6 18a6 6 0 0 1 12 0"></path></svg>'
+    sunset: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 10V6"></path><path d="m8 8 4 4 4-4"></path><path d="M4 18h16"></path><path d="M6 18a6 6 0 0 1 12 0"></path></svg>',
+    star: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l2.1 6.5H21l-5.2 3.8 2 6.2L12 15.8 6.2 19.5l2-6.2L3 9.5h6.9L12 3z"></path></svg>',
+    galaxy: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3c4.5 0 8.2 3.3 8.2 7.4 0 3-2 5.6-5.1 6.7"></path><path d="M12 21c-4.5 0-8.2-3.3-8.2-7.4 0-3 2-5.6 5.1-6.7"></path><path d="M9.2 8.6c1-.7 2.3-1.1 3.6-1.1 3.2 0 5.8 2.2 5.8 4.9"></path><path d="M14.8 15.4c-1 .7-2.3 1.1-3.6 1.1-3.2 0-5.8-2.2-5.8-4.9"></path><circle cx="12" cy="12" r="1.6"></circle></svg>',
+    nebula: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7.5 17.5c-2.2 0-4-1.6-4-3.6 0-1.8 1.4-3.3 3.3-3.6.3-2.5 2.5-4.4 5.2-4.4 2.4 0 4.4 1.5 5 3.6 2.5.2 4.5 2.1 4.5 4.5 0 2.5-2.2 4.5-5 4.5H7.5z"></path></svg>',
+    cluster: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="7" cy="8" r="1.4"></circle><circle cx="12" cy="6.5" r="1.4"></circle><circle cx="17" cy="8.5" r="1.4"></circle><circle cx="9" cy="13" r="1.4"></circle><circle cx="15" cy="13.5" r="1.4"></circle><circle cx="12" cy="17.5" r="1.4"></circle></svg>',
+    constellation: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="7" r="1.5"></circle><circle cx="12" cy="5" r="1.5"></circle><circle cx="18" cy="8" r="1.5"></circle><circle cx="8" cy="15" r="1.5"></circle><circle cx="16" cy="16" r="1.5"></circle><path d="M6 7l6-2 6 3-4 8-8-1z"></path></svg>',
+    'milky-way': '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12c2.5-4 6.5-6 10.5-6S20 8 20 12s-2.5 6-6.5 6S6.5 16 4 12z"></path><path d="M7 10h.01M10 8.5h.01M14 9h.01M17 11h.01M9 13.5h.01M13 14h.01M16 13h.01"></path></svg>'
   };
   return icons[key] || icons.events;
 }
@@ -76,7 +82,9 @@ function _necfgTint(key) {
     sun: '#f59e0b', golden: '#fb923c', moon: '#a5b4fc', planet: '#a78bfa',
     meteor: '#22d3ee', eclipse: '#fbbf24', neo: '#34d399', season: '#86efac',
     satellite: '#38bdf8', major: '#a78bfa', events: '#22d3ee', satellites: '#38bdf8',
-    sunrise: '#fbbf24', sunset: '#fb7185'
+    sunrise: '#fbbf24', sunset: '#fb7185',
+    star: '#fde68a', galaxy: '#c4b5fd', nebula: '#a5b4fc', cluster: '#93c5fd',
+    constellation: '#67e8f9', 'milky-way': '#e2e8f0'
   };
   return tints[key] || '#94a3b8';
 }
@@ -321,7 +329,7 @@ function _nearEventsConfigGroupHtml(group) {
   return ''
     + '<section class="necfg-group" data-neg-key="' + group.key + '">'
     +   '<div class="necfg-row necfg-ghead">'
-    +     '<button type="button" role="switch" class="pref-switch necfg-gswitch necfg-switch" data-neg-key="' + group.key + '"'
+    +     '<button type="button" role="switch" class="pref-switch necfg-gswitch" data-neg-key="' + group.key + '"'
     +       ' aria-checked="' + checked + '"'
     +       ' aria-label="' + _nearEventsConfigT('widget.celestialOutlook.config.toggleGroup', 'Toggle all {group} events').replace('{group}', group.title) + '"></button>'
     +     _necfgIcon(group.key, 'necfg-row-ico necfg-row-ico--group')
@@ -372,16 +380,23 @@ function _necfgVisRow(item) {
 function _necfgVisGroupHtml(group) {
   var rows = '';
   for (var i=0;i<group.items.length;i++) rows += _necfgVisRow(group.items[i]);
+  var iconKey = group.key === 'tracked-sats' ? 'satellites' : 'planet';
   return ''
     + '<section class="necfg-group" data-neg-key="' + group.key + '">'
-    +   '<div class="necfg-row necfg-ghead necfg-ghead--static">'
-    +     _necfgIcon(group.key === 'tracked-sats' ? 'satellites' : 'planet', 'necfg-row-ico necfg-row-ico--group')
+    +   '<div class="necfg-row necfg-ghead">'
+    +     _necfgIcon(iconKey, 'necfg-row-ico necfg-row-ico--group')
     +     '<div class="necfg-body">'
     +       '<div class="necfg-title-row"><span class="necfg-title">' + group.title + '</span></div>'
     +       '<div class="necfg-desc">' + group.desc + '</div>'
     +     '</div>'
+    +     '<button type="button" class="necfg-gexpand" data-neg-expand="' + group.key + '"'
+    +       ' aria-expanded="false" aria-controls="necfg-items-' + group.key + '"'
+    +       ' aria-label="' + _nearEventsConfigT('widget.celestialOutlook.config.showCats', 'Show categories') + '"'
+    +       ' title="' + _nearEventsConfigT('widget.celestialOutlook.config.showCats', 'Show categories') + '">'
+    +       '<svg class="ul-ico-svg necfg-chevron" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg>'
+    +     '</button>'
     +   '</div>'
-    +   '<div class="necfg-group-items">' + rows + '</div>'
+    +   '<div class="necfg-group-items" id="necfg-items-' + group.key + '" hidden>' + rows + '</div>'
     + '</section>';
 }
 
@@ -392,11 +407,9 @@ function _nearEventsConfigBuildBodyHtml() {
   return ''
     + '<div class="necfg">'
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
-    +   '<div class="necfg-intro">' + _nearEventsConfigT('widget.celestialOutlook.config.intro', 'Choose which celestial categories appear in Celestial Outlook. Switch groups or individual items on/off. Changes apply immediately.') + '</div>'
+    +   '<div class="necfg-intro">' + _nearEventsConfigT('widget.celestialOutlook.config.intro', 'Choose what appears in Celestial Outlook and related sky views. Switch groups on or off, or expand a group to fine-tune items. Changes apply immediately.') + '</div>'
     +   _nearEventsConfigBuildBestTimesHtml()
     +   groups
-    +   '<div class="necfg-divider"></div>'
-    +   '<div class="necfg-section-title">Panel visibility</div>'
     +   visGroups
     + '</div>';
 }
