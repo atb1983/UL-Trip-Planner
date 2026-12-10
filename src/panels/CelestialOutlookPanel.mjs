@@ -3417,16 +3417,17 @@ function celestialPanelMount(slotEl, props) {
     for (var i = 0; i < items.length; i++) {
       var icat = items[i].getAttribute('data-cat');
       var satId = items[i].getAttribute('data-sat-id');
+      var isTonightTile = String(items[i].className || '').indexOf('cel-deepsky-tile') !== -1;
       var typeHidden = _celIsTypeHidden(icat);
       if (!typeHidden && icat === 'tracked-satellite' && satId) {
         typeHidden = _celIsTypeHidden('tracked-sat:' + satId);
       }
-      var catHidden = typeHidden || (!allCats && !selected[icat]);
-      var searchHidden = !!(q && _celFold(items[i].textContent).indexOf(q) === -1);
+      var catHidden = typeHidden || (!isTonightTile && !allCats && !selected[icat]);
+      var searchHidden = !!(!isTonightTile && q && _celFold(items[i].textContent).indexOf(q) === -1);
       var hidden = catHidden || searchHidden;
       items[i].classList.toggle('cel-filter-hidden', hidden);
       if (!hidden) {
-        if (String(items[i].className || '').indexOf('cel-deepsky-tile') !== -1) tonightShown++;
+        if (isTonightTile) tonightShown++;
         else mainShown++;
       }
     }
