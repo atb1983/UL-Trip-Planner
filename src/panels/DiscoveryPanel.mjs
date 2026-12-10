@@ -166,12 +166,27 @@
     _detailMapHost = null;
   }
 
+  // ── THE SCAN REACH IS CAPPED AT 10 km (user direction 2026-12-10) ────────
+  // A wider box is not one query. Above 30 km the scan is TILED into up to
+  // sixteen Overpass requests, each carrying a larger — and more expensive —
+  // tag query, which is exactly what exhausts the public instances' per-IP
+  // budget and ends in the "Limited scan — the map provider is unavailable"
+  // fallback. 10 km is a single request the API answers comfortably, so it is
+  // the reach the panel offers and the reach it sends. A wider area needs a
+  // keyed provider or a shared server-side cache; it must not be bought with
+  // more public requests.
+  var DISC_SCAN_MAX_KM = 10;
   var RADII = [
-    { val: '10', label: '< 10 km' },
-    { val: '30', label: '< 30 km' },
-    { val: '50', label: '< 50 km' },
-    { val: '100', label: '100 km' }
+    { val: '5', label: '< 5 km' },
+    { val: '10', label: '< 10 km' }
   ];
+
+  /** The scan reach, never above the cap (also clamps a caller-supplied one). */
+  function _clampScanKm(km) {
+    var n = parseFloat(km);
+    if (!isFinite(n) || n <= 0) return DISC_SCAN_MAX_KM;
+    return Math.min(n, DISC_SCAN_MAX_KM);
+  }
 
   function _discT(key, fallback) {
     return S && typeof S.t === 'function' ? S.t(key, fallback) : fallback;
@@ -198,10 +213,15 @@
   }
 
   function _readDiscoveryRadius() {
-    var fallback = 10;
+    var fallback = DISC_SCAN_MAX_KM;
     try {
       var stored = parseInt(window.localStorage.getItem('td_disc_radius'), 10);
-      if (!isNaN(stored) && stored > 0) return stored;
+      // A radius chosen before the cap (30/50/100 km) is CLAMPED, not honoured:
+      // the stored value is the scan's reach, and that reach is now 10 km — an
+      // unclamped read would keep sending the wide tiled scans this cap exists
+      // to stop. The read is silent and writes nothing (a clamp is not news);
+      // picking a radius again stores the new value.
+      if (!isNaN(stored) && stored > 0) return _clampScanKm(stored);
     } catch (_) {}
     return fallback;
   }
@@ -3024,7 +3044,9 @@
       return Promise.resolve({ started: false, reason: 'no-api' });
     }
 
-    var radiusKm = (typeof opts.radiusKm === 'number' && opts.radiusKm > 0) ? opts.radiusKm : 10;
+    // A caller-supplied reach is held to the same cap as the picker's: the
+    // background scan is the other place a wide request could still be sent.
+    var radiusKm = _clampScanKm((typeof opts.radiusKm === 'number' && opts.radiusKm > 0) ? opts.radiusKm : DISC_SCAN_MAX_KM);
     var radiusM = radiusKm * 1000;
     _bgScanInProgress = true;
     _syncScanButtonState(_mountedSlotEl);

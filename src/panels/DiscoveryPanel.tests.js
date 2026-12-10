@@ -86,7 +86,12 @@ function run() {
   t.assert(html.indexOf('panel-featured-item') !== -1 && html.indexOf('disc-card-item') !== -1, 'condensed view includes featured place rows');
   t.assert(html.indexOf('disc-plan-btn-condensed') !== -1, 'featured rows preserve the Plan trip action hook');
   t.assert(html.indexOf('discovery-panel-open-full') !== -1, 'condensed view preserves the full-feed CTA');
-  t.assert(/30\s*km/.test(html), 'condensed radius reflects the persisted Discovery radius');
+  // The fixture stores 30 km — a radius picked before the cap. The panel must
+  // CLAMP it (user direction 2026-12-10: scan 10 km, not 50, to stay inside the
+  // public provider's budget), so the stated reach is 10 km and no wide tiled
+  // scan can be sent from a stored value.
+  t.assert(/10\s*km/.test(html) && !/30\s*km/.test(html),
+    'a stored radius above the cap is clamped to the 10 km scan');
   t.assert(html.indexOf('role="button" tabindex="0" data-id="peak-1"') === -1, 'place rows do not create nested button semantics');
   t.assert(html.indexOf('panel.discovery.nearbyExplorer') === -1, 'translation keys are resolved before rendering');
   // User request 2026-11-12: the full-window scan overlay is gone — the
