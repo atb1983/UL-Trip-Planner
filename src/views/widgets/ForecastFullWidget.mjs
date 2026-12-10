@@ -1217,6 +1217,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         name: _dayName(day, selectedIndex),
         atMsFor: function (hz) { return hazardFireMs(day, hz.time); },
         showRemind: hazardRemindersAvailable(),
+                showInternalCal: !!(typeof window !== 'undefined' && window.PlannedTrips && typeof window.PlannedTrips.save === 'function'),
         actionsOpen: true,
         labels: {
           severe: _t('widget.forecastFull.sevSevere', 'Severe'),
@@ -1272,8 +1273,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   // toasts included; the widgets must read from the same strings).
   function _hazardActionLabels() {
     return {
+      remind: _t('widget.forecastFull.remindMe', 'Remind me'),
       reminderSet: _t('widget.forecastFull.reminderSet', 'Reminder set'),
-      eventAdded: _t('widget.forecastFull.toastEventAdded', 'Event added to calendar'),
+      reminderFailed: _t('widget.forecastFull.toastReminderFailed', 'Could not set reminder'),
+      calGoogle: _t('widget.forecastFull.addGoogleCal', 'Add to Google Calendar'),
+      calInternal: _t('widget.forecastFull.addCal', 'Add to calendar'),
+      calInternalAdded: _t('widget.forecastFull.toastAddedCal', 'Added to calendar'),
+      calInternalUnavailable: _t('widget.forecastFull.toastCalUnavailable', 'Calendar is not available right now'),
+      eventAdded: _t('widget.forecastFull.toastEventAdded', 'Event added to Google Calendar'),
       eventFailed: _t('widget.forecastFull.toastEventFailed', 'Failed to add event to calendar'),
       icsSaved: _t('widget.forecastFull.toastIcsSaved', 'Calendar event downloaded'),
       icsFailed: _t('widget.forecastFull.toastIcsFailed', 'Failed to create calendar event'),

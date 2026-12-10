@@ -1563,6 +1563,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
                 name: _t('widget.forecast.today', 'Today'),
                 atMsFor: function (hz) { return hazardFireMs(hero, hz.time); },
                 showRemind: hazardRemindersAvailable(),
+                showInternalCal: !!(typeof window !== 'undefined' && window.PlannedTrips && typeof window.PlannedTrips.save === 'function'),
                 labels: {
                   severe: _t('widget.forecastFull.sevSevere', 'Severe'),
                   caution: _t('widget.forecastFull.sevCaution', 'Caution'),
