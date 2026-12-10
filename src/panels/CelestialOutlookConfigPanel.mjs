@@ -525,16 +525,30 @@ function _nearEventsConfigGroupHtml(group) {
   });
 }
 
+/**
+ * Artwork key for a panel-only visibility row. Ordinary ids are their own
+ * artwork (`star`, `galaxy`…); a tracked object's id is `tracked-sat:<norad>`,
+ * which names nothing, so it draws the satellite glyph instead of falling back
+ * to the meteor one.
+ */
+function _necfgVisIconKey(id) {
+  var key = String(id == null ? '' : id);
+  if (key.indexOf('tracked-sat:') === 0) return 'satellite';
+  return key.indexOf(':') === -1 ? key : null;
+}
+
 function _necfgVisRow(item, child) {
   var on = !_necfgVisIsHidden(item.id);
   var html = _necfgRow({
     on: on,
     visKey: item.id,
     // Panel-only rows draw the artwork named after their own id (star, galaxy…).
-    // A tracked id is `tracked-sat:<norad>`, which names no artwork — falling
-    // back on it would paint the generic meteor glyph on every satellite, so
-    // those rows stay icon-less like the children they used to be.
-    iconKey: item.iconKey || (String(item.id).indexOf(':') === -1 ? item.id : null),
+    // A tracked id is `tracked-sat:<norad>`, which names no artwork — resolving
+    // it by id would paint the generic meteor glyph on every satellite — so it
+    // resolves to the SATELLITE artwork explicitly. Those rows used to pass no
+    // iconKey at all and showed an empty gap where every neighbouring row has
+    // its glyph (user report 2026-12-10).
+    iconKey: item.iconKey || _necfgVisIconKey(item.id),
     title: item.title,
     desc: item.desc || '',
     label: item.title,
@@ -549,6 +563,7 @@ function _necfgVisRow(item, child) {
         visKey: ch.id,
         parentVisKey: item.id,
         child: true,
+        iconKey: ch.iconKey || _necfgVisIconKey(ch.id),
         title: ch.title,
         desc: ch.desc || '',
         label: ch.title,
