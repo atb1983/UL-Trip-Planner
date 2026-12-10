@@ -264,6 +264,22 @@ assert(tonightFnSrc.indexOf('TrackedSatellitesService') !== -1
   && tonightFnSrc.indexOf("type: 'tracked-satellite'") !== -1,
   'Visible Tonight adds tracked satellite passes from the cached snapshot');
 
+// A Visible Tonight tile is an object that is up NOW, not a dated appointment:
+// its detail must say so. It read "UPCOMING" because a tile carries no date
+// (user report 2026-12-10: M31 showed UPCOMING next to its own visible-tonight
+// description).
+assert.match(panelSrc,
+  /var dateStr = eventObj\.date\s*\n\s*\? _celDateLabel\(eventObj\.date\)[\s\S]{0,160}?eventObj\.visibleTonight[\s\S]{0,120}?panel\.celestial\.visibleTonight/,
+  'the detail header says "Visible Tonight" for an undated up-now object');
+assert.match(panelSrc, /function _celTonightTileEvent\(t, S\)/,
+  'one helper builds the tile tap-through event');
+assert.equal((panelSrc.match(/_celTonightTileEvent\(/g) || []).length, 4,
+  'the helper is defined once and used by all three tile handlers (no inline copies)');
+assert(!/description: t\.name \+ \(t\.type/.test(panelSrc),
+  'no handler hand-builds the English-only tile description anymore');
+assert.ok(dictSrc.includes("'panel.celestial.visibleTonightDesc'"),
+  'the tile description is localized in both locales');
+
 // The hero carries the Sky panel's inline day stepper (‹ Today · Dec 13 ›), and
 // the card beneath it renders for THAT day: counts, Next Up and Visible Tonight
 // all follow the label, so the stepper can never head a different night than the
