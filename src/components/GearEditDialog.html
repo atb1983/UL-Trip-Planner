@@ -859,6 +859,8 @@
   .edit-modal-card .emc-picker-empty-title{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);}
   .edit-modal-card .emc-picker-empty-hint{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;max-width:280px;}
   .edit-modal-card .emc-picker-footer--split{justify-content:space-between;align-items:center;}
+  .edit-modal-card .emc-picker-clear{margin:0;padding:7px 10px;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8);background:transparent;border:1px solid rgba(255,255,255,0.1);border-radius:8px;cursor:pointer;transition:color .15s ease,border-color .15s ease,background-color .15s ease;}
+  .edit-modal-card .emc-picker-clear:hover{color:var(--text-primary,#fff);border-color:rgba(255,255,255,0.22);background:rgba(255,255,255,0.04);}
 
 
   .edit-modal-card .popover-box {
@@ -3677,7 +3679,7 @@
                     ${_tempPillOptions(currentBestForTemp)}
                   </div>
                   <div class="emc-picker-footer emc-picker-footer--split">
-                    <button type="button" class="btn-ghost emc-picker-clear" data-clear-multi="temp" style="padding:7px 10px;font-size:11px;">${_uiText('gear.edit.clearToAny', 'Clear to Any')}</button>
+                    <button type="button" class="emc-picker-clear" data-clear-multi="temp">${_uiText('gear.edit.clearToAny', 'Clear to Any')}</button>
                     <button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">${_uiText('gear.edit.done', 'Done')}</button>
                   </div>
                 </div>
@@ -3702,7 +3704,7 @@
                     ${activityPillsHtml}
                   </div>
                   <div class="emc-picker-footer emc-picker-footer--split">
-                    <button type="button" class="btn-ghost emc-picker-clear" data-clear-multi="activity" style="padding:7px 10px;font-size:11px;">${_uiText('gear.edit.clearToAny', 'Clear to Any')}</button>
+                    <button type="button" class="emc-picker-clear" data-clear-multi="activity">${_uiText('gear.edit.clearToAny', 'Clear to Any')}</button>
                     <button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">${_uiText('gear.edit.done', 'Done')}</button>
                   </div>
                 </div>
