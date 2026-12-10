@@ -3233,6 +3233,17 @@ function celestialPanelMount(slotEl, props) {
           if (trackedMountEl.removeAttribute) trackedMountEl.removeAttribute('hidden');
           else trackedMountEl.hidden = false;
           try { if (typeof window._celApplyFilters === 'function') window._celApplyFilters(); } catch (_) {}
+          // The chip row and the event list were built from the EMPTY snapshot
+          // this render started with — that is the only reason this fetch ran.
+          // The passes exist now, but the "Tracked satellites" chip and the ISS
+          // rows are baked into the list markup, so filling this one block is not
+          // enough: rebuild once through the panel's own refresh. The client
+          // wrote the snapshot before resolving, so the rebuild renders from it
+          // and does not fetch again.
+          if (!_celTrackedPromoted && trData.passes.length) {
+            _celTrackedPromoted = true;
+            try { celestialPanelRefresh(slotEl, props); } catch (_) { /* keep the block */ }
+          }
         })
         .catch(function () { /* keep cached snapshot / empty placeholder */ });
     }
@@ -3825,7 +3836,12 @@ function celestialPanelMount(slotEl, props) {
   _celOpenPendingEventDetail(slotEl, props, events);
 }
 
+// One promotion per mount of the tracked passes into the event list (see the
+// tracked fetch above); reset on unmount so a later open can promote again.
+var _celTrackedPromoted = false;
+
 function celestialPanelUnmount(slotEl) {
+  _celTrackedPromoted = false;
   if (_setlocStop) { _setlocStop(); _setlocStop = null; }
   _cleanupCelestialMount(slotEl);
   // The tap-through marker is per-mount: a fresh open of the panel may show

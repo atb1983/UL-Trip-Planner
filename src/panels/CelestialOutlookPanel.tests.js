@@ -683,6 +683,17 @@ assert.ok(!/globalRightInspector\.openPanel\(/.test(panelSrc),
   'no caller reaches for a non-existent openPanel API');
 assert.ok(!/_openCelVisibilityDialog|cel-vis-dialog|cel-vis-check/.test(panelSrc + cssSrc),
   'the unreachable duplicate visibility dialog and its orphan CSS are gone (one settings surface)');
+// A render that started with an EMPTY tracked snapshot draws no chip and no ISS
+// rows; the mount fetch fills the tracked block only. Promoting those passes
+// into the event list therefore has to rebuild the panel once, or the chip the
+// user was promised simply never appears (report: "I still don't see any").
+assert.match(panelSrc,
+  /if \(!_celTrackedPromoted && trData\.passes\.length\)[\s\S]{0,260}?celestialPanelRefresh\(slotEl, props\)/,
+  'the first successful tracked fetch rebuilds the panel so its chip + rows appear');
+assert.match(panelSrc,
+  /var _celTrackedPromoted = false;/,
+  'the promotion is latched, so a rebuild cannot re-arm the fetch on every pass');
+
 assert.match(panelSrc,
   /function _celOpenVisibilityConfig\(\)[\s\S]+?globalShowToast\([\s\S]+?'warn'/,
   'a refused mount explains itself instead of failing silently');
