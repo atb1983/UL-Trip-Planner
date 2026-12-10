@@ -6802,6 +6802,10 @@ function _scanTripTemps(dayArr, draft) {
     bottle:       { cls: 'bottle',      label: 'Cook · Bottle',                   color: '#f472b6' },
     food:         { cls: 'food',        label: 'Cook · Food',                     color: '#f472b6' },
     nav:          { cls: 'nav',         label: 'Essentials · Navigation',         color: '#f59e0b' },
+    // Trekking poles: the Essentials role a HIKE asks for (GearKit's activity
+    // ladder). Without its own entry the catalog row fell to the generic
+    // Accessory caption and bucket.
+    poles:        { cls: 'poles',       label: 'Essentials · Poles',              color: '#fbbf24' },
     // The caption follows the taxonomy sub, which is 'Mobile' (user request:
     // "add a mobile sub category"); the class and its role stay `phone`.
     phone:       { cls: 'phone',       label: 'Essentials · Mobile',            color: '#fbbf24' },
@@ -9112,7 +9116,7 @@ function _scanTripTemps(dayArr, draft) {
     stove: LAYERS.stove, 'winter-fuel': LAYERS['winter-fuel'], cookware: LAYERS.cookware, filter: LAYERS.filter,
     bottle: LAYERS.bottle, food: LAYERS.food,
     nav: LAYERS.nav, phone: LAYERS.phone, first: LAYERS.first, light: LAYERS.light,
-    repair: LAYERS.repair, sun: LAYERS.sun,
+    repair: LAYERS.repair, sun: LAYERS.sun, poles: LAYERS.poles,
     // The pack liner's own Essentials role (heavy-rain requirement) — without
     // this entry the catalog row fell to the `acc` fallback and wore the
     // generic Accessory caption beside the shell it backs up.

@@ -817,6 +817,9 @@ var LAYER_LABELS = {
   // engine's ladder role and the classifier's key, and a label is not a new
   // requirement.
   phone: 'Mobile',
+  // Trekking poles: its own role beside Navigation and Mobile (the taxonomy's
+  // `Poles` sub), answered by the activity ladder — see requiredLayersForBand.
+  poles: 'Poles',
   first: 'First Aid',
   light: 'Headlamp',
   repair: 'Repair',
@@ -1267,7 +1270,9 @@ var TYPICAL_LAYER_ESTIMATE = {
   carry: 450, cover: 90, 'dog': 180, 'dog-sleep': 160, top: 160, tarp: 280, bivy: 310,
   ground: 120, stakes: 60, stove: 200, 'winter-fuel': 230, cookware: 130,
   filter: 90, bottle: 60, food: 120, nav: 85, first: 120,
-  light: 60, repair: 45, sun: 50, liner: 45, other: 100, phone: 220
+  light: 60, repair: 45, sun: 50, liner: 45, other: 100, phone: 220,
+  // Trekking poles: a pair of alloy poles, the row the hike ladder asks for.
+  poles: 480
 };
 
 // '150 g' / '1.1 kg' → grams. Same rule the pack's _parseGrams applies, so a
@@ -1655,6 +1660,13 @@ var STRATEGY_CATEGORY_POLICY = {
       excludeLayers: ['cover'],
       suggestionPicks: { liner: ['suggest-trash-bag-liner'] }
     },
+    // Poles are OFFERED, not required: the mode's premise is the lightest
+    // defensible kit, and a trekking pole is the first thing a walker drops
+    // when the rungs are optional (user request 2026-12-10: poles are a
+    // recommendation on a hike, optional in Ultralight). `demoteLayers`
+    // removes the role from `req` and puts it in `optional`, so the plan still
+    // names one without counting it as coverage.
+    'Essentials': { demoteLayers: ['poles'] },
     /* `keepShapeLayers` — the shape adds this mode still takes.
        A shape ADD is the night's comfort gear (a static layer, something to
        sleep in), and Ultralight skips them because sleeping in what you wore is
@@ -2148,6 +2160,22 @@ function requiredLayersForBand(catKey, tempKey, weather, uvi, activity) {
   // no required layer: it offers that row through suggestFor and states the
   // trip's sun advice. The reading is still accepted as this call's 7th
   // argument and on `weather.uvi` because that catalog gate reads it.
+  // ── TREKKING POLES on a hike (user request 2026-12-10) ─────────────────
+  // A FOOT-TRAVEL role, not a band one: poles are chosen for the ground you
+  // walk, so the ACTIVITY is the trigger — hiking asks for them, walking, riding
+  // and running do not. Stated as a requirement (`reason: 'base'` — no weather
+  // reading asks for them), and Ultralight demotes the role rather than deleting
+  // it (`STRATEGY_CATEGORY_POLICY.ultralight['Essentials'].demoteLayers`), which
+  // is how "recommended here, optional there" is one ladder with two tiers.
+  // A trip that states NO activity is not a hiking trip: `actForCatalog` falls
+  // back to a catalogue default, and reading that as "the user hikes" put poles
+  // on every unstated plan (caught by the Essentials kit pin).
+  var poleAct = String(activity == null ? '' : activity).toLowerCase().trim();
+  if (catKey === 'Essentials' && poleAct && actForCatalog(poleAct) === 'hiking'
+      && req.indexOf('poles') === -1) {
+    req.push('poles');
+    reasons['poles'] = 'base';
+  }
   // ── A pack liner under HEAVY precipitation ────────────────────────────────
   // A role pushed into the requirement set by a STATED reading, with its
   // catalog half in SUGGEST.Essentials. The reading is
@@ -3907,6 +3935,12 @@ var SUGGEST = {
     // `STRATEGY_CATEGORY_POLICY`, which is why the `recommended` flag below is
     // the only tier statement here.
     { name: 'Mobile Phone',     icon: '📱', layer: 'phone', wt: '220 g', temp: ['any'], act: ['any'], recommended: true },
+    // Poles, for the activity that walks with them (user request 2026-12-10).
+    // The row is `recommended: true` so a Recommended hike paints the definitive
+    // answer; Ultralight still offers one at the lighter weight, because the
+    // mode DEMOTES the role (`demoteLayers`) rather than removing it.
+    { name: 'Trekking Poles',   icon: '🥾', layer: 'poles', wt: '480 g', temp: ['any'], act: ['hiking'], recommended: true },
+    { name: 'UL Carbon Trekking Poles', icon: '🥾', layer: 'poles', wt: '360 g', temp: ['any'], act: ['hiking'], strategies: ['ultralight'] },
     { name: 'First Aid Kit',    icon: '⛑️', layer: 'first', wt: '120 g', temp: ['any'], act: ['any'], recommended: true },
     // Night-out only, because a day trip's plan does not ask for one, so the
     // catalog must not answer with one (the ladder and the catalog read one

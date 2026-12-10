@@ -380,6 +380,13 @@
       // it stays REQUIRED in every mode. The `demoteLayers` mechanism is still
       // supported by GearKit's `requiredLayersForMode`; no mode declares one.
       //
+      // Poles are OFFERED, not required: the role is a hike's (see
+      // `requiredLayersForBand` — the activity ladder, not the temperature one),
+      // and Ultralight demotes it rather than deleting it (user request
+      // 2026-12-10: poles recommended on a hike, optional in Ultralight).
+      // `demoteLayers` moves the role from `req` into `optional`, so the plan
+      // still names one without counting it as coverage.
+      Essentials: { demoteLayers: ["poles"] },
       // `keepShapeLayers` is the shape adds this mode still takes. A shape ADD
       // is the night's comfort gear (a static layer, something to sleep in) and
       // Ultralight declines them — it sleeps in what it wore. The GROUND is not

@@ -143,7 +143,7 @@ Per category the ladder is declarative (`LAYER_SETS`, tiers keyed by band index
 | **Sleep** | `pad` `bag` | +`top` `bottom` from 2–5 °C down · +`acc` below 0 °C |
 | **Shelter** | `stakes` + **one of** `tent`/`tarp`/`bivy` | +`ground` from 0–2 °C down |
 | **Cook & Hydration** | `stove` `cookware` `filter` `bottle` | +`winter-fuel` from 0–2 °C down |
-| **Essentials** | `nav` `phone` `first` `light` `sun` `repair` | — (a day trip trims `light`, §15.2) |
+| **Essentials** | `nav` `phone` `first` `light` `sun` `repair` (+ `poles` on a hike) | — (a day trip trims `light`, §15.2) |
 | **Companion** | `dog` `dog-sleep` | — (a day trip trims `dog-sleep`, §15.2) |
 
 Shelter/Cook/Essentials/Other are **kit categories**: they render as a single
@@ -970,7 +970,7 @@ authored data** for any category:
 | Sleep | matrix | 2 | ≤ 2 °C → top + bottom; ≤ 0 °C → acc | — | **yes** | no | no |
 | Shelter | kit | 1 | ≤ 1 °C → ground | 1 | **yes** | no | no |
 | Cook & Hydration | kit | 4 | ≤ 1 °C → winter-fuel | — | **yes** | no | no |
-| Essentials | kit | 6 | — | — | no | no | no |
+| Essentials | kit | 6 | — | — | no | no | **yes** |
 | Companion | matrix | 2 | — | — | no | no | **yes** |
 | Other | kit | 0 | — | — | no | no | no |
 
@@ -983,8 +983,10 @@ claim.
 
 **D1 — the activity picker removed is the one that mattered. FIXED.** Measured:
 Companion has **3 of 6** catalogue rows pinned to specific activities and its
-suggestions *do* vary (`actVaries: yes`); Sleep's do not, and Essentials' do not
-despite the picker being kept. So the old gate removed a live axis and preserved
+suggestions *do* vary (`actVaries: yes`); Sleep's do not. Essentials used not to
+either, which is why its picker served a dead axis; trekking poles — a role the
+HIKE asks for (see `requiredLayersForBand`) — made it live, and the category now
+declares the axis. So the old gate removed a live axis and preserved
 a dead one. Both halves are now the engine's answer: Companion renders the full
 activity axis (per-activity columns and rows, exactly as Clothing does) and every
 category whose catalogue is uniformly `act: ["any"]` — Sleep, Essentials,
@@ -1457,6 +1459,33 @@ The line is a function of the SHAPE alone — the activity is not an input to th
 question (§15.3). Pinned by the panel suite group *"the readiness card says what
 the trip STYLE leaves out, and why"*, including a mutant that replaces
 `GK.categoryInShape` and requires the line to follow it.
+
+### 15.4 Trekking poles — the one Essentials role an ACTIVITY asks for
+
+Essentials used to be band- and shape-independent: the same seven roles at every
+temperature, on every activity. Trekking poles are the exception (user request
+2026-12-10: *"mobile should be recommended, and poles too (if hiking and if we
+use recommended mode, in ultralight we can put them as optional)"*), and they are
+stated the same way every other role is — as data, in one place:
+
+- **The trigger is the ACTIVITY, not the band.** `requiredLayersForBand` pushes
+  `poles` when `actForCatalog(activity) === 'hiking'`, with `reason: 'base'` (it is
+  a requirement of that trip, not an offer). A stated activity of `walk`, `run`,
+  `cycle` or no activity at all gets none, so the Essentials kit pin and every
+  non-hiking plan are unchanged.
+- **Ultralight demotes it, it does not delete it.**
+  `STRATEGY_CATEGORY_POLICY.ultralight.Essentials.demoteLayers: ['poles']` moves
+  the role from `req` into `optional`, so the plan still names a pair without
+  counting it as coverage — the same mechanism "a phone must never be demoted
+  into invisibility" left in place for a role that genuinely is droppable.
+- **The catalogue answers it twice**, `Trekking Poles` (recommended, 480 g) and
+  `UL Carbon Trekking Poles` (Ultralight, 360 g), both `act: ['hiking']`. That is
+  what makes Essentials' axis profile report `actVaries: yes` (§14.2): the
+  category's suggestions now change with the activity.
+
+The phone was already a base role in every mode (that is why it is not demoted),
+and `Sleep`'s `bottom` is already part of the overnight add — both were re-checked
+with this change and left alone.
 
 ---
 
