@@ -248,6 +248,18 @@ panel rendered no tracked block at all. Correct idioms: one `FORMAT=TLE` request
 `topocentricToLookAngles()` with `gstimeFromDate(...)` (never `gstime(date)` — that takes a
 Julian date). Locked by `server/services/TrackedSatellitesService.tests.js`.
 
+### Hero day stepper — one focus for the card
+
+The hero carries the Sky panel's inline stepper (`_celDayNavHtml`, the shared
+`.lunar-nav-inline .sky-nav-inline` classes, ids `cel-day-prev` / `cel-day-next`,
+rendered through `buildHeroBanner`'s `bodyExtra` slot) and `_celDayOffset` is the
+single focus: `0` = today, reset on unmount, clamped to today…+14. Everything in
+the card renders for that day — the events count (`_celIsSameDay`), Next Up
+(`_celNextUpEvent(events, since)`), Visible Tonight (`_celestialPanelTonightTargets(…,
+atDate)`), and the card title (`Tonight`, else `Night of {date}`). The satellites
+row belongs to today only: pass predictions cover the next 24 h, so a future
+night must not borrow tonight's list.
+
 ### Tonight card — one satellites row, Next Up by soonest
 
 `_celestialPanelSatellitesHtml` renders ONE `Satellites` row for both satellite kinds

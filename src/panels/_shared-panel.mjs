@@ -245,6 +245,9 @@
   //   opts.icon        — emoji for the hero icon
   //   opts.title       — hero title text
   //   opts.subtitle    — optional supporting text beneath the title
+  //   opts.bodyExtra   — optional HTML rendered after the subtitle (e.g. an
+  //                      inline day stepper); the hero owns the slot so panels
+  //                      do not have to hand-roll a second hero to hold it
   //   opts.stats       — [{ label, value, icon?, accent?, warning? }]
   //   opts.sidePill    — { label, value, id? } optional side info pill
   //   opts.sidePill2   — { label, value, id? } optional second side pill
@@ -264,6 +267,13 @@
 
     if (opts.subtitle) {
       html += '<div class="' + cp + 'hero-subtitle">' + opts.subtitle + '</div>';
+    }
+
+    // Optional extra body content (an inline stepper, a chip row…). Rendered
+    // INSIDE .hero-body so it shares the title column instead of becoming a
+    // sibling block with its own alignment.
+    if (opts.bodyExtra) {
+      html += '<div class="' + cp + 'hero-extra">' + opts.bodyExtra + '</div>';
     }
 
     if (opts.stats && opts.stats.length) {

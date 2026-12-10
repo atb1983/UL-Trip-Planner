@@ -394,11 +394,16 @@ function _celSpotlightDateLabel(d) {
   return _celDateLabel(d) + ' · ' + allDay;
 }
 
+/** True when `d` falls on `ref`'s calendar day. */
+function _celIsSameDay(d, ref) {
+  if (!d) return false;
+  var r = ref || new Date();
+  return d.getFullYear() === r.getFullYear() && d.getMonth() === r.getMonth() && d.getDate() === r.getDate();
+}
+
 /** True when the event date falls on today's calendar day (urgent treatment). */
 function _celIsToday(d) {
-  if (!d) return false;
-  var now = new Date();
-  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  return _celIsSameDay(d, new Date());
 }
 
 /**
@@ -1241,7 +1246,7 @@ function _celestialVisiblePlanets(lat, lon, date, elevation) {
  * and returns the top ~6 well-placed objects with window info.
  * Never throws — returns [] when the catalog/math bridge is absent.
  */
-function _celestialPanelDeepSky(ctx, enrichedSky) {
+function _celestialPanelDeepSky(ctx, enrichedSky, at) {
   var out = [];
   try {
     if (typeof window === 'undefined' || !window.ObservationCatalog || !window.ObservationMath) return out;
@@ -1252,7 +1257,9 @@ function _celestialPanelDeepSky(ctx, enrichedSky) {
       ? window.ObservationCatalog.getAllStaticObjects()
       : (window.ObservationCatalog.DEEP_SKY || []);
     if (!objects || !objects.length) return out;
-    var now = new Date();
+    // The hero's day focus selects the night being computed; without it the
+    // panel answers for tonight, as before.
+    var now = (at instanceof Date) ? at : new Date();
     var entries = (typeof window.ObservationCatalog.buildDeepSkyEntries === 'function')
       ? window.ObservationCatalog.buildDeepSkyEntries(objects, lat, lon, now)
       : objects;
@@ -1312,9 +1319,12 @@ function _celestialPanelDeepSky(ctx, enrichedSky) {
  * Type grouping apply to tonight targets exactly as they do to the event list.
  * Never throws — returns [] when the catalog/math bridges are absent.
  */
-function _celestialPanelTonightTargets(ctx, enrichedSky, starlinkCached) {
+function _celestialPanelTonightTargets(ctx, enrichedSky, starlinkCached, atDate) {
   // Deep-sky objects that are actually well placed tonight.
-  var out = _celestialPanelDeepSky(ctx, enrichedSky).filter(function (d) { return d.wellPlaced; });
+  var out = _celestialPanelDeepSky(ctx, enrichedSky, atDate).filter(function (d) { return d.wellPlaced; });
+  // "Tonight" in the sense of the hero's focus: passes only exist for the next
+  // 24 h, so a future night must not borrow tonight's list.
+  var isTonight = !atDate || _celIsSameDay(atDate, new Date());
 
   // ── Solar-system bodies: peak altitude reached inside the night window.
   // 20° keeps the list meaningful (bright bodies only need to clear haze);
@@ -1328,7 +1338,7 @@ function _celestialPanelTonightTargets(ctx, enrichedSky, starlinkCached) {
         typeof window.ObservationMath.getPlanetAltitudeCurve === 'function') {
       for (var b = 0; b < SOLAR_BODIES.length; b++) {
         var body = SOLAR_BODIES[b];
-        var refDate = ctx.tripStart || new Date();
+        var refDate = atDate || ctx.tripStart || new Date();
     var curve = window.ObservationMath.getPlanetAltitudeCurve(body, ctx.lat, ctx.lon, refDate);
         if (!curve || typeof curve.maxAlt !== 'number' || curve.maxAlt < SOLAR_MIN_ALT) continue;
         out.push({
@@ -1385,7 +1395,7 @@ function _celestialPanelTonightTargets(ctx, enrichedSky, starlinkCached) {
   // reader hid stay hidden.
   try {
     var trackedSnap = null;
-    if (typeof window !== 'undefined' && window.TrackedSatellitesService &&
+    if (isTonight && typeof window !== 'undefined' && window.TrackedSatellitesService &&
         typeof window.TrackedSatellitesService.getCached === 'function') {
       trackedSnap = window.TrackedSatellitesService.getCached();
     }
@@ -1484,8 +1494,65 @@ function _celestialPanelTonightHtml(targets, S, tonightEvents) {
  * placeholder container (async — fired from mount()). Degrades silently
  * to the cached snapshot or hides the card entirely when unavailable.
  */
+// Day focus for the hero's inline stepper: 0 = today, N = N days ahead. The
+// Tonight card (counts, Next Up, Visible Tonight) renders for this day, so the
+// stepper and the card it heads can never disagree. Reset on unmount so a
+// reopened panel starts at today.
+var _celDayOffset = 0;
+
+/** Start of the focused calendar day (local midnight). */
+function _celDayFocusDate() {
+  var d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + _celDayOffset);
+  return d;
+}
+
+/** Short, locale-aware "Month day" label ("Dec 13" / "13 dic"). */
+function _celDayFocusLabel(date) {
+  var locale = 'en';
+  try {
+    var stored = window.localStorage && window.localStorage.getItem('td_locale');
+    if (stored === 'es') locale = 'es';
+    else if (stored !== 'en' && typeof navigator !== 'undefined' && navigator && navigator.language) {
+      if (String(navigator.language).slice(0, 2).toLowerCase() === 'es') locale = 'es';
+    }
+  } catch (_) {}
+  try {
+    return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(date);
+  } catch (_) {
+    return date.getMonth() + 1 + '/' + date.getDate();
+  }
+}
+
 /**
- * The soonest event still ahead of now.
+ * Inline day stepper for the hero, in the Sky panel's shape (‹ Today · Dec 13 ›).
+ * Backwards stops at today; forward covers the event list's practical horizon.
+ */
+function _celDayNavHtml(S) {
+  var date = _celDayFocusDate();
+  var dayLabel = _celDayOffset === 0
+    ? S.t('panel.sky.today', 'Today')
+    : (_celDayOffset === 1 ? S.t('panel.sky.tomorrow', 'Tomorrow') : _celDayFocusLabel(date));
+  var label = dayLabel + ' · ' + _celDayFocusLabel(date);
+  var prevDisabled = _celDayOffset <= 0;
+  var nextDisabled = _celDayOffset >= CEL_DAY_FOCUS_MAX;
+  return '<span class="lunar-nav-inline sky-nav-inline cel-day-nav">'
+    + '<button class="lunar-nav-btn sky-nav-bar-btn" id="cel-day-prev" type="button"'
+      + ' aria-label="' + _escCele(S.t('panel.celestial.prevDay', 'Previous day')) + '"'
+      + (prevDisabled ? ' disabled aria-disabled="true"' : '') + '>' + _celSvg('svgChevronLeft', '‹') + '</button>'
+    + '<span class="lunar-hero-day-label sky-nav-bar-label">' + _escCele(label) + '</span>'
+    + '<button class="lunar-nav-btn sky-nav-bar-btn sky-nav-bar-btn--right" id="cel-day-next" type="button"'
+      + ' aria-label="' + _escCele(S.t('panel.celestial.nextDay', 'Next day')) + '"'
+      + (nextDisabled ? ' disabled aria-disabled="true"' : '') + '>' + _celSvg('svgChevronRight', '›') + '</button>'
+    + '</span>';
+}
+
+/** How far ahead the day stepper goes (the event list's practical horizon). */
+var CEL_DAY_FOCUS_MAX = 14;
+
+/**
+ * The soonest event at or after `sinceMs` (default: now).
  *
  * The event list is ordered for READING — provider events first, then the
  * locally derived objects (constellations, planets), then satellite passes — so
@@ -1493,11 +1560,11 @@ function _celestialPanelTonightHtml(targets, S, tonightEvents) {
  * hours out while an ISS pass left in one (user report 2026-12-10). Satellite
  * passes are already in this list, so they compete on time with everything else.
  */
-function _celNextUpEvent(events) {
+function _celNextUpEvent(events, sinceMs) {
   if (!events || !events.length) return null;
   var best = null;
   var bestMs = Infinity;
-  var nowMs = Date.now();
+  var nowMs = typeof sinceMs === 'number' ? sinceMs : Date.now();
   for (var i = 0; i < events.length; i++) {
     var ev = events[i];
     if (!ev || !ev.date) continue;
@@ -2137,7 +2204,13 @@ function _celestialPanelBuildBodyHtml(props) {
   // an ISS pass left sooner: the hero advertised a NEO 2h out with an ISS pass
   // 1h out (user report 2026-12-10). Satellite passes are already in `events`,
   // so they now win on time like everything else.
-  var nextEv = _celNextUpEvent(events);
+  // The hero's day focus drives the whole card: counts, Next Up and Visible
+  // Tonight all describe the SAME day, so the stepper and the card beneath it
+  // can never disagree (user request 2026-12-10: put the day stepper here and
+  // make sure the Tonight block follows it).
+  var dayFocusDate = _celDayFocusDate();
+  var isTodayFocus = _celDayOffset === 0;
+  var nextEv = _celNextUpEvent(events, isTodayFocus ? Date.now() : dayFocusDate.getTime());
   var nextEvMode = nextEv ? (nextEv.type || 'default') : 'default';
   var nextEvCount = nextEv && nextEv.date ? _celCountdownText(nextEv.date.getTime()) : '';
 
@@ -2151,6 +2224,9 @@ function _celestialPanelBuildBodyHtml(props) {
     icon: '<img class="sheet-title-icon-img" src="assets/svg/plugins/celestial%20outlook.svg" alt="" aria-hidden="true" draggable="false">',
     title: S.t('panel.celestial.title', 'Celestial Outlook'),
     subtitle: S.t('panel.celestial.subtitle', 'Upcoming events, meteor showers, and moon moments.'),
+    // Inline day stepper, in the Sky panel's shape (‹ Today · Dec 13 ›). It
+    // heads the same card it steers: everything below renders for this day.
+    bodyExtra: _celDayNavHtml(S),
     mode: nextEvMode,
     // No stats row: all three figures already sit on screen immediately
     // below — the event count is the "All" chip, the shower count is the
@@ -2208,7 +2284,7 @@ function _celestialPanelBuildBodyHtml(props) {
   // The single tonight list (user request): every category visible tonight —
   // deep-sky objects, solar-system bodies, and Starlink passes — replacing the
   // separate "Major Solar System Objects visibility" sub-panel.
-  var tonightTargets = _celestialPanelTonightTargets(missionCtx, enrichedSky, starlinkCached);
+  var tonightTargets = _celestialPanelTonightTargets(missionCtx, enrichedSky, isTodayFocus ? starlinkCached : null, dayFocusDate);
   // Publish the EXACT list these tiles index into. The tap-through wiring used
   // to recompute it with `enrichedSky` — a variable that exists only in this
   // function — so the wiring threw a ReferenceError that its own try/catch
@@ -2218,7 +2294,7 @@ function _celestialPanelBuildBodyHtml(props) {
   try { if (typeof window !== 'undefined') window._celTonightTargets = tonightTargets; } catch (_) {}
   var tonightEvents = [];
   for (var te = 0; te < events.length; te++) {
-    if (events[te] && events[te].date && _celIsToday(events[te].date)) tonightEvents.push(events[te]);
+    if (events[te] && events[te].date && _celIsSameDay(events[te].date, dayFocusDate)) tonightEvents.push(events[te]);
   }
   var tonightHtml = _celestialPanelTonightHtml(tonightTargets, S, tonightEvents);
   // Starlink fleet + passes now lives inside the same consolidated
@@ -2237,7 +2313,9 @@ function _celestialPanelBuildBodyHtml(props) {
   // them look like two systems. Emitted only when it can carry content; when a
   // snapshot is cold the placeholder ships `hidden` and mount()'s one async fill
   // refreshes once the service answers.
-  var satellitesHtml = _celestialPanelSatellitesHtml(starlinkCached, trackedCached, S);
+  // Pass predictions only cover the next 24 h, so the satellites row belongs to
+  // TODAY's view; a future night simply does not know its passes yet.
+  var satellitesHtml = isTodayFocus ? _celestialPanelSatellitesHtml(starlinkCached, trackedCached, S) : '';
   var starlinkCanFill = typeof window !== 'undefined' && window.StarlinkDataService
     && typeof window.StarlinkDataService.getStarlinkData === 'function';
   var trackedCanFill = typeof window !== 'undefined' && window.TrackedSatellitesService
@@ -2246,7 +2324,7 @@ function _celestialPanelBuildBodyHtml(props) {
   var starlinkAvailable = !!(satellitesHtml || starlinkCanFill);
   var satellitesComplete = !!(starlinkCached && starlinkCached.fleet)
     && !!(trackedCached && Array.isArray(trackedCached.passes) && trackedCached.passes.length);
-  var satellitesMountHtml = (satellitesHtml || starlinkCanFill || trackedCanFill)
+  var satellitesMountHtml = isTodayFocus && (satellitesHtml || starlinkCanFill || trackedCanFill)
     ? '<div id="cel-satellites-mount"' + (satellitesHtml ? '' : ' hidden') + ' data-satellites-rendered="' + (satellitesComplete ? '1' : '0') + '">' + satellitesHtml + '</div>'
     : '';
 
@@ -2258,7 +2336,12 @@ function _celestialPanelBuildBodyHtml(props) {
   // the toolbar).
   var tonightPeekSummary = _escCele(String(tonightEvents.length)) + ' ' + _escCele(S.t('panel.celestial.tonightEvents', 'events tonight'))
     + ' · ' + _escCele(String(tonightTargets.length)) + ' ' + _escCele(S.t('panel.celestial.visibleObjectsTonight', 'visible objects'));
-  html += '<details class="cel-solar-context" aria-label="' + _escCele(S.t('panel.celestial.currentNext', 'Current & next events')) + '">' + '<summary class="cel-solar-context-summary-toggle"><span class="cel-solar-context-icon" aria-hidden="true">' + _celSvg('svgSun', '☀️') + '</span><span class="cel-solar-context-toggle-body"><span class="cel-solar-context-toggle-title"><b>' + S.t('panel.celestial.tonightContext', 'Tonight') + '</b></span><span class="cel-solar-context-toggle-sub">' + tonightPeekSummary + '</span></span><span class="cel-solar-context-chevron" aria-hidden="true">' + _celSvg('svgChevronDown', '⌄') + '</span></summary>'
+  // Offset 0 is literally tonight; any other day names itself, so "Tonight"
+  // never heads a future night.
+  var tonightTitle = isTodayFocus
+    ? S.t('panel.celestial.tonightContext', 'Tonight')
+    : S.t('panel.celestial.nightOf', 'Night of {date}').replace('{date}', _celDayFocusLabel(dayFocusDate));
+  html += '<details class="cel-solar-context" aria-label="' + _escCele(S.t('panel.celestial.currentNext', 'Current & next events')) + '">' + '<summary class="cel-solar-context-summary-toggle"><span class="cel-solar-context-icon" aria-hidden="true">' + _celSvg('svgSun', '☀️') + '</span><span class="cel-solar-context-toggle-body"><span class="cel-solar-context-toggle-title"><b>' + _escCele(tonightTitle) + '</b></span><span class="cel-solar-context-toggle-sub">' + tonightPeekSummary + '</span></span><span class="cel-solar-context-chevron" aria-hidden="true">' + _celSvg('svgChevronDown', '⌄') + '</span></summary>'
     + '<div class="cel-solar-context-body">'
     + (nextEv ? '<div class="cel-hero-spotlight cel-solar-context-next" data-mode="' + _escCele(nextEvMode) + '" role="button" tabindex="0" aria-label="' + _escCele(S.t('panel.celestial.nextUp', 'Next Up')) + ': ' + _escCele(nextEv.name) + '">'
         + '<span class="cel-hero-spot-ico" aria-hidden="true">' + _celTypeIconSvg(nextEv.type, nextEv) + '</span>'
@@ -3480,12 +3563,30 @@ function celestialPanelMount(slotEl, props) {
   _applyCelFilters();
   if (!_celActiveCats || !_celActiveCats.length) _syncCelFilterChips();
 
-  // Hero next-event spotlight → open the next event detail
+  // Day stepper: shift the focus one day and re-render, so the card below (Next
+  // Up, counts, Visible Tonight) follows the label the user just changed.
+  var dayPrev = slotEl.querySelector('#cel-day-prev');
+  var dayNext = slotEl.querySelector('#cel-day-next');
+  function _shiftDay(delta) {
+    var next = _celDayOffset + delta;
+    if (next < 0) next = 0;
+    if (next > CEL_DAY_FOCUS_MAX) next = CEL_DAY_FOCUS_MAX;
+    if (next === _celDayOffset) return;
+    _celDayOffset = next;
+    try { celestialPanelRefresh(slotEl, props); } catch (_) { /* keep the current day */ }
+  }
+  if (dayPrev) dayPrev.addEventListener('click', function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); _shiftDay(-1); });
+  if (dayNext) dayNext.addEventListener('click', function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); _shiftDay(1); });
+
+  // Hero next-event spotlight → the SAME event the banner names. It opened
+  // events[0] (the list's head) rather than the soonest event, so the spotlight
+  // could announce one event and open another.
+  var heroNext = _celNextUpEvent(events, _celDayOffset === 0 ? Date.now() : _celDayFocusDate().getTime());
   var heroSpot = slotEl.querySelector('.cel-hero-spotlight');
-  if (heroSpot && events && events[0]) {
+  if (heroSpot && heroNext) {
     var openNextEvent = function (ev) {
       ev.stopPropagation();
-      _openCelestialEventDetail(events[0]);
+      _openCelestialEventDetail(heroNext);
     };
     heroSpot.addEventListener('click', openNextEvent);
     heroSpot.addEventListener('keydown', function (ev) {
@@ -3951,6 +4052,7 @@ var _celSatellitesPromoted = false;
 
 function celestialPanelUnmount(slotEl) {
   _celSatellitesPromoted = false;
+  _celDayOffset = 0;
   if (_setlocStop) { _setlocStop(); _setlocStop = null; }
   _cleanupCelestialMount(slotEl);
   // The tap-through marker is per-mount: a fresh open of the panel may show

@@ -1041,6 +1041,29 @@
   font-weight: 600;
   margin-top: -3px;
 }
+/* Hero day stepper — the Sky panel's inline nav (.lunar-nav-inline
+   .sky-nav-inline) reused in the hero's title column, so the day the card
+   describes is changeable where it is read. */
+.cel-full-root .cel-hero-extra {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cel-full-root .cel-day-nav {
+  margin: 2px 0 0;
+}
+.cel-full-root .cel-day-nav .lunar-nav-btn {
+  color: var(--text-secondary, #cbd5e1);
+}
+.cel-full-root .cel-day-nav .lunar-nav-btn:focus-visible {
+  outline: 2px solid var(--accent, #a78bfa);
+  outline-offset: 2px;
+}
+.cel-full-root .cel-day-nav .lunar-nav-btn[disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
 .cel-full-root .cel-hero-spotlight {
   margin-top: 0;
   flex: 0 1 auto;
