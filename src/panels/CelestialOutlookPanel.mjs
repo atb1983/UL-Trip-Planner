@@ -2603,6 +2603,11 @@ function _celDetailBodyHtml(S, eventObj, peakTime, flags) {
  */
 function _celTonightTileEvent(t, S) {
   var typeLabel = (t && t.type) ? String(t.type) : '';
+  // The tiles describe the NIGHT the hero's stepper is on. Today that is
+  // "visible tonight"; a future focus must say so instead of borrowing tonight's
+  // wording (user request 2026-12-10). `visibleNight` is the date label the
+  // detail header appends.
+  var visibleNight = _celDayOffset === 0 ? '' : _celDayFocusLabel(_celDayFocusDate());
   // The type inside the sentence is the same localized singular the type pill
   // uses, so the detail never mixes "Galaxy" with a raw `galaxy` id.
   var tOne = _celTypeOne(typeLabel);
@@ -2610,10 +2615,15 @@ function _celTonightTileEvent(t, S) {
     ? S.t(tOne.key, tOne.fallback)
     : (tOne ? tOne.fallback : typeLabel);
   var desc = (S && typeof S.t === 'function')
-    ? S.t('panel.celestial.visibleTonightDesc', '{name} ({type}) — visible tonight')
-      .replace('{name}', String((t && t.name) || ''))
-      .replace('{type}', typeName)
-    : String((t && t.name) || '') + (typeName ? ' (' + typeName + ')' : '') + ' — visible tonight';
+    ? (visibleNight
+      ? S.t('panel.celestial.visibleThatNightDesc', '{name} ({type}) — visible on {date}')
+        .replace('{name}', String((t && t.name) || ''))
+        .replace('{type}', typeName)
+        .replace('{date}', visibleNight)
+      : S.t('panel.celestial.visibleTonightDesc', '{name} ({type}) — visible tonight')
+        .replace('{name}', String((t && t.name) || ''))
+        .replace('{type}', typeName))
+    : String((t && t.name) || '') + (typeName ? ' (' + typeName + ')' : '') + (visibleNight ? ' — visible on ' + visibleNight : ' — visible tonight');
   return {
     name: t.name,
     type: t.type,
@@ -2623,6 +2633,7 @@ function _celTonightTileEvent(t, S) {
     bestAlt: t.bestAlt,
     altitude: t.bestAlt,
     visibleTonight: true,
+    visibleNight: visibleNight,
     moonIllumPct: t.moonIllumPct,
     description: desc
   };
@@ -2646,11 +2657,20 @@ function _openCelestialEventDetail(eventObj, opts) {
   // An object that is up tonight is not "upcoming": it has no date because it is
   // observable RIGHT NOW (a Visible Tonight tile), so the header says so
   // (user report 2026-12-10: M31 read UPCOMING beside its own "visible tonight").
-  var dateStr = eventObj.date
-    ? _celDateLabel(eventObj.date)
-    : (eventObj.visibleTonight && S && typeof S.t === 'function')
-      ? S.t('panel.celestial.visibleTonight', 'Visible Tonight')
-      : (S && typeof S.t === 'function' ? S.t('panel.celestial.upcoming', 'UPCOMING') : 'Upcoming');
+  // The header names the same night the tile did: "Visible Tonight" while the
+  // hero is on today, "Visible that night · Dec 13" once the stepper moved.
+  var dateStr;
+  if (eventObj.date) {
+    dateStr = _celDateLabel(eventObj.date);
+  } else if (eventObj.visibleTonight && eventObj.visibleNight) {
+    dateStr = (S && typeof S.t === 'function'
+      ? S.t('panel.celestial.visibleThatNight', 'Visible that night')
+      : 'Visible that night') + ' · ' + String(eventObj.visibleNight);
+  } else if (eventObj.visibleTonight) {
+    dateStr = (S && typeof S.t === 'function') ? S.t('panel.celestial.visibleTonight', 'Visible Tonight') : 'Visible Tonight';
+  } else {
+    dateStr = (S && typeof S.t === 'function') ? S.t('panel.celestial.upcoming', 'UPCOMING') : 'Upcoming';
+  }
   var typeLabel = eventObj.type || 'other';
 
   // Type pill + icon resolve from the canonical taxonomy, so the pill is
