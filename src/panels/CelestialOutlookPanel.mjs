@@ -1443,12 +1443,80 @@ function _celestialPanelStarlinkHtml(data, S) {
     + '</button>';
 }
 
+function _celestialPanelTrackedHtml(data, S) {
+  if (!data || !Array.isArray(data.passes)) return '';
+  try { if (typeof window !== 'undefined') window._celTrackedDetailData = data; } catch (_) {}
+  var next = data.passes.length ? data.passes[0] : null;
+  var when = '';
+  if (next) {
+    try { when = new Date(next.timeMs).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_) { when = ''; }
+  }
+  var sub = _escCele(String(data.passes.length)) + ' ' + _escCele(S.t('panel.celestial.trackedPasses', 'passes'));
+  if (next) sub += ' · ' + _escCele(S.t('panel.celestial.starlinkNextPass', 'Next pass')) + ': ' + _escCele(next.name) + ' ' + _escCele(when) + ' · ' + _escCele(String(next.maxElev || '')) + '°';
+  return '<button type="button" class="cel-starlink-summary cel-tracked-open-detail" data-cel-tracked-open="1" aria-label="' + _escCele(S.t('panel.celestial.trackedSatellites', 'Tracked satellites')) + '">'
+    + '<span class="cel-starlink-toggle-ico" aria-hidden="true">' + _celSvg('svgRadio', '🛰️') + '</span>'
+    + '<span class="cel-starlink-toggle-body">'
+    +   '<span class="cel-starlink-toggle-title">' + _escCele(S.t('panel.celestial.trackedSatellites', 'Tracked satellites (ISS, HST…)')) + '</span>'
+    +   '<span class="cel-starlink-toggle-sub">' + sub + '</span>'
+    + '</span>'
+    + '<span class="cel-starlink-chevron" aria-hidden="true">›</span>'
+    + '</button>';
+}
+
+function _openTrackedSatellitesDetail() {
+  var data = (typeof window !== 'undefined' && window._celTrackedDetailData) ? window._celTrackedDetailData : null;
+  if ((!data || !Array.isArray(data.passes)) && typeof window !== 'undefined' && window.TrackedSatellitesService && typeof window.TrackedSatellitesService.getCached === 'function') {
+    try { data = window.TrackedSatellitesService.getCached() || null; } catch (_) { data = null; }
+  }
+  if (typeof window === 'undefined' || !window.globalRightInspector || typeof window.globalRightInspector.openSubPanel !== 'function') return;
+  var S = window._sharedPanel;
+  if (!data || !Array.isArray(data.passes)) {
+    window.globalRightInspector.openSubPanel('tracked-satellites-detail', {
+      title: _celT(S, 'panel.celestial.trackedSatellites', 'Tracked satellites'),
+      icon: '🛰️',
+      content: '<div class="cel-detail-body"><div class="cel-detail-desc">' + _escCele(_celT(S, 'panel.celestial.trackedNoData', 'Tracked satellite data is not available right now.')) + '</div></div>',
+      nav: { scope: 'celestial' }
+    });
+    return;
+  }
+  var html = '<div class="cel-detail-body cel-starlink-detail">';
+  if (data.passes.length) {
+    html += '<div class="cel-starlink-passes-title"><span aria-hidden="true">' + _celSvg('svgSparkle','✨') + '</span> ' + _escCele(_celT(S, 'panel.celestial.starlinkPasses', 'Next passes from your location')) + '</div><div>';
+    for (var p = 0; p < data.passes.length; p++) {
+      var pass = data.passes[p];
+      var when = '';
+      try { when = new Date(pass.timeMs).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_) { when = ''; }
+      html += '<div class="cel-starlink-pass">'
+        + '<span class="cel-starlink-pass-name">' + _escCele(pass.name) + '</span>'
+        + '<span class="cel-starlink-pass-when">' + _escCele(when) + '</span>'
+        + '<span class="cel-starlink-pass-meta">' + _escCele(String(pass.maxElev || '') + '° · ' + _celCompassDir(pass.azimuth) + ' · ' + (pass.durationMin || '') + 'min') + '</span>'
+        + '</div>';
+    }
+    html += '</div>';
+  } else {
+    html += '<div class="cel-detail-desc">' + _escCele(_celT(S, 'panel.celestial.noPasses', 'No passes in the next 24 hours.')) + '</div>';
+  }
+  html += '</div>';
+  window.globalRightInspector.openSubPanel('tracked-satellites-detail', {
+    title: _celT(S, 'panel.celestial.trackedSatellites', 'Tracked satellites'),
+    icon: '🛰️',
+    content: html,
+    nav: { scope: 'celestial' }
+  });
+}
+
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', function (ev) {
     var btn = ev && ev.target && ev.target.closest ? ev.target.closest('[data-cel-starlink-open]') : null;
     if (!btn) return;
     if (ev.preventDefault) ev.preventDefault();
     _openStarlinkDetail();
+  });
+  document.addEventListener('click', function (ev) {
+    var btn = ev && ev.target && ev.target.closest ? ev.target.closest('[data-cel-tracked-open]') : null;
+    if (!btn) return;
+    if (ev.preventDefault) ev.preventDefault();
+    _openTrackedSatellitesDetail();
   });
   document.addEventListener('click', function (ev) {
     var tile = ev && ev.target && ev.target.closest ? ev.target.closest('.cel-deepsky-tile[data-target-idx]') : null;
@@ -1920,6 +1988,13 @@ function _celestialPanelBuildBodyHtml(props) {
   var starlinkMountHtml = starlinkAvailable
     ? '<div id="cel-starlink-mount"' + (starlinkHtml ? '' : ' hidden') + ' data-starlink-rendered="' + (starlinkHtml ? '1' : '0') + '">' + starlinkHtml + '</div>'
     : '';
+  var trackedCached = (typeof window !== 'undefined' && window.TrackedSatellitesService && typeof window.TrackedSatellitesService.getCached === 'function')
+    ? window.TrackedSatellitesService.getCached() : null;
+  var trackedHtml = trackedCached ? _celestialPanelTrackedHtml(trackedCached, S) : '';
+  var trackedCanFill = typeof window !== 'undefined' && window.TrackedSatellitesService && typeof window.TrackedSatellitesService.getTrackedSatellites === 'function';
+  var trackedMountHtml = (trackedHtml || trackedCanFill)
+    ? '<div id="cel-tracked-mount"' + (trackedHtml ? '' : ' hidden') + ' data-tracked-rendered="' + (trackedHtml ? '1' : '0') + '">' + trackedHtml + '</div>'
+    : '';
 
   // Current & Next events card — the "Tonight" planets summary (current)
   // sits above the moved next-event spotlight (next), so both are one
@@ -1944,6 +2019,7 @@ function _celestialPanelBuildBodyHtml(props) {
         + '</div>' : '')
     + (sunRows.length ? '<div class="cel-full-sky-bar cel-full-sky-bar--in-context">' + (function(){ var h=''; for (var f = 0; f < sunRows.length; f++) { h += '<div class="cel-full-sky-tile"><div class="cel-full-sky-label">' + sunRows[f][0] + '</div><div class="cel-full-sky-val">' + _escCele(sunRows[f][1]) + '</div></div>'; } return h; })() + '</div>' : '')
     + tonightHtml
+    + trackedMountHtml
     + starlinkMountHtml
     + '</div></details>';
 
@@ -2983,6 +3059,27 @@ function celestialPanelMount(slotEl, props) {
           // so an empty Starlink block is never visible).
           if (starlinkMountEl.removeAttribute) starlinkMountEl.removeAttribute('hidden');
           else starlinkMountEl.hidden = false;
+        })
+        .catch(function () { /* keep cached snapshot / empty placeholder */ });
+    }
+  }
+
+  var trackedMountEl = slotEl.querySelector('#cel-tracked-mount');
+  if (trackedMountEl && trackedMountEl.getAttribute('data-tracked-rendered') !== '1'
+      && typeof window !== 'undefined' && window.TrackedSatellitesService
+      && typeof window.TrackedSatellitesService.getTrackedSatellites === 'function') {
+    var trCtx = _resolveMissionContext();
+    if (typeof trCtx.lat === 'number' && typeof trCtx.lon === 'number') {
+      window.TrackedSatellitesService.getTrackedSatellites({ lat: trCtx.lat, lon: trCtx.lon })
+        .then(function (trData) {
+          if (!document.body.contains(slotEl) || !trackedMountEl) return;
+          if (!trData || !Array.isArray(trData.passes)) return;
+          var trHtml = _celestialPanelTrackedHtml(trData, S);
+          if (!trHtml) return;
+          trackedMountEl.setAttribute('data-tracked-rendered', '1');
+          trackedMountEl.innerHTML = trHtml;
+          if (trackedMountEl.removeAttribute) trackedMountEl.removeAttribute('hidden');
+          else trackedMountEl.hidden = false;
         })
         .catch(function () { /* keep cached snapshot / empty placeholder */ });
     }

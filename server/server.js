@@ -70,6 +70,7 @@ const { createGearLogicHandler } = require('./rpc/gear-logic');
 // context.getLunarForecastData — so the legacy dispatcher failed closed).
 const { createAstroHandler } = require('./rpc/astro');
 const { StarlinkDataService } = require('./services/StarlinkDataService');
+const { TrackedSatellitesService } = require('./services/TrackedSatellitesService');
 const { createLocationHandler } = require('./rpc/location');
 // PR-A8 slice 7 — the remaining legacy-bridged RPCs consolidated into real
 // domain handlers. No method dispatches through the VM-context

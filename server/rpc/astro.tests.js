@@ -21,8 +21,8 @@ const { ASTRO_METHODS, createAstroHandler } = require('./astro');
 
 async function run() {
   // ── 1. Method set + canHandle ─────────────────────────────────────
-  assert.deepEqual([...ASTRO_METHODS].sort(), ['getAstroEventsData', 'getLunarForecastData', 'getStarlinkData'],
-    'ASTRO_METHODS owns the astro DATA methods (PR-A8 slice 7 + Starlink)');
+  assert.deepEqual([...ASTRO_METHODS].sort(), ['getAstroEventsData', 'getLunarForecastData', 'getStarlinkData', 'getTrackedSatellites'],
+    'ASTRO_METHODS owns the astro DATA methods (PR-A8 slice 7 + Starlink + tracked satellites)');
 
   const fakePresenter = {
     getLunarForecastData(locationInfo, mode) {
