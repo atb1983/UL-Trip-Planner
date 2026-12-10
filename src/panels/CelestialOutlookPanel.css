@@ -1599,11 +1599,17 @@
   font-size: 10px;
 }
 .cel-starlink-pass.cel-item-clickable,
-.cel-starlink-reentry.cel-item-clickable { cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
+.cel-starlink-reentry.cel-item-clickable,
+.cel-starlink-pass--clickable,
+.cel-starlink-reentry--clickable { cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
 .cel-starlink-pass.cel-item-clickable:hover,
-.cel-starlink-reentry.cel-item-clickable:hover { border-color: rgba(6,182,212,0.4); background: rgba(6,182,212,0.08); }
+.cel-starlink-reentry.cel-item-clickable:hover,
+.cel-starlink-pass--clickable:hover,
+.cel-starlink-reentry--clickable:hover { border-color: rgba(6,182,212,0.4); background: rgba(6,182,212,0.08); }
 .cel-starlink-pass.cel-item-clickable:focus-visible,
-.cel-starlink-reentry.cel-item-clickable:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.cel-starlink-reentry.cel-item-clickable:focus-visible,
+.cel-starlink-pass--clickable:focus-visible,
+.cel-starlink-reentry--clickable:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 .cel-starlink-pass-name,
 .cel-starlink-reentry span:first-child {
   flex: 1;
@@ -1615,6 +1621,18 @@
 .cel-starlink-pass-when { color: var(--accent, #06b6d4); font-weight: 700; }
 .cel-starlink-pass-meta,
 .cel-starlink-reentry-meta { color: var(--text-tertiary, #64748b); }
+
+/* Satellites detail tabs */
+.cel-sat-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.cel-sat-tab {
+  appearance: none; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04);
+  color: var(--text-secondary, #94a3b8); font-size: 10.5px; font-weight: 700; padding: 6px 10px;
+  border-radius: 999px; cursor: pointer; transition: all 0.15s ease;
+}
+.cel-sat-tab:hover { border-color: rgba(6,182,212,0.35); color: var(--text-primary, #f8fafc); }
+.cel-sat-tab.is-active { border-color: rgba(6,182,212,0.5); background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4); }
+.cel-sat-tab:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.cel-sat-tabpanel[hidden] { display: none !important; }
 
 /* Sky times moved into collapsible tonight context to reduce standalone chrome */
 .cel-full-sky-bar--in-context { margin: 2px 0 4px; }
