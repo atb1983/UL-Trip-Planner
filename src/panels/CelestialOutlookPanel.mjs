@@ -1756,7 +1756,7 @@ function _celOpenVisibilityConfig() {
 }
 
 /** ONE pass row, shared by the tracked and Starlink sections of the sheet. */
-function _celSatPassRowHtml(pass, S, withVisibility) {
+function _celSatPassRowHtml(pass, S, withVisibility, kind, idx) {
   var when = '';
   try {
     when = new Date(_celPassMs(pass)).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -1765,7 +1765,7 @@ function _celSatPassRowHtml(pass, S, withVisibility) {
   if (withVisibility) {
     meta += ' · ' + (pass.visible ? _celT(S, 'panel.celestial.passVisible', 'Visible pass') : _celT(S, 'panel.celestial.passNotVisible', 'Not visible'));
   }
-  return '<div class="cel-starlink-pass">'
+  return '<div class="cel-starlink-pass cel-starlink-pass--clickable" role="button" tabindex="0" data-cel-sat-kind="' + _escCele(kind) + '" data-cel-sat-idx="' + String(idx) + '">'
     + '<span class="cel-starlink-pass-name">' + _escCele(pass.name) + '</span>'
     + '<span class="cel-starlink-pass-when">' + _escCele(when) + '</span>'
     + '<span class="cel-starlink-pass-meta">' + _escCele(meta) + '</span>'
@@ -1773,49 +1773,79 @@ function _celSatPassRowHtml(pass, S, withVisibility) {
 }
 
 /**
- * The ONE satellites sheet, behind the merged row: tracked objects first (ISS,
- * CSS, HST…) and then the Starlink fleet. Both render from the bundle the row
- * published, so tapping a row that says "12 tracked" lists twelve objects.
- *
- * `props.html` is how an id with no registered panel gets a body — openSubPanel
- * refuses an unknown id without one.
+ * The ONE satellites sheet, behind the merged row: tracked objects, Starlink
+ * fleet and re-entries grouped into tabs (ordered by date/time). Rows are
+ * clickable to open a detail subpanel.
  */
 function _openSatellitesDetail() {
   if (typeof window === 'undefined' || !window.globalRightInspector || typeof window.globalRightInspector.openSubPanel !== 'function') return;
   var S = window._sharedPanel;
   var stored = window._celSatellitesDetailData || null;
   var bundle = _celSatellitesBundle(stored && stored.starlink, stored && stored.tracked);
-  var html = '<div class="cel-detail-body cel-starlink-detail">';
-  if (bundle.trackedPasses.length) {
+  var tracked = bundle.trackedPasses.slice().sort(function (a, b) { return _celPassMs(a) - _celPassMs(b); });
+  var starlink = bundle.starlinkPasses.slice().sort(function (a, b) { return _celPassMs(a) - _celPassMs(b); });
+  var reEntries = (bundle.starlink && bundle.starlink.reEntries && Array.isArray(bundle.starlink.reEntries))
+    ? bundle.starlink.reEntries.slice()
+    : [];
+  try {
+    window._celSatellitesDetailSorted = { tracked: tracked, starlink: starlink, reEntries: reEntries };
+  } catch (_) {}
+  var html = '<div class="cel-detail-body cel-starlink-detail cel-sat-tabs-root">';
+
+  // Tabs header
+  var tabs = [];
+  if (tracked.length) tabs.push({ id: 'tracked', label: _celT(S, 'panel.celestial.satellitesTracked', 'Tracked objects') + ' (' + tracked.length + ')' });
+  if (starlink.length) tabs.push({ id: 'starlink', label: _celT(S, 'panel.celestial.starlinkFleet', 'Starlink fleet') + ' (' + starlink.length + ')' });
+  if (reEntries.length) tabs.push({ id: 'reentries', label: '🔥 ' + _celT(S, 'panel.celestial.starlinkReentry', 'Re-entries') + ' (' + reEntries.length + ')' });
+  if (tabs.length > 1) {
+    html += '<div class="cel-sat-tabs" role="tablist" aria-label="' + _escCele(_celT(S, 'panel.celestial.satellites', 'Satellites')) + '">';
+    for (var ti = 0; ti < tabs.length; ti++) {
+      var t = tabs[ti];
+      var active = ti === 0 ? ' true' : 'false';
+      html += '<button type="button" class="cel-sat-tab' + (ti === 0 ? ' is-active' : '') + '" role="tab" aria-selected="' + active + '" data-cel-sat-tab="' + _escCele(t.id) + '">' + _escCele(t.label) + '</button>';
+    }
+    html += '</div>';
+  }
+
+  // Tracked tab
+  if (tracked.length) {
+    html += '<div class="cel-sat-tabpanel" data-cel-sat-panel="tracked">';
     html += '<div class="cel-starlink-passes-title"><span aria-hidden="true">' + _celSvg('svgRadio', '🛰️') + '</span> ' + _escCele(_celT(S, 'panel.celestial.satellitesTracked', 'Tracked objects')) + '</div><div>';
-    for (var t = 0; t < bundle.trackedPasses.length; t++) {
-      html += _celSatPassRowHtml(bundle.trackedPasses[t], S, true);
+    for (var tt = 0; tt < tracked.length; tt++) {
+      html += _celSatPassRowHtml(tracked[tt], S, true, 'tracked', tt);
     }
-    html += '</div>';
+    html += '</div></div>';
   }
-  if (bundle.fleet) {
-    html += '<div class="cel-starlink-stats">'
-      + '<div class="cel-starlink-stat"><div class="v v--accent">' + (bundle.fleet.total || 0).toLocaleString() + '</div><div class="l">' + _escCele(_celT(S, 'panel.celestial.starlinkTotal', 'Launched')) + '</div></div>'
-      + '<div class="cel-starlink-stat"><div class="v">' + (bundle.fleet.inOrbit || 0).toLocaleString() + '</div><div class="l">' + _escCele(_celT(S, 'panel.celestial.starlinkInOrbit', 'In orbit')) + '</div></div>'
-      + '<div class="cel-starlink-stat"><div class="v v--warning">' + (bundle.fleet.reEntered || 0).toLocaleString() + '</div><div class="l">' + _escCele(_celT(S, 'panel.celestial.starlinkReentered', 'Re-entered')) + '</div></div>'
-      + '</div>';
-  }
-  if (bundle.starlinkPasses.length) {
+
+  // Starlink tab
+  if (starlink.length) {
+    html += '<div class="cel-sat-tabpanel"' + (tracked.length ? ' hidden' : '') + ' data-cel-sat-panel="starlink">';
+    if (bundle.fleet) {
+      html += '<div class="cel-starlink-stats">'
+        + '<div class="cel-starlink-stat"><div class="v v--accent">' + (bundle.fleet.total || 0).toLocaleString() + '</div><div class="l">' + _escCele(_celT(S, 'panel.celestial.starlinkTotal', 'Launched')) + '</div></div>'
+        + '<div class="cel-starlink-stat"><div class="v">' + (bundle.fleet.inOrbit || 0).toLocaleString() + '</div><div class="l">' + _escCele(_celT(S, 'panel.celestial.starlinkInOrbit', 'In orbit')) + '</div></div>'
+        + '<div class="cel-starlink-stat"><div class="v v--warning">' + (bundle.fleet.reEntered || 0).toLocaleString() + '</div><div class="l">' + _escCele(_celT(S, 'panel.celestial.starlinkReentered', 'Re-entered')) + '</div></div>'
+        + '</div>';
+    }
     html += '<div class="cel-starlink-passes-title"><span aria-hidden="true">' + _celSvg('svgSparkle', '✨') + '</span> ' + _escCele(_celT(S, 'panel.celestial.starlinkFleet', 'Starlink fleet')) + '</div><div>';
-    for (var p = 0; p < Math.min(bundle.starlinkPasses.length, 8); p++) {
-      html += _celSatPassRowHtml(bundle.starlinkPasses[p], S, false);
+    for (var sp = 0; sp < starlink.length; sp++) {
+      html += _celSatPassRowHtml(starlink[sp], S, false, 'starlink', sp);
     }
-    html += '</div>';
+    html += '</div></div>';
   }
-  var reEntries = (bundle.starlink && bundle.starlink.reEntries && Array.isArray(bundle.starlink.reEntries)) ? bundle.starlink.reEntries : [];
+
+  // Re-entries tab
   if (reEntries.length) {
+    html += '<div class="cel-sat-tabpanel"' + (tracked.length || starlink.length ? ' hidden' : '') + ' data-cel-sat-panel="reentries">';
     html += '<div class="cel-starlink-reentry-title">🔥 ' + _escCele(_celT(S, 'panel.celestial.starlinkReentry', 'Re-entries in progress')) + '</div><div>';
-    for (var r = 0; r < Math.min(reEntries.length, 6); r++) {
-      html += '<div class="cel-starlink-reentry" data-reentry-idx="' + r + '"><span>' + _escCele(reEntries[r].name) + '</span><span class="cel-starlink-reentry-meta">' + _escCele((reEntries[r].epoch || '').slice(0, 10)) + '</span></div>';
+    for (var rr = 0; rr < reEntries.length; rr++) {
+      var re = reEntries[rr];
+      html += '<div class="cel-starlink-reentry cel-starlink-reentry--clickable" role="button" tabindex="0" data-cel-sat-reentry-idx="' + rr + '"><span>' + _escCele(re.name || '') + '</span><span class="cel-starlink-reentry-meta">' + _escCele((re.epoch || '').slice(0, 10)) + '</span></div>';
     }
-    html += '</div>';
+    html += '</div></div>';
   }
-  if (html === '<div class="cel-detail-body cel-starlink-detail">') {
+
+  if (!tracked.length && !starlink.length && !reEntries.length) {
     html += '<div class="cel-detail-desc">' + _escCele(_celT(S, 'panel.celestial.starlinkNoData', 'Starlink data is not available right now.')) + '</div>';
   }
   html += '</div>';
@@ -1826,23 +1856,87 @@ function _openSatellitesDetail() {
   });
 }
 
+function _openSatPassDetail(kind, idx) {
+  var S = window._sharedPanel;
+  var data = window._celSatellitesDetailSorted || { tracked: [], starlink: [], reEntries: [] };
+  var pass = null;
+  if (kind === 'tracked') pass = data.tracked[idx];
+  else if (kind === 'starlink') pass = data.starlink[idx];
+  if (!pass) return;
+  var when = '';
+  try { when = new Date(_celPassMs(pass)).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_) { when = ''; }
+  var html = '<div class="cel-detail-body">'
+    + '<div class="cel-detail-title">' + _escCele(pass.name || '') + '</div>'
+    + (when ? '<div class="cel-detail-desc">' + _escCele(when) + '</div>' : '')
+    + '<div class="cel-detail-desc">Max elevation: ' + _escCele(String(pass.maxElev != null ? pass.maxElev : '—')) + '° · Direction: ' + _escCele(_celCompassDir(pass.azimuth) || '—')
+    + ' (az ' + _escCele(String(pass.azimuth != null ? Math.round(pass.azimuth) : '—')) + '°) · Duration: ' + _escCele(String(pass.durationMin != null ? pass.durationMin : '—')) + ' min'
+    + (kind === 'tracked' ? ' · ' + (pass.visible ? _escCele(_celT(S, 'panel.celestial.passVisible', 'Visible pass')) : _escCele(_celT(S, 'panel.celestial.passNotVisible', 'Not visible'))) : '')
+    + '</div>'
+    + '</div>';
+  try {
+    if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+      window.globalRightInspector.openSubPanel('satellite-pass-detail', { title: pass.name || _celT(S, 'panel.celestial.satellites', 'Satellites'), icon: '🛰️', props: { html: html } });
+    }
+  } catch (_) {}
+}
+function _openSatReentryDetail(idx) {
+  var S = window._sharedPanel;
+  var data = window._celSatellitesDetailSorted || { reEntries: [] };
+  var re = data.reEntries[idx];
+  if (!re) return;
+  var html = '<div class="cel-detail-body">'
+    + '<div class="cel-detail-title">' + _escCele(re.name || 'Re-entry') + '</div>'
+    + '<div class="cel-detail-desc">' + _escCele(_celT(S, 'panel.celestial.starlinkReentry', 'Re-entry')) + (re.epoch ? ' · ' + _escCele(String(re.epoch).slice(0, 10)) : '') + '</div>'
+    + '</div>';
+  try {
+    if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+      window.globalRightInspector.openSubPanel('satellite-reentry-detail', { title: re.name || 'Re-entry', icon: '🔥', props: { html: html } });
+    }
+  } catch (_) {}
+}
+
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', function (ev) {
     var btn = ev && ev.target && ev.target.closest ? ev.target.closest('[data-cel-satellites-open]') : null;
-    if (!btn) return;
-    if (ev.preventDefault) ev.preventDefault();
-    _openSatellitesDetail();
-  });
-  document.addEventListener('click', function (ev) {
-    var btn = ev && ev.target && ev.target.closest ? ev.target.closest('#cel-visibility-btn') : null;
-    if (!btn) return;
-    if (ev.preventDefault) ev.preventDefault();
-    ev.stopPropagation();
-    var pop = document.getElementById('cel-overflow-popover');
-    if (pop) pop.hidden = true;
-    _celOpenVisibilityConfig();
-  });
-  document.addEventListener('click', function (ev) {
+    if (btn) { if (ev.preventDefault) ev.preventDefault(); _openSatellitesDetail(); return; }
+    // Satellites detail tabs
+    var satTab = ev && ev.target && ev.target.closest ? ev.target.closest('[data-cel-sat-tab]') : null;
+    if (satTab) {
+      if (ev.preventDefault) ev.preventDefault();
+      var root = satTab.closest('.cel-sat-tabs-root');
+      if (!root) return;
+      var tabId = satTab.getAttribute('data-cel-sat-tab');
+      var tabs = root.querySelectorAll('[data-cel-sat-tab]');
+      for (var i = 0; i < tabs.length; i++) {
+        var isOn = tabs[i].getAttribute('data-cel-sat-tab') === tabId;
+        tabs[i].classList.toggle('is-active', isOn);
+        tabs[i].setAttribute('aria-selected', isOn ? 'true' : 'false');
+      }
+      var panels = root.querySelectorAll('[data-cel-sat-panel]');
+      for (var j = 0; j < panels.length; j++) {
+        panels[j].hidden = panels[j].getAttribute('data-cel-sat-panel') !== tabId;
+      }
+      return;
+    }
+    // Satellite pass click
+    var satPass = ev && ev.target && ev.target.closest ? ev.target.closest('[data-cel-sat-kind]') : null;
+    if (satPass) {
+      if (ev.preventDefault) ev.preventDefault();
+      var kind = satPass.getAttribute('data-cel-sat-kind');
+      var pidx = parseInt(satPass.getAttribute('data-cel-sat-idx'), 10);
+      if (!isNaN(pidx)) _openSatPassDetail(kind, pidx);
+      return;
+    }
+    // Re-entry click
+    var satRe = ev && ev.target && ev.target.closest ? ev.target.closest('[data-cel-sat-reentry-idx]') : null;
+    if (satRe) {
+      if (ev.preventDefault) ev.preventDefault();
+      var ridx = parseInt(satRe.getAttribute('data-cel-sat-reentry-idx'), 10);
+      if (!isNaN(ridx)) _openSatReentryDetail(ridx);
+      return;
+    }
+    var visBtn = ev && ev.target && ev.target.closest ? ev.target.closest('#cel-visibility-btn') : null;
+    if (visBtn) { if (ev.preventDefault) ev.preventDefault(); ev.stopPropagation(); var pop = document.getElementById('cel-overflow-popover'); if (pop) pop.hidden = true; _celOpenVisibilityConfig(); return; }
     var tile = ev && ev.target && ev.target.closest ? ev.target.closest('.cel-deepsky-tile[data-target-idx]') : null;
     if (!tile) return;
     var idx = parseInt(tile.getAttribute('data-target-idx'), 10);
@@ -1854,6 +1948,10 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   });
   document.addEventListener('keydown', function (ev) {
     if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+    var satPass = ev.target && ev.target.closest ? ev.target.closest('[data-cel-sat-kind]') : null;
+    if (satPass) { ev.preventDefault(); var kind = satPass.getAttribute('data-cel-sat-kind'); var pidx = parseInt(satPass.getAttribute('data-cel-sat-idx'), 10); if (!isNaN(pidx)) _openSatPassDetail(kind, pidx); return; }
+    var satRe = ev.target && ev.target.closest ? ev.target.closest('[data-cel-sat-reentry-idx]') : null;
+    if (satRe) { ev.preventDefault(); var ridx = parseInt(satRe.getAttribute('data-cel-sat-reentry-idx'), 10); if (!isNaN(ridx)) _openSatReentryDetail(ridx); return; }
     var tile = ev.target && ev.target.closest ? ev.target.closest('.cel-deepsky-tile[data-target-idx]') : null;
     if (!tile) return;
     var idx = parseInt(tile.getAttribute('data-target-idx'), 10);
