@@ -904,11 +904,6 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-cell-add:hover { border-color: var(--accent, #22d3ee); color: var(--accent, #22d3ee); background: var(--gop-cyan-soft); border-style: solid; }
 .gop-cell-add:hover svg { transform: scale(1.15); }
 .gop-cell-add:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
-/* An empty cell whose catalogue answer is hidden by "Suggest gear I don't own"
-   (the option is OFF). Purple + solid, because it is not the same offer as the
-   ✚: this one says "there is a pick here, and it is switched off". */
-.gop-cell-add--advice { border-style: solid; border-color: rgba(167,139,250,0.55); color: var(--gop-purple, #a78bfa); background: var(--gop-purple-soft); }
-.gop-cell-add--advice:hover { border-color: var(--gop-purple, #a78bfa); color: var(--gop-purple, #a78bfa); background: var(--gop-purple-soft); }
 /* "+N more" pill — matrix cells cap at 3 chips and expand on click instead
    of scrolling horizontally inside the (already scrolling) table. */
 .gop-cell-more {

@@ -200,7 +200,8 @@
   // purpose: a purchase is not an answer to "what can I pack", and a cell that
   // counted a suggestion it refuses to draw is the "no gear assigned beside
   // covered 7/7" contradiction this panel already fixed once.
-  var _suggestUnowned = true;
+  // RETIRED as a control, always ON: see `_sugsFor`. Kept out of storage so a
+  // reader who once turned the old option off is not still silenced by it.
   // REUSE IS REQUIREMENT-SCOPED, and it is not a preference any more. A
   // reusable item answers a question the trip actually asks — a REQUIRED
   // layer that would otherwise be uncovered — so the off-band fill never
@@ -360,10 +361,9 @@
       // Show Gaps defaults OFF, so only an explicit ON is restored.
       var gp = ls.getItem(STORAGE_PREFIX + 'gaps');
       if (gp === '1' || gp === 'true') _showGaps = true;
-      // "Suggest gear I don't own" defaults ON, so only an explicit OFF is
-      // restored — a missing or unreadable key keeps the planning surface.
-      var sugUnowned = ls.getItem(STORAGE_PREFIX + 'suggest_unowned');
-      if (sugUnowned === '0' || sugUnowned === 'false') _suggestUnowned = false;
+      // `td_gop_suggest_unowned` is RETIRED: catalogue advice is part of the
+      // answer, so there is no preference left to restore. A stored value is
+      // ignored, never reinterpreted (see `_sugsFor`).
       // `td_gop_reuse` is RETIRED: reuse is now unconditionally offered, so
       // there is no preference left to restore. A stored value is ignored,
       // never reinterpreted.
@@ -399,7 +399,6 @@
       ls.setItem(STORAGE_PREFIX + 'style', _simTripStyle);
       ls.setItem(STORAGE_PREFIX + 'companion', _companionComing ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'gaps', _showGaps ? '1' : '0');
-      ls.setItem(STORAGE_PREFIX + 'suggest_unowned', _suggestUnowned ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'noted', _modeNoteDismissed ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'filters', JSON.stringify(_activeFilters));
       ls.setItem(STORAGE_PREFIX + 'sorttemp', _sortTempDir);
@@ -1100,7 +1099,7 @@
   // any-activity row is reachable from All Activities only, exactly as the
   // closet's untagged rows are.
   function _activityCounts() {
-    if (_mode === 'manual' || !_suggestUnowned) return _closetActivityCounts();
+    if (_mode === 'manual') return _closetActivityCounts();
     var catKey = _activeCat;
     var cat = CATS[catKey] || NO_ENTRY;
     var pool = _searchFiltered(cat.items || []);
@@ -1434,13 +1433,15 @@
     return out;
   }
 
-  // The ONE gate for catalogue suggestions (`_suggestUnowned`, the "Suggest
-  // gear I don't own" option). Every list that offers gear the closet does not
-  // have asks it here, so the option cannot be honoured on one surface and
-  // ignored on another — the matrix cells, the kit cards, the swap drawer and
-  // the auto-optimize action all answer from this one function.
+  // The ONE seam for catalogue suggestions. It used to hold the "Suggest gear I
+  // don't own" option; that option is RETIRED and always ON (user request
+  // 2026-12-10: "hide this. and leave it always ON") — turning it off emptied
+  // columns the trip itself requires, so a reader with an empty closet saw no
+  // Sleep Top or Bottom at all. The seam stays: every surface that offers gear
+  // the closet does not have asks it here, so a future rule has one place to
+  // live instead of six.
   function _sugsFor(list) {
-    return _suggestUnowned ? (list || []) : [];
+    return list || [];
   }
 
   // ═══ Cross-category reuse: Clothing → Sleep ═════════════════════════════
@@ -2221,7 +2222,7 @@
       if (shelterPick && layer !== shelterPick) {
         return {
           catKey: catKey, layer: layer, tempKey: tempKey, actKey: actKey, anyOnly: false,
-          hits: [], reuse: [], xReuse: [], sugs: [], withheldSugs: [],
+          hits: [], reuse: [], xReuse: [], sugs: [],
           ultraCands: [], cellCands: [],
           reuseRisky: false, reuseRiskAxes: '', blockingReuse: false,
           anyCovered: false, promotedSocks: null, suppressedWildcard: null,
@@ -2474,33 +2475,12 @@
         sugs.push(Object.assign({}, catalog[s], { required: isReq }));
       }
     }
-    // ═══ A REQUIRED LAYER KEEPS ITS ANSWER ═══
-    // "Suggest gear I don't own" governs ADVICE — the extra layers the catalogue
-    // would sell a reader — not the answer to a gap the TRIP states. The option
-    // used to empty the list for every column, so a cold overnight's Sleep Top
-    // and Sleep Bottom sat empty while the simulator drawer named them ("still
-    // not see bottom or top sleep elements", user report 2026-12-10 — twice, the
-    // second time after the ✨ reveal shipped: a control the reader has to find
-    // is not an answer). `isRequired` is the requirement scope — the temperature
-    // ladder, the weather rules and the trip shape all fold into it — so the
-    // catalogue answer for a required column stays visible, wearing the same
-    // NOT-IN-CLOSET badge as any other unowned pick. Advised-only columns (the
-    // any-of groups, which are alternatives rather than a stated need) still
-    // honour the option and keep the ✨ reveal.
-    var keepGapAnswer = !anyOnly && isRequired;
-    var hideAdvice = !_suggestUnowned && !keepGapAnswer;
-    // A CARD THE OPTION IS HIDING IS STILL AN ANSWER (user report 2026-12-10:
-    // "we are missing the recommendations for the sleep category in some
-    // subcategories, i.e. bottom, top and pad"). The pre-gate list is kept so a
-    // cell whose picks ARE withheld can say so instead of looking like a column
-    // the catalogue has no answer for.
-    var withheldSugs = hideAdvice ? sugs.slice() : [];
-    // …and only while the reader asked for unowned suggestions (see
-    // `_suggestUnowned`). Coverage is computed below from this list, so a cell
-    // that hides its advice stops claiming a purchase answers it — while a
-    // REQUIRED layer keeps the list it just built (that is the same list the
-    // cell would draw, so there is nothing to gate a second time).
-    if (hideAdvice) sugs = [];
+    // Catalogue advice is ALWAYS shown (the old "Suggest gear I don't own"
+    // option is retired — see `_sugsFor`). It is not decoration: with the option
+    // off, a cold overnight's Sleep Top and Sleep Bottom sat empty while the
+    // simulator drawer named them (user reports 2026-12-10: "we are missing the
+    // recommendations for the sleep category …, i.e. bottom, top and pad", then
+    // "still not see bottom or top sleep elements").
     // ONE PICK PER WEATHER ROLE (user report, 2026-11-23: the 2-5 C Running
     // carry cell recommended TWO items from the same category — "Daypack
     // 20-25 L" AND "Running Belt 1 L"). A cell asks one question ("what
@@ -2639,7 +2619,7 @@
     return {
       catKey: catKey, layer: layer, tempKey: anyOnly ? 'any' : tempKey,
       actKey: actKey, anyOnly: anyOnly,
-      hits: hits, reuse: reuse, xReuse: xReuse, sugs: sugs, withheldSugs: withheldSugs,
+      hits: hits, reuse: reuse, xReuse: xReuse, sugs: sugs,
       ultraCands: ultraCands, cellCands: cellCands,
       reuseRisky: reuseRisky, reuseRiskAxes: reuseRiskAxes, blockingReuse: blockingReuse,
       anyCovered: anyCovered, promotedSocks: promotedSocks,
@@ -3472,20 +3452,13 @@
       // under the first chip; clearance with no icon indents every cell).
       var whyIcon = _cellWhyIcon(resolved.reqReason);
       var whyAttr = whyIcon ? ' data-why="' + _escAttr(resolved.reqReason) + '"' : '';
-      // AN EMPTY CELL THAT HAS A CATALOGUE ANSWER SAYS SO. The option hides the
-      // chips, not the fact — so this cell offers the sparkle instead of the ✚:
-      // one click turns the option back on and the column fills with its picks.
-      // A cell the catalogue has nothing for keeps the plain ✚ (nothing here is
-      // being withheld), which is the distinction the reader could not see.
-      var adviceBtn = withheldSugArr.length
-        ? '<button type="button" class="gop-cell-add gop-cell-add--advice" data-m-sug-on="1" title="' + _t('panel.gearOptimizer.sugHiddenTitle', 'Catalogue picks are hidden — click to turn on "Suggest gear I don\u2019t own"') + '" aria-label="' + _t('panel.gearOptimizer.sugHiddenAria', 'Show the catalogue picks for this layer — turns on "Suggest gear I don\u2019t own"') + '">' +
-          _gopSvg('sparkles', '\u2728') +
-          '</button>'
-        : '<button type="button" class="gop-cell-add" data-m-add="' + mIdx + '" title="' + _t('panel.gearOptimizer.createForLayer', 'Create a new gear item for this layer') + '" aria-label="' + _t('panel.gearOptimizer.createForLayer', 'Create a new gear item for this layer') + '">' +
+      // An empty cell offers the plain ✚: there is no withheld advice left to
+      // reveal, because the catalogue answer for every column is drawn.
+      var addBtn = '<button type="button" class="gop-cell-add" data-m-add="' + mIdx + '" title="' + _t('panel.gearOptimizer.createForLayer', 'Create a new gear item for this layer') + '" aria-label="' + _t('panel.gearOptimizer.createForLayer', 'Create a new gear item for this layer') + '">' +
           '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
           '</button>';
       return '<div class="gop-cell gop-cell-empty' + (missingReq ? ' cell-req-missing-slot' : '') + '"' + (missingReq ? ' title="' + _t('panel.gearOptimizer.reqNoGear', 'Required layer — no gear assigned') + '"' : '') + whyAttr + ' data-heat="0" data-gop-cell="' + _escAttr(cellKey) + '">' +
-        whyIcon + reqBadge + adviceBtn +
+        whyIcon + reqBadge + addBtn +
         '</div>';
     }
     // The chips this cell DRAWS — `renderInCell` keeps the pre-resolver rule
@@ -3503,9 +3476,6 @@
     // search filter, band × activity match) — so a suggestion that is not
     // coverage can no longer be drawn as if it were.
     var sugArr = resolved.sugs.filter(inColumn);
-    // Catalogue rows this column WOULD draw if the option were on (see
-    // `withheldSugs`). Only a cell with nothing else to show uses them.
-    var withheldSugArr = (resolved.withheldSugs || []).filter(inColumn);
     var reuse = resolved.reuse.filter(inColumn);
     var reuseRisky = resolved.reuseRisky;
     // The axis the risky reuse actually missed, resolved by the same helper
@@ -7854,17 +7824,11 @@
       '<div class="gop-overflow-popover" id="gop-overflow-popover" role="group" aria-label="' + _escAttr(_t('panel.gearOptimizer.viewOptions', 'View options')) + '" hidden>' +
         '<div class="gop-overflow-title">' + _t('panel.gearOptimizer.viewOptions', 'View options') + '</div>' +
         scenarioSectionsHtml +
-        // Recommendations — the panel's ONE config option (user request
-        // 2026-12-01: "add to the gear manager a config option … enabled by
-        // default"). Named for what it DOES rather than for the sentence it
-        // replaces: the matrix suggests gear you don't own yet, and this turns
-        // that off so the cells answer from the closet alone.
-        '<div class="gop-ov-section">' +
-          '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.recommendations', 'Recommendations') + '</div>' +
-          '<div class="gop-ov-row">' +
-            '<button type="button" class="gop-ov-chk' + (_suggestUnowned ? ' active' : '') + '" id="gop-suggest-toggle" aria-pressed="' + (_suggestUnowned ? 'true' : 'false') + '" title="' + _escAttr(_t('panel.gearOptimizer.suggestUnownedHint', 'Offer catalog gear that is not in your closet. Turn off to see only the gear you already own.')) + '"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('sparkles','✨') + '</span> ' + _esc(_t('panel.gearOptimizer.suggestUnowned', 'Suggest gear I don’t own')) + ' (' + (_suggestUnowned ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + ')</button>' +
-          '</div>' +
-        '</div>' +
+        // "Suggest gear I don't own" is RETIRED as a control, and always ON
+        // (user request 2026-12-10: "hide this. and leave it always ON").
+        // Catalogue advice is part of the optimizer's answer — turning it off
+        // emptied columns the trip itself requires — so there is no preference
+        // for this popover to hold. `_sugsFor` is the one seam it left behind.
         // Analysis tools share one intent: understand what the closet is
         // missing before changing the matrix.
         '<div class="gop-ov-section">' +
@@ -9508,23 +9472,6 @@
           _softRefreshAll();
         });
       }
-      // Suggest gear I don't own — the option the matrix's suggestion lists
-      // all read through `_sugsFor`.
-      var suggestToggleBtn = ovPop.querySelector('#gop-suggest-toggle');
-      if (suggestToggleBtn) {
-        suggestToggleBtn.addEventListener('click', function () {
-          _suggestUnowned = !_suggestUnowned;
-          if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast(_suggestUnowned
-              ? _t('panel.gearOptimizer.toastSuggestOn', '✨ Suggestions on — the matrix offers catalog gear you don’t own yet.')
-              : _t('panel.gearOptimizer.toastSuggestOff', '✨ Suggestions off — the matrix now shows only the gear in your closet.'));
-          }
-          _saveState();
-          ovPop.setAttribute('hidden', '');
-          ovBtn.setAttribute('aria-expanded', 'false');
-          _softRefreshAll();
-        });
-      }
       // Closet Recommendations — opens the SAME Trip Dialer Recommendations
       // modal the Gear Closet's ⋯ menu opens (shared share view). Pass no
       // slot/updater: the modal reads the same closet cache and its
@@ -10105,25 +10052,6 @@
           _openNewItemFlow(_activeCat, ctx.tempKey, ctx.actKey, ctx.layer, null, ctx.sub);
         });
       })(addBtns[ai]);
-    }
-    // The ✨ reveal on an empty cell whose catalogue answer the option is
-    // hiding (see `withheldSugs`): ONE click turns "Suggest gear I don't own"
-    // back on, so the column fills with the picks it was withholding instead of
-    // leaving the reader to hunt the option down in view options.
-    var sugOnBtns = container.querySelectorAll('[data-m-sug-on]');
-    for (var so = 0; so < sugOnBtns.length; so++) {
-      (function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          _suggestUnowned = true;
-          _saveState();
-          if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast(_t('panel.gearOptimizer.toastSuggestOn', '✨ Suggestions on — the matrix offers catalog gear you don’t own yet.'));
-          }
-          _softRefreshAll();
-        });
-      })(sugOnBtns[so]);
     }
 
     var chips = container.querySelectorAll('.gop-chip');
