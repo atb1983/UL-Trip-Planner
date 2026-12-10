@@ -1175,16 +1175,23 @@
   background: color-mix(in srgb, var(--accent, #06b6d4) 8%, transparent);
 }
 
-.gc-card-top { display: flex; align-items: flex-start; gap: 8px; }
+.gc-card-top { display: flex; align-items: flex-start; gap: 10px; }
 .gc-card-checkbox {
-  width: 16px; height: 16px; margin-top: 1px; flex-shrink: 0;
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 16px; height: 16px; margin: 0;
   accent-color: var(--accent, #06b6d4); cursor: pointer;
   /* Reveal-on-hover: hidden by default, shown when the card is hovered,
      the box is checked/selected, or it receives keyboard focus (AGENTS.md
-     §5.2 — never hide a focused, stateful control). Opacity keeps the box
-     occupying its flex slot so the icon never shifts on hover. */
+     §5.2 — never hide a focused, stateful control). Overlaid on the image
+     so it doesn't consume card layout space. */
   opacity: 0;
   transition: opacity 0.15s ease;
+  z-index: 2;
+  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.55);
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.35);
 }
 .gc-card:hover .gc-card-checkbox,
 .gc-card-checkbox:checked,
@@ -1193,11 +1200,19 @@
   opacity: 1;
 }
 .gc-card-ico-wrap {
-  width: 30px; height: 30px; border-radius: 8px;
+  position: relative;
+  width: 48px; height: 48px; border-radius: 10px;
   background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
   display: flex; align-items: center; justify-content: center;
-  font-size: 16px; flex-shrink: 0;
+  font-size: 24px; flex-shrink: 0;
   overflow: hidden;
+}
+.gc-card-ico-visual {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .gc-card-ico-img {
   width: 100%; height: 100%; object-fit: cover; display: block;
@@ -1246,11 +1261,12 @@
 /* Footer sits at the card's bottom edge whichever height the row settled on,
    with one hairline and real breathing room above it. */
 .gc-card-footer {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 6px;
+  display: flex; align-items: center;
+  gap: 8px;
   margin-top: auto; padding-top: 6px;
   border-top: 1px solid rgba(255,255,255,0.05);
 }
+.gc-card-footer .gc-card-edit { margin-left: auto; }
 /* The weight is a NUMBER, not an accent: primary text + tabular figures, so a
    column of cards reads as an aligned column of weights (was cyan + glow). */
 .gc-card-wt {
