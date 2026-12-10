@@ -261,6 +261,48 @@ const run = async () => {
     console.log('  ✓ food folds into one bag, a declared placement stays put');
   }
 
+  /* ── 1b. THE COOKING AND PET WATER ARE INSIDE WATER CARRY ────────────────
+     User report 2026-12-10: "water carry and pet water is usually carried
+     together … water carry 3.0l total, including some water for cooking and
+     other for pet water. but it is 3.0l total". The plan states the total on the
+     water row and the other two as SHARES of it; the map placed all three, so a
+     3.0 L carry was drawn as 3.0 + 1.8 + 0.8 L of water. */
+  {
+    const w = makeWorld({
+      items: [
+        { name: 'Water Carry 3.0L', category: 'Cook & Hydration', weight: 3000, layer: 'bottle', _derivedHydration: true, _hydKey: 'water' },
+        { name: 'Cook & soak water 1.8L', category: 'Cook & Hydration', weight: 1800, layer: 'bottle', _derivedHydration: true, _hydKey: 'cookWater' },
+        { name: 'Pet Water 0.8L', category: 'Companion', weight: 800, layer: 'bottle', _derivedHydration: true, _hydKey: 'petWater' },
+        { name: 'Tent', category: 'Sleep', weight: 1200, layer: 'tent' }
+      ],
+      packed: {
+        'Water Carry 3.0L': true, 'Cook & soak water 1.8L': true,
+        'Pet Water 0.8L': true, Tent: true
+      }
+    });
+    const m = w.buildModel();
+    ok(!m.rows.some(r => r.name === 'Cook & soak water 1.8L' || r.name === 'Pet Water 0.8L'),
+      'the shares are not placed as items of their own — they ride in the water carry');
+    const water = m.rows.find(r => r.name === 'Water Carry 3.0L');
+    ok(!!water, 'the water carry is placed');
+    ok(water.weightG === 3000, 'and keeps the TOTAL it states (got ' + (water && water.weightG) + ')');
+    ok(water.shares && water.shares.length === 2,
+      'naming both shares inside it, so the total is still attributable');
+    ok(m.totalG === 3000 + 1200,
+      'the bag is not heavier than the carry — the shares add no grams (' + m.totalG + ')');
+    console.log('  ✓ cooking and pet water are shares of one Water Carry, counted once');
+  }
+
+  {
+    const w = makeWorld({
+      items: [{ name: 'Pet Water 0.8L', category: 'Companion', weight: 800, layer: 'bottle', _derivedHydration: true, _hydKey: 'petWater' }],
+      packed: { 'Pet Water 0.8L': true }
+    });
+    const m = w.buildModel();
+    ok(m.rows.some(r => r.name === 'Pet Water 0.8L'),
+      'with no water carry row there is nothing to be a share of — the bottle is placed on its own');
+  }
+
   /* ── 1b. THE POPULATION IS THE CHECKLIST'S, ghosts included ───────────────
      User report: "I packed items using the checklist but I don't see them in
      the pack load map". `_getGearItems()` is the trip list plus the closet and
