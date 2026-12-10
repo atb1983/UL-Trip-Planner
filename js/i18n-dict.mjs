@@ -6467,6 +6467,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.nightOf': 'Night of {date}',
     // Description shown by a Visible Tonight tile's detail (no date: up now).
     'panel.celestial.visibleTonightDesc': '{name} ({type}) — visible tonight',
+    // Same tile, future night focus (the hero's day stepper moved).
+    'panel.celestial.visibleThatNight': 'Visible that night',
+    'panel.celestial.visibleThatNightDesc': '{name} ({type}) — visible on {date}',
     'panel.celestial.constellationVisibility': 'Visibility:',
     'panel.celestial.circumpolar': 'Circumpolar from this location.',
     'panel.celestial.bestPositioned': 'Best positioned near local midnight.',
@@ -20081,6 +20084,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.nextDay': 'Día siguiente',
     'panel.celestial.nightOf': 'Noche del {date}',
     'panel.celestial.visibleTonightDesc': '{name} ({type}) — visible esta noche',
+    'panel.celestial.visibleThatNight': 'Visible esa noche',
+    'panel.celestial.visibleThatNightDesc': '{name} ({type}) — visible el {date}',
     'panel.celestial.constellationVisibility': 'Visibilidad:',
     'panel.celestial.circumpolar': 'Circumpolar desde esta ubicación.',
     'panel.celestial.bestPositioned': 'Mejor situada cerca de la medianoche local.',

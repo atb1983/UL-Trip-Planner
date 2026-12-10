@@ -257,6 +257,12 @@ is observable now), `visibleTonight: true`, and a localized description
 **Visible Tonight** instead of **UPCOMING** — an undated event is only "upcoming"
 when it is genuinely a future appointment.
 
+When the hero's day stepper is on a future night the helper records
+`visibleNight` ("Dec 11"), and both the header and the description follow it:
+**Visible that night · Dec 11** and `{name} ({type}) — visible on {date}`
+(`panel.celestial.visibleThatNight` / `…ThatNightDesc`). A tile always names the
+same night the card above it does.
+
 ### Hero day stepper — one focus for the card
 
 The hero carries the Sky panel's inline stepper (`_celDayNavHtml`, the shared

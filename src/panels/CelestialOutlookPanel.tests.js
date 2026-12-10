@@ -269,7 +269,7 @@ assert(tonightFnSrc.indexOf('TrackedSatellitesService') !== -1
 // (user report 2026-12-10: M31 showed UPCOMING next to its own visible-tonight
 // description).
 assert.match(panelSrc,
-  /var dateStr = eventObj\.date\s*\n\s*\? _celDateLabel\(eventObj\.date\)[\s\S]{0,160}?eventObj\.visibleTonight[\s\S]{0,120}?panel\.celestial\.visibleTonight/,
+  /else if \(eventObj\.visibleTonight\)\s*\{\s*dateStr = [^;]*panel\.celestial\.visibleTonight/,
   'the detail header says "Visible Tonight" for an undated up-now object');
 assert.match(panelSrc, /function _celTonightTileEvent\(t, S\)/,
   'one helper builds the tile tap-through event');
@@ -279,6 +279,15 @@ assert(!/description: t\.name \+ \(t\.type/.test(panelSrc),
   'no handler hand-builds the English-only tile description anymore');
 assert.ok(dictSrc.includes("'panel.celestial.visibleTonightDesc'"),
   'the tile description is localized in both locales');
+// The tile detail follows the day stepper: tonight on today, "visible that
+// night · Dec 13" once the hero steps forward — the tile and the card must
+// describe the same night.
+assert.match(panelSrc, /var visibleNight = _celDayOffset === 0 \? '' : _celDayFocusLabel\(_celDayFocusDate\(\)\);/,
+  'the tile event records the focused night');
+assert.match(panelSrc, /else if \(eventObj\.visibleTonight && eventObj\.visibleNight\)[\s\S]{0,220}?panel\.celestial\.visibleThatNight/,
+  'the detail header names a future night');
+assert.ok(dictSrc.includes("'panel.celestial.visibleThatNight'") && dictSrc.includes("'panel.celestial.visibleThatNightDesc'"),
+  'the future-night header and description are localized');
 
 // The hero carries the Sky panel's inline day stepper (‹ Today · Dec 13 ›), and
 // the card beneath it renders for THAT day: counts, Next Up and Visible Tonight
