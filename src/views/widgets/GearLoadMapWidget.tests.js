@@ -226,6 +226,41 @@ const run = async () => {
     console.log('  ✓ the population: worn out, consumables in, one weight seam');
   }
 
+  /* ── 1a. FOOD IS ONE BAG, NOT ONE BOX PER MEAL ────────────────────────────
+     User report 2026-12-10: "food is usually carried in its own bag and not
+     separated". Four meals were drawn as four blocks scattered across the
+     base; a day's rations go into one stuff sack and that sack is one thing in
+     the bag. The fold is only for rows the map placed from the FOOD layer — a
+     food row whose zone the USER declared stays where they put it. */
+  {
+    const w = makeWorld({
+      items: [
+        { name: 'Salted rice balls', category: 'Cook', weight: 480, layer: 'food' },
+        { name: 'Porridge in a cup', category: 'Cook', weight: 360, layer: 'food' },
+        { name: 'Pasta, olive oil & tomato', category: 'Cook', weight: 320, layer: 'food' },
+        { name: 'Trail mix', category: 'Cook', weight: 200, layer: 'food', packZone: 'belt' }
+      ],
+      packed: {
+        'Salted rice balls': true, 'Porridge in a cup': true,
+        'Pasta, olive oil & tomato': true, 'Trail mix': true
+      }
+    });
+    const m = w.buildModel();
+    const bags = m.rows.filter(r => r.name === 'Food bag');
+    ok(bags.length === 1, 'the meals are gathered into ONE food bag (got ' + bags.length + ')');
+    ok(bags[0].weightG === 480 + 360 + 320,
+      '…carrying every gathered gram (got ' + bags[0].weightG + ')');
+    ok(bags[0].zone === 'base', '…in the base, where food is packed');
+    ok(bags[0].parts.length === 3 && bags[0].parts[0] === 'Salted rice balls',
+      'and it states what it holds, so the weight is attributable');
+    ok(!m.rows.some(r => r.name === 'Salted rice balls' || r.name === 'Porridge in a cup'),
+      'the meals are INSIDE the bag, not boxes beside it');
+    ok(m.rows.some(r => r.name === 'Trail mix'),
+      'a food row with a DECLARED zone is the user\u2019s own placement and stays its own chip');
+    ok(m.totalG === 480 + 360 + 320 + 200, 'every gram is still carried (' + m.totalG + ')');
+    console.log('  ✓ food folds into one bag, a declared placement stays put');
+  }
+
   /* ── 1b. THE POPULATION IS THE CHECKLIST'S, ghosts included ───────────────
      User report: "I packed items using the checklist but I don't see them in
      the pack load map". `_getGearItems()` is the trip list plus the closet and

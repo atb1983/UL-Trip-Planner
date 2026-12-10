@@ -3352,6 +3352,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.loadmap.zoomOut': 'Zoom out',
     'widget.gearPack.loadmap.resetView': 'Reset view',
     'widget.gearPack.loadmap.sizeCaveat': 'Box size is proportional to the cube root of weight, so it reads as volume \u2014 a relative cue, not a measured volume. A conforming layer is drawn full width, because that is the shape a loose quilt takes.',
+    // Food is drawn as ONE bag, not one box per meal (a day's rations go into
+    // one stuff sack). The name is what the box says; the contents sentence is
+    // its tooltip/aria, so the grams are never unattributed.
+    'widget.gearPack.loadmap.foodBag': 'Food bag',
+    'widget.gearPack.loadmap.foodBagContents': 'Holds {n} items: {names}',
     'widget.gearPack.loadmap.slackNote': 'Inside, each band is drawn cinched onto the load: its front face sits just ahead of the gear, and the dotted panel at the loose front of the bag is the depth the compression straps close. The space between them is fabric under tension, not room left over.',
     // The Pack / Worn in body tabs and the worn-in-body view (the Gear
     // Optimizer's Layering Anatomy reproduced in the Load Map). The second tab
@@ -17457,6 +17462,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.loadmap.cogAdviceHigh': 'por encima de la banda ideal \u2014 bajar {zone} lo centrar\u00EDa',
     'widget.gearPack.loadmap.resetView': 'Restablecer vista',
     'widget.gearPack.loadmap.sizeCaveat': 'El tama\u00f1o de la caja es proporcional a la ra\u00edz c\u00fabica del peso, as\u00ed que se lee como volumen \u2014 una se\u00f1al relativa, no un volumen medido. Una capa que se adapta se dibuja a todo lo ancho, porque esa es la forma que toma un edred\u00f3n suelto.',
+    'widget.gearPack.loadmap.foodBag': 'Bolsa de comida',
+    'widget.gearPack.loadmap.foodBagContents': 'Contiene {n} art\u00edculos: {names}',
     'widget.gearPack.loadmap.slackNote': 'En el interior, cada banda se dibuja ce\u00f1ida sobre la carga: su cara frontal queda justo delante del equipo, y el panel punteado del frente suelto de la mochila es la profundidad que cierran las cinchas de compresi\u00f3n. El espacio entre ambos es tejido en tensi\u00f3n, no sitio sobrante.',
     // Las pestanas Mochila / Puesto en el cuerpo y la vista de capas (la
     // Anatomía de capas del optimizador, reproducida en el mapa de carga).
