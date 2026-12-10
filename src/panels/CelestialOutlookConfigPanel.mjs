@@ -85,7 +85,7 @@ var _NEAR_EVENTS_CATEGORIES = [
 var _NEAR_EVENTS_GROUPS = [
   { key: 'major', iconKey: 'planet', titleKey: 'widget.celestialOutlook.config.group.major', title: 'Major Solar System', descKey: 'widget.celestialOutlook.config.group.majorDesc', desc: 'The Sun, the Moon, the golden hours and the planets.' },
   { key: 'events', iconKey: 'meteor', titleKey: 'widget.celestialOutlook.config.group.events', title: 'Events & Watches', descKey: 'widget.celestialOutlook.config.group.eventsDesc', desc: 'Meteor showers, eclipses, near-Earth objects and seasonal markers.' },
-  { key: 'satellites', iconKey: 'satellite', titleKey: 'widget.celestialOutlook.config.group.satellites', title: 'Satellites', descKey: 'widget.celestialOutlook.config.group.satellitesDesc', desc: 'Starlink passes and re-entry fireballs.' }
+  { key: 'satellites', iconKey: 'satellite', titleKey: 'widget.celestialOutlook.config.group.satellites', title: 'Satellites', descKey: 'widget.celestialOutlook.config.group.satellitesDesc', desc: 'Starlink passes, re-entry fireballs and the tracked objects you follow.' }
 ];
 
 /** One stroke-SVG artwork per icon concept (aliases reuse these). */
@@ -241,12 +241,33 @@ function _necfgSetCategory(cat, on) {
   if (cat.visId) _necfgVisSetHidden(cat.visId, !on);
 }
 
-/** Aggregate state of a group's member categories (combined surfaces). */
+/** Panel-only groups whose rows render inside a widget group (see mergeInto). */
+function _necfgMergedVisGroups(groupKey) {
+  var out = [];
+  for (var i = 0; i < _NECFG_PANEL_VIS_GROUPS.length; i++) {
+    if (_NECFG_PANEL_VIS_GROUPS[i].mergeInto === groupKey) out.push(_NECFG_PANEL_VIS_GROUPS[i]);
+  }
+  return out;
+}
+
+/**
+ * Aggregate state of a group: its member categories AND the panel-only rows
+ * merged into it (the tracked satellites). A master switch that ignored the
+ * merged rows would claim "all on" while half of its list was off.
+ */
 function _nearEventsConfigGroupState(groupKey) {
   var keys = _nearEventsConfigGroupKeys(groupKey);
   var on = 0;
+  var total = keys.length;
   for (var i = 0; i < keys.length; i++) if (_necfgCategoryOn(_necfgCategoryByKey(keys[i]))) on++;
-  return { on: on, total: keys.length, all: keys.length > 0 && on === keys.length, none: on === 0 };
+  var merged = _necfgMergedVisGroups(groupKey);
+  for (var g = 0; g < merged.length; g++) {
+    for (var m = 0; m < merged[g].items.length; m++) {
+      total++;
+      if (!_necfgVisIsHidden(merged[g].items[m].id)) on++;
+    }
+  }
+  return { on: on, total: total, all: total > 0 && on === total, none: on === 0 };
 }
 
 /** How many categories are enabled across every group. */
@@ -279,23 +300,22 @@ var _NECFG_PANEL_VIS_GROUPS = [
     ]
   },
   {
+    // Rendered INSIDE the Satellites group (`mergeInto`), never as a section of
+    // its own: Starlink passes and tracked objects (ISS, CSS, Hubble…) are the
+    // same thing to a reader — hardware crossing the sky — and two group heads
+    // made them look like two systems (user request 2026-12-10).
+    //
+    // There is no "All tracked satellites" row either. The group master already
+    // means "all of them", so a second all-or-nothing switch over the same five
+    // rows said one sentence twice and took the place of a real category.
     key: 'tracked-sats',
-    iconKey: 'satellite',
-    title: 'Tracked satellites',
-    desc: 'Select which tracked objects appear in Celestial Outlook.',
+    mergeInto: 'satellites',
     items: [
-      {
-        id: 'tracked-satellite',
-        iconKey: 'satellite',
-        title: 'All tracked satellites',
-        children: [
-          { id: 'tracked-sat:25544', title: 'ISS', desc: 'NORAD 25544' },
-          { id: 'tracked-sat:48274', title: 'CSS (Tianhe)', desc: 'NORAD 48274' },
-          { id: 'tracked-sat:20580', title: 'HST (Hubble)', desc: 'NORAD 20580' },
-          { id: 'tracked-sat:53807', title: 'BlueWalker 3', desc: 'NORAD 53807' },
-          { id: 'tracked-sat:59588', title: 'ACS 3', desc: 'NORAD 59588' }
-        ]
-      }
+      { id: 'tracked-sat:25544', title: 'ISS', desc: 'NORAD 25544' },
+      { id: 'tracked-sat:48274', title: 'CSS (Tianhe)', desc: 'NORAD 48274' },
+      { id: 'tracked-sat:20580', title: 'HST (Hubble)', desc: 'NORAD 20580' },
+      { id: 'tracked-sat:53807', title: 'BlueWalker 3', desc: 'NORAD 53807' },
+      { id: 'tracked-sat:59588', title: 'ACS 3', desc: 'NORAD 59588' }
     ]
   }
 ];
@@ -478,6 +498,12 @@ function _nearEventsConfigGroupHtml(group) {
   for (var i = 0; i < _NEAR_EVENTS_CATEGORIES.length; i++) {
     if (_NEAR_EVENTS_CATEGORIES[i].group === group.key) rows += _nearEventsConfigCategoryRow(_NEAR_EVENTS_CATEGORIES[i]);
   }
+  // Panel-only members that belong to this group (see mergeInto): they sit in
+  // the same disclosure, as child rows, so one group is one list.
+  var merged = _necfgMergedVisGroups(group.key);
+  for (var mg = 0; mg < merged.length; mg++) {
+    for (var mi = 0; mi < merged[mg].items.length; mi++) rows += _necfgVisRow(merged[mg].items[mi], true);
+  }
   return _necfgGroupFrame({
     key: group.key,
     iconKey: group.iconKey,
@@ -492,15 +518,20 @@ function _nearEventsConfigGroupHtml(group) {
   });
 }
 
-function _necfgVisRow(item) {
+function _necfgVisRow(item, child) {
   var on = !_necfgVisIsHidden(item.id);
   var html = _necfgRow({
     on: on,
     visKey: item.id,
-    iconKey: item.iconKey || item.id,
+    // Panel-only rows draw the artwork named after their own id (star, galaxy…).
+    // A tracked id is `tracked-sat:<norad>`, which names no artwork — falling
+    // back on it would paint the generic meteor glyph on every satellite, so
+    // those rows stay icon-less like the children they used to be.
+    iconKey: item.iconKey || (String(item.id).indexOf(':') === -1 ? item.id : null),
     title: item.title,
     desc: item.desc || '',
-    label: item.title
+    label: item.title,
+    child: !!child
   });
   if (item.children && item.children.length) {
     html += '<div class="necfg-vis-children">';
@@ -541,6 +572,7 @@ function _nearEventsConfigBuildBodyHtml() {
     sections.push({ title: _nearEventsConfigT(group.titleKey, group.title), html: _nearEventsConfigGroupHtml(group) });
   });
   _NECFG_PANEL_VIS_GROUPS.forEach(function (group) {
+    if (group.mergeInto) return; // rendered inside that group's own disclosure
     sections.push({ title: group.title, html: _necfgVisGroupHtml(group) });
   });
   // Groups list alphabetically by their displayed name (user request), so the
@@ -611,6 +643,17 @@ function _necfgBindGroupMaster(slotEl, master) {
     for (var i = 0; i < keys.length; i++) {
       _necfgSetCategory(_necfgCategoryByKey(keys[i]), desired);
       _necfgPaintCategory(slotEl, keys[i], desired);
+    }
+    // The panel-only rows merged into this group answer to the same master.
+    var merged = _necfgMergedVisGroups(groupKey);
+    for (var g = 0; g < merged.length; g++) {
+      for (var mi = 0; mi < merged[g].items.length; mi++) {
+        var visId = merged[g].items[mi].id;
+        _necfgVisSetHidden(visId, !desired);
+        slotEl.querySelectorAll('.necfg-switch[data-nevis-key="' + visId + '"]').forEach(function (sw) {
+          sw.setAttribute('aria-checked', desired ? 'true' : 'false');
+        });
+      }
     }
     _nearEventsConfigSyncGroup(slotEl, groupKey);
     _necfgAfterChange(slotEl, true);

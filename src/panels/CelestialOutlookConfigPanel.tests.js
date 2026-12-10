@@ -116,13 +116,13 @@ const html = loadPanel({}).win.CelestialOutlookConfigPanel.getContent();
 assert(typeof html === 'string' && html.length > 0, 'getContent returns non-empty markup');
 assert.equal((html.match(/class="pref-switch necfg-switch necfg-gswitch"/g) || []).length, 3,
   'one master switch per group, carrying the switch class that draws its track/knob');
-assert.equal((html.match(/class="necfg-gexpand"/g) || []).length, 5,
-  'one disclosure toggle per group (event groups + panel visibility groups)');
+assert.equal((html.match(/class="necfg-gexpand"/g) || []).length, 4,
+  'one disclosure toggle per group (three event groups + Visible tonight objects)');
 assert.equal((html.match(/data-necat-key="/g) || []).length, 9,
   'all nine member switches still render (inside the group disclosures)');
-assert.equal((html.match(/class="necfg-group-items"/g) || []).length, 5,
+assert.equal((html.match(/class="necfg-group-items"/g) || []).length, 4,
   'each group ships its members in a disclosure container (all groups collapsible)');
-assert.equal((html.match(/id="necfg-items-[^"]+" hidden/g) || []).length, 5,
+assert.equal((html.match(/id="necfg-items-[^"]+" hidden/g) || []).length, 4,
   'group disclosures start collapsed');
 assert(/class="necfg-row necfg-ghead"/.test(html),
   'group headers reuse the canonical .necfg-row switch styling (no duplicated switch CSS)');
@@ -154,8 +154,26 @@ assert.ok(html.indexOf('necfg-gswitch') < html.indexOf('necfg-gexpand'),
 // Groups list alphabetically by their displayed name (user request).
 const renderedGroups = [];
 html.replace(/class="necfg-group" data-neg-key="([a-z-]+)"/g, function (m, key) { renderedGroups.push(key); return m; });
-assert.equal(renderedGroups.join(','), 'events,major,satellites,tracked-sats,visible-objects',
+assert.equal(renderedGroups.join(','), 'events,major,satellites,visible-objects',
   'group sections render alphabetically by name, across both catalogs');
+
+// Starlink and the tracked objects are ONE group (user request 2026-12-10): to a
+// reader they are the same thing — hardware crossing the sky — and two heads
+// made them look like two systems. The tracked rows render inside the Satellites
+// disclosure, and the redundant "All tracked satellites" master row is gone:
+// the group master already means "all of them".
+const satBlock = html.slice(html.indexOf('id="necfg-items-satellites"'), html.indexOf('id="necfg-items-visible-objects"'));
+assert(satBlock.indexOf('data-necat-key="satellite"') !== -1
+  && satBlock.indexOf('data-nevis-key="tracked-sat:25544"') !== -1
+  && satBlock.indexOf('data-nevis-key="tracked-sat:59588"') !== -1,
+  'the Satellites disclosure holds the Starlink category and every tracked object');
+assert(html.indexOf('All tracked satellites') === -1,
+  'the duplicate "All tracked satellites" master row is gone');
+assert(/data-neg-count="satellites">6 of 6 on/.test(html),
+  'the Satellites group counts its merged tracked members (1 Starlink + 5 objects)');
+const satOff = loadPanel({}, null, ['tracked-sat:25544']).win.CelestialOutlookConfigPanel.getContent();
+assert(/data-neg-count="satellites">5 of 6 on/.test(satOff),
+  'hiding one tracked object moves the Satellites group into its mixed state');
 
 // ─── One row per concept, both surfaces ────────────────────────────────────
 
