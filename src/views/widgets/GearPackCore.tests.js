@@ -533,6 +533,30 @@ async function runTests() {
       'a new trip has nothing removed');
   });
 
+  // ── A derived row's tick lands on the KEY THE PLAN READS ──
+  // User request 2026-12-10: "allow me to pack this" over a derived Water Carry
+  // row drawn `aria-checked="false"`. The card showed the row by its
+  // `data-sync-id` (`hyd:water`) and the count read that key too, but the press
+  // wrote the tick under the row's CAPTION — the row re-painted unticked from a
+  // checklist that had "packed" it. The row states the key it is read by; this
+  // writer stores under it.
+  await tester.group('a derived row is packed under its sync key, not its caption', (t) => {
+    const built = buildCore({ storage: {} });
+    const api = built.api;
+    api.gearPackChecklistMutation('toggle', {
+      name: 'Water Carry 3.0L', syncKey: 'hyd:water', weight: 3000,
+    });
+    const state = JSON.parse(built.storage['td_gear_checklist'] || '{}');
+    t.assert(state['hyd:water'] === true,
+      'the tick is stored under the key the row and its count read (got ' + JSON.stringify(state) + ')');
+    t.assert(!Object.prototype.hasOwnProperty.call(state, 'Water Carry 3.0L'),
+      '…and NOT under the caption, so the checklist cannot hold two spellings of one row');
+
+    api.gearPackChecklistMutation('toggle', { name: 'Water Carry 3.0L', syncKey: 'hyd:water' });
+    const after = JSON.parse(built.storage['td_gear_checklist'] || '{}');
+    t.assert(after['hyd:water'] === false, 'the second press clears the same key (unpack is the same row)');
+  });
+
   await tester.group('a day trip drops the plan rows its shape excludes', (t) => {
     const day = { origin: 'Sierra', durationDays: 0.4, durationHours: 6, activity: 'Running' };
     const overnight = { origin: 'Sierra', durationDays: 2 };

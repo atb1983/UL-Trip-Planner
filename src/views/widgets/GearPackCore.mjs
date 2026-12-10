@@ -11032,7 +11032,15 @@ function _scanTripTemps(dayArr, draft) {
       used: used,
       changed: false
     };
-    var key = _checklistKeyFor(state, name);
+    // A row that STATES a sync key is stored under it. A plan-derived row
+    // (Water Carry / Electrolyte Tabs / a picked meal) is ONE key to its plan,
+    // to `gearPackChecklistProgress` and to the row's own `data-sync-id` — the
+    // tick used to be written under the CAPTION instead, so the row drew
+    // `aria-checked="false"` after every press while the count ticked up (user
+    // request 2026-12-10: "allow me to pack this"). The caller names the key it
+    // reads; this writer uses it.
+    var statedKey = (opts.syncKey && String(opts.syncKey).trim()) || '';
+    var key = statedKey || _checklistKeyFor(state, name);
     var setEntry = function (value) {
       if (key) state[key] = value;
       // PACKING A REMOVED ROW PUTS IT BACK ON THE LIST (`PACK_EXCLUDED_KEY`).

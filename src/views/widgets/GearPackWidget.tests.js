@@ -17417,6 +17417,42 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'longer draft re-derives a bigger Water Carry row');
   });
 
+  // A DERIVED ROW IS PACKABLE BY ITS OWN CHECKBOX — AND THE TICK STAYS.
+  // User request 2026-12-10: "allow me to pack this", over a derived Water
+  // Carry row drawn `aria-checked="false"`. The row is READ by its sync key
+  // (`hyd:water`) and the count reads it too, but the press wrote the tick
+  // under the row's CAPTION — so the checklist said packed and the row it drew
+  // stayed empty. The row already states the key it is read by; the press must
+  // hand that same key to the one writer.
+  await tester.group('a derived row packs under the key it is drawn with', (t) => {
+    const sb = buildSandbox({ storage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const waterName = (slot._innerHTML.match(/data-gp-item="(Water Carry [\d.]+L)"/) || [])[1] || '';
+    t.assert(!!waterName,
+      'precondition: the derived Water Carry row is drawn (got '
+        + ((slot._innerHTML.match(/data-gp-item="Water Carry [^"]*"/g) || []).join(' | ') || 'none') + ')');
+    t.assert(slot._innerHTML.indexOf('data-gp-derived-hydration="1"') !== -1,
+      'precondition: and it is drawn AS derived, with its own sync id');
+    const itemEl = {
+      getAttribute: function (n) {
+        if (n === 'data-gp-item') return waterName;
+        if (n === 'data-sync-id') return 'hyd:water';
+        return null;
+      },
+    };
+    const cbEl = { closest: function (sel) { return sel === '[data-gp-item]' ? itemEl : null; } };
+    slot._card.fire('click', {
+      target: { closest: function (sel) { return sel === '[data-gp-cb]' ? cbEl : null; } },
+    });
+    const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(checklist['hyd:water'] === true,
+      'the tick lands on the key the row and its count read (got ' + JSON.stringify(checklist) + ')');
+    t.assert(!Object.prototype.hasOwnProperty.call(checklist, waterName),
+      '…and not under the caption, so the row cannot re-paint unticked from its own press');
+  });
+
   // THE CHECKLIST'S AMOUNT OUTRANKS THE ENGINE'S (user report: "when I added a
   // unit from 1 to 2. in the gear checklist I still see x1 only. we need to sync
   // pls"). The planner's stepper renames the stored row ("x1" → "x2") through
