@@ -114,8 +114,8 @@ categories.forEach((c) => {
 
 const html = loadPanel({}).win.CelestialOutlookConfigPanel.getContent();
 assert(typeof html === 'string' && html.length > 0, 'getContent returns non-empty markup');
-assert.equal((html.match(/class="pref-switch necfg-gswitch"/g) || []).length, 3,
-  'one master switch per group');
+assert.equal((html.match(/class="pref-switch necfg-switch necfg-gswitch"/g) || []).length, 3,
+  'one master switch per group, carrying the switch class that draws its track/knob');
 assert.equal((html.match(/class="necfg-gexpand"/g) || []).length, 5,
   'one disclosure toggle per group (event groups + panel visibility groups)');
 assert.equal((html.match(/data-necat-key="/g) || []).length, 9,
@@ -134,13 +134,28 @@ assert(!/40\.41|-3\.70/.test(src),
 
 // Partial state: only two of the four major categories on → master is "mixed".
 const partial = loadPanel({ sun: false, moon: false }).win.CelestialOutlookConfigPanel.getContent();
-assert(/class="pref-switch necfg-gswitch" data-neg-key="major" aria-checked="mixed"/.test(partial),
+assert(/class="pref-switch necfg-switch necfg-gswitch" data-neg-key="major" aria-checked="mixed"/.test(partial),
   'a partially enabled group renders the mixed state');
 assert(/data-neg-count="major">2 of 4 on/.test(partial),
   'the group reports how many of its categories are on');
 const allOff = loadPanel({ sun: false, golden: false, moon: false, planet: false }).win.CelestialOutlookConfigPanel.getContent();
-assert(/class="pref-switch necfg-gswitch" data-neg-key="major" aria-checked="false"/.test(allOff),
+assert(/class="pref-switch necfg-switch necfg-gswitch" data-neg-key="major" aria-checked="false"/.test(allOff),
   'a fully disabled group renders aria-checked=false');
+
+// The master switch is TRAILING and the icon leads every group head, so the
+// three category groups and the two panel-only groups start at the same left
+// edge. A leading switch left a dead 44px column on the heads that had one
+// (user report: "too much indentation").
+assert.ok(html.indexOf('necfg-row-ico--group') < html.indexOf('necfg-gswitch'),
+  'the group icon leads the head, so every group starts at the same left edge');
+assert.ok(html.indexOf('necfg-gswitch') < html.indexOf('necfg-gexpand'),
+  'the master switch sits beside the disclosure, not in front of the icon');
+
+// Groups list alphabetically by their displayed name (user request).
+const renderedGroups = [];
+html.replace(/class="necfg-group" data-neg-key="([a-z-]+)"/g, function (m, key) { renderedGroups.push(key); return m; });
+assert.equal(renderedGroups.join(','), 'events,major,satellites,tracked-sats,visible-objects',
+  'group sections render alphabetically by name, across both catalogs');
 
 // ─── One row per concept, both surfaces ────────────────────────────────────
 
