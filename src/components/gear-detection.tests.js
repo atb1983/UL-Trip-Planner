@@ -190,6 +190,44 @@ function run() {
     assert.equal(det.repairTextRefiledRows(items), false, 'a second pass is a no-op');
   }
 
+  // ── 1e-iii. A refuse bag is pack kit, and it is Backpack › Other ─────
+  // User report 2026-12-10: a "Backpackack Liner (Trash bag)" sat in Essentials
+  // › First Aid — the generic `backpack|duffel|…→Essentials` rule fired on the
+  // word "Backpack" inside "Backpackack", and a refuse bag is not first-aid kit.
+  // It files as Backpack › Other (the user's own words: "this recommendation
+  // should be a backpack-others instead of essentials-first aid"), never
+  // Essentials, and never as a purpose-made Pack Liner.
+  {
+    const matTarp = det.detect('Backpackack Liner (Trash bag)');
+    assert.equal(matTarp.category, 'Backpack 🎒',
+      'a trash bag travels inside the pack (got ' + matTarp.category + ')');
+    assert.equal(matTarp.subCategory, 'Other', 'and files under Backpack › Other');
+    assert.equal(det.detect('Trash Bag Liner').subCategory, 'Other', 'a generic trash bag liner too');
+    assert.equal(det.detect('Trash Bag Liner').category, 'Backpack 🎒', 'and always in the pack category');
+    assert.equal(det.detect('Refuse sack').subCategory, 'Other', 'a refuse sack is the same kit');
+    assert.equal(det.detect('Garbage bag').category, 'Backpack 🎒', 'so is a garbage bag');
+
+    // The purpose-made liner keeps its own sub, and a cover stays a cover.
+    assert.equal(det.detect('Nyloflume Pack Liner').subCategory, 'Pack Liner', 'a purpose-made liner → Pack Liner');
+    assert.equal(det.detect('Backpack Liner').subCategory, 'Pack Liner', 'a "Backpack Liner" is a liner, not the bag');
+    assert.equal(det.detect('Osprey Rain Cover 35L').subCategory, 'Waterproof Cover', 'a cover is untouched');
+
+    // THE STORED ROW the old rule wrote: filed Essentials › First Aid, and no
+    // notes to prove it, so the name is the evidence (same rule as the pack and
+    // sleep-wear heals). A row filed elsewhere with a sub of its own stays.
+    const rows = [
+      { name: 'Backpackack Liner (Trash bag)', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>First Aid', notes: '' },
+      { name: 'Backpackack Liner (Trash bag)', category: 'Essentials 🧭', subcategory: '' },
+      { name: 'First aid kit', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>First Aid' },
+    ];
+    assert.equal(det.repairTextRefiledRows(rows), true, 'the stored trash bag is refiled');
+    assert.equal(rows[0].category, 'Backpack 🎒', 'out of Essentials › First Aid');
+    assert.equal(rows[0].subcategory, 'Backpack 🎒>Other', 'into Backpack › Other');
+    assert.equal(rows[1].subcategory, 'Backpack 🎒>Other', 'the unfiled copy lands in the same place');
+    assert.equal(rows[2].subcategory, 'Essentials 🧭>First Aid', 'a real first aid kit never moves');
+    assert.equal(det.repairTextRefiledRows(rows), false, 'a second pass is a no-op');
+  }
+
   // ── 1f. A short word may not fire from inside a longer one ──────────
   // User report 2026-12-06: "this is a long sleeve t shirt, and it should be
   // imported as such" — a Reebok ACTIVCHILL long-sleeve thumbhole tee imported
@@ -433,6 +471,8 @@ function run() {
       'and it is not a backpack, so it gets no Specs drawer');
     assert.equal(det.detect('Backpack Naturehike - Pack Liner').subCategory, 'Pack Liner',
       'the same for a liner that names its pack');
+    // …and a REFUSE bag named after its pack is Backpack › Other, never
+    // Essentials (section 1e-iii).
     assert.equal(det.detect('Backpack Naturehike 40L').subCategory, 'Pack',
       'while a real pack still files as the pack');
   }

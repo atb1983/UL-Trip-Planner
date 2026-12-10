@@ -171,9 +171,24 @@
       // shows that it is in the PACK subcategory but it is not true; it is in
       // the pack liner subcategory"). Order is this table's rule: the earlier,
       // more specific entry wins.
+      //
+      // A REFUSE BAG LEADS THAT LIST, because it is the loosest of the three: a
+      // trash bag goes inside the pack, so it is Backpack kit, but it is NOT a
+      // purpose-made liner — it files under Backpack › Other (user report
+      // 2026-12-10: a "Backpackack Liner (Trash bag)" sat in Essentials › First
+      // Aid, because the generic `backpack|duffel|…→Essentials` rule fired on the
+      // word "Backpack" inside "Backpackack": "this recommendation should be a
+      // backpack-others instead of essentials-first aid"). First, so a name that
+      // says 'trash bag' answers Other before the liner rule can claim it.
+      category: 'Backpack 🎒', subCategory: 'Other', weightType: 0,
+      tags: ['essentials', 'carry'],
+      regex: /trash bag|trashbag|trash liner|refuse bag|refuse sack|garbage bag|rubbish bag|bin liner|bin bag/i
+    },
+    {
+      // The purpose-made liner: named as a liner, or a compactor/Nyloflume bag.
       category: 'Backpack 🎒', subCategory: 'Pack Liner', weightType: 0,
       tags: ['essentials', 'carry'],
-      regex: /pack liner|liner bag|nyloflume|compactor bag/i
+      regex: /pack liner|backpack liner|liner bag|nyloflume|compactor bag/i
     },
     {
       category: 'Backpack 🎒', subCategory: 'Waterproof Cover', weightType: 0,
@@ -1247,7 +1262,17 @@
         // conservative notes rule (a liner filed under Stakes is not part of
         // this report, and the reader's own filing still deserves its proof).
         && /^(bottoms?|top)$/i.test(String(answer.subCategory || ''));
-      var proved = sleepWear;
+      // A PACK'S WATERPROOFING STORED OUTSIDE THE PACK needs no further proof
+      // either, and for the same reason: the generic `backpack|duffel|… →
+      // Essentials` rule is what wrote these rows, and there is no Essentials
+      // reading of "Backpackack Liner (Trash bag)" to preserve. Narrow twice —
+      // the NAME is pack kit (liner / refuse bag / pack cover) AND the answer is
+      // the Backpack category — so a row filed elsewhere for its own reasons
+      // (an unopened liner someone keeps with the first aid kit) is still the
+      // reader's filing and never moves.
+      var packWaterproofing = /pack liner|backpack liner|liner bag|trash bag|trashbag|refuse bag|refuse sack|garbage bag|rubbish bag|bin liner|bin bag|compactor bag|nyloflume|pack cover|rain cover|waterproof cover/i.test(String(item.name))
+        && /^backpack/i.test(catKey(answer.category));
+      var proved = sleepWear || packWaterproofing;
       if (notes) {
         var wide = null;
         try { wide = detect(String(item.name) + ' ' + notes); } catch (_) { wide = null; }
