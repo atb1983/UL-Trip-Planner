@@ -13776,18 +13776,21 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-item.gp-item-optional { background:rgba(148,163,184,0.09); } ' +
       '.gp-item.gp-item-optional .gp-name-txt { color:var(--text-secondary); } ' +
       '.gp-item.gp-checked { color:var(--text-secondary); } ' +
-      // Packed row treatment (user request): strike the ROW itself (one line
-      // across the whole row via ::after) instead of strikethrough on each
-      // individual element — per-element lines looked broken — and gray the
-      // whole row out (background tint + dimmed name/sub + grayed thumb). The
-      // row line is pointer-events:none so the packed row stays fully
-      // interactive (checkbox, worn pill, weight, ⋯). No row-level opacity /
-      // filter: the detail popover is a row descendant and would become
+      // Packed row treatment (user request 2026-12-10: "if pack, we need to
+      // strike out all the elements"). EVERY piece of text in a packed row is
+      // struck through — name, subcategory, weight, the Counts-As pill and its
+      // badge — and the row is grayed out (background tint + dimmed text +
+      // grayed thumb). It replaces the single ::after line across the row: one
+      // hairline under a row of untouched words did not read as "packed", which
+      // is what the request was pointing at. `text-decoration` draws per text
+      // box, so a long name that wraps strikes every line, and the chips/badges
+      // are text too — nothing in the row is left unstruck. No row-level opacity
+      // / filter: the detail popover is a row descendant and would become
       // translucent/grayed too.
       '.gp-item.gp-checked { background:rgba(148,163,184,0.06); border-color:rgba(148,163,184,0.12); } ' +
+      '.gp-item.gp-checked .gp-name-txt, .gp-item.gp-checked .gp-sub, .gp-item.gp-checked .gp-weight, .gp-item.gp-checked .gp-worn-toggle, .gp-item.gp-checked .gp-badge, .gp-item.gp-checked .gp-c-name { text-decoration:line-through; text-decoration-thickness:1.5px; text-decoration-color:rgba(148,163,184,0.75); } ' +
       '.gp-item.gp-checked .gp-name, .gp-item.gp-checked .gp-sub { color:var(--text-tertiary,#64748b); } ' +
       '.gp-item.gp-checked .gp-thumb { filter:grayscale(0.85); opacity:0.6; } ' +
-      '.gp-item.gp-checked::after { content:\'\'; position:absolute; left:36px; right:40px; top:50%; height:1.5px; background:rgba(148,163,184,0.5); border-radius:99px; pointer-events:none; } ' +
       '.gp-sub { font-size:10px; font-weight:700; letter-spacing:0.3px; text-transform:uppercase; color:var(--text-tertiary); } ' +
       // ONE rule tints the row caption, and the caption is a SUBCATEGORY name,
       // so it takes the canonical subcategory shade (`GearTaxonomy.subColor` —
