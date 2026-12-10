@@ -1976,11 +1976,12 @@ function _celestialPanelBuildBodyHtml(props) {
     }
   } catch (_) {}
   if (starlinkCached) {
+    var nowMs = Date.now();
     var slPasses = (starlinkCached.passes && Array.isArray(starlinkCached.passes.passes)) ? starlinkCached.passes.passes : [];
     for (var slp = 0; slp < slPasses.length; slp++) {
       var slPass = slPasses[slp];
       var slPassDate = _celDate(slPass.timeMs != null ? slPass.timeMs : slPass.time);
-      if (!slPassDate) continue;
+      if (!slPassDate || slPassDate.getTime() < nowMs) continue;
       events.push({
         name: slPass.name || 'Starlink',
         type: 'satellite',
@@ -1993,11 +1994,13 @@ function _celestialPanelBuildBodyHtml(props) {
     }
     var slReEntries = (starlinkCached.reEntries && Array.isArray(starlinkCached.reEntries)) ? starlinkCached.reEntries : [];
     for (var slr = 0; slr < slReEntries.length; slr++) {
+      var slReDate = _celDate(slReEntries[slr].epoch) || null;
+      if (slReDate && slReDate.getTime() < nowMs) continue;
       events.push({
         name: slReEntries[slr].name || 'Starlink',
         type: 'satellite',
         reEntry: true,
-        date: _celDate(slReEntries[slr].epoch) || null
+        date: slReDate
       });
     }
   }
