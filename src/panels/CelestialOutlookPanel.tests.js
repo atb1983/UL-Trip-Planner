@@ -138,14 +138,11 @@ assert.match(cssSrc, /\.cel-deepsky-empty \{/,
 // Satellites chip (combined Starlink + tracked) shows when combined count>0 or Starlink data exists.
 assert.match(panelSrc, /var satCombined[\s\S]*starlinkAvailable/,
   'the Satellites chip is available when there are combined satellite entries or Starlink data exists');
-// Visible Tonight is a plain section (no nested accordion) to keep the
-// Tonight card compact and avoid duplicated expand/collapse levels.
-assert.match(panelSrc, /class="cel-deepsky-section">'[\s\S]+?class="cel-deepsky-toggle cel-deepsky-heading">/,
-  'deep-sky section renders as a plain section heading (not a nested disclosure)');
+// Visible Tonight section renders grid directly (heading removed to avoid repetition).
+assert.match(panelSrc, /class="cel-deepsky-section">'[\s\S]+?class="cel-deepsky-grid">/,
+  'visible-tonight section wraps the grid directly');
 assert.match(panelSrc, /class="cel-deepsky-grid">/,
-  'visible-tonight grid renders directly in the section body');
-assert.ok(!panelSrc.includes('deepSkyToggle') && !panelSrc.includes("class=\"cel-deepsky-toggle\" id="),
-  'deep-sky section needs no JS toggle wiring');
+  'visible-tonight grid renders in the section body');
 assert.match(cssSrc, /\.cel-deepsky-toggle::after\s*\{\s*content:\s*none/,
   'deep-sky summary drops the legacy global summary chevron');
 // User request: the in-card Inspect button was pushed down by the legacy
@@ -288,12 +285,10 @@ assert.match(panelSrc, /else if \(eventObj\.visibleTonight && eventObj\.visibleN
 assert.ok(dictSrc.includes("'panel.celestial.visibleThatNight'") && dictSrc.includes("'panel.celestial.visibleThatNightDesc'"),
   'the future-night header and description are localized');
 
-// The hero carries the Sky panel's inline day stepper (‹ Today · Dec 13 ›), and
-// the card beneath it renders for THAT day: counts, Next Up and Visible Tonight
-// all follow the label, so the stepper can never head a different night than the
-// one it shows (user request 2026-12-10).
-assert.match(panelSrc, /bodyExtra: _celDayNavHtml\(S\)/,
-  'the hero receives the day stepper through the shared hero slot');
+// The day stepper (‹ Today · Dec 13 ›) lives inside the Tonight context card
+// (cel-solar-context) so it steers that card directly.
+assert.match(panelSrc, /cel-solar-context-daynav[\s\S]*_celDayNavHtml\(S\)/,
+  'the day stepper is rendered inside the Tonight context card');
 assert.match(panelSrc, /id="cel-day-prev"/, 'the stepper has a previous-day button');
 assert.match(panelSrc, /id="cel-day-next"/, 'the stepper has a next-day button');
 assert.match(panelSrc, /lunar-nav-inline sky-nav-inline cel-day-nav/,
@@ -470,8 +465,8 @@ assert.ok(!panelSrc.includes('cel-th-icon') && !panelSrc.includes('cel-td-icon')
   'table drops the duplicate icon column');
 assert.ok(panelSrc.includes('<td colspan="5">'),
   'table group rows span the remaining five columns');
-assert.match(panelSrc, /cel-deepsky-toggle-sub/,
-  'Visible Tonight shows a compact object-count summary');
+assert.match(panelSrc, /visibleObjectsTonight/,
+  'Visible Tonight count appears in the Tonight summary');
 assert.match(cssSrc, /\.cel-full-root \.cel-hero\s*\{[\s\S]+?backdrop-filter:\s*blur\(20px\)/,
   'celestial hero banner receives reskinned cosmic glassmorphism styling');
 
