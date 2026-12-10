@@ -23944,6 +23944,75 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the Bottoms section is filled rather than collapsing to an add chip');
   });
 
+  await tester.group('a removed recommendation states the decision instead of vanishing', (t) => {
+    // User report 2026-12-10: an overnight at 0 °C showed the Sleep bag, pad,
+    // top and accessories beside an EMPTY "✚ Bottoms" chip — no sleep-bottom
+    // row and no trace of why. The ✕ had recorded the row in
+    // `td_gear_pack_excluded`, so `_gpDropExcluded` took it out on every paint
+    // and the section read as a requirement the engine never made. The removal
+    // is the user's decision and stays; what changes is that its section STATES
+    // it and offers the way back.
+    const storage = {
+      'td_gear_pack_strategy': 'recommended',
+      'td_shell_designer_draft': JSON.stringify({
+        origin: 'Sierra', activity: 'hiking', tempLow: 0, tempHigh: 9,
+        isOvernight: true, nights: 1, shape: 'overnight',
+      }),
+    };
+    const sb = buildSandbox({
+      storage,
+      gear: [
+        { name: 'Naturehike Sleeping bag liner gray UL', category: 'Sleep', weight: 250 },
+        { name: 'Naturehike Sleeping Pad R 5.8', category: 'Sleep', weight: 640 },
+      ],
+    });
+    // This suite's sandbox pours every module into ONE global scope, and
+    // HydrationScenario also defines `_tripShape` (a descriptor object), so its
+    // definition shadows the pack's string-returning one and the pack plans a
+    // DAY trip — a shape it never sees in the browser, where the two live in
+    // separate ESM scopes. Re-run the pack's core last for this group.
+    vm.runInContext(stripEsm(coreSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const sleepOf = () => groupHtml(String(slot._innerHTML || ''), 'Sleep');
+    t.assert(sleepOf().indexOf('data-gp-missing="Thermal Sleep Leggings"') !== -1,
+      'precondition: the trip recommends a sleep bottom the closet lacks');
+
+    // The row's own ✕ (the details dialog's Remove press).
+    slot._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-delete]' ? { getAttribute: () => 'Thermal Sleep Leggings' } : null) },
+    });
+    const after = sleepOf();
+    t.assert(after.indexOf('data-gp-missing="Thermal Sleep Leggings"') === -1,
+      'the removal still holds — the row is not re-offered');
+    t.assert(after.indexOf('data-gp-add-sub="Bottoms"') === -1,
+      'and its section does not collapse to an empty add chip');
+    t.assert(after.indexOf('data-gp-removed-rec="Thermal Sleep Leggings"') !== -1,
+      'the section states that the row was removed');
+    t.assert(after.indexOf('Removed from this trip') !== -1,
+      'in words, not in a colour');
+    t.assert(after.indexOf('data-gp-restore-rec="Thermal Sleep Leggings"') !== -1,
+      'with a way back');
+    t.assert(after.indexOf('data-gp-item="Thermal Sleep Leggings"') === -1,
+      'and it is not a pack row (nothing to tick, nothing to Pack All)');
+
+    slot._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-restore-rec]' ? { getAttribute: () => 'Thermal Sleep Leggings' } : null) },
+    });
+    const back = sleepOf();
+    t.assert(back.indexOf('data-gp-missing="Thermal Sleep Leggings"') !== -1,
+      'Undo brings the recommendation back');
+    t.assert(back.indexOf('data-gp-removed-rec=') === -1,
+      'and the removed-state row is gone with it');
+    let excluded = {};
+    try { excluded = JSON.parse(storage['td_gear_pack_excluded'] || '{}'); } catch (_) { excluded = {}; }
+    t.assert(!excluded['thermalsleepleggings'],
+      'the trip\u2019s removal record is cleared, not just the paint');
+  });
+
   await tester.group('the water the picked meals need is its own plan row', (t) => {
     // User report 2026-12-07: "add an extra line with the water that is for
     // food". The drinking estimate is priced from the BODY; the water poured

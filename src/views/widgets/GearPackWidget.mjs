@@ -3152,6 +3152,32 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * one, which is what read as "Remove does nothing" (user report 2026-11-30:
    * "I cannot remove this … allow me to remove recommendations").
    */
+  /**
+   * The rows of `list` this TRIP has removed (`td_gear_pack_excluded`).
+   *
+   * `_gpDropExcluded` takes them out of the drawn list; this answers WHICH ones,
+   * so the section they belong to can state the decision instead of showing an
+   * empty "✚ Bottoms" chip as though the trip required nothing there (user
+   * report 2026-12-10: an overnight at 0 °C showed the Sleep bag, pad, top and
+   * accessories beside an EMPTY Bottoms section — the sleep bottom had been
+   * removed on an earlier paint, and nothing said so).
+   */
+  function _gpExcludedRows(list) {
+    if (!Array.isArray(list)) return [];
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var xrow = list[i];
+      var xmatch = xrow && xrow._closetMatch;
+      // The same name set `_gpDropExcluded` checks: the Remove press records the
+      // name the row was DRAWN from, a closet match may answer to another.
+      var xnames = [xrow && xrow.name, xrow && xrow._name, xmatch && xmatch.name, xmatch && xmatch.item];
+      for (var xn = 0; xn < xnames.length; xn++) {
+        if (xnames[xn] && _gpIsPackExcluded(xnames[xn])) { out.push(xrow); break; }
+      }
+    }
+    return out;
+  }
+
   function _gpDropExcluded(list) {
     if (!Array.isArray(list)) return [];
     var out = [];
@@ -9728,10 +9754,15 @@ function mountGearPackWidget(slotEl, props) {
     // …and the SAME removal record holds for the rows the card draws. The list
     // above was re-derived from the engine, so this is where a ✕ actually
     // becomes visible in the pack.
+    // …AND THE ONES THIS TRIP REMOVED ARE STATED, not silently absent. The row
+    // is still what the trip's plan asks for, so its section names the decision
+    // and offers the way back; it is NOT a pack row (nothing to tick, Pack All
+    // cannot add it, the counters do not see it).
+    var _removedRecs = _gpExcludedRows(missingItems);
     missingItems = _gpDropExcluded(missingItems);
     var _itemsHtml = _buildItems(categorized, packed, wxCtx, missingItems, draft,
       currentStrategy === 'manual', _slotFilter,
-      { t: _tGp, canCreateCloset: _gpCanCreateCloset() });
+      { t: _tGp, canCreateCloset: _gpCanCreateCloset(), removedItems: _removedRecs });
     // "ALL CATEGORIES" IS THE LIST'S TOTAL, THE PLAN BAND INCLUDED (user report
     // 2026-12-03: the tab read "0" beside a card holding six plan rows). A GEAR
     // tab deliberately counts only its own group — the plan has a pill of its
@@ -11562,11 +11593,29 @@ function mountGearPackWidget(slotEl, props) {
         return;
       }
 
+      // Bring a REMOVED recommendation back (the Undo in its section). It clears
+      // the trip's removal record only — the row returns as the engine's
+      // recommendation, unpacked, exactly as it stood before the ✕.
+      var restoreBtn = e.target.closest && e.target.closest('[data-gp-restore-rec]');
+      if (restoreBtn) {
+        var restoreName = restoreBtn.getAttribute('data-gp-restore-rec');
+        try { _includePackRow(restoreName); } catch (_) {}
+        mountGearPackWidget(slotEl, props);
+        _refreshSideWidgets();
+        try {
+          if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.removedRecRestored', 'Recommendation restored'));
+        } catch (_) {}
+        return;
+      }
+
       // Clicking the item row itself opens its details. Interactive controls
       // above (checkbox, worn toggle, weight, and action buttons) return
       // before reaching this branch, so their behavior stays independent.
       var itemRow = e.target.closest && e.target.closest('.gp-item');
       if (itemRow) {
+        // A removed recommendation is a statement about the trip, not gear: it
+        // has no details to open (its only control is the Undo handled above).
+        if (itemRow.getAttribute && itemRow.getAttribute('data-gp-removed-rec') != null) return;
         _openRowDetailPop(slotEl, itemRow);
         return;
       }
@@ -13603,6 +13652,19 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-item:last-child { margin-bottom:4px; } ' +
       '.gp-item:hover { background:rgba(6,182,212,0.06); border-color:rgba(6,182,212,0.18); } ' +
       '.gp-item:active { background:rgba(6,182,212,0.08); } ' +
+      // A RECOMMENDATION THIS TRIP REMOVED (user report 2026-12-10): the row is
+      // a stated decision, not gear to pack — dashed, muted, no hover lift — and
+      // its Undo is a real 44px control with a visible focus ring.
+      '.gp-item-removed { cursor:default; border-style:dashed; border-color:rgba(148,163,184,0.30); background:rgba(148,163,184,0.04); } ' +
+      '.gp-item-removed:hover { background:rgba(148,163,184,0.04); border-color:rgba(148,163,184,0.30); } ' +
+      '.gp-item-removed:active { background:rgba(148,163,184,0.04); } ' +
+      '.gp-item-removed-ico { width:28px; height:28px; flex-shrink:0; display:flex; align-items:center; justify-content:center; color:var(--text-tertiary,#64748b); background:rgba(148,163,184,0.10); border:1px solid rgba(148,163,184,0.22); border-radius:7px; } ' +
+      '.gp-item-removed-main { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; } ' +
+      '.gp-item-removed .gp-name { color:var(--text-secondary,#94a3b8); font-weight:600; } ' +
+      '.gp-item-removed-note { font-size:11px; font-weight:650; color:var(--text-tertiary,#64748b); } ' +
+      '.gp-removed-undo { display:inline-flex; align-items:center; gap:4px; min-height:44px; padding:0 10px; margin:0; border-radius:8px; border:1px solid rgba(6,182,212,0.35); background:rgba(6,182,212,0.10); color:var(--accent,#22d3ee); font-family:inherit; font-size:11.5px; font-weight:750; cursor:pointer; white-space:nowrap; flex-shrink:0; } ' +
+      '.gp-removed-undo:hover { background:rgba(6,182,212,0.18); } ' +
+      '.gp-removed-undo:focus-visible { outline:2px solid var(--accent,#22d3ee); outline-offset:2px; } ' +
       // The 3px vertical strip paints the SAME canonical subcategory tint as
       // the row caption (user request 2026-11-26: "tint the vertical lines
       // too"), so strip, caption and detail badge read one colour. Rows with
