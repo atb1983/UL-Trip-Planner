@@ -1065,13 +1065,26 @@ function _subOwnerExcept(sub, exceptKey) {
 }
 
 /** Resolve an item's category, taking its subcategory + name into account.
- *  Legacy 'Sleep' items whose subcategory/name is a shelter element are
+ *  Legacy 'Sleep' items whose subcategory is a shelter element are
  *  reclassified into 'Shelter' (the pre-migration data stored tents as
  *  'Sleep 🛌 > Tent'). */
 function resolveCategory(item) {
   if (!item) return 'Other';
   const key = normalizeCategory(item.category);
   if (key === 'Sleep') {
+    // A STATED SUB THAT BELONGS TO SLEEP IS THE ANSWER (user report 2026-12-10:
+    // "the assigned category and subcategory is the only source of truth …
+    // don't guess subcategories after an item is imported and assigned a
+    // category and subcategory"). A "Survival Emergency Silver Mat/tarp" the
+    // reader filed Sleep › Accessories (and whose tarp tag they then removed)
+    // was re-routed to Shelter › Tarp in every badge and every matrix column,
+    // because the NAME mentions the tarp it can double as. The importer and the
+    // edit dialog both write an explicit category + subcategory; once they have,
+    // the name is not evidence against them. The name rule below therefore only
+    // answers a row whose filing says nothing (an empty or non-Sleep sub) — the
+    // legacy 'Sleep 🛌 > Tent' shape is already caught by the sub test above.
+    const segs = _tokenSegments(item.subcategory);
+    if (_hasSub('Sleep', segs)) return 'Sleep';
     if (_isShelterSub(item.subcategory)) return 'Shelter';
     const name = ((item.name || item.item) || '').toString();
     if (SHELTER_NAME_RE.test(name)) return 'Shelter';

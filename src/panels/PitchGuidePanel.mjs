@@ -744,7 +744,19 @@ function _pgIsShelterItem(item) {
   for (var i = 0; i < _PG_SHELTER_SUB_TOKENS.length; i++) {
     if (sub.indexOf(_PG_SHELTER_SUB_TOKENS[i]) >= 0) return true;
   }
-  if (/^sleep/.test(cat)) return _PG_SHELTER_NAME_RE.test(name);
+  // Only a Sleep row whose filing says nothing may be judged by its NAME (the
+  // same rule as GearTaxonomy.resolveCategory): a sub that belongs to Sleep is
+  // the reader's decision, and "Survival Emergency Silver Mat/tarp" filed
+  // Sleep › Accessories is not pitch geometry (user report 2026-12-10).
+  if (/^sleep/.test(cat)) {
+    var GT2 = (typeof window !== 'undefined' && window.GearTaxonomy) || null;
+    var sleepSubs = (GT2 && GT2.CATEGORIES && GT2.CATEGORIES.Sleep && GT2.CATEGORIES.Sleep.subs) || [];
+    var subSeg = sub.indexOf('>') >= 0 ? sub.slice(sub.lastIndexOf('>') + 1).trim() : sub.trim();
+    for (var s = 0; s < sleepSubs.length; s++) {
+      if (String(sleepSubs[s]).trim().toLowerCase() === subSeg) return false;
+    }
+    return _PG_SHELTER_NAME_RE.test(name);
+  }
   return false;
 }
 
