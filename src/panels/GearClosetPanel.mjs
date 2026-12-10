@@ -6174,6 +6174,22 @@
   // markedAsWeightType? }). Updates the local cache/localStorage, re-renders
   // from memory (no refetch → filters/sort persist), notifies subscribers,
   // then fires the server RPC best-effort.
+  function _gcCaptureScroll(slotEl) {
+    var nodes = [];
+    var el = slotEl;
+    while (el && el !== (typeof document !== 'undefined' ? document.body : null)) {
+      try { if (el.scrollTop > 0) nodes.push({ el: el, top: el.scrollTop }); } catch (_) {}
+      el = el.parentElement || null;
+    }
+    return nodes;
+  }
+  function _gcRestoreScroll(nodes) {
+    if (!nodes || !nodes.length) return;
+    for (var i = 0; i < nodes.length; i++) {
+      try { if (nodes[i] && nodes[i].el) nodes[i].el.scrollTop = nodes[i].top; } catch (_) {}
+    }
+  }
+
   function _persistInlineEdit(slotEl, idx, patch) {
     var items = _readItems();
     var it = items[idx];
@@ -6208,7 +6224,9 @@
     // Re-render from memory WITHOUT a server re-fetch: mount's fetch block is
     // keyed on _gearFetched, and we leave it true here so the fresh data (and
     // the preserved filters from the mount snapshot/restore) come from cache.
+    var scroll = _gcCaptureScroll(slotEl);
     mount(slotEl);
+    _gcRestoreScroll(scroll);
     if (window.API && typeof window.API.rpc === 'function' && originalName) {
       window.API.rpc('editGearItemServer', originalName, vocab)
         .then(function (res) {
@@ -6295,17 +6313,17 @@
       var raw = input.value;
       if (kind === 'name') {
         var nv = String(raw).trim();
-        if (!nv) { mount(slotEl); return; }
+        if (!nv) { var scroll = _gcCaptureScroll(slotEl); mount(slotEl); _gcRestoreScroll(scroll); return; }
         _persistInlineEdit(slotEl, idx, { name: nv });
       } else if (kind === 'brand') {
         _persistInlineEdit(slotEl, idx, { brand: String(raw).trim() });
       } else {
         var wv = parseFloat(raw);
-        if (isNaN(wv) || wv < 0) { mount(slotEl); return; }
+        if (isNaN(wv) || wv < 0) { var scroll = _gcCaptureScroll(slotEl); mount(slotEl); _gcRestoreScroll(scroll); return; }
         _persistInlineEdit(slotEl, idx, { weight: wv });
       }
     };
-    var cancel = function () { if (finished) return; finished = true; mount(slotEl); };
+    var cancel = function () { if (finished) return; finished = true; var scroll = _gcCaptureScroll(slotEl); mount(slotEl); _gcRestoreScroll(scroll); };
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); commit(); }
       else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
@@ -7853,7 +7871,11 @@
       // which is how a confirmed delete came back (67 gone, 53 on the next open).
       _persistCloset(now);
       _notifyGearChanged();
-      if (slotEl) mount(slotEl);
+      if (slotEl) {
+        var scroll = _gcCaptureScroll(slotEl);
+        mount(slotEl);
+        _gcRestoreScroll(scroll);
+      }
       var msg = 'You already have an item named "' + (takenName || '') + '". Rename cancelled.';
       if (typeof window.globalShowToast === 'function') window.globalShowToast(msg, 'error');
       if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
