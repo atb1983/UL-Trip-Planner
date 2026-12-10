@@ -1376,11 +1376,14 @@ function _celestialPanelTonightTargets(ctx, enrichedSky, starlinkCached) {
  */
 function _celestialPanelTonightHtml(targets, S) {
   if (!targets || !targets.length) return '';
+  var previewLimit = 6;
+  var showAll = targets.length > previewLimit;
   var html = '<details class="cel-deepsky-section">'
     + '<summary class="cel-deepsky-toggle">'
     +   '<span class="cel-deepsky-toggle-ico" aria-hidden="true">' + _celSvg('svgTelescope', '🔭') + '</span>'
     +   '<span class="cel-deepsky-toggle-body">'
     +     '<span class="cel-deepsky-toggle-title">' + _escCele(S.t('panel.celestial.visibleTonight', 'Visible Tonight')) + '</span>'
+    +     '<span class="cel-deepsky-toggle-sub">' + _escCele(String(targets.length)) + ' ' + _escCele(S.t('panel.celestial.objectsVisibleTonight', 'objects visible tonight')) + '</span>'
     +   '</span>'
     +   '<span class="cel-deepsky-chevron" aria-hidden="true">' + _celSvg('svgChevronDown', '⌄') + '</span>'
     + '</summary>'
@@ -1390,16 +1393,15 @@ function _celestialPanelTonightHtml(targets, S) {
     // Canonical taxonomy drives the tile icon + the localized type label, so a
     // new category never needs a hand-maintained icon map here again.
     var tmeta = _celTypeMeta(d.type);
-    var badge = d.visibleTonight
-      ? '<span class="cel-deepsky-badge cel-deepsky-badge-ok">✓ ' + _escCele(S.t('panel.celestial.visibleNow', 'Visible tonight')) + '</span>'
-      : (d.advisory === 'moon-bright'
-        ? '<span class="cel-deepsky-badge cel-deepsky-badge-warn"><span aria-hidden="true">' + _celSvg('svgMoon','🌙') + '</span> ' + _escCele(S.t('panel.celestial.moonBright', 'Moon bright — wait for new moon')) + '</span>'
-        : '');
+    var badge = (d.advisory === 'moon-bright')
+      ? '<span class="cel-deepsky-badge cel-deepsky-badge-warn"><span aria-hidden="true">' + _celSvg('svgMoon','🌙') + '</span> ' + _escCele(S.t('panel.celestial.moonBright', 'Moon bright — wait for new moon')) + '</span>'
+      : '';
     var mag = (typeof d.magnitude === 'number') ? d.magnitude.toFixed(1) + ' mag' : '';
     var alt = d.bestAlt != null ? d.bestAlt + '°' : '';
     var typeLabel = tmeta ? S.t(tmeta.chipKey, tmeta.chipLabel) : '';
     var meta = [typeLabel, mag, alt, d.constellation ? _escCele(d.constellation) : ''].filter(Boolean).join(' · ');
-    html += '<div class="cel-deepsky-tile cel-item-clickable" data-cat="' + _escCele(d.type || '') + '" data-target-idx="' + i + '" role="button" tabindex="0">'
+    var isExtra = showAll && i >= previewLimit;
+    html += '<div class="cel-deepsky-tile cel-item-clickable" data-cat="' + _escCele(d.type || '') + '" data-target-idx="' + i + '" role="button" tabindex="0"' + (isExtra ? ' data-cel-extra="1" hidden' : '') + '>'
       + '<div class="cel-deepsky-tile-top">'
         + '<span class="cel-deepsky-icon" aria-hidden="true">' + _celTypeIconSvg(d.type, d, (tmeta ? tmeta.icon : '🔭')) + '</span>'
         + '<span class="cel-deepsky-name">' + _escCele(d.name) + '</span>'
@@ -1408,8 +1410,13 @@ function _celestialPanelTonightHtml(targets, S) {
       + badge
       + '</div>';
   }
-  html += '</div>'
-    + '<div class="cel-deepsky-empty" hidden>' + _escCele(S.t('panel.celestial.noTonightTargets', 'No objects for this filter tonight')) + '</div>'
+  html += '</div>';
+  if (showAll) {
+    html += '<button type="button" class="cel-deepsky-showall" data-cel-deepsky-showall="1" aria-expanded="false">'
+      + _escCele(S.t('panel.celestial.showAllObjects', 'Show all {n} objects').replace('{n}', String(targets.length)))
+      + '</button>';
+  }
+  html += '<div class="cel-deepsky-empty" hidden>' + _escCele(S.t('panel.celestial.noTonightTargets', 'No objects for this filter tonight')) + '</div>'
     + '</details>';
   return html;
 }
@@ -1424,50 +1431,69 @@ function _celestialPanelStarlinkHtml(data, S) {
   var fleet = data.fleet;
   var passes = (data.passes && Array.isArray(data.passes.passes)) ? data.passes.passes : [];
   var reEntries = (data.reEntries && Array.isArray(data.reEntries)) ? data.reEntries : [];
-  // Nested, collapsed disclosure inside the consolidated .cel-solar-context
-  // card (native <details> for the same getContent() reason as deep-sky).
-  var html = '<details class="cel-starlink-section">'
-    + '<summary class="cel-starlink-toggle">'
-    +   '<span class="cel-starlink-toggle-ico" aria-hidden="true">' + _celSvg('svgRadio', '🛰️') + '</span>'
-    +   '<span class="cel-starlink-toggle-body">'
-    +     '<span class="cel-starlink-toggle-title">' + _escCele(S.t('panel.celestial.starlinkFleet', 'Starlink fleet')) + '</span>'
-    +     '<span class="cel-starlink-toggle-sub">' + _escCele(S.t('panel.celestial.starlinkSummary', '{n} in orbit · {p} passes').replace('{n}', (fleet.inOrbit || 0).toLocaleString()).replace('{p}', String(passes.length))) + '</span>'
-    +   '</span>'
-    +   '<span class="cel-starlink-chevron" aria-hidden="true">⌄</span>'
-    + '</summary>'
-    + '<div class="cel-starlink-body">'
+  try { if (typeof window !== 'undefined') window._celStarlinkDetailData = data; } catch (_) {}
+  var nextPass = passes.length ? passes[0] : null;
+  var nextPassWhen = '';
+  if (nextPass) {
+    try {
+      nextPassWhen = new Date(nextPass.timeMs || nextPass.time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (_) { nextPassWhen = nextPass.time || ''; }
+  }
+  var summary = _escCele(S.t('panel.celestial.starlinkSummary', '{n} in orbit · {p} passes').replace('{n}', (fleet.inOrbit || 0).toLocaleString()).replace('{p}', String(passes.length)));
+  var nextLine = nextPass
+    ? (_escCele(S.t('panel.celestial.starlinkNextPass', 'Next pass')) + ': ' + _escCele(nextPassWhen) + ' · ' + _escCele(String(nextPass.maxElev || '')) + '°')
+    : '';
+  return '<button type="button" class="cel-starlink-summary cel-starlink-open-detail" data-cel-starlink-open="1" aria-label="' + _escCele(S.t('panel.celestial.starlinkFleet', 'Starlink fleet')) + '">'
+    + '<span class="cel-starlink-toggle-ico" aria-hidden="true">' + _celSvg('svgRadio', '🛰️') + '</span>'
+    + '<span class="cel-starlink-toggle-body">'
+    +   '<span class="cel-starlink-toggle-title">' + _escCele(S.t('panel.celestial.starlinkFleet', 'Starlink fleet')) + '</span>'
+    +   '<span class="cel-starlink-toggle-sub">' + summary + (nextLine ? ' · ' + nextLine : '') + '</span>'
+    + '</span>'
+    + '<span class="cel-starlink-chevron" aria-hidden="true">›</span>'
+    + '</button>';
+}
+
+function _openStarlinkDetail() {
+  var data = (typeof window !== 'undefined' && window._celStarlinkDetailData) ? window._celStarlinkDetailData : null;
+  if (!data || !data.fleet || typeof window === 'undefined' || !window.globalRightInspector || typeof window.globalRightInspector.openSubPanel !== 'function') return;
+  var S = window._sharedPanel;
+  var fleet = data.fleet;
+  var passes = (data.passes && Array.isArray(data.passes.passes)) ? data.passes.passes : [];
+  var reEntries = (data.reEntries && Array.isArray(data.reEntries)) ? data.reEntries : [];
+  var html = '<div class="cel-detail-body cel-starlink-detail">'
     + '<div class="cel-starlink-stats">'
-      + '<div class="cel-starlink-stat"><div class="v v--accent">' + (fleet.total || 0).toLocaleString() + '</div><div class="l">' + _escCele(S.t('panel.celestial.starlinkTotal', 'Launched')) + '</div></div>'
-      + '<div class="cel-starlink-stat"><div class="v">' + (fleet.inOrbit || 0).toLocaleString() + '</div><div class="l">' + _escCele(S.t('panel.celestial.starlinkInOrbit', 'In orbit')) + '</div></div>'
-      + '<div class="cel-starlink-stat"><div class="v v--warning">' + (fleet.reEntered || 0).toLocaleString() + '</div><div class="l">' + _escCele(S.t('panel.celestial.starlinkReentered', 'Re-entered')) + '</div></div>'
+      + '<div class="cel-starlink-stat"><div class="v v--accent">' + (fleet.total || 0).toLocaleString() + '</div><div class="l">' + _escCele(_celT(S, 'panel.celestial.starlinkTotal', 'Launched')) + '</div></div>'
+      + '<div class="cel-starlink-stat"><div class="v">' + (fleet.inOrbit || 0).toLocaleString() + '</div><div class="l">' + _escCele(_celT(S, 'panel.celestial.starlinkInOrbit', 'In orbit')) + '</div></div>'
+      + '<div class="cel-starlink-stat"><div class="v v--warning">' + (fleet.reEntered || 0).toLocaleString() + '</div><div class="l">' + _escCele(_celT(S, 'panel.celestial.starlinkReentered', 'Re-entered')) + '</div></div>'
     + '</div>';
   if (passes.length) {
-    html += '<div class="cel-starlink-passes-title"><span aria-hidden="true">' + _celSvg('svgSparkle','✨') + '</span> ' + _escCele(S.t('panel.celestial.starlinkPasses', 'Next passes from your location')) + '</div>'
-      + '<div>';
-    for (var p = 0; p < Math.min(passes.length, 4); p++) {
+    html += '<div class="cel-starlink-passes-title"><span aria-hidden="true">' + _celSvg('svgSparkle','✨') + '</span> ' + _escCele(_celT(S, 'panel.celestial.starlinkPasses', 'Next passes from your location')) + '</div><div>';
+    for (var p = 0; p < Math.min(passes.length, 8); p++) {
       var pass = passes[p];
       var when = '';
-      try {
-        when = new Date(pass.timeMs || pass.time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-      } catch (_) { when = pass.time || ''; }
+      try { when = new Date(pass.timeMs || pass.time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_) { when = pass.time || ''; }
       html += '<div class="cel-starlink-pass cel-item-clickable" data-pass-idx="' + p + '" role="button" tabindex="0">'
         + '<span class="cel-starlink-pass-name">' + _escCele(pass.name) + '</span>'
         + '<span class="cel-starlink-pass-when">' + _escCele(when) + '</span>'
-        + '<span class="cel-starlink-pass-meta">' + _escCele(pass.maxElev + '° · ' + _celCompassDir(pass.azimuth) + ' · ' + pass.durationMin + 'min') + '</span>'
+        + '<span class="cel-starlink-pass-meta">' + _escCele((pass.maxElev || '') + '° · ' + _celCompassDir(pass.azimuth) + ' · ' + (pass.durationMin || '') + 'min') + '</span>'
         + '</div>';
     }
     html += '</div>';
   }
   if (reEntries.length) {
-    html += '<div class="cel-starlink-reentry-title">🔥 ' + _escCele(S.t('panel.celestial.starlinkReentry', 'Re-entries in progress')) + '</div>'
-      + '<div>';
-    for (var r = 0; r < Math.min(reEntries.length, 3); r++) {
+    html += '<div class="cel-starlink-reentry-title">🔥 ' + _escCele(_celT(S, 'panel.celestial.starlinkReentry', 'Re-entries in progress')) + '</div><div>';
+    for (var r = 0; r < Math.min(reEntries.length, 6); r++) {
       html += '<div class="cel-starlink-reentry cel-item-clickable" data-reentry-idx="' + r + '" role="button" tabindex="0"><span>' + _escCele(reEntries[r].name) + '</span><span class="cel-starlink-reentry-meta">' + _escCele((reEntries[r].epoch || '').slice(0, 10)) + '</span></div>';
     }
     html += '</div>';
   }
-  html += '</div></details>';
-  return html;
+  html += '</div>';
+  window.globalRightInspector.openSubPanel('starlink-detail', {
+    title: _celT(S, 'panel.celestial.starlinkFleet', 'Starlink fleet'),
+    icon: '🛰️',
+    content: html,
+    nav: { scope: 'celestial' }
+  });
 }
 
 /** 16-point compass label for an azimuth in degrees. */
@@ -3334,6 +3360,29 @@ function celestialPanelMount(slotEl, props) {
           if (window._openCelestialGoogleCalendar) window._openCelestialGoogleCalendar(btn);
         });
       })(calBtns[cbi]);
+    }
+
+    var showAllBtn = slotEl.querySelector('[data-cel-deepsky-showall]');
+    if (showAllBtn) {
+      showAllBtn.addEventListener('click', function () {
+        var grid = slotEl.querySelector('.cel-deepsky-grid');
+        if (!grid) return;
+        var expanded = showAllBtn.getAttribute('aria-expanded') === 'true';
+        var extras = grid.querySelectorAll('.cel-deepsky-tile[data-cel-extra="1"]');
+        for (var xi = 0; xi < extras.length; xi++) extras[xi].hidden = expanded;
+        showAllBtn.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+        showAllBtn.textContent = expanded
+          ? _celT(window._sharedPanel, 'panel.celestial.showAllObjects', 'Show all {n} objects').replace('{n}', String(grid.querySelectorAll('.cel-deepsky-tile').length))
+          : _celT(window._sharedPanel, 'panel.celestial.showLess', 'Show less');
+      });
+    }
+
+    var starlinkOpen = slotEl.querySelector('[data-cel-starlink-open]');
+    if (starlinkOpen) {
+      starlinkOpen.addEventListener('click', function (ev) {
+        if (ev && ev.preventDefault) ev.preventDefault();
+        _openStarlinkDetail();
+      });
     }
 
     // Wire Visible Tonight tiles + Starlink rows: tap to open detail sub-panel.

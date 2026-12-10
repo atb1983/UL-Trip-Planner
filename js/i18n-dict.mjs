@@ -6447,6 +6447,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.altitude': 'Altitude {n}°',
     // Visible Tonight section (every category, not just deep-sky objects)
     'panel.celestial.visibleTonight': 'Visible Tonight',
+    'panel.celestial.objectsVisibleTonight': 'objects visible tonight',
+    'panel.celestial.showAllObjects': 'Show all {n} objects',
+    'panel.celestial.showLess': 'Show less',
     'panel.celestial.visibleNow': 'Visible tonight',
     'panel.celestial.moonBright': 'Moon bright — wait for new moon',
     // The Visible Tonight disclosure lists EVERY category visible tonight
@@ -20039,6 +20042,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.altitude': 'Altitud {n}°',
     // Sección Visible Tonight (todas las categorías, no solo cielo profundo)
     'panel.celestial.visibleTonight': 'Visible Esta Noche',
+    'panel.celestial.objectsVisibleTonight': 'objetos visibles esta noche',
+    'panel.celestial.showAllObjects': 'Ver los {n} objetos',
+    'panel.celestial.showLess': 'Ver menos',
     'panel.celestial.visibleNow': 'Visible esta noche',
     'panel.celestial.moonBright': 'Luna brillante — espera a la luna nueva',
     'panel.celestial.objectsTonight': '{n} objetos visibles esta noche',
