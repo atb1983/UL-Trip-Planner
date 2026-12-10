@@ -128,6 +128,13 @@ function _setCelGroupMode(mode) {
   _tdsSet('cel_group_mode', mode);
 }
 
+function _celTonightContextOpen() {
+  try { return window.localStorage.getItem('cel_tonight_open_v1') === '1'; } catch (_) { return false; }
+}
+function _celSetTonightContextOpen(open) {
+  try { window.localStorage.setItem('cel_tonight_open_v1', open ? '1' : '0'); } catch (_) {}
+}
+
 // User request: switching the group-by (or range) re-mounts the panel, which
 // rebuilt the category chips to "All". The active category is remembered here
 // and re-applied by the fresh mount so the user's filter survives the
@@ -2432,7 +2439,7 @@ function _celestialPanelBuildBodyHtml(props) {
   var tonightTitle = isTodayFocus
     ? S.t('panel.celestial.tonightContext', 'Tonight')
     : S.t('panel.celestial.nightOf', 'Night of {date}').replace('{date}', _celDayFocusLabel(dayFocusDate));
-  html += '<details class="cel-solar-context" aria-label="' + _escCele(S.t('panel.celestial.currentNext', 'Current & next events')) + '">' + '<summary class="cel-solar-context-summary-toggle"><span class="cel-solar-context-icon" aria-hidden="true">' + _celSvg('svgSun', '☀️') + '</span><span class="cel-solar-context-toggle-body"><span class="cel-solar-context-toggle-title"><b>' + _escCele(tonightTitle) + '</b></span><span class="cel-solar-context-toggle-sub">' + tonightPeekSummary + '</span><span class="cel-solar-context-daynav-inline">' + _celDayNavHtml(S) + '</span></span><span class="cel-solar-context-chevron" aria-hidden="true">' + _celSvg('svgChevronDown', '⌄') + '</span></summary>'
+  html += '<details class="cel-solar-context"' + (_celTonightContextOpen() ? ' open' : '') + ' aria-label="' + _escCele(S.t('panel.celestial.currentNext', 'Current & next events')) + '">' + '<summary class="cel-solar-context-summary-toggle"><span class="cel-solar-context-icon" aria-hidden="true">' + _celSvg('svgSun', '☀️') + '</span><span class="cel-solar-context-toggle-body"><span class="cel-solar-context-toggle-title"><b>' + _escCele(tonightTitle) + '</b></span><span class="cel-solar-context-toggle-sub">' + tonightPeekSummary + '</span><span class="cel-solar-context-daynav-inline">' + _celDayNavHtml(S) + '</span></span><span class="cel-solar-context-chevron" aria-hidden="true">' + _celSvg('svgChevronDown', '⌄') + '</span></summary>'
     + '<div class="cel-solar-context-body">'
     + (nextEv ? '<div class="cel-hero-spotlight cel-solar-context-next" data-mode="' + _escCele(nextEvMode) + '" role="button" tabindex="0" aria-label="' + _escCele(S.t('panel.celestial.nextUp', 'Next Up')) + ': ' + _escCele(nextEv.name) + '">'
         + '<span class="cel-hero-spot-ico" aria-hidden="true">' + _celTypeIconSvg(nextEv.type, nextEv) + '</span>'
@@ -4203,6 +4210,14 @@ function celestialPanelMount(slotEl, props) {
   // hoisted function so `restoreEmptyState` (defined far above, inside the
   // cold-cache branch) can call it after it puts the markup back.
   _wireInteractiveRows();
+
+  // Persist the Tonight context open/closed state so it doesn't collapse on re-render/day change
+  var tonightDetailsEl = slotEl.querySelector('.cel-solar-context');
+  if (tonightDetailsEl) {
+    tonightDetailsEl.addEventListener('toggle', function () {
+      _celSetTonightContextOpen(!!tonightDetailsEl.open);
+    });
+  }
 
   // Tap-through: when the mount was requested WITH an event (the Near Events
   // card hands over the tapped event as props.event), open its detail now
