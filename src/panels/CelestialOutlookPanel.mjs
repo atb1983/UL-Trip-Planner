@@ -1483,6 +1483,12 @@ function _celIsTypeHidden(typeId) {
  * dashboard card) and `cel_visibility_v1` (this panel), so the two surfaces
  * cannot disagree about what is visible.
  *
+ * It STACKS over this panel (openSubPanel), it does not replace it: closing the
+ * sheet has to hand the reader back to the Celestial Outlook they were reading,
+ * not to an empty inspector (user request 2026-12-10: "don't close the celestial
+ * outlook panel when we click here"). `mountPanel` remains the fallback for a
+ * shell with no stacking support.
+ *
  * This used to fall back to a bespoke `celestial-visibility` dialog. That dialog
  * could never open — `openSubPanel` returns null for an unregistered id, and it
  * passed `content:` where the shell reads `props.html` — and it re-listed the
@@ -1492,8 +1498,15 @@ function _celIsTypeHidden(typeId) {
 function _celOpenVisibilityConfig() {
   try {
     var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
-    // mountPanel returns false only when the panel is unregistered or its
-    // plugin is disabled; otherwise the sheet now shows the config panel.
+    if (insp && typeof insp.openSubPanel === 'function') {
+      var overlay = insp.openSubPanel('celestial-outlook-config', {
+        title: _celT(window._sharedPanel, 'panel.celestial.categoriesVisibility', 'Categories & visibility')
+      });
+      if (overlay) return;
+    }
+    // No stacking in this shell: still the one settings surface, at the cost of
+    // the panel underneath. Returns false only when unregistered or its plugin
+    // is disabled.
     if (insp && typeof insp.mountPanel === 'function' && insp.mountPanel('celestial-outlook-config') !== false) return;
   } catch (_) { /* fall through to the toast */ }
   try {

@@ -668,9 +668,17 @@ assert.ok(hideAllAt !== -1 && firstViewRuleAt > hideAllAt,
 // reads `props.html` — so the CTA did nothing at all. The registered
 // `celestial-outlook-config` panel is the surface that writes BOTH ne_cat_*
 // (card) and cel_visibility_v1 (this panel), so it is the only one to open.
+// The CTA must STACK the sheet over this panel, so closing it returns to the
+// Celestial Outlook the reader was on (user request 2026-12-10) — mountPanel
+// would unmount it and leave an empty inspector.
+assert.match(panelSrc,
+  /function _celOpenVisibilityConfig\(\)[\s\S]+?openSubPanel\('celestial-outlook-config'/,
+  'the visibility CTA stacks the registered config panel over this one');
 assert.match(panelSrc,
   /function _celOpenVisibilityConfig\(\)[\s\S]+?mountPanel\('celestial-outlook-config'\)/,
-  'the visibility CTA mounts the registered config panel');
+  'a shell without stacking support still opens the config panel');
+assert.ok(panelSrc.indexOf("_celT(window._sharedPanel, 'panel.celestial.categoriesVisibility'") !== -1,
+  'the stacked sheet keeps the CTA\'s own localized title');
 assert.ok(!/globalRightInspector\.openPanel\(/.test(panelSrc),
   'no caller reaches for a non-existent openPanel API');
 assert.ok(!/_openCelVisibilityDialog|cel-vis-dialog|cel-vis-check/.test(panelSrc + cssSrc),
