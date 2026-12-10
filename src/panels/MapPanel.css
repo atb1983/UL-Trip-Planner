@@ -2948,12 +2948,20 @@
    tool stays hidden: 📏 measure draws tool layers on the SHARED map, and so
    does the right-click context popover. The tools are selected by their role
    classes (map-action-locate/reset/measure), never by their title/aria-label
-   text, which the i18n pass can move. */
+   text, which the i18n pass can move.
+
+   The route-edit toolbar (.mp-edit-toolbar — loop / back / swap / undo / redo)
+   is appended by MapPanel into the SHARED map container, so it travels with the
+   singleton modal into every host that shows the same map. A preview has
+   nothing to edit, so it is hidden here for both preview flavours; the rule
+   stops matching when the modal is back in the editable panel's own host. */
 #map-inline-container.mp-cond-map #map-view-modal .leaflet-control-zoom,
 #map-inline-container.mp-cond-map #map-view-modal .map-actions-ctrl,
 #map-inline-container.mp-cond-map #map-view-modal .map-compass-rose,
+#map-inline-container.mp-cond-map #map-view-modal .mp-edit-toolbar,
 #map-inline-container.mp-cond-map #map-view-modal .map-ctx-popover,
 #map-inline-container.map-readonly #map-view-modal .map-action-measure,
+#map-inline-container.map-readonly #map-view-modal .mp-edit-toolbar,
 #map-inline-container.map-readonly #map-view-modal .map-ctx-popover { display: none !important; }
 /* Make MapView's body + container fill our map area */
 #map-inline-container #map-view-modal .map-body { flex: 1 !important; display: flex !important; }
@@ -2965,8 +2973,10 @@
    viewer rule is restated here: the one editing tool (📏 measure) and the
    right-click context menu stay hidden, while both camera tools 📍 locate-me
    and 🧭 reset view come along into the expanded view — it is still the same
-   read-only map. */
+   read-only map. The route-edit toolbar stays out too — expanding a preview
+   does not turn it into an editor. */
 #map-view-modal.map-preview-expanded .map-action-measure,
+#map-view-modal.map-preview-expanded .mp-edit-toolbar,
 #map-view-modal.map-preview-expanded .map-ctx-popover { display: none !important; }
 
 /* ═══════════════════════════════════════════════════════════════════

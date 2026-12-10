@@ -464,6 +464,20 @@ async function runTests() {
     'MapView hides the compass in condensed previews');
   t.assert(mapPanelCss.indexOf('#map-inline-container.mp-cond-map #map-view-modal .map-compass-rose') !== -1,
     'MapPanel hides the compass in condensed previews');
+  // The route-edit toolbar (loop / back / swap / undo / redo) is appended to the
+  // SHARED map container, so it rides the singleton modal into every preview
+  // that shows the same map — it appeared over the right panel's small preview
+  // (user report). Nothing in a preview is editable, and its buttons must not be
+  // focusable there, so both CSS copies hide it for both preview flavours and
+  // the rule stops matching in the editable panel's own host.
+  t.assert(mapViewCss.indexOf('#map-inline-container.mp-cond-map #map-view-modal .mp-edit-toolbar') !== -1
+    && mapViewCss.indexOf('#map-inline-container.map-readonly #map-view-modal .mp-edit-toolbar') !== -1,
+    'MapView hides the route-edit toolbar in condensed and read-only previews');
+  t.assert(mapPanelCss.indexOf('#map-inline-container.mp-cond-map #map-view-modal .mp-edit-toolbar') !== -1
+    && mapPanelCss.indexOf('#map-inline-container.map-readonly #map-view-modal .mp-edit-toolbar') !== -1,
+    'MapPanel hides the route-edit toolbar in condensed and read-only previews');
+  t.assert(mapPanelCss.indexOf('#map-view-modal.map-preview-expanded .mp-edit-toolbar') !== -1,
+    'an expanded read-only preview drops the route-edit toolbar too');
   // A read-only viewer map keeps the two CAMERA-ONLY tools — 📍 locate-me and
   // 🧭 reset view (user request) — and hides the one EDITING tool, 📏 measure,
   // plus the context menu. Measure is the one that can hurt: it draws tool
