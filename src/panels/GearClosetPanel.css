@@ -1700,11 +1700,17 @@
   padding: 4px 6px;
   width: 120px;
   max-width: 100%;
+  min-width: 0;
   box-sizing: border-box;
   border-radius: 6px;
   border: 1px solid var(--accent, #06b6d4);
   background: rgba(15, 23, 42, 0.92);
   color: var(--text-primary, #fff);
+}
+.gc-td-name-row > .gc-inline-editor {
+  flex: 1 1 10rem;
+  width: auto;
+  min-width: 8rem;
 }
 .gc-inline-editor:focus {
   outline: none;
