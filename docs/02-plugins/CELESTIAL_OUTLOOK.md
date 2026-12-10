@@ -131,12 +131,24 @@ Items already fixed were removed. Verdicts are 2026-10-04.
 renders a concept the card and the panel both show — Planets, the Moon, meteors, eclipses,
 NEOs, Starlink — as ONE row. The row's catalog entry declares both ids (`ne_cat_<key>` for the
 card, `cel_visibility_v1` for the panel) and the switch writes both, so there is no second
-"Planets" toggle under *Visible tonight objects*. Rows the panel alone filters (stars,
-galaxies, tracked satellites) write only `cel_visibility_v1`. The panel's ⋯ → *Categories &
-visibility* action mounts that same config panel (`mountPanel('celestial-outlook-config')`) — it
-used to call a non-existent `openPanel` and fall back to a `celestial-visibility` sub-panel that
-was never registered, so the action did nothing. That bespoke dialog (and its `.cel-vis-*` CSS)
-is gone: one settings surface, and it is the only writer of `ne_cat_*`.
+"Planets" toggle under another head. Rows the panel alone filters (the tonight object classes,
+the tracked satellites) write only `cel_visibility_v1`.
+
+**Three groups, one head each.** The sheet renders *Major Solar System*, *Satellites* and
+*Sky & events*. Panel-only rows cannot open a section of their own: they declare
+`mergeInto` in `_NECFG_PANEL_VIS_GROUPS` and render inside that widget group's disclosure — the
+tracked objects (ISS, CSS, HST, BlueWalker 3, ACS 3) inside *Satellites*, the tonight object
+classes (stars, galaxies, nebulae, clusters, constellations, Milky Way) inside *Sky & events*.
+The group master switch and its "n of m on" count include the merged rows, so one switch still
+means all of them. There is deliberately no "All tracked satellites" row: the group master says
+it.
+
+The panel's ⋯ → *Categories & visibility* action opens that same config panel through
+`openSubPanel('celestial-outlook-config')`, so it stacks above the Celestial Outlook panel and
+closing it returns there (`mountPanel` would unmount the panel the reader came from). It used to
+call a non-existent `openPanel` and fall back to a `celestial-visibility` sub-panel that was never
+registered, so the action did nothing. That bespoke dialog (and its `.cel-vis-*` CSS) is gone: one
+settings surface, and it is the only writer of `ne_cat_*`.
 
 Keyboard operation, focus visibility, accessible names, heading hierarchy, tokens, typography,
 spacing, radii, shadows and breakpoints are all sound. The outstanding a11y items are UX-2
