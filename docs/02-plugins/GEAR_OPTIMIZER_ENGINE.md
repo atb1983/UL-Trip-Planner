@@ -261,6 +261,17 @@ The resolved system is what `selectStrategyItems` keeps out of both the owned-ro
 list and the gap-fill rows, and what the optimizer's kit cards filter with
 (through the same seam, not a restated ternary).
 
+**The MATRIX applies it per band row** (`_resolveCell`'s one-system gate). Shelter
+renders as a band matrix as soon as its rows carry band ratings, and there the
+three columns are three members of one `anyOf` group rather than three roles — so
+without the gate every band row drew a bivy beside a tarp beside a tent and
+Recommended/Ultralight read as "pack all three" (user report 2026-12-10). Only the
+row's own system may draw a chip, count in the column badge, or credit coverage;
+a tarp the user owns does not cover the band that asks for a tent. Two exemptions,
+both deliberate: the pinned **Any-temperature** row (a wildcard's rating is not a
+band question) and **Manual** (that mode is the closet itself, so nothing may be
+hidden from it). `GearOptimizerPanel.shelter-system.tests.js` pins all three.
+
 The body is displayed **in its canonical category** — a bivy is a Shelter item,
 and the pack, closet and optimizer all say so. `_displayCategory` remains for the
 one case that needs it (a sleep-mask / earplug wild-card accessory,
