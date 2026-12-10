@@ -7176,7 +7176,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // than for the sentence it replaces.
     'panel.gearOptimizer.recommendations': 'Recommendations',
     'panel.gearOptimizer.suggestUnowned': 'Suggest gear I don’t own',
-    'panel.gearOptimizer.suggestUnownedHint': 'Offer catalog gear that is not in your closet. Turn off to see only the gear you already own.',
+    'panel.gearOptimizer.suggestUnownedHint': 'Offer catalog gear that is not in your closet. Turn off to hide the optional advice — a layer this trip requires still shows its answer.',
     'panel.gearOptimizer.toastSuggestOn': '✨ Suggestions on — the matrix offers catalog gear you don’t own yet.',
     'panel.gearOptimizer.sugHiddenTitle': 'Catalogue picks are hidden — click to turn on “Suggest gear I don’t own”',
     'panel.gearOptimizer.sugHiddenAria': 'Show the catalogue picks for this layer — turns on “Suggest gear I don’t own”',
@@ -20799,7 +20799,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.closetInsights': 'Perspectivas del armario',
     'panel.gearOptimizer.recommendations': 'Recomendaciones',
     'panel.gearOptimizer.suggestUnowned': 'Sugerir equipo que no tengo',
-    'panel.gearOptimizer.suggestUnownedHint': 'Ofrece equipo del catálogo que no está en tu armario. Desactívalo para ver solo el equipo que ya tienes.',
+    'panel.gearOptimizer.suggestUnownedHint': 'Ofrece equipo del catálogo que no está en tu armario. Desactívalo para ocultar los consejos opcionales: una capa que este viaje necesita sigue mostrando su respuesta.',
     'panel.gearOptimizer.toastSuggestOn': '✨ Sugerencias activadas: la matriz ofrece equipo del catálogo que aún no tienes.',
     'panel.gearOptimizer.sugHiddenTitle': 'Las sugerencias del catálogo están ocultas: haz clic para activar «Sugerir equipo que no tengo»',
     'panel.gearOptimizer.sugHiddenAria': 'Mostrar las sugerencias del catálogo para esta capa: activa «Sugerir equipo que no tengo»',
