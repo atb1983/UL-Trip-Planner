@@ -750,6 +750,35 @@ function run() {
     assert.equal(t.resolveCategory({ name: 'Osprey Exos 58', category: 'Backpack 🎒', isBackpack: true }),
       'Backpack', 'and a plain pack is untouched');
   }
+
+  // ── A stated category + subcategory is the only source of truth ────────
+  // User rule 2026-12-10: "the assigned category and subcategory is the only 1
+  // source of truth! don't guess subcategories after an item is imported and
+  // assigned a category and subcategory." The item below is filed Sleep ›
+  // Accessories and its name merely mentions the tarp it can double as; the
+  // Sleep→Shelter name rule used to answer Shelter › Tarp for it in every badge
+  // and every matrix column.
+  {
+    assert.equal(t.resolveCategory({
+      name: 'Survival Emergency  Silver Mat/tarp', category: 'Sleep 🛌',
+      subcategory: 'Sleep 🛌>Accessories',
+    }), 'Sleep', 'a stated Sleep sub outranks the word "tarp" in the name');
+    assert.equal(t.resolveCategory({
+      name: 'Camping Pillow', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Accessories',
+    }), 'Sleep', 'and every other stated Sleep sub does the same');
+
+    // The legacy heal still fires where the FILING is the old one: a tent saved
+    // under Sleep's own old sub names.
+    assert.equal(t.resolveCategory({
+      name: 'MSR Hubba Hubba', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Tent',
+    }), 'Shelter', 'a stored Sleep › Tent row is still healed into Shelter');
+    assert.equal(t.resolveCategory({
+      name: 'Big Agnes Copper Spur Tent', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Other',
+    }), 'Shelter', 'and a row whose Sleep filing says nothing keeps the name fallback');
+    assert.equal(t.resolveCategory({
+      name: 'DD 3x3 Tarp', category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Tarp',
+    }), 'Shelter', 'a shelter item is untouched');
+  }
   }
 }
 
