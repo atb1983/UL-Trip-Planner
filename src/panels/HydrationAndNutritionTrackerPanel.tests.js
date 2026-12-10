@@ -8224,6 +8224,66 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'both are extra SERVINGS of the same meals (got ' + JSON.stringify(writes) + ')');
   });
 
+  tester.group('the top-up spreads its servings instead of stacking one meal', (t) => {
+    // User report 2026-12-10: "add variety … [13 servings of one granola bar] is
+    // a bit boring". The floor pass restarted at the heaviest serving that fit
+    // the deficit every round, so every extra portion landed on the same meal.
+    // Among the servings that fit, the one with the FEWEST so far wins now.
+    const meals = [
+      { id: 'bar', name: 'Granola bar', slot: 'trail', kcal: 400, grams: 95, icon: '🍫' },
+      { id: 'cake', name: 'Fruit cake', slot: 'snack', kcal: 350, grams: 100, icon: '🍰' },
+    ];
+    const plan = {
+      days: 1,
+      kcalPerDay: 2000,
+      chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: [
+        { key: 'trail', kcalTarget: 600, ideas: [{ meal: meals[0], fit: 'spot', servings: 1 }] },
+        { key: 'snack', kcalTarget: 600, ideas: [{ meal: meals[1], fit: 'spot', servings: 1 }] },
+      ],
+    };
+    const sel = {};
+    const days = {};
+    const store = mkMealLibrary({
+      listLibrary: () => meals.slice(),
+      getSelection: () => Object.assign({}, sel),
+      getDayPlan: () => {
+        const out = {};
+        Object.keys(sel).forEach((id) => { out[id] = days[id] ? days[id].slice() : [sel[id]]; });
+        return out;
+      },
+      setDayServings: (trip, id, day, count) => {
+        const arr = days[id] ? days[id].slice() : [0];
+        arr[day] = count;
+        days[id] = arr;
+        sel[id] = arr.reduce((a, b) => a + b, 0);
+        if (!sel[id]) { delete sel[id]; delete days[id]; }
+        return true;
+      },
+    });
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: store,
+        MealPlanner: mkMealPlanner(() => plan),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled: () => false,
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    slot.clickHandler({
+      target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) },
+    });
+    const count = (id) => Number((days[id] || [])[0]) || 0;
+    const dayKcal = count('bar') * 400 + count('cake') * 350;
+    t.assert(dayKcal >= plan.kcalPerDay,
+      'the day still reaches its target (got ' + dayKcal + ' of ' + plan.kcalPerDay + ')');
+    t.assert(Math.abs(count('bar') - count('cake')) <= 1,
+      'and the extra servings are spread across the day\u2019s meals, not stacked on one (got '
+      + JSON.stringify({ bar: count('bar'), cake: count('cake') }) + ')');
+  });
+
   tester.group('the batch bar can take every row at once', (t) => {
     const { api } = loadPanel({
       storage: {},

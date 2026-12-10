@@ -211,6 +211,7 @@ console.log('\n7. THE DIALOG\u2019S VALUES — behaviour, on the shapes the engi
       // The app's canonical end (next sunrise / stated return).
       tdTripEndDate: () => new Date('2026-12-07T13:00:00.000Z'),
     },
+    _cookWaterL: () => 0,
     _scenarioBridge: () => ({
       tripPlanResult: () => plan,
       readPlanAdjust: () => ({ water: 4.4 }),
@@ -254,7 +255,15 @@ console.log('\n7. THE DIALOG\u2019S VALUES — behaviour, on the shapes the engi
     + JSON.stringify(cell('Temperature band (priced)')) + ')');
   ok(cell('Trip') === 'Puerta de Alcalá → Ridge camp',
     'the trip reads as PLACES, not map coordinates (got ' + JSON.stringify(cell('Trip')) + ')');
-  ok(cell('Route') === '22.3 km · 2.5 h active', 'the route states what the engine was given');
+  // THE ROUTE AND THE PRICED HOURS ARE TWO FACTS (user report 2026-12-10: "10 h
+  // active inside a 12.3 h window" — the old single row printed the day model's
+  // ceiling as though it were the route's own figure).
+  ok(cell('Route') === '', 'the conflated Route row is gone');
+  ok(cell('Active hours (priced)') === '2.5 h — from the route',
+    'the priced hours state what priced them (got ' + JSON.stringify(cell('Active hours (priced)')) + ')');
+  ok(cell('Calories priced from') === 'distance (per kg·km)',
+    'a distance-priced plan names the calibrated model (got '
+    + JSON.stringify(cell('Calories priced from')) + ')');
   ok(cell('Stepped amounts') === '4.4 L', 'the stepped amounts ride along');
   ok(cell('Adjustment bucket') === 'id:trip-1::c2026-12-05T17:20:53.116Z',
     'the bucket is the per-trip one (the line a developer is here for)');
@@ -286,6 +295,7 @@ console.log('\n7. THE DIALOG\u2019S VALUES — behaviour, on the shapes the engi
   });
   const sandboxD = {
     window: sandbox.window,
+    _cookWaterL: () => 0,
     _scenarioBridge: () => ({
       tripPlanResult: () => Object.assign({}, plan, {
         scenario: { activity: 'run', intensity: 'veryHard', temperature: 'cool' },
@@ -328,6 +338,7 @@ console.log('\n7. THE DIALOG\u2019S VALUES — behaviour, on the shapes the engi
   shown = null;
   const sandbox3 = {
     window: { globalShowSharedModal: (opts) => { shown = opts; return null; } },
+    _cookWaterL: () => 0,
     _scenarioBridge: () => ({
       tripPlanResult: () => plan, readPlanAdjust: () => ({}), draftWindowHours: () => 0,
       tripConditions: () => ({
@@ -350,6 +361,69 @@ console.log('\n7. THE DIALOG\u2019S VALUES — behaviour, on the shapes the engi
     'an hour count of 0 is not printed as a window');
   ok(openBody.indexOf('2026-12-05 18:30</dd>') !== -1 || openBody.indexOf('2026-12-05 18:30') !== -1,
     'and the start still identifies the trip');
+}
+
+console.log('\n8. A ROUTE THAT RUNS PAST THE WINDOW is stated, not dropped');
+{
+  // The case that started this (user report 2026-12-10): a 12.3 h window, a
+  // route claiming 10 h of running, and a row that printed \"Route · 10 h
+  // active\" — which was the day model's ceiling, printed as the route's own
+  // figure. The route's estimate and the priced hours are now separate rows.
+  const pastPlan = {
+    scenario: {
+      activity: 'run', intensity: 'veryHard', temperature: 'cool', duration: 10,
+      routeEstimateHours: 16, routeEstimateKm: 100, routePriced: false,
+    },
+    activity: { label: 'Run' }, intensity: { label: 'Very hard' }, temperature: { label: 'Cool', tempC: 12 },
+    tripDays: 1, people: [{}], pets: [{}],
+    distanceKm: 0, altitudeM: 0, activeHours: 10, caloriesSource: 'rate',
+    routeEstimateHours: 16, routeEstimateKm: 100, routePriced: false,
+    waterFloorPerDayL: 1.5, waterFloorMult: 1, waterFloorApplied: false,
+  };
+  let shown2 = null;
+  const sandboxE = {
+    window: { globalShowSharedModal: (opts) => { shown2 = opts; return null; } },
+    _cookWaterL: () => 0,
+    _scenarioBridge: () => ({
+      tripPlanResult: () => pastPlan,
+      readPlanAdjust: () => ({}),
+      draftWindowHours: () => 12.3,
+      tripConditions: () => ({
+        activity: 'run', intensity: 'veryHard', temperature: 'cool', days: 1,
+        windowHours: 12.3,
+        startAt: Date.parse('2026-12-10T19:20:00.000Z'),
+        endAt: Date.parse('2026-12-11T07:36:00.000Z'),
+        distanceKm: 0, ascentM: 0, altitudeM: 0, people: 1, pets: 1,
+      }),
+    }),
+    _draft: () => ({ originName: 'Ciudad Real', startDate: '2026-12-10T19:20' }),
+    _hasTrip: () => true,
+    _adjustBucket: () => 'id:trip-1',
+    _t: (key, fallback) => fallback || key,
+    _esc: (v) => String(v == null ? '' : v),
+  };
+  sandboxE.globalThis = sandboxE;
+  vm.createContext(sandboxE);
+  vm.runInContext(fnSource('_basisPlanSource') + '\n' + fnSource('_openBasisDialog') + '\n_openBasisDialog();', sandboxE);
+  const pastBody = (shown2 && shown2.bodyHtml) || '';
+  const pastCell = (label) => {
+    const at = pastBody.indexOf('>' + label + '</dt>');
+    if (at === -1) return '';
+    const dd = pastBody.indexOf('<dd>', at);
+    return dd === -1 ? '' : pastBody.slice(dd + 4, pastBody.indexOf('</dd>', dd));
+  };
+  ok(pastCell('Route estimate') === '16 h · 100 km',
+    'the route\u2019s own estimate is stated with its length (got '
+    + JSON.stringify(pastCell('Route estimate')) + ')');
+  ok(pastCell('Active hours (priced)') === '10 h — day model (route estimate 16 h ≥ window 12.3 h)',
+    'and the priced hours name the ceiling and the conflict (got '
+    + JSON.stringify(pastCell('Active hours (priced)')) + ')');
+  ok(pastCell('Calories priced from') === 'rate (route runs past the window)',
+    'the calorie row says WHY it priced on the rate (got '
+    + JSON.stringify(pastCell('Calories priced from')) + ')');
+  ok(pastCell('Distance') === 'not set · route 100 km',
+    'a distance the plan could not price is still named as the route\u2019s (got '
+    + JSON.stringify(pastCell('Distance')) + ')');
 }
 
 console.log('\n────────────────────────────────────────');
