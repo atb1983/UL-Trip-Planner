@@ -1443,6 +1443,118 @@ function _celestialPanelStarlinkHtml(data, S) {
     + '</button>';
 }
 
+var CEL_VIS_KEY = 'cel_visibility_v1';
+function _celVisLoad() {
+  try {
+    var raw = window.localStorage && window.localStorage.getItem(CEL_VIS_KEY);
+    var arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) { return []; }
+}
+function _celVisSave(hiddenArr) {
+  try { if (window.localStorage) window.localStorage.setItem(CEL_VIS_KEY, JSON.stringify(hiddenArr || [])); } catch (_) {}
+}
+function _celVisHiddenSet() {
+  var arr = _celVisLoad();
+  var set = {};
+  for (var i = 0; i < arr.length; i++) set[String(arr[i])] = true;
+  return set;
+}
+function _celIsTypeHidden(typeId) {
+  return !!_celVisHiddenSet()[String(typeId || '')];
+}
+function _celSetTypeHidden(typeId, hidden) {
+  var arr = _celVisLoad();
+  var next = [];
+  var id = String(typeId || '');
+  for (var i = 0; i < arr.length; i++) if (String(arr[i]) !== id) next.push(String(arr[i]));
+  if (hidden) next.push(id);
+  _celVisSave(next);
+}
+
+function _openCelVisibilityDialog() {
+  if (typeof window === 'undefined' || !window.globalRightInspector || typeof window.globalRightInspector.openSubPanel !== 'function') return;
+  var S = window._sharedPanel;
+  var hidden = _celVisHiddenSet();
+  var groups = [
+    {
+      label: _celT(S, 'panel.celestial.visibilityEvents', 'Event types'),
+      items: [
+        { id: 'meteor', label: _celT(S, 'panel.celestial.type.meteor', 'Meteor showers'), icon: _celSvg('svgSparkle','✨'), tint: '#6c5ce7' },
+        { id: 'moon', label: _celT(S, 'panel.celestial.type.moon', 'Moon phases'), icon: _celSvg('svgMoon','🌙'), tint: '#94a3b8' },
+        { id: 'eclipse', label: _celT(S, 'panel.celestial.type.eclipse', 'Eclipses'), icon: _celSvg('svgSun','☀️'), tint: '#d97706' },
+        { id: 'neo', label: _celT(S, 'panel.celestial.neos', 'NEOs'), icon: _celSvg('svgOrbit','☄️'), tint: '#0891b2' },
+        { id: 'comet', label: _celT(S, 'panel.celestial.type.comet', 'Comets'), icon: _celSvg('svgSparkle','✨'), tint: '#22d3ee' }
+      ]
+    },
+    {
+      label: _celT(S, 'panel.celestial.visibilityObjects', 'Visible tonight objects'),
+      items: [
+        { id: 'planet', label: _celT(S, 'panel.celestial.planets', 'Planets'), icon: _celSvg('svgOrbit','🪐'), tint: '#a78bfa' },
+        { id: 'star', label: _celT(S, 'panel.celestial.type.star', 'Stars'), icon: _celSvg('svgStar','⭐'), tint: '#facc15' },
+        { id: 'galaxy', label: _celT(S, 'panel.celestial.type.galaxy', 'Galaxies'), icon: _celSvg('svgSparkle','✨'), tint: '#c084fc' },
+        { id: 'nebula', label: _celT(S, 'panel.celestial.type.nebula', 'Nebulae'), icon: _celSvg('svgSparkle','✨'), tint: '#f472b6' },
+        { id: 'cluster', label: _celT(S, 'panel.celestial.type.cluster', 'Clusters'), icon: _celSvg('svgSparkle','✨'), tint: '#34d399' },
+        { id: 'constellation', label: _celT(S, 'panel.celestial.constellations', 'Constellations'), icon: _celSvg('svgSparkle','✨'), tint: '#10b981' },
+        { id: 'milky-way', label: _celT(S, 'panel.celestial.milkyWay', 'Milky Way'), icon: _celSvg('svgSparkle','✨'), tint: '#8b5cf6' }
+      ]
+    },
+    {
+      label: _celT(S, 'panel.celestial.visibilitySatellites', 'Satellites'),
+      items: [
+        { id: 'satellite', label: _celT(S, 'panel.celestial.starlink', 'Starlink'), icon: _celSvg('svgRadio','🛰️'), tint: '#22d3ee' },
+        { id: 'tracked-satellites', label: _celT(S, 'panel.celestial.trackedSatellites', 'Tracked satellites (ISS, HST…)'), icon: _celSvg('svgRadio','🛰️'), tint: '#38bdf8', sub: 'ISS · CSS (Tianhe) · HST · BlueWalker 3 · ACS 3' }
+      ]
+    }
+  ];
+  var html = '<div class="cel-vis-dialog">';
+  for (var g = 0; g < groups.length; g++) {
+    var group = groups[g];
+    html += '<div class="cel-vis-group">'
+      + '<div class="cel-vis-group-title">' + _escCele(group.label) + '</div>';
+    for (var i = 0; i < group.items.length; i++) {
+      var it = group.items[i];
+      var on = !hidden[it.id];
+      html += '<label class="cel-vis-row">'
+        + '<span class="cel-vis-icon" style="--cel-vis-tint:' + _escCele(it.tint) + '" aria-hidden="true">' + it.icon + '</span>'
+        + '<span class="cel-vis-text"><span class="cel-vis-label">' + _escCele(it.label) + '</span>'
+        + (it.sub ? '<span class="cel-vis-sub">' + _escCele(it.sub) + '</span>' : '')
+        + '</span>'
+        + '<span class="cel-vis-toggle"><input type="checkbox" class="cel-vis-check" data-cel-vis-id="' + _escCele(it.id) + '"' + (on ? ' checked' : '') + '><span class="cel-vis-switch" aria-hidden="true"></span></span>'
+        + '</label>';
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+  window.globalRightInspector.openSubPanel('celestial-visibility', {
+    title: _celT(S, 'panel.celestial.categoriesVisibility', 'Categories & visibility'),
+    icon: '⚙️',
+    content: html,
+    nav: { scope: 'celestial' }
+  });
+
+  // Bind toggles in the opened subpanel.
+  setTimeout(function () {
+    var scope = null;
+    if (typeof document !== 'undefined') {
+      scope = document.querySelector('[data-subpanel="celestial-visibility"]')
+        || document.querySelector('.insp-subpanel-panel[data-subpanel-id="celestial-visibility"]')
+        || document.querySelector('#inspector-subpanel-body');
+    }
+    if (!scope || !scope.querySelectorAll) return;
+    var checks = scope.querySelectorAll('[data-cel-vis-id]');
+    for (var c = 0; c < checks.length; c++) {
+      checks[c].addEventListener('change', function (ev) {
+        var t = ev && ev.target;
+        if (!t) return;
+        var id = t.getAttribute('data-cel-vis-id');
+        _celSetTypeHidden(id, !t.checked);
+        try { if (typeof window !== 'undefined' && typeof window._celApplyFilters === 'function') window._celApplyFilters(); } catch (_) {}
+      });
+    }
+  }, 0);
+}
+
 function _celestialPanelTrackedHtml(data, S) {
   if (!data || !Array.isArray(data.passes)) return '';
   try { if (typeof window !== 'undefined') window._celTrackedDetailData = data; } catch (_) {}
@@ -1953,6 +2065,8 @@ function _celestialPanelBuildBodyHtml(props) {
     +         _buildCelRangeButtons(S)
     +       '</div>'
     +     '</div>'
+    +     '<div class="panel-overflow-divider"></div>'
+    +     '<button class="panel-overflow-action" id="cel-visibility-btn" type="button"><span class="panel-overflow-action-icon" aria-hidden="true">' + _celSvg('svgSliders', '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16"></path><path d="M4 12h16"></path><path d="M4 18h16"></path><circle cx="8" cy="6" r="2"></circle><circle cx="16" cy="12" r="2"></circle><circle cx="10" cy="18" r="2"></circle></svg>') + '</span><span>' + S.t('panel.celestial.categoriesVisibility', 'Categories & visibility') + '</span></button>'
     +     '<div class="panel-overflow-divider"></div>'
     +     '<button class="panel-overflow-action" id="cel-add-cal-btn" type="button"><span class="panel-overflow-action-icon" aria-hidden="true">' + _celSvg('svgCalendar', '\uD83D\uDCC5') + '</span><span>' + S.t('panel.celestial.addAllCalendar', 'Export all events to calendar') + '</span></button>'
     +     '<div class="panel-overflow-divider"></div>'
@@ -2951,6 +3065,15 @@ function celestialPanelMount(slotEl, props) {
         });
       }
 
+      var visBtn = slotEl.querySelector('#cel-visibility-btn');
+      if (visBtn) {
+        visBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (ovPopover) ovPopover.hidden = true;
+          _openCelVisibilityDialog();
+        });
+      }
+
       // Wire "Export all events to calendar" (exports an .ics download)
       var addCalBtn = slotEl.querySelector('#cel-add-cal-btn');
       if (addCalBtn) {
@@ -3059,6 +3182,7 @@ function celestialPanelMount(slotEl, props) {
           // so an empty Starlink block is never visible).
           if (starlinkMountEl.removeAttribute) starlinkMountEl.removeAttribute('hidden');
           else starlinkMountEl.hidden = false;
+          try { if (typeof window._celApplyFilters === 'function') window._celApplyFilters(); } catch (_) {}
         })
         .catch(function () { /* keep cached snapshot / empty placeholder */ });
     }
@@ -3080,6 +3204,7 @@ function celestialPanelMount(slotEl, props) {
           trackedMountEl.innerHTML = trHtml;
           if (trackedMountEl.removeAttribute) trackedMountEl.removeAttribute('hidden');
           else trackedMountEl.hidden = false;
+          try { if (typeof window._celApplyFilters === 'function') window._celApplyFilters(); } catch (_) {}
         })
         .catch(function () { /* keep cached snapshot / empty placeholder */ });
     }
@@ -3149,12 +3274,13 @@ function celestialPanelMount(slotEl, props) {
     var q = _celSearchQuery;
     // Event rows (cards / grid / table) AND the Visible Tonight tiles share the
     // data-cat contract, so filters apply to both surfaces.
-    var items = slotEl.querySelectorAll('.sheet-full-only .cel-item-clickable, .cel-deepsky-tile[data-cat]');
+    var items = slotEl.querySelectorAll('.cel-item-clickable[data-cat], .cel-deepsky-tile[data-cat]');
     var tonightShown = 0;
     var mainShown = 0;
     for (var i = 0; i < items.length; i++) {
       var icat = items[i].getAttribute('data-cat');
-      var catHidden = !allCats && !selected[icat];
+      var typeHidden = _celIsTypeHidden(icat);
+      var catHidden = typeHidden || (!allCats && !selected[icat]);
       var searchHidden = !!(q && _celFold(items[i].textContent).indexOf(q) === -1);
       var hidden = catHidden || searchHidden;
       items[i].classList.toggle('cel-filter-hidden', hidden);
@@ -3162,6 +3288,18 @@ function celestialPanelMount(slotEl, props) {
         if (String(items[i].className || '').indexOf('cel-deepsky-tile') !== -1) tonightShown++;
         else mainShown++;
       }
+    }
+    var trackedMount = slotEl.querySelector('#cel-tracked-mount');
+    if (trackedMount) {
+      var trackedHiddenByType = _celIsTypeHidden('tracked-satellites');
+      if (trackedHiddenByType) trackedMount.hidden = true;
+      else if (trackedMount.getAttribute('data-tracked-rendered') === '1') trackedMount.hidden = false;
+    }
+    var starlinkMount = slotEl.querySelector('#cel-starlink-mount');
+    if (starlinkMount) {
+      var starlinkHiddenByType = _celIsTypeHidden('satellite');
+      if (starlinkHiddenByType) starlinkMount.hidden = true;
+      else if (starlinkMount.getAttribute('data-starlink-rendered') === '1') starlinkMount.hidden = false;
     }
     // Explain an empty grid rather than leaving it looking broken.
     var emptyNote = slotEl.querySelector('.cel-deepsky-empty');
@@ -3177,6 +3315,7 @@ function celestialPanelMount(slotEl, props) {
     if (tableEmpty) tableEmpty.hidden = !(mainShown === 0 && events.length > 0);
     _updateCelGroupHeaders();
   }
+  try { if (typeof window !== 'undefined') window._celApplyFilters = _applyCelFilters; } catch (_) {}
   function _toggleCelFilter(cat) {
     if (!cat || cat === 'all') {
       _celActiveCats = null;
@@ -3213,11 +3352,10 @@ function celestialPanelMount(slotEl, props) {
       if (slotEl.querySelector('.cel-filter-chip[data-cat="' + _celActiveCats[ki] + '"]')) kept.push(_celActiveCats[ki]);
     }
     _celActiveCats = kept.length ? kept : null;
-    if (_celActiveCats) _applyCelFilters();
-    else _syncCelFilterChips();
-  } else {
-    _syncCelFilterChips();
   }
+  // Always apply so hidden-category visibility settings take effect on mount.
+  _applyCelFilters();
+  if (!_celActiveCats || !_celActiveCats.length) _syncCelFilterChips();
 
   // Hero next-event spotlight → open the next event detail
   var heroSpot = slotEl.querySelector('.cel-hero-spotlight');
