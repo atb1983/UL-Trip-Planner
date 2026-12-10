@@ -10660,11 +10660,19 @@ async function runTests() {
       '…and the open path preselects it');
     t.assert(/gp-mobile-summary/.test(mjsSrc), 'mobile sticky summary CSS/bar exists');
     t.assert(/data-gp-focus-qa/.test(mjsSrc), 'group header add-icon focuses quick add');
-    // Packed row treatment (user request): ONE strike across the WHOLE row
-    // via a ::after line + row gray-out — not per-element strikethrough on
-    // the name/sub/weight/worn pill (that looked broken).
-    t.assert(/gp-item\.gp-checked::after/.test(mjsSrc), 'packed rows strike the row itself (::after line across the row)');
-    t.assert(!/\.gp-item\.gp-checked \.gp-name, \.gp-item\.gp-checked \.gp-sub, \.gp-item\.gp-checked \.gp-weight, \.gp-item\.gp-checked \.gp-worn-toggle \{ text-decoration:line-through/.test(mjsSrc), 'per-element strikethrough removed');
+    // Packed row treatment (user request 2026-12-10: "if pack, we need to
+    // strike out all the elements"). Every piece of text in a packed row is
+    // struck through — name, sub, weight, Counts-As pill and badges — not one
+    // hairline across an otherwise untouched row.
+    t.assert(/\.gp-item\.gp-checked \.gp-name-txt[^{]*\{[^}]*text-decoration:line-through/.test(mjsSrc),
+      'a packed row strikes its name through');
+    for (const part of ['.gp-sub', '.gp-weight', '.gp-worn-toggle', '.gp-badge']) {
+      const at = mjsSrc.indexOf('.gp-item.gp-checked ' + part);
+      t.assert(at !== -1 && /text-decoration:line-through/.test(mjsSrc.slice(at, mjsSrc.indexOf('}', at))),
+        'and its ' + part + ' too — no element left unstruck');
+    }
+    t.assert(!/gp-item\.gp-checked::after/.test(mjsSrc),
+      'the single row-line is gone (it did not read as packed)');
     t.assert(!/gp-item\.gp-checked\.is-worn \.gp-weight/.test(mjsSrc), 'packed+worn per-weight strike removed (row line covers it)');
     t.assert(/gp-wx-ctx--nw/.test(mjsSrc), 'no-weather banner variant exists (scenario B)');
     t.assert(/\.gp-wx-ctx--nw \{[^}]*display:flex; align-items:center/.test(mjsSrc)
