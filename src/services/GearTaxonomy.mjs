@@ -615,6 +615,8 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   // Carry — the pack and its two accessories are separate filing targets.
   { re: /\bpack liners?\b/, category: 'Backpack', sub: 'Pack Liner' },
   { re: /\b(rain covers?|pack covers?|backpack covers?|waterproof covers?)\b/, category: 'Backpack', sub: 'Waterproof Cover' },
+  // Backpack accessories (holders/pockets/pouches) are not the pack itself.
+  { re: /\b(water bottle holders?|bottle holders?|bottle pockets?|shoulder pouches?|hip pockets?|pack pockets?|accessory pouches?)\b/, category: 'Backpack', sub: 'Other' },
   { re: /\b(backpacks?|rucksacks?|daypacks?|fastpacks?)\b/, category: 'Backpack', sub: 'Pack' },
   { re: /^\s*packs?\s*$/, category: 'Backpack', sub: 'Pack' },
   // Bags and belts worn on the body while moving carry the pack's load, so
@@ -788,6 +790,19 @@ function classifyImportCategory(rawCategory, contextText) {
       }
       return _importPair(exact, '');
     }
+    if (exact === 'Backpack') {
+      // Backpack accessories (rain cover, liner, bottle holder) are filed under
+      // Backpack but not as the pack itself. Prefer a specific Backpack sub from
+      // the name; fall back to Pack.
+      if (text) {
+        for (let i = 0; i < IMPORT_CATEGORY_RULES.length; i++) {
+          const rule = IMPORT_CATEGORY_RULES[i];
+          if (rule.category !== 'Backpack' || rule.sub === 'Pack') continue;
+          if (rule.re.test(text)) return _importPair('Backpack', rule.sub);
+        }
+      }
+      return _importPair('Backpack', 'Pack');
+    }
   }
 
   // Only the row's own CATEGORY is matched by the vocabulary table. Words in a
@@ -803,7 +818,19 @@ function classifyImportCategory(rawCategory, contextText) {
   // subcategory, if the CSV has one.
   if (raw) {
     const key = normalizeCategory(rawCategory);
-    if (isCanonical(key)) return _importPair(key, subFromName(key));
+    if (isCanonical(key)) {
+      if (key === 'Backpack') {
+        if (text) {
+          for (let i = 0; i < IMPORT_CATEGORY_RULES.length; i++) {
+            const rule = IMPORT_CATEGORY_RULES[i];
+            if (rule.category !== 'Backpack' || rule.sub === 'Pack') continue;
+            if (rule.re.test(text)) return _importPair('Backpack', rule.sub);
+          }
+        }
+        return _importPair('Backpack', 'Pack');
+      }
+      return _importPair(key, subFromName(key));
+    }
   }
 
   // No category column at all: the item's name is the only signal there is, so
