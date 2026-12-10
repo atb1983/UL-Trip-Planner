@@ -251,3 +251,9 @@
 @media (max-width: 520px) {
   .necfg-best-grid { grid-template-columns: 1fr; }
 }
+
+.necfg-divider { height:1px; background: rgba(255,255,255,0.08); margin: 10px 2px; }
+.necfg-section-title { font-size:10px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color: var(--text-tertiary,#64748b); margin: 0 2px 8px; }
+.necfg-vis-children { margin: 0 0 4px 18px; padding-left: 10px; border-left: 1px solid rgba(255,255,255,0.08); }
+.necfg-row--child { padding: 7px 10px; margin-bottom: 4px; }
+.necfg-ghead--static { align-items:flex-start; }

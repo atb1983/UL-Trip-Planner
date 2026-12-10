@@ -145,6 +145,41 @@ function _nearEventsConfigTotalOn() {
   return on;
 }
 
+var CEL_VIS_KEY = 'cel_visibility_v1';
+function _necfgVisLoad() {
+  try { var raw = window.localStorage && window.localStorage.getItem(CEL_VIS_KEY); var arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; } catch (_) { return []; }
+}
+function _necfgVisSave(arr) { try { if (window.localStorage) window.localStorage.setItem(CEL_VIS_KEY, JSON.stringify(arr || [])); } catch (_) {} }
+function _necfgVisHiddenSet() { var arr = _necfgVisLoad(); var set = {}; for (var i=0;i<arr.length;i++) set[String(arr[i])] = true; return set; }
+function _necfgVisIsHidden(id) { return !!_necfgVisHiddenSet()[String(id || '')]; }
+function _necfgVisSetHidden(id, hidden) {
+  var arr = _necfgVisLoad(); var next = []; var key = String(id||'');
+  for (var i=0;i<arr.length;i++) if (String(arr[i]) !== key) next.push(String(arr[i]));
+  if (hidden) next.push(key);
+  _necfgVisSave(next);
+}
+
+var _NECFG_PANEL_VIS_GROUPS = [
+  { key:'visible-objects', title:'Visible tonight objects', desc:'Objects shown in Visible Tonight and sky lists.', items:[
+    { id:'planet', key:'planet', title:'Planets' },
+    { id:'star', key:'star', title:'Stars' },
+    { id:'galaxy', key:'galaxy', title:'Galaxies' },
+    { id:'nebula', key:'nebula', title:'Nebulae' },
+    { id:'cluster', key:'cluster', title:'Clusters' },
+    { id:'constellation', key:'constellation', title:'Constellations' },
+    { id:'milky-way', key:'milky-way', title:'Milky Way' }
+  ]},
+  { key:'tracked-sats', title:'Tracked satellites', desc:'Select which tracked objects appear in Celestial Outlook.', items:[
+    { id:'tracked-satellite', key:'satellite', title:'All tracked satellites', children:[
+      { id:'tracked-sat:25544', title:'ISS', desc:'NORAD 25544' },
+      { id:'tracked-sat:48274', title:'CSS (Tianhe)', desc:'NORAD 48274' },
+      { id:'tracked-sat:20580', title:'HST (Hubble)', desc:'NORAD 20580' },
+      { id:'tracked-sat:53807', title:'BlueWalker 3', desc:'NORAD 53807' },
+      { id:'tracked-sat:59588', title:'ACS 3', desc:'NORAD 59588' }
+    ]}
+  ]}
+];
+
 /**
  * Read the home location, or null when none is set. Deliberately does NOT fall
  * back to a hardcoded city — a wrong "best viewing times" strip for a location
@@ -305,15 +340,64 @@ function _nearEventsConfigGroupHtml(group) {
     + '</section>';
 }
 
+function _necfgVisRow(item) {
+  var on = !_necfgVisIsHidden(item.id);
+  var title = item.title;
+  var desc = item.desc || '';
+  var iconKey = item.key || item.id;
+  var html = ''
+    + '<div class="necfg-row necfg-row--cat">'
+    +   '<button type="button" role="switch" class="pref-switch necfg-switch necfg-vis-switch" data-nevis-key="' + item.id + '" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + title + '"></button>'
+    +   _necfgIcon(iconKey, 'necfg-row-ico')
+    +   '<div class="necfg-body">'
+    +     '<div class="necfg-title">' + title + '</div>'
+    +     (desc ? '<div class="necfg-desc">' + desc + '</div>' : '')
+    +   '</div>'
+    + '</div>';
+  if (item.children && item.children.length) {
+    html += '<div class="necfg-vis-children">';
+    for (var i=0;i<item.children.length;i++) {
+      var ch = item.children[i];
+      var chOn = !_necfgVisIsHidden(ch.id);
+      html += '<div class="necfg-row necfg-row--cat necfg-row--child">'
+        + '<button type="button" role="switch" class="pref-switch necfg-switch necfg-vis-switch" data-nevis-key="' + ch.id + '" data-nevis-parent="' + item.id + '" aria-checked="' + (chOn ? 'true' : 'false') + '" aria-label="' + ch.title + '"' + (!on ? ' disabled' : '') + '></button>'
+        + '<div class="necfg-body"><div class="necfg-title">' + ch.title + '</div>' + (ch.desc ? '<div class="necfg-desc">' + ch.desc + '</div>' : '') + '</div>'
+        + '</div>';
+    }
+    html += '</div>';
+  }
+  return html;
+}
+
+function _necfgVisGroupHtml(group) {
+  var rows = '';
+  for (var i=0;i<group.items.length;i++) rows += _necfgVisRow(group.items[i]);
+  return ''
+    + '<section class="necfg-group" data-neg-key="' + group.key + '">'
+    +   '<div class="necfg-row necfg-ghead necfg-ghead--static">'
+    +     _necfgIcon(group.key === 'tracked-sats' ? 'satellites' : 'planet', 'necfg-row-ico necfg-row-ico--group')
+    +     '<div class="necfg-body">'
+    +       '<div class="necfg-title-row"><span class="necfg-title">' + group.title + '</span></div>'
+    +       '<div class="necfg-desc">' + group.desc + '</div>'
+    +     '</div>'
+    +   '</div>'
+    +   '<div class="necfg-group-items">' + rows + '</div>'
+    + '</section>';
+}
+
 function _nearEventsConfigBuildBodyHtml() {
   var groups = _NEAR_EVENTS_GROUPS.map(_nearEventsConfigGroupHtml).join('');
+  var visGroups = _NECFG_PANEL_VIS_GROUPS.map(_necfgVisGroupHtml).join('');
 
   return ''
     + '<div class="necfg">'
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
-    +   '<div class="necfg-intro">' + _nearEventsConfigT('widget.celestialOutlook.config.intro', 'Pick which celestial events the Celestial Outlook card shows. Switch a whole group on or off, or open a group to fine-tune each category. At least one category must stay enabled. Changes apply immediately.') + '</div>'
+    +   '<div class="necfg-intro">' + _nearEventsConfigT('widget.celestialOutlook.config.intro', 'Choose which celestial categories appear in Celestial Outlook. Switch groups or individual items on/off. Changes apply immediately.') + '</div>'
     +   _nearEventsConfigBuildBestTimesHtml()
     +   groups
+    +   '<div class="necfg-divider"></div>'
+    +   '<div class="necfg-section-title">Panel visibility</div>'
+    +   visGroups
     + '</div>';
 }
 
@@ -409,6 +493,28 @@ function nearEventsConfigPanelMount(slotEl) {
       if (owner) _nearEventsConfigSyncGroup(slotEl, owner);
       _nearEventsConfigFlashSave(slotEl);
       regenerate();
+    });
+  });
+
+  // Panel-visibility toggles (cel_visibility_v1) used by Celestial Outlook panel.
+  slotEl.querySelectorAll('.necfg-vis-switch[data-nevis-key]').forEach(function (cb) {
+    cb.addEventListener('click', function () {
+      if (cb.disabled) return;
+      var key = cb.getAttribute('data-nevis-key');
+      var wasOn = cb.getAttribute('aria-checked') === 'true';
+      var desired = !wasOn;
+      cb.setAttribute('aria-checked', desired ? 'true' : 'false');
+      _necfgVisSetHidden(key, !desired);
+      var parent = cb.getAttribute('data-nevis-parent');
+      if (!parent) {
+        slotEl.querySelectorAll('.necfg-vis-switch[data-nevis-parent="' + key + '"]').forEach(function (child) {
+          child.disabled = !desired;
+          if (!desired) child.setAttribute('aria-checked', 'false');
+          else child.setAttribute('aria-checked', _necfgVisIsHidden(child.getAttribute('data-nevis-key')) ? 'false' : 'true');
+        });
+      }
+      _nearEventsConfigFlashSave(slotEl);
+      try { if (typeof window._celApplyFilters === 'function') window._celApplyFilters(); } catch (_) {}
     });
   });
 }
