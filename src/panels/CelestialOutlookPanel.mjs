@@ -2232,9 +2232,14 @@ function _openCelestialEventDetail(eventObj, opts) {
     ? eventObj.date.getTime() : 0;
   var footerActions = '<div class="cel-detail-actions">';
 
+  if (!_celInActiveTrip()) {
+    footerActions += '<button type="button" id="cel-detail-plan-trip" data-cel-detail-plan-trip="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-plan"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCompass', '🧭') + '</span><span>' + _escCele(_celPlainLabel((S && typeof S.t === 'function') ? S.t('panel.celestial.planTrip', 'Plan Trip') : 'Plan Trip', 'Plan Trip')) + '</span></button>';
+  }
+
+  var moreActions = '';
   if (_celCalendarReady()) {
-    footerActions += '<button type="button" id="cel-detail-add-cal" data-cel-detail-add-cal="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-cta"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCalendar', '📅') + '</span><span>' + _escCele(_celPlainLabel((S && typeof S.t === 'function') ? S.t('panel.celestial.addCalendar', 'Add to Google Calendar') : 'Add to Google Calendar', 'Add to Google Calendar')) + '</span></button>';
-    footerActions += '<button type="button" id="cel-detail-add-to-calendar" data-cel-detail-add-to-calendar="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-cta"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCalendarPlus', _celSvg('svgCalendar', '📅')) + '</span><span>' + _escCele(_celPlainLabel((S && typeof S.t === 'function') ? S.t('panel.celestial.addToCalendar', 'Add to calendar') : 'Add to calendar', 'Add to calendar')) + '</span></button>';
+    moreActions += '<button type="button" id="cel-detail-add-cal" data-cel-detail-add-cal="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-menu-item" role="menuitem"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCalendar', '📅') + '</span><span>' + _escCele(_celPlainLabel((S && typeof S.t === 'function') ? S.t('panel.celestial.addCalendar', 'Add to Google Calendar') : 'Add to Google Calendar', 'Add to Google Calendar')) + '</span></button>';
+    moreActions += '<button type="button" id="cel-detail-add-to-calendar" data-cel-detail-add-to-calendar="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-menu-item" role="menuitem"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCalendarPlus', _celSvg('svgCalendar', '📅')) + '</span><span>' + _escCele(_celPlainLabel((S && typeof S.t === 'function') ? S.t('panel.celestial.addToCalendar', 'Add to calendar') : 'Add to calendar', 'Add to calendar')) + '</span></button>';
   }
 
   if (celNextMs > Date.now() && _celNotificationsReady()) {
@@ -2248,19 +2253,22 @@ function _openCelestialEventDetail(eventObj, opts) {
       _celT(window._sharedPanel, celRemindSet ? 'panel.celestial.reminderSet' : 'panel.celestial.addReminder',
         celRemindSet ? 'Reminder set' : 'Add reminder'),
       celRemindSet ? 'Reminder set' : 'Add reminder');
-    footerActions +=
+    moreActions +=
       '<button type="button" id="cel-detail-add-reminder" data-cel-detail-add-reminder="1"'
       + ' data-cel-notify-id="' + _escCele(celNotifyId) + '" data-cel-notify-at="' + celNextMs + '"'
       + ' data-cel-notify-title="' + _escCele(_celT(window._sharedPanel, 'panel.celestial.reminderTitle', 'Celestial event reminder') + ': ' + eventObj.name) + '"'
       + ' data-cel-notify-body="' + _escCele(dateStr + ' · ' + _celDescTranslated(S, eventObj)) + '"'
-      + ' class="cel-detail-remind' + (celRemindSet ? ' is-scheduled' : '') + '"'
-      + ' aria-pressed="' + (celRemindSet ? 'true' : 'false') + '">'
+      + ' class="cel-detail-menu-item cel-detail-remind' + (celRemindSet ? ' is-scheduled' : '') + '"'
+      + ' role="menuitem" aria-pressed="' + (celRemindSet ? 'true' : 'false') + '">'
       + '<span class="cel-detail-cta-icon" aria-hidden="true">' + (celRemindSet ? _celSvg('svgCheck', '✓') : _celSvg('svgBell', '🔔')) + '</span>'
       + '<span>' + _escCele(celRemindLabel) + '</span></button>';
   }
 
-  if (!_celInActiveTrip()) {
-    footerActions += '<button type="button" id="cel-detail-plan-trip" data-cel-detail-plan-trip="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-plan"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCompass', '🧭') + '</span><span>' + _escCele(_celPlainLabel((S && typeof S.t === 'function') ? S.t('panel.celestial.planTrip', 'Plan Trip') : 'Plan Trip', 'Plan Trip')) + '</span></button>';
+  if (moreActions) {
+    footerActions += '<div class="cel-detail-more-wrap">'
+      + '<button type="button" id="cel-detail-more-btn" class="cel-detail-more-btn" aria-haspopup="menu" aria-expanded="false" aria-label="' + _escCele(_celT(window._sharedPanel, 'panel.celestial.moreActions', 'More actions')) + '">⋯</button>'
+      + '<div class="cel-detail-more-menu" id="cel-detail-more-menu" role="menu" hidden>' + moreActions + '</div>'
+      + '</div>';
   }
 
   footerActions += '</div>';
@@ -2292,6 +2300,22 @@ function _openCelestialEventDetail(eventObj, opts) {
         if (!list) return;
         list.hidden = !list.hidden;
         resToggle.setAttribute('aria-expanded', list.hidden ? 'false' : 'true');
+      });
+    }
+    var moreBtn = detailScope.querySelector('#cel-detail-more-btn');
+    var moreMenu = detailScope.querySelector('#cel-detail-more-menu');
+    if (moreBtn && moreMenu) {
+      moreBtn.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        var open = !moreMenu.hidden;
+        moreMenu.hidden = open;
+        moreBtn.setAttribute('aria-expanded', open ? 'false' : 'true');
+      });
+      moreMenu.addEventListener('click', function (e) {
+        var item = e && e.target && e.target.closest ? e.target.closest('[role="menuitem"]') : null;
+        if (!item) return;
+        moreMenu.hidden = true;
+        moreBtn.setAttribute('aria-expanded', 'false');
       });
     }
     var addCalBtn = detailScope.querySelector('[data-cel-detail-add-cal]');

@@ -421,8 +421,8 @@ assert.match(cssSrc, /\[data-subpanel="celestial-detail"\] \.insp-subpanel-foote
   'celestial detail footer is pinned below the scroller');
 assert.match(cssSrc, /\.cel-detail-actions \{[^}]*display:\s*flex[^}]*gap:\s*8px/,
   'footer CTAs sit in one horizontal row');
-assert.match(cssSrc, /\.cel-detail-cta,\s*\n?\.cel-detail-plan \{[^}]*flex:\s*1 1 0/,
-  'both CTAs share the footer row evenly');
+assert.match(cssSrc, /\.cel-detail-plan \{[^}]*flex:\s*1 1 0/,
+  'Plan Trip remains the primary footer CTA');
 
 // Footer CTAs are gated by what can actually act (user request 2026-11-20):
 // no Plan Trip while a trip is live, reminder only with the notifications
@@ -439,7 +439,9 @@ assert.match(panelSrc, /nc\.scheduleEvent\(\{/,
 assert.match(panelSrc, /data-cel-notify-id="/,
   'the reminder carries the scheduler dedupe id');
 assert.match(panelSrc, /if \(_celCalendarReady\(\)\) \{/, 'calendar export is gated on the calendar plugin');
-assert.match(cssSrc, /\.cel-detail-remind \{[^}]*flex:\s*1 1 0/, 'the reminder shares the footer row');
+assert.match(panelSrc, /class="cel-detail-more-btn"/, 'secondary actions live behind a more-actions button');
+assert.match(panelSrc, /class="cel-detail-more-menu" id="cel-detail-more-menu" role="menu" hidden>/, 'secondary actions render in an overflow menu');
+assert.match(cssSrc, /\.cel-detail-menu-item\.cel-detail-remind \{/, 'the reminder is styled as an overflow-menu action');
 assert.match(cssSrc, /\.cel-detail-remind\.is-scheduled \{/, 'a scheduled reminder shows a set state');
 
 // New UI strings must be present in both canonical locale sections.
