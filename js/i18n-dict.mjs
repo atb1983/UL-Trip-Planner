@@ -20058,6 +20058,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.celestial.altitude': 'Altitud {n}°',
     // Sección Visible Tonight (todas las categorías, no solo cielo profundo)
     'panel.celestial.visibleTonight': 'Visible Esta Noche',
+    'panel.celestial.tonightPeekEvents': 'Eventos de esta noche',
+    'panel.celestial.tonightPeekVisible': 'Visible esta noche',
+    'panel.celestial.tonightEvents': 'eventos esta noche',
+    'panel.celestial.noEventsTonight': 'No hay eventos principales esta noche',
+    'panel.celestial.visibleObjectsTonight': 'objetos visibles',
+    'panel.celestial.noVisibleTonight': 'No hay objetos visibles',
     'panel.celestial.objectsVisibleTonight': 'objetos visibles esta noche',
     'panel.celestial.showAllObjects': 'Ver los {n} objetos',
     'panel.celestial.showLess': 'Ver menos',
