@@ -22210,6 +22210,57 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the lines carry no checkbox — there is nothing to pack (got ' + shareSlice.slice(0, 260) + ')');
     t.assert(gsHtml.indexOf('1.00 L') !== -1 && gsHtml.indexOf('0.80 L') !== -1,
       'each line states the water it accounts for');
+
+    /* …AND THE PACKED ITEMS SUMMARY SAYS THE SAME THING (user report 2026-12-10:
+       "this should match. the former should have 1 packed row with teh water
+       carry and then 2 more lines with the cooking water and the pet water").
+       The summary was built by walking the pack's rows by taxonomy, so ONE plan
+       read as two items — "Cook & soak water 1.8L" and "Pet Water 0.8L" — under
+       a section head that never named the row carrying them, and it counted
+       2.6 kg of a 3.0 kg carry. Same rows, same rule, same shape as above. */
+    const gsSumRows = [
+      DERIVED('Water Carry 3.0L', 3000, 'Cook & Hydration', gsCat.food),
+      DERIVED('Cook & soak water 1.00L', 1000, 'Cook & Hydration', gsCat.food),
+      DERIVED('Electrolyte Tabs x6', 30, 'Cook & Hydration', gsCat.food),
+      DERIVED('Pet Water 0.80L', 800, 'Companion', gsCat.dog),
+    ];
+    const gsSumModel = gs.sandbox._packSummaryModel(gsSumRows, {
+      'Water Carry 3.0L': true, 'Cook & soak water 1.00L': true,
+      'Electrolyte Tabs x6': true, 'Pet Water 0.80L': true,
+    });
+    const gsSumHtml = gs.sandbox._packSummarySectionsHtml(gsSumModel);
+    const waterSumAt = gsSumHtml.indexOf('Water Carry 3.0L');
+    const cookSumAt = gsSumHtml.indexOf('Cooking &amp; soaking water');
+    const petSumAt = gsSumHtml.indexOf('Pet water');
+    t.assert(waterSumAt !== -1 && cookSumAt > waterSumAt && petSumAt > cookSumAt,
+      'the summary draws ONE Water Carry row and then the two breakdown lines under it (got '
+        + JSON.stringify([waterSumAt, cookSumAt, petSumAt])
+        + ' rows=' + JSON.stringify(gsSumHtml.match(/summary-item-name">[^<]+/g)) + ')');
+    t.assert(gsSumHtml.indexOf('Cook &amp; soak water 1.00L') === -1
+      && gsSumHtml.indexOf('Pet Water 0.80L') === -1,
+      'and neither breakdown is a row of its own any more');
+    t.assert((gsSumHtml.match(/summary-item-row summary-item-share/g) || []).length === 2,
+      'both breakdowns wear the summary\u2019s share-line shape');
+    t.assert(gsSumModel.consWt === 3030,
+      'the carry is counted ONCE, at its stated amount (3000 g + the tabs), not again per share (got '
+        + gsSumModel.consWt + ' g)');
+    // The share lines are notes, not items: no role badge, no weight column of
+    // their own — the amount they state is the measure inside the row above.
+    const gsShareEndAt = gsSumHtml.indexOf('Electrolyte Tabs x6', cookSumAt);
+    const gsShareSlice = gsSumHtml.slice(cookSumAt, gsShareEndAt === -1 ? gsSumHtml.length : gsShareEndAt);
+    t.assert(gsShareSlice.indexOf('sum-role-badge') === -1,
+      'and they carry no carried/worn/consumable badge (got ' + gsShareSlice.slice(0, 260) + ')');
+
+    /* A row is NOT folded when the carrier is not in this pack: without a Water
+       Carry row there is nothing to state a breakdown under, so the two rows are
+       listed as themselves — the shape every surface had before. */
+    const noAnchor = gs.sandbox._packSummaryModel(gsSumRows, {
+      'Cook & soak water 1.00L': true, 'Pet Water 0.80L': true,
+    });
+    const noAnchorNames = (noAnchor.byCat[gs.sandbox.GEAR_PACK_PLAN_SECTION] || []).map((r) => r.name);
+    t.assert(noAnchorNames.indexOf('Cook & soak water 1.00L') !== -1
+      && noAnchorNames.indexOf('Pet Water 0.80L') !== -1,
+      'with no packed Water Carry the two rows stay rows (got ' + JSON.stringify(noAnchorNames) + ')');
   });
 
   await tester.group('the aggregate Food Rations row never survives the pack', (t) => {
