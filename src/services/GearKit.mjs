@@ -934,9 +934,35 @@ var LAYER_CLASSIFIER = {
     Other: ['other', 'misc', 'miscellaneous', 'wallet', 'keys', 'id', 'trekking poles', 'camera'] }
 };
 
+// A PHONE'S ACCESSORIES ARE NOT THE PHONE (user report 2026-12-10). The `phone`
+// keyword list matches by SUBSTRING, so a "Bike Mobile Holder Clip", a "Phone
+// Case" and a "Phone Charger" all answered the Mobile role: one 70 g holder
+// covered a requirement the trip states, and the pack stopped asking for the
+// phone it holds. The name still has to NAME a phone — a bare "Case" says
+// nothing — and the accessory word is what makes it a holder rather than a phone.
+// ONE owner: GearPackCore's name-first phone rule reads this same predicate (its
+// drift sweep pins the pair), and GearTaxonomy's import rules file the row where
+// this answer puts it, Other > Electronics.
+var PHONE_NAME_RE = /\b(?:phones?|smartphones?|mobiles?|iphones?|cell ?phones?|tel[e\u00e9]fonos?|celulares?|m[o\u00f3]vil(?:es)?)\b/;
+var PHONE_ACCESSORY_RE = /\b(?:holders?|clips?|clamps?|mounts?|cradles?|cases?|covers?|sleeves?|pouch(?:es)?|stands?|tripods?|gimbals?|chargers?|cables?|cords?|docks?|brackets?|adapters?|straps?)\b/;
+function isPhoneAccessoryName(name) {
+  var n = String(name == null ? '' : name).toLowerCase();
+  return PHONE_NAME_RE.test(n) && PHONE_ACCESSORY_RE.test(n);
+}
+
 function classifierLayer(catKey, token, name) {
   var spec = LAYER_CLASSIFIER[catKey] || {};
   var layers = Object.keys(spec);
+  // The holder/case/charger is the phone's accessory, never the phone role, and
+  // it is no other role either: it files under the catch-all (the same answer
+  // GearPackCore's classifier gives it). Checked BEFORE the keyword sweep so
+  // 'charger' cannot fall through to a role of its own.
+  if (spec.phone && isPhoneAccessoryName(name)) return 'other';
+  // The PHONE is name-first, like the pack's own classifier: the keyword sweep
+  // below is English-only, so a "Teléfono móvil" reached the accessory fallback
+  // and the pack asked for a phone the reader already owned (user report
+  // 2026-11-29, re-measured here 2026-12-10).
+  if (spec.phone && PHONE_NAME_RE.test(String(name == null ? '' : name).toLowerCase())) return 'phone';
   for (var i = 0; i < layers.length; i++) {
     var keywords = spec[layers[i]] || [];
     for (var j = 0; j < keywords.length; j++) {
@@ -3788,21 +3814,26 @@ var SUGGEST = {
     // <0/0–2 °C while the 195 g thermal top was rated 2–5 °C — the heavier,
     // warmer garment covering the warmer night. Merino takes 2–5 °C, thermal
     // takes the freezing pair.
-    { name: 'Merino Sleep Top', icon: '👕', layer: 'top', wt: '160 g', temp: ['range2_5'], act: ['any'] },
+    // The sleep CLOTHING rows carry `recommended` for the same reason the pad
+    // and the bag do: each is the ONLY catalogue answer for its role at its
+    // band, so a trip that requires a sleep bottom (the overnight shape, and
+    // every band at or below 4 °C) sees that row as the answer instead of an
+    // "optional" suggestion (user report 2026-12-10: "missing sleep bottoms").
+    { name: 'Merino Sleep Top', icon: '👕', layer: 'top', wt: '160 g', temp: ['range2_5'], act: ['any'], recommended: true },
     // 2–5 °C had a required `top` role and NOTHING to answer it (a hole the
     // model already had); it is the gap between a merino base and a summer
     // tee, so it gets the honest middle — a long-sleeve thermal top.
-    { name: 'Thermal Sleep Top', icon: '👕', layer: 'top', wt: '195 g', temp: ['lt0', 'range0_2'], act: ['any'] },
-    { name: 'Light Sleep Tee',  icon: '👕', layer: 'top', wt: '110 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['any'] },
+    { name: 'Thermal Sleep Top', icon: '👕', layer: 'top', wt: '195 g', temp: ['lt0', 'range0_2'], act: ['any'], recommended: true },
+    { name: 'Light Sleep Tee',  icon: '👕', layer: 'top', wt: '110 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['any'], recommended: true },
     // Same inverted pairing as the sleep tops above: the 160 g thermal pair is
     // the warmer garment and now answers the freezing bands, while the 140 g
     // leggings take 2–12 °C (the window the thermal row used to claim).
-    { name: 'Sleep Leggings',   icon: '👖', layer: 'bottom', wt: '140 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },
+    { name: 'Sleep Leggings',   icon: '👖', layer: 'bottom', wt: '140 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'], recommended: true },
     // 2–12 °C is the band where neither leggings nor shorts are true: too
     // cold for shorts, too warm for the merino pair. Overnight now requires a
     // sleep `bottom` at every band, so this band cannot be left unanswerable.
-    { name: 'Thermal Sleep Leggings', icon: '👖', layer: 'bottom', wt: '160 g', temp: ['lt0', 'range0_2'], act: ['any'] },
-    { name: 'Sleep Shorts',     icon: '🩳', layer: 'bottom', wt: '90 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'] },
+    { name: 'Thermal Sleep Leggings', icon: '👖', layer: 'bottom', wt: '160 g', temp: ['lt0', 'range0_2'], act: ['any'], recommended: true },
+    { name: 'Sleep Shorts',     icon: '🩳', layer: 'bottom', wt: '90 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'], recommended: true },
     { name: 'Sleep Mask / Earplugs', icon: '🎧', layer: 'acc', wt: '25 g', temp: ['any'], act: ['any'] }
   ],
   'Companion': [
@@ -4214,6 +4245,9 @@ var GearKit = {
   // ONE pick rule for a layer — `selectStrategyItems`, the optimizer's matrix
   // cells and the pack's strategy weights all ask this (see `pickLayerItem`).
   shelterSystemForBand: shelterSystemForBand,
+  // The phone holder / case / charger rule, published so the pack's own
+  // classifier reads the SAME predicate instead of keeping a second word list.
+  isPhoneAccessoryName: isPhoneAccessoryName,
   SUGGEST: SUGGEST
 };
 
