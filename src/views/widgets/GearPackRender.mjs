@@ -2838,7 +2838,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         var planGather = planOwned ? _planRowGather(g) : null;
         var gatherHtml = '';
         if (planGather) {
-          var gatherTxt = _tt('widget.gearpack.gatherChip', 'gather {n} {unit}')
+          // "Gather during the trip", not a bare "gather 7.7 L" (user request
+          // 2026-12-10): the old chip read as an instruction to go and do it
+          // now, and the amount alone did not say when.
+          var gatherTxt = _tt('widget.gearpack.gatherChip', 'Gather during the trip · {n} {unit}')
             .replace('{n}', planGather.g).split('{unit}').join(planGather.u);
           var gatherTip = _tt('widget.gearpack.gatherChipTip',
             'The bag carries what one leg can — pick up {n} {unit} at the next resupply stop')

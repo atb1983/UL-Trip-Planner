@@ -22021,7 +22021,9 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       ['Water Carry 3.0L'], {}, [], null, false, null, {});
     const gwAt = gwHtml.indexOf('data-gp-item="Water Carry 3.0L"');
     const gwRow = gwAt === -1 ? '' : gwHtml.slice(gwAt, gwHtml.indexOf('class="gp-item', gwAt + 10));
-    t.assert(gwRow.indexOf('gp-gather') !== -1 && gwRow.indexOf('gather 7.7 L') !== -1,
+    // User request 2026-12-10: the chip said a bare "gather 7.7 L", which reads
+    // as an instruction to go and do it now; it now names WHEN.
+    t.assert(gwRow.indexOf('gp-gather') !== -1 && gwRow.indexOf('Gather during the trip · 7.7 L') !== -1,
       'the capped row states the part gathered on the way (got ' + gwRow.slice(0, 340) + ')');
     t.assert(gwRow.indexOf('pick up 7.7 L at the next resupply stop') !== -1,
       'and the tooltip says what the figure is for (got ' + gwRow.slice(0, 340) + ')');
