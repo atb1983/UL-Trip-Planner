@@ -683,6 +683,21 @@ assert.ok(!/globalRightInspector\.openPanel\(/.test(panelSrc),
   'no caller reaches for a non-existent openPanel API');
 assert.ok(!/_openCelVisibilityDialog|cel-vis-dialog|cel-vis-check/.test(panelSrc + cssSrc),
   'the unreachable duplicate visibility dialog and its orphan CSS are gone (one settings surface)');
+// Tapping a Visible Tonight tile opens its detail — or did nothing at all: the
+// wiring block recomputed the target list with `enrichedSky`, a variable that
+// only exists inside the body builder, so it threw a ReferenceError that its own
+// try/catch swallowed. No tile was ever wired, and `_celTonightTargets` (the
+// document-level fallback) was never published either. The body now publishes
+// the list it rendered and the wiring reads that one.
+const wireStart = panelSrc.indexOf('function _wireInteractiveRows()');
+assert(wireStart !== -1, 'the Visible Tonight tap-through wiring exists');
+assert(panelSrc.indexOf('enrichedSky', wireStart) === -1,
+  'the wiring never reads enrichedSky (out of its scope — it threw, silently)');
+assert(/window\._celTonightTargets = tonightTargets;/.test(panelSrc),
+  'the body builder publishes the exact target list its tiles index into');
+assert(/var tonightTargets = \(typeof window !== 'undefined' && window\._celTonightTargets\) \|\| \[\]/.test(panelSrc),
+  'the wiring binds the tiles to the rendered list, not a recomputation');
+
 // A render that started with an EMPTY tracked snapshot draws no chip and no ISS
 // rows; the mount fetch fills the tracked block only. Promoting those passes
 // into the event list therefore has to rebuild the panel once, or the chip the

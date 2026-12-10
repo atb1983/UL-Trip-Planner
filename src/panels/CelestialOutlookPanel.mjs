@@ -2134,6 +2134,13 @@ function _celestialPanelBuildBodyHtml(props) {
   // deep-sky objects, solar-system bodies, and Starlink passes — replacing the
   // separate "Major Solar System Objects visibility" sub-panel.
   var tonightTargets = _celestialPanelTonightTargets(missionCtx, enrichedSky, starlinkCached);
+  // Publish the EXACT list these tiles index into. The tap-through wiring used
+  // to recompute it with `enrichedSky` — a variable that exists only in this
+  // function — so the wiring threw a ReferenceError that its own try/catch
+  // swallowed: no tile was ever wired, `_celTonightTargets` was never
+  // published either, and tapping a Visible Tonight tile did nothing (user
+  // report 2026-12-10). One render, one list, one place to read it from.
+  try { if (typeof window !== 'undefined') window._celTonightTargets = tonightTargets; } catch (_) {}
   var tonightEvents = [];
   for (var te = 0; te < events.length; te++) {
     if (events[te] && events[te].date && _celIsToday(events[te].date)) tonightEvents.push(events[te]);
@@ -3752,8 +3759,10 @@ function celestialPanelMount(slotEl, props) {
           }
         }
       } catch (_) {}
-      var tonightTargets = _celestialPanelTonightTargets(missionCtx, enrichedSky, starlinkSnap);
-      try { if (typeof window !== 'undefined') window._celTonightTargets = tonightTargets; } catch (_) {}
+      // The list the rendered tiles were built from (published above). Reading it
+      // keeps every `data-target-idx` aligned with the markup; recomputing here
+      // would drift from the tiles — and did throw (see the note there).
+      var tonightTargets = (typeof window !== 'undefined' && window._celTonightTargets) || [];
       // Tiles: deep-sky objects + planets + Starlink passes in the tonight grid
       var tiles = slotEl.querySelectorAll('.cel-deepsky-tile[data-target-idx]');
       for (var ti = 0; ti < tiles.length; ti++) {
