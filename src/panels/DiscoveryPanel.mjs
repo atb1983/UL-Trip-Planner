@@ -255,7 +255,8 @@
       grid: '<rect x="3" y="3" width="8" height="8" rx="1.5"></rect><rect x="13" y="3" width="8" height="8" rx="1.5"></rect><rect x="3" y="13" width="8" height="8" rx="1.5"></rect><rect x="13" y="13" width="8" height="8" rx="1.5"></rect>',
       list: '<path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><circle cx="4" cy="6" r="1"></circle><circle cx="4" cy="12" r="1"></circle><circle cx="4" cy="18" r="1"></circle>',
       sortAz: '<path d="M4 7h8"></path><path d="M4 12h6"></path><path d="M4 17h4"></path><path d="M17 6v12"></path><path d="m14 15 3 3 3-3"></path>',
-      folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"></path>'
+      folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"></path>',
+      globe: '<circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 0 0 18"></path><path d="M12 3a14 14 0 0 1 0 18"></path>'
     };
     var p = paths[name];
     if (!p) return fallback || '';
@@ -989,7 +990,7 @@
         // NO MAP PLUGIN, NO MAP BUTTON (user request): the action hands the
         // feed to the In-App Map, so with that plugin off it is a control that
         // can only fail.
-        (total > 0 && _isMapPluginEnabled() ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-map-all-btn" type="button" title="' + _discT('panel.discovery.mapAllTitle', 'Show all locations on map') + '">🌍 ' + _discT('panel.discovery.map', 'Map') + '</button>' : '') +
+        (total > 0 && _isMapPluginEnabled() ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-map-all-btn" type="button" title="' + _discT('panel.discovery.mapAllTitle', 'Show all locations on map') + '"><span aria-hidden="true">' + _discSvg('globe', '🌍') + '</span> ' + _discT('panel.discovery.map', 'Map') + '</button>' : '') +
       '</div>';
     var headerInnerHtml =
       '<div class="disc-header">' +
