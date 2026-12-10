@@ -706,20 +706,99 @@
   height: 1.05em;
 }
 
+/* Overflow "more" menu for secondary detail actions. */
+.cel-detail-more-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  margin-left: 0;
+}
+.cel-detail-more-btn {
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: 0 !important;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid rgba(255,255,255,0.16);
+  background: rgba(255,255,255,0.06);
+  color: var(--text-primary, #f8fafc);
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.cel-detail-more-btn:hover,
+.cel-detail-more-btn:focus-visible {
+  background: rgba(255,255,255,0.12);
+  border-color: rgba(255,255,255,0.28);
+}
+.cel-detail-more-btn:focus-visible,
+.cel-detail-menu-item:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+.cel-detail-more-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  min-width: 220px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(15, 23, 42, 0.96);
+  box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 20;
+}
+.cel-detail-more-menu[hidden] { display: none !important; }
+.cel-detail-menu-item {
+  width: 100%;
+  min-height: 40px;
+  margin: 0 !important;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary, #f8fafc);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+.cel-detail-menu-item:hover,
+.cel-detail-menu-item:focus-visible {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.1);
+}
+.cel-detail-menu-item.cel-detail-remind {
+  flex: 0 0 auto;
+  order: 0;
+  color: var(--warning, #f59e0b);
+}
+.cel-detail-menu-item.cel-detail-remind.is-scheduled {
+  color: var(--success);
+}
+
 @media (max-width: 420px) {
     #shell-inspector .insp-subpanel-overlay[data-subpanel="celestial-detail"] .insp-subpanel-footer { padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
     .cel-detail-actions { gap: 6px; }
     .cel-detail-cta,
-    .cel-detail-plan,
-    .cel-detail-remind { font-size: 11px; padding: 10px 8px; }
+    .cel-detail-plan { font-size: 11px; padding: 10px 8px; }
+    .cel-detail-menu-item { font-size: 11px; }
 }
 
-/* Three CTAs do not fit one 375px row with their labels intact; the reminder
-   takes the full width above calendar + plan instead of shrinking all three
-   into ellipses. */
 @media (max-width: 560px) {
-    .cel-detail-actions { flex-wrap: wrap; }
-    .cel-detail-remind { flex: 1 1 100%; order: -1; }
+    .cel-detail-actions { flex-wrap: nowrap; }
 }
 
 /* -- chart palette (panel-specific series colors; sourced here per AGENTS.md) */
