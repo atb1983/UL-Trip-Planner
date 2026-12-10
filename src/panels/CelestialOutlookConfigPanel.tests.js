@@ -9,6 +9,12 @@
  * The user explicitly asked that the "Major Solar System" group include the
  * Moon and the Sun, so those membership assertions are the point of this file.
  *
+ * The second contract locked here is the deduplication: a concept that exists on
+ * both surfaces (the widget filter `ne_cat_*` and the panel filter
+ * `cel_visibility_v1`) renders ONE row that writes BOTH keys. Planets used to
+ * appear twice — once under Major Solar System, once under Visible tonight —
+ * with two switches for the same idea.
+ *
  * Run with:  node src/panels/CelestialOutlookConfigPanel.tests.js
  */
 
@@ -27,9 +33,10 @@ const dictSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'i18n-dic
  * Load the panel into a sandbox and return the window object. `flags` seeds the
  * `ne_cat_<key>` localStorage values (absent = enabled, matching the widget).
  */
-function loadPanel(flags, i18nDict) {
+function loadPanel(flags, i18nDict, visHidden) {
   const store = {};
   Object.keys(flags || {}).forEach(function (k) { store['ne_cat_' + k] = flags[k] ? 'true' : 'false'; });
+  if (visHidden) store.cel_visibility_v1 = JSON.stringify(visHidden);
   const localStorage = {
     getItem: (k) => (k in store ? store[k] : null),
     setItem: (k, v) => { store[k] = String(v); },
@@ -135,6 +142,42 @@ const allOff = loadPanel({ sun: false, golden: false, moon: false, planet: false
 assert(/class="pref-switch necfg-gswitch" data-neg-key="major" aria-checked="false"/.test(allOff),
   'a fully disabled group renders aria-checked=false');
 
+// ─── One row per concept, both surfaces ────────────────────────────────────
+
+// Planets is the concept that used to be duplicated: the Major Solar System
+// group's row and the panel's "Visible tonight objects" row were two switches
+// writing two different keys for the same thing.
+assert.equal((html.match(/data-nevis-key="planet"/g) || []).length, 1,
+  'Planets renders exactly one row (no second switch in Visible tonight objects)');
+assert(/data-necat-key="planet"[^>]*data-nevis-key="planet"/.test(html),
+  'the Planets switch carries both the widget and the panel key');
+assert(!/data-nevis-key="planet"[^>]*data-necat-key/.test(html),
+  'the shared row is not rendered a second time as a panel-only row');
+assert(/data-necat-key="meteor"[^>]*data-nevis-key="meteor"/.test(html),
+  'meteor showers drive the card and the panel from one switch');
+assert(/data-nevis-key="star"/.test(html) && !/data-necat-key="star"/.test(html),
+  'panel-only concepts still write only the panel key');
+
+const panelLoader = loadPanel({});
+assert.equal(typeof panelLoader.sandbox._necfgSetCategory, 'function',
+  'the one writer for a category is a module function (testable, not inline)');
+panelLoader.sandbox._necfgSetCategory(panelLoader.sandbox._necfgCategoryByKey('planet'), false);
+assert.equal(panelLoader.store.ne_cat_planet, 'false',
+  'turning a shared concept off writes the widget key');
+assert.equal(panelLoader.store.cel_visibility_v1, '["planet"]',
+  'turning a shared concept off hides it in the panel too');
+panelLoader.sandbox._necfgSetCategory(panelLoader.sandbox._necfgCategoryByKey('planet'), true);
+assert.equal(panelLoader.store.ne_cat_planet, 'true', 'turning it back on restores the widget key');
+assert.equal(panelLoader.store.cel_visibility_v1, '[]', 'turning it back on unhides it in the panel');
+
+// A panel-hidden type also reads as off here, so the row and the panel agree
+// even when the panel's own visibility dialog made the change.
+const panelHidden = loadPanel({}, null, ['moon']).win.CelestialOutlookConfigPanel.getContent();
+assert(/data-necat-key="moon"[^>]*aria-checked="false"/.test(panelHidden),
+  'a type hidden in the panel renders its shared row as off');
+assert(/data-neg-count="major">3 of 4 on/.test(panelHidden),
+  'the group count reflects both stores (a panel-hidden type is not "on")');
+
 // ─── Persistence contract ──────────────────────────────────────────────────
 
 assert(/localStorage\.getItem\('ne_cat_' \+ key\) !== 'false'/.test(src),
@@ -145,6 +188,8 @@ assert(/widget\.celestialOutlook\.config\.atLeastOne/.test(src),
   'the at-least-one-category rule is still enforced');
 assert(/globalRegenerateCelestialOutlook/.test(src),
   'a change re-renders the dashboard card immediately');
+assert(/window\._celApplyFilters/.test(src),
+  'a change re-filters the open panel immediately (both surfaces refresh)');
 
 // ─── Group switch CSS + i18n ───────────────────────────────────────────────
 
