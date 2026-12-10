@@ -1380,21 +1380,6 @@ function _celestialPanelTonightHtml(targets, S, tonightEvents) {
   }
   targets = targets || [];
   tonightEvents = tonightEvents || [];
-  var peek = '';
-  var eventNames = [];
-  for (var ei = 0; ei < tonightEvents.length && ei < 3; ei++) {
-    if (tonightEvents[ei] && tonightEvents[ei].name) eventNames.push(tonightEvents[ei].name);
-  }
-  var eventsLine = tonightEvents.length
-    ? (_escCele(String(tonightEvents.length)) + ' ' + _escCele(S.t('panel.celestial.tonightEvents', 'events tonight')) + (eventNames.length ? ': ' + _escCele(eventNames.join(' · ')) : ''))
-    : _escCele(S.t('panel.celestial.noEventsTonight', 'No main events tonight'));
-  var visibleLine = targets.length
-    ? (_escCele(String(targets.length)) + ' ' + _escCele(S.t('panel.celestial.visibleObjectsTonight', 'visible objects')))
-    : _escCele(S.t('panel.celestial.noVisibleTonight', 'No visible objects'));
-  peek = '<div class="cel-tonight-peek">'
-    + '<div class="cel-tonight-peek-row"><span class="cel-tonight-peek-dot" aria-hidden="true"></span><span class="cel-tonight-peek-label">' + _escCele(S.t('panel.celestial.tonightPeekEvents', 'Tonight’s events')) + '</span><span class="cel-tonight-peek-value">' + eventsLine + '</span></div>'
-    + '<div class="cel-tonight-peek-row"><span class="cel-tonight-peek-dot cel-tonight-peek-dot--sky" aria-hidden="true"></span><span class="cel-tonight-peek-label">' + _escCele(S.t('panel.celestial.tonightPeekVisible', 'Visible tonight')) + '</span><span class="cel-tonight-peek-value">' + visibleLine + '</span></div>'
-    + '</div>';
   var html = '<div class="cel-deepsky-section">'
     + '<div class="cel-deepsky-toggle cel-deepsky-heading">'
     +   '<span class="cel-deepsky-toggle-ico" aria-hidden="true">' + _celSvg('svgTelescope', '🔭') + '</span>'
@@ -1402,7 +1387,6 @@ function _celestialPanelTonightHtml(targets, S, tonightEvents) {
     +     '<span class="cel-deepsky-toggle-title">' + _escCele(S.t('panel.celestial.visibleTonight', 'Visible Tonight')) + ' <span class="cel-deepsky-toggle-sub">· ' + _escCele(String(targets.length)) + '</span></span>'
     +   '</span>'
     + '</div>'
-    + peek
     + '<div class="cel-deepsky-grid">';
   for (var i = 0; i < targets.length; i++) {
     var d = targets[i];
