@@ -1123,6 +1123,7 @@
     // The group header already names this level; repeating it under every item
     // made the Accessories rows read "Accessories · Accessories".
     if (sub && groupLabel && sub.toLowerCase() === String(groupLabel).toLowerCase()) sub = '';
+    if (sub && (_groupBy === 'subcategory' || _groupBy === 'activity')) sub = '';
     var tempCell = _tempCellHtml(item);
     var linkUrl = (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) ? item.url : '';
     // The activities the grouping does NOT show (each item lives in one group
