@@ -350,6 +350,7 @@ const gearLogicHandler = createGearLogicHandler({
 // Lazy singleton: the CelesTrak/SGP4 service is created on first use so
 // boot time stays untouched and tests can inject their own externalFetch.
 let starlinkDataService = null;
+let trackedSatellitesService = null;
 const astroHandler = createAstroHandler({
   getLunarPresenter: () => context.LunarPhasePresenter || globalThis.LunarPhasePresenter,
   getAstroPresenter: () => context.AstroEventsPresenter || globalThis.AstroEventsPresenter,
@@ -358,6 +359,12 @@ const astroHandler = createAstroHandler({
       starlinkDataService = new StarlinkDataService({ externalFetch });
     }
     return starlinkDataService;
+  },
+  getTrackedSatellitesService: () => {
+    if (!trackedSatellitesService) {
+      trackedSatellitesService = new TrackedSatellitesService({ externalFetch });
+    }
+    return trackedSatellitesService;
   },
 });
 // PR-A8 slice 5 — location domain handler (reverseGeocode / validateLocation /
