@@ -152,6 +152,27 @@ assert.strictEqual(S.buildTripDetailHtml('not a trip'), '', 'non-object trip →
     'non-coords, no-location trip stays empty (no fabricated location)');
 }
 
+// ─── buildHeroBanner: bodyExtra renders inside .hero-body ──
+// The Celestial hero's day stepper lives between the subtitle and the stats; a
+// sibling block would lose the title column's alignment. The hero owns the slot
+// so a panel does not have to hand-roll a second hero to hold a control.
+{
+  const html = S.buildHeroBanner({
+    classPrefix: 'cel',
+    title: 'Celestial Outlook',
+    subtitle: 'Upcoming events',
+    bodyExtra: '<span class="cel-day-nav">nav</span>',
+    stats: [{ value: 3, label: 'Events' }]
+  });
+  assert.ok(html.indexOf('<div class="cel-hero-extra"><span class="cel-day-nav">nav</span></div>') !== -1,
+    'bodyExtra renders in its own slot');
+  const bodyStart = html.indexOf('<div class="cel-hero-body">');
+  const bodyEnd = html.indexOf('</div>', html.indexOf('</div>', bodyStart) + 6);
+  assert.ok(html.indexOf('cel-hero-extra') > bodyStart && html.indexOf('cel-hero-extra') < html.indexOf('cel-hero-stats'),
+    'bodyExtra sits inside .hero-body, after the subtitle and before the stats');
+  assert.ok(bodyEnd > bodyStart, 'hero body markup stays balanced');
+}
+
 // ─── buildHeroBanner: informational stats carry the hero-stat pill class ──
 // User request: the "Next main event" stat rendered as a bare <span> and
 // looked detached from the pill row. Both clickable (filter) and plain

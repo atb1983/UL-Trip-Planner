@@ -92,8 +92,12 @@ assert.ok(!/nextEvent: nextEv \? \{/.test(panelSrc),
   'hero no longer renders its own next-event spotlight (moved to the card)');
 assert.match(panelSrc, /class=\"cel-solar-context\"/,
   'solar-context card still exists as the combined current+next surface');
-assert.match(panelSrc, /cel-solar-context-summary-toggle[\s\S]+?panel\.celestial\.tonightContext/,
+// The summary title is a variable now: "Tonight" for today, "Night of …" once
+// the hero's day stepper moves the focus.
+assert.match(panelSrc, /cel-solar-context-summary-toggle[\s\S]+?tonightTitle/,
   'card hosts the collapsible Tonight summary');
+assert.match(panelSrc, /'panel\.celestial\.tonightContext', 'Tonight'/,
+  'the summary title keeps the Tonight label for today');
 assert.match(panelSrc, /cel-hero-spotlight cel-solar-context-next[\s\S]+?cel-hero-countdown/,
   'card hosts the next-event spotlight with its countdown');
 assert.match(panelSrc, /cel-solar-context-summary-toggle[\s\S]+?cel-solar-context-body[\s\S]+?cel-hero-spotlight cel-solar-context-next/,
@@ -117,8 +121,8 @@ assert.equal((panelSrc.match(/html \+= _celestialPanelTonightHtml\(/g) || []).le
 // Consolidation (user request 2026-09): the Visible Tonight list is the single
 // tonight surface — every category, not just deep-sky objects — and the
 // .cel-filters chips filter it alongside the event rows.
-assert.match(panelSrc, /function _celestialPanelTonightTargets\(ctx, enrichedSky, starlinkCached\)/,
-  'the tonight list is built from every category (deep-sky + solar system + Starlink)');
+assert.match(panelSrc, /function _celestialPanelTonightTargets\(ctx, enrichedSky, starlinkCached, atDate\)/,
+  'the tonight list is built from every category (deep-sky + solar system + Starlink) for a chosen night');
 assert.match(panelSrc, /var SOLAR_BODIES = \['Moon',[\s\S]+?type: body === 'Moon' \? 'moon' : 'planet'/,
   'solar-system bodies join the tonight list with canonical moon/planet types');
 assert.match(panelSrc, /type: 'satellite'[\s\S]+?visibleTonight:/,
@@ -260,12 +264,41 @@ assert(tonightFnSrc.indexOf('TrackedSatellitesService') !== -1
   && tonightFnSrc.indexOf("type: 'tracked-satellite'") !== -1,
   'Visible Tonight adds tracked satellite passes from the cached snapshot');
 
+// The hero carries the Sky panel's inline day stepper (‹ Today · Dec 13 ›), and
+// the card beneath it renders for THAT day: counts, Next Up and Visible Tonight
+// all follow the label, so the stepper can never head a different night than the
+// one it shows (user request 2026-12-10).
+assert.match(panelSrc, /bodyExtra: _celDayNavHtml\(S\)/,
+  'the hero receives the day stepper through the shared hero slot');
+assert.match(panelSrc, /id="cel-day-prev"/, 'the stepper has a previous-day button');
+assert.match(panelSrc, /id="cel-day-next"/, 'the stepper has a next-day button');
+assert.match(panelSrc, /lunar-nav-inline sky-nav-inline cel-day-nav/,
+  'the stepper reuses the shared inline nav classes, not a bespoke control');
+assert.match(panelSrc, /var _celDayOffset = 0;/, 'the day focus starts at today');
+assert.match(panelSrc,
+  /_shiftDay\(-1\)[\s\S]+?_shiftDay\(1\)/,
+  'both arrows shift the focus and re-render');
+assert.match(panelSrc, /if \(next < 0\) next = 0;[\s\S]+?CEL_DAY_FOCUS_MAX/, 'the focus never goes before today');
+assert.match(panelSrc, /_celIsSameDay\(events\[te\]\.date, dayFocusDate\)/,
+  'the events-today count follows the focused day');
+assert.match(panelSrc, /_celestialPanelTonightTargets\(missionCtx, enrichedSky, isTodayFocus \? starlinkCached : null, dayFocusDate\)/,
+  'Visible Tonight is computed for the focused night');
+assert.match(panelSrc, /var tonightTitle = isTodayFocus[\s\S]+?'panel\.celestial\.nightOf'/,
+  'a future night names itself instead of saying "Tonight"');
+const unmountSrc = panelSrc.slice(panelSrc.indexOf('function celestialPanelUnmount'));
+assert(unmountSrc.indexOf('_celDayOffset = 0;') !== -1, 'unmount resets the focus to today');
+
+// The spotlight must OPEN the event it names. It used events[0] — the list head —
+// so a card could announce the ISS pass and open a NEO hours away.
+assert.match(panelSrc, /var heroNext = _celNextUpEvent\(events[\s\S]{0,400}?_openCelestialEventDetail\(heroNext\)/,
+  'the hero spotlight opens the same event it displays');
+
 // Next Up is the SOONEST event still ahead, not events[0]: the list is grouped
 // for reading, so its head was often hours away while an ISS pass left sooner.
-assert.match(panelSrc, /var nextEv = _celNextUpEvent\(events\);/,
-  'the hero asks the next-up resolver instead of taking the list head');
-assert.match(panelSrc, /function _celNextUpEvent\(events\)[\s\S]+?ms < nowMs/,
-  'the resolver ignores anything already past');
+assert.match(panelSrc, /var nextEv = _celNextUpEvent\(events, isTodayFocus \? Date\.now\(\) : dayFocusDate\.getTime\(\)\);/,
+  'the hero asks the next-up resolver for the focused day instead of taking the list head');
+assert.match(panelSrc, /function _celNextUpEvent\(events, sinceMs\)[\s\S]+?ms < nowMs/,
+  'the resolver ignores anything already past (or before the focused day)');
 assert.match(cssSrc, /\.cel-starlink-toggle \{/,
   'Starlink disclosure summary row is styled');
 assert.match(cssSrc, /\.cel-starlink-section\[open\] \.cel-starlink-chevron/,
