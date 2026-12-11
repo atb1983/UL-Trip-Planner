@@ -148,8 +148,10 @@ async function runTests() {
   assert(/aria-live="polite"/.test(mjsSrc), 'event list uses a polite live region');
   assert(/aria-busy="true"/.test(mjsSrc), 'event list starts in a busy loading state');
   // Showcase format (2026-08 user request): the card shows ONLY the next
-  // MAIN event on a cinematic night-sky stage + ONE "Next up" row for the
-  // chronologically-nearest other event. No 3-card list, no count badge.
+  // MAIN event on a cinematic night-sky stage + ONE "Next up" row for the next
+  // event in importance order (user report 2026-12-11: the row named whichever
+  // event came next in time, so a routine flyby outranked a shower days out).
+  // No 3-card list, no count badge.
   assert(!/ne-hero-count/.test(mjsSrc), 'expanded hero has no events-ahead count badge');
   assert(!/ne-card-main|ne-card-featured/.test(mjsSrc), 'no 3-card list markup remains (buildEventCard removed)');
   assert(!/function buildEventCard/.test(mjsSrc), '3-card list builder removed');
@@ -702,6 +704,55 @@ async function runTests() {
     var nextPayload = inspectorCalls[inspectorCalls.length - 1].props.event;
     assert(nextPayload && nextPayload.name === slot2._neNextUp.name,
       'tapping the next-up row opens THAT event\u2019s detail');
+  }
+
+  // User report 2026-12-11: "it is good that we show the next main event. but
+  // this row should show what is the main event or most important event". The
+  // row must be the NEXT EVENT IN THE CARD'S OWN IMPORTANCE ORDER, not the one
+  // nearest in time — and the 18 s rotation already walks significance order,
+  // so the row used to change meaning on the first tick.
+  {
+    const sbN = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    const day = 24 * 60 * 60 * 1000;
+    const at = (days) => new Date(Date.now() + days * day + 22 * 3600e3).toISOString();
+    sbN.sandbox.window.appDataStore = { getHomeLocation: function () { return { lat: 40.41, lon: -3.7, name: 'Madrid' }; } };
+    sbN.sandbox.window.API = { rpc: function () {} };
+    sbN.sandbox.window.cachedRpc = function (method) {
+      if (method === 'getCurrentWeather') {
+        return Promise.resolve({ sunrise: at(0), sunset: at(0) });
+      }
+      // A meteor shower TONIGHT leads; a planet opposition in five days is the
+      // next thing that matters. A moon phase in two days is closer in time but
+      // rates below the opposition — the old rule picked that one.
+      return Promise.resolve({ events: [
+        { name: 'Perseids peak', type: 'meteor', date: at(0.4) },
+        { name: 'Saturn opposition', type: 'planet', date: at(5) },
+        { name: 'Full Moon', type: 'moon', date: at(2) }
+      ] });
+    };
+    sbN.sandbox.window.cachedRpc.getCachePolicies = function () {
+      return { getCurrentWeather: { ttl: 21600 }, getAstroEventsData: { ttl: 43200 } };
+    };
+    sbN.sandbox.window.setInterval = function () { return 0; };
+    sbN.sandbox.window.clearInterval = function () {};
+    vm.runInContext(stripEsm(mjsSrc), sbN.sandbox);
+    const slotN = buildMockSlot();
+    sbN.sandbox.window.mountCelestialOutlookWidget(slotN);
+    await new Promise(function (res) { setTimeout(res, 10); });
+    assert(Array.isArray(slotN._neEvents) && slotN._neEvents.length > 1,
+      'precondition: the card has more than one event to rank');
+    const ranked = slotN._neEvents || [];
+    assert(ranked[0] && ranked[0].name === 'Perseids peak',
+      'the meteor shower leads the card (got ' + (ranked[0] && ranked[0].name) + ')');
+    assert(slotN._neNextUp && slotN._neNextUp.name === 'Saturn opposition',
+      'the next-up row states the next event by IMPORTANCE, not the nearest in time (got '
+        + (slotN._neNextUp && slotN._neNextUp.name) + ')');
+    const fullIdx = ranked.map(function (e) { return e.name; }).indexOf('Full Moon');
+    assert(fullIdx > 1,
+      'precondition: the closer-in-time moon phase ranks BELOW the opposition in importance (index '
+        + fullIdx + ' of ' + ranked.length + ')');
+    assert(!/ne-next-up-name">Full Moon/.test(slotN._innerHTML),
+      'and the closer moon phase is not the row the reader sees');
   }
 
   console.log('\nCelestialOutlookWidget.mjs: static source check (no ESM, window-attached)');
