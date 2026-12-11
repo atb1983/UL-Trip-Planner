@@ -1402,6 +1402,17 @@ function _ghostRow(name, entry) {
     // demote it — see the "packed wins from either side" contract.
     var explicitlyUnpacked = _untickedKeySet(map);
     var universe = opts.universe || _gearUniverse({ planItems: plan, ghosts: ghosts, closetItems: opts.closetItems });
+    // THE RETIRED ANIMALS' WATER ROW IS NOT COUNTED (user request 2026-12-11:
+    // "pet water shouldn't be an independent row anymore"). Its litres are part
+    // of the Water Carry, so a checklist written by an earlier build keeps a
+    // "Pet Water 0.1L" key that nothing can tick and every count carries — the
+    // pack read 28 rows and one permanent "not packed". The writer refuses new
+    // ones; this is the same rule for the ones already stored, so the count,
+    // the ticks and the list of what is left all agree without waiting for a
+    // sweep to run on the surface that happens to be open.
+    if (universe && universe.length) {
+      universe = universe.filter(function (e) { return !_retiredPetWaterName(e && (e.name || e.key)); });
+    }
     // The rows the list actually drew, when a mount has published them. A
     // checklist entry outside this set has no row to tick; see the plan-row
     // rule in the leftovers loop below.
@@ -3284,6 +3295,15 @@ function _ghostRow(name, entry) {
       }
     } catch (_) { /* unreadable list → no mirror */ }
     return out;
+  }
+
+  /** The PLAN'S retired animals'-water row ("Pet Water 0.1L"), by normalized
+   *  name: base plus an amount. A closet item of the reader's that merely starts
+   *  with those words ("Pet Water Bottle") carries no digits and stays. */
+  function _retiredPetWaterName(name) {
+    var n = _normGearName(name || '');
+    if (!n) return false;
+    return /^petwater\d/.test(n) || /^aguaparalamascota\d/.test(n);
   }
 
   /** Is this checklist row one a PLAN wrote? (name is normalized here) */
@@ -11481,6 +11501,31 @@ function _scanTripTemps(dayArr, draft) {
     // reads; this writer uses it.
     var statedKey = (opts.syncKey && String(opts.syncKey).trim()) || '';
     var key = statedKey || _checklistKeyFor(state, name);
+    // THE ANIMALS' WATER IS NOT A ROW OF ITS OWN (user request 2026-12-11: "pet
+    // water shouldn't be an independent row anymore"). Its litres sit inside the
+    // Water Carry the plan states, so the checklist must not hold a Pet Water
+    // entry — and a sweep that removes it after the fact loses the race with
+    // whichever writer puts it back (the row survived every sweep on the Active
+    // Trip, whose plan section never mounts the planner that would sweep it).
+    // Refusing it at the ONE writer is what makes the rule hold: "Pet Water
+    // 0.1L" cannot be added, ticked or ghosted. A closet item the reader owns
+    // that happens to carry those words is theirs and is untouched — this only
+    // refuses the PLAN's spelling, which is the one the planner derived.
+    if (name && action !== 'remove' && action !== 'rename') {
+      var petFam = '';
+      try { petFam = gearPackHydrationKeyForName(name) || ''; } catch (_) { petFam = ''; }
+      if (petFam === 'petWater') {
+        var ownedPet = false;
+        try {
+          var closetList = _getGearItems() || [];
+          var wantPet = _normGearName(name);
+          for (var cpi = 0; cpi < closetList.length; cpi++) {
+            if (_normGearName(closetList[cpi] && closetList[cpi].name) === wantPet) { ownedPet = true; break; }
+          }
+        } catch (_) { ownedPet = false; }
+        if (!ownedPet) return result;
+      }
+    }
     var setEntry = function (value) {
       if (key) state[key] = value;
       // PACKING A REMOVED ROW PUTS IT BACK ON THE LIST (`PACK_EXCLUDED_KEY`).

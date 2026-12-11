@@ -14815,6 +14815,14 @@ function mountGearPackWidget(slotEl, props) {
           var it = items[i] || {};
           var name = it.name || it.item || it._name || '';
           if (!name) continue;
+          // THE ANIMALS' WATER IS NOT A ROW (see the writer's guard): a checklist
+          // written by an earlier build still holds one, and every surface that
+          // lists rows — the Active Trip's pack debug included — would keep
+          // drawing an item the plan states as a line under Water Carry. Only the
+          // PLAN'S shape is dropped ("Pet Water 0.1L"); a closet item the reader
+          // owns that starts with the same words is theirs.
+          var petShape = /^(?:pet water|agua para la mascota)\s+\d/i;
+          if (petShape.test(String(name).trim())) continue;
           var key = _normGearName(name);
           if (!key || !_packedKeyHas(packed, name)) continue;
           var cat = '';
@@ -15588,7 +15596,26 @@ function mountGearPackWidget(slotEl, props) {
           var g = found ? Number(found.grams) : 0;
           return g > 0 ? g : 0;
         };
-        var grams = sumGrams('Water Carry', 'water') + sumGrams('Pet Water', 'petWater');
+        // THE ANIMALS' WATER IS A LINE IN THE CARRY, NOT A ROW, so it has no
+        // checklist entry to find — the plan mirror is where the planner states
+        // it (`gearPackPlanMirrorRows`, written by `syncPlanRows`). Falling back
+        // to the mirror keeps the on-trail card's "whole bag" figure whole
+        // without giving the share a row of its own again.
+        var petG = sumGrams('Pet Water', 'petWater');
+        if (!(petG > 0)) {
+          try {
+            var petMirror = gearPackPlanMirrorRows() || [];
+            for (var pmi = 0; pmi < petMirror.length; pmi++) {
+              var pr = petMirror[pmi] || {};
+              var pfam = '';
+              try { pfam = gearPackHydrationKeyForName(pr.name) || ''; } catch (_) { pfam = ''; }
+              if (pfam !== 'petWater') continue;
+              petG = Number(pr.grams) || 0;
+              if (petG > 0) break;
+            }
+          } catch (_) { petG = 0; }
+        }
+        var grams = sumGrams('Water Carry', 'water') + petG;
         if (!(grams > 0)) return 0;
         return Math.round((grams / 1000) * 100) / 100;
       } catch (_) { return 0; }

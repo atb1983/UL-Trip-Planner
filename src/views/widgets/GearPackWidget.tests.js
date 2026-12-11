@@ -5071,16 +5071,29 @@ async function runTests() {
       'the pack states the litres it carries (got ' + bridge.carriedWaterL() + ')');
     // …AND THE DOG WATER IS WATER THE PACK CARRIES (user report 2026-12-05):
     // the human row and the whole bag are two answers, so the planner keeps
-    // `carriedWaterL` and the on-trail card asks this one.
-    bridge.addMealRow({
+    // `carriedWaterL` and the on-trail card asks this one. IT IS NOT A ROW OF
+    // ITS OWN (user instruction 2026-12-11: "pet water shouldn't be an
+    // independent row anymore"): the writer refuses it, and the figure comes
+    // from the plan's own mirror — the share rides in the Water Carry.
+    const petWritten = bridge.addMealRow({
       name: 'Pet Water 0.1L', item: 'Pet Water', grams: 100,
       category: 'Cook & Hydration', sub: 'Hydration', hydKey: 'petWater',
       packed: false, oldName: '',
     });
+    t.assert(bridge.hasRow('Pet Water 0.1L') === false,
+      'the animals\u2019 water never becomes a checklist row');
+    t.assert(!petWritten || petWritten.changed !== true,
+      'and the refused write reports no change');
+    bridge.syncPlanRows([
+      { name: 'Water Carry 1.0L', item: 'Water Carry', weight: 1000,
+        category: 'Cook & Hydration', sub: 'Hydration', hydKey: 'water' },
+      { name: 'Pet Water 0.1L', item: 'Pet Water', weight: 100,
+        category: 'Cook & Hydration', sub: 'Hydration', hydKey: 'petWater' },
+    ]);
     t.assert(bridge.carriedWaterL() === 1,
       'the person\u2019s row alone stays the planner\u2019s figure (got ' + bridge.carriedWaterL() + ')');
     t.assert(bridge.carriedWaterWithPetL() === 1.1,
-      'and the bag\u2019s figure includes the pet bottle (got ' + bridge.carriedWaterWithPetL() + ')');
+      'and the bag\u2019s figure includes the pet water from the plan (got ' + bridge.carriedWaterWithPetL() + ')');
     if (!carried || carried.name !== 'Water Carry 1.0L') {
       bridge.addMealRow({
         name: 'Water Carry 1.0L', item: 'Water Carry', grams: 1000,
