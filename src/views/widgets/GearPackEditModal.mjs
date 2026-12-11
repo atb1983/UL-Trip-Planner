@@ -1967,12 +1967,39 @@ function packListCounts(el, context) {
     } catch (_) { /* not a plan line */ }
     return false;
   };
+  // THE SECTION THE LIST DRAWS IS THE ROW, read from the DOM rather than only
+  // from the plan-row store: the lines under `[data-gp-sub-plan]` are the plan's
+  // own rows whatever `td_gear_plan_rows` happens to remember (a derived row
+  // written by the sync, or by an older build, is not in that list), and the
+  // section's own tick is their one verdict. Without this the footer counted
+  // every line: "5 of 40 Packed" over a band whose head states "1 row from the
+  // plan" (user report 2026-12-11).
+  // …and it is found through the same door `discoverVisiblePackNames` uses: the
+  // argument is the FOOTER, so the list is the modal main column beside it.
+  var planHost = null;
+  try {
+    planHost = (el && el.getAttribute && el.getAttribute('data-gp-em-main') !== null)
+      ? el
+      : (el && el.parentNode && el.parentNode.querySelector
+        ? el.parentNode.querySelector('[data-gp-em-main]') : null);
+  } catch (_) { planHost = null; }
+  var planSectionEl = (planHost && planHost.querySelector) ? planHost.querySelector('[data-gp-sub-plan]') : null;
+  var planDrawnNames = {};
+  if (planSectionEl && planSectionEl.querySelectorAll) {
+    var planDrawnRows = planSectionEl.querySelectorAll('[data-gp-item], [data-gp-missing]') || [];
+    for (var pdi = 0; pdi < planDrawnRows.length; pdi++) {
+      var pdName = planDrawnRows[pdi] && planDrawnRows[pdi].getAttribute
+        ? String(planDrawnRows[pdi].getAttribute('data-gp-item') || '')
+        : '';
+      if (pdName) planDrawnNames[norm(pdName)] = true;
+    }
+  }
   var planLines = 0;
   var planLinesPacked = 0;
   var visiblePacked = 0;
   var visibleTotal = 0;
   for (var vi = 0; vi < visibleNames.length; vi++) {
-    if (planIsRow(visibleNames[vi])) {
+    if (planDrawnNames[norm(visibleNames[vi])] || planIsRow(visibleNames[vi])) {
       planLines++;
       if (packedHas(packedKeys, visibleNames[vi])) planLinesPacked++;
       continue;
@@ -1992,6 +2019,13 @@ function packListCounts(el, context) {
           && secBridge.planSectionPacked() === true);
       }
     } catch (_) { sectionPacked = false; }
+    // …and the DRAWN section's checkbox is the verdict the user actually sees
+    // and ticks, so it outranks a stale line tick (an AUTO pack ticks the
+    // section, not its meals).
+    var planSecCb = (planSectionEl && planSectionEl.querySelector)
+      ? planSectionEl.querySelector('[data-gp-plan-sec-cb]')
+      : null;
+    if (planSecCb && planSecCb.getAttribute && planSecCb.getAttribute('aria-checked') === 'true') sectionPacked = true;
     if (sectionPacked || planLinesPacked > 0) visiblePacked++;
   }
   // `visibleNames` stays the FULL drawn list: Pack All must still reach every
