@@ -17471,10 +17471,13 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'Water Carry renders UNpacked by default (nothing auto-packed)');
     t.assert(waterRow.indexOf('gp-sub">Bottle<') !== -1,
       'the Water Carry row captions itself from its sub, not the accessory fallback');
-    t.assert(waterRow.indexOf('data-gp-layer="bottle"') !== -1,
-      'the strip wears the layer its own sub classifies to (bottle), not accessory');
-    t.assert(/gp-worn-toggle--cons[\s\S]{0,900}>\s*Consumable/.test(waterRow),
-      'derived rows count as Consumable (consumable weightType)');
+    // A PLAN LINE HAS NO GEAR CHROME (user request 2026-12-11): no layer strip, no
+    // Consumable button — but it still STATES it is a consumable, which is what
+    // the totals count.
+    t.assert(waterRow.indexOf('gp-item--plan') !== -1 && waterRow.indexOf('gp-layer-strip') === -1,
+      'a derived row is a plan line — no layer strip, no coloured edge');
+    t.assert(waterRow.indexOf('data-gp-counts-as="consumable"') !== -1,
+      'and it still states it counts as a Consumable (consumable weightType)');
     t.assert(waterRow.indexOf('1.10 kg') !== -1,
       'Water Carry weight states the derived volume in kg (1100 g formatted)');
     // A derived row has no closet entry to edit: its name and amount come from
@@ -17672,8 +17675,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // ONE CHECKBOX FOR THE WHOLE SECTION (user request 2026-12-11). The plan's
     // rows are a read-only mirror of the Hydration & Nutrition card, so a row
     // carries no tick of its own; the section's checkbox is the one control.
-    t.assert(row.indexOf('gp-cb--mirror') !== -1 && row.indexOf('data-gp-cb=') === -1,
-      'AUTO: a plan row is a mirror line — the section owns the one tick (got '
+    t.assert(row.indexOf('gp-item--plan') !== -1 && row.indexOf('data-gp-cb=') === -1,
+      'AUTO: a plan line carries no box of its own — the section owns the one tick (got '
         + cbTag.slice(0, 120) + ' | ' + row.slice(0, 200) + ')');
     t.assert(/data-gp-plan-sec-cb/.test(html),
       'and the section carries that one checkbox');
@@ -17698,7 +17701,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const atM = htmlM.indexOf('data-gp-item="Water Carry 1.0L"');
     const rowM = htmlM.slice(atM - 500, atM + 1400);
     const cbM = (/<div class="gp-cb([^"]*)"[^>]*>/.exec(rowM) || [])[0] || '';
-    t.assert(rowM.indexOf('gp-cb--mirror') !== -1 && rowM.indexOf('data-gp-cb=') === -1
+    t.assert(rowM.indexOf('data-gp-cb=') === -1 && rowM.indexOf('gp-item--plan') !== -1
       && rowM.indexOf('gp-badge-sync') === -1,
       'MANUAL: the identical mirror line — the mode decides who writes the row, not who ticks it (got '
         + cbM.slice(0, 200) + ')');
@@ -22057,8 +22060,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const htmlS = String(slotS._innerHTML);
     const rowSAt = htmlS.indexOf('data-gp-item="Chia &amp; coconut pudding"');
     const rowS = rowSAt === -1 ? '' : htmlS.slice(htmlS.lastIndexOf('<div class="gp-item', rowSAt), htmlS.indexOf('class="gp-item', rowSAt + 10));
-    t.assert(rowS.indexOf('gp-cb--synced') === -1 && rowS.indexOf('gp-cb--mirror') !== -1,
-      'a plan row is a mirror line — nothing claims it is locked, and the section owns the tick');
+    t.assert(rowS.indexOf('gp-cb--synced') === -1 && /class="gp-cb/.test(rowS) === false,
+      'a plan line has no box — nothing claims it is locked, and the section owns the tick');
     t.assert(rowS.indexOf('gp-badge-sync') === -1 && rowS.indexOf('AUTO sync') === -1,
       'and no badge claims the sync keeps it packed (got ' + rowS.slice(0, 420) + ')');
     t.assert(rowS.indexOf('Hydration / Nutrition') !== -1,
