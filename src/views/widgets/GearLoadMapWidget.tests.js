@@ -2179,6 +2179,18 @@ const run = async () => {
        rendering change. The rim is decorative chrome around the text. */
     ok(/\.glmpack-in\{[^}]*inset:0/.test(SRC),
       'the label keeps its full box \u2014 the rim costs no text width');
+    /* THE LABEL IS MEASURED IN PIXELS, so it must LAY OUT in pixels: the fit
+       gives each line `fs + 1.2` px and the weight `fs * 0.82 + 1.5` px, while
+       the text used to inherit the page's 1.5 line-height — a third more height
+       than the fit promised, which is what pushed the weight onto a line of its
+       own and left the boxes padded out (user report 2026-12-10: "reduce the
+       height and waste of real estate"). Pinned so the two cannot drift apart
+       again: a taller inherited line-height silently undoes the fit. */
+    ok(/\.glmpack-item \.g\{[^}]*line-height:1\.12/.test(SRC)
+      && /\.glmpack-item \.gw\{[^}]*line-height:1\.06/.test(SRC),
+    'the label declares the line-heights its own fit assumes (no inherited 1.5)');
+    ok(/\.glmpack-in\{[^}]*padding:0 2px/.test(SRC),
+      'the label box adds no vertical padding on top of the measured text');
     /* And the light must MOVE when the pack turns, or the boxes read as printed
        cards at any angle: `applyOrbit` writes the gradient direction from the
        yaw sign. */
