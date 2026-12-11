@@ -29852,6 +29852,14 @@ if (typeof window !== 'undefined') {
   // scripts/window-namespace-repo-baseline.json like every other global here.
   window.atRoutePanelToSideInspector = atRoutePanelToSideInspector;
   window.globalOpenActiveTripMap = globalOpenActiveTripMap;
+  // THE FULL READ-ONLY MAP, ON THE WINDOW (user report 2026-12-11: "tapping
+  // [the Map rail tab] should also open the same as when we tap [the route
+  // map]"). The route panel's map, the route card's preview and the rail's Map
+  // tab all ask `window.atOpenCanvasMapReadOnly` — the seam that opens the map
+  // on THIS canvas's route — but nothing ever published it, so every one of
+  // those checks answered "no seam" and each surface fell back to its own mount.
+  // Published once, here, beside the other Active Trip seams.
+  window.atOpenCanvasMapReadOnly = atOpenCanvasMapReadOnly;
   // Shared trip-route assembler (map opener + Trip Route widget).
   window.globalGetActiveTripRoute = globalGetActiveTripRoute;
   // Designer edit opener for the Trip Route widget empty-state CTA.

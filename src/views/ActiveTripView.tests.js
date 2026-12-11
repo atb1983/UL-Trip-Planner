@@ -18815,6 +18815,15 @@ tester.group('Trip Map Preview card is designer-only; hydration serves a host th
     && sb.atOpenCanvasMapReadOnly(currentCanvas, { id: 'stale' });
   tester.assert(openedCurrent === true && mountCalls && mountCalls.opts.routeId === 'r2',
     'the drill-in prefers the card\u2019s CURRENT route over the mount-time one');
+  // …AND IT IS ON THE WINDOW (user report 2026-12-11: the Map rail tab and the
+  // route card's preview ask `window.atOpenCanvasMapReadOnly` — the seam the
+  // route panel's own map uses — and nothing published it, so all three checks
+  // answered "no seam" and each surface fell back to its own mount, giving one
+  // trip two different maps behind two taps.
+  tester.assert(typeof sb.window.atOpenCanvasMapReadOnly === 'function',
+    'the full read-only map is published on window, so every map door asks the same seam');
+  tester.assert(sb.window.atOpenCanvasMapReadOnly === sb.atOpenCanvasMapReadOnly,
+    'and the published seam IS the canvas map, not a second implementation');
 
   // (c) Draft without routeId → origin-only preview (route null).
   const win3 = makeDefaultSandboxWindow();
