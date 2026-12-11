@@ -1426,8 +1426,22 @@ function _ghostRow(name, entry) {
     // "this is not detecting the items added to the gear checklist"). One scan,
     // one answer.
     var unpackedNames = [];
+    // THE PLAN'S SECTION IS ONE ROW (user instruction 2026-12-11: "the
+    // hydratation and nutrition section is the whole ROW the whole thing is
+    // counted as 1 … we show the subrows for informative purposes only"). Its
+    // lines are a read-only mirror of the Hydration & Nutrition card, so they
+    // are counted ONCE below — `gearPackPlanSectionPacked` is the answer — and
+    // never as the gear they mirror. This is what the counters read: the
+    // footer's packed fraction, Unpack All's badge, the Edit Pack stage and the
+    // confirmation. `planSectionRows` is only the "is it there at all" test.
+    // Two counters, because the two loops see the lines from different sides:
+    // the universe's entries are already inside `universe.length`, a leftover
+    // key is not.
+    var planSectionUniverse = 0;
+    var planSectionRows = 0;
     for (var u = 0; u < universe.length; u++) {
       var e = universe[u];
+      if (_isPlanSectionKey(e.name || e.key)) { planSectionUniverse++; continue; }
       if (packedKeys[e.key] === true || planPacked[e.key] === true) { packed++; continue; }
       // A ghost counts as packed — that is what the map means — UNLESS the
       // checklist says the user unticked that row. This heals the residue of
@@ -1472,6 +1486,11 @@ function _ghostRow(name, entry) {
         if (_drawnSubjectPublished && packedKeys[k] !== true
             && !drawnSubjectSet[k]
             && (gearPackIsPlanRow(k) || gearPackIsHydrationPlanName(k))) continue;
+        // THE SECTION'S OWN KEY IS NOT A ROW, and neither is a mirrored line:
+        // the section is counted once above, from its own key.
+        if (k === GEAR_PACK_PLAN_SECTION
+            || _normGearName(k) === _normGearName(GEAR_PACK_PLAN_SECTION)) continue;
+        if (_isPlanSectionKey(k)) { planSectionRows++; continue; }
         // …and the trip-shape gate, on the same rule the LIST draws with. A
         // day trip hides Sleep and Shelter, so a leftover checklist entry for
         // either is a row no list will ever render: counting it left the badge
@@ -1487,6 +1506,18 @@ function _ghostRow(name, entry) {
         // bridge hands a surface reads like the row it stands for.
         else unpackedNames.push(String(_checklistKeyFor(map, k) || k));
       }
+    }
+    // THE PLAN'S LINES BECOME THE ONE ROW THEY MIRROR, after BOTH loops have
+    // named them (the universe's entries and the leftovers' keys are the same
+    // lines seen from two sides). Counting it last is what makes the fraction,
+    // the badge and "what is left" agree: one row in the bag, or one line in
+    // the list of what to pack.
+    if (planSectionUniverse || planSectionRows) {
+      // Only the universe's lines are already inside `total`; a leftover key was
+      // never added, so it needs no subtraction.
+      total = total - planSectionUniverse + 1;
+      if (gearPackPlanSectionPacked({ checklist: map })) packed++;
+      else unpackedNames.push(GEAR_PACK_PLAN_SECTION_LABEL);
     }
     return {
       packed: packed,
@@ -3502,6 +3533,85 @@ function _ghostRow(name, entry) {
    * sequence from the checklist it reviews (user request 2026-11-23: "respect the
    * order shown in the gear checklist"). 0 is a meal; 1..N are the families.
    */
+  /**
+   * IS THE PLAN'S SECTION IN THE BAG? One section, one answer.
+   *
+   * The checklist stores the plan's lines as a MIRROR of the Hydration &
+   * Nutrition card (read-only rows), and the section is the only thing anyone
+   * packs (user instruction 2026-12-11: "the hydratation and nutrition section
+   * is the whole ROW the whole thing is counted as 1 … we show the subrows for
+   * informative purposes only"). Per-row ticks are therefore not the answer to
+   * "is this in the bag" — they are one press' residue, and a press that missed
+   * one row (a name whose amount spelling moved) drew a half-struck section
+   * beside a counter that had counted the same rows separately.
+   *
+   * The section's own key is `GEAR_PACK_PLAN_SECTION` in the checklist (`true` =
+   * packed). A checklist written before this rule has no section key and ticked
+   * the rows one by one; any packed plan row then reads as section-packed, so a
+   * trip that was already packed stays packed, and the next press writes the one
+   * key. Nothing here reads the row's own tick as "unpacked" — only the
+   * section's key can say that.
+   */
+  function gearPackPlanSectionPacked(opts) {
+    var map = (opts && opts.checklist) || _getPackedState() || {};
+    var key = '';
+    try { key = _checklistKeyFor(map, GEAR_PACK_PLAN_SECTION) || GEAR_PACK_PLAN_SECTION; } catch (_) { key = GEAR_PACK_PLAN_SECTION; }
+    if (key && Object.prototype.hasOwnProperty.call(map, key)) return map[key] === true;
+    // …WHICHEVER SPELLING THE WRITE CHOSE. A mutation keys a row through
+    // `_checklistKeyFor`, which stores the NORMALIZED name, so the section's key
+    // can arrive as `hydnp` even though the sentinel is `__hydnp`. Asked by
+    // normalization, the answer is the same and the key never becomes a row.
+    var want = _normGearName(GEAR_PACK_PLAN_SECTION);
+    for (var sk in map) {
+      if (!Object.prototype.hasOwnProperty.call(map, sk)) continue;
+      if (_normGearName(sk) !== want) continue;
+      return map[sk] === true;
+    }
+    // Legacy: no section key — the rows' own ticks are all there is.
+    for (var k in map) {
+      if (!Object.prototype.hasOwnProperty.call(map, k)) continue;
+      if (map[k] !== true) continue;
+      if (_isPlanSectionKey(k)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Pack or unpack the plan's SECTION — the one write its checkbox makes.
+   *
+   * The section is not a gear row: `gearPackChecklistMutation('set', …)` names
+   * rows it can resolve, so a sentinel passed there is silently dropped (measured:
+   * the press wrote nothing and the band stayed unpacked). This writes the key
+   * through the checklist's OWN writer, so the confirmation is invalidated and
+   * the batch's single announcement still stands.
+   */
+  function gearPackSetPlanSectionPacked(packedValue, opts) {
+    try {
+      var map = _getPackedState() || {};
+      var want = _normGearName(GEAR_PACK_PLAN_SECTION);
+      var key = '';
+      for (var k in map) {
+        if (!Object.prototype.hasOwnProperty.call(map, k)) continue;
+        if (_normGearName(k) === want) { key = k; break; }
+      }
+      if (!key) key = GEAR_PACK_PLAN_SECTION;
+      map[key] = packedValue === true;
+      _writeChecklist(map, (opts && opts.surface) || undefined);
+      return true;
+    } catch (_) { return false; }
+  }
+
+  /** A checklist key that names one of the plan's mirrored lines (or the section). */
+  function _isPlanSectionKey(name) {
+    var raw = String(name == null ? '' : name);
+    if (!raw) return false;
+    // The section's OWN key is not a line (see `gearPackPlanSectionPacked`).
+    if (raw === GEAR_PACK_PLAN_SECTION || _normGearName(raw) === _normGearName(GEAR_PACK_PLAN_SECTION)) return false;
+    if (/^(hyd|meal):/.test(raw)) return true;
+    try { return gearPackIsPlanRow(raw) === true || gearPackIsHydrationPlanName(raw) === true; }
+    catch (_) { return false; }
+  }
+
   function gearPackPlanSectionOrder(row) {
     var name = (row && typeof row === 'object')
       ? String(row._name || row.name || row.item || '')
@@ -12671,4 +12781,4 @@ try {
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
 export { packCapacityL, gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, gearPackListGeneration, _itemVisual, _derivedHydrationGlyph, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode,    gearPackPlanSyncState,
-    gearPackVisibleRecommendations, gearPackOnePerSub, _accessorySubForName, gearPackChecklistProgress, gearPackStripWaterShareRows, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackChecklistBatch, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, gearPackDropOutOfShapePlanRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackHydrationKeyForName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackSetPlanMirror, gearPackPlanMirrorRows, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackRowFit, gearPackPickTier, _getPackPicks, strategyPickRows, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _subDisplayLabel, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };
+    gearPackVisibleRecommendations, gearPackOnePerSub, _accessorySubForName, gearPackChecklistProgress, gearPackStripWaterShareRows, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackChecklistBatch, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, gearPackDropOutOfShapePlanRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackHydrationKeyForName, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackSetPlanSectionPacked, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackSetPlanMirror, gearPackPlanMirrorRows, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackRowFit, gearPackPickTier, _getPackPicks, strategyPickRows, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _subDisplayLabel, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };

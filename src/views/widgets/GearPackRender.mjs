@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { gearPackPickTier, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _subDisplayLabel, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _checklistPresentSet, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, gearPackHydrationKeyForName, gearPackPlanMirrorRows, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
+import { gearPackPickTier, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _subDisplayLabel, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _checklistPresentSet, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackPlanSectionOrder, gearPackHydrationKeyForName, gearPackPlanMirrorRows, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -2977,9 +2977,18 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // its NAME: one press, two answers. The row's own `data-sync-id` is
         // the same key, so ask for it ONCE and let the markup print it.
         var rowSyncId = g._derivedPlanMeal ? ('meal:' + String(g._mealId || g._name || '')) : (g._derivedHydration ? ('hyd:' + String(g._hydKey || '')) : '');
-        var isPacked = (!!rowSyncId && _packedKeyHas(packedKeys, rowSyncId))
-          || _packedKeyHas(packedKeys, g._name)
-          || (g._ghost === true && !planOwned && !ghostCkStated);
+        // A PLAN LINE IS TICKED BY THE SECTION IT MIRRORS, never by its own key
+        // (user instruction 2026-12-11: the H&N band "is the whole ROW … we show
+        // the subrows for informative purposes only"). One press packs the
+        // section, one key states it, and every line draws the same strike — so
+        // a partial write can no longer show a half-struck band beside a counter
+        // that counted the lines as rows (user report: "only some elements were
+        // strikethrough").
+        var isPacked = planLineRow
+          ? gearPackPlanSectionPacked({ checklist: packed })
+          : ((!!rowSyncId && _packedKeyHas(packedKeys, rowSyncId))
+            || _packedKeyHas(packedKeys, g._name)
+            || (g._ghost === true && !planOwned && !ghostCkStated));
         var wtStr = (g.weight != null) ? _fmtWt(Number(g.weight)) : '--';
         // Three-tier badges (user spec): red REQUIRED / yellow RECOMMENDED /
         // purple NOT IN CLOSET — the row tint + border matches the badge.

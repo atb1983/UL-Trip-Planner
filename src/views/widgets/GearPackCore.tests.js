@@ -367,6 +367,50 @@ async function runTests() {
   // name carries its amount, so re-planning leaves the previous name in
   // `td_gear_checklist` with no row to tick. Counting it made the fraction
   // unreachable; the drawn subject decides, and a PACKED twin still counts.
+  // THE HYDRATION & NUTRITION SECTION IS ONE ROW (user instruction 2026-12-11:
+  // "the hydratation and nutrition section is the whole ROW the whole thing is
+  // counted as 1 … we show the subrows for informative purposes only"). The
+  // counters read that row, its state comes from ONE key, and its lines never
+  // add rows of their own — which is what the footer, the Unpack All badge, the
+  // Edit Pack stage and the confirmation all quote.
+  await tester.group('the plan section counts as one row, packed from its own key', (t) => {
+    const built = buildCore({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', category: 'Shelter', weight: 1200 }]),
+        'td_gear_checklist': JSON.stringify({
+          Tent: true,
+          'Water Carry 3.0L': true,
+          'Electrolyte Tabs x6': true,
+          'Pet Food 0.09kg': true,
+        }),
+      },
+      lastApiResult: { totalList: [{ name: 'Tent', category: 'Shelter', weight: 1200 }] },
+    });
+    built.api._setRenderedSubjectRows([
+      { name: 'Tent' }, { name: 'Water Carry 3.0L' },
+      { name: 'Electrolyte Tabs x6' }, { name: 'Pet Food 0.09kg' },
+    ]);
+    const p = built.api.gearPackChecklistProgress();
+    t.assert(p.total === 2 && p.packed === 2,
+      'the gear row plus the ONE plan row — not four rows (got '
+        + p.packed + '/' + p.total + ': ' + JSON.stringify(p.unpacked) + ')');
+
+    // Its own key decides, whichever way the lines were written.
+    t.assert(built.api.gearPackSetPlanSectionPacked(false) === true,
+      'the section\u2019s press writes its own key (a `set` on the sentinel is not a row write)');
+    const unpacked = built.api.gearPackChecklistProgress();
+    t.assert(unpacked.total === 2 && unpacked.packed === 1,
+      'unpacking the section leaves one row unpacked, not three (got '
+        + unpacked.packed + '/' + unpacked.total + ')');
+    t.assert(unpacked.unpacked.length === 1 && /Hydration/.test(unpacked.unpacked[0]),
+      'and "what is left" names the section once (got ' + JSON.stringify(unpacked.unpacked) + ')');
+
+    built.api.gearPackSetPlanSectionPacked(true);
+    const repacked = built.api.gearPackChecklistProgress();
+    t.assert(repacked.packed === 2 && repacked.unpacked.length === 0,
+      'and packing it again closes the pack (got ' + JSON.stringify(repacked) + ')');
+  });
+
   await tester.group('a stale plan amount the list no longer draws is out of the denominator', (t) => {
     const staleTwins = buildCore({
       storage: {
@@ -1752,19 +1796,23 @@ async function runTests() {
     });
 
     // Drawn subject holds all three: three rows, three counted.
+    // THE PLAN'S LINES ARE ONE ROW (user instruction 2026-12-11: "the
+    // hydratation and nutrition section is the whole ROW … the subrows …
+    // informative purposes only"). These three rows are all plan lines, so they
+    // are the section: one row in the bag, however many lines it mirrors.
     const drawn = buildCore({ storage: seed() });
     drawn.api._setRenderedSubjectRows(['Water Carry 1.0L', 'Food Rations 0.10kg', 'Electrolyte Tabs x2']);
-    t.assert(drawn.api.gearPackChecklistProgress().total === 3,
-      'the aggregate row counts like any other drawn row (got '
+    t.assert(drawn.api.gearPackChecklistProgress().total === 1,
+      'the plan\u2019s lines are ONE row, not three (got '
         + JSON.stringify(drawn.api.gearPackChecklistProgress()) + ')');
 
-    // A stale entry the list does NOT draw still counts: it is in the checklist
-    // the user ticks, and the prune is what takes it out of storage.
+    // A stale entry the list does NOT draw is the same section: it merges into
+    // the one row rather than becoming a second, invisible one.
     const stale = buildCore({ storage: seed() });
     stale.api._setRenderedSubjectRows(['Water Carry 1.0L', 'Electrolyte Tabs x2']);
     const prog = stale.api.gearPackChecklistProgress();
-    t.assert(prog.total === 3 && prog.packed === 3,
-      'an entry the universe does not list is counted, not silently dropped (got '
+    t.assert(prog.total === 1 && prog.packed === 1,
+      'a stale plan line joins the section row rather than adding one (got '
         + JSON.stringify(prog) + ')');
 
     // …and a row the user OWNS is the same rule again: no name is special.
@@ -5768,8 +5816,11 @@ async function runTests() {
       { name: 'Electrolyte Tabs x2' },
     ]);
     const withRows = api.gearPackChecklistProgress();
-    t.assert(withRows.total === 7 && withRows.packed === 0,
-      'the 5 rendered extra rows join the denominator, unpacked (got ' + JSON.stringify(withRows) + ')');
+    // 2 closet + 2 gap-fill recommendations + the plan's THREE lines, which are
+    // ONE row (the section), unpacked.
+    t.assert(withRows.total === 5 && withRows.packed === 0,
+      'the extra rows join the denominator, and the plan\u2019s three lines are one row (got '
+        + JSON.stringify(withRows) + ')');
 
     const set = api.gearPackChecklistUniverseSet();
     t.assert(Object.keys(set).length === 7,
@@ -5777,13 +5828,20 @@ async function runTests() {
     t.assert(set['ultrekkingpoletent'] === true && set['watercarry10l'] === true,
       'and it holds the published rows by their normalized names');
 
-    // Packing one of them is an ordinary checklist write, and it moves the pair.
-    api.gearPackChecklistMutation('toggle', { name: 'Water Carry 1.0L', item: null, inCloset: false });
+    // Packing a GEAR row moves the pair; a plan line is a mirror of the
+    // section, so its own tick does not state the section (only the section's
+    // press does).
+    api.gearPackChecklistMutation('toggle', { name: 'UL Trekking Pole Tent', item: null, inCloset: false });
     t.assert(api.gearPackChecklistProgress().packed === 1,
-      'ticking a published row packs it like any other row');
-    const res = api.gearPackChecklistMutation('packAll');
-    t.assert(res.count === api.gearPackChecklistProgress().total,
-      'Pack All writes the published rows too (' + res.count + ' vs ' + api.gearPackChecklistProgress().total + ')');
+      'ticking a published gear row packs it like any other row');
+    api.gearPackChecklistMutation('toggle', { name: 'Water Carry 1.0L', item: null, inCloset: false });
+    t.assert(api.gearPackChecklistProgress().packed === 2,
+      'and a ticked plan line makes the section the one packed row it already is '
+        + '(got ' + JSON.stringify(api.gearPackChecklistProgress()) + ')');
+    api.gearPackChecklistMutation('packAll');
+    t.assert(api.gearPackChecklistProgress().packed === api.gearPackChecklistProgress().total,
+      'Pack All leaves nothing unpacked, section included (got '
+        + JSON.stringify(api.gearPackChecklistProgress()) + ')');
 
     // Re-publishing REPLACES the list (a remount with different rows), it never
     // accumulates: a stale row left in the denominator would be a row no list

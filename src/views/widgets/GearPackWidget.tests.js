@@ -5335,8 +5335,12 @@ async function runTests() {
     // so it moves when a published thing moves.
     t.assert(rec.rows === 29,
       'Recommended draws 29 rows — 3 owned + the gap-fill recommendations (including the phone and the hot-band windbreaker) + the 2 derived hydration rows (got ' + rec.rows + ')');
-    t.assert(rec.progress.total === rec.rows,
-      'the counter states those same rows (got ' + rec.progress.total + ' for ' + rec.rows + ' rows)');
+    // …minus the two hydration lines, plus the ONE row they mirror (user
+    // instruction 2026-12-11: the Hydration & Nutrition section "is the whole
+    // ROW the whole thing is counted as 1 … the subrows … informational").
+    t.assert(rec.progress.total === rec.rows - 1,
+      'the counter states the same rows, with the two hydration lines as one section row (got '
+        + rec.progress.total + ' for ' + rec.rows + ' drawn rows)');
     // The derived hydration rows are part of the list, so they are part of the
     // count — and they are ordinary user-toggleable rows, so nothing is
     // auto-packed: the pair starts at 0.
@@ -5364,8 +5368,12 @@ async function runTests() {
     const manSlot = buildMockSlot();
     sbMan.sandbox.window.mountGearPackWidget(manSlot);
     const man = rowsVsCount(sbMan, manSlot);
-    t.assert(man.rows === 5 && man.progress.total === 5,
-      'Manual counts the rows it draws — 3 checklist rows + the 2 derived hydration rows (got ' + man.rows + ' rows, total ' + man.progress.total + ')');
+    // The pair IS the drawn set now: the plan's hydration lines are ONE row, so
+    // the count and the rows on screen cannot disagree (the old rule could, and
+    // did: 5 counted over 4 rows).
+    t.assert(man.progress.total === man.rows,
+      'Manual counts the rows it draws — the plan\u2019s lines are one section row (got '
+        + man.rows + ' rows, total ' + man.progress.total + ')');
     t.assert(man.progress.packed === 3,
       'and only the three ticked rows are packed (got ' + man.progress.packed + ')');
 
@@ -14916,10 +14924,15 @@ async function runTests() {
     // entries, which is what the card's sentence ("N items are on your
     // checklist") is about, and `gearPackChecklistProgress` unions them on
     // purpose so a packed row can never be invisible to its own count.
-    // 2/4: the count follows the DRAWN subject set, which is four rows for this
-    // fixture (the catalogue's food row left in the same change as before).
-    t.assert(slot._innerHTML.indexOf('2/4 packed') !== -1,
-      'renders a dynamic x/y packed status badge from the checklist progress');
+    // The pair is the progress bridge's own (2026-12-11: the hydration lines are
+    // ONE section row, so the denominator is the drawn set minus those lines plus
+    // the section). Asserting the rendered badge against the bridge is what keeps
+    // this honest: the badge must state the count, whatever the fixture's size.
+    const summaryProg = sb.sandbox.window.gearPackChecklistProgress();
+    t.assert(summaryProg && summaryProg.total > 0, 'precondition: the summary bridge states a pair');
+    t.assert(slot._innerHTML.indexOf(summaryProg.packed + '/' + summaryProg.total + ' packed') !== -1,
+      'renders a dynamic x/y packed status badge from the checklist progress (expected '
+        + summaryProg.packed + '/' + summaryProg.total + ' packed)');
     t.assert(slot._innerHTML.indexOf('0/3 packed') === -1,
       'the badge does NOT state the pack list\u2019s own pair');
     t.assert(slot._innerHTML.indexOf('✓ Packed') === -1,
@@ -17175,8 +17188,10 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // The count's denominator is the trip's OWN list (the plan rows), so the
     // assertion is on the packed two, not on a hard-coded total that the plan
     // catalogue is free to grow.
-    t.assert(/<b>2 \/ \d+ items<\/b>/.test(v2),
-      'the packed DERIVED rows are COUNTED by the summary card (got '
+    // The two derived rows the checklist holds are the PLAN'S SECTION now, which
+    // is one row — so the card counts it once, not twice.
+    t.assert(/<b>1 \/ \d+ items<\/b>/.test(v2),
+      'the packed DERIVED rows are COUNTED by the summary card as ONE section row (got '
         + ((v2.match(/<b>[^<]*<\/b>/) || ['<none>'])[0]) + ')');
     // The card paints no rows now — the Summary shortcut's dialog is where a
     // reader sees them by name and weight (asserted in (a2) below).
@@ -25117,12 +25132,28 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const drawn = bandRows(String(slot._innerHTML));
     t.assert(drawn.length > 0, 'precondition: the plan band draws its rows');
     const first = drawn[0];
-    const itemEl = { getAttribute: (n) => (n === 'data-gp-item' ? first : null) };
-    const cbEl = { closest: (sel) => (sel === '[data-gp-item]' ? itemEl : null) };
-    slot._card.fire('click', { target: { closest: (sel) => (sel === '[data-gp-cb]' ? cbEl : null) } });
+    // THE SECTION'S OWN CHECKBOX IS THE PRESS (user instruction 2026-12-11: "I
+    // need only one checkbox because we pack the whole section" — its lines are
+    // read-only mirrors, with no tick of their own). The mount's re-render must
+    // then draw EVERY line struck, not a half-ticked mixture (user report: "only
+    // some elements were strikethrough").
+    const secCb = { getAttribute: (n) => (n === 'aria-checked' ? 'false' : null) };
+    const bandEl = {
+      querySelectorAll: () => drawn.map((nm) => ({
+        getAttribute: (a) => (a === 'data-gp-item' ? nm : null),
+        hasAttribute: (a) => (a === 'data-gp-item' ? true : false),
+      })),
+    };
+    slot._card.fire('click', {
+      target: {
+        closest: (sel) => (sel === '[data-gp-plan-sec-cb]' ? secCb
+          : (sel === '[data-gp-sub-plan]' ? bandEl : null)),
+      },
+    });
     const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(checklist[first] === true,
-      'precondition: the tick persisted (' + JSON.stringify(Object.keys(checklist)) + ')');
+    t.assert(checklist['__hydnp'] === true,
+      'precondition: the section\u2019s ONE key records the press ('
+        + JSON.stringify(Object.keys(checklist)) + ')');
     const after = String(slot._innerHTML);
     t.assert(after.indexOf('gp-plan-block-label">Meals') !== -1,
       'the Meals block survives the tick (band rows now '
@@ -25133,12 +25164,14 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(bandRows(after).indexOf(first) !== -1,
       'the packed plan row is still listed in the band (was ' + JSON.stringify(first)
         + ', band now ' + JSON.stringify(bandRows(after)) + ')');
-    t.assert(after.indexOf('data-gp-item="' + first + '"') !== -1,
-      'and it is still on the checklist somewhere (rows '
-        + JSON.stringify([...after.matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1])) + ')');
-    t.assert(/<div class="gp-item[^"]*gp-checked[^"]*" data-gp-item="' + first + '/.test(after)
-      || new RegExp('gp-checked[^>]*data-gp-item="' + first + '"').test(after),
-      'and it reads PACKED rather than vanishing unticked');
+    const struck = bandRows(after).filter((nm) => {
+      const re = new RegExp('gp-item[^"]*gp-checked[^"]*" data-gp-item="' + nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"');
+      if (re.test(after)) return true;
+      return new RegExp('gp-checked[^>]*data-gp-item="' + nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"').test(after);
+    });
+    t.assert(struck.length === bandRows(after).length && struck.length > 0,
+      'every line of the section reads PACKED after one press (struck '
+        + JSON.stringify(struck) + ' of ' + JSON.stringify(bandRows(after)) + ')');
   });
 
   // ONE SURFACE, ONE PLAN (user report 2026-12-03: "it is not synch correctly
