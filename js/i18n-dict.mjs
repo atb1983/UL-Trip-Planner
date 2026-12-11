@@ -12098,6 +12098,10 @@ const TD_ATTR_BRIDGE_DICT = {
     // is the name atHydrateDeployBtn writes while the chip is on screen — it
     // names the count, so an icon-only chip (≤900px) is still announced.
     'at.footer.checks': 'Pre-departure checks',
+    'at.footer.progressAria': 'Trip progress',
+    'at.footer.progressOn': 'on schedule',
+    'at.footer.progressAhead': 'ahead of schedule',
+    'at.footer.progressBehind': 'behind schedule',
     'at.footer.checksAria': 'Pre-departure checks (optional reviews)',
     'at.footer.checksAriaOpen': 'Pre-departure checks — {n} optional reviews open',
     'at.footer.checksAriaNamed': 'Pre-departure checks — {n} optional reviews open: {what}',
@@ -25008,6 +25012,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.footer.hydrationDetail': 'Abre hidratación y nutrición. Todavía no hay comidas planificadas',
     'at.footer.hydrationDetailReady': 'Abre hidratación y nutrición. Comidas elegidas — confírmalas',
     'at.footer.checks': 'Comprobaciones antes de salir',
+    'at.footer.progressAria': 'Progreso del viaje',
+    'at.footer.progressOn': 'según lo previsto',
+    'at.footer.progressAhead': 'por delante de lo previsto',
+    'at.footer.progressBehind': 'por detrás de lo previsto',
     'at.footer.checksAria': 'Comprobaciones antes de salir (revisiones opcionales)',
     'at.footer.checksAriaOpen': 'Comprobaciones antes de salir — {n} revisiones opcionales pendientes',
     'at.footer.checksAriaNamed': 'Comprobaciones antes de salir — {n} revisiones opcionales pendientes: {what}',

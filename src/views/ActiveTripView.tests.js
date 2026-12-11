@@ -28841,6 +28841,98 @@ tester.group('A check-in tapped elsewhere repaints the log', function () {
     'and so does a break toggled on the route card');
 });
 
+// ── Trip progress in the hero footer (user request 2026-12-11) ─────────────
+// The bar moved out of the Trip Route card and beside the CTA, and it must be
+// there ONLY on trail: before departure and after the finish the footer states
+// no progress and the card keeps its own.
+tester.group('Hero progress — the bar lives beside the CTA, only on trail', function () {
+  const win = makeDefaultSandboxWindow();
+  win.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    routeId: 'r-hero', activity: 'hiking', startedAt: Date.now() - 3600000,
+    startDate: '2026-12-11', startTime: '09:00', durationDays: 1
+  });
+  const sb = runOrchestratorInSandbox(win);
+  // The route resolver is shared with the card and the map; the model reads the
+  // same one rather than re-deriving stops.
+  const WPS = [
+    { name: 'Start', lat: 38.98, lon: -3.93 },
+    { name: 'Mid', lat: 38.95, lon: -3.89 },
+    { name: 'Home', lat: 38.98, lon: -3.92 }
+  ];
+  const prevRU = win.RouteUiHelpers;
+  win.RouteUiHelpers = Object.assign({}, prevRU, {
+    resolveActiveRoute: function () {
+      return {
+        routeId: 'r-hero', routeName: 'Loop', transportMode: 'walk', activity: 'hiking',
+        routeFeature: { type: 'Feature', geometry: { type: 'LineString',
+          coordinates: [[-3.93, 38.98], [-3.89, 38.95], [-3.92, 38.98]] } },
+        distance: null, ascent: null, descent: null, duration: null,
+        waypoints: WPS, pendingNames: []
+      };
+    }
+  });
+
+  // NOT ON TRAIL → NO BAR. Both edges matter: the footer must not claim progress
+  // before the trip starts (the plan replaces it) or after the finish.
+  function modelAt(state) {
+    sb.atDeriveTripState = function () { return state; };
+    sb.atTripWindowEndInfo = function () {
+      return state === 'active'
+        ? { plannedStartMs: Date.now() - 1800000, plannedEndMs: Date.now() + 1800000 }
+        : null;
+    };
+    return sb.atHeroProgressModel();
+  }
+  tester.assert(modelAt('pre-deploy') === null, 'before departure the footer states no progress');
+  tester.assert(modelAt('complete') === null, 'and a finished trip states none either');
+
+  const m = modelAt('active');
+  tester.assert(!!m, 'on the trail the model measures the walk');
+  tester.assert(m && m.dist > 0 && m.total === 3, 'off the trip\u2019s own route (got ' + JSON.stringify(m && { dist: m.dist, total: m.total }) + ')');
+  tester.assert(m && m.clockPct != null && Math.abs(m.clockPct - 50) <= 1,
+    'and the planned window is its clock (got ' + (m && m.clockPct) + ')');
+
+  // THE FOOTER NODES the template declares, written by the hydrate.
+  const nodes = {};
+  const mk = function (id) {
+    nodes[id] = {
+      id: id, style: {}, attrs: {}, textContent: '', innerHTML: '', hidden: true, className: '',
+      setAttribute: function (k, v) { this.attrs[k] = String(v); },
+      getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }
+    };
+    return nodes[id];
+  };
+  ['at-hero-progress', 'at-progress-pct', 'at-progress-pace', 'at-progress-track',
+    'at-progress-fill', 'at-progress-clock', 'at-progress-marks', 'at-progress-you'].forEach(mk);
+  const canvas = { querySelector: function (sel) { return nodes[String(sel).replace('#', '')] || null; } };
+  sb.atHydrateHeroProgress(canvas);
+  tester.assert(nodes['at-hero-progress'].hidden === false, 'the bar is shown on trail');
+  tester.assert(nodes['at-progress-fill'].style.width === m.pct + '%',
+    'and its fill is the walked share (' + nodes['at-progress-fill'].style.width + ')');
+  tester.assert(nodes['at-progress-clock'].hidden === false && /%$/.test(nodes['at-progress-clock'].style.left || ''),
+    'the planned clock is drawn as its own edge');
+  const paceKey = m.pace === 'ahead' ? 'at.footer.progressAhead'
+    : (m.pace === 'behind' ? 'at.footer.progressBehind' : 'at.footer.progressOn');
+  tester.assert(nodes['at-progress-pace'].getAttribute('data-i18n') === paceKey,
+    'the pace is a translated word, not only a tint (§5.2) — got '
+      + nodes['at-progress-pace'].getAttribute('data-i18n') + ' for ' + m.pace);
+  tester.assert(/\d+%/.test(nodes['at-progress-you'].getAttribute('aria-label') || ''),
+    'and the walker\u2019s marker names the share it sits at');
+  tester.assert(/aria-valuenow/.test(Object.keys(nodes['at-progress-track'].attrs).join(' '))
+    || nodes['at-progress-track'].getAttribute('aria-valuenow') === String(m.pct),
+    'the track states its value for a screen reader');
+  // Off trail the same hydrate HIDES the host (the template ships it hidden).
+  modelAt('pre-deploy');
+  sb.atHydrateHeroProgress(canvas);
+  tester.assert(nodes['at-hero-progress'].hidden === true, 'and leaves it hidden before the start');
+  // The card asks this to know whether to draw its own copy — it must answer
+  // false when no Active Trip canvas exists (the dashboard keeps the card bar).
+  tester.assert(sb.window.atHeroProgressOwnsBar() === false,
+    'without the Active Trip canvas the footer owns nothing, so the card draws its bar');
+  try { sb.atHeroProgressStop(); } catch (_) {}
+  win.RouteUiHelpers = prevRU;
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
