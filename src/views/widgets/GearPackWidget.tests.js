@@ -19056,8 +19056,11 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(html.indexOf('data-gp-sub-plan="1"') !== -1,
       'and the Hydration & Nutrition section still stands after the press');
     const band = html.slice(html.indexOf('data-gp-sub-plan="1"'));
-    t.assert(band.indexOf('2 from the plan') !== -1 && band.indexOf('data-gp-item=') !== -1,
-      'with its two rows still drawn (band head: ' + band.slice(0, 120) + ')');
+    // The band states the pack's OWN accounting: the section is ONE row to tick
+    // (user report 2026-12-11: "it says 4 but this row should count as 1"), so
+    // its head names one row while both mirror lines stay drawn beneath it.
+    t.assert(band.indexOf('1 row from the plan') !== -1 && band.indexOf('data-gp-item=') !== -1,
+      'with its two mirror lines still drawn (band head: ' + band.slice(0, 140) + ')');
     t.assert(band.indexOf('gp-checked') === -1,
       'and every one of them unpacked');
   });

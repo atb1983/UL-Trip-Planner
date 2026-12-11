@@ -555,8 +555,14 @@ function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, packedN) {
   // The band IS the plan's, so it goes with the plan's plugin — and the rows it
   // carries go with it, since the caller nests every plan-owned row inside it.
   if (!_planRowsVisible()) return '';
-  var countTxt = t('widget.gearpack.planSectionCount', '{n} from the plan').replace('{n}', String(count));
-  var countAria = t('widget.gearpack.planSectionCountAria', '{n} rows come from your plan').replace('{n}', String(count));
+  // THE SECTION IS ONE ROW, SO IT COUNTS AS ONE (user report 2026-12-11: "it
+  // says 4 but this row should count as 1"). The figure used to name the plan's
+  // LINES, which is a fact about the card behind it, not about the pack: the
+  // reader ticks one checkbox and the bag gains one row. What the lines are is
+  // still stated where it belongs — each block's own count (Meals 1,
+  // Hydration & essentials 3).
+  var countTxt = t('widget.gearpack.planSectionCountOne', '1 row from the plan');
+  var countAria = t('widget.gearpack.planSectionCountOneAria', 'One row comes from your plan');
   // The planner's own two blocks, in its own order: what you eat, then what you
   // drink. The checklist section is a MIRROR of that card, not a second plan —
   // same rows, same amounts, same split (user request 2026-11-22).
