@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "f83e35ac09ab4e86",
+      "dest": "8fbf723e1cc8cdf6",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -234,7 +234,7 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "6961dd6f84549471",
+        "src/utils/ver.html": "8b0692a60b5626ce",
         "src/views/ActiveTripView.html": "30da77818d2734df",
         "src/views/ActiveTripView.mjs": "5bcb9a2a73d5c1b0",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "9f726a43a471a5fa",
+      "dest": "08549c069bcafc30",
       "inputs": {
         "src/views/Landing.html": "645011295865cd9d"
       }
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "974b6d87a8247978",
+      "dest": "2435fe5c4363afdf",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"

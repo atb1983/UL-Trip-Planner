@@ -7431,6 +7431,73 @@ async function runTests() {
         + JSON.stringify(Object.keys(both)) + ')');
   });
 
+  // ── The carry answer is judged by the LOAD, not by ownership ─────────────
+  // User report 2026-12-10: an 8 L / 2 kg pack wore ✨ Recommended on a trip
+  // carrying 3.66 kg, and the advisory directly below called the same pack over
+  // its comfort load. The engine answered the `carry` layer with whatever the
+  // closet held, so it recommended a pack that cannot carry the trip and then
+  // red-flagged its own recommendation. The trip's load is now gear PLUS the
+  // hydration & nutrition it eats and drinks.
+  await tester.group('a pack that cannot hold the trip is not the carry pick', (t) => {
+    const seam = buildCore().api;
+    const api_PackHolds = (pack, loadG) => seam._packHoldsTrip(pack, loadG);
+    t.assert(api_PackHolds({ comfortWeightG: 2000 }, 3660) === false,
+      'a 2 kg comfort load does not hold a 3.66 kg load');
+    t.assert(api_PackHolds({ comfortWeightG: 16000 }, 3660) === true,
+      'a 16 kg one does');
+    t.assert(api_PackHolds({ name: 'Daypack 20–25 L', weight: 450 }, 3660) === true,
+      'a pack that states no comfort load is not judged on a number nobody has');
+    t.assert(api_PackHolds({ comfortWeightG: 2000, weight: 160 }, 2000) === false,
+      'the pack\u2019s OWN weight is part of what it carries');
+
+    const DRAFT = { origin: 'Sierra', activity: 'hiking', tempLow: 0, tempHigh: 9, isOvernight: true, nights: 1, shape: 'overnight' };
+    const small = { name: 'Yellow Running backpack 8l', category: 'Backpack', weight: 160, isBackpack: true, capacityL: 8, comfortWeightG: 2000 };
+    const big = { name: 'Exos 48', category: 'Backpack', weight: 1100, isBackpack: true, capacityL: 48, comfortWeightG: 16000 };
+    const build = (closet) => {
+      const storage = {
+        'td_shell_designer_draft': JSON.stringify(DRAFT),
+        'td_gear_closet': JSON.stringify(closet),
+      };
+      return buildCore({ storage }).api;
+    };
+    const wxOf = (api) => api._getWeather(api._readDraft());
+
+    // The load includes the hydration & nutrition plan: it is strictly more
+    // than the food/water figure alone (gear adds to it).
+    const apiSmall = build([small]);
+    const wx = wxOf(apiSmall);
+    const plan = apiSmall._tripPlan(wx, DRAFT, 'recommended');
+    const loadG = apiSmall._tripCarryLoadG('recommended', plan, wx, DRAFT);
+    const consumG = apiSmall._strategyModeWeights(wx, DRAFT).recommended.consumG;
+    t.assert(consumG > 0, 'precondition: the trip HAS a hydration & nutrition load (' + consumG + ' g)');
+    t.assert(loadG != null && loadG > consumG,
+      'and the load a pack is judged against counts it plus the gear (' + loadG + ' g)');
+    t.assert(loadG > 2000, 'precondition: this trip\u2019s load exceeds the 2 kg pack (' + loadG + ' g)');
+
+    // The too-small owned pack is neither the pick nor badged.
+    const rows = apiSmall.strategyPickRows('recommended', wx, DRAFT) || [];
+    const carry = rows.filter((r) => r.cat === 'Backpack' && r.layerCls === 'carry');
+    t.assert(carry.length === 1, 'the list names exactly one pack (got ' + JSON.stringify(carry.map((c) => c.name)) + ')');
+    t.assert(carry[0] && carry[0].name !== small.name,
+      'and it is not the 8 L pack that cannot hold the trip (got '
+        + JSON.stringify(carry.map((c) => c.name)) + ')');
+    const taggedSmall = { name: small.name, category: 'Backpack', weight: 160, capacityL: 8, comfortWeightG: 2000 };
+    t.assert(apiSmall._tagItem(taggedSmall, wx) === null,
+      'the same pack wears no recommendation badge (got ' + JSON.stringify(apiSmall._tagItem(taggedSmall, wx)) + ')');
+
+    // …and a pack that DOES hold it stays the answer: the rule is the load, not
+    // "never recommend what you own".
+    const apiBig = build([big]);
+    const bigWx = wxOf(apiBig);
+    const bigRows = apiBig.strategyPickRows('recommended', bigWx, DRAFT) || [];
+    const bigCarry = bigRows.filter((r) => r.cat === 'Backpack' && r.layerCls === 'carry');
+    t.assert(bigCarry.length === 1 && bigCarry[0].name === big.name,
+      'a pack rated for the trip is still the pick (got ' + JSON.stringify(bigCarry.map((c) => c.name)) + ')');
+    const taggedBig = { name: big.name, category: 'Backpack', weight: 1100, capacityL: 48, comfortWeightG: 16000 };
+    t.assert(!!apiBig._tagItem(taggedBig, bigWx),
+      'and it keeps its tier');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }
