@@ -14666,27 +14666,38 @@ function atAddTripToCalendar() {
     } catch (_) { /* fall back */ }
     return fallback;
   }
-  // Internal calendar (not external Google/ICS export): open the Calendar panel
-  // so the trip is managed inside the app's own calendar.
-  var opened = false;
-  try {
-    if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-      window.globalShowPanel('calendar');
-      opened = true;
-    }
-  } catch (_) { /* fall back below */ }
-  // If the calendar panel exposes a direct add hook for the active trip, use it.
-  if (!opened) {
-    try {
-      var CP = (typeof window !== 'undefined') ? window.CalendarPanel : null;
-      if (CP && typeof CP.openForTrip === 'function') { CP.openForTrip(draft); opened = true; }
-    } catch (_) {}
-  }
-  if (!opened) {
-    toast(t('at.more.calendarFailed', 'Could not open calendar'), 'error');
+  // Internal calendar (not external Google/ICS export): create the calendar
+  // event in the app's own PlannedTrips store.
+  var PT = (typeof window !== 'undefined') ? window.PlannedTrips : null;
+  var startDate = String((draft && (draft.startDate || draft.start || draft.plannedStartDate)) || '').trim();
+  if (!startDate) {
+    toast(t('at.more.calendarNoDate', 'Set a start date to add this trip to your calendar'), 'warning');
     return;
   }
-  toast(t('at.more.calendarOpenedInternal', '📅 Opened in Calendar'), 'success');
+  if (!PT || typeof PT.save !== 'function') {
+    // Fallback: open calendar panel if store is unavailable.
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('calendar');
+        toast(t('at.more.calendarOpenedInternal', '📅 Opened in Calendar'), 'success');
+        return;
+      }
+    } catch (_) {}
+    toast(t('at.more.calendarFailed', 'Could not add to calendar'), 'error');
+    return;
+  }
+  var rec = {};
+  try { rec = JSON.parse(JSON.stringify(draft || {})); } catch (_) { rec = Object.assign({}, draft || {}); }
+  rec.id = String(rec.id || rec.tripId || rec._id || ('active-' + Date.now()));
+  rec.name = String(rec.name || rec.tripName || rec.routeName || rec.destination || rec.destName || t('at.more.calendarTripFallback', 'Trip'));
+  rec.startDate = startDate;
+  var saved = null;
+  try { saved = PT.save(rec); } catch (_) { saved = null; }
+  if (!saved) {
+    toast(t('at.more.calendarFailed', 'Could not add to calendar'), 'error');
+    return;
+  }
+  toast(t('at.more.calendarAdded', '📅 Added to calendar'), 'success');
 }
 
 // Social Share Card (item 14): renders the app-styled adventure card from the
