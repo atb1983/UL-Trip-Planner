@@ -7990,8 +7990,10 @@
     // the row's own amount otherwise.
     var waterFig = _resupplyFigures(scen, 'water');
     var waterL = 0;
+    var shareL = 0;
     var tabs = 0;
     var hadWater = false;
+    var hadShare = false;
     var hadTabs = false;
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
@@ -8003,13 +8005,21 @@
         waterL += Math.max(0, Number(amount) || 0);
         hadWater = true;
       } else if (key === 'cookWater' || key === 'petWater') {
-        waterL += Math.max(0, Number(amount) || 0);
-        hadWater = true;
+        /* A SHARE OF THE WATER ABOVE, NOT A BOTTLE OF ITS OWN (user report
+           2026-12-11: "we are not carrying 4 L. we carry 3 L and gather later
+           the rest 0.7 L"). The Water Carry row states the WHOLE load —
+           drinking + cooking + pet — so the shares were already inside the
+           figure this loop read from that row, and adding them again turned a
+           3 L pack into "Carrying 4 L water". They are counted only for a
+           surface that draws a share without the row it belongs to. */
+        shareL += Math.max(0, Number(amount) || 0);
+        hadShare = true;
       } else if (key === 'tabs') {
         tabs += Math.max(0, Number(amount) || 0);
         hadTabs = true;
       }
     }
+    if (!hadWater && hadShare) { waterL = shareL; hadWater = true; }
     // Food is the picks' own dry weight — the same grams the rows above state.
     var foodKg = _pickedFoodKg();
     if (!(foodKg > 0)) foodKg = Number((scen.resupply || {}).foodToCarryKg) || 0;
