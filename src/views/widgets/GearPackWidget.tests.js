@@ -13201,9 +13201,16 @@ async function runTests() {
       'rated item chip lists its bands (≤−5°C · −4–0°C) instead of Any temp');
 
     // Non-REQUIRED item (mild trip, no matching rule) renders NO reason line.
+    // Seeded as a CHECKLIST row: an unowned suggestion is drawn only when the
+    // engine recommends it, and this fixture's mild trip recommends nothing —
+    // the popover this test sliced used to be the PLAN band's own card further
+    // down the page, so it passed while examining the wrong item.
     const sb2 = buildSandbox({
       gear: [{ name: 'Rain Shell', category: 'Clothing 🧥', weight: 320 }],
-      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: 15, tempLow: 10 }) },
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: 15, tempLow: 10 }),
+        'td_gear_checklist': JSON.stringify({ 'Rain Shell': false }),
+      },
     });
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
@@ -19073,9 +19080,10 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const band = html.slice(html.indexOf('data-gp-sub-plan="1"'));
     // The band states the pack's OWN accounting: the section is ONE row to tick
     // (user report 2026-12-11: "it says 4 but this row should count as 1"), so
-    // its head names one row while both mirror lines stay drawn beneath it.
-    t.assert(band.indexOf('1 row from the plan') !== -1 && band.indexOf('data-gp-item=') !== -1,
-      'with its two mirror lines still drawn (band head: ' + band.slice(0, 140) + ')');
+    // its head names one row — and, since the same day, its two block counts and
+    // carried weight ONCE — while both mirror lines stay drawn beneath it.
+    t.assert(/1 row · \d+ meals · \d+ essentials · /.test(band) && band.indexOf('data-gp-item=') !== -1,
+      'with its two mirror lines still drawn (band head: ' + band.slice(0, 160) + ')');
     t.assert(band.indexOf('gp-checked') === -1,
       'and every one of them unpacked');
   });

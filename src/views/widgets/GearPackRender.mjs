@@ -542,7 +542,7 @@ function _planRowsVisible() {
   } catch (_) { return true; }
 }
 
-function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, packedN) {
+function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, packedN, totalG) {
   var t = tr || function (_k, fb) { return fb; };
   var count = (Number(foodN) || 0) + (Number(hydN) || 0);
   if (!count || (!foodRows && !hydRows)) return '';
@@ -561,17 +561,29 @@ function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, packedN) {
   // reader ticks one checkbox and the bag gains one row. What the lines are is
   // still stated where it belongs — each block's own count (Meals 1,
   // Hydration & essentials 3).
-  var countTxt = t('widget.gearpack.planSectionCountOne', '1 row from the plan');
+  // …AND THE META STATES THE WHOLE BAND ONCE (user request 2026-12-11: "how
+  // can we simplify and remove duplicated data?"): one row, its two block
+  // counts and its carried weight, derived here from the rows the band drew —
+  // instead of a "1 row" pill plus a count chip on each block head, three
+  // statements of one shape. The blocks keep their labels; their counts live
+  // in this line.
+  // (`opts.t` is the flat lookup — no vars argument — so the three figures are
+  // substituted here, once, and the sentence stays translatable as a whole.)
+  var countTxt = t('widget.gearpack.planSectionMeta', '1 row · {meals} meals · {essentials} essentials · {wt}')
+    .split('{meals}').join(String(Number(foodN) || 0))
+    .split('{essentials}').join(String(Number(hydN) || 0))
+    .split('{wt}').join(_fmtWt(Math.max(0, Number(totalG) || 0)));
   var countAria = t('widget.gearpack.planSectionCountOneAria', 'One row comes from your plan');
   // The planner's own two blocks, in its own order: what you eat, then what you
   // drink. The checklist section is a MIRROR of that card, not a second plan —
   // same rows, same amounts, same split (user request 2026-11-22).
+  // The block states its LABEL only: its count is in the head line above, and
+  // printing it twice made two chips about one block.
   function _block(labelKey, labelFallback, rowsHtml, n) {
     if (!n || !rowsHtml) return '';
     return '<div class="gp-plan-block" data-gp-plan-block="1">' +
       '<div class="gp-plan-block-h">' +
         '<span class="gp-plan-block-label">' + _esc(t(labelKey, labelFallback)) + '</span>' +
-        '<span class="gp-plan-block-count">' + _esc(String(n)) + '</span>' +
       '</div>' + rowsHtml + '</div>';
   }
   return '<div class="gp-sub-sec gp-plan-sec" data-gp-sub-plan="1">' +
@@ -2504,6 +2516,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     // essentials), and no gear group carries or counts a plan row.
     var planFoodRows = '';
     var planFoodN = 0;
+    // The band's carried weight, summed from the same rows it draws — the
+    // header states it once instead of every block restating its own.
+    var planFoodG = 0;
+    var planHydG = 0;
     var planHydRows = '';
     var planHydN = 0;
     var planPackedN = 0;
@@ -3221,7 +3237,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
             '</div>') +
           '<div class="gp-info">' +
-            '<span class="gp-name"><span class="gp-name-txt">' + _esc(gDispName) + '</span> ' + ((planOwned || g._derivedHydration) ? '' : badgeHtml) + _rowFitBadgeHtml(g, wxCtx, draft) + planQtyHtml + gatherHtml + '</span>' +
+            // THE BAND ALREADY SAYS THESE ROWS ARE THE PLAN'S (user request
+            // 2026-12-11: "how can we simplify and remove duplicated data?"):
+            // the per-line fork glyph repeated the section head's own icon on
+            // every meal. `planLineRow` is the row's plan-line truth, so the
+            // badge goes with the band rather than with a stored mark that a
+            // row written by the plan may not carry.
+            '<span class="gp-name"><span class="gp-name-txt">' + _esc(gDispName) + '</span> ' + ((planLineRow || planOwned || g._derivedHydration) ? '' : badgeHtml) + _rowFitBadgeHtml(g, wxCtx, draft) + planQtyHtml + gatherHtml + '</span>' +
             '<span class="gp-sub">' + _esc(_subDisplayLabel(subTxt)) + '</span>' +
           '</div>' +
           (planLineRow ? '' : wornBtnHtml) +
@@ -3242,19 +3264,30 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
             // picker was a `<span>` — mouse-only). Styled as the same dashed
             // figure, so the row looks unchanged.
             : '<button type="button" class="gp-weight" data-gp-wt-name="' + _esc(g._name) + '" data-gp-wt="' + (Number(g.weight) || 0) + '" aria-label="' + _esc(_tt('widget.gearpack.editWeightAria', 'Edit the weight of {name}').replace('{name}', String(gDispName == null ? '' : gDispName))) + '">' + wtStr + '</button>') +
-          '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
+          '<div class="gp-detail-pop detail-hover gid-pop' + (planLineRow ? ' gp-detail-pop--plan' : '') + '" hidden>' +
             _detailPopover({
               name: gDispName,
+              // ONE DETAIL HOST FOR A PLAN LINE (user request 2026-12-11): the
+              // card repeated the row's own name, category, face and a static
+              // “Any temp” bar — 40 stacked gradient stops per meal — plus a
+              // pack spec and actions that a plan row does not have (its amount
+              // belongs to the meal planner). What is left is the facts the row
+              // does not print: the canonical category/sub badges, the counts-as
+              // role and the weight. Same shell, so the open/close behaviour and
+              // focus handling are the ones already tested.
+              // The popover is the ONE place a plan row names the plan that set
+              // its amount (the row itself no longer carries the glyph — the
+              // band's head already says whose band it is), so this badge stays.
               badgeHtml: badgeHtml,
               closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="' + ((typeof _gprT === 'function' && _gprT('widget.gearpack.closeDetails', 'Close details')) || ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.closeDetails', 'Close details')) || 'Close details')) + '">' + _giIco('close') + '</button>',
-              photoHtml: _popPhotoHtml(g, gCatKey, { icon: planIco }),
-              url: g.url,
-              tagsHtml: gHasRealTags ? _tagChips(g, subTxt) : '',
-              tempHtml: _tempChipHtml(g),
+              photoHtml: planLineRow ? '' : _popPhotoHtml(g, gCatKey, { icon: planIco }),
+              url: planLineRow ? '' : g.url,
+              tagsHtml: (!planLineRow && gHasRealTags) ? _tagChips(g, subTxt) : '',
+              tempHtml: planLineRow ? '' : _tempChipHtml(g),
               // A ghost (packed, not in the closet) resolves its pack spec from
               // the catalogue row the name came from — the same figures its
               // "+ Add to Closet" dialog is prefilled with.
-              specHtml: _packSpecHtml(g, gDispName),
+              specHtml: planLineRow ? '' : _packSpecHtml(g, gDispName),
               // Category + subcategory BADGES (same treatment as the
               // optimizer popover): category in the canonical category
               // color, sub in the layer strip color + its icon. Weight
@@ -3303,7 +3336,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               // same case: its amount and name are owned by the meal planner, so
               // the gear item dialog has nothing to open (user request: hide Full
               // Details on a Hydration & Nutrition row).
-              fullHtml: (planOwned || g._derivedHydration) ? '' : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">' + _giIco('list') + ' ' + _esc(_gprT('panel.gearOptimizer.fullDetails', 'Full Details')) + '</button>',
+              fullHtml: (planLineRow || planOwned || g._derivedHydration) ? '' : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">' + _giIco('list') + ' ' + _esc(_gprT('panel.gearOptimizer.fullDetails', 'Full Details')) + '</button>',
               actionsHtml:
                 // ONE rule for a Hydration & Nutrition row: NO actions. Every
                 // button here was wrong for one — Swap asked the closet for a
@@ -3318,7 +3351,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                 // `_isPlanOwnedRow` — `_planSource` alone missed rows written
                 // before that marker existed. The Remove fallback stays for the
                 // one case with no planner to send the reader to.
-                ((planOwned || _isPlanOwnedRow(g))
+                ((planLineRow || planOwned || _isPlanOwnedRow(g))
                   ? (_planRowsEditableElsewhere()
                     ? ''
                     : '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">' + _giIco('trash') + ' ' + _esc(_gprT('widget.gearpack.remove', 'Remove')) + '</button>')
@@ -3368,6 +3401,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // is the plan's OWN row order — 0 is a meal, 1..N are the hydration
           // families — which is the split the planner card itself draws.
           var planRank = gearPackPlanSectionOrder(g);
+          var planGrams = Math.round(Number(g.weight != null ? g.weight : (g.wt != null ? g.wt : g.grams)) || 0);
           if (g._derivedHydration || planRank > 0) {
             planHydList.push({
               rank: planRank || 99,
@@ -3376,11 +3410,12 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               // Carry below (see the note at the sort).
               name: String(g._name || g.name || g.item || ''),
               item: String(g.item || g.name || ''),
-              grams: Math.round(Number(g.weight != null ? g.weight : (g.wt != null ? g.wt : g.grams)) || 0),
+              grams: planGrams,
               packed: !!isPacked
             });
             planHydN++;
-          } else { planFoodRows += gRowHtml; planFoodN++; }
+            planHydG += planGrams;
+          } else { planFoodRows += gRowHtml; planFoodN++; planFoodG += planGrams; }
           if (isPacked) planPackedN++;
         } else if (gSub) {
           if (!subBuckets[gSub]) subBuckets[gSub] = { rows: [], missingN: 0, itemsN: 0 };
@@ -3608,6 +3643,8 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // Share lines are notes under Water Carry, not real rows — don't count
           // them in section/tab totals or packed counts.
           planHydN = Math.max(0, planHydN - 1);
+          // A share is a line of the water total, never grams of its own.
+          planHydG = Math.max(0, planHydG - (Number(planHydList[ki].grams) || 0));
           if (planHydList[ki].packed) planPackedN = Math.max(0, planPackedN - 1);
           continue;
         }
@@ -3617,7 +3654,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     })();
     for (var phl = 0; phl < planHydList.length; phl++) planHydRows += planHydList[phl].html;
     _lastPlanSectionCount = _planRowsVisible() ? (planFoodN + planHydN) : 0;
-    var planHtml = _planSectionHtml(planFoodRows, planFoodN, _tt, planHydRows, planHydN, planPackedN);
+    var planHtml = _planSectionHtml(planFoodRows, planFoodN, _tt, planHydRows, planHydN, planPackedN, planFoodG + planHydG);
     if (activeFilter === GEAR_PACK_PLAN_SECTION) {
       return planHtml || '<div class="gp-empty">No weather-relevant gear found. Add gear in the Gear Closet.</div>';
     }
