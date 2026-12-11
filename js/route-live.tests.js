@@ -671,5 +671,76 @@ run('stops: a locked row press is a no-op', () => {
   hud.destroy();
 });
 
+run('wiring: See all presses the map\u2019s own POIs tab when the map is on screen', () => {
+  // User report 2026-12-11: "fix see all". The chip used to call
+  // globalShowPanel('map') and hope #mp-tab-pois existed 120 ms later; for the
+  // Map panel that entry point does not mount it at all, and the timer is a
+  // race. On a map that IS mounted the answer is its own tab.
+  const prev = globalThis.window;
+  const mounts = [];
+  const shows = [];
+  let tabPresses = 0;
+  globalThis.window = {
+    globalRightInspector: { mountPanel: (id, props, opts) => { mounts.push({ id, props, opts }); } },
+    globalShowPanel: (id, props) => { shows.push({ id, props }); }
+  };
+  try {
+    const { root } = fakeRoot();
+    const hud = attachRouteLiveHud({
+      root: root,
+      tickMs: 0,
+      document: { head: null, getElementById: (id) => (id === 'mp-tab-pois' ? { click() { tabPresses++; } } : null) },
+      getState: () => ({ waypoints: WAYPOINTS, progress: progressStub(), tripStartMs: NOW - 60000 }),
+      now: () => NOW
+    });
+    const btn = fakeEl('seeall');
+    btn.closest = (sel) => (sel === '[data-rl-pois-all]' ? btn : null);
+    root.fire('click', { target: btn });
+    assert.strictEqual(tabPresses, 1, 'the mounted map\u2019s POIs tab is pressed');
+    assert.strictEqual(mounts.length, 0, 'an on-screen map is not re-mounted');
+    assert.strictEqual(shows.length, 0, 'and the shared-modal entry point is never used');
+    hud.destroy();
+  } finally {
+    if (prev === undefined) delete globalThis.window; else globalThis.window = prev;
+  }
+});
+
+run('wiring: See all mounts the Map panel on its POIs tab when no map is open', () => {
+  const prev = globalThis.window;
+  const mounts = [];
+  const shows = [];
+  globalThis.window = {
+    globalRightInspector: { mountPanel: (id, props, opts) => { mounts.push({ id, props, opts }); } },
+    globalShowPanel: (id, props) => { shows.push({ id, props }); }
+  };
+  try {
+    // A HUD host with no map sidebar of its own (the Active Trip's canvas
+    // preview): its root answers no tab, so the panel has to be mounted.
+    const root = fakeEl('root');
+    const hudEls = Object.create(null);
+    root.querySelector = (sel) => (sel === '#mp-tab-pois'
+      ? null
+      : (hudEls[sel] = hudEls[sel] || fakeEl(sel)));
+    const hud = attachRouteLiveHud({
+      root: root,
+      tickMs: 0,
+      document: { head: null, getElementById: () => null },
+      getState: () => ({ waypoints: WAYPOINTS, progress: progressStub(), tripStartMs: NOW - 60000 }),
+      now: () => NOW
+    });
+    const btn = fakeEl('seeall');
+    btn.closest = (sel) => (sel === '[data-rl-pois-all]' ? btn : null);
+    root.fire('click', { target: btn });
+    assert.strictEqual(mounts.length, 1, 'the press mounts the map panel');
+    assert.strictEqual(mounts[0].id, 'map');
+    assert.deepStrictEqual(mounts[0].props, { openTab: 'pois' }, 'with the POIs tab requested by its own contract');
+    assert.deepStrictEqual(mounts[0].opts, { push: true, fullscreen: true }, 'drilled in through the nav stack, full screen');
+    assert.strictEqual(shows.length, 0, 'the modal fallback is not used when the rail answers');
+    hud.destroy();
+  } finally {
+    if (prev === undefined) delete globalThis.window; else globalThis.window = prev;
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
