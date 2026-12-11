@@ -920,7 +920,7 @@ async function runTests() {
       'advisory root is an own gc-card (side-panel chrome)');
     t.assert(/function _buildBackpackAdvisory/.test(renderSrc),
       'GearPackRender ships the backpack advisory builder');
-    t.assert(/totalG > comfortG/.test(renderSrc)
+    t.assert(/comfortG != null && loadG > comfortG/.test(renderSrc)
       && /utilizationPct > 90/.test(renderSrc)
       && /loadG < capG \* 0\.2/.test(renderSrc),
       'advisory rules: over comfort load / nearly full / consider a smaller pack');
@@ -931,9 +931,9 @@ async function runTests() {
     // checklist's POTENTIAL carry load against the pack, and the chip says
     // which figure it is stating (packed vs planned).
     t.assert(/var potentialG = totalG/.test(renderSrc) && /var loadG = potentialG/.test(renderSrc)
-      && /if \(loadG > capG\)/.test(renderSrc),
+      && /var overCap = loadG > capG/.test(renderSrc),
       'the capacity verdict uses the checklist\'s potential load, not only the packed total');
-    t.assert(/potentialG > totalG/.test(renderSrc) && /overCapacityPlanHint/.test(renderSrc),
+    t.assert(/var planned = unpackedRows > 0/.test(renderSrc) && /overCapacityPlanHint/.test(renderSrc),
       'and it says when the load is planned rather than packed');
     // "This does not fit" outranks "you could save 300 g": the red verdict is
     // spliced in ABOVE the Ultralight switch chip, and carries the fix.
@@ -1615,6 +1615,37 @@ async function runTests() {
       'the caption still states the pack and its utilization');
     t.assert((heavy.match(/class="gc-card gp-bp-advisory"/g) || []).length === 1,
       'one card, not two components side by side');
+
+    // BOTH LIMITS MISSED → ONE VERDICT (user report 2026-12-10: the comfort-load
+    // chip and the capacity chip were two red boxes saying the same thing about
+    // the same pack — "should be combined"), and the load is the trip's own,
+    // counted ONCE: the same figure the Weight Breakdown totals, with the food
+    // and water the trip carries in the bag.
+    const bothList = [
+      { name: 'Yellow Running backpack 8l', weight: 160, capacityL: 8, comfortWeightG: 2000, category: 'Backpack' },
+      { name: 'Tent', weight: 5000, category: 'Shelter' },
+      { name: 'Quilt', weight: 2100, category: 'Sleep' },
+      { name: 'Water Carry 2L', weight: 2000, category: 'Cook & Hydration', weightType: 'consumable' },
+    ];
+    const both = sb.sandbox._buildBackpackAdvisory(bothList,
+      { 'Yellow Running backpack 8l': true, Tent: true, Quilt: true });
+    t.assert((both.match(/gp-bp-chip--red/g) || []).length === 1,
+      'one red verdict for the pack, not two (got '
+        + (both.match(/gp-bp-chip--red/g) || []).length + ')');
+    t.assert(both.indexOf('Over capacity') !== -1 && both.indexOf('recommended load') !== -1,
+      'one sentence stating both limits (got ' + JSON.stringify(both.replace(/<[^>]+>/g, ' ').slice(0, 300)) + ')');
+    t.assert(both.indexOf('9.26 kg') !== -1,
+      'the planned figure counts the pack, the gear AND the water (got '
+        + JSON.stringify(both.replace(/<[^>]+>/g, ' ').slice(0, 300)) + ')');
+    // ONE row per item: a list that carries the same item under two spellings is
+    // not two rows of the same weight.
+    const dup = sb.sandbox._buildBackpackAdvisory([
+      { name: 'Yellow Running backpack 8l', weight: 160, capacityL: 8, category: 'Backpack' },
+      { name: 'Quilt', weight: 2100, category: 'Sleep' },
+      { name: 'Quilt ', weight: 2100, category: 'Sleep' },
+    ], { 'Yellow Running backpack 8l': true, Quilt: true });
+    t.assert(dup.indexOf('2.26 kg') !== -1 && dup.indexOf('4.36 kg') === -1,
+      'a duplicated row is counted once (got ' + JSON.stringify(dup.replace(/<[^>]+>/g, ' ').slice(0, 300)) + ')');
 
     // A name-only 1 L hip pack carrying 2.45 kg: impossible, not "nearly
     // full" — and the card states it instead of staying silent because the

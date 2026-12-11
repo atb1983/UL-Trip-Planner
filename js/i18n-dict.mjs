@@ -3663,6 +3663,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advisory.overCapacity': 'Over capacity',
     'widget.gearPack.advisory.overCapacityHint': '{load} carried will not fit a {cap} L pack — this trip needs a bigger backpack.',
     'widget.gearPack.advisory.overCapacityPlanHint': '{load} planned will not fit a {cap} L pack — this trip needs a bigger backpack.',
+    // The second half of ONE verdict: a pack can miss its litres and its stated
+    // comfort load at once, and two red boxes saying so read as two problems.
+    'widget.gearPack.advisory.overComfortToo': ', which is {over} over its ~{comfort} recommended load',
     'widget.gearPack.advisory.overCapacityFix': 'Find a bigger pack',
     'widget.gearPack.advisory.overCapacityFixAria': 'Open your gear closet to choose a bigger backpack for this load',
     // The DEAD WEIGHT segment's card. That tab audits weight that earned
@@ -17739,6 +17742,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advisory.overCapacity': 'Por encima de la capacidad',
     'widget.gearPack.advisory.overCapacityHint': '{load} de carga no cabe en una mochila de {cap} L: este viaje necesita una mochila más grande.',
     'widget.gearPack.advisory.overCapacityPlanHint': '{load} previstos no caben en una mochila de {cap} L: este viaje necesita una mochila más grande.',
+    'widget.gearPack.advisory.overComfortToo': ', que son {over} por encima de su carga recomendada (~{comfort})',
     'widget.gearPack.advisory.overCapacityFix': 'Buscar una mochila mayor',
     'widget.gearPack.advisory.overCapacityFixAria': 'Abrir tu armario de material para elegir una mochila más grande para esta carga',
     'widget.gearPack.advisory.dwCaption': 'Mochila tras la limpieza',
