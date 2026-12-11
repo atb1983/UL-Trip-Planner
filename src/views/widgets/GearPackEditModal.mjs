@@ -177,6 +177,88 @@ function _dwPlanRow(item) {
   return it._derivedHydration === true || it._planSource === true || it._badge === 'auto';
 }
 
+/**
+ * THE TRIP'S WATER IS ONE THING HERE TOO (user report 2026-12-11: "shows here
+ * independently and with wrong values … perhaps group all the water for the trip
+ * into 1 single element").
+ *
+ * The plan states ONE Water Carry row as the whole load, with the cooking water
+ * and the animals' bottles as SHARES of it. This review listed all three as
+ * items of their own, so the bag it reviewed counted the shares twice: the total
+ * read heavier than the pack, and the reader was asked to judge "Pet Water" as
+ * dead weight when the same litres are already inside the row above it.
+ *
+ * Answers `{ folded, shareItems, anchorKey }`: `folded` maps a share's
+ * normalised name to its anchor's name (those rows are NOT items here), and
+ * `shareItems` lists what each anchor carries so its row can state them, the way
+ * the checklist draws them.
+ *
+ * The classifier is the OWNER's (`ctx.hydKeyForName` — Core's
+ * `gearPackHydrationKeyForName`), because a plan row read back from storage is a
+ * NAME with no machine key. With no seam there is no folding: a standalone
+ * render never invents a family.
+ */
+function _dwWaterFolding(items, packedKeys, ctx, norm, packedHas, rowWeight) {
+  var out = { folded: {}, shareItems: {}, anchorKey: '' };
+  var keyOf = ctx && typeof ctx.hydKeyForName === 'function' ? ctx.hydKeyForName : null;
+  if (!keyOf) return out;
+  var famOf = function (it) {
+    try { return String(keyOf(it && (it.name || it.item || it._name)) || ''); } catch (_) { return ''; }
+  };
+  var anchor = null;
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    var nm = it && (it.name || it.item || it._name);
+    if (!nm || !packedHas(packedKeys, nm)) continue;
+    if (famOf(it) === 'water') { anchor = it; break; }
+  }
+  if (!anchor) return out;
+  var shares = [];
+  for (var j = 0; j < items.length; j++) {
+    var s = items[j];
+    var sn = s && (s.name || s.item || s._name);
+    if (!sn || s === anchor || !packedHas(packedKeys, sn)) continue;
+    var f = famOf(s);
+    if (f === 'cookWater' || f === 'petWater') shares.push(s);
+  }
+  if (!shares.length) return out;
+  /* ONLY WHEN THE CARRIER REALLY CARRIES THEM. A water row states the WHOLE
+     load, so folding a share into it adds no grams — its own weight already
+     holds them. A row that states LESS than its shares is the drinking water
+     beside additional bottles, so folding would delete litres from the review:
+     those stay rows of their own. */
+  var shareG = 0;
+  for (var k = 0; k < shares.length; k++) shareG += Math.max(0, Number(rowWeight(shares[k])) || 0);
+  var anchorG = Math.max(0, Number(rowWeight(anchor)) || 0);
+  if (anchorG > 0 && anchorG < shareG) return out;
+  out.anchorKey = norm(anchor.name || anchor.item || anchor._name || '');
+  out.shareItems[out.anchorKey] = shares;
+  for (var m = 0; m < shares.length; m++) {
+    out.folded[norm(shares[m].name || shares[m].item || shares[m]._name || '')] = true;
+  }
+  return out;
+}
+
+/** One share line under its Water Carry: a note, never a row with its own
+ *  verdict. The litres are the anchor's (they are already counted there), so
+ *  there is nothing to mark used or unused — the line says what the row holds. */
+function _dwWaterShareLineHtml(item, opts) {
+  var o = opts || {};
+  var name = String((item && (item.name || item.item || item._name)) || '');
+  var wt = Math.max(0, Number(o.rowWeight ? o.rowWeight(item) : 0) || 0);
+  var anchor = String(o.anchorName || '');
+  var aria = o.tFormat
+    ? o.tFormat('widget.gearpack.modal.deadweight.waterShareAria',
+      'Part of {anchor} — carried in the same bag, nothing to decide separately', { anchor: anchor })
+    : (name + ' — part of ' + anchor);
+  return '<div class="gp-em-dw-share" role="note" data-gp-dw-share="' + escapeHtml(name) + '"'
+    + ' aria-label="' + escapeHtml(aria) + '" title="' + escapeHtml(aria) + '">'
+    + '<span class="gp-em-dw-share-name">' + escapeHtml(name) + '</span>'
+    + '<span class="gp-em-dw-share-tag">' + escapeHtml(o.t ? o.t('widget.gearpack.modal.deadweight.waterShareTag', 'Included') : 'Included') + '</span>'
+    + '<span class="gp-em-dw-share-wt">' + escapeHtml(o.fmtWt ? o.fmtWt(wt) : (wt + ' g')) + '</span>'
+    + '</div>';
+}
+
 function escapeHtml(value) {
   return String(value == null ? '' : value)
     .replace(/&/g, '&amp;')
@@ -481,6 +563,14 @@ function injectGearPackEditModalStyles(doc) {
     // The note door and its editor. The door keeps the toggle's box (44px) so
     // the row's two controls share one baseline, and it is QUIETER than the
     // verdict: marking used/unused is the decision, the note explains it.
+    // A WATER CARRY'S SHARES (the cooking water, the animals' bottles): a note
+    // under the row that holds them, indented to read as "inside", at the muted
+    // weight of a caption so it is never mistaken for a second item with its own
+    // verdict. See `_dwWaterFolding`.
+    '.gp-em-dw-share{display:flex;align-items:center;gap:6px;margin:0 10px;padding:2px 8px 2px 26px;border-radius:8px;background:rgba(148,163,184,0.06);font-size:10.5px;line-height:1.35;color:var(--text-tertiary,#94a3b8);} ' +
+    '.gp-em-dw-share-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;} ' +
+    '.gp-em-dw-share-tag{flex:0 0 auto;font-size:8.5px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-tertiary,#94a3b8);opacity:0.8;} ' +
+    '.gp-em-dw-share-wt{margin:0 0 0 auto;flex:0 0 auto;font-variant-numeric:tabular-nums;font-weight:700;} ' +
     '.gp-em-dw-note-btn{margin:0;width:auto;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;padding:4px 10px;border-radius:8px;border:1px dashed rgba(148,163,184,0.45);background:transparent;color:var(--text-secondary,#94a3b8);font:inherit;font-size:9px;font-weight:800;cursor:pointer;transition:color 0.15s ease,border-color 0.15s ease,background 0.15s ease;} ' +
     '.gp-em-dw-note-btn:hover{color:#e0f2fe;border-color:rgba(56,189,248,0.55);} ' +
     '.gp-em-dw-note-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
@@ -724,6 +814,8 @@ function deadWeightSummary(vm, context) {
     ? function (item) { return Number(ctx.rowWeight(item)) || 0; }
     : function (item) { return Number((item && (item.weight || item.weightG)) || 0) || 0; };
 
+  /* The trip's water is one element here too — see `_dwWaterFolding`. */
+  var waterFolding = _dwWaterFolding(items, packedKeys, ctx, norm, packedHas, rowWeight);
   var deadG = 0;
   var packTotalG = 0;
   var unusedCount = 0;
@@ -739,9 +831,13 @@ function deadWeightSummary(vm, context) {
     var item = items[i] || {};
     var name = item.name || item.item || item._name || '';
     if (!name || !packedHas(packedKeys, name)) continue;
+    var key = norm(name);
+    /* A SHARE OF WATER CARRY IS NOT AN ITEM: its litres are already inside the
+       anchor row, so counting it here is what made this review's total heavier
+       than the pack (see `_dwWaterFolding`). */
+    if (key && waterFolding.folded[key]) continue;
     var wt = rowWeight(item);
     packTotalG += wt;
-    var key = norm(name);
     var isUnused = !!key && Object.prototype.hasOwnProperty.call(usedKeys, key) && usedKeys[key] === false;
     var catKey = _dwPlanRow(item) ? PLAN_DW_GROUP : (catOfItem(item) || '');
     var g = byCat[catKey];
@@ -1097,11 +1193,21 @@ function renderGearPackDeadWeight(mainEl, context) {
   // from the item name: two rows can normalize to one name, and an id built
   // from the name would then point the label at the other row's field.
   var rowSeq = 0;
+  /* The cooking water and the animals' bottles ride INSIDE Water Carry (see
+     `_dwWaterFolding`): one element carries the whole load and states what is in
+     it, instead of three rows that read as three separate waters (user report
+     2026-12-11: "shows here independently and with wrong values"). */
+  var rowWeight = typeof context.rowWeight === 'function'
+    ? function (it) { return Number(context.rowWeight(it)) || 0; }
+    : function (it) { return Number((it && (it.weight || it.weightG)) || 0) || 0; };
+  var waterFolding = _dwWaterFolding(items, packedKeys, context, norm, packedHas, rowWeight);
   for (var i = 0; i < items.length; i++) {
     var item = items[i] || {};
     var name = item.name || item.item || item._name || '';
     if (!name || !packedHas(packedKeys, name)) continue;
     var nameKey = norm(name);
+    // A share is not a row here — its litres are inside the anchor above it.
+    if (nameKey && waterFolding.folded[nameKey]) continue;
     var isUnused = nameKey && Object.prototype.hasOwnProperty.call(usedKeys, nameKey) && usedKeys[nameKey] === false;
     // THE weight seam, passed in by the caller. This site used
     // `Number(item.weight || item.weightG) || 0`, which ignores both the user's
@@ -1220,10 +1326,24 @@ function renderGearPackDeadWeight(mainEl, context) {
     var catKey = planRow ? PLAN_DW_GROUP : (catOfItem(item) || '');
     var g = groupBy[catKey];
     if (!g) { g = groupBy[catKey] = groupRows(catKey); groups.push(g); }
+    // THE WATER'S SHARES TRAVEL WITH THE ROW THAT CARRIES THEM: they are
+    // rendered INSIDE this entry's own html, so the group's sort can never
+    // separate them from the row they belong to. They are notes (`role="note"`),
+    // not rows: no verdict button, no note editor, and no grams of their own in
+    // any total (see `_dwWaterFolding`).
+    var shareHtml = '';
+    if (nameKey && waterFolding.shareItems[nameKey] && waterFolding.shareItems[nameKey].length) {
+      var shareList = waterFolding.shareItems[nameKey];
+      for (var shi = 0; shi < shareList.length; shi++) {
+        shareHtml += _dwWaterShareLineHtml(shareList[shi], {
+          rowWeight: rowWeight, fmtWt: fmtWt, t: t, tFormat: tFormat, anchorName: name
+        });
+      }
+    }
     // Every row is collected first and ordered per group afterwards, so the
     // sort is a statement about ORDER rather than a second rendering path.
     g.rowList.push({
-      html: rowHtml, wt: wt, unused: isUnused, name: name,
+      html: rowHtml + shareHtml, wt: wt, unused: isUnused, name: name,
       // The checklist's plan order leads inside the plan section; every other
       // group keeps the subcategory order it has always had (all-zero rank).
       planOrder: planRow ? _dwPlanOrder(item) : 0,

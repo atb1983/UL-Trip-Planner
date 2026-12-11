@@ -5507,6 +5507,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       rowWeight: gearResolvedWeight,
       norm: _normGearName,
       packedHas: _packedKeyHas,
+      // The plan's own family reader (Core's `gearPackHydrationKeyForName`), so
+      // the review folds the cooking water and the animals' bottles into the
+      // Water Carry row that already holds them instead of listing them as
+      // separate items with their own dead-weight verdict (user report
+      // 2026-12-11). A stored plan row is a NAME with no machine key, which is
+      // why this has to be the classifier and not `_hydKey`.
+      hydKeyForName: gearPackHydrationKeyForName,
       // Whether this row can be answered with "mark it Worn" — the SAME
       // resolver the row's own toggle uses (`_countsAs`), so the dead-weight
       // hint only offers exits that exist. A consumable cannot be worn, and
@@ -5585,6 +5592,8 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // them — by canonical subcategory — so the two tabs list one bag in one
       // sequence. The rule is Core's, beside the bucketing it mirrors.
       rowSubRank: _checklistSubRank,
+      // The plan's own family reader — see the sibling context above.
+      hydKeyForName: gearPackHydrationKeyForName,
       // The weight seam, handed down so the modal does NOT re-derive it.
       rowWeight: gearResolvedWeight,
       // Clicking a row opens the SHARED GearItemDetail popover — the same dialog

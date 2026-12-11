@@ -1237,6 +1237,54 @@ assert(dwSum.unused.length === 2
   && dwSum.unused.every((row) => row.item && typeof row.item === 'object'),
   'the summary exposes the unused rows (name/category/weight) the PDF exports');
 
+// THE TRIP'S WATER IS ONE ELEMENT HERE TOO (user report 2026-12-11: "shows here
+// independently and with wrong values … perhaps group all the water for the trip
+// into 1 single element"). The plan states ONE Water Carry as the whole load and
+// the cooking/pet water as SHARES of it, so listing them as rows counted the same
+// litres twice and asked the reader to judge a share as dead weight.
+const wfVm = {
+  items: [
+    { name: 'Water Carry 3.6L', category: 'Cook & Hydration', weight: 3600, _derivedHydration: true },
+    { name: 'Cook & soak water 1.8L', category: 'Cook & Hydration', weight: 1800, _derivedHydration: true },
+    { name: 'Pet Water 0.8L', category: 'Companion', weight: 800, _derivedHydration: true },
+    { name: 'Tent 2P', category: 'Shelter', weight: 1800 },
+  ],
+  packedKeys: {
+    'water carry 3.6l': true, 'cook & soak water 1.8l': true,
+    'pet water 0.8l': true, 'tent 2p': true,
+  },
+  usedKeys: { 'tent 2p': false },
+  live: true,
+};
+const wfCtx = Object.assign({}, dwSummaryCtx, {
+  // Core's plan-family classifier, stubbed to its published contract: a stored
+  // plan row is a NAME with no machine key, which is why the fold reads names.
+  hydKeyForName: (nm) => {
+    const n = String(nm || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (n.indexOf('watercarry') === 0) return 'water';
+    if (n.indexOf('cooksoakwater') === 0) return 'cookWater';
+    if (n.indexOf('petwater') === 0) return 'petWater';
+    return '';
+  },
+  viewModel: () => wfVm,
+});
+const wfHost = { innerHTML: '', querySelectorAll() { return []; } };
+context.renderGearPackDeadWeight(wfHost, wfCtx);
+const wfHtml = wfHost.innerHTML;
+assert(wfHtml.indexOf('data-gp-dw-row="Water Carry 3.6L"') !== -1,
+  'the water carry is ONE row in the review');
+assert(wfHtml.indexOf('data-gp-dw-row="Pet Water 0.8L"') === -1
+  && wfHtml.indexOf('data-gp-dw-row="Cook & soak water 1.8L"') === -1,
+  'the cooking and pet water are NOT rows of their own (got '
+    + JSON.stringify((wfHtml.match(/data-gp-dw-row="[^"]+"/g) || [])) + ')');
+assert((wfHtml.match(/data-gp-dw-share=/g) || []).length === 2,
+  'they ride as two notes under the row that holds them');
+const wfSum = context.deadWeightSummary(wfVm, wfCtx);
+assert(wfSum.packTotalG === 3600 + 1800,
+  'and the review\u2019s total counts the water once (got ' + wfSum.packTotalG + ' g)');
+assert(!wfSum.unused.some((r) => r.name === 'Pet Water 0.8L'),
+  'a share is never offered as its own dead-weight decision');
+
 // NOT EVERY FLAGGED ROW CAN BE TAGGED (user report: "if something was marked as
 // unused but it is not in our closet we shouldn't show the update gear closet").
 // A packed placeholder has no closet row, so the press has nothing to write for
