@@ -10457,10 +10457,16 @@ function _packOpenHtml() {
       packMeta = _t('panel.hydrationNutrition.journeyPackOff', 'Gear pack is off');
     } else if (packTotal === 0) {
       packMeta = _t('panel.hydrationNutrition.journeyPackEmpty', 'Nothing to pack yet');
+    } else if (packRemaining === 0) {
+      // THE SECTION IS ONE ROW ON THE GEAR CHECKLIST (user request 2026-12-11:
+      // "here it should just say if the whole hydration and nutrition is packed
+      // or not. as we only have 1 checkbox"), so the stage states that one
+      // section's own condition. Counting rows would describe a list the reader
+      // can no longer tick one by one — ten rows and one box make "0 of 10" a
+      // number with no control behind it.
+      packMeta = _t('panel.hydrationNutrition.journeyPackedAll', 'Packed');
     } else {
-      packMeta = _t('panel.hydrationNutrition.journeyPacked', '{packed} of {total} packed')
-        .replace('{packed}', String(Math.max(0, packTotal - packRemaining)))
-        .replace('{total}', String(packTotal));
+      packMeta = _t('panel.hydrationNutrition.journeyNotPacked', 'Not packed');
     }
     // INLINE SVG, NOT THE GLYPH. `🍽` U+1F37D is Emoji_Presentation=No, so an
     // icon position that asks for it gets a TEXT glyph no ordinary font carries
