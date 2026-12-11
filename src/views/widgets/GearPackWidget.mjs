@@ -14811,6 +14811,7 @@ function mountGearPackWidget(slotEl, props) {
         var packed = vm.packedKeys || {};
         var usedFlags = vm.usedKeys || {};
         var out = [];
+        var planGroup = [];
         for (var i = 0; i < items.length; i++) {
           var it = items[i] || {};
           var name = it.name || it.item || it._name || '';
@@ -14841,6 +14842,28 @@ function mountGearPackWidget(slotEl, props) {
           var syncId = (it._derivedPlanMeal || it._mealId)
             ? ('meal:' + String(it._mealId || it.name || ''))
             : ((it._derivedHydration || it._hydKey) ? ('hyd:' + String(it._hydKey || '')) : '');
+          // THE PLAN'S ROWS ARE ONE ROW IN EVERY LIST (user request 2026-12-11:
+          // "why it is showing me independent rows for the electrolytes, water
+          // carry, pet food and pet water? … should be just 1 row … that 1 row
+          // is the hydration and nutrition group"). Water Carry, Electrolyte
+          // Tabs, Pet Food and the plan's meals are the plan's own lines, not
+          // items of the pack: the card draws them under ONE band with ONE
+          // checkbox. Every list that asks the pack for its rows (the Active
+          // Trip's pack debug, the companion card, the archived pack) gets the
+          // same answer here, so their totals still add up — the group weighs
+          // the sum — while the list reads as the one row the reader packs.
+          var groupFam = '';
+          try { groupFam = gearPackHydrationKeyForName(name) || ''; } catch (_) { groupFam = ''; }
+          var planLine = !!it._derivedPlanMeal || !!it._derivedHydration || !!it._hydKey;
+          if (planLine || groupFam) {
+            planGroup.push({
+              it: it, key: key, role: role,
+              g: Number(gearResolvedWeight(it)) || 0,
+              unused: usedFlags[key] === false,
+              ico: String(it.emoji || it.icon || it._icon || _thumb(it) || '')
+            });
+            continue;
+          }
           out.push({
             name: name,
             cat: cat || String(it.category || 'Other'),
@@ -14860,6 +14883,29 @@ function mountGearPackWidget(slotEl, props) {
             // the category's 🍳 for every meal.
             ico: String(it.emoji || it.icon || it._icon || _thumb(it) || ''),
             syncId: syncId
+          });
+        }
+        // THE ONE ROW THE PLAN CONTRIBUTES (see the `planLine` test above).
+        // Packed means every line in it is packed — the section's own answer —
+        // and the weight is the sum, so a consumer's totals are unchanged.
+        if (planGroup.length) {
+          var gGrams = 0;
+          var gUnused = false;
+          var gIcon = '';
+          for (var pgi = 0; pgi < planGroup.length; pgi++) {
+            gGrams += Number(planGroup[pgi].g) || 0;
+            if (planGroup[pgi].unused) gUnused = true;
+            if (!gIcon && planGroup[pgi].ico) gIcon = planGroup[pgi].ico;
+          }
+          out.push({
+            name: _tGp('widget.gearpack.planSectionTitle', 'Hydration & Nutrition Planner'),
+            cat: 'Cook & Hydration',
+            g: gGrams,
+            unused: gUnused,
+            role: 'consumable',
+            worn: false,
+            ico: gIcon || '🍱',
+            syncId: 'hyd:group'
           });
         }
         return out;
