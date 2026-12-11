@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "a063282f008019f7",
+      "dest": "b31a57921756d00a",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -187,8 +187,8 @@
         "src/stores/pendingDeletes.mjs": "521ebefd2695494a",
         "src/stores/userPreferencesStore.js": "6d09bfde810d7f54",
         "src/styles/JournalWidget.css": "4a3ca3ecd23f5caa",
-        "src/styles/Styles.html": "33770154e50f6adc",
-        "src/styles/styles/_active-trip-sos.css": "b4fc57b378294825",
+        "src/styles/Styles.html": "ece81a492ecf105c",
+        "src/styles/styles/_active-trip-sos.css": "62d6cec0e97ca2ee",
         "src/styles/styles/_animations.css": "41f69c87233a6189",
         "src/styles/styles/_base.css": "1440966b5e3b08d8",
         "src/styles/styles/_buttons.css": "ed31524b8ea7316d",
@@ -214,7 +214,7 @@
         "src/styles/styles/_skytimeline-card.css": "7582847655149e9e",
         "src/styles/styles/_skytimeline.css": "6e27c8a3a723b0e9",
         "src/styles/styles/_stepper.css": "d67c5c23f48eb2b4",
-        "src/styles/styles/_toast.css": "dcfb741cd1789dc4",
+        "src/styles/styles/_toast.css": "5cb1c778f0e45079",
         "src/styles/styles/_tokens.css": "c1965396fa41adda",
         "src/styles/styles/_tooltips.css": "b2ae4d1a80e843af",
         "src/styles/styles/_utilities.css": "39f0a6130d496cc1",
@@ -234,7 +234,7 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "8780fba62c687744",
+        "src/utils/ver.html": "807e774eb0933705",
         "src/views/ActiveTripView.html": "287aab6162559638",
         "src/views/ActiveTripView.mjs": "ef87400994b11ce0",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -246,7 +246,7 @@
         "src/views/TripDesignerView.html": "bc8eb11df2ef8747",
         "src/views/active-trip/calculations.mjs": "a4379e1259a4e161",
         "src/views/active-trip/state.mjs": "57f39c96a5f6362c",
-        "src/views/index-shell.html": "c670cba5d6abbad8",
+        "src/views/index-shell.html": "7a0e3f1d69afd961",
         "src/views/savedLocationView.js": "99f69039052d0176",
         "src/widgets/ids.mjs": "1f045705ed5ea08a",
         "src/widgets/widget-catalogue.mjs": "1da9724569dd724e",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "673bab52c527d299",
+      "dest": "4767be6294fb8ada",
       "inputs": {
         "src/views/Landing.html": "645011295865cd9d"
       }
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "6cd6e9da856a20bd",
+      "dest": "aa57b96578e09a94",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"
@@ -336,10 +336,10 @@
     "src/styles/Styles.html": {
       "kind": "generated",
       "fix": "npm run sync:styles",
-      "dest": "33770154e50f6adc",
+      "dest": "ece81a492ecf105c",
       "inputs": {
         "scripts/rebuild-styles.mjs": "0979fb991924988f",
-        "src/styles/styles/_active-trip-sos.css": "b4fc57b378294825",
+        "src/styles/styles/_active-trip-sos.css": "62d6cec0e97ca2ee",
         "src/styles/styles/_animations.css": "41f69c87233a6189",
         "src/styles/styles/_base.css": "1440966b5e3b08d8",
         "src/styles/styles/_buttons.css": "ed31524b8ea7316d",
@@ -365,7 +365,7 @@
         "src/styles/styles/_skytimeline-card.css": "7582847655149e9e",
         "src/styles/styles/_skytimeline.css": "6e27c8a3a723b0e9",
         "src/styles/styles/_stepper.css": "d67c5c23f48eb2b4",
-        "src/styles/styles/_toast.css": "dcfb741cd1789dc4",
+        "src/styles/styles/_toast.css": "5cb1c778f0e45079",
         "src/styles/styles/_tokens.css": "c1965396fa41adda",
         "src/styles/styles/_tooltips.css": "b2ae4d1a80e843af",
         "src/styles/styles/_utilities.css": "39f0a6130d496cc1",

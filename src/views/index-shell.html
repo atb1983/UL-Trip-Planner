@@ -288,19 +288,31 @@
          depth, not a hue: the FILL token carries the shape (border, bar, dot)
          and the TEXT token carries glyphs, and both are measured against
          --bg #050507:
-           --success      var(--success) 8.0:1 → #0f9068 5.1:1
-           --text-success #34d399 10.6:1 → #2f9a76 5.8:1 (AA for text)
+           --success      var(--success) 8.0:1 → #0d7a5a 3.8:1
+           --text-success #34d399 10.6:1 → #2f8f70 5.1:1 (AA for text)
            --warning      #f59e0b 9.5:1 → #c98a0c 6.9:1
            --text-warning #fbbf24 12.2:1 → #d9a521 9.1:1 (amber is the one
                           colour that must still stop a reader, so it keeps
                           more of its weight than green does)
+         A SECOND pass (user request 2026-12-11: "improve the night mode, tone
+         down the greens") pulled the green pair one depth further: the fill
+         was still reading as a lit sign beside every tick and bar, so it now
+         sits at the 3:1 non-text floor, and the text token stays just over AA.
+         Hue is kept (a success is still green); only its weight moved.
          --critical stays #ef4444: red at night is the no-tint identity and is
          already at 5.4:1, so dimming it would cost the alarm.
          The component layer resolves its greens through these two tokens
          (`var(--success)` / `var(--text-success)`), so one pair of values moves
          every checklist tick, hydration bar and "saved" chip at once. */
-      --success: #0f9068;
-      --text-success: #2f9a76;
+      --success: #0d7a5a;
+      --text-success: #2f8f70;
+      /* The two families that carried their own literal green instead of
+         reading the tokens: the shared success text (--palette-success) and
+         the hydration checkboxes' accent (--htfp-green). Defined here, so a
+         night flip mutes them with everything else rather than leaving two
+         bright greens on the page. */
+      --palette-success: var(--text-success);
+      --htfp-green: var(--success);
       --warning: #c98a0c;
       --text-warning: #d9a521;
     }
@@ -338,14 +350,14 @@
     html[data-night-mode][data-color-tint="moss"] { --accent-green: #568415; } /* 4.6:1 */
     html[data-night-mode][data-color-tint="violet"] { --accent-green: #288a67; } /* 4.8:1 */
     html[data-night-mode][data-color-tint="midnight"] { --accent-green: #288a67; } /* 4.8:1 */
-    html[data-night-mode][data-color-tint="rose"] { --accent-green: #28b976; } /* 8.0:1 */
-    html[data-night-mode][data-color-tint="golden"] { --accent-green: #70a020; } /* 6.5:1 */
-    html[data-night-mode][data-color-tint="ember"] { --accent-green: #b28512; } /* 6.1:1 */
-    html[data-night-mode][data-color-tint="sunset"] { --accent-green: #c06113; } /* 4.8:1 */
+    html[data-night-mode][data-color-tint="rose"] { --accent-green: #1f9a63; } /* 5.7:1 */
+    html[data-night-mode][data-color-tint="golden"] { --accent-green: #5e8a1e; } /* 5.0:1 */
+    html[data-night-mode][data-color-tint="ember"] { --accent-green: #997412; } /* 4.7:1 */
+    html[data-night-mode][data-color-tint="sunset"] { --accent-green: #b1570f; } /* 4.3:1 */
     html[data-night-mode][data-color-tint="magenta"] { --accent-green: #4252e5; } /* 3.5:1 */
-    html[data-night-mode][data-color-tint="coral"] { --accent-green: #b28512; } /* 6.1:1 */
+    html[data-night-mode][data-color-tint="coral"] { --accent-green: #997412; } /* 4.7:1 */
     html[data-night-mode][data-color-tint="terra"] { --accent-green: #5a7425; } /* 3.8:1 */
-    html[data-night-mode][data-color-tint="fog"] { --accent-green: #49976c; } /* 5.8:1 */
+    html[data-night-mode][data-color-tint="fog"] { --accent-green: #42825f; } /* 4.4:1 */
 
     /* Night mode also re-chromes the shell accent (--shell-chroma is
        green by default in dashboard mode). Higher specificity than the
