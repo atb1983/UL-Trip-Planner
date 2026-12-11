@@ -255,7 +255,11 @@ function runSandbox(customGlobals = {}) {
       ...customGlobals
     },
     document: {
-      createElement: (tag) => createMockElement(tag)
+      createElement: (tag) => createMockElement(tag),
+      // The Active Trip canvas, when a test hands one over (`__atCanvas`): the
+      // card's map tap asks `atOpenCanvasMapReadOnly` — the same seam the full
+      // route panel's map uses — and that call needs this element.
+      querySelector: (sel) => (sel === '#at-canvas' ? (customGlobals.__atCanvas || null) : null)
     }
   };
   sandbox.window.window = sandbox.window;
@@ -1990,6 +1994,43 @@ const tester = new SimpleTester();
     // tap is never dead: the fallback lives in the same handler.
     t.assert(/if \(_openTripMapModal\(data\)\) return;[\s\S]{0,80}?_openTripRouteFullPanel\(\)/.test(widgetSrc),
       'a hero with nothing to frame falls back to the Trip Route panel');
+
+    // ── THE SAME MAP THE FULL ROUTE PANEL OPENS (user report 2026-12-11:
+    // "tapping here should open the same as tapping this") ─────────────
+    // The full panel's map tap goes through `atOpenCanvasMapReadOnly`. The card's
+    // preview must ask that seam FIRST, so one route's two maps cannot open two
+    // different surfaces; the map panel stays the fallback for a host without it.
+    let canvasCalls = 0;
+    const canvasHeroG = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      globalRightInspector: { mountPanel: function () { maps.push('panel'); return true; } },
+      __atCanvas: { querySelector: function () { return null; } },
+      atOpenCanvasMapReadOnly: function () { canvasCalls++; return true; }
+    });
+    const canvasSlot = createMockElement('div');
+    canvasSlot.setAttribute('data-widget-state', 'expanded');
+    canvasHeroG.sandbox.mountTripRouteWidget(canvasSlot, { routeData: ROUTE_DATA });
+    maps.length = 0;
+    canvasSlot.querySelector('.tr-map-stack').trigger('click', { target: { closest: function () { return null; } }, stopPropagation() {} });
+    t.assert(canvasCalls === 1,
+      'the map preview opens the app\u2019s full read-only map, the same seam the full route panel\u2019s map uses (calls: ' + canvasCalls + ')');
+    t.assert(maps.length === 0,
+      'and not the map panel behind it (panels: ' + JSON.stringify(maps) + ')');
+
+    // …and the panel IS the fallback when that seam refuses (no route, no host).
+    maps.length = 0;
+    const fallbackG = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      globalRightInspector: { mountPanel: function (id) { maps.push(id); return true; } },
+      __atCanvas: { querySelector: function () { return null; } },
+      atOpenCanvasMapReadOnly: function () { return false; }
+    });
+    const fallbackSlot = createMockElement('div');
+    fallbackSlot.setAttribute('data-widget-state', 'expanded');
+    fallbackG.sandbox.mountTripRouteWidget(fallbackSlot, { routeData: ROUTE_DATA });
+    fallbackSlot.querySelector('.tr-map-stack').trigger('click', { target: { closest: function () { return null; } }, stopPropagation() {} });
+    t.assert(maps.length === 1 && maps[0] === 'map',
+      'a host without the canvas map still opens the map panel (got ' + JSON.stringify(maps) + ')');
 
     // ── Fallback: no shared opener yet (pre-load race / sandbox) ─────────
     var mounted = [];

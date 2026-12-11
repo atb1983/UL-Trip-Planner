@@ -1117,6 +1117,19 @@
    *  contract — see SavedRoutesPanel's "view on map"). */
   function _openTripMapModal(data) {
     if (typeof window === 'undefined') return false;
+    // THE SAME FULL MAP THE TRIP ROUTE PANEL OPENS (user report 2026-12-11:
+    // "tapping here should open the same as tapping this" — the card's preview
+    // and the full route panel's own map opened two different surfaces for one
+    // route). That panel's map tap goes through `atOpenCanvasMapReadOnly`, the
+    // app's full-screen read-only map; this is the same seam, asked first. The
+    // map panel below stays the fallback for a host with no Active Trip canvas.
+    try {
+      if (typeof window.atOpenCanvasMapReadOnly === 'function') {
+        var canvasEl = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
+          ? document.querySelector('#at-canvas') : null;
+        if (canvasEl && window.atOpenCanvasMapReadOnly(canvasEl, null, null, {})) return true;
+      }
+    } catch (_) { /* no canvas map → the panel below */ }
     var ri = window.globalRightInspector;
     if (!ri || typeof ri.mountPanel !== 'function') return false;
     var live = null;
@@ -3046,12 +3059,12 @@
     var hero = slotEl.querySelector('.tr-map-stack');
     if (hero && !hero.__trHeroWired && typeof hero.addEventListener === 'function') {
       hero.__trHeroWired = true;
-      // TAPPING THE MAP OPENS THE MAP (user request). The hero used to open the
-      // whole Trip Route PANEL, which then needed a second tap on its own map
-      // control to reach the thing the reader had pointed at. The panel is still
-      // one tap away on the rest of the card; the map is what this target says.
-      // With nothing to frame (no stops) the panel stays the destination, so the
-      // tap is never a dead one.
+      // TAPPING THE MAP OPENS THE MAP — the SAME full map the full route panel
+      // opens when its own map is tapped (user report 2026-12-11: "tapping here
+      // should open the same as tapping this"). One route, one map surface:
+      // both taps go through `_openTripMapModal`, which asks the app's full-screen
+      // read-only map first. With nothing to frame (no stops, no canvas route)
+      // the panel stays the destination, so the tap is never a dead one.
       var openMap = function () {
         if (_openTripMapModal(data)) return;
         _openTripRouteFullPanel();
