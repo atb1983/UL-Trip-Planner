@@ -5625,6 +5625,21 @@ async function runTests() {
     const socks = { name: 'Socks', category: 'Clothing', subcategory: 'Clothing>Socks' };
     const active = { name: 'Hoody', category: 'Clothing', subcategory: 'Clothing>Active Layer' };
     const shell = { name: 'Shell', category: 'Clothing', subcategory: 'Clothing>Shell' };
+    // SLEEP'S SECTIONS ARE THE PHYSICAL LADDER, NOT A–Z (user report
+    // 2026-12-11: "make sure the subcategories are shown in the right order
+    // (canonical order)"). The pack draws its sections in this rank order, so
+    // the rank itself is what has to say pad → bag → top → bottoms →
+    // accessories — Accessories first was the alphabetical answer it used to
+    // give, which put the eye mask above the thing you lie on.
+    const sleepRanks = ['Pad', 'Bag', 'Top', 'Bottoms', 'Accessories'].map(function (sub) {
+      return a.api._checklistSubRank({ name: sub + ' item', category: 'Sleep', subcategory: 'Sleep>' + sub });
+    });
+    t.assert(sleepRanks.join(',') === '0,1,2,3,4',
+      'Sleep ranks its subs in the canonical ladder (got ' + JSON.stringify(sleepRanks) + ')');
+    t.assert(a.api._checklistSubRank({ name: 'Sleep Mask', category: 'Sleep', subcategory: 'Sleep>Accessories' })
+      > a.api._checklistSubRank({ name: 'Sleeping Pad', category: 'Sleep', subcategory: 'Sleep>Pad' }),
+    'and the accessories rank AFTER the pad, not before it');
+
     t.assert(a.api._checklistSubRank(active) < a.api._checklistSubRank(shell),
       'a Clothing row ranks A–Z (Active Layer before Shell)');
     t.assert(a.api._checklistSubRank(shell) < a.api._checklistSubRank(socks),
