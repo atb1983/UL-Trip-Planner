@@ -3316,7 +3316,8 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               // Carry below (see the note at the sort).
               name: String(g._name || g.name || g.item || ''),
               item: String(g.item || g.name || ''),
-              grams: Math.round(Number(g.weight != null ? g.weight : (g.wt != null ? g.wt : g.grams)) || 0)
+              grams: Math.round(Number(g.weight != null ? g.weight : (g.wt != null ? g.wt : g.grams)) || 0),
+              packed: !!isPacked
             });
             planHydN++;
           } else { planFoodRows += gRowHtml; planFoodN++; }
@@ -3535,7 +3536,14 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       planHydList[wAt].html = '<div class="gp-plan-water-group"' + groupStyle + '>' + mainHtml + lines + '</div>';
       var kept = [];
       for (var ki = 0; ki < planHydList.length; ki++) {
-        if (planHydList[ki] === shares.cookWater || planHydList[ki] === shares.petWater) continue;
+        var shareRow = (planHydList[ki] === shares.cookWater || planHydList[ki] === shares.petWater);
+        if (shareRow) {
+          // Share lines are notes under Water Carry, not real rows — don't count
+          // them in section/tab totals or packed counts.
+          planHydN = Math.max(0, planHydN - 1);
+          if (planHydList[ki].packed) planPackedN = Math.max(0, planPackedN - 1);
+          continue;
+        }
         kept.push(planHydList[ki]);
       }
       planHydList = kept;
