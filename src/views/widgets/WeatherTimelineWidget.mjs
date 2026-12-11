@@ -2807,6 +2807,8 @@ function _wtGlyphSvg(glyph) {
   map[String.fromCodePoint(0x1F3C1)] = 'svgFlag';
   map[String.fromCodePoint(0x1F307)] = 'svgSunset';
   map[String.fromCodePoint(0x26FA)] = 'svgCamp';
+  map[String.fromCodePoint(0x2600)] = 'svgCloudSun';
+  map[String.fromCodePoint(0x1F321)] = 'svgThermometer';
   var name = map[key];
   return (name && (window.UL_ICONS || {})[name]) || '';
 }
