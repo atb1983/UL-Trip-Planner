@@ -708,7 +708,7 @@
 .hnp-menu-item--danger:hover:not(:disabled){background:rgba(248,113,113,.16);color:#fecaca}
 /* The resupply card's own shortcut to the caps it measures against: a quiet
    row under the plan, so it never competes with "Plan stops". */
-.hnp-resupply-opts{margin-top:8px}
+.hnp-resupply-opts{margin-top:8px;display:flex;justify-content:flex-end}
 .hnp-resupply-options{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 11px;margin:0;border:1px solid color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 32%,rgba(148,163,184,.22));border-radius:8px;background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 10%,transparent);color:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 26%,#f8fafc);font:700 11.5px/1 Inter,system-ui,sans-serif;cursor:pointer}
 .hnp-resupply-options:hover{background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 18%,transparent);color:#f8fafc}
 .hnp-resupply-options:focus-visible{outline:2px solid color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 70%,transparent);outline-offset:2px}
