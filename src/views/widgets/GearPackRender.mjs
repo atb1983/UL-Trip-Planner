@@ -3550,10 +3550,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       // Wrap the carry row + its share lines as one bordered block so the row
       // border extends around the water total and its cooking/pet sub-lines.
       var mainHtml = String(planHydList[wAt].html || '');
-      var layerMatch = mainHtml.match(/--gp-layer-color\s*:\s*([^;"']+)/i);
-      var layerColor = layerMatch ? layerMatch[1].trim() : '';
-      var groupStyle = layerColor ? ' style="--gp-layer-color:' + _esc(layerColor) + '"' : '';
-      planHydList[wAt].html = '<div class="gp-plan-water-group"' + groupStyle + '>' + mainHtml + lines + '</div>';
+      // The wrapper does NOT inherit the water row's category colour (user
+      // request 2026-12-11: "remove the pink border") — a plan line is not a
+      // gear row, so the group is bounded by a neutral rule and the shares still
+      // read as part of the water total.
+      planHydList[wAt].html = '<div class="gp-plan-water-group">' + mainHtml + lines + '</div>';
       var kept = [];
       for (var ki = 0; ki < planHydList.length; ki++) {
         var shareRow = (planHydList[ki] === shares.cookWater || planHydList[ki] === shares.petWater);
