@@ -1748,25 +1748,23 @@ export function renderCompanionCardHtml(params) {
     }
   } catch (_) { paceTxt = ''; }
 
-  // Pitch-camp time (overnight trips, Pitch Guide on): extra cell for when to
-  // set up camp.
-  var pitchCampTxt = '';
+  // Pitch milestone (overnight trips, Pitch Guide on): the timeline's NEXT
+  // pitch fact today — setting camp this evening, or breaking camp this
+  // morning — and how long there is until it (user request 2026-12-11: "if
+  // pitch is one for the trip (overnight) mention here how long do we have
+  // until recommended camp (or camp break depending on the day)").
+  //
+  // The cell used to print the camp CLOCK alone, and it decided "overnight"
+  // from `durationDays >= 1` — a plan that stores only a start/end window has
+  // no such number, so the cell disappeared from exactly the trips that camp
+  // (screenshot: Departs / Window / Gear, no pitch cell). It now asks the
+  // verdict's own `pitchApplies` (the panel/card pillar rule) and states a
+  // countdown, which is the question the user asked.
+  var pitchCell = null;
   try {
-    if (isPluginEnabled('pitch')) {
-      var _dur = Number(draft && draft.durationDays);
-      var _overnight = isFinite(_dur) ? _dur >= 1 : !!(draft && draft.isOvernight);
-      if (_overnight) {
-        var TTA = (typeof window !== 'undefined') ? window.TripTimeAdvisor : null;
-        if (TTA && typeof TTA.recommendedCamp === 'function') {
-          var _cStartMs = draft && draft.startDate ? Date.parse(draft.startDate) : NaN;
-          var _campDay = isFinite(_cStartMs) ? new Date(_cStartMs) : new Date();
-          var _campSun = (typeof TTA.computeSunTimes === 'function') ? TTA.computeSunTimes(_campDay) : null;
-          var _campRaw = TTA.recommendedCamp(_campDay, _campSun);
-          if (_campRaw) pitchCampTxt = String(_campRaw);
-        }
-      }
-    }
-  } catch (_) { pitchCampTxt = ''; }
+    if (verdict.pitchApplies) pitchCell = _pitchMilestone(draft, _trailNowMs(params));
+  } catch (_) { pitchCell = null; }
+  var pitchCellTxt = pitchCell ? _pitchCellValue(pitchCell) : '';
 
   var pill = '', pillClass = '';
   if (phase === 'wrap') { pill = _tdccT('dashboard.widget.tripDialerCompanion.pillCompleted', 'Completed'); pillClass = 'success'; }
@@ -1859,7 +1857,9 @@ export function renderCompanionCardHtml(params) {
     +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(departs) + '">' + _tdccEsc(departs) + '</strong></div>'
     +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCalendar || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(tripWindow) + '">' + _tdccEsc(tripWindow) + '</strong></div>' : '')
     +     (paceTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20a8 8 0 1 1 8-8"></path><path d="M12 12l4-2"></path><path d="M12 7v1"></path><path d="M16.5 8.5l-.7.7"></path></svg></span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPace', 'Pace')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(paceTxt) + '">' + _tdccEsc(paceTxt) + '</strong></div>' : '')
-    +     (pitchCampTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCamp || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPitchCamp', 'Pitch camp')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(pitchCampTxt) + '">' + _tdccEsc(pitchCampTxt) + '</strong></div>' : '')
+    +     (pitchCell ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCamp || '') + '</span> ' + _tdccEsc(pitchCell.kind === 'break'
+      ? _tdccT('dashboard.widget.tripDialerCompanion.cellBreakCamp', 'Break camp')
+      : _tdccT('dashboard.widget.tripDialerCompanion.cellPitchCamp', 'Pitch camp')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(pitchCellTxt) + '">' + _tdccEsc(pitchCellTxt) + '</strong></div>' : '')
     +     (isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgBox || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.radarGear', 'Gear')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(gearTxt) + '">' + _tdccEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
     + '</div>';
@@ -2087,6 +2087,97 @@ function _weatherNeedsReview() {
 // The canonical trip-shape answer (GearPackCore `_tripShapeFacts`), reached
 // through the `window.__tdTripShapeFacts` seam because this card is loaded as
 // a classic include. Fails CLOSED: no bridge ⇒ not an overnight trip.
+// The next pitch milestone the plan states for TODAY, as
+// `{ kind: 'camp' | 'break', clock, at, mins }` — or null when there is none.
+//
+// A walking day reads morning → evening, so breaking camp (the day's start
+// advice) is asked FIRST and setting camp (its end advice) second. A break
+// only exists after a night of the trip (day 2 onward), and a camp only while
+// the trip still has a night in it — the last day breaks camp, it does not
+// pitch one. Both clocks are `TripTimeAdvisor`'s own, the same engine the
+// weather timeline's recommended camp / depart cells and the on-trail log
+// print, so the card cannot state a different hour than the timeline it is
+// summarising.
+function _pitchMilestone(draft, nowMs) {
+  try {
+    var TTA = (typeof window !== 'undefined') ? window.TripTimeAdvisor : null;
+    if (!TTA || typeof TTA.recommendedCamp !== 'function') return null;
+    var now = isFinite(nowMs) ? Number(nowMs) : Date.now();
+    var today = new Date(now);
+    var dayMs = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    var startMs = (draft && draft.startDate) ? Date.parse(draft.startDate) : NaN;
+    var startDayMs = NaN;
+    if (isFinite(startMs)) {
+      var sd = new Date(startMs);
+      startDayMs = new Date(sd.getFullYear(), sd.getMonth(), sd.getDate()).getTime();
+    }
+    // A trip that has not begun has no camp to walk to yet: the Departs cell
+    // already answers when it does.
+    if (isFinite(startDayMs) && dayMs < startDayMs) return null;
+    var endMs = NaN;
+    try {
+      var endRaw = draft && (draft.endDate || draft.end);
+      endMs = endRaw ? Date.parse(endRaw) : NaN;
+    } catch (_) { endMs = NaN; }
+    var sun = (typeof TTA.computeSunTimes === 'function') ? TTA.computeSunTimes(today) : null;
+    var campClock = String(TTA.recommendedCamp(today, sun) || '');
+    var campMin = (typeof TTA.parseTimeToMinutes === 'function') ? TTA.parseTimeToMinutes(campClock) : null;
+    var breakClock = '';
+    var breakMin = null;
+    if (typeof TTA.recommendedDepart === 'function') {
+      var dep = TTA.recommendedDepart(draft, sun);
+      if (dep) {
+        breakClock = String(dep.time || dep.iso || '');
+        var depIso = String(dep.iso || dep.time || '');
+        breakMin = (depIso && typeof TTA.parseTimeToMinutes === 'function')
+          ? TTA.parseTimeToMinutes(depIso) : null;
+      }
+    }
+    var dayIndex = isFinite(startDayMs) ? Math.round((dayMs - startDayMs) / 86400000) : 0;
+    if (dayIndex >= 1 && breakMin != null && isFinite(breakMin)) {
+      var breakAt = dayMs + Number(breakMin) * 60000;
+      if (now < breakAt) {
+        return { kind: 'break', clock: breakClock, at: breakAt, mins: Math.round((breakAt - now) / 60000) };
+      }
+    }
+    if (campMin != null && isFinite(campMin)) {
+      var campAt = dayMs + Number(campMin) * 60000;
+      // A camp that lands after the trip's window is not this trip's night.
+      if (isFinite(endMs) && campAt > endMs) return null;
+      if (now < campAt) {
+        return { kind: 'camp', clock: campClock, at: campAt, mins: Math.round((campAt - now) / 60000) };
+      }
+      // The recommended hour has arrived and the trip still has this night:
+      // the honest answer is "now", not a negative countdown.
+      if (!isFinite(endMs) || now < endMs) {
+        return { kind: 'camp', clock: campClock, at: campAt, mins: 0 };
+      }
+    }
+  } catch (_) { /* no advisor → no cell, never a guess */ }
+  return null;
+}
+
+// "8:14 PM · in 11h 14m" — the clock the timeline states, then how long until
+// it. Same minute wording as the Departs cell, so the two countdowns in this
+// grid read as one vocabulary.
+function _pitchCellValue(m) {
+  if (!m) return '';
+  var mins = (typeof m.mins === 'number' && isFinite(m.mins)) ? Math.max(0, m.mins) : 0;
+  var when;
+  if (mins <= 0) {
+    when = _tdccT('dashboard.widget.tripDialerCompanion.campNow', 'Now');
+  } else if (mins < 60) {
+    when = _tdccT('dashboard.widget.tripDialerCompanion.departsInMinutes', 'in {n}m', { n: mins });
+  } else {
+    var h = Math.floor(mins / 60);
+    var rem = mins % 60;
+    when = rem > 0
+      ? _tdccT('dashboard.widget.tripDialerCompanion.departsInHoursMinutes', 'in {h}h {m}m', { h: h, m: rem })
+      : _tdccT('dashboard.widget.tripDialerCompanion.departsInHours', 'in {h}h', { h: h });
+  }
+  return m.clock ? (m.clock + ' \u00b7 ' + when) : when;
+}
+
 function _overnightTrip(draft) {
   try {
     if (typeof window !== 'undefined' && typeof window.__tdTripShapeFacts === 'function') {

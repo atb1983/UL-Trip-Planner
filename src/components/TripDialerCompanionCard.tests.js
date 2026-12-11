@@ -1823,3 +1823,62 @@ test('TripDialerCompanionCard: both hosts route the check-in through the one res
   assert.match(at, /TripDialerCompanionCard\.runCheckin\(\)/,
     'the Active Trip host falls back to the same resolver when its route button is absent');
 });
+
+test('TripDialerCompanionCard: the pitch cell counts down to camp, or to breaking camp', () => {
+  // User request 2026-12-11: "if pitch is one for the trip (overnight) mention
+  // here how long do we have until recommended camp (or camp break depending on
+  // the day)". The clocks are TripTimeAdvisor's own — the ones the weather
+  // timeline prints — and `now` is pinned, so the countdowns are asserted at a
+  // stated hour instead of whenever the suite happens to run.
+  const TTA = {
+    computeSunTimes: () => ({ sunrise: 6 * 60 + 40, sunset: 20 * 60 + 14 }),
+    recommendedCamp: () => '8:14 PM',
+    recommendedDepart: () => ({ time: '7:10 AM', iso: '07:10' }),
+    parseTimeToMinutes: (txt) => {
+      const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(String(txt || '').trim());
+      if (!m) return null;
+      let h = Number(m[1]);
+      if (/pm/i.test(m[3] || '') && h < 12) h += 12;
+      return h * 60 + Number(m[2]);
+    },
+  };
+
+  const render = (draft, nowMs, pitchApplies) => withWindow({ TripTimeAdvisor: TTA }, () =>
+    renderCompanionCardHtml({
+      draft: draft,
+      phase: 'prep',
+      gear: { packed: 0, total: 5 },
+      departs: 'Today',
+      now: nowMs,
+      verdict: {
+        pct: 100, pending: 0, total: 5, blocker: null,
+        pillars: { route: true, weather: true, gear: true, pitch: true, sos: true },
+        pitchApplies: pitchApplies !== false,
+      },
+      env: { isPluginEnabled: () => true, overnight: pitchApplies !== false },
+    }));
+
+  const values = (html) => (html.match(/<strong class="br-tp-val" title="[^"]*">[^<]*/g) || []).join(' | ');
+
+  // Day 1, 09:00 — the evening's camp is 11h 14m away.
+  const firstDay = { origin: 'Trailhead', startDate: '2026-06-10T07:00', endDate: '2026-06-11T09:00' };
+  const morning = render(firstDay, new Date(2026, 5, 10, 9, 0, 0).getTime());
+  assert.match(morning, /Pitch camp/, 'a camp night states the camp label');
+  assert.match(morning, /8:14 PM · in 11h 14m/,
+    'beside the timeline clock, how long until it (got ' + values(morning) + ')');
+
+  // Day 2 (a night already spent), 06:00 — the morning breaks camp first.
+  const secondDay = { origin: 'Trailhead', startDate: '2026-06-09T07:00', endDate: '2026-06-11T09:00' };
+  const dawn = render(secondDay, new Date(2026, 5, 10, 6, 0, 0).getTime());
+  assert.match(dawn, /Break camp/, 'after a night on the trail the next milestone is breaking camp');
+  assert.match(dawn, /7:10 AM · in 1h 10m/, 'with its own countdown (got ' + values(dawn) + ')');
+  assert.doesNotMatch(dawn, /Pitch camp/, 'one milestone per cell, never both');
+
+  // Past the recommended hour, still inside the trip: "Now", not a negative countdown.
+  const evening = render(firstDay, new Date(2026, 5, 10, 21, 0, 0).getTime());
+  assert.match(evening, /8:14 PM · Now/, 'a due camp reads Now (got ' + values(evening) + ')');
+
+  // A day trip has no campsite, so it has no pitch cell at all.
+  const dayTrip = render({ origin: 'Trailhead', startDate: '2026-06-10T07:00' }, new Date(2026, 5, 10, 9, 0, 0).getTime(), false);
+  assert.doesNotMatch(dayTrip, /Pitch camp|Break camp/, 'a day trip draws no pitch cell');
+});
