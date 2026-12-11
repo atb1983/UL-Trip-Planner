@@ -128,6 +128,12 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-stat{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:15px 10px 12px;border-radius:16px;border:1px solid rgba(96,165,250,0.26);background:radial-gradient(120% 90% at 18% 0%,rgba(125,211,252,0.16),transparent 62%),linear-gradient(170deg,rgba(56,189,248,0.13),rgba(15,23,42,0.5) 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,0.07),0 10px 24px rgba(2,8,23,0.28);min-width:0;overflow:hidden}'
     + '.ht-stat--fuel{border-color:rgba(16,185,129,0.28);background:radial-gradient(120% 90% at 18% 0%,rgba(110,231,183,0.15),transparent 62%),linear-gradient(170deg,rgba(16,185,129,0.13),rgba(15,23,42,0.5) 70%)}'
     + '.ht-stat-lbl{font-size:9px;font-weight:850;letter-spacing:0.85px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);text-align:center;line-height:1.2}'
+    // The "to restock" pill under a carry label. It states a FACT about the
+    // plan, so it is not a control: no press, no focus ring, amber only because
+    // the same shortfall paints the warning line below the tiles.
+    + '.ht-resupply-badge{display:inline-flex;align-items:center;gap:4px;margin-top:5px;padding:2px 7px;max-width:100%;border-radius:99px;background:rgba(251,191,36,0.13);border:1px solid rgba(251,191,36,0.3);color:#fde68a;font-size:9px;font-weight:800;line-height:1.25;letter-spacing:0.2px}'
+    + '.ht-resupply-badge-ico{display:inline-flex;align-items:center;font-size:10px;flex-shrink:0}'
+    + '.ht-resupply-badge-txt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.ht-water-orb{--ht-water-pct:85%;position:relative;width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:default;background:radial-gradient(circle at 32% 22%,rgba(255,255,255,0.32),transparent 18%),linear-gradient(145deg,rgba(96,165,250,0.26),rgba(14,116,144,0.22));border:1px solid rgba(125,211,252,0.5);box-shadow:inset 0 0 24px rgba(14,165,233,0.2),inset 0 -12px 22px rgba(2,8,23,0.35),0 12px 28px rgba(8,47,73,0.42);isolation:isolate;transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease,border-color .35s ease}'
     + '.ht-water-orb::before{content:"";position:absolute;inset:6px;border-radius:50%;border:1px solid rgba(186,230,253,0.18);z-index:2;pointer-events:none;transition:border-color .35s ease}'
     + '.ht-water-fill{position:absolute;left:-12%;right:-12%;bottom:-22%;height:var(--ht-water-pct);border-radius:46% 54% 0 0/18% 18% 0 0;background:linear-gradient(180deg,rgba(56,189,248,0.82),rgba(14,116,144,0.94));box-shadow:0 -5px 18px rgba(56,189,248,0.25);z-index:1;animation:ht-water-rise 1.1s cubic-bezier(0.22,1,0.36,1) both;transition:height .5s cubic-bezier(.22,1,.36,1),transform .5s cubic-bezier(.22,1,.36,1)}'
@@ -1935,6 +1941,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
           + '<span class="ht-stat-lbl">' + _esc(scenTotals
             ? _t('widget.hydration.fuelToCarry', 'Fuel to carry')
             : _t('widget.hydration.fuelPerDay', 'Fuel per day')) + '</span>'
+          + _resupplyBadgeHtml('fuel', scen)
         + '</div>'
         + '<div class="ht-stat ht-stat--water">'
           + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%" title="' + _esc(hData.volText + ' ' + (scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day'))) + '">'
@@ -1947,6 +1954,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
           + '<span class="ht-stat-lbl">' + _esc(scenTotals
             ? _t('widget.hydration.waterToCarry', 'Water to carry')
             : _t('widget.hydration.waterPerDay', 'Water per day')) + '</span>'
+          + _resupplyBadgeHtml('water', scen)
         + '</div>'
       + '</div>'
       // The scenario caption ("Hike · 2h · 0,11 L/h") is not rendered (user
@@ -2019,16 +2027,59 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     _wireOnTrail(slotEl);
     _wireOnTrailNext(slotEl);
 
-    // Resupply warning (user request: warn when a trip needs water/food
+    // HOW MUCH HAS TO BE COLLECTED ON THE WAY, per axis — the shortfall the
+  // plan's own legs already price. ONE reader, so the tile's badge and the
+  // warning line below it can never state different amounts.
+  function _resupplyShortfalls(scen) {
+    var out = { waterL: 0, foodKg: 0, hasPlan: false };
+    try {
+      if (!scen || !scen.resupply || !(scen.resupply.totalResupplyPoints > 0)) return out;
+      out.hasPlan = true;
+      var legs = scen.resupply.legsNeedingResupply || [];
+      for (var i = 0; i < legs.length; i++) {
+        out.waterL += Number(legs[i] && legs[i].waterShortfallL) || 0;
+        out.foodKg += Number(legs[i] && legs[i].foodShortfallKg) || 0;
+      }
+    } catch (_) { /* no plan → no badge */ }
+    return out;
+  }
+
+  /**
+   * THE SMALL "TO RESTOCK" BADGE on a carry tile (user request 2026-12-11:
+   * "here … mention how many liters we need to resupply later during the trip
+   * as well maybe a small badge or something? do something similar with the
+   * food as well").
+   *
+   * The tile states what goes in the bag; this states the part of it that runs
+   * out and has to be gathered again mid-trip. Absent when the plan needs no
+   * restock, so a trip whose carry covers every leg is never given an amber
+   * badge that says 0 — and the title carries the sentence the badge is too
+   * small to print.
+   */
+  function _resupplyBadgeHtml(kind, scen) {
+    var shortfall = _resupplyShortfalls(scen);
+    var isWater = kind === 'water';
+    var n = isWater ? shortfall.waterL : shortfall.foodKg;
+    if (!(n > 0)) return '';
+    var amount = isWater ? (n.toFixed(1) + ' L') : (n.toFixed(2) + ' kg');
+    var label = isWater
+      ? _t('widget.hydration.resupplyBadgeWater', '{n} L to restock').replace('{n}', n.toFixed(1))
+      : _t('widget.hydration.resupplyBadgeFood', '{n} kg to restock').replace('{n}', n.toFixed(2));
+    var title = isWater
+      ? _t('widget.hydration.resupplyBadgeTitleWater', '{n} L of the carry is used up before the trip ends — collect it on the way').replace('{n}', n.toFixed(1))
+      : _t('widget.hydration.resupplyBadgeTitleFood', '{n} kg of food is eaten before the trip ends — resupply it on the way').replace('{n}', n.toFixed(2));
+    return '<span class="ht-resupply-badge" title="' + _esc(title) + '" aria-label="' + _esc(title) + '">'
+      + '<span class="ht-resupply-badge-ico" aria-hidden="true">' + _ico('svgAlert') + '</span>'
+      + '<span class="ht-resupply-badge-txt">' + _esc(label) + '</span></span>';
+  }
+
+  // Resupply warning (user request: warn when a trip needs water/food
   // resupply stops because the carry capacity per leg is exceeded).
   function _buildResupplyWarningHtml(scen) {
     if (!scen || !scen.resupply || scen.resupply.totalResupplyPoints === 0) return '';
     var rs = scen.resupply;
-    var waterShort = 0, foodShort = 0;
-    for (var i = 0; i < rs.legsNeedingResupply.length; i++) {
-      waterShort += rs.legsNeedingResupply[i].waterShortfallL || 0;
-      foodShort += rs.legsNeedingResupply[i].foodShortfallKg || 0;
-    }
+    var _short = _resupplyShortfalls(scen);
+    var waterShort = _short.waterL, foodShort = _short.foodKg;
     var parts = [];
     if (waterShort > 0) parts.push(_t('widget.hydration.resupplyWater', '{n} L water').replace('{n}', waterShort.toFixed(1)));
     if (foodShort > 0) parts.push(_t('widget.hydration.resupplyFood', '{n} kg food').replace('{n}', foodShort.toFixed(2)));

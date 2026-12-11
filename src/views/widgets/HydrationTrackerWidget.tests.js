@@ -592,7 +592,25 @@ async function runTests() {
       'and what has to be gathered across the 4-day plan\u2019s legs');
     t.assert(html.indexOf('along the way') === -1,
       'with no second copy of "along the way" per figure');
+    // THE PILL ON EACH CARRY TILE (user request 2026-12-11: "mention how many
+    // liters we need to resupply later during the trip … maybe a small badge or
+    // something? do something similar with the food as well"). The tile says
+    // what goes in the bag; the badge says how much of it runs out and has to
+    // be gathered again — the plan's own shortfall, not a second estimate.
+    t.assert((html.match(/class="ht-resupply-badge"/g) || []).length === 2,
+      'both carry tiles carry the restock pill');
+    t.assert(html.indexOf('>8.8 L to restock<') !== -1,
+      'the water tile states the litres to gather mid-trip');
+    t.assert(html.indexOf('>1.38 kg to restock<') !== -1,
+      'and the fuel tile the kilograms');
+    t.assert(/class="ht-resupply-badge" title="8\.8 L of the carry is used up/.test(html),
+      'the pill explains itself in its tooltip rather than in more visible copy');
+    t.assert(html.indexOf('ht-resupply-badge" role="button"') === -1,
+      'and it is a stated fact, not a control that looks pressable');
     t.assert(html.indexOf('Resupply needed') !== -1, 'with the advisory lead-in');
+    // NO BADGE WITHOUT A SHORTFALL (below, in 'a plan the bag covers …'): an
+    // amber "0 L to restock" pill would be a warning about nothing.
+
     // WHERE: the derived split names no stop and says so rather than inventing a
     // place; the route card is named as the surface that owns the tagging.
     t.assert(html.indexOf('no restock stops tagged yet') !== -1,
@@ -625,6 +643,22 @@ async function runTests() {
     t.assert(fired, 'the advisory control has a click listener bound');
     t.assert(opened.length === 1 && opened[0] === 'TripRoute',
       'and it opens the Trip Route card (got ' + JSON.stringify(opened) + ')');
+  });
+
+  await tester.group('a plan the bag covers carries no restock pill', (t) => {
+    // The pill states a SHORTFALL. A one-day hike inside the carry cap has none,
+    // so the tiles stay as they were — an amber pill reading "0 L to restock"
+    // would be a warning about nothing.
+    const draft = { activity: 'hike', intensity: 'low', durationDays: 1, durationSource: 'day' };
+    const sb = buildAtSandbox({ 'td_shell_designer_draft': JSON.stringify(draft) });
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: draft });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('ht-stat--water') !== -1 && html.indexOf('ht-stat--fuel') !== -1,
+      'precondition: both carry tiles are on the card');
+    // The stylesheet names the class too, so the assertion is on the MARKUP.
+    t.assert(html.indexOf('class="ht-resupply-badge"') === -1,
+      'and neither carries a pill, because nothing has to be gathered again');
   });
 
   await tester.group('the carried water is what the bag packs, not the trip total', (t) => {
