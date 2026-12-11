@@ -10,8 +10,9 @@
  * Showcase format (2026-08): the card leads with the next MAIN event on a
  * cinematic night-sky stage (per-type hover art — meteor streak, eclipse
  * sequence, sun rays, moon phase, NEO radar, planet orbit, season leaf),
- * followed by ONE "Next up" row for the chronologically-nearest other
- * event. Mini preview carries the main event + when. Public contract:
+ * followed by ONE "Next up" row for the next event in that same importance
+ * order (not the nearest in time). Mini preview carries the main event + when.
+ * Public contract:
  *   window.mountCelestialOutlookWidget(slotEl, props) → fills slot.innerHTML
  *   window.unmountCelestialOutlookWidget(slotEl)     → clears slot
  *   tap-through: tapping the hero / next-up row / mini preview opens THAT
@@ -1105,26 +1106,23 @@ astroPromise = Promise.resolve(
 
       // Showcase format (2026-08 user request): the card leads with the
       // next MAIN event on a cinematic night-sky stage (data-mode drives the
-      // per-type hover art), followed by ONE "Next up" row for the
-      // chronologically-nearest other event — even when that is a routine
-      // sunrise or full moon. Nothing else renders (no 3-card list, no
-      // events-ahead count badge). The events array stays intact so the
-      // significance-ranked main event and the nearest-by-time next-up can
-      // be picked independently.
+      // per-type hover art), followed by ONE row for the other event that
+      // matters. Nothing else renders (no 3-card list, no events-ahead count
+      // badge).
+      //
+      // THE ROW IS THE NEXT EVENT IN IMPORTANCE ORDER, NOT THE NEAREST IN TIME
+      // (user report 2026-12-11: "this row should show what is the main event or
+      // most important event today"). It used to pick the chronologically
+      // nearest other event, so on a night whose hero was a NEO pass the row
+      // named ANOTHER NEO pass hours later — a routine flyby outranking a
+      // planet opposition or a shower days out — and, worse, the 18 s rotation
+      // walks this same significance-sorted array, so the row changed meaning
+      // under the reader's eyes: "nearest in time" on first paint, "next by
+      // importance" on the first tick. One rule now: `events` is already ranked
+      // significance-first (proximity breaking ties), so the row is the next
+      // entry in that ranking, exactly as the rotation steps it.
       var mainEvent = events.length ? events[0] : null;
-      var nextUp = null;
-      if (events.length > 1) {
-        for (var nu = 1; nu < events.length; nu++) {
-          var cand = events[nu];
-          if (!nextUp) { nextUp = cand; continue; }
-          var cDays = typeof cand.daysUntil === 'number' ? cand.daysUntil : EVENT_LOOKAHEAD_DAYS + 1;
-          var nDays = typeof nextUp.daysUntil === 'number' ? nextUp.daysUntil : EVENT_LOOKAHEAD_DAYS + 1;
-          if (cDays < nDays ||
-              (cDays === nDays && String(cand.name || '').localeCompare(String(nextUp.name || '')) < 0)) {
-            nextUp = cand;
-          }
-        }
-      }
+      var nextUp = events.length > 1 ? events[1] : null;
 
       // Point the hero stage at the next main event (type-tinted art + medal).
       var heroEl = slotEl.querySelector('.ne-hero');
