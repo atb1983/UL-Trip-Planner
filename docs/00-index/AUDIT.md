@@ -145,7 +145,6 @@ Regenerate with `node scripts/audit-plugin-debt.mjs --emit` and paste.
 | `achievements` | **2** | 0 unshipped-family + 0 button files |
 | `celestial` | **2** | 0 unshipped-family + 0 button files |
 | `notifications` | **2** | 0 unshipped-family + 0 button files |
-| `activities` | **1** | 0 unshipped-family + 0 button files |
 | `discovery` | **1** | 0 unshipped-family + 1 button files |
 | `insights` | **1** | 0 unshipped-family + 0 button files |
 | `lifetime` | **1** | 0 unshipped-family + 0 button files |
@@ -158,7 +157,7 @@ Regenerate with `node scripts/audit-plugin-debt.mjs --emit` and paste.
 | `network` | **0** | 0 unshipped-family + 0 button files |
 | `pitch` | **0** | 0 unshipped-family + 0 button files |
 | `system` | **0** | 0 unshipped-family + 0 button files |
-| `(platform / shared)` | **50** | 26 baseline file(s) no authority claims |
+| `(platform / shared)` | **51** | 27 baseline file(s) no authority claims |
 
 ---
 
