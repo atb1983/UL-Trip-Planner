@@ -9496,8 +9496,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and the stage the reader is ON is the one marked as current (got ' + iCurrent + ')');
     t.assert((html.match(/aria-current="step"/g) || []).length === 1,
       'exactly one stage claims to be the current one');
-    t.assert(html.includes('data-hnp-open-pack="1"') && /0 of \d+ packed/.test(html),
-      'Pack is a door into the checklist, carrying the planner’s own pair');
+    // ONE CHECKBOX, ONE SENTENCE (user request 2026-12-11: "here it should just
+    // say if the whole hydration and nutrition is packed or not. as we only have
+    // 1 checkbox"). The stage used to count rows on a list the reader can no
+    // longer tick one by one.
+    t.assert(html.includes('data-hnp-open-pack="1"') && html.includes('hnp-jstep-meta">Not packed'),
+      'Pack is a door into the checklist, and states the section is not packed yet');
+    t.assert(!/\d+ of \d+ packed/.test(html),
+      '...instead of counting rows behind a single checkbox (got '
+        + JSON.stringify((html.match(/\d+ of \d+ packed/g) || []).slice(0, 2)) + ')');
     // No bridge on the page: the stage is a FACT, not a dead control.
     const off = panelWith(undefined).api.getContent();
     const offPackAt = off.indexOf('is-static');
