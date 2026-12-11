@@ -610,6 +610,66 @@ assert(planHtml.indexOf('6 of 41') === -1 && planHtml.indexOf('of 7 Packed') ===
 planFooter.controls['[data-gw-pack-all]'].fn({ stopPropagation() {} });
 assert(planPackedNames && planPackedNames.length === 7,
   'while Pack All still packs every line it drew (got ' + JSON.stringify(planPackedNames) + ')');
+// THE HOST AS IT ACTUALLY IS (user report 2026-12-11: "still counting 5 instead
+// of 1 when I pack this row"). Every assertion above HANDS `packListCounts` an
+// `isPlanRow`; the real host did not, and the bridge behind it only knows the
+// plan rows a surface recorded — so the plan's derived meals and essentials
+// were counted one by one and the footer read "5 of 40 Packed" over a band
+// whose own head states "1 row from the plan". The section the list DRAWS is
+// the row, so the count has to collapse from the DOM alone.
+const domSectionRows = [
+  'Baked oat flapjack', 'Cold-soak couscous & tuna', 'Salted rice balls',
+  'Noodle soup, miso style', 'Water Carry 3.0L', 'Electrolyte Tabs x6', 'Pet Food 0.09kg',
+].map((name) => ({
+  getAttribute(attr) { return attr === 'data-gp-item' ? name : null; },
+}));
+const domGearRows = ['Tent', 'Stove'].map((name) => ({
+  getAttribute(attr) { return attr === 'data-gp-item' ? name : null; },
+}));
+const domPlanSection = {
+  querySelector(sel) {
+    return sel === '[data-gp-plan-sec-cb]'
+      ? { getAttribute: (attr) => (attr === 'aria-checked' ? 'true' : null) }
+      : null;
+  },
+  querySelectorAll(sel) {
+    return /data-gp-item/.test(sel) ? domSectionRows : [];
+  },
+};
+const domMain = {
+  querySelector(sel) { return sel === '[data-gp-sub-plan]' ? domPlanSection : null; },
+  querySelectorAll(sel) {
+    return /data-gp-item/.test(sel) ? domGearRows.concat(domSectionRows) : [];
+  },
+};
+const domFooter = {
+  innerHTML: '',
+  parentNode: { querySelector(sel) { return sel === '[data-gp-em-main]' ? domMain : null; } },
+  querySelector() { return null; },
+  querySelectorAll() { return []; },
+};
+context.renderGearPackEditFooter(domFooter, {
+  progress() { return { packed: 3, total: 9, pct: 33 }; },
+  packedKeys() { return { tent: true, stove: true }; },
+  packedHas(keys, name) { return !!keys[String(name).toLowerCase()]; },
+  norm(value) { return String(value).toLowerCase(); },
+  // NO `isPlanRow` here — that is the point.
+  confirmState() { return { packedComplete: false }; },
+  tFormat(key, fallback, vars) {
+    let value = fallback;
+    Object.keys(vars || {}).forEach((name) => { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  },
+  icon(name, className) { return '<i class="' + className + '">' + name + '</i>'; },
+  onConfirm() {},
+  refresh() {},
+});
+assert(/3 of 3 Packed \(100%\)/.test(domFooter.innerHTML),
+  'the drawn plan section counts as ONE row even when no plan-row answer is supplied (got: '
+    + (domFooter.innerHTML.match(/[^<>]*Packed \([^)]*\)/) || [''])[0] + ')');
+assert(domFooter.innerHTML.indexOf('of 9 Packed') === -1,
+  'and its seven lines never reach the caption');
+
 // Nothing packed yet in the list: still the LIST that is reported, and the
 // warning state keys off it.
 const emptyListFooter = makeFooterNode(['Tent', 'Stove']);

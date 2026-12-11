@@ -6434,6 +6434,14 @@ function _gpRunPackAll(names, opts) {
       packedKeys: function () { return _packedKeySet(_getPackedState()); },
       packedHas: _packedKeyHas,
       norm: _normGearName,
+      // THE PLAN'S LINES ARE ONE ROW in the footer's fraction (see
+      // `packListCounts`). Core's SECTION predicate is the answer to give: the
+      // bridge's `isPlanRow` only knows `td_gear_plan_rows`, so a plan row the
+      // sync wrote (the meals, the auto essentials) was not recognised and the
+      // footer counted all seven lines — "5 of 40 Packed" over a band whose own
+      // head states "1 row from the plan" (user report 2026-12-11).
+      isPlanRow: gearPackIsPlanSectionRow,
+      planSectionPacked: function () { return gearPackPlanSectionPacked() === true; },
       // The same resolver the row checkbox uses, so the footer's counts and its
       // Pack All target name the same things the user would pack by clicking.
       resolvePackName: function (rawName) { return _resolvePackNameForRow(missingList, rawName); },
