@@ -2004,8 +2004,15 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       var facet = facets[i];
       var off = !!_hiddenPoiTypes[facet.key];
       var chipLabel = facet.label + ' (' + facet.count + ')';
+      var tint = '';
+      var _pt = _pointTypes();
+      for (var pti = 0; pti < _pt.length; pti++) {
+        if (_pt[pti].key === facet.key) { tint = _pt[pti].tint || ''; break; }
+      }
+      if (!/^#[0-9a-f]{3,8}$/i.test(String(tint || '').trim())) tint = '';
       h += '<button type="button" class="mp-poi-filter' + (off ? ' off' : ' active') + '"'
         + ' data-poi-type-filter="' + _escM(facet.key) + '" aria-pressed="' + (off ? 'false' : 'true') + '"'
+        + (tint ? ' style="--mp-poi-tint:' + _escM(tint) + '"' : '')
         + ' title="' + _escM(chipLabel + ' — ' + _t(off ? 'panel.map.filterHidden' : 'panel.map.filterShown', off ? 'Hidden on the map' : 'Shown on the map')) + '">'
         + '<span class="mp-poi-filter-ico" aria-hidden="true">' + _mpPoiTypeIconSvg(facet.key || facet.label) + '</span> ' + _escM(facet.label)
         + ' <span class="mp-poi-filter-n">' + facet.count + '</span></button>';
@@ -5112,6 +5119,22 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       seenPoi[pKey] = true;
       rows.push(pp);
     }
+    // Nearest first when we know the user's position (stable otherwise).
+    var userPos = null;
+    try {
+      var _distApi = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+      var _distSnap = (_distApi && typeof _distApi.getSnapshot === 'function') ? _distApi.getSnapshot() : null;
+      var _uLat = _distSnap ? Number(_distSnap.lat) : NaN;
+      var _uLon = _distSnap ? Number(_distSnap.lon) : NaN;
+      if (isFinite(_uLat) && isFinite(_uLon)) userPos = { lat: _uLat, lon: _uLon };
+    } catch (_) { userPos = null; }
+    if (userPos) {
+      rows.sort(function (a, b) {
+        var da = (a && isFinite(Number(a.lat)) && isFinite(Number(a.lon))) ? _haversineKm(userPos.lat, userPos.lon, Number(a.lat), Number(a.lon)) : Infinity;
+        var db = (b && isFinite(Number(b.lat)) && isFinite(Number(b.lon))) ? _haversineKm(userPos.lat, userPos.lon, Number(b.lat), Number(b.lon)) : Infinity;
+        return da - db;
+      });
+    }
     if (countEl) countEl.textContent = String(rows.length);
     var h = '';
     if (!rows.length) {
@@ -5299,6 +5322,23 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     // The badge counts what the tab is SHOWING, so it can never disagree with
     // the rows beneath it while a query is active; the un-narrowed total moves
     // to the live region instead ("2 of 7 POIs shown").
+    // Nearest first when we know the user's position.
+    var _userPos = null;
+    try {
+      var _distApi = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+      var _distSnap = (_distApi && typeof _distApi.getSnapshot === 'function') ? _distApi.getSnapshot() : null;
+      var _uLat = _distSnap ? Number(_distSnap.lat) : NaN;
+      var _uLon = _distSnap ? Number(_distSnap.lon) : NaN;
+      if (isFinite(_uLat) && isFinite(_uLon)) _userPos = { lat: _uLat, lon: _uLon };
+    } catch (_) { _userPos = null; }
+    if (_userPos) {
+      var _distM = function (p) {
+        var la = p ? Number(p.lat) : NaN, lo = p ? Number(p.lon) : NaN;
+        return (isFinite(la) && isFinite(lo)) ? _haversineKm(_userPos.lat, _userPos.lon, la, lo) : Infinity;
+      };
+      shownGlobal.sort(function (a, b) { return _distM(a) - _distM(b); });
+      shownPoiWps.sort(function (a, b) { return _distM(a && a.wp) - _distM(b && b.wp); });
+    }
     // A hidden TYPE narrows the rows too, so the badge counts what is shown in
     // that case as well — a badge that says 38 over 12 rows is the same lie as
     // a row the map does not draw.
