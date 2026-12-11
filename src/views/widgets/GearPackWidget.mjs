@@ -1168,7 +1168,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         var target = fam ? want[fam] : null;
         if (!target) continue;
         var wantName = String(target.name || '').trim();
-        if (!wantName || _normGearName(wantName) === _normGearName(name)) continue;
+        // A DISPLAY NAME HAS A SPACE IN IT ("Water Carry 0.6L"); the pack's
+        // normalized spelling ("watercarry06l") does not. The mirror reads every
+        // stored shape — including an entry that only carries `n` — and the first
+        // cut of this pass renamed the row to that normalized string, which drew
+        // a second row called "watercarry27l" beside the real Water Carry (user
+        // report 2026-12-11: "weird data is shown when trying to pack the
+        // hydration and nutrition group"). A target that looks normalized is a
+        // mirror artifact, never an amount the plan states.
+        if (!wantName || !/\s/.test(wantName)) continue;
+        if (_normGearName(wantName) === _normGearName(name)) continue;
         try {
           var grams = Math.round(Number(target.grams) || 0);
           _planMealNames[_normGearName(wantName)] = true;
@@ -1196,6 +1205,50 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       }
     } catch (_) { return fixed; } finally { _reconcilingPlanRows = false; }
     return fixed;
+  }
+
+  /**
+   * Take off the rows an earlier reconcile INVENTED.
+   *
+   * The mirror can carry an entry whose only name is the normalized spelling,
+   * and the first cut of `_reconcilePlanRowsToPlan` renamed a plan row to that
+   * string — which drew a second Water Carry called `watercarry27l` beside the
+   * real one, as a NOT-IN-CLOSET placeholder (user report 2026-12-11: "weird
+   * data is shown when trying to pack the hydration and nutrition group").
+   * Those rows are unmistakable: a plan family whose name has no space and
+   * already equals its own normalized form, which no display name does. A
+   * closet item of the reader's is never touched.
+   */
+  var _pruningNormalizedPlanRows = false;
+  function _pruneNormalizedPlanRows() {
+    if (_pruningNormalizedPlanRows) return 0;
+    _pruningNormalizedPlanRows = true;
+    var removed = 0;
+    try {
+      var live = {};
+      try { live = _getPackedState() || {}; } catch (_) { live = {}; }
+      var owned = {};
+      try {
+        var closet = _getGearItems() || [];
+        for (var ci = 0; ci < closet.length; ci++) owned[_normGearName(closet[ci] && closet[ci].name)] = true;
+      } catch (_) { owned = {}; }
+      var bad = [];
+      for (var k in live) {
+        if (!Object.prototype.hasOwnProperty.call(live, k)) continue;
+        var raw = String(k || '').trim();
+        if (!raw || /\s/.test(raw)) continue;
+        if (owned[_normGearName(raw)]) continue;
+        var fam = '';
+        try { fam = gearPackHydrationKeyForName(raw) || ''; } catch (_) { fam = ''; }
+        if (!fam || fam === 'petWater') continue;
+        if (_normGearName(raw) !== raw) continue;
+        bad.push(raw);
+      }
+      for (var bi = 0; bi < bad.length; bi++) {
+        try { if (gearPackChecklistMutation('remove', { name: bad[bi] })) removed++; } catch (_) { /* one row must not abandon the rest */ }
+      }
+    } catch (_) { return removed; } finally { _pruningNormalizedPlanRows = false; }
+    return removed;
   }
 
   /**
@@ -1292,6 +1345,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // reconciled to: the row MOVES to the plan's spelling through `addMealRow`
     // (`oldName`), and the tick, the ghost and the Counts-As decision travel
     // with it instead of being orphaned on a name nothing renders.
+    // …and the rows an EARLIER cut of that pass invented go first, before
+    // anything reads the list.
+    _pruneNormalizedPlanRows();
     _reconcilePlanRowsToPlan();
     if (_gearPackFrozen()) return;
     // A stored aggregate Food Rations row leaves the checklist before anything
