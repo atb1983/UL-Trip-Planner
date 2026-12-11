@@ -9763,15 +9763,11 @@ function mountGearPackWidget(slotEl, props) {
       + '</div>'
       + switchHtml('data-gp-advice-show="1"', afPrefs.advice,
         _tGp('widget.gearpack.autofill.advice', 'Pack advice card'))
-      // THE CLOSET LIMIT IS THE THIRD PREFERENCE (user request 2026-12-01). It
-      // sits with the other two device-scoped switches because it is about what
-      // the pack MAY OFFER, not about this trip's conditions: "Recommend gear
-      // outside my closet" (on by default) — off keeps every suggestion to gear
-      // the reader already owns.
-      + switchHtml('data-gp-outside-show="1"', afPrefs.outside !== false,
-        _tGp('widget.gearpack.autofill.outside', 'Gear outside my closet'),
-        _tGp('widget.gearpack.autofill.outsideTip',
-          'On \u2014 the trip can recommend gear you have not added to your closet yet. Off \u2014 only gear in your closet is recommended.'))
+      // NO CLOSET-LIMIT SWITCH (user request 2026-12-11: "remove Gear outside my
+      // closet"). The trip's own answer is the catalogue pick, so recommending
+      // gear the reader does not own is the default and not a question the menu
+      // asks. The preference itself stays readable (`afPrefs.outside`) because a
+      // record stored before this change still narrows the list it narrowed.
       + '<button type="button" class="gp-strat-reset" data-gp-reset-checklist="1">'
       + _esc(_tGp('widget.gearpack.resetChecklist', 'Remove all items'))
       + '</button>'
@@ -10385,27 +10381,6 @@ function mountGearPackWidget(slotEl, props) {
         for (var afi = 0; afi < afDocks.length; afi++) {
           if (afDocks[afi]) afDocks[afi].hidden = !afShow.advice;
         }
-        return;
-      }
-
-      var afOutsideSw = e.target.closest('[data-gp-outside-show]');
-      if (afOutsideSw) {
-        if (e.stopPropagation) e.stopPropagation();
-        // The switch states the pref it lands on, so the press is a toggle of
-        // the STORED value rather than of the painted attribute (which a
-        // re-render may have replaced).
-        var afOut = _gpSetAutofillPref('outside', _gpAutofillPrefs().outside === false);
-        if (afOutsideSw.setAttribute) afOutsideSw.setAttribute('aria-checked', afOut.outside ? 'true' : 'false');
-        if (afOutsideSw.classList) {
-          if (afOut.outside) afOutsideSw.classList.add('is-on');
-          else afOutsideSw.classList.remove('is-on');
-        }
-        // THE ROWS CHANGE, so the card repaints: a switch that left the list
-        // untouched would read as inert. The menu closes with the repaint,
-        // because the list underneath it is now a different list.
-        try { _closeStrategyPop(slotEl, false); } catch (_) {}
-        mountGearPackWidget(slotEl);
-        _refreshSideWidgets();
         return;
       }
 

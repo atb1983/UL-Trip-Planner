@@ -24560,45 +24560,25 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       return { sb: sb, slot: slot, html: String(slot._innerHTML) };
     };
 
-    // ON BY DEFAULT — the trip's own answer is the catalogue's pick.
+    // THE SWITCH IS GONE (user request 2026-12-11: "remove Gear outside my
+    // closet"). The trip's own answer is the catalogue's pick, so the menu no
+    // longer asks the question — and the copy went with the control.
     const dflt = mountWith(undefined);
-    t.assert(dflt.html.indexOf('data-gp-outside-show="1"') !== -1,
-      'the pack settings offer the closet-limit switch');
-    // The switch renders `aria-checked` BEFORE the marker attribute, so both
-    // live in the same opening tag — read them in the order they are written.
-    t.assert(/aria-checked="true"[^>]*data-gp-outside-show="1"/.test(dflt.html),
-      'and it reads ON when no preference was ever stored (the default)');
-    t.assert(dflt.html.indexOf('Gear outside my closet') !== -1,
-      'it is named for what it does, not for the rule it relaxes');
+    t.assert(dflt.html.indexOf('data-gp-outside-show') === -1,
+      'the pack settings no longer offer the closet-limit switch');
+    t.assert(dflt.html.indexOf('Gear outside my closet') === -1,
+      'and its label is gone with it');
     t.assert((dflt.html.match(/data-gp-missing="/g) || []).length > 0,
-      'so the pack recommends gear outside the closet');
+      'the pack recommends gear outside the closet by default');
 
-    // OFF — the same trip, narrowed to gear the reader owns.
+    // A RECORD STORED BEFORE THE REMOVAL STILL NARROWS the list it narrowed:
+    // the preference is read, only its control is gone.
     const off = mountWith({ outside: false });
-    t.assert(/aria-checked="false"[^>]*data-gp-outside-show="1"/.test(off.html),
-      'a stored OFF is what the switch reports');
     t.assert((off.html.match(/data-gp-missing="/g) || []).length === 0,
-      'and the pack stops recommending gear the closet does not hold (got '
+      'a stored OFF still stops suggestions the closet cannot answer (got '
         + JSON.stringify((off.html.match(/data-gp-missing="[^"]+"/g) || []).slice(0, 4)) + ')');
     t.assert(off.html.indexOf('data-gp-item="Sun Hoody"') !== -1,
       'while a recommendation the closet CAN answer is still listed');
-
-    // …AND THE PRESS STORES IT: the switch is the pref's only writer, so a press
-    // has to land in the same record the mount reads.
-    const before = JSON.parse(dflt.sb.storage['td_gp_autofill_prefs'] || '{}');
-    t.assert(before.outside === undefined,
-      'precondition: the default is not a write (nothing stored yet)');
-    dflt.slot._card.fire('click', {
-      stopPropagation() {},
-      target: {
-        closest: (sel) => (sel === '[data-gp-outside-show]'
-          ? { setAttribute(k, v) { this[k] = v; }, classList: { add() {}, remove() {} } }
-          : null),
-      },
-    });
-    const stored = JSON.parse(dflt.sb.storage['td_gp_autofill_prefs'] || '{}');
-    t.assert(stored.outside === false,
-      'a press turns it off and stores the answer (got ' + JSON.stringify(stored) + ')');
   });
 
   await tester.group('an emptied closet draws the list the autofill sheet offers (2026-12-01)', (t) => {
