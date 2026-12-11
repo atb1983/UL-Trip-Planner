@@ -224,7 +224,10 @@
     // INDENTED under the stop it belongs to: a left rule and an inset carry the
     // nesting, so the list reads as part of row 1 rather than a section that
     // happens to follow it.
-    + '.trf-pois--in-row{grid-column:1 / -1;flex:none;margin-left:0;padding:0 0 2px 8px;border-top:0;border-left:2px solid rgba(167,139,250,0.28)}'
+    // The nesting rule is the indent now (user request 2026-12-11: "reduce the
+    // left gap"): 4px beside the 2px rule instead of 8px, so the places line up
+    // with the stop's own text block rather than a column further in.
+    + '.trf-pois--in-row{grid-column:1 / -1;flex:none;margin-left:0;padding:0 0 2px 4px;border-top:0;border-left:2px solid rgba(167,139,250,0.28)}'
     // The section is toggled by the [hidden] attribute, and a bare rule must not
     // outrank it (same trap the demo badge fixed globally).
     + '.trf-pois[hidden]{display:none!important}'
