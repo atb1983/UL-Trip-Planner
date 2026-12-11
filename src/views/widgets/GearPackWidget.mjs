@@ -13954,7 +13954,10 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-item--share .gp-name-txt, .gp-item--share .gp-sub, .gp-item--share .gp-weight { text-decoration:line-through; text-decoration-thickness:1.5px; text-decoration-color:rgba(148,163,184,0.55); } ' +
       // Water Carry + its share lines render as one bordered block (user request:
       // extend the main row border to include pet/cook water share lines).
-      '.gp-plan-water-group { margin:1px 4px; border:1px solid var(--gp-layer-color,#f472b6); border-radius:8px; overflow:visible; } ' +
+      // NO LAYER COLOUR (user request 2026-12-11: "remove the pink border"): the
+      // water total and its cooking/pet shares are plan lines, not gear, so the
+      // group is bounded by the same quiet rule the lines carry.
+      '.gp-plan-water-group { margin:1px 4px; border:1px solid color-mix(in srgb, var(--text-tertiary, #94a3b8) 20%, transparent); border-radius:8px; overflow:visible; } ' +
       '.gp-plan-water-group > .gp-item { margin:0 !important; border:0 !important; border-radius:8px 8px 0 0 !important; box-shadow:none !important; } ' +
       '.gp-plan-water-group > .gp-item--share { margin:0 !important; padding:2px 10px 6px 28px; border:0; border-top:1px dashed rgba(148,163,184,0.18); border-radius:0; background:transparent; min-height:0; } ' +
       '.gp-plan-water-group > .gp-item--share:last-child { border-radius:0 0 8px 8px; } ' +
