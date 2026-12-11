@@ -24223,6 +24223,42 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         + JSON.stringify(apSec.replace(/<svg[\s\S]*?<\/svg>/g, '').slice(0, 240)) + ')');
   });
 
+  await tester.group('a pack that cannot hold the trip is not the recommended one', (t) => {
+    // User report 2026-12-10: an 8 L / 2 kg pack wore ✨ Recommended on a trip
+    // carrying 3.66 kg of gear — and the backpack advisory underneath called that
+    // same pack over its comfort load. The carry answer is judged against the
+    // trip's WHOLE load now (its gear plus the hydration & nutrition it eats and
+    // drinks, `GearKit.consumableLoad`), so the recommendation is a pack that can
+    // hold the trip and the advisory no longer contradicts it.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Yellow Running backpack 8l', category: 'Backpack', weight: 160, isBackpack: true, capacityL: 8, comfortWeightG: 2000 },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra', activity: 'hiking', tempLow: 0, tempHigh: 9,
+          isOvernight: true, nights: 1, shape: 'overnight',
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(coreSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML || '');
+    t.assert(html.indexOf('data-gp-missing="Backpack 45–65 L"') !== -1
+        || html.indexOf('data-gp-item="Backpack 45–65 L"') !== -1,
+      'the card names the pack that holds this trip, not the 8 L one '
+        + '(carry rows: ' + JSON.stringify((html.match(/data-gp-(?:item|missing)="[^"]*(?:Pack|pack)[^"]*"/g) || [])) + ')');
+    // The 8 L row may still be drawn (it is the reader's gear); it must not
+    // claim to be the recommendation.
+    const at = html.indexOf('data-gp-item="Yellow Running backpack 8l"');
+    const opening = at === -1 ? '' : html.slice(Math.max(0, html.lastIndexOf('<div class="gp-item', at)), at);
+    t.assert(opening.indexOf('gp-item-rec') === -1,
+      'and the 8 L pack carries no ✨ (row opening: ' + JSON.stringify(opening) + ')');
+  });
+
   await tester.group('a removed recommendation states the decision instead of vanishing', (t) => {
     // User report 2026-12-10: an overnight at 0 °C showed the Sleep bag, pad,
     // top and accessories beside an EMPTY "✚ Bottoms" chip — no sleep-bottom

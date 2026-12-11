@@ -5595,7 +5595,7 @@ function _scanTripTemps(dayArr, draft) {
     return false;
   }
 
-  function _ownedRowForSlot(category, slotCls, plan, mode, slotLayer, slotRequired, accSub) {
+  function _ownedRowForSlot(category, slotCls, plan, mode, slotLayer, slotRequired, accSub, loadG) {
     var gk = _gk();
     if (!gk || typeof gk.matchAxes !== 'function') return null;
     var items = [];
@@ -5640,9 +5640,175 @@ function _scanTripTemps(dayArr, draft) {
     }
     var pool = hits.length ? hits : reuse;
     if (!pool.length) return null;
+    // A PACK ANSWERS THE CARRY ROLE ONLY IF IT HOLDS THE TRIP (see
+    // `_tripCarryLoadG`). Among the packs that do, the engine's own ranking
+    // still decides. When NONE of the reader's packs does, the CLOSET has no
+    // answer for the role and the catalogue's sized pick is the trip's pack (a
+    // not-in-closet row the card already knows how to draw) — the same rule
+    // every other slot follows, instead of keeping a pack that cannot carry the
+    // trip and then red-flagging it in the advisory (user direction 2026-12-10:
+    // "recommend a pack that fits").
+    if (slotCls === 'carry' && loadG != null) {
+      var fits = [];
+      for (var fi = 0; fi < pool.length; fi++) {
+        if (_packHoldsTrip(pool[fi], loadG)) fits.push(pool[fi]);
+      }
+      if (!fits.length) return null;
+      pool = fits;
+    }
     var picked = null;
     if (typeof gk.pickLayerItem === 'function') picked = gk.pickLayerItem(pool, mode);
     return { item: picked || pool[0], reuse: hits.length === 0 };
+  }
+
+  /* THE PLAN'S SLOT GROUPS — one entry per (category, layer[, acc section]) —
+   * and the pick for one group. Extracted because TWO questions read them now:
+   * the list the autofill writes (`strategyPickRows`) and the LOAD a pack has to
+   * carry (`_tripCarryLoadG`). Grouping or ranking the plan differently in the
+   * two would let a pack be judged against a trip other than the one it is
+   * recommended for.
+   *
+   * HEAD AND NECK ARE SEPARATE GROUPS, not one `acc` bucket: the pick is made
+   * PER GROUP, so a shared bucket chose one accessory and dropped the other — a
+   * 5–8 °C trip got the beanie and no buff (user direction 2026-12-02, which
+   * asks for both). */
+  function _planPickGroups(plan) {
+    var byLayer = {};
+    var order = [];
+    var catOf = {};
+    var cats = (plan && plan.categories) || {};
+    for (var k in cats) {
+      if (!Object.prototype.hasOwnProperty.call(cats, k)) continue;
+      var c = cats[k];
+      if (!c || c.inShape === false) continue;
+      var sugg = c.suggestions || [];
+      for (var i = 0; i < sugg.length; i++) {
+        var s = sugg[i];
+        if (!s) continue;
+        var nm = String(s.name || '');
+        if (!nm) continue;
+        var lk = k + '::' + (s.layer || nm);
+        if (s.layer === 'acc') {
+          var lSub = _accessorySubForName(s);
+          if (lSub) lk += ':' + lSub;
+        }
+        if (!byLayer[lk]) { byLayer[lk] = []; order.push(lk); catOf[lk] = k; }
+        byLayer[lk].push(s);
+      }
+    }
+    return { order: order, byLayer: byLayer, catOf: catOf };
+  }
+
+  /* The pick for one slot group is the ENGINE's (`GearKit.pickLayerItem`), not
+   * a fourth copy of the ranking. It is what the checklist, the matrix and this
+   * list must agree on, so a mode's stated saving is the saving its rows
+   * deliver. */
+  function _pickFromGroup(group, mode) {
+    var gkPick = _gk();
+    if (gkPick && typeof gkPick.pickLayerItem === 'function') {
+      return gkPick.pickLayerItem(group, mode);
+    }
+    var best = null;
+    for (var gi = 0; gi < group.length; gi++) {
+      if (!best || _parseGrams(group[gi].wt) < _parseGrams(best.wt)) best = group[gi];
+    }
+    return best;
+  }
+
+  /* WHAT THE PACK HAS TO HOLD (user report 2026-12-10: the engine badged an
+   * 8 L / 2 kg pack ✨ Recommended for a trip carrying 3.66 kg and then the
+   * advisory said it was over its comfort load).
+   *
+   * The carry answer was chosen from what the closet HOLDS, never from what the
+   * trip weighs: an owned pack satisfied the `carry` layer however small it was,
+   * so the engine recommended a pack that cannot carry the trip and the advisory
+   * red-flagged its own recommendation. A pack is judged here against EVERYTHING
+   * it must hold — the plan's gear plus the hydration & nutrition the trip eats
+   * and drinks (`GearKit.consumableLoad`, the same model the strategy menu's
+   * total is built from) — because water and food ride in the bag too.
+   *
+   * Absent measurement = no claim: a pack that states no comfort load and no
+   * capacity keeps the old answer rather than being trusted or rejected on a
+   * number nobody has. `null` also answers "unknown trip" (no plan). */
+  var _tripCarryLoadCache = {};
+  var _tripCarryLoadCacheN = 0;
+  function _tripCarryLoadG(mode, plan, wxCtx, draft) {
+    if (!plan || !plan.categories) return null;
+    var m = String(mode || '').toLowerCase().trim() || 'recommended';
+    var gk = _gk();
+    var facts = null;
+    try { facts = _tripShapeFacts(draft); } catch (_) { facts = null; }
+    var days = null;
+    try { days = _tripForecastDayCount(draft) || null; } catch (_) { days = null; }
+    // The CREW rides in the key because it decides whether Companion gear is on
+    // the trip at all (`_isCategoryAllowed`), and that changes the load.
+    var crew = '';
+    try { crew = String((draft && draft.crew) || ''); } catch (_) { crew = ''; }
+    var ck = [plan.bandKey || plan.band || '', plan.actKey || '',
+      (facts && facts.shape) || '', days == null ? '' : days, m, crew].join('|');
+    if (Object.prototype.hasOwnProperty.call(_tripCarryLoadCache, ck)) return _tripCarryLoadCache[ck];
+    var groups = _planPickGroups(plan);
+    var gearG = 0;
+    for (var i = 0; i < groups.order.length; i++) {
+      var key = groups.order[i];
+      var first = (groups.byLayer[key] || [])[0] || {};
+      // A CATEGORY THIS TRIP DOES NOT CARRY WEIGHS NOTHING. The same gate the
+      // list itself applies (`_isCategoryAllowed` — Companion gear without a pet
+      // on the trip, the shape-excluded categories), so a load is not inflated by
+      // rows the autofill would refuse to write.
+      try {
+        if (!_isCategoryAllowed(groups.catOf[key], draft)) continue;
+      } catch (_) { /* an unreadable draft keeps the catalogue's answer */ }
+      var cls = ((SUG_LAYER_MAP[first.layer] || {}).cls) || '';
+      // The pack is what CARRIES this load, not part of it: its own weight is
+      // added for the pack being judged (`_packHoldsTrip`), so the candidate's
+      // size is not compared against a load that assumed a different pack.
+      if (cls === 'carry') continue;
+      var pick = _pickFromGroup(groups.byLayer[key], m);
+      if (!pick) continue;
+      gearG += _parseGrams(pick.wt);
+    }
+    var consumG = 0;
+    try {
+      if (gk && typeof gk.consumableLoad === 'function') {
+        var load = gk.consumableLoad({
+          tempKey: plan.bandKey || plan.band || '',
+          shape: (facts && facts.shape) || '',
+          days: days
+        });
+        if (load && isFinite(load.totalG)) consumG = load.totalG;
+      }
+    } catch (_) { consumG = 0; }
+    var total = gearG + consumG;
+    var out = total > 0 ? Math.round(total) : null;
+    if (_tripCarryLoadCacheN >= 40) { _tripCarryLoadCache = {}; _tripCarryLoadCacheN = 0; }
+    _tripCarryLoadCache[ck] = out;
+    _tripCarryLoadCacheN++;
+    return out;
+  }
+
+  /* What a pack STATES it carries well — its comfort load, and nothing else.
+   *
+   * NOT its volume: litres are space, not a weight limit, and the advisory's
+   * red "Over comfort load" verdict is gated on this same stated figure. Deriving
+   * a limit from capacity (the 100 g/L base-weight convention) judged every
+   * 20–25 L daypack too small for a normal day trip and stripped the ✨ off packs
+   * whose maker gave no figure at all — a claim the app cannot back. No stated
+   * comfort load means no judgement, exactly like the advisory. */
+  function _packLoadG(pack) {
+    if (!pack) return null;
+    var stated = Number(pack.comfortWeightG);
+    if (pack.comfortWeightG != null && pack.comfortWeightG !== '' && isFinite(stated) && stated > 0) return Math.round(stated);
+    return null;
+  }
+
+  /* …AND ITS OWN WEIGHT IS PART OF WHAT IT CARRIES. */
+  function _packHoldsTrip(pack, loadG) {
+    if (loadG == null || !(loadG > 0)) return true;
+    var cap = _packLoadG(pack);
+    if (cap == null) return true;
+    var own = _parseGrams(pack && (pack.wt != null ? pack.wt : pack.weight));
+    return cap >= loadG + own;
   }
 
   function strategyPickRows(mode, wxCtx, draft) {
@@ -5660,7 +5826,6 @@ function _scanTripTemps(dayArr, draft) {
     if (!wxCtx) { try { wxCtx = _getWeather(draft); } catch (_) { try { wxCtx = _getWeather(); } catch (_) {} } }
     var plan = _tripPlan(wxCtx, draft, mode);
     if (!plan || !plan.categories) return null;
-    var cats = plan.categories;
     // ONE pick per (category, layer) — the cardinality the engine's own
     // `suggestSelections().pick()` applies, because a category's `suggestions`
     // array lists every CANDIDATE for its layers (Softshell, UL Softshell AND
@@ -5673,46 +5838,14 @@ function _scanTripTemps(dayArr, draft) {
     // in the layer, every other mode takes the `recommended: true` entry
     // (falling back to the lightest when a layer flags none). Re-deriving that
     // ranking here would be a second opinion the checklist could contradict.
-    var byLayer = {};
-    var layerOrder = [];
-    var layerCat = {};
-    for (var k in cats) {
-      if (!Object.prototype.hasOwnProperty.call(cats, k)) continue;
-      var c = cats[k];
-      if (!c || c.inShape === false) continue;
-      var sugg = c.suggestions || [];
-      for (var i = 0; i < sugg.length; i++) {
-        var s = sugg[i];
-        if (!s) continue;
-        var nm = String(s.name || '');
-        if (!nm) continue;
-        var lk = k + '::' + (s.layer || nm);
-        // HEAD AND NECK ARE SEPARATE GROUPS, not one `acc` bucket: the pick is
-        // made PER GROUP, so a shared bucket chose one accessory and dropped the
-        // other — a 5–8 °C trip got the beanie and no buff (user direction
-        // 2026-12-02, which asks for both).
-        if (s.layer === 'acc') {
-          var lSub = _accessorySubForName(s);
-          if (lSub) lk += ':' + lSub;
-        }
-        if (!byLayer[lk]) { byLayer[lk] = []; layerOrder.push(lk); layerCat[lk] = k; }
-        byLayer[lk].push(s);
-      }
-    }
-    // The pick is the ENGINE's (`GearKit.pickLayerItem`), not a fourth copy of
-    // the ranking. It is what the checklist, the matrix and this list must
-    // agree on, so a mode's stated saving is the saving its rows deliver.
-    var gkPick = _gk();
-    var pickFor = function (group) {
-      if (gkPick && typeof gkPick.pickLayerItem === 'function') {
-        return gkPick.pickLayerItem(group, mode);
-      }
-      var best = null;
-      for (var gi = 0; gi < group.length; gi++) {
-        if (!best || _parseGrams(group[gi].wt) < _parseGrams(best.wt)) best = group[gi];
-      }
-      return best;
-    };
+    var groups = _planPickGroups(plan);
+    var byLayer = groups.byLayer;
+    var layerOrder = groups.order;
+    var layerCat = groups.catOf;
+    var pickFor = function (group) { return _pickFromGroup(group, mode); };
+    // What this trip's pack has to hold, resolved ONCE for the slot pass below.
+    var carryLoadG = null;
+    try { carryLoadG = _tripCarryLoadG(mode, plan, wxCtx, draft); } catch (_) { carryLoadG = null; }
     var seen = {};
     var rows = [];
     // ONE LIST ANSWERS A SLOT ONCE — the SLOT is the layer class the pack draws
@@ -5778,7 +5911,7 @@ function _scanTripTemps(dayArr, draft) {
         if (slotReqList && !Array.isArray(slotReqList)) slotReqList = slotReqList.req || [];
         slotReq = Array.isArray(slotReqList) && slotReqList.indexOf(pick.layer) !== -1;
       } catch (_) { slotReq = false; }
-      var ownedRow = _ownedRowForSlot(slotCatKey, pLayerCls, plan, mode, pick.layer, slotReq, pAccSub || '');
+      var ownedRow = _ownedRowForSlot(slotCatKey, pLayerCls, plan, mode, pick.layer, slotReq, pAccSub || '', carryLoadG);
       var ownedIt = ownedRow ? ownedRow.item : null;
       var ownedName = ownedIt ? String(ownedIt.name || ownedIt.item || '') : '';
       if (ownedName && seen[ownedName]) continue;
@@ -6470,6 +6603,22 @@ function _scanTripTemps(dayArr, draft) {
     var catKey = _catOfItem(item);
     var catPlan = plan.categories[catKey];
     var cls = _engineLayerKey(_layer(item).cls);
+    // A PACK THAT CANNOT HOLD THE TRIP IS NOT THE TRIP'S PACK (user report
+    // 2026-12-10: an 8 L / 2 kg pack wore ✨ Recommended on a trip carrying
+    // 3.66 kg, and the advisory directly below it called the same pack over its
+    // comfort load). The pack is the one row the trip's WHOLE load rides in, so
+    // the badge is the answer to "does this hold what we're packing?" — gear
+    // plus the hydration & nutrition plan — not merely "may this be worn now?".
+    // A fit the reader can still pack by hand: the row stays, it just stops
+    // claiming to be the recommendation.
+    if (cls === 'carry') {
+      var carryLoadG = null;
+      try { carryLoadG = _tripCarryLoadG(_gearMode(), plan, wxCtx, _readDraft()); } catch (_) { carryLoadG = null; }
+      if (!_packHoldsTrip(item, carryLoadG)) {
+        item._pick = false;
+        return null;
+      }
+    }
     // THE TRIP'S SHAPE HAS THE LAST WORD, and it is asked here because a badge
     // is advice FOR THIS TRIP. "Fits the band" is not the whole question: the
     // shape decides which CATEGORIES a trip has at all (`inShape` — a day trip
@@ -9959,9 +10108,22 @@ function _scanTripTemps(dayArr, draft) {
         // generic layer has-flags mirror _satisfiesLayer; sleep/shelter
         // keep their own base checks below where relevant.)
         var covered = false;
+        // …AND THE CARRY ROLE ASKS ONE MORE QUESTION: does the pack that answers
+        // it HOLD this trip? An owned 8 L pack used to close the role however
+        // heavy the trip was, so no fitting pack was ever named and the advisory
+        // flagged the recommendation it had just made (user report 2026-12-10).
+        // The load is the trip's own — gear plus hydration & nutrition.
+        var covLoadG = null;
+        if (layerObj.cls === 'carry') {
+          try { covLoadG = _tripCarryLoadG(gearMode, plan, wxCtx, draft); } catch (_) { covLoadG = null; }
+        }
         for (var cov = 0; cov < allItems.length; cov++) {
-          if (allItems[cov] && (_satisfiesLayer(allItems[cov], layerObj.cls, rank, winCat)
-            || (winCat === 'Sleep' && kl === 'acc' && _isAnyTempSleepAccessory(allItems[cov])))) { covered = true; break; }
+          var covItem = allItems[cov];
+          if (!covItem) continue;
+          if (!(_satisfiesLayer(covItem, layerObj.cls, rank, winCat)
+            || (winCat === 'Sleep' && kl === 'acc' && _isAnyTempSleepAccessory(covItem)))) continue;
+          if (covLoadG != null && !_packHoldsTrip(covItem, covLoadG)) continue;
+          covered = true; break;
         }
         if (covered) continue;
         // The row's TIER is the catalog entry's own — the same `must` flag
