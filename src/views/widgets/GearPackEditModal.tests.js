@@ -1285,6 +1285,38 @@ assert(wfSum.packTotalG === 3600 + 1800,
 assert(!wfSum.unused.some((r) => r.name === 'Pet Water 0.8L'),
   'a share is never offered as its own dead-weight decision');
 
+// NOT EATEN YET IS NOT "USED" (user report 2026-12-11: "don't make those
+// elements automatically as USED. default should be not used in this case (all
+// the hydration and nutrition) they get USED when we consume them"). A plan row
+// with no verdict is the plan's carried LOAD, not a thing that earned its
+// weight: it starts Unused and the reader ticks it as it is consumed. Gear keeps
+// the unjudged state it always had.
+const duVm = {
+  items: [
+    { name: 'Salted rice balls', category: 'Cook & Hydration', weight: 480, _derivedHydration: true },
+    { name: 'Tent 2P', category: 'Shelter', weight: 1800 },
+  ],
+  packedKeys: { 'salted rice balls': true, 'tent 2p': true },
+  usedKeys: {},
+  live: true,
+};
+const duCtx = Object.assign({}, dwSummaryCtx, { viewModel: () => duVm });
+const duSum = context.deadWeightSummary(duVm, duCtx);
+assert(duSum.unusedCount === 1 && duSum.deadG === 480,
+  'an untouched hydration/nutrition row is UNUSED, so its weight is in the review (got '
+    + duSum.unusedCount + ' rows / ' + duSum.deadG + ' g)');
+assert(!duSum.unused.some((r) => r.name === 'Tent 2P'),
+  '…and gear nobody judged is NOT called dead weight');
+const duHost = { innerHTML: '', querySelectorAll() { return []; } };
+context.renderGearPackDeadWeight(duHost, duCtx);
+assert(/data-gp-dw-name="Salted rice balls" aria-pressed="false"/.test(duHost.innerHTML),
+  'the row\u2019s own control says Unused, so the first press is the one that marks it eaten');
+assert(/data-gp-dw-name="Tent 2P" aria-pressed="true"/.test(duHost.innerHTML),
+  'a gear row with no verdict keeps the unjudged state');
+const duUsedVm = Object.assign({}, duVm, { usedKeys: { 'salted rice balls': true, 'tent 2p': true } });
+assert(context.deadWeightSummary(duUsedVm, Object.assign({}, duCtx, { viewModel: () => duUsedVm })).unusedCount === 0,
+  'an explicit "used" verdict still wins over the default');
+
 // NOT EVERY FLAGGED ROW CAN BE TAGGED (user report: "if something was marked as
 // unused but it is not in our closet we shouldn't show the update gear closet").
 // A packed placeholder has no closet row, so the press has nothing to write for
