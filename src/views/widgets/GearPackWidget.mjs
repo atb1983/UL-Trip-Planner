@@ -13941,6 +13941,11 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-plan-block-count { flex:0 0 auto; padding:0 5px; border-radius:6px; background:rgba(56,189,248,0.12); color:#7dd3fc; font:800 9px/1.5 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; } ' +
       '.gp-plan-head .gp-plan-pack { flex:0 0 auto; margin-left:4px; min-height:26px; } ' +
       '.gp-plan-head .gp-plan-sec-cb { flex:0 0 auto; margin-left:4px; width:26px; height:26px; } ' +
+      // PACKED IS GREEN, like every other tick in the card (user request
+      // 2026-12-11). The green lives on `.gp-item.gp-checked .gp-cb`, which this
+      // checkbox is not inside, so it states the same fill from its own state —
+      // the same gradient, border and glow the rows use.
+      '.gp-plan-sec-cb[aria-checked="true"] { background:linear-gradient(135deg,#10b981,#059669); border-color:#10b981; box-shadow:0 0 14px rgba(16,185,129,0.4); } ' +
       // The SECOND fact about a plan row on an AUTO pack: the sync keeps it
       // packed (user request: "this row … should have a sync auto badge"). Green,
       // because it states a kept state rather than the plan's authorship (cyan).
