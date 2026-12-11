@@ -2263,6 +2263,21 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // — a reload before any pack mounted simply means the pack never filled, which
   // is the honest answer to "no pack was open when the trip was made".
   var _gpAutofillOnCreate = '';
+  // BOTH IDENTITIES, because the arm may be taken BEFORE the draft is stamped.
+  // The create reset runs as part of creation, and the draft it can read at that
+  // moment may have no `createdAt` yet — the arm recorded the fingerprint, the
+  // pack's mount resolved `createdAt`, the two disagreed and the list the user
+  // had asked for was silently discarded (user report 2026-12-11: created a trip
+  // with "Recommendations" selected and it came up empty).
+  function _gpAutofillTripIds() {
+    var d = null;
+    try { d = _readDraft() || {}; } catch (_) { d = {}; }
+    return {
+      created: (d && d.createdAt) ? String(d.createdAt) : '',
+      fp: 'fp:' + [String((d && d.origin) || ''), String((d && d.destination) || ''),
+        String((d && d.startDate) || '')].join('|'),
+    };
+  }
   // WHICH TRIP AN ARM BELONGS TO (user direction 2026-12-04). The arm is a
   // request about the trip that was just created; opening an older trip in the
   // same session used to spend it on that one. `createdAt` is stamped once by
@@ -2279,10 +2294,18 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   }
   function _gpAutofillTakeOnCreate() {
     var mode = _gpListMode(_gpAutofillOnCreate);
-    var trip = _gpAutofillOnCreateTrip;
+    var arm = _gpAutofillOnCreateTrip;
     _gpAutofillOnCreate = '';
-    _gpAutofillOnCreateTrip = '';
-    if (!mode || !trip || trip !== _gpAutofillTripId()) return '';
+    _gpAutofillOnCreateTrip = null;
+    if (!mode || !arm) return '';
+    // The SAME trip is the one whose ARM matches on either identity: the stamp
+    // when both knew it, the fingerprint when the arm predated the stamp. An
+    // older trip in the same session matches neither, so it still cannot spend
+    // this request (the 2026-12-04 rule stands).
+    var now = _gpAutofillTripIds();
+    var sameTrip = (!!arm.created && !!now.created && arm.created === now.created)
+      || (!!arm.fp && arm.fp === now.fp);
+    if (!sameTrip) return '';
     return mode;
   }
   // A RETIRED KEY IS REMOVED, NOT IGNORED (2026-12-01). `td_gp_staged_strategy`
@@ -15521,12 +15544,12 @@ function mountGearPackWidget(slotEl, props) {
         var _autoChosen = _autoPrefs.mode || 'recommended';
         if (_autoPrefs.auto) {
           _gpAutofillOnCreate = _autoChosen;
-          _gpAutofillOnCreateTrip = _gpAutofillTripId();
+          _gpAutofillOnCreateTrip = _gpAutofillTripIds();
         } else {
           // OFF means this trip comes up empty — including the one-shot a
           // previous, differently-configured creation left armed.
           _gpAutofillOnCreate = '';
-          _gpAutofillOnCreateTrip = '';
+          _gpAutofillOnCreateTrip = null;
           try { _setGearMode('manual'); } catch (_) {}
           // The list the switch names is RECORDED, not staged: the menu applies
           // on its own press now, and `prefs.mode` is what the switch reads.
