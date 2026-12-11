@@ -191,17 +191,53 @@
     // simple"). Same parts the Trip Dialer's bar renders — the track, the
     // status bar with its ticks, the timeline marks and the caption under it —
     // scoped under `.tr-progress` so the two never style each other.
-    + '.tr-progress-track{position:relative;height:6px;border-radius:999px;background:rgba(255,255,255,.07)}'
+    + '.tr-progress-track{position:relative;height:6px;border-radius:999px;background:rgba(255,255,255,.07);'
+    // Room for the "you are here" marker, which straddles the track.
+    + 'margin:8px 0 6px}'
     + '.tr-progress .atf-status-bar{position:absolute;inset:0;border-radius:999px;overflow:hidden}'
+    // THE TWO MEASURES ARE DRAWN, NOT MERGED (user request 2026-12-11: show the
+    // walker's position AND the elapsed time on one bar). The fill is the walk
+    // (it states the share the bar's own value states); the clock is its own
+    // edge; the band between them is the DRIFT — you ahead of the clock or the
+    // clock ahead of you — so the bar says "where I am", "how much route is
+    // left" and "how much of the window is gone" without one number pretending
+    // to be the other.
+    + '.tr-progress-drift{position:absolute;top:0;bottom:0;pointer-events:none;'
+    + 'background:rgba(148,163,184,.22)}'
+    + '.tr-progress-drift--ahead{background:rgba(16,185,129,.3)}'
+    + '.tr-progress-drift--behind{background:rgba(251,191,36,.32)}'
+    + '.tr-progress-clock{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:2px;'
+    + 'background:rgba(248,250,252,.9);box-shadow:0 0 0 1px rgba(2,6,23,.5);pointer-events:auto;cursor:help;z-index:2}'
+    + '.tr-progress-clock::after{content:"";position:absolute;left:50%;top:-4px;width:6px;height:6px;margin-left:-3px;'
+    + 'border-radius:50%;background:inherit}'
+    // "You are here": the avatar the topbar already knows, worn as a ring in the
+    // trip's pace colour so the marker and the word under it never disagree.
+    + '.tr-you{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;'
+    + 'display:inline-flex;align-items:center;justify-content:center;overflow:hidden;'
+    + 'background:#0b1220;color:var(--text-primary,#f8fafc);font-family:Sora,sans-serif;font-weight:900;font-size:9px;'
+    + 'line-height:1;z-index:3;pointer-events:auto}'
+    + '.tr-you--ahead{box-shadow:0 0 0 2px rgba(16,185,129,.95)}'
+    + '.tr-you--behind{box-shadow:0 0 0 2px rgba(251,191,36,.95)}'
+    + '.tr-you--on{box-shadow:0 0 0 2px rgba(6,182,212,.95)}'
+    + '.tr-you-pic{display:block;width:100%;height:100%;object-fit:cover}'
     + '.tr-progress .atf-status-bar-fill{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,rgba(6,182,212,.9),rgba(16,185,129,.9));transition:width .3s ease}'
     + '.tr-progress-fill{display:block;height:100%;border-radius:999px}'
     + '.tr-progress .atf-status-bar-ticks{position:absolute;inset:0;pointer-events:none}'
-    + '.tr-progress .atf-status-bar-tick{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.55)}'
+    // Stop ticks read as three states, not one: recorded (solid green), the one
+    // you are walking to (amber), and the rest of the route ahead of you (a
+    // hairline) — so the bar answers "how far is the next stop from me".
+    + '.tr-progress .atf-status-bar-tick{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;'
+    + 'background:rgba(16,185,129,.95)}'
     + '.tr-progress .atf-status-bar-tick--next{background:#fbbf24}'
+    + '.tr-progress .atf-status-bar-tick--todo{width:1px;background:rgba(255,255,255,.3)}'
     + '.tr-progress .tp-progress-marks{position:absolute;inset:0;pointer-events:none}'
     + '.tr-progress .tp-progress-mark{-webkit-appearance:none;appearance:none;position:absolute;top:-3px;width:8px;height:12px;margin:0;padding:0;border:0;border-radius:3px;transform:translateX(-50%);background:var(--tp-mark,#94a3b8);box-shadow:0 0 0 1px rgba(2,6,23,.55);pointer-events:auto;cursor:pointer}'
     + '.tr-progress .tp-progress-mark::before{content:"";position:absolute;inset:-19px -18px}'
     + '.tr-progress .tp-progress-mark:hover,.tr-progress .tp-progress-mark:focus-visible{outline:2px solid #fff;outline-offset:1px;height:16px;top:-5px}'
+    // The NEXT moment is the one a walker acts on: taller, so the marks read as
+    // "this next, then these later" instead of nine equal bars.
+    + '.tr-progress .tp-progress-mark--soon{height:16px;top:-5px;width:9px}'
+
     + '.tr-progress .tp-progress-mark--plan{--tp-mark:#06b6d4}'
     + '.tr-progress .tp-progress-mark--live{--tp-mark:#34d399}'
     + '.tr-progress .tp-progress-mark--advice{--tp-mark:#a78bfa}'
@@ -1564,6 +1600,7 @@
     var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
     var cum = 0;
     var html = '';
+    var nextDrawn = false;
     for (var i = 0; i < wps.length; i++) {
       cum += (typeof legs[i] === 'number' ? legs[i] : 0);
       var pct = dist > 0 ? (cum / dist) * 100 : ((i + 1) / wps.length) * 100;
@@ -1571,13 +1608,21 @@
       var id = _wpId(WC, wps[i], i);
       var done = !!(state && state.passed && state.passed[id]);
       var current = !!(state && state.currentId != null && String(state.currentId) === String(id));
-      if (!done && !current) continue;
+      // ONE stop ahead of the one being walked is drawn too (user request
+      // 2026-12-11: "make the markers better and more useful"): the bar then
+      // answers "how far is the NEXT stop from me", not only "where have I
+      // been". Everything further stays off the 6px track — the list above
+      // already carries the whole order.
+      var todo = !done && !current && !nextDrawn;
+      if (!done && !current && !todo) continue;
+      if (todo) nextDrawn = true;
       var nm = String((wps[i] && (wps[i].name || wps[i].label)) || '').trim();
       var title = done
         ? _t('widget.tripRoute.tickDone', 'Checked in')
-        : _t('widget.tripRoute.tickNext', 'Next stop');
+        : (current ? _t('widget.tripRoute.tickNext', 'Next stop') : _t('widget.tripRoute.tickTodo', 'Still ahead'));
       if (nm) title += ' \u00b7 ' + nm;
-      html += '<span class="atf-status-bar-tick' + (done ? '' : ' atf-status-bar-tick--next')
+      html += '<span class="atf-status-bar-tick'
+        + (done ? '' : (current ? ' atf-status-bar-tick--next' : ' atf-status-bar-tick--todo'))
         + '" style="left:' + pct + '%;" title="' + _esc(title) + '"></span>';
     }
     return html;
@@ -1655,7 +1700,7 @@
       var span = win.endMs - startMs;
       var marks = window.atTimelineUpcomingMarks(Date.now()) || [];
       var seen = {};
-      var html = '';
+      var picks = [];
       for (var i = 0; i < marks.length && i < 8; i++) {
         var mk = marks[i] || {};
         var at = Number(mk.at);
@@ -1666,11 +1711,42 @@
         var pct = Math.round(Math.max(0.5, Math.min(99.5, ((at - startMs) / span) * 100)) * 10) / 10;
         var tm = '';
         try { tm = new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (_) { tm = ''; }
-        var lbl = (tm ? tm + ' \u00b7 ' : '') + String(mk.label || '');
-        var aria = lbl + ' \u2014 ' + _t('widget.tripRoute.markOpen', 'Open this row in the timeline');
-        html += '<button type="button" class="tp-progress-mark tp-progress-mark--' + _esc(cat) + '"'
-          + ' style="left:' + pct + '%;" data-tp-tl-at="' + at + '"'
-          + ' data-tp-tl-kind="' + _esc(String(mk.kind || '')) + '"'
+        picks.push({
+          pct: pct, at: at, cat: cat, kind: String(mk.kind || ''),
+          lbl: (tm ? tm + ' \u00b7 ' : '') + String(mk.label || ''), more: 0
+        });
+      }
+      // MARKS THAT COLLIDE ARE ONE MARK (user request 2026-12-11: "make the
+      // markers better and more useful"). Sunset, a water stop and a hazard can
+      // land within minutes of each other; as separate 8px bars they overlaid
+      // into one unreadable blob and only the last was clickable. A cluster
+      // keeps the first moment's time (its door opens that row) and states how
+      // many others share the spot in its name.
+      // MARKS THAT COLLIDE ARE SPREAD, NEVER SWALLOWED (user request
+      // 2026-12-11: "make the markers better and more useful"). Sunset, a water
+      // stop and a hazard can land within minutes of each other; as 8px bars at
+      // one spot they overlaid into a blob and only the last was clickable, and
+      // folding them into a count would have thrown away the doors. Each mark
+      // keeps its own row and its own time — only its DRAWN position is nudged
+      // right, to the minimum spacing a finger can hit. The time in its name and
+      // in `data-tp-tl-at` stays the real one.
+      var out = [];
+      var minGap = 2.6;
+      var lastPos = -Infinity;
+      for (var k = 0; k < picks.length; k++) {
+        var mk2 = picks[k];
+        if (mk2.pct - lastPos < minGap) mk2.pct = Math.min(99, Math.round((lastPos + minGap) * 10) / 10);
+        lastPos = mk2.pct;
+        out.push(mk2);
+      }
+      var html = '';
+      for (var j = 0; j < out.length; j++) {
+        var m = out[j];
+        var aria = m.lbl + ' \u2014 ' + _t('widget.tripRoute.markOpen', 'Open this row in the timeline');
+        html += '<button type="button" class="tp-progress-mark tp-progress-mark--' + _esc(m.cat)
+          + (j === 0 ? ' tp-progress-mark--soon' : '') + '"'
+          + ' style="left:' + m.pct + '%;" data-tp-tl-at="' + m.at + '"'
+          + ' data-tp-tl-kind="' + _esc(m.kind) + '"'
           + ' title="' + _esc(aria) + '" aria-label="' + _esc(aria) + '"></button>';
       }
       return html;
@@ -1688,6 +1764,36 @@
     if (days > 0) return days + ' d ' + hours + ' h';
     if (hours > 0) return hours + ' h' + (rest ? ' ' + rest + ' min' : '');
     return rest + ' min';
+  }
+
+  /** The walker's own face for the "you are here" marker.
+   *
+   *  The avatar the topbar already shows, from the same caches: the auth
+   *  identity first, then the saved profile. An avatar URL is user-editable
+   *  free text, so only http(s) is ever loaded into an <img> — anything else
+   *  falls back to the initial (which is what the app shows too). No identity
+   *  at all is a person glyph, never a broken image. */
+  function _youInnerHtml() {
+    var id = null;
+    try {
+      if (typeof window !== 'undefined' && window.__userIdentity && typeof window.__userIdentity === 'object') {
+        id = window.__userIdentity;
+      }
+      if (!id && typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_user_profile');
+        if (raw) id = JSON.parse(raw) || null;
+      }
+    } catch (_) { id = null; }
+    var url = id ? String(id.avatarUrl || id.photoURL || '') : '';
+    if (url && /^https?:\/\//i.test(url)) {
+      return '<img class="tr-you-pic" src="' + _esc(url) + '" alt="" aria-hidden="true">';
+    }
+    var name = id ? String(id.name || id.displayName || '') : '';
+    var initial = name ? name.trim().charAt(0).toUpperCase() : '';
+    if (initial) return '<span aria-hidden="true">' + _esc(initial) + '</span>';
+    return '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true">'
+      + '<circle cx="12" cy="7.6" r="3.6"></circle>'
+      + '<path d="M4.4 20.4c0-3.9 3.4-6.4 7.6-6.4s7.6 2.5 7.6 6.4z"></path></svg>';
   }
 
   function _progressRowHtml(data, stats, state) {
@@ -1776,11 +1882,49 @@
     var barTxt = (doneStops === 0 && clockPct != null) ? barPct + '%' : pctTxt;
     var ticks = _routeTicksHtml(data, stats, state);
     var marks = _timelineMarksHtml(data);
+    // ── WHERE THE WALKER IS, AND WHERE THE CLOCK IS ──────────────────────
+    // Both measures, drawn on the one track: the fill states the walk (the
+    // share the bar's own value states), the clock its own edge, and the band
+    // between them is the drift. Clamped inside the track so the 18px marker
+    // and the edge never hang off either end.
+    var youPct = Math.round(Math.max(4, Math.min(96, pct)) * 10) / 10;
+    var clockPos = (clockPct != null)
+      ? Math.round(Math.max(1.5, Math.min(98.5, clockPct)) * 10) / 10 : null;
+    var driftHtml = '';
+    var clockHtml = '';
+    if (clockPos != null && !state.complete) {
+      var driftLo = Math.min(youPct, clockPos);
+      var driftW = Math.abs(clockPos - youPct);
+      if (driftW >= 1.5) {
+        driftHtml = '<span class="tr-progress-drift tr-progress-drift--' + pace + '"'
+          + ' style="left:' + driftLo + '%;width:' + driftW + '%;" aria-hidden="true"></span>';
+      }
+      var clockTxt = _t('widget.tripRoute.clockShare', '{pct}% of the trip window elapsed')
+        .replace('{pct}', String(clockPct));
+      clockHtml = '<span class="tr-progress-clock" style="left:' + clockPos + '%;"'
+        + ' title="' + _esc(clockTxt) + '"></span>';
+    }
+    // A recorded departure at 0 km is a walk that has STARTED — "not started
+    // yet" would contradict the tick beside it, so only a trip with no records
+    // at all says that.
+    var youTxt = (pct > 0 || doneStops > 0)
+      ? _t('widget.tripRoute.youHere', 'You are here \u00b7 {pct}% walked').replace('{pct}', String(pct))
+      : _t('widget.tripRoute.youHereStill', 'You are here \u00b7 not started yet');
+    var youHtml = '<span class="tr-you tr-you--' + pace + '" style="left:' + youPct + '%;"'
+      + ' role="img" aria-label="' + _esc(youTxt) + '" title="' + _esc(youTxt) + '">'
+      + _youInnerHtml() + '</span>';
     // The caption can already carry the share ("5% of the trip window"), and
     // prefixing it again read "5% · 5% of the trip window · no check-in yet" to
     // a screen reader. The position line has no figure in it, so that one still
     // needs the percentage in front.
     var ariaTxt = windowCaption ? windowCaption : (barTxt + (posText ? ' \u00b7 ' + posText : ''));
+    // The clock edge is a shape, and a shape is not a value: the bar's own
+    // aria value carries the second measure in words (§5.2 — never shape or
+    // colour alone).
+    if (clockPct != null && !state.complete) {
+      ariaTxt += ' \u00b7 ' + _t('widget.tripRoute.clockShare', '{pct}% of the trip window elapsed')
+        .replace('{pct}', String(clockPct));
+    }
     return '<div class="tr-progress" role="group" aria-label="' + _esc(label) + '">'
       + '<div class="tr-progress-head">'
       +   '<span class="tr-progress-lbl">' + _esc(label) + '</span>'
@@ -1792,9 +1936,14 @@
       +     '<span class="atf-status-bar-fill tr-progress-fill" style="width:' + barPct + '%"></span>'
       +     '<span class="atf-status-bar-ticks" aria-hidden="true">' + ticks + '</span>'
       +   '</div>'
+      +   driftHtml
+      +   clockHtml
       +   (marks
         ? '<div class="tp-progress-marks" role="group" aria-label="' + _esc(_t('widget.tripRoute.marksAria', 'Next in the timeline')) + '">' + marks + '</div>'
         : '')
+      // The walker's marker rides ABOVE the bar layers (and outside the clipping
+      // status bar), so it is never cut by the rounded track.
+      +   youHtml
       + '</div>'
       // ONE caption under the bar: the position line wears the bar's own label
       // class, so the block reads like the dialer's without saying it twice.
