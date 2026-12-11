@@ -879,6 +879,48 @@ export function attachRouteLiveHud(opts) {
       render();
     });
   }
+  // ── the HUD's "See all {n} places" ────────────────────────────────────
+  //
+  // It used to call `globalShowPanel('map')` and then hope `#mp-tab-pois`
+  // existed 120 ms later. Both halves were wrong: for the Map panel that entry
+  // point does not mount the panel at all (a non-bridge panel falls through to
+  // the shared-modal `getContent()` path), and the timer is a race, so on the
+  // Active Trip's canvas — whose map is a preview with no sidebar — the press
+  // opened nothing and selected nothing (user report 2026-12-11: "fix see all").
+  //
+  // Three seams, strongest first, and each one is an owner's own contract:
+  //   1. a map already on screen: press ITS tab, so the panel's own switch runs
+  //      (aria state, remembered choice and the place count all follow);
+  //   2. the rail's `mountPanel` with the panel's `openTab` prop — the same
+  //      destination Saved Routes uses for "New place";
+  //   3. `globalShowPanel`, for a host that owns its own map routing.
+  function _openPlacesPanel() {
+    try {
+      var tab = (doc && typeof doc.getElementById === 'function') ? doc.getElementById('mp-tab-pois') : null;
+      if (tab && typeof tab.click === 'function') { tab.click(); return true; }
+    } catch (_) { /* no document seam */ }
+    try {
+      var inRoot = (root && typeof root.querySelector === 'function') ? root.querySelector('#mp-tab-pois') : null;
+      if (inRoot && typeof inRoot.click === 'function') { inRoot.click(); return true; }
+    } catch (_) { /* the HUD is not inside the panel body */ }
+    try {
+      var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+      if (insp && typeof insp.mountPanel === 'function') {
+        try {
+          insp.mountPanel('map', { openTab: 'pois' }, { push: true, fullscreen: true });
+          return true;
+        } catch (_) { /* fall through to the shell entry point */ }
+      }
+    } catch (_) { /* no rail */ }
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('map', { openTab: 'pois' });
+        return true;
+      }
+    } catch (_) { /* nothing left to open it with */ }
+    return false;
+  }
+
   if (root && typeof root.addEventListener === 'function') {
     // ONE delegated listener: the places list is re-painted on every render, so a
     // per-button binding would be dropped with the node it was bound to.
@@ -896,15 +938,7 @@ export function attachRouteLiveHud(opts) {
       }
       var seeAllBtn = target.closest('[data-rl-pois-all]');
       if (seeAllBtn) {
-        try {
-          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') window.globalShowPanel('map');
-        } catch (_) {}
-        setTimeout(function () {
-          try {
-            var tab = (typeof document !== 'undefined') ? document.getElementById('mp-tab-pois') : null;
-            if (tab && typeof tab.click === 'function') tab.click();
-          } catch (_) {}
-        }, 120);
+        _openPlacesPanel();
         return;
       }
       var btn = target.closest('[data-rl-poi]');
