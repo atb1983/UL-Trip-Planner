@@ -113,7 +113,7 @@ export function countsAsPill(countsAs) {
   var _carryWordLong = resolveText('widget.gearpack.countsAs.carriedInPack', 'Carried in pack');
   var _carryIco = '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5a3 3 0 0 1 6 0"></path><rect x="5" y="6" width="14" height="14" rx="3"></rect><path d="M9 13h6"></path></svg></span>';
   return {
-    cls: ' gp-worn-toggle--carry', icon: _carryIco, label: _carryIco + ' ' + _carryWord, word: _carryWordLong,
+    cls: ' gp-worn-toggle--carry', icon: _carryIco, label: _carryIco, word: _carryWordLong,
     tip: resolveText('widget.gearpack.countsAsTip.carry',
       'Counts As: Carried in pack — counts in Packable Base, the weight on your back. Click to change.'),
   };
