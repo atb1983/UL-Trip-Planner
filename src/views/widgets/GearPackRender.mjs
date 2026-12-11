@@ -3579,7 +3579,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       // request 2026-12-11: "remove the pink border") — a plan line is not a
       // gear row, so the group is bounded by a neutral rule and the shares still
       // read as part of the water total.
-      planHydList[wAt].html = '<div class="gp-plan-water-group">' + mainHtml + lines + '</div>';
+      // …AND THE SHARES ARE STRUCK WHEN THE CARRY IS TICKED (user report
+      // 2026-12-11: "if we packed the group the pet water should be striked out
+      // of course"). The line is a breakdown of the row above it, so it is
+      // DONE exactly when that row is done — never before, which is what made an
+      // untouched trip look like it had already deleted something.
+      var waterPacked = !!planHydList[wAt].packed;
+      planHydList[wAt].html = '<div class="gp-plan-water-group' + (waterPacked ? ' gp-plan-water-group--packed' : '') + '">' + mainHtml + lines + '</div>';
       var kept = [];
       for (var ki = 0; ki < planHydList.length; ki++) {
         var shareRow = (planHydList[ki] === shares.cookWater || planHydList[ki] === shares.petWater);
