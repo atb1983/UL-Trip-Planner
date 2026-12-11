@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "8cf90e082d0ac27a",
+      "dest": "ce760a2df44daf5c",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -234,7 +234,7 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "47a3120cefe2daee",
+        "src/utils/ver.html": "094ff65c991e483e",
         "src/views/ActiveTripView.html": "30da77818d2734df",
         "src/views/ActiveTripView.mjs": "e3428a2620c747d8",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -249,7 +249,7 @@
         "src/views/index-shell.html": "c670cba5d6abbad8",
         "src/views/savedLocationView.js": "99f69039052d0176",
         "src/widgets/ids.mjs": "1f045705ed5ea08a",
-        "src/widgets/widget-catalogue.mjs": "3122055f6edcfd93",
+        "src/widgets/widget-catalogue.mjs": "1da9724569dd724e",
         "src/widgets/widget-persistence.mjs": "2f080a121707302c",
         "src/widgets/widget-renderer.mjs": "28f1f2f5bdfac243"
       }
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "61dbcc7e92eaa1a8",
+      "dest": "42ef47d6efef3a83",
       "inputs": {
         "src/views/Landing.html": "645011295865cd9d"
       }
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "09be1d76fd68290a",
+      "dest": "5616718e1423a888",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"
