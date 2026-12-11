@@ -527,6 +527,19 @@ const DEPLOYED_TOOL_TAB_IDS = ['hydration-and-nutrition', 'gear-checklist', 'jou
 // keeps the button working if that seam isn't loaded yet (early boot).
 function _deployedOpenTool(tabId) {
   if (tabId === 'map') {
+    // THE SAME FULL MAP THE ROUTE CARD AND ITS PANEL OPEN (user report
+    // 2026-12-11: "tapping [the Map rail tab] should also open the same as when
+    // we tap [the route map]"). One trip, ONE map surface: the canvas read-only
+    // map is the seam the route card's preview and the route panel's own map
+    // both use, so the rail asks it first. A host with no Active Trip canvas
+    // (the dashboard rail) keeps its own routing below.
+    try {
+      var canvasEl = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
+        ? document.querySelector('#at-canvas') : null;
+      if (canvasEl && typeof window !== 'undefined'
+          && typeof window.atOpenCanvasMapReadOnly === 'function'
+          && window.atOpenCanvasMapReadOnly(canvasEl, null, null, {})) return;
+    } catch (_) { /* no canvas map → the trip seam below */ }
     if (typeof window !== 'undefined' && typeof window.globalOpenActiveTripMap === 'function') {
       try { window.globalOpenActiveTripMap(); } catch (err) {
         console.warn('[RailMounts] globalOpenActiveTripMap threw:', err);

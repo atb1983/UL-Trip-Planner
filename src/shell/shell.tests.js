@@ -4275,6 +4275,26 @@ async function runTests() {
     buttons['map'].fire('click');
     t.assert(mapSeamCalls === 1 && showLog.length === showLogBeforeMap,
       'the MAP tool routes through the trip-aware view-only seam (never the generic panel mount)');
+    // …AND THE CANVAS MAP FIRST, WHEN THE ACTIVE TRIP HAS ONE (user report
+    // 2026-12-11: "tapping [the Map rail tab] should also open the same as when
+    // we tap [the route map]"). The card's preview and the route panel's own map
+    // go through `atOpenCanvasMapReadOnly`; the rail asks the same seam, so one
+    // trip cannot have two different maps behind two taps.
+    let canvasCalls = 0;
+    sb.window.atOpenCanvasMapReadOnly = function () { canvasCalls++; return true; };
+    sb.document.querySelector = function (sel) { return sel === '#at-canvas' ? { id: 'at-canvas' } : null; };
+    mapSeamCalls = 0;
+    buttons['map'].fire('click');
+    t.assert(canvasCalls === 1 && mapSeamCalls === 0,
+      'the MAP tab opens the app\u2019s full read-only map when the Active Trip canvas exists (canvas '
+        + canvasCalls + ', trip seam ' + mapSeamCalls + ')');
+    delete sb.document.querySelector;
+    sb.window.atOpenCanvasMapReadOnly = function () { return false; };
+    canvasCalls = 0;
+    mapSeamCalls = 0;
+    buttons['map'].fire('click');
+    t.assert(mapSeamCalls === 1,
+      'and the trip-aware seam is still the fallback when that map refuses (got ' + mapSeamCalls + ')');
     // Unlocked tab still navigates (sanity that the wiring itself works).
     buttons['active'].fire('click');
     t.assert(showLog[showLog.length - 1] === 'active',
