@@ -739,7 +739,35 @@ async function runTests() {
     + (poiListHtml.match(/--mp-poi-tint:[^"]*/) || ['none'])[0] + ')');
   t.assert((poiListHtml.match(/--mp-poi-tint:/g) || []).length >= 2,
     'and each typed row gets its own, not one tint for the whole list');
-  poiWin.MapPanel.unmount();
+  // “4352 km FROM YOU” IS NULL ISLAND, NOT A DISTANCE (user report 2026-12-11):
+  // with no fix the GPS snapshot carries `lat: null`, and `Number(null)` is 0,
+  // so every saved place was measured from 0°0° — Ciudad Real read 4 352 km
+  // away from a reader standing in it. A row may only claim a distance when the
+  // snapshot is CONNECTED and its numbers exist.
+  var gpsSnap = { status: 'off', lat: null, lon: null };
+  var gpsWin = loadMapPanel({ TripDialedGps: { getSnapshot: function () { return gpsSnap; } } });
+  var gpsSlot = createSlotEl();
+  var gpsProps = {
+    readOnly: true, lat: 38.9839, lon: -3.9306, name: 'Ciudad Real, ES',
+    waypoints: [
+      { lat: 38.9839, lon: -3.9306, name: 'Fuente', pointType: 'water', type: 'waypt' },
+      { lat: 39.02, lon: -3.95, name: 'Camp', pointType: 'camp', type: 'waypt' },
+    ],
+  };
+  gpsWin.MapPanel.mount(gpsSlot, gpsProps);
+  var gpsList = (gpsSlot._wpLists || {})['#mp-poi-list'];
+  var offHtml = gpsList ? gpsList._innerHTML : '';
+  t.assert(offHtml.indexOf('Fuente') !== -1, 'precondition: the saved place is listed');
+  t.assert(offHtml.indexOf('from you') === -1,
+    'with no GPS fix no place claims a distance (it used to report thousands of km from 0°0°)');
+  gpsSnap = { status: 'connected', lat: 38.9839, lon: -3.9306 };
+  gpsWin.MapPanel.mount(gpsSlot, gpsProps);
+  var onList = (gpsSlot._wpLists || {})['#mp-poi-list'];
+  var onHtml = onList ? onList._innerHTML : '';
+  t.assert(onHtml.indexOf('from you') !== -1,
+    'a connected fix measures the place from the reader (got '
+      + JSON.stringify((onHtml.match(/mp-poi-dist[^<]*</g) || []).slice(0, 3)) + ')');
+  gpsWin.MapPanel.unmount();
 
   // Reuse the same MapPanel singleton for both transitions so this verifies
   // real transient-state cleanup rather than two unrelated sandboxes.

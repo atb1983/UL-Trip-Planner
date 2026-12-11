@@ -1701,9 +1701,19 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       if (!isFinite(lat) || !isFinite(lon)) return '';
       var api = (typeof window !== 'undefined') ? window.TripDialedGps : null;
       var snap = (api && typeof api.getSnapshot === 'function') ? api.getSnapshot() : null;
-      var uLat = snap ? Number(snap.lat) : NaN;
-      var uLon = snap ? Number(snap.lon) : NaN;
+      if (!snap) return '';
+      // NO FIX IS NOT A POSITION. An off/searching snapshot carries `lat: null`
+      // and `lon: null`, and `Number(null)` is 0 — so every saved place used to
+      // be measured from 0\u00b00\u00b0 and read "4352 km from you" while the
+      // reader stood next to it (user report 2026-12-11, Ciudad Real). The
+      // snapshot has to be CONNECTED and its numbers have to exist; a row that
+      // cannot be measured draws no distance rather than an invented one.
+      if (snap.status !== 'connected') return '';
+      if (snap.lat == null || snap.lon == null || snap.lat === '' || snap.lon === '') return '';
+      var uLat = Number(snap.lat);
+      var uLon = Number(snap.lon);
       if (!isFinite(uLat) || !isFinite(uLon)) return '';
+      if (uLat === 0 && uLon === 0) return ''; // null island is a fix that is not one
       var km = _haversineKm(uLat, uLon, lat, lon);
       var gap = _fmtRouteGap(km);
       if (!gap) return '';
