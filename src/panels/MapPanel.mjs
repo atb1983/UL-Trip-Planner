@@ -4704,6 +4704,126 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     mi._mpHomeMarker = marker;
   }
 
+  // ── Terrain elevation for places that carry none ───────────────────────────
+  // A saved place knows its own elevation only when the source it came from
+  // had one (an OSM summit's `ele`, a GPX point). A water source, a restaurant
+  // or a pin dropped by hand still sits on ground with a height, so its card
+  // can state it: Open-Meteo's free elevation endpoint is the SAME provider
+  // relationship the rain overlay, the point forecast and the ridge-shadow
+  // sampler already use (js/ridge-shadow.mjs fetches the same URL). One batch
+  // per redraw, cached per place for the session, and NEVER written back to the
+  // store — a terrain lookup is a reading, not the user's record.
+  var _elevCache = {};      // '<lat>,<lon>' → metres
+  var _elevWaiting = {};    // key → [{ marker, model }] awaiting one request
+
+  function _elevKey(lat, lon) { return Number(lat).toFixed(4) + ',' + Number(lon).toFixed(4); }
+
+  /** The hover label and the rich card for one place, built from its model so
+   *  both can be rebuilt when an elevation arrives after the pin was drawn. */
+  function _poiTipStrings(model) {
+    var elev = (typeof model.elev === 'number' && isFinite(model.elev)) ? model.elev : null;
+    var hover = _escM(model.name)
+      + (model.typeLabel && model.typeLabel !== model.name
+        ? '<span class="mp-wp-hover-type"> \u00b7 ' + _escM(model.typeLabel) + '</span>' : '')
+      + (elev != null ? '<span class="mp-wp-hover-type"> \u00b7 ' + _escM(Math.round(elev) + ' m') + '</span>' : '');
+    var rich = (typeof window !== 'undefined' && window.mapLeaflet
+        && typeof window.mapLeaflet.waypointTooltipHtml === 'function')
+      ? window.mapLeaflet.waypointTooltipHtml({
+          name: model.name,
+          type: model.typeLabel,
+          nameIcon: model.nameIcon,
+          typeIcon: model.typeIcon,
+          actions: model.actions,
+          removeLabel: model.removeLabel,
+          lat: model.lat,
+          lon: model.lon,
+          fromHomeKm: _homeDistanceKm(model.lat, model.lon),
+          elev: elev
+        })
+      : hover;
+    return { hover: hover, rich: rich };
+  }
+
+  /** Repaint one pin's stored tips, and the one on screen if it is open. */
+  function _applyPoiElevation(entry) {
+    try {
+      var marker = entry && entry.marker;
+      if (!marker || !entry.model) return;
+      var tips = _poiTipStrings(entry.model);
+      marker._mpHoverTip = tips.hover;
+      marker._mpRichTip = tips.rich;
+      if (typeof marker.isTooltipOpen !== 'function' || !marker.isTooltipOpen()) return;
+      if (typeof marker.setTooltipContent === 'function') {
+        marker.setTooltipContent(marker._mpTipPinned ? tips.rich : tips.hover);
+      }
+    } catch (_) { /* a reading that cannot be painted is not worth breaking a map over */ }
+  }
+
+  function _dropElevationBatch(batch) {
+    for (var i = 0; i < batch.length; i++) delete _elevWaiting[batch[i].key];
+  }
+
+  function _requestElevationBatch(batch) {
+    var lat = [], lon = [];
+    for (var i = 0; i < batch.length; i++) {
+      lat.push(batch[i].lat.toFixed(6));
+      lon.push(batch[i].lon.toFixed(6));
+    }
+    var url = 'https://api.open-meteo.com/v1/elevation?latitude=' + lat.join(',')
+      + '&longitude=' + lon.join(',');
+    var opts = { method: 'GET', headers: { Accept: 'application/json' } };
+    var ctrl = null, timer = null;
+    try {
+      if (typeof AbortController === 'function') { ctrl = new AbortController(); opts.signal = ctrl.signal; }
+      // A tooltip is a hint: eight seconds without an answer and the card keeps
+      // the coordinates it already had.
+      timer = setTimeout(function () { try { if (ctrl) ctrl.abort(); } catch (_) {} }, 8000);
+      fetch(url, opts)
+        .then(function (r) { return (r && r.ok) ? r.json() : null; })
+        .then(function (data) {
+          if (timer) clearTimeout(timer);
+          var els = (data && Array.isArray(data.elevation)) ? data.elevation : [];
+          for (var i2 = 0; i2 < batch.length; i2++) {
+            var v = els[i2];
+            var ok = (typeof v === 'number' && isFinite(v));
+            var wait = _elevWaiting[batch[i2].key] || [];
+            delete _elevWaiting[batch[i2].key];
+            if (!ok) continue;
+            _elevCache[batch[i2].key] = Math.round(v);
+            for (var w = 0; w < wait.length; w++) {
+              wait[w].model.elev = Math.round(v);
+              _applyPoiElevation(wait[w]);
+            }
+          }
+        })
+        .catch(function () { if (timer) clearTimeout(timer); _dropElevationBatch(batch); });
+    } catch (_) { _dropElevationBatch(batch); }
+  }
+
+  /** Ask for the places that arrived without an elevation, one cached batch. */
+  function _resolvePoiElevations(entries) {
+    if (!entries || !entries.length) return;
+    var ask = [];
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      var key = _elevKey(e.model.lat, e.model.lon);
+      var hit = _elevCache[key];
+      if (typeof hit === 'number') { e.model.elev = hit; _applyPoiElevation(e); continue; }
+      if (_elevWaiting[key]) { _elevWaiting[key].push(e); continue; }
+      _elevWaiting[key] = [e];
+      ask.push({ key: key, lat: e.model.lat, lon: e.model.lon });
+    }
+    if (!ask.length) return;
+    // No fetch in this environment (a read-only harness, an offline tab): the
+    // cards keep the coordinates they can prove and claim nothing more.
+    if (typeof fetch !== 'function') {
+      _dropElevationBatch(ask);
+      return;
+    }
+    // 50 points per request is the provider's documented batch ceiling.
+    for (var b = 0; b < ask.length; b += 50) _requestElevationBatch(ask.slice(b, b + 50));
+  }
+
   function _renderPoiMarkers() {
     if (typeof window === 'undefined' || !window.L || !window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
     var L = window.L;
@@ -4731,6 +4851,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     // The library pins, kept so the drag can be enabled once they are on a map
     // (Leaflet builds `marker.dragging` on add, not at construction).
     var poiMarkers = [];
+    var elevWanted = [];
     for (var i = 0; i < stored.length; i++) {
       var poi = stored[i];
       if (!poi || typeof poi.lat !== 'number' || typeof poi.lon !== 'number') continue;
@@ -4752,24 +4873,20 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       // (its pins are not editable), so the hover label is the only place an
       // elevation could ever appear there. Same `mp-wp-hover-type` styling as
       // the type suffix so the two read as one line.
-      var poiElev = (typeof poi.elev === 'number' && isFinite(poi.elev)) ? poi.elev : null;
-      var hoverTip = _escM(poiName)
-        + (poiTypeLabel && poiTypeLabel !== poiName ? '<span class="mp-wp-hover-type"> · ' + _escM(poiTypeLabel) + '</span>' : '')
-        + (poiElev != null ? '<span class="mp-wp-hover-type"> · ' + _escM(Math.round(poiElev) + ' m') + '</span>' : '');
-      var tip = (window.mapLeaflet && typeof window.mapLeaflet.waypointTooltipHtml === 'function')
-        ? window.mapLeaflet.waypointTooltipHtml({
-            name: poiName,
-            type: poiTypeLabel,
-            nameIcon: info ? info.icon : '📍',
-            typeIcon: info ? info.icon : null,
-            actions: !_readOnlyMode,
-            removeLabel: _t('panel.map.removePoi', 'Remove POI'),
-            lat: poi.lat,
-            lon: poi.lon,
-            fromHomeKm: _homeDistanceKm(poi.lat, poi.lon),
-            elev: poiElev
-          })
-        : hoverTip;
+      var poiModel = {
+        name: poiName,
+        typeLabel: poiTypeLabel,
+        nameIcon: info ? info.icon : '📍',
+        typeIcon: info ? info.icon : null,
+        actions: !_readOnlyMode,
+        removeLabel: _t('panel.map.removePoi', 'Remove POI'),
+        lat: poi.lat,
+        lon: poi.lon,
+        elev: (typeof poi.elev === 'number' && isFinite(poi.elev)) ? poi.elev : null
+      };
+      var poiTips = _poiTipStrings(poiModel);
+      var hoverTip = poiTips.hover;
+      var tip = poiTips.rich;
       // The PIN draws the catalog's stroke glyph, not the legacy emoji (user
       // report 2026-11-27: the water POI "is not using our canonical way"): the
       // same droplet the rail and the type picker show.
@@ -4778,7 +4895,9 @@ import * as _routeShapes from '/js/route-shapes.mjs';
         { permanent: false, direction: 'top', offset: [0, -10] }, { draggable: _canDragMarkers() });
       marker._mpHoverTip = hoverTip;
       marker._mpRichTip = tip;
+      marker._mpTipModel = poiModel;
       marker._mpPoiId = poi.id;
+      if (poiModel.elev == null) elevWanted.push({ marker: marker, model: poiModel });
       poiMarkers.push(marker);
       marker.on('click', function (e) {
         L.DomEvent.preventDefault(e);
@@ -4820,28 +4939,26 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       // The caller's record carries its own elevation too (an OSM summit
       // import stores the `ele` tag): the viewer used to hardcode null here,
       // so the same place lost its elevation in a read-only map view.
-      var pElev = (typeof pp.elev === 'number' && isFinite(pp.elev)) ? pp.elev : null;
-      var pHoverTip = _escM(pLabel)
-        + (pTypeLabel && pTypeLabel !== pLabel ? '<span class="mp-wp-hover-type"> · ' + _escM(pTypeLabel) + '</span>' : '')
-        + (pElev != null ? '<span class="mp-wp-hover-type"> · ' + _escM(Math.round(pElev) + ' m') + '</span>' : '');
-      var pTip = (typeof window.mapLeaflet.waypointTooltipHtml === 'function')
-        ? window.mapLeaflet.waypointTooltipHtml({
-          name: pLabel,
-          type: pTypeLabel,
-          nameIcon: pInfo ? pInfo.icon : '📍',
-          typeIcon: pInfo ? pInfo.icon : null,
-          actions: false,
-          lat: pp.lat,
-          lon: pp.lon,
-          fromHomeKm: _homeDistanceKm(pp.lat, pp.lon),
-          elev: pElev
-        })
-        : pHoverTip;
+      var pModel = {
+        name: pLabel,
+        typeLabel: pTypeLabel,
+        nameIcon: pInfo ? pInfo.icon : '📍',
+        typeIcon: pInfo ? pInfo.icon : null,
+        actions: false,
+        lat: pp.lat,
+        lon: pp.lon,
+        elev: (typeof pp.elev === 'number' && isFinite(pp.elev)) ? pp.elev : null
+      };
+      var pTips = _poiTipStrings(pModel);
+      var pHoverTip = pTips.hover;
+      var pTip = pTips.rich;
       var pMarker = window.mapLeaflet.makeWaypointMarker(L, pp.lat, pp.lon, fp + 1,
         pInfo ? pInfo.tint : 'var(--mp-poi, #a78bfa)', _mpTypeSvg(pp.pointType || '', 12), pHoverTip,
         { permanent: false, direction: 'top', offset: [0, -10] });
       pMarker._mpHoverTip = pHoverTip;
       pMarker._mpRichTip = pTip;
+      pMarker._mpTipModel = pModel;
+      if (pModel.elev == null) elevWanted.push({ marker: pMarker, model: pModel });
       pMarker.on('tooltipclose', function () {
         if (this._mpHoverTip && typeof this.setTooltipContent === 'function') {
           try { this.setTooltipContent(this._mpHoverTip); } catch (_) {}
@@ -4891,6 +5008,11 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       mi.on('click', function () { _closePoiCards(null); });
     }
     window.mapLeaflet.applyMarkerColors(group);
+    // A pin drawn without an elevation asks the terrain for one; the card it
+    // already has gains the row when the answer lands (user request 2026-12-11:
+    // "is it possible to know the elevation? … add the elevation to the
+    // tooltip").
+    _resolvePoiElevations(elevWanted);
   }
 
   /** Wire a global POI's label-card action button to that POI's context menu.

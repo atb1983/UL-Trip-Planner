@@ -195,7 +195,10 @@ function loadMapPanel(mockWindow) {
     mockWindow || {}
   );
   winRef = win;
-  const sandbox = { console, setTimeout, clearTimeout, document: mockDocument, window: win };
+  // A test that wants to drive the panel's terrain-elevation lookup supplies
+  // `fetch` through the mock window; the sandbox mirrors it as the global the
+  // browser would provide (and stays `undefined` where no test asks).
+  const sandbox = { console, setTimeout, clearTimeout, document: mockDocument, window: win, fetch: win.fetch };
   vm.createContext(sandbox);
   // The panel's ONE import (the global POI store, an ESM module) is removed by
   // stripEsm above, so the binding would be undefined here and the panel would
@@ -6004,7 +6007,7 @@ async function runTests() {
    *  persistence keeps exercising the "no versioned helper loaded" path (the
    *  classic vm harness / a shell that has not booted it), where the toggles must
    *  still work for the session and simply not be remembered. */
-  function makeFilterWindow(seedPois, waypoints, storedValues, mountProps) {
+  function makeFilterWindow(seedPois, waypoints, storedValues, mountProps, fetchFn) {
     var store = makeFakePoiStore(seedPois || []);
     var storage = { values: storedValues || {}, sets: [] };
     var instance = {
@@ -6014,6 +6017,7 @@ async function runTests() {
       latLngToContainerPoint: function () { return { x: 0, y: 0 }; }, eachLayer: function () {},
     };
     var deps = {
+      fetch: fetchFn,
       addEventListener: function () {}, removeEventListener: function () {},
       globalShowToast: function () {},
       __poiStoreFactory: function () { return store; },
@@ -9278,6 +9282,37 @@ async function runTests() {
     'painting the shaped preview retires the chord drawn before it');
   t.assert(/if \(mi\._mpRoute\) \{ try \{ mi\.removeLayer\(mi\._mpRoute\); \} catch \(_\) \{\} \}\r?\n\s*mi\._mpWaypointPlaceholder = null;/.test(mpBootSrc),
     'a real route takes the placeholder mark with the line it replaces');
+
+  console.log('\n43. A place with no elevation asks the terrain for one');
+  // User request 2026-12-11: a summit pin's tooltip should state its elevation.
+  // A place imported from a source that carries one already does; everything
+  // else asks Open-Meteo (the same free endpoint the ridge-shadow sampler uses)
+  // and gains the row when the answer lands. Two mechanics are worth pinning:
+  // the ask is BATCHED once, and a place that already knows its height asks for
+  // nothing.
+  var elevCalls = [];
+  var elevStub = function (url) {
+    elevCalls.push(String(url));
+    return Promise.resolve({
+      ok: true,
+      json: function () { return Promise.resolve({ elevation: [1240] }); },
+    });
+  };
+  makeFilterWindow(
+    [{ id: 'e-1', name: 'Cerro de los Lobos', lat: 39.0033237, lon: -3.8457407, pointType: 'landmark' }],
+    [], null, null, elevStub
+  );
+  await flushMap();
+  t.equal(elevCalls.length, 1, 'one pin without an elevation makes one terrain request');
+  t.assert(/latitude=39\.003324/.test(elevCalls[0] || '') && /longitude=-3\.845741/.test(elevCalls[0] || ''),
+    '...asking for that pin\u2019s own coordinates (got ' + JSON.stringify(elevCalls[0] || '') + ')');
+  makeFilterWindow(
+    [{ id: 'e-2', name: 'Cerro del Turrillo', lat: 39.0447259, lon: -3.8589191, pointType: 'landmark', elev: 1180 }],
+    [], null, null, elevStub
+  );
+  await flushMap();
+  t.equal(elevCalls.length, 1,
+    'a place that already carries its elevation asks for nothing (got ' + elevCalls.length + ' requests)');
 
   // ── Done ──
   const ok = t.report();
