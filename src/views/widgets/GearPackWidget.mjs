@@ -1248,6 +1248,30 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // checklist (`syncPlanRows` / `addMealRow`), so the loop above already
       // covers the case the fallback was added for — and the newest-statement
       // rule below still picks the current spelling when two exist.
+      // THE PLAN MIRROR IS THE OTHER RECORD (one-row model, 2026-12-11). When
+      // the plan is drawn as ONE checklist row, its amounts live in the mirror
+      // and there is no per-item row to read — the water readers (the planner's
+      // `carriedRowFor`, the on-trail card's "in pack" line) would answer zero
+      // over a bag the user packed. Exact-name matching (base + the same amount
+      // tail) keeps a user's own bottle out, and a checklist row still WINS:
+      // a stepped amount is the user's statement, the mirror is the plan's.
+      if (!picks.length) {
+        try {
+          var mirrorRows = gearPackPlanMirrorRows() || [];
+          for (var mri = 0; mri < mirrorRows.length; mri++) {
+            var mrow = mirrorRows[mri] || {};
+            var mraw = String(mrow.name || '');
+            var mnorm = _normGearName(mraw);
+            if (!mnorm || mnorm.indexOf(base) !== 0) continue;
+            var mtail = tail.exec(mraw);
+            if (!mtail) continue;
+            if (_normGearName(mraw.slice(0, mtail.index)) !== base) continue;
+            var mg = Math.round(Number(mrow.grams) || 0);
+            if (!(mg > 0)) continue;
+            picks.push({ name: mraw, grams: mg, mirror: true });
+          }
+        } catch (_) { /* no mirror → no fallback */ }
+      }
       if (!picks.length) return null;
       // THE NEWEST STATEMENT WINS (user report with a DOM: the checklist held
       // both spellings, the meal planner said Water Carry 1.0 L and the pack
