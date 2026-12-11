@@ -151,6 +151,15 @@
   font-weight: 800;
 }
 
+/* The SOS card's mint links at night (user request 2026-12-11: "tone down the
+   greens"): #6ee7b7 is the brightest green on the page by a wide margin, and
+   at night next to the red alarm it read as a highlight instead of a phone
+   number you can dial. One depth down, same hue. */
+html[data-night-mode] .atf-sos-call,
+html[data-night-mode] .atf-sos-alt b {
+  color: #4f9f80;
+}
+
 .atf-sos-protocol {
   margin-top: 8px;
   padding: 8px 10px;

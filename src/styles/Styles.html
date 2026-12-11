@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-12-10T11:15:09.252Z
+  Generated: 2026-12-11T21:25:31.317Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -1953,6 +1953,16 @@ button, input, select, textarea, label, form { margin: 0; }
 .toast-notification.toast-positive {
   --toast-accent: 16, 185, 129;
   --toast-accent-text: #6ee7b7;
+}
+
+/* Night keeps the SAME two locals, quieter (user request 2026-12-11: "tone
+   down the greens"): they are declared on the toast itself, so the page-level
+   night tokens cannot reach them — the success toast was the brightest green
+   left on a near-black page. Same hues, one depth down. */
+html[data-night-mode] .toast-notification.toast-success,
+html[data-night-mode] .toast-notification.toast-positive {
+  --toast-accent: 13, 122, 90;
+  --toast-accent-text: #2f8f70;
 }
 
 .toast-notification.toast-error,
@@ -6875,6 +6885,15 @@ button, input, select, textarea, label, form { margin: 0; }
 .atf-sos-alt b {
   color: #6ee7b7;
   font-weight: 800;
+}
+
+/* The SOS card's mint links at night (user request 2026-12-11: "tone down the
+   greens"): #6ee7b7 is the brightest green on the page by a wide margin, and
+   at night next to the red alarm it read as a highlight instead of a phone
+   number you can dial. One depth down, same hue. */
+html[data-night-mode] .atf-sos-call,
+html[data-night-mode] .atf-sos-alt b {
+  color: #4f9f80;
 }
 
 .atf-sos-protocol {
