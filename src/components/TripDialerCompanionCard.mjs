@@ -1396,39 +1396,13 @@ function _renderOnTrailCard(params, phase) {
     headSub = _tdccT('dashboard.widget.tripDialerCompanion.trailLive', ' · On trail {t}', { t: _trailDuration(elapsed) });
   }
 
-  // Progress: real distances when the route carries them, the waypoint count
-  // when it doesn't. Omitted entirely when there is no route to be on.
-  // ONE progress statement, in the card's own body: what is left of the route
-  // and how far along it you are. The host strip used to state a second one
-  // beside it ("Waypoint 1 of 1" plus a separate trip-window bar), which is the
-  // duplication this layout removes.
-  var progressHtml = '';
-  if (progress) {
-    var distTxt = '';
-    if (progress.doneKm != null && progress.totalKm != null && progress.totalKm > 0) {
-      distTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailKm', '{done} / {total} km', {
-        done: (Math.round(progress.doneKm * 10) / 10), total: (Math.round(progress.totalKm * 10) / 10)
-      });
-    } else {
-      // "0 of 2 stops" — the count of stops LOGGED, the same fraction the
-      // trip dialer states ("0 of 2 waypoints logged") and the route pane
-      // prints ("0/2 Checked in"). `progress.pos + 1` was the 1-based position
-      // of the stop ahead, which read "1 / 1" before a single check-in.
-      distTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailStops', '{done} of {total} stops', {
-        done: Math.min(progress.done, progress.total), total: progress.total
-      });
-    }
-    progressHtml = ''
-      + '<div class="br-ot-prog">'
-      +   '<div class="br-ot-proghead">'
-      +     '<span class="br-ot-proglbl">' + _tdccEsc(distTxt) + '</span>'
-      +     '<span class="br-ot-progpct">' + progress.pct + '%</span>'
-      +   '</div>'
-      +   '<div class="br-ot-route" role="img" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailProgressAria', '{pct} percent of the route covered', { pct: progress.pct })) + '">'
-      +     '<i style="width:' + progress.pct + '%"></i><b style="left:' + progress.pct + '%"></b>'
-      +   '</div>'
-      + '</div>';
-  }
+  // NO PROGRESS BAR ON THIS CARD (user request 2026-12-11: "remove <the
+  // br-ot-prog block>"). Progress has one home on a walk — the Active Trip hero
+  // footer's bar, beside the CTA — and this card's own copy stated the same
+  // journey a second time, in a second shape (a percentage over a route track)
+  // that disagreed with the footer's clock edge and stops. `progress` is still
+  // read below: the next row, the nearby places, the back-by projection and the
+  // daylight window all measure from it. Only the drawing went away.
 
   // Next stop + the ACTION that advances it. The card is where the walker
   // already is, so checking in belongs here — not one tab away from the thing
@@ -1682,7 +1656,6 @@ function _renderOnTrailCard(params, phase) {
     +       (clockTxt ? '<button type="button" class="br-ot-clock" id="atf-status-big" data-at-clock-toggle="1" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.clockToggle', 'Toggle total/lap time', {})) + '"><span aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgClock || '') + '</span> <span data-at-clock-value="1">' + _tdccEsc(clockTxt.replace(/^[^\d]+/, '')) + '</span></button>' : '')
     +       (retTxt ? '<div class="br-ot-back' + (windowPast ? ' is-past' : '') + '"><span>' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailBackBy', 'Back by', {})) + '</span> <b>' + _tdccEsc(retTxt) + '</b>' + projHtml + windowOverHtml + '</div>' : '')
     +     '</div>'
-    +     progressHtml
     +     nextRowHtml
     +     sunriseHtml
     +     daylightHtml

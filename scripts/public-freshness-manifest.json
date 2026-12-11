@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "71c4c277d6e120e7",
+      "dest": "afd1f17c9b56395b",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -58,7 +58,7 @@
         "src/components/TripCombinedPicker.mjs": "7548ab0cbf442bea",
         "src/components/TripCommonCard.html": "81dcd641b0148c45",
         "src/components/TripDatePicker.mjs": "4c080b9487f0df66",
-        "src/components/TripDialerCompanionCard.mjs": "674e30e56734200f",
+        "src/components/TripDialerCompanionCard.mjs": "9d64ae5a53d95d23",
         "src/components/TripDistancePicker.mjs": "b1ff3e8d29a8fc2a",
         "src/components/TripDurationPicker.mjs": "6edd2bb08f65c1fd",
         "src/components/TripElevationPicker.mjs": "1a8e61b9419e9fdc",
@@ -92,7 +92,7 @@
         "src/panels/ActivitiesConfigPanel.mjs": "dc432d98306b1af9",
         "src/panels/ApiKeysPanel.css": "2db29daca5f9a30d",
         "src/panels/ApiKeysPanel.mjs": "a31bd29f7a5cb76a",
-        "src/panels/BriefingPanel.css": "fd747340b9b9ccdd",
+        "src/panels/BriefingPanel.css": "3a1905b74a5a97d5",
         "src/panels/BriefingPanel.mjs": "889a51425cd5c1cd",
         "src/panels/CalendarPanel.css": "08dba483b722cddd",
         "src/panels/CalendarPanel.mjs": "890cc5cc922957a4",
@@ -234,7 +234,7 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "90620269aab14620",
+        "src/utils/ver.html": "7812bd863123a4cc",
         "src/views/ActiveTripView.html": "287aab6162559638",
         "src/views/ActiveTripView.mjs": "ef87400994b11ce0",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "60d27c53573dc0ef",
+      "dest": "20c4c2e4f4560744",
       "inputs": {
         "src/views/Landing.html": "645011295865cd9d"
       }
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "7e03322d3405be54",
+      "dest": "2ed2ff7d134c9d0a",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"
