@@ -13987,6 +13987,15 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-item.gp-item--plan:hover { background:rgba(255,255,255,0.04); border-color:color-mix(in srgb, var(--text-tertiary, #94a3b8) 45%, transparent); } ' +
       '.gp-item--plan .gp-name-txt { font-weight:500; } ' +
       '.gp-item--plan .gp-weight { font-variant-numeric:tabular-nums; opacity:0.85; } ' +
+      // A RULE BETWEEN THE LINES (user request 2026-12-11: "add some horizontal
+      // line separators between the rows"). Each plan line is a row of one list,
+      // so the separator is drawn by the row BELOW its neighbour, inside the
+      // block's own width — and after the water group, so the block's first line
+      // after it is separated from the total too. The left rule stays, the top
+      // one is the divider.
+      '.gp-item.gp-item--plan + .gp-item.gp-item--plan { border-top:1px solid color-mix(in srgb, var(--text-tertiary, #94a3b8) 16%, transparent); } ' +
+      '.gp-plan-water-group + .gp-item.gp-item--plan { border-top:1px solid color-mix(in srgb, var(--text-tertiary, #94a3b8) 16%, transparent); } ' +
+      '.gp-item.gp-item--plan { padding-top:6px; padding-bottom:6px; } ' +
       '.gp-missing-act { font-size:9.5px; font-weight:850; color:var(--accent,#06b6d4); padding:3px 9px; margin:0; line-height:1; border-radius:6px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); cursor:pointer; white-space:nowrap; flex-shrink:0; display:inline-flex; align-items:center; transition:all 0.15s ease; } ' +
       '.gp-missing-act:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.5); } ' +
       '.gp-txt-missing { color:#fbbf24; font-weight:700; } ' +
