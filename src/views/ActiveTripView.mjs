@@ -20598,12 +20598,17 @@ function globalActiveTripOnModeChange(mode) {
     gearPackSlot.querySelector('.at-card');
   if (gearPackVisible) {
     atMountGearSideWidgets();
-    // Closet-drift toasts: on return to an active trip, alert the user to
-    // gear-closet changes since the pack baseline (weight edits, lighter
-    // alternatives, ghost-packed items now in the closet). One-shot per
-    // mount — the widget refreshes its baseline so each change surfaces
-    // exactly once.
-    atRunClosetDriftCheck();
+    // NO CLOSET-DRIFT CHECK ON RESUME (user report 2026-12-11: "when we resume
+    // a trip sometimes I see - Gear closet changed TOAST. we should never do
+    // that, the issue is not the toast, the issue is that it should not change
+    // our gear checklist when we resume a trip"). The check is not a report: it
+    // PURGES packed rows whose closet read comes back without them, clears
+    // ghost entries and re-baselines the snapshot — so a resumed trip could
+    // rewrite the checklist the user is carrying, and the toast was only the
+    // visible edge of that write. Resuming is a read. The Gear Pack still
+    // reconciles against the closet when its own review runs, and a pack on a
+    // running trip is frozen against automatic edits anyway (see
+    // `_gearPackFrozen`), so nothing is lost by leaving this path alone.
   }
 
   // AT-30: Register panels and show the default panel based on trip state.
@@ -27410,39 +27415,6 @@ function atWireHydrationHover() {
   } catch (_) {}
 }
 
-// Closet-drift toasts (one-shot per AT mount): delegate to the Gear Pack
-// widget's exported check + surface so the mount stays thin and the hook is
-// unit-testable. No-op when the widget module hasn't loaded yet.
-// `delayMs` defers the toasts past the mount transition (default 400ms;
-// tests pass 0 for synchronous assertions). Returns the drift payload.
-function atRunClosetDriftCheck(delayMs) {
-  var delay = (typeof delayMs === 'number') ? delayMs : 400;
-  try {
-    if (typeof window.gearPackCheckClosetDrift !== 'function') return null;
-    var _gpDrift = window.gearPackCheckClosetDrift();
-    var surface = function () {
-      try {
-        if (typeof window.gearPackSurfaceDriftToasts === 'function') {
-          window.gearPackSurfaceDriftToasts(_gpDrift);
-        }
-        // Ghost entries were cleared for items now in the closet: refresh
-        // the weight widget so its "packed but not in closet yet" warning
-        // drops the item instead of staying stale until the next refresh.
-        if (_gpDrift && _gpDrift.ghosts && _gpDrift.ghosts.length) {
-          var _wSlot = document.getElementById('at-side-weight-content');
-          if (_wSlot && typeof window.mountGearWeightWidget === 'function') {
-            _wSlot.innerHTML = '';
-            window.mountGearWeightWidget(_wSlot);
-          }
-        }
-      } catch (_) {}
-    };
-    if (delay > 0) { setTimeout(surface, delay); } else { surface(); }
-    return _gpDrift;
-  } catch (_) {}
-  return null;
-}
-
 // A FINISHED TRIP IS A RECORD, NOT A WORKSPACE. `atDeriveTripState` is the
 // canonical state machine (complete state is set by atCompleteTrip), so every
 // guard that has to care about "the trip is over" reads it through this one
@@ -30133,7 +30105,6 @@ if (typeof window !== 'undefined') {
   window.atUpdateDeprecatedBanner = atUpdateDeprecatedBanner;
   window.atWireDeprecatedBanner = atWireDeprecatedBanner;
   // Closet-drift toasts — exposed for tests + the AT mount hook.
-  window.atRunClosetDriftCheck = atRunClosetDriftCheck;
   window.atComputeWeatherScore = atComputeWeatherScore;
   // The trip's SHAPE, as ONE answer: does this trip CAMP? `ScoreFullWidget` needs
   // it to decide whether a campsite/pitch score describes anything this trip

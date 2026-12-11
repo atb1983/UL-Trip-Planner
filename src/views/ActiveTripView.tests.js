@@ -20521,51 +20521,36 @@ tester.group('Group 37 — globalDiscardActiveTrip clears the full canonical sta
   tester.assert(returned === true, 'discard navigates back to the dashboard');
 });
 
-// ─── Group 24-F: closet-drift toast hook (returning to an active trip) ──
-// The AT mount delegates to the Gear Pack widget's exported check + toast
-// surface via atRunClosetDriftCheck — one-shot per mount, payload flows
-// through unchanged, and a missing widget module is a silent no-op.
+// ─── Group 24-F: a resume never rewrites the gear checklist ──
+// User report 2026-12-11: "when we resume a trip sometimes I see - Gear closet
+// changed TOAST. we should never do that, the issue is not the toast, the issue
+// is that it should not change our gear checklist when we resume a trip."
+//
+// The AT mount used to run the Gear Pack's closet-drift check. That check is not
+// a report: it PURGES packed rows whose closet read comes back without them
+// (a closet still syncing looks exactly like a deleted item), clears ghost
+// entries and re-baselines the snapshot — so returning to a running trip could
+// rewrite the checklist the user is carrying, with the toast as the only visible
+// edge of the write. The call, its helper and its window export are gone; the
+// pack's own review is still the deliberate place where closet drift is acted on,
+// and a running trip's pack is frozen against automatic edits besides.
 
-tester.group('Group 24-F — atRunClosetDriftCheck delegates to the Gear Pack drift surface', function () {
+tester.group('Group 24-F — resuming a trip never rewrites the gear checklist', function () {
+  const fsMod = require('fs');
+  const atSrc = fsMod.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  tester.assert(typeof sb.window.atRunClosetDriftCheck === 'function',
-    'atRunClosetDriftCheck exported on window');
-  const calls = [];
-  sb.window.gearPackCheckClosetDrift = function () {
-    return { weight: [{ name: 'adidas t shirt blue', oldWt: 150, newWt: 210 }], fit: [], ghosts: [] };
-  };
-  sb.window.gearPackSurfaceDriftToasts = function (drift) { calls.push(drift); };
-  sb.window.atRunClosetDriftCheck(0); // delay 0 → synchronous in tests
-  tester.assert(calls.length === 1, 'AT mount hook surfaces the drift toasts once');
-  tester.assert(calls[0] && calls[0].weight && calls[0].weight.length === 1 && calls[0].weight[0].newWt === 210,
-    'drift payload flows through to the toast surface');
-
-  // Missing widget module → silent no-op (no crash on early boot).
-  const sb2 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  delete sb2.window.gearPackCheckClosetDrift;
-  let threw2 = false;
-  try { sb2.window.atRunClosetDriftCheck(0); } catch (_) { threw2 = true; }
-  tester.assert(!threw2, 'missing gearPackCheckClosetDrift is a silent no-op');
-
-  // Ghost-clear refreshes the weight widget so its "packed but not in
-  // closet" warning drops the now-owned item instead of going stale.
-  const win3 = makeDefaultSandboxWindow();
-  const wSlot3 = { innerHTML: 'stale' };
-  win3.__document__ = {
-    getElementById: function (id) { return id === 'at-side-weight-content' ? wSlot3 : null; },
-    querySelector: function () { return null; },
-    addEventListener: function () {}, body: {}, head: {},
-  };
-  const sb3 = runOrchestratorInSandbox(win3);
-  let weightMounts = 0;
-  sb3.window.gearPackCheckClosetDrift = function () {
-    return { weight: [], fit: [], ghosts: ['Alpine Ice Axe'] };
-  };
-  sb3.window.gearPackSurfaceDriftToasts = function () {};
-  sb3.window.mountGearWeightWidget = function (slot) { weightMounts++; slot.innerHTML = 'fresh'; };
-  sb3.window.atRunClosetDriftCheck(0);
-  tester.assert(weightMounts === 1 && wSlot3.innerHTML === 'fresh',
-    'ghost clear re-mounts the weight widget (stale warning refreshed)');
+  tester.assert(typeof sb.window.atRunClosetDriftCheck === 'undefined',
+    'the resume path no longer exposes a closet-drift hook on window');
+  tester.assert(atSrc.indexOf('gearPackCheckClosetDrift') === -1,
+    'and the module never calls the drift check — its purge is the write a resume must not make');
+  tester.assert(atSrc.indexOf('gearPackSurfaceDriftToasts') === -1,
+    'nor the toast surface that announced it');
+  // The removal has to be about THIS call, not about the widget's ability:
+  // the Gear Pack still publishes both seams for its own review surface.
+  const coreSrc = fsMod.readFileSync(__dirname + '/widgets/GearPackCore.mjs', 'utf8');
+  tester.assert(/function gearPackCheckClosetDrift/.test(coreSrc)
+    && /function gearPackSurfaceDriftToasts/.test(coreSrc),
+    'the Gear Pack still owns the drift check and its surface (only the resume caller is gone)');
 });
 
 // ─── Group 38: Brand new trip reset after mission completion ─────────
