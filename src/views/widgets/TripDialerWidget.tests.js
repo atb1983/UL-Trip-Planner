@@ -6519,11 +6519,11 @@ async function runTests() {
     t.assert(routeTrip.keysRead.indexOf('r1') !== -1 && routeTrip.keysRead.indexOf('default') === -1,
       'check-ins are read under the routeId bucket, not a hardcoded default');
 
-    // (h) The Check In CTA targets the Trip Route card — the trip's ONE
-    //     check-in surface after the Waypoint Check-In merge (2026-09). That
-    //     card is a GRID widget with no full-panel variant, so the honest
-    //     target is the scroll+ring seam the AT hero band uses; opening a
-    //     'TripRoute' full panel would be a no-op that looks like success.
+    // (h) THE PRESS STAYS WHERE IT IS (user request 2026-12-11: "we don't need
+    //     to scroll to the trip route automatically anymore when tapping here").
+    //     The CTA writes the stop itself and the card repaints in place, so the
+    //     old scroll+ring landing (and the Map fallback behind it) is gone: a
+    //     press that moves the reader somewhere else hides its own result.
     const hits = [];
     const lands = mountActive(Object.assign({}, withCheckins, {
       globalScrollToCheckIn: function () { hits.push('trip-route'); return true; },
@@ -6531,9 +6531,9 @@ async function runTests() {
     const cta = lands.slot._nodeHandlers['id="tp-act-checkin"'];
     t.assert(!!(cta && cta.click && cta.click.length), 'the check-in card wires its action');
     cta.click[0]({ stopPropagation: function () {} });
-    t.assert(hits.length === 1, 'Check In scrolls to the Trip Route card');
+    t.assert(hits.length === 0, 'Check In no longer scrolls to the Trip Route card');
     t.assert(lands.sb.sandbox.window._openedFullPanels.indexOf('Map') === -1,
-      'no fallback panel opens while the card is on screen');
+      'and no panel is opened over the card either');
 
     // (h2) THE PRESS IS THE CHECK-IN (user request 2026-12-09): with the store's
     //      one check-in seam present, the card's CTA writes the NEXT unlogged
@@ -6555,20 +6555,20 @@ async function runTests() {
     t.assert(writes[0] && Array.isArray(writes[0].waypoints) && writes[0].waypoints.length === 3,
       '...carrying the route the chain counted');
 
-    // (i) Card not on screen (the seam reports false) → the Map fallback, so
-    //     the CTA is never a silent no-op.
+    // (i) A seam that reports "not on screen" changes nothing now: there is no
+    //     landing to fall back from, so the card must not navigate at all.
     const gone = mountActive(Object.assign({}, withCheckins, {
       globalScrollToCheckIn: function () { return false; },
     }));
     gone.slot._nodeHandlers['id="tp-act-checkin"'].click[0]({ stopPropagation: function () {} });
-    t.assert(gone.sb.sandbox.window._openedFullPanels.indexOf('Map') !== -1,
-      'the Map opens when the Trip Route card is not on screen');
+    t.assert(gone.sb.sandbox.window._openedFullPanels.indexOf('Map') === -1,
+      'an off-screen trip-route card no longer pulls the Map open');
 
-    // (j) Older shell with no scroll seam at all → still the Map fallback.
+    // (j) An older shell with no scroll seam at all: same answer, no jump.
     const noSeam = mountActive(withCheckins);
     noSeam.slot._nodeHandlers['id="tp-act-checkin"'].click[0]({ stopPropagation: function () {} });
-    t.assert(noSeam.sb.sandbox.window._openedFullPanels.indexOf('Map') !== -1,
-      'without the scroll seam the Map still opens (no dead CTA)');
+    t.assert(noSeam.sb.sandbox.window._openedFullPanels.indexOf('Map') === -1,
+      'without the scroll seam the press still stays on the card');
 
     // (k) DEPLOYED shell: that Map is the Active Trip's own route viewer
     //     (read-only), not the generic canvas. User rule — on trail the map is
@@ -6593,10 +6593,10 @@ async function runTests() {
     const dSlot = buildMockSlot('slot-trip-dialer-at');
     deployedSb.sandbox.window.mountTripDialerWidget(dSlot, { draft: DRAFT, span: 2 });
     dSlot._nodeHandlers['id="tp-act-checkin"'].click[0]({ stopPropagation: function () {} });
-    t.assert(atMapCalls.length === 1,
-      'a deployed shell opens the Active Trip route viewer for Check In');
+    t.assert(atMapCalls.length === 0,
+      'a deployed shell no longer hops to the Active Trip route viewer on Check In');
     t.assert(deployedSb.sandbox.window._openedFullPanels.indexOf('Map') === -1,
-      '...and never the generic (empty, editable) map canvas on trail');
+      '...and never the generic (empty, editable) map canvas either');
 
     // (k2) The behind-pace / window-checkin cards share that opener, so the one
     //      rule covers every on-trail Map hop in this widget (asserted on the

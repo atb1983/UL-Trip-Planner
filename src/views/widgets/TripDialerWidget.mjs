@@ -7270,16 +7270,20 @@ function mountTripDialerWidget(slotEl, props) {
     }
     dismissSuggestionId('waypoint_checkin');
     mountTripDialerWidget(slotEl, props);
-    // Land on the trip's one check-in surface so the press shows its own result;
-    // with no such seam (or when nothing could be written) the Map is the honest
-    // fallback the card always had.
-    try {
-      var landedI = false;
-      if (typeof window !== 'undefined' && typeof window.globalScrollToCheckIn === 'function') {
-        landedI = window.globalScrollToCheckIn() === true;
-      }
-      if (!landedI && !wrote) openOnTrailMap();
-    } catch (_) {}
+    // NO AUTO-SCROLL AND NO MAP HOP (user request 2026-12-11: "we don't need to
+    // scroll to the trip route automatically anymore when tapping here"). The
+    // press now records the stop itself and this card repaints in place — the
+    // CTA advances to the next one and the hero footer's bar moves — so the
+    // reader is already looking at the result. Jumping them to another surface
+    // was the second half of the old two-step, and it also hid a failed write
+    // behind a map they never asked for.
+    if (!wrote) {
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_t(locale, 'widget.tripRoute.checkInFail', 'Could not record the check-in'), 'error');
+        }
+      } catch (_) { /* a toast is never worth a failed press */ }
+    }
   });
   // The last check-in is the END of the chain (user request 2026-11: "if
   // detecting that no more check-ins (locations) are left we should say finish
