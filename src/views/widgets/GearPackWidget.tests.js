@@ -17453,11 +17453,17 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'the old AUTO wording is gone from the pack rows');
     t.assert((html.match(/data-gp-derived-hydration="1"/g) || []).length === 2,
       'derived rows are marked data-gp-derived-hydration for hover highlight');
-    // A plan row's weight is not editable from here, and the sentence saying so
-    // used to live in a `title` only — unreachable by keyboard or touch.
-    t.assert(/class="gp-weight gp-weight--plan" tabindex="0"[^>]*aria-label="[^"]*Hydration[^"]*"/.test(planBand),
-      'the plan weight cell is focusable and carries its explanation as a name (got '
+    // A PLAN LINE IS INERT (user request 2026-12-11: "make the subrows inert —
+    // baked oat flapjack, pet food etc"). Its weight is a statement, not a
+    // control, so it takes no tab stop; the sentence naming its owner still
+    // rides on the cell, and the CSS makes the whole line unpickable (no press,
+    // no hover panel).
+    t.assert(/class="gp-weight gp-weight--plan"[^>]*aria-label="[^"]*Hydration[^"]*"/.test(planBand)
+      && !/class="gp-weight gp-weight--plan"[^>]*tabindex=/.test(planBand),
+      'the plan weight cell states its explanation but is not a tab stop (got '
         + ((planBand.match(/class="gp-weight[^"]*"[^>]*/) || [''])[0]) + ')');
+    t.assert(/\.gp-item\.gp-item--plan \{[^}]*pointer-events:\s*none/.test(mjsSrc),
+      'and the plan line is unpickable, so nothing on it can open anything');
     // Row-scoped slice (sub-bucketing can order Food before Water, so scope
     // by the Water marker ± the row's inline width, not the next gp-item).
     const waterIdx = html.indexOf('data-gp-item="Water Carry 1.1L"');

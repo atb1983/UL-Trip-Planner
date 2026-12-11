@@ -14044,8 +14044,17 @@ function mountGearPackWidget(slotEl, props) {
       // they don´t require that green or pinky red border"). No coloured edge, no
       // card: a quiet indented line under the section's heading, so the plan reads
       // as one block with one tick.
-      '.gp-item.gp-item--plan { background:none; border:0; border-radius:0; box-shadow:none; animation:none; padding:5px 6px 5px 10px; margin:1px 0 1px 6px; border-left:2px solid color-mix(in srgb, var(--text-tertiary, #94a3b8) 28%, transparent); min-height:0; cursor:default; } ' +
-      '.gp-item.gp-item--plan:hover { background:rgba(255,255,255,0.04); border-color:color-mix(in srgb, var(--text-tertiary, #94a3b8) 45%, transparent); } ' +
+      // INERT (user request 2026-12-11: "make the subrows inert — baked oat
+      // flapjack, pet food etc"). The rows under the Hydration & Nutrition
+      // section mirror the plan; the section's one checkbox is the only control
+      // and the plan card is the only place an amount is edited. `pointer-events`
+      // is the enforcement, not a decoration: no hover, no press, no drag, and
+      // the hidden detail panel can never be reached (it also stops the old
+      // hover highlight promising a click that does nothing).
+      '.gp-item.gp-item--plan { background:none; border:0; border-radius:0; box-shadow:none; animation:none; padding:5px 6px 5px 10px; margin:1px 0 1px 6px; border-left:2px solid color-mix(in srgb, var(--text-tertiary, #94a3b8) 28%, transparent); min-height:0; cursor:default; pointer-events:none; } ' +
+      // NOTHING HAPPENS ON HOVER: the line is a statement, and a highlight is
+      // how an inert row still promises a click (user request 2026-12-11).
+      '.gp-item.gp-item--plan:hover { background:none; border-left-color:color-mix(in srgb, var(--text-tertiary, #94a3b8) 28%, transparent); } ' +
       '.gp-item--plan .gp-name-txt { font-weight:500; } ' +
       '.gp-item--plan .gp-weight { font-variant-numeric:tabular-nums; opacity:0.85; } ' +
       // NOTHING TO OPEN (user request 2026-12-11: "don´t allow to click on those
