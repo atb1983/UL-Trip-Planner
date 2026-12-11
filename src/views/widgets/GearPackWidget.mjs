@@ -14126,12 +14126,14 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-item--share .gp-name-txt { color:var(--text-secondary,#94a3b8); font-weight:700; } ' +
       '.gp-item--share .gp-sub { color:var(--text-tertiary,#64748b); } ' +
       '.gp-item--share .gp-weight { color:var(--text-tertiary,#64748b); font-weight:700; } ' +
-      // NO STRIKETHROUGH (user report 2026-12-11: a new trip showed the pet
-      // water "striked out"). A struck label reads as DELETED or as a ticked
-      // row's leftover; this line is neither — it is water the bag does carry,
-      // and the row above already states the total. The softer secondary tone
-      // below is what marks it as a breakdown rather than an item.
+      // STRUCK ONLY WHEN THE CARRY IT BELONGS TO IS PACKED (user instruction
+      // 2026-12-11: "if we packed the group the pet water should be striked out
+      // of course"). The line is a breakdown of the Water Carry row above it, so
+      // it is done exactly when that row is done — and an un-packed trip must
+      // not draw it struck, which read as "already removed" (same day's report:
+      // a new trip showed the pet water "striked out").
       '.gp-item--share .gp-name-txt, .gp-item--share .gp-sub, .gp-item--share .gp-weight { text-decoration:none; } ' +
+      '.gp-plan-water-group--packed .gp-item--share .gp-name-txt, .gp-plan-water-group--packed .gp-item--share .gp-sub, .gp-plan-water-group--packed .gp-item--share .gp-weight { text-decoration:line-through; text-decoration-thickness:1.5px; text-decoration-color:rgba(148,163,184,0.55); } ' +
       // Water Carry + its share lines render as one bordered block (user request:
       // extend the main row border to include pet/cook water share lines).
       // NO LAYER COLOUR (user request 2026-12-11: "remove the pink border"): the
