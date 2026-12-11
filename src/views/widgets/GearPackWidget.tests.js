@@ -23896,6 +23896,15 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'nor left on the checklist (got ' + JSON.stringify(Object.keys(storedAfter)) + ')');
     t.assert(hydAt === -1 || bandRows.every((n) => n.indexOf('Pet Water') !== 0),
       'and the band draws no row of that family');
+    // A CONFIRMED PACK IS NOT EXEMPT FROM THIS SWEEP (user report 2026-12-11:
+    // "still happening it shows the pet water as an independent row"): freezing
+    // protects what the reader signed off, and they never signed off a Pet Water
+    // line. The sweep therefore runs BEFORE the frozen gate.
+    const govSrc = mjsSrc.slice(mjsSrc.indexOf('function _gpRunGovernancePasses()'));
+    const govBody = govSrc.slice(0, govSrc.indexOf('function ', 10));
+    t.assert(govBody.indexOf('_prunePlanPetWaterRows();') !== -1
+      && govBody.indexOf('_prunePlanPetWaterRows();') < govBody.indexOf('if (_gearPackFrozen()) return;'),
+      'the retired pet-water row is swept even on a confirmed pack');
   });
 
   // THE BAND READS IN THE PLANNER CARD'S ORDER (user request 2026-12-08: "order

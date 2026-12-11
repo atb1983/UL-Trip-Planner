@@ -1078,8 +1078,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     _pruningPlanPetWater = true;
     var removed = 0;
     try {
-      var base = _normGearName(_tGp('widget.gearPack.petWater', 'Pet Water'));
-      if (!base) return 0;
+      // MATCHED ON THE RAW NAME, NOT THE NORMALISED ONE. `_normGearName` drops
+      // spaces AND dots ("Pet Water 0.1L" → "petwater01l"), so an amount test
+      // against it never matched and the sweep collected nothing — which is why
+      // the row survived the first two attempts (user report 2026-12-11).
+      var baseRaw = String(_tGp('widget.gearPack.petWater', 'Pet Water') || '').trim().toLowerCase();
+      if (!baseRaw) return 0;
       var owned = {};
       try {
         var ownList = _getOwnedClosetItems() || [];
@@ -1088,16 +1092,23 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         }
       } catch (_) { owned = {}; }
       var live = _getPackedState() || {};
+      var staleNames = [];
       for (var k in live) {
         if (!Object.prototype.hasOwnProperty.call(live, k)) continue;
-        var nk = _normGearName(k);
-        if (!nk || nk.indexOf(base) !== 0) continue;
-        var rest = nk.slice(base.length).trim();
+        var raw = String(k).trim();
+        if (raw.toLowerCase().indexOf(baseRaw) !== 0) continue;
         // " 0.1L" / " 0.02kg" — the shape the planner writes. Anything else is
         // a name of the reader's and stays.
-        if (!/^\d+(?:\.\d+)?(?:l|kg)$/.test(rest)) continue;
-        if (owned[nk]) continue;
-        try { if (gearPackChecklistMutation('remove', { name: k })) removed++; } catch (_) {}
+        if (!/^\s*\d+(?:\.\d+)?\s*(?:l|kg)$/i.test(raw.slice(baseRaw.length))) continue;
+        if (owned[_normGearName(k)]) continue;
+        staleNames.push(k);
+      }
+      for (var si = 0; si < staleNames.length; si++) {
+        try {
+          // The ONE mutation takes the row's ghost, worn and used entries with
+          // it, so nothing of the retired family is left behind.
+          if (gearPackChecklistMutation('remove', { name: staleNames[si] })) removed++;
+        } catch (_) { /* one row must not abandon the rest */ }
       }
     } catch (_) { return removed; } finally { _pruningPlanPetWater = false; }
     return removed;
@@ -1176,13 +1187,18 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // pack the user has signed off. A manual edit still re-opens the review
     // (`gearPackChecklistMutation` forces it), so the next unconfirmed mount
     // repairs everything these passes exist for.
+    // THE ANIMALS' WATER GOES FIRST, AND A CONFIRMED PACK IS NOT EXEMPT (user
+    // report 2026-12-11: "still happening it shows the pet water as an
+    // independent row"). This row is a retired plan artifact, not the reader's
+    // edit: freezing protects what they signed off, and they never signed off a
+    // Pet Water line. The sweep does not invalidate the confirmation either (see
+    // `_prunePlanPetWaterRows`), so a confirmed trip keeps its tick and loses
+    // only the row that could never be ticked on its own.
+    _prunePlanPetWaterRows();
     if (_gearPackFrozen()) return;
     // A stored aggregate Food Rations row leaves the checklist before anything
     // is read, so the paint cannot draw a row nothing derives any more.
     _prunePlanFoodRations();
-    // …and the animals' water, which is part of the Water Carry and never a row
-    // the reader could tick on its own (user request 2026-12-11).
-    _prunePlanPetWaterRows();
     // …and the hydration families while their plugin is off, so a row of a plan
     // the user switched off cannot outlive it.
     _prunePlanHydrationRows();
