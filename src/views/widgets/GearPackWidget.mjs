@@ -10806,6 +10806,16 @@ function mountGearPackWidget(slotEl, props) {
       // invert whatever a row already held).
       var planPackBtn = e.target.closest('[data-gp-plan-pack]');
       var planUnpackBtn = planPackBtn ? null : e.target.closest('[data-gp-plan-unpack]');
+      // THE SECTION'S ONE CHECKBOX (user request 2026-12-11: "I need only one
+      // checkbox because we pack the whole section"). It speaks the same write
+      // as the button it replaced — the section's drawn rows — and reads its own
+      // state off `aria-checked`, so one control packs and unpacks.
+      var planSecCb = e.target.closest('[data-gp-plan-sec-cb]');
+      if (planSecCb) {
+        var secPacked = String(planSecCb.getAttribute('aria-checked')) === 'true';
+        planPackBtn = secPacked ? null : planSecCb;
+        planUnpackBtn = secPacked ? planSecCb : null;
+      }
       if (planPackBtn || planUnpackBtn) {
         // The section's subject, from the same sources the render draws it
         // from: the plan's derived rows (the hydration engine's names) and the
@@ -12385,7 +12395,10 @@ function mountGearPackWidget(slotEl, props) {
         // the real ones: Enter/Space clicks them, and the click bubbles to
         // the row's action (Pack / Add to Closet).
         var recCb = cb ? null : e.target.closest('[data-gp-cb-pack]');
-        if (cb || recCb) { e.preventDefault(); (cb || recCb).click(); }
+        // The plan section's ONE checkbox (user request 2026-12-11) is a custom
+        // control like the rows' own ticks, so it answers Enter/Space too.
+        var secCbKb = (cb || recCb) ? null : e.target.closest('[data-gp-plan-sec-cb]');
+        if (cb || recCb || secCbKb) { e.preventDefault(); (cb || recCb || secCbKb).click(); }
       }
     });
   }
@@ -12408,6 +12421,7 @@ function mountGearPackWidget(slotEl, props) {
   // data, and a quoted selector is an injection seam.
   var GP_FOCUS_KINDS = [
     { kind: 'cb', own: 'data-gp-cb', host: 'data-gp-item' },
+    { kind: 'secCb', own: 'data-gp-plan-sec-cb', host: null },
     { kind: 'cbpack', own: 'data-gp-cb-pack', host: 'data-gp-item' },
     { kind: 'cbmissing', own: 'data-gp-cb-pack', host: 'data-gp-missing' },
     { kind: 'wx', own: 'data-gp-wx-open', host: null },
@@ -13917,6 +13931,7 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-plan-block-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-secondary,#94a3b8); font:800 9px/1.2 Inter,system-ui,sans-serif; letter-spacing:.5px; text-transform:uppercase; } ' +
       '.gp-plan-block-count { flex:0 0 auto; padding:0 5px; border-radius:6px; background:rgba(56,189,248,0.12); color:#7dd3fc; font:800 9px/1.5 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; } ' +
       '.gp-plan-head .gp-plan-pack { flex:0 0 auto; margin-left:4px; min-height:26px; } ' +
+      '.gp-plan-head .gp-plan-sec-cb { flex:0 0 auto; margin-left:4px; width:26px; height:26px; } ' +
       // The SECOND fact about a plan row on an AUTO pack: the sync keeps it
       // packed (user request: "this row … should have a sync auto badge"). Green,
       // because it states a kept state rather than the plan's authorship (cyan).
