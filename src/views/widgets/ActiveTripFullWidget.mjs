@@ -37,6 +37,12 @@ import { buildSafetyCard } from '/js/services/SafetyCard.mjs';
 import { buildTrailProgress, composeReturnProjection } from '/js/services/TrailProgress.mjs';
 import { buildTrailTimeline } from '/js/services/TrailTimeline.mjs';
 import { copyHelpText } from '/js/components/TrailHelpSheet.mjs';
+// THE TRIP'S LAP CLOCK (js/trip-lap-timer.mjs): laps are derived from the trip's
+// own start, check-ins and breaks, and the log is published into the trip record
+// as the `laps` gate section. Loaded for its side effect (it publishes
+// `window.TripLapTimer`); this widget reads it through that door so a sandbox
+// without the module still renders.
+import '/js/trip-lap-timer.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
 
@@ -7132,6 +7138,21 @@ function mountActiveTripFull(slotEl, props) {
   function _atRouteKey() {
     try { return String((draft && (draft.routeId || draft.routeKey || draft.id)) || 'default'); } catch (_) { return 'default'; }
   }
+  // THE LAP CLOCK IS THE TRIP'S OWN (js/trip-lap-timer.mjs). The old reading
+  // took the latest check-in/break stamp as the boundary, so a BREAK RESTARTED
+  // the lap instead of pausing it (user request 2026-12-11: "when we start the
+  // trip the lap starts running, when the user checks in a location we also
+  // reset the lap and keep it running, if take a break the lap is paused"). The
+  // module derives the lap from start + check-in boundaries and SUBTRACTS the
+  // breaks, so a rest costs the lap nothing and a check-in is the only reset.
+  function _atLapTimer() {
+    try { return (typeof window !== 'undefined' && window.TripLapTimer) || null; } catch (_) { return null; }
+  }
+  function _atLapSnapshot() {
+    var TLT = _atLapTimer();
+    if (!TLT || typeof TLT.tripLapSnapshot !== 'function') return null;
+    try { return TLT.tripLapSnapshot(draft) || null; } catch (_) { return null; }
+  }
   function _atLapBoundaryMs() {
     var best = _atTripStartMs();
     var key = _atRouteKey();
@@ -7156,6 +7177,11 @@ function mountActiveTripFull(slotEl, props) {
     return best;
   }
   function _atLapElapsedSecs() {
+    // The module's answer first: one lap clock for the hero, the log and the
+    // stored section. The derivation below is the standalone fallback for a
+    // sandbox that never loaded it.
+    var snap = _atLapSnapshot();
+    if (snap && snap.ok) return Math.max(0, Math.floor((Number(snap.lapMs) || 0) / 1000));
     var b = _atLapBoundaryMs();
     if (!(b > 0)) return _getElapsedSecs();
     var secs = Math.floor((Date.now() - b) / 1000);
@@ -7169,6 +7195,12 @@ function mountActiveTripFull(slotEl, props) {
       ? (state === 'active' ? _fmtClock(nextSecs) : _fmtCountdown(nextSecs))
       : '';
     if (state !== 'active') return '⏳ ' + (txt || _t('widget.activeTrip.status.readyToDepart', 'Ready to depart'));
+    // A paused lap SAYS so: a frozen number with no reason reads like a broken
+    // clock, and the pause is the one thing the walker can act on.
+    var lapSnap = (_atClockMode === 'lap') ? _atLapSnapshot() : null;
+    if (lapSnap && lapSnap.ok && lapSnap.paused) {
+      return '⏸ ' + (txt || _t('widget.activeTrip.lap.paused', 'Paused')) + ' · ' + _t('widget.activeTrip.lap.pausedTag', 'paused');
+    }
     var prefix = _atClockMode === 'lap' ? '◷ ' : '⏱ ';
     return prefix + (txt || _t('widget.activeTrip.status.liveNow', 'Live'));
   }
@@ -7187,6 +7219,33 @@ function mountActiveTripFull(slotEl, props) {
     if (topRow && topRow.classList && typeof topRow.classList.toggle === 'function') {
       topRow.classList.toggle('br-ot-lap-mode', _atClockMode === 'lap');
     }
+  }
+  // ONE lap log for the hero, the modal and the stored record. The module's
+  // rows carry the reason a lap began (`start` / `checkin`) and the place it
+  // began at; the fallback below is the old boundary list, kept for a surface
+  // that has not published the module.
+  function _atLapRows() {
+    var snap = _atLapSnapshot();
+    if (snap && snap.ok && snap.laps.length) return snap.laps;
+    // A trip whose check-ins were cleared still states its laps in the record.
+    try {
+      var TG = (typeof window !== 'undefined') ? window.TripGate : null;
+      var stored = TG && typeof TG.readGateSection === 'function' ? TG.readGateSection(draft, 'laps') : null;
+      if (stored && Array.isArray(stored.laps) && stored.laps.length) return stored.laps;
+    } catch (_) { /* no stored log — derive below */ }
+    return [];
+  }
+  function _atLapReasonLabel(lap) {
+    var place = lap && lap.place ? String(lap.place) : '';
+    if (lap && lap.reason === 'start') return _t('widget.activeTrip.lap.start', 'Trip start');
+    return place
+      ? _t('widget.activeTrip.lap.checkinAt', 'Check-in · {place}', { place: place })
+      : _t('widget.activeTrip.lap.checkin', 'Check-in');
+  }
+  function _atPublishLaps() {
+    var TLT = _atLapTimer();
+    if (!TLT || typeof TLT.persistTripLaps !== 'function') return null;
+    try { return TLT.persistTripLaps(draft) || null; } catch (_) { return null; }
   }
   function _atLapLogs() {
     var key = _atRouteKey();
@@ -7216,24 +7275,48 @@ function mountActiveTripFull(slotEl, props) {
     logs.sort(function (a, b) { return a.at - b.at; });
     return logs;
   }
+  // THE LAP LIST (user request 2026-12-11): "elapsed time and laps (and reason
+  // for resetting lap) is written as part of the trip … so we can export it or
+  // store it and show it later". Each row states the lap, what STARTED it (the
+  // trip's start or the check-in that reset it, named), when it began and how
+  // long it ran with the breaks removed. Before showing, the log is published
+  // into the trip record, so opening the list IS the save.
   function _atShowLapLogs() {
-    var logs = _atLapLogs();
-    var lines = [];
-    for (var i = 0; i < logs.length; i++) {
-      var cur = logs[i];
-      var next = logs[i + 1];
-      var durMs = (next ? next.at : Date.now()) - cur.at;
-      var secs = Math.max(0, Math.floor(durMs / 1000));
+    var rows = _atLapRows();
+    _atPublishLaps();
+    var snap = _atLapSnapshot();
+    var pausedNow = !!(snap && snap.ok && snap.paused);
+    var items = [];
+    for (var i = 0; i < rows.length; i++) {
+      var lap = rows[i] || {};
       var when = '';
-      try { when = new Date(cur.at).toLocaleString(); } catch (_) { when = String(cur.at); }
-      lines.push((i + 1) + '. ' + when + ' — ' + cur.label + ' — ' + _fmtClock(secs));
+      try { when = new Date(Number(lap.startedAt) || 0).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (_) { when = ''; }
+      var ms = Number(lap.ms) || 0;
+      var isCurrent = i === rows.length - 1;
+      items.push('<li class="atf-lap-row">'
+        + '<span class="atf-lap-n">' + _esc(String(i + 1)) + '</span>'
+        + '<span class="atf-lap-main"><span class="atf-lap-why">' + _esc(_atLapReasonLabel(lap)) + '</span>'
+        + '<span class="atf-lap-meta">' + _esc(when) + (isCurrent && pausedNow ? ' · ' + _esc(_t('widget.activeTrip.lap.pausedTag', 'paused')) : '') + '</span></span>'
+        + '<span class="atf-lap-time">' + _esc(_fmtClock(Math.max(0, Math.floor(ms / 1000)))) + '</span>'
+        + '</li>');
     }
-    var body = lines.length ? lines.join('\n') : _t('widget.activeTrip.lap.none', 'No laps yet.');
+    var content = items.length
+      ? '<ol class="atf-lap-list">' + items.join('') + '</ol>'
+      : '<p class="atf-lap-empty">' + _esc(_t('widget.activeTrip.lap.none', 'No laps yet.')) + '</p>';
+    if (snap && snap.ok) {
+      content += '<p class="atf-lap-total">' + _esc(_t('widget.activeTrip.lap.totalRunning', 'Elapsed walking time (breaks removed): {time}', { time: _fmtClock(Math.max(0, Math.floor((Number(snap.totalMs) || 0) / 1000))) })) + '</p>';
+    }
     if (typeof window.globalShowModal === 'function') {
-      window.globalShowModal({ title: _t('widget.activeTrip.lap.logsTitle', 'Lap logs'), content: '<pre style="white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;margin:0">' + _esc(body) + '</pre>', buttons: [{ label: _t('common.close', 'Close'), value: 'close' }] });
-    } else {
-      try { window.alert(body); } catch (_) {}
+      window.globalShowModal({
+        title: _t('widget.activeTrip.lap.logsTitle', 'Lap logs'),
+        content: content,
+        buttons: [{ label: _t('common.close', 'Close'), value: 'close' }]
+      });
+      return;
     }
+    // No modal host: the logs stay a write to the record (a native dialog here
+    // was the one refusal this surface could not afford — the trip is being
+    // timed, not reported on).
   }
   if (statusBigEl && (state === 'active' || state === 'pre-deploy')) {
     statusBigEl.style.cursor = 'pointer';
@@ -7244,22 +7327,35 @@ function mountActiveTripFull(slotEl, props) {
       _atClockMode = (_atClockMode === 'lap') ? 'total' : 'lap';
       _atRenderClock();
     });
-    // Dev-only lap logs CTA.
+    // The LAPS door is part of the clock for everyone (user request
+    // 2026-12-11): the lap log is the trip's own record, not a developer probe,
+    // so the control that opens it may not depend on an identity flag. A host
+    // card that already rendered the button is left alone.
     try {
-      var isDev = !!(typeof window !== 'undefined' && ((typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) || (window.__userIdentity && window.__userIdentity.isDeveloper)));
-      if (isDev && statusBigEl.parentNode && !statusBigEl.parentNode.querySelector('[data-at-lap-logs]')) {
+      if (statusBigEl.parentNode && !statusBigEl.parentNode.querySelector('[data-at-lap-logs]')) {
         var lapBtn = document.createElement('button');
         lapBtn.type = 'button';
         lapBtn.className = 'atf-lap-logs-btn';
         lapBtn.setAttribute('data-at-lap-logs', '1');
-        lapBtn.textContent = 'Laps';
-        lapBtn.title = 'Lap logs';
-        lapBtn.setAttribute('aria-label', 'Lap logs');
+        lapBtn.textContent = _t('widget.activeTrip.lap.logsTitle', 'Laps');
+        lapBtn.title = _t('widget.activeTrip.lap.logsTitle', 'Lap logs');
+        lapBtn.setAttribute('aria-label', _t('widget.activeTrip.lap.logsTitle', 'Lap logs'));
         lapBtn.addEventListener('click', function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); _atShowLapLogs(); });
         statusBigEl.parentNode.insertBefore(lapBtn, statusBigEl.nextSibling);
       }
     } catch (_) {}
     _atRenderClock();
+    // THE LAP IS THE TRIP'S, SO THE TRIP KEEPS IT: a check-in resets the lap and
+    // a break pauses it, and both events re-publish the log into the trip record
+    // (one writer, the gate's `laps` section). Publishing on the events rather
+    // than on the ticker keeps a stationary walker from rewriting the draft
+    // every second for the same numbers.
+    _atPublishLaps();
+    var lapRefresh = function () { try { _atPublishLaps(); _atRenderClock(); } catch (_) {} };
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      try { window.addEventListener('td:waypoint-checkin', lapRefresh); } catch (_) {}
+      try { window.addEventListener('td:trip-break', lapRefresh); } catch (_) {}
+    }
     // 1s cadence (user request): the elapsed hero must tick in lockstep with
     // the Timer widget's clock, not lag it by up to 30s. The active reading
     // uses the timer row's HH:MM:SS format; the pre-deploy countdown keeps
@@ -7301,6 +7397,10 @@ function mountActiveTripFull(slotEl, props) {
     }, 1000);
     slotEl.__atfCleanup = function () {
       clearInterval(ticker);
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        try { window.removeEventListener('td:waypoint-checkin', lapRefresh); } catch (_) {}
+        try { window.removeEventListener('td:trip-break', lapRefresh); } catch (_) {}
+      }
       slotEl.__atfCleanup = null;
     };
   }

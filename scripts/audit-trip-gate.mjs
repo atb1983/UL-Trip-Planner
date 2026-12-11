@@ -37,6 +37,7 @@ const SECTION_OWNERS = {
   gear: 'src/views/widgets/GearPackCore.mjs',
   route: 'js/views/trip-designer/wiring.mjs',
   timeline: 'js/views/trip-designer/wiring.mjs',
+  laps: 'js/trip-lap-timer.mjs',
 };
 
 const SEARCH_DIRS = ['src', 'js'];
