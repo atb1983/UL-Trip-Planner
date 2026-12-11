@@ -159,6 +159,21 @@ function makeWorld(opts = {}) {
       return opts.pet === true;
     },
     _isCarryItem: it => !!(it && it.isBackpack === true),
+    /* Core's plan-family classifier (`gearPackHydrationKeyForName`), stubbed to
+       its published contract: a row's NAME states its family, which is the only
+       thing a plan row read back from `td_gear_checklist` has. The map asks it
+       for every row that carries no `_hydKey` — the storage population — so the
+       stand-in has to answer the families `deriveHydrationRows` writes. */
+    gearPackHydrationKeyForName: (nm) => {
+      const n = String(nm || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (n.indexOf('watercarry') === 0) return 'water';
+      if (n.indexOf('cooksoakwater') === 0) return 'cookWater';
+      if (n.indexOf('petwater') === 0) return 'petWater';
+      if (n.indexOf('electrolytetabs') === 0) return 'electrolytes';
+      if (n.indexOf('petfood') === 0) return 'petFood';
+      if (n.indexOf('foodrations') === 0) return 'food';
+      return '';
+    },
     _layer: it => ({ cls: (it && it.layer) || 'accessory' }),
     gearRowWeight: it => {
       const own = Number(it && it.weight);
@@ -301,6 +316,55 @@ const run = async () => {
     const m = w.buildModel();
     ok(m.rows.some(r => r.name === 'Pet Water 0.8L'),
       'with no water carry row there is nothing to be a share of — the bottle is placed on its own');
+  }
+
+  /* ── 1c. …AND THE FOLD READS THE NAME, NOT ONLY THE KEY ──────────────────
+     User report 2026-12-11: "it states more water than I'm really carrying. I
+     think it is counting water carry + pet water. but pet water is included in
+     the total water carry". A plan row READ BACK FROM STORAGE is a name in
+     `td_gear_checklist` and carries no `_hydKey`, so a fold keyed on the key
+     alone never fired on the real population: the shares were placed as items
+     beside a Water Carry whose total already holds them, and the bag read
+     heavier than the trip. Same rows, no keys. */
+  {
+    const w = makeWorld({
+      items: [
+        { name: 'Water Carry 3.0L', category: 'Cook & Hydration', weight: 3000, layer: 'bottle' },
+        { name: 'Cook & soak water 1.8L', category: 'Cook & Hydration', weight: 1800, layer: 'bottle' },
+        { name: 'Pet Water 0.8L', category: 'Companion', weight: 800, layer: 'bottle' },
+        { name: 'Tent', category: 'Sleep', weight: 1200, layer: 'tent' }
+      ],
+      packed: {
+        'Water Carry 3.0L': true, 'Cook & soak water 1.8L': true,
+        'Pet Water 0.8L': true, Tent: true
+      }
+    });
+    const m = w.buildModel();
+    ok(!m.rows.some(r => r.name === 'Cook & soak water 1.8L' || r.name === 'Pet Water 0.8L'),
+      'stored plan rows (no `_hydKey`) fold the same way — the shares are not items');
+    const water = m.rows.find(r => r.name === 'Water Carry 3.0L');
+    ok(!!water && water.weightG === 3000,
+      'one water element, at the total the row states (got ' + (water && water.weightG) + ')');
+    ok(water && water.shares && water.shares.length === 2,
+      'naming both shares inside it');
+    ok(m.totalG === 3000 + 1200,
+      'and the bag is not heavier than the carry — no share adds grams (' + m.totalG + ')');
+  }
+
+  /* A WATER ROW THAT STATES LESS THAN ITS SHARES IS NOT THEIR CARRIER: folding
+     it would DELETE litres from the bag, so it stays one element among them. */
+  {
+    const w = makeWorld({
+      items: [
+        { name: 'Water Carry 1.0L', category: 'Cook & Hydration', weight: 1000, layer: 'bottle' },
+        { name: 'Cook & soak water 1.8L', category: 'Cook & Hydration', weight: 1800, layer: 'bottle' },
+        { name: 'Pet Water 0.8L', category: 'Companion', weight: 800, layer: 'bottle' }
+      ],
+      packed: { 'Water Carry 1.0L': true, 'Cook & soak water 1.8L': true, 'Pet Water 0.8L': true }
+    });
+    const m = w.buildModel();
+    ok(m.rows.length === 3 && m.totalG === 1000 + 1800 + 800,
+      'a water row smaller than its shares is not folded over them — every litre stays (' + m.rows.length + ' rows, ' + m.totalG + ' g)');
   }
 
   /* ── 1b. THE POPULATION IS THE CHECKLIST'S, ghosts included ───────────────

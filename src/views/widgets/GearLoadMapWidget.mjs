@@ -75,7 +75,7 @@
  * segment or legend entry FILTERS the panel.
  */
 
-import { _esc, _fmtWt, _getGearItems, _getPackedState, _isCarryItem, _mergeGhostRows, gearRowWeight, _layer, _hasCompanionPet, gearPackPackedExtraRows } from '/js/widgets/GearPackCore.mjs';
+import { _esc, _fmtWt, _getGearItems, _getPackedState, _isCarryItem, _mergeGhostRows, gearRowWeight, _layer, _hasCompanionPet, gearPackPackedExtraRows, gearPackHydrationKeyForName } from '/js/widgets/GearPackCore.mjs';
 import { _packSummaryModel } from '/js/widgets/GearPackRender.mjs';
 import { assignPackZone, assignPackShape, packZoneSource, isPackZone, attachmentZoneIds, derivableZoneIds, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES } from '/js/widgets/GearPackZones.mjs';
 import { resolveText } from '/js/i18n-bridge.mjs';
@@ -273,20 +273,47 @@ function _wornRow(name, cat, layerKey, weightG, ghost) {
 
    With no water row there is nothing to be a share OF: a plan carrying only the
    animals' bottles keeps those bottles, and they are placed on their own. */
+function _waterFamilyOf(row) {
+  if (!row) return '';
+  /* The row's own machine key first (`_hydKey`, which a DERIVED row carries),
+     then its NAME. A plan row READ BACK FROM STORAGE is a name in
+     `td_gear_checklist` and has no key at all, so keying the fold on `_hydKey`
+     alone meant the real checklist population never folded: the cooking and the
+     animals' water were placed as items of their own beside a Water Carry whose
+     total already holds them, and the bag read heavier than the trip (user
+     report 2026-12-11: "it states more water than I'm really carrying. I think
+     it is counting water carry + pet water"). The classifier is Core's own —
+     the same one `_packSummaryModel` folds shares with — so the map and the
+     summary cannot disagree about which rows are water. */
+  var key = String(row.hydKey || '');
+  if (key) return key;
+  try { return gearPackHydrationKeyForName(row.name) || ''; } catch (_) { return ''; }
+}
+
 function foldWaterShares(rows) {
   var water = null;
   for (var wi = 0; wi < rows.length; wi++) {
-    if (rows[wi] && rows[wi].hydKey === 'water') { water = rows[wi]; break; }
+    if (_waterFamilyOf(rows[wi]) === 'water') { water = rows[wi]; break; }
   }
   if (!water) return rows;
   var shares = [];
   var out = [];
   for (var i = 0; i < rows.length; i++) {
     var r = rows[i];
-    if (r !== water && (r.hydKey === 'cookWater' || r.hydKey === 'petWater')) shares.push(r);
+    var fam = (r === water) ? 'water' : _waterFamilyOf(r);
+    if (fam === 'cookWater' || fam === 'petWater') shares.push(r);
     else out.push(r);
   }
   if (!shares.length) return rows;
+  /* ONLY WHEN THE CARRIER REALLY CARRIES THEM. A water row states the WHOLE
+     load, so folding a share into it adds no grams (`water.weightG` already
+     holds them). A row that states LESS than its shares is not that carrier —
+     it is the drinking water beside additional bottles — and folding it would
+     delete litres from the bag, so those stay placed on their own. */
+  var shareG = 0;
+  for (var si = 0; si < shares.length; si++) shareG += Math.max(0, Number(shares[si].weightG) || 0);
+  var waterG = Math.max(0, Number(water.weightG) || 0);
+  if (waterG > 0 && waterG < shareG) return rows;
   water.shares = shares.map(function (r) { return r.name; });
   return out;
 }
