@@ -105,6 +105,17 @@ const NUTRITION_CONFIG_STUB = {
   consumables: { kcalPerKg: 4000 }
 };
 
+// THE FIGURE THE ORB STATES: what the bag packs on its heaviest leg when the
+// engine states one (over a carry cap the plan gathers the rest), else the
+// plan's own total — the same read `_scenarioData` makes.
+function cardWaterL(scen) {
+  const packed = Number(scen && scen.resupply && scen.resupply.waterPackedL);
+  return (isFinite(packed) && packed > 0) ? packed : Number(scen && scen.totalWater);
+}
+// …printed the way the orb prints it (`_fmtNum`: a whole litre is "3", not
+// "3.0"), so an expectation can be compared against the markup directly.
+function num1(v) { return String(Math.round(Number(v) * 10) / 10); }
+
 // Active-Trip sandbox with the FULL scenario bridge (the shape production
 // exposes: window.HydrationScenarioCalculator from HydrationTrackerFull) plus
 // the persisted draft the pack's own recipe reads. `extraStorage` seeds the
@@ -616,6 +627,30 @@ async function runTests() {
       'and it opens the Trip Route card (got ' + JSON.stringify(opened) + ')');
   });
 
+  await tester.group('the carried water is what the bag packs, not the trip total', (t) => {
+    // User report 2026-12-11: "we only carry 3 L. not 3.8 L. 3.8 L is the total
+    // planned water." Over a carry cap the plan packs the cap and gathers the
+    // rest, so the card states the load the bag holds — the same figure the
+    // planner's row steps and the resupply chip names.
+    const draft = { activity: 'hike', intensity: 'high', durationDays: 4, durationSource: 'overnight' };
+    const sb = buildAtSandbox({ 'td_shell_designer_draft': JSON.stringify(draft) });
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: draft });
+    const scen = sb.sandbox.calculateScenario(sb.sandbox.readTripDraftScenario());
+    t.assert(scen.resupply && scen.resupply.legsNeedingResupply.length > 0,
+      'precondition: the plan overflows its carry cap');
+    const packed = Number(scen.resupply.waterPackedL);
+    const whole = Number(scen.totalWater);
+    t.assert(packed > 0 && packed < whole,
+      'precondition: the bag packs less than the trip needs (' + packed + ' of ' + whole + ' L)');
+    const orb = /data-bind="ht-amt">([^<]*)</.exec(slot._innerHTML);
+    t.assert(!!orb && Number(String(orb[1]).replace(',', '.')) === Math.round(packed * 10) / 10,
+      'the orb states the packed load (' + packed + ' L) — got '
+        + JSON.stringify(orb && orb[1]) + ')');
+    t.assert(Math.round(whole * 10) / 10 !== Math.round(packed * 10) / 10,
+      'and the packed figure really is a different number from the trip total');
+  });
+
   await tester.group('a 17h overnight card states its own window, not a 3h outing', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_mode': 'deployed' } });
     sb.sandbox.window.NUTRITION_CONFIG = NUTRITION_CONFIG_STUB;
@@ -732,7 +767,14 @@ async function runTests() {
     loadWidget(sb.sandbox);
     const live = sb.sandbox.calculateScenario(sb.sandbox.tripDraftScenario({}));
     // The plan this trip started with.
-    const frozen = Object.assign({}, live, { totalWater: Math.round((live.totalWater + 3.3) * 10) / 10 });
+    const frozen = Object.assign({}, live, {
+      totalWater: Math.round((live.totalWater + 3.3) * 10) / 10,
+      // …and the PACKED figure the orb now states, so the two plans differ in
+      // the number the card actually prints.
+      resupply: Object.assign({}, live.resupply, {
+        waterPackedL: Math.round((Number(live.resupply && live.resupply.waterPackedL) + 3.3) * 10) / 10
+      })
+    });
     const stamp = 1700000000000;
     storage.mission_deployed_at = String(stamp);
     // The snapshot's current SHAPE (the whole plan; older shapes are ignored by
@@ -750,9 +792,10 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot, {});
     const html = slot._innerHTML;
-    t.assert(new RegExp('data-bind="ht-amt">' + frozen.totalWater.toFixed(1) + '<').test(html),
-      'the dashboard card states the trip plan (' + frozen.totalWater.toFixed(1) + ' L)');
-    t.assert(!new RegExp('data-bind="ht-amt">' + dialled.totalWater.toFixed(1) + '<').test(html),
+    t.assert(new RegExp('data-bind="ht-amt">' + num1(cardWaterL(frozen)) + '<').test(html),
+      'the dashboard card states the trip plan (' + num1(cardWaterL(frozen)) + ' L, got '
+        + JSON.stringify((html.match(/data-bind="ht-amt">([^<]*)/) || [])[1] || null) + ')');
+    t.assert(!new RegExp('data-bind="ht-amt">' + num1(cardWaterL(dialled)) + '<').test(html),
       'and not the dialled scenario (' + dialled.totalWater.toFixed(1) + ' L) while a trip is running');
     const mini = html.slice(html.indexOf('widget-mini-preview'), html.indexOf('class="ht-root"'));
     t.assert(mini.indexOf('total') !== -1 && mini.indexOf('per day') === -1,
@@ -762,7 +805,7 @@ async function runTests() {
     sb.sandbox.window.globalShellMode = { currentMode: 'deployed' };
     const activeSlot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(activeSlot, {});
-    t.assert(new RegExp('data-bind="ht-amt">' + frozen.totalWater.toFixed(1) + '<').test(activeSlot._innerHTML),
+    t.assert(new RegExp('data-bind="ht-amt">' + num1(cardWaterL(frozen)) + '<').test(activeSlot._innerHTML),
       'the Active Trip card states the same plan (one number, two surfaces)');
   });
 
@@ -796,21 +839,23 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot, {});
     const calcA = sb.sandbox.calculateScenario(sb.sandbox.dashboardScenario({}));
-    t.assert(new RegExp('data-bind="ht-amt">' + calcA.totalWater.toFixed(1) + '<').test(slot._innerHTML),
-      'precondition: card shows scenario A (' + calcA.totalWater.toFixed(1) + ' L)');
+    t.assert(new RegExp('data-bind="ht-amt">' + num1(cardWaterL(calcA)) + '<').test(slot._innerHTML),
+      'precondition: card shows scenario A (' + num1(cardWaterL(calcA)) + ' L, got '
+        + JSON.stringify((slot._innerHTML.match(/data-bind="ht-amt">([^<]*)/) || [])[1] || null) + ')');
 
     // The panel writes scenario B through the service, then announces it.
     storage.td_hydration_scenario = JSON.stringify({ activity: 'hike', intensity: 'high', temperature: 'hot' });
     const calcB = sb.sandbox.calculateScenario(sb.sandbox.dashboardScenario({}));
     sb.emitDoc('td:hydration-changed');
 
-    t.assert(new RegExp('data-bind="ht-amt">' + calcB.totalWater.toFixed(1) + '<').test(slot._innerHTML),
-      'card follows the announced scenario live (' + calcB.totalWater.toFixed(1) + ' L, no refresh)');
-    t.assert(!new RegExp('data-bind="ht-amt">' + calcA.totalWater.toFixed(1) + '<').test(slot._innerHTML),
+    t.assert(new RegExp('data-bind="ht-amt">' + num1(cardWaterL(calcB)) + '<').test(slot._innerHTML),
+      'card follows the announced scenario live (' + num1(cardWaterL(calcB)) + ' L, no refresh; got '
+        + JSON.stringify((slot._innerHTML.match(/data-bind="ht-amt">([^<]*)/) || [])[1] || null) + ')');
+    t.assert(!new RegExp('data-bind="ht-amt">' + num1(cardWaterL(calcA)) + '<').test(slot._innerHTML),
       'the previous scenario total is gone from the card');
     const miniB = slot._innerHTML.slice(slot._innerHTML.indexOf('widget-mini-preview'), slot._innerHTML.indexOf('class="ht-root"'));
     t.assert(new RegExp('class="ht-mini-fig"><span class="ht-mini-fig-num">'
-        + calcB.totalWater.toFixed(1) + '</span><span class="ht-mini-fig-unit">L</span>').test(miniB),
+        + num1(cardWaterL(calcB)) + '</span><span class="ht-mini-fig-unit">L</span>').test(miniB),
       'mini preview follows the announced scenario live too');
     t.assert(slot._innerHTML.indexOf('ht-scenario-badge') !== -1,
       'dashboard badge still shows "Your scenario" after the live sync');
@@ -1486,7 +1531,7 @@ async function runTests() {
     t.assert(scen.tripDays === 3, 'precondition: the scenario spans the trip’s three days');
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: draft });
-    const perDay = (Math.round((scen.totalWater / scen.tripDays) * 10) / 10).toFixed(1);
+    const perDay = num1(cardWaterL(scen) / scen.tripDays);
     t.assert(new RegExp('data-bind="ht-amt">' + perDay + '<').test(slot._innerHTML),
       'the dashboard shows the planner’s per-day water (' + perDay + ' L), not a private model’s');
     t.assert(slot._innerHTML.indexOf('>per day<') !== -1,

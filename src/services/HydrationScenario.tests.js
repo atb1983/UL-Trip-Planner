@@ -3248,6 +3248,33 @@ function loadDashboardSandbox(store, extraWindow) {
     'with no stated carry the bag is still the plan\u2019s total, dog included');
 })();
 
+(function theBagStatesWhatItPacksNotTheWholeTripNeed() {
+  // User report 2026-12-11: "we only carry 3 L. not 3.8 L. 3.8 L is the total
+  // planned water." A leg over the cap is carried in two parts — what the bag
+  // holds and what is gathered before the next stop — so the engine states the
+  // packed figure itself rather than leaving every card to subtract it again.
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const base = { origin: 'Sierra', activity: 'hike', intensity: 'high', durationDays: 4, distance: 40 };
+  const over = sandbox.calculateScenario(sandbox.tripDraftScenario(base));
+  assert(over.resupply.legsNeedingResupply.length > 0,
+    'precondition: a 4-day high-intensity hike needs more than one carry');
+  assert(over.resupply.waterPackedL === over.resupply.waterCarryCapacityL,
+    'over the cap the bag packs the cap, not the need (got ' + over.resupply.waterPackedL
+      + ' L against a ' + over.resupply.waterCarryCapacityL + ' L cap)');
+  assert(over.resupply.waterPackedL < over.resupply.waterToCarryL,
+    'and the gathered part is not in it (' + over.resupply.waterPackedL + ' of '
+      + over.resupply.waterToCarryL + ' L)');
+  const under = sandbox.calculateScenario(sandbox.tripDraftScenario(
+    Object.assign({}, base, { durationDays: 0.25, durationHours: 3, activity: 'walk', intensity: 'low', distance: 2 })));
+  assert(under.resupply.legsNeedingResupply.length === 0,
+    'precondition: a short easy walk fits its cap');
+  assert(under.resupply.waterPackedL === under.resupply.waterToCarryL,
+    'a plan inside its cap packs its whole load (got ' + under.resupply.waterPackedL + ')');
+})();
+
 (function canineEnergyScalesWithTheAnimal() {
   // User request 2026-12-07: "calculate correctly the pet water and pet food".
   // NRC RER = 70 · kg^0.75, so the crew's own dog is priced as the animal it
