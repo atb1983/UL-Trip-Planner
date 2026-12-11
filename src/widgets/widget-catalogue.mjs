@@ -269,7 +269,11 @@
       // audit-widget-plugin-mappings.tests.js fails on any drift between them.
       'travelHelper': '🆘',
       'adventureTeam': '👥',
-      'activities': '🏃‍♂️',
+      // `activities` is GONE from this map: the plugin is no longer declared in
+      // `fixtures/plugin-surfaces.json5`, so `globalIsPluginEnabled('activities')`
+      // is permanently false and no surface could ever read the entry — a key
+      // that names no plugin is unreachable data that reads as coverage
+      // (audit:widget-plugins check 7, same rule the retired `tips` key follows).
       'lifetime': '📊',
       'achievements': '🏆',
       'history': '📜',
@@ -315,7 +319,6 @@
       // asset stays for tips/TipsFull surfaces only.
       // 'travelHelper': 'travel tips.svg', — removed; use p.icon 🆘 instead
       'adventureTeam': 'adventure crew.svg',
-      'activities': 'activities customization.svg',
       'pitch': 'pitch guide.svg',
       'lifetime': 'stats.svg',
       'system': 'support.svg',
