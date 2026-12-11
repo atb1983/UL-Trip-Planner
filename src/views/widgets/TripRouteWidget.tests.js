@@ -716,6 +716,12 @@ const tester = new SimpleTester();
       'each mark carries the row it opens');
     t.assert(/aria-label="[^"]*Return trip[^"]*Open this row in the timeline"/.test(html),
       'and names the row in its own words');
+    // MARKS ONE MINUTE APART DO NOT BECOME ONE MARK (user request 2026-12-11):
+    // each keeps its own row, only its drawn spot is nudged to a hittable gap.
+    const lefts = (html.match(/tp-progress-mark--[a-z]+(?: tp-progress-mark--soon)?" style="left:([\d.]+)%/g) || [])
+      .map((s) => parseFloat((s.match(/left:([\d.]+)%/) || [])[1]));
+    t.assert(lefts.length === 2 && Math.abs(lefts[0] - lefts[1]) >= 2.5,
+      'two moments a minute apart are drawn apart, both still clickable (got ' + JSON.stringify(lefts) + ')');
     const bare = runSandbox({
       mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
       localStorage: g.localStorage,
@@ -781,6 +787,58 @@ const tester = new SimpleTester();
   // records the stop share is 0 for the whole first leg, so the bar sat dead;
   // the window needs no GPS, and its caption says that is what it measures.
   // Once a stop is logged the walk is the honest measure again (group 2b).
+  // WHERE YOU ARE, WHERE THE CLOCK IS, AND ONE STOP AHEAD (user request
+  // 2026-12-11: "add the user's avatar so we can see where the user is at …
+  // filled by elapsed time … make the markers better and more useful"). One
+  // track states three things without one pretending to be another: the fill is
+  // the walk (the share the bar's own value states), the clock is its own edge,
+  // and the walker's marker sits at the end of what was actually walked.
+  await tester.group('2e-b. The bar shows the walker, the clock edge and the stop ahead', (t) => {
+    const g = checkinGlobals(null);
+    const nowMs = Date.now();
+    const routeKey = ROUTE_DATA.routeId;
+    const startId = g.WaypointCheckins.waypointId(ROUTE_DATA.waypoints[0], 0);
+    g.WaypointCheckins.saveCheckins(
+      [{ wpId: startId, routeKey: routeKey, timestamp: nowMs - 600000 }], g.localStorage);
+    g.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ routeId: routeKey, startedAt: nowMs - 900000 }));
+    const { sandbox } = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage,
+      WaypointCheckins: g.WaypointCheckins,
+      atDeriveTripState: () => 'active',
+      WeatherHazards: {
+        tripWindowFromDraft: () => ({ startMs: nowMs - 3600000, endMs: nowMs + 3600000 })
+      }
+    });
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    const html = slot.innerHTML;
+    const you = html.match(/class="tr-you tr-you--([a-z]+)" style="left:([\d.]+)%;"[^>]*aria-label="([^"]*)"/);
+    t.assert(!!you, 'the walker has a marker on the bar');
+    t.assert(you && /You are here \u00b7 (not started yet|\d+% walked)/.test(you[3]),
+      'named for a screen reader with the share actually walked (got ' + (you ? you[3] : 'nothing') + ')');
+    // The marker wears the same pace as the bar, so the face and the words can
+    // never point different ways.
+    const paceClass = (html.match(/atf-status-bar atf-status-bar--([a-z]+)/) || [])[1];
+    t.assert(you && you[1] === paceClass,
+      'and wearing the pace the bar states, never a colour on its own (got '
+        + (you ? you[1] : 'nothing') + ' vs ' + paceClass + ')');
+    // The two measures stay separate: the fill is the walk, the clock its own
+    // edge, and the band between them is the drift a walker reads as "ahead".
+    t.assert(/class="tr-progress-clock" style="left:[\d.]+%;"/.test(html),
+      'elapsed time is drawn as its own edge rather than overwriting the fill');
+    t.assert(/tr-progress-drift tr-progress-drift--[a-z]+" style="left:[\d.]+%;width:/.test(html),
+      'and the gap between the walker and the clock is the drift band');
+    t.assert(/aria-valuetext="[^"]*of the trip window elapsed/.test(html),
+      'the clock share is in the bar\u2019s own value, so the edge is not shape alone (§5.2)');
+    // ONE stop ahead is marked too, so the bar answers "where is the next stop
+    // from me" and not only "where have I been".
+    t.assert(/atf-status-bar-tick--todo/.test(html), 'the next stop ahead is marked');
+    t.assert(/atf-status-bar-tick--next/.test(html), 'beside the one being walked to');
+  });
+
   await tester.group('2f. Before the first check-in the bar measures the trip window', (t) => {
     const g = checkinGlobals(null);
     const nowMs = Date.now();
