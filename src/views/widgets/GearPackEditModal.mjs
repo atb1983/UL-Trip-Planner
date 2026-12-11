@@ -1925,6 +1925,14 @@ function renderGearPackEditFooter(footEl, context) {
   // the button is about to do, which is the same class of lie in the other
   // direction.
   var toUnpackN = packedCount;
+  // Keep the list-scoped caption consistent with the real packed count when the
+  // visible-name scan misses a packed row (e.g. a plan/ghost row name mismatch):
+  // never show "0 of 41" beside an "Unpack All 1" action.
+  if (packedCount > shownPacked && shownTotal > 0) {
+    shownPacked = Math.min(packedCount, shownTotal);
+    shownPct = shownTotal > 0 ? Math.round((shownPacked / shownTotal) * 100) : 0;
+    toPackN = Math.max(0, shownTotal - shownPacked);
+  }
   var packDisabled = !hasChecklist && visibleNames.length === 0;
   var unpackDisabled = packedCount <= 0;
   // The two reports (Summary / Pack Load Map) moved to the header action
@@ -2257,7 +2265,7 @@ function renderGearPackEditFooter(footEl, context) {
     // green confirm treatment.
     ctaIco = ICO_OK;
     ctaLbl = hasChecklist
-      ? tFormat('widget.gearpack.modal.confirmCount', 'Confirm gear packed ({packed}/{total})', { packed: shownPacked, total: shownTotal })
+      ? tFormat('widget.gearpack.modal.confirmCount', 'Confirm gear packed ({packed}/{total})', { packed: Math.max(shownPacked, packedCount), total: shownTotal })
       : t('widget.gearWeight.confirmBare', 'Confirm gear packed');
     ctaCls = ' dialed';
   }
