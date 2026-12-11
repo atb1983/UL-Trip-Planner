@@ -839,6 +839,40 @@ const tester = new SimpleTester();
     t.assert(/atf-status-bar-tick--next/.test(html), 'beside the one being walked to');
   });
 
+  // ONE BAR PER TRAIL (user request 2026-12-11: the progress bar MOVED to the
+  // Active Trip hero footer, left of the CTA). While that footer carries it the
+  // card must not draw a second one; anywhere without the footer (the
+  // dashboard) the card keeps its bar, or the walk would state no progress at
+  // all.
+  await tester.group('2e-c. The card stands down while the hero footer carries the bar', (t) => {
+    const g = checkinGlobals(null);
+    const nowMs = Date.now();
+    const mountWith = (ownsBar) => {
+      const { sandbox } = runSandbox({
+        mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+        localStorage: g.localStorage,
+        WaypointCheckins: g.WaypointCheckins,
+        atDeriveTripState: () => 'active',
+        atHeroProgressOwnsBar: () => ownsBar,
+        WeatherHazards: {
+          tripWindowFromDraft: () => ({ startMs: nowMs - 3600000, endMs: nowMs + 3600000 })
+        }
+      });
+      const slot = createMockElement('div');
+      slot.setAttribute('data-widget-state', 'expanded');
+      sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+      return slot.innerHTML;
+    };
+    const footerOwns = mountWith(true);
+    t.assert(footerOwns.indexOf('class="tr-progress"') === -1,
+      'on the trail the footer is the ONE bar: the card draws no copy');
+    t.assert(footerOwns.indexOf('class="tr-checkin"') !== -1,
+      'but the card still states the action (only the bar stood down)');
+    const cardOwns = mountWith(false);
+    t.assert(cardOwns.indexOf('class="tr-progress"') !== -1,
+      'without the footer (the dashboard) the card keeps its own bar');
+  });
+
   await tester.group('2f. Before the first check-in the bar measures the trip window', (t) => {
     const g = checkinGlobals(null);
     const nowMs = Date.now();

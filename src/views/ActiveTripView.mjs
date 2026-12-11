@@ -2423,6 +2423,27 @@ var AT_HERO_TEMPLATE = `
          expands into an inline list under the footer, not a popover: the
          footer is the hero's last row, so a popover would have to open upward
          into the hero (clipping + positioning + focus trap) for three rows. -->
+    <!-- TRIP PROGRESS, LEFT OF THE CTA (user request 2026-12-11: "move the
+         progress bar … place it here (to the left of the CTA) and it is only
+         visible when the user starts the trip (on trail)"). It used to live in
+         the Trip Route card, where reading it meant looking away from the
+         action. atHydrateHeroProgress owns it: hidden before departure and
+         after the finish, and while it is shown the card drops its own copy
+         (atHeroProgressOwnsBar) so there is one bar per trail. -->
+    <div class="hf-progress" id="at-hero-progress" hidden>
+      <span class="hf-progress-head">
+        <span class="hf-progress-pct" id="at-progress-pct">0%</span>
+        <span class="hf-progress-pace" id="at-progress-pace" data-i18n="at.footer.progressOn">on schedule</span>
+      </span>
+      <span class="hf-progress-track" id="at-progress-track" role="progressbar"
+            aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+            aria-label="Trip progress" data-i18n-aria-label="at.footer.progressAria">
+        <span class="hf-progress-fill" id="at-progress-fill"></span>
+        <span class="hf-progress-clock" id="at-progress-clock" hidden></span>
+        <span class="hf-progress-marks" id="at-progress-marks" aria-hidden="true"></span>
+        <span class="hf-progress-you" id="at-progress-you" role="img" aria-label="You are here"></span>
+      </span>
+    </div>
     <div class="hf-btn-group">
       <!-- Paused trip (user request 2026-12-03: "if paused mode, add a CTA to
            the left of the current CTA so we can resume"). Resume lived ONLY in
@@ -16251,8 +16272,257 @@ function atFooterGearPillShown(state, cs) {
   } catch (_) { return false; }
 }
 
+// ── Trip progress, BESIDE THE CTA (user request 2026-12-11: "move the progress
+// bar … place it here (to the left of the CTA) and it is only visible when the
+// user starts the trip (on trail)"). It used to be drawn only by the Trip Route
+// card, so a walking user had to look away from the action to read it. The
+// footer now carries it and the card stands its copy down while it does
+// (`atHeroProgressOwnsBar`), so there is still exactly ONE bar per trick.
+//
+// Every figure is read from the seam that owns it: RouteUiHelpers for the
+// route's legs and the progress estimate, WaypointCheckins for the trip-scoped
+// records (its own tripStartMs + sinceFilter, the same pair the card uses),
+// atTripWindowEndInfo for the planned window and atTimelineUpcomingMarks for the
+// timeline's moments. Nothing here re-derives a stop id, a leg or a window.
+var atHeroProgressTimer = null;
+var AT_HERO_PROGRESS_TICK_MS = 30000;
+
+function atHeroProgressAvatarHtml() {
+  var id = null;
+  try {
+    if (typeof window !== 'undefined' && window.__userIdentity && typeof window.__userIdentity === 'object') {
+      id = window.__userIdentity;
+    }
+    if (!id && typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('td_user_profile');
+      if (raw) id = JSON.parse(raw) || null;
+    }
+  } catch (_) { id = null; }
+  var url = id ? String(id.avatarUrl || id.photoURL || '') : '';
+  // A free-text avatar URL is only ever loaded as an http(s) image (AGENTS §3.6).
+  if (url && /^https?:\/\//i.test(url)) {
+    return '<img src="' + String(url).replace(/"/g, '&quot;') + '" alt="" aria-hidden="true">';
+  }
+  var name = id ? String(id.name || id.displayName || '') : '';
+  var initial = name ? name.trim().charAt(0).toUpperCase() : '';
+  return initial ? '<span aria-hidden="true">' + initial.replace(/</g, '&lt;') + '</span>' : '\u2022';
+}
+
+/** The live walk as the footer bar needs it, or null when the trip is not on
+ *  trail (before departure, after the finish) or has no route to measure. */
+function atHeroProgressModel() {
+  var st = '';
+  try { st = String(atDeriveTripState() || ''); } catch (_) { st = ''; }
+  if (st !== 'active' && st !== 'paused') return null;
+  var route = null;
+  try { route = globalGetActiveTripRoute(); } catch (_) { route = null; }
+  var wps = (route && Array.isArray(route.waypoints)) ? route.waypoints : [];
+  if (wps.length < 2) return null;
+  var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+  if (!RH || typeof RH.computeRouteStats !== 'function') return null;
+  var stats = null;
+  try {
+    stats = RH.computeRouteStats({
+      waypoints: wps, routeFeature: route.routeFeature, distance: route.distance,
+      transportMode: route.transportMode, activity: route.activity
+    });
+  } catch (_) { stats = null; }
+  var dist = (stats && typeof stats.dist === 'number' && stats.dist > 0) ? stats.dist : 0;
+  if (!dist) return null;
+  var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+  var draft = {};
+  try { draft = atReadRawTripDraft() || {}; } catch (_) { draft = {}; }
+  var list = [];
+  try {
+    if (WC && typeof WC.loadCheckins === 'function' && window.localStorage) {
+      list = WC.loadCheckins(window.localStorage, atRouteKey(draft)) || [];
+    }
+  } catch (_) { list = []; }
+  // THIS trip's records only — the store's own start rule, applied before any
+  // fact is read (a previous trip's Start must not tick this bar).
+  try {
+    if (WC && typeof WC.tripStartMs === 'function' && typeof WC.sinceFilter === 'function') {
+      var since = WC.tripStartMs(draft);
+      if (since != null) list = WC.sinceFilter(list, since) || [];
+    }
+  } catch (_) { /* the raw list beats no list */ }
+  var passed = {};
+  for (var c = 0; c < list.length; c++) {
+    var rec = list[c] || {};
+    if (rec.wpId != null) passed[String(rec.wpId)] = true;
+  }
+  var idOf = function (wp, k) {
+    return (WC && typeof WC.waypointId === 'function') ? WC.waypointId(wp, k) : ('wp-' + k);
+  };
+  var legs = (stats && Array.isArray(stats.legs)) ? stats.legs : [];
+  var lastIdx = -1;
+  for (var j = 0; j < wps.length; j++) {
+    if (passed[String(idOf(wps[j], j))]) lastIdx = j;
+  }
+  var km = (lastIdx >= 0 && typeof legs[lastIdx] === 'number') ? legs[lastIdx] : 0;
+  var isEstimate = false;
+  var startMs = 0;
+  try { startMs = Number(WC.tripStartMs(draft)) || 0; } catch (_) { startMs = 0; }
+  try {
+    if (typeof RH.routeProgressEstimate === 'function') {
+      var est = RH.routeProgressEstimate({
+        legs: legs, routeDist: dist, routeDuration: (stats && stats.duration),
+        waypoints: wps, checkins: list, lastDoneIdx: lastIdx, wpId: idOf,
+        startMs: startMs, nowMs: Date.now()
+      });
+      if (est && isFinite(est.km)) { km = est.km; isEstimate = !!est.isEstimate; }
+    }
+  } catch (_) { /* the confirmed checkpoint stands */ }
+  var pct = Math.max(0, Math.min(99, Math.round((km / dist) * 100)));
+  // The clock: the share of the planned window already spent. Only a window that
+  // has BEGUN is a clock (an early start must not read negative), and only an
+  // active trip states one (`atTripWindowEndInfo` is its owner).
+  var clockPct = null;
+  var win = null;
+  try { win = atTripWindowEndInfo(); } catch (_) { win = null; }
+  var winStart = win ? Number(win.plannedStartMs) || 0 : 0;
+  var winEnd = win ? Number(win.plannedEndMs) || 0 : 0;
+  if (winStart > 0 && winEnd > winStart && Date.now() >= winStart) {
+    clockPct = Math.round(Math.max(0, Math.min(100, ((Date.now() - winStart) / (winEnd - winStart)) * 100)));
+  }
+  var pace = 'on';
+  if (clockPct != null) {
+    if (pct - clockPct >= 8) pace = 'ahead';
+    else if (clockPct - pct >= 8) pace = 'behind';
+  }
+  // The timeline's own moments, placed on the same clock the edge is drawn on.
+  var marks = [];
+  try {
+    if (winStart > 0 && winEnd > winStart && typeof window.atTimelineUpcomingMarks === 'function') {
+      var ups = window.atTimelineUpcomingMarks(Date.now()) || [];
+      var seen = {};
+      for (var k = 0; k < ups.length && marks.length < 6; k++) {
+        var mk = ups[k] || {};
+        var at = Number(mk.at);
+        if (!isFinite(at) || at < winStart || at > winEnd) continue;
+        var cat = String(mk.cat || 'plan');
+        if (seen[cat]) continue;
+        seen[cat] = true;
+        marks.push({
+          pct: Math.round(Math.max(0.5, Math.min(99.5, ((at - winStart) / (winEnd - winStart)) * 100)) * 10) / 10,
+          cat: cat
+        });
+      }
+    }
+  } catch (_) { marks = []; }
+  return {
+    pct: pct, km: km, dist: dist, isEstimate: isEstimate,
+    clockPct: clockPct, pace: pace, marks: marks,
+    done: lastIdx + 1, total: wps.length
+  };
+}
+
+var AT_HERO_MARK_TINT = {
+  plan: '#06b6d4', live: '#34d399', advice: '#a78bfa', weather: '#ef4444',
+  sun: '#fbbf24', notes: '#f472b6', journal: '#818cf8', intake: '#2dd4bf', pitch: '#a3e635'
+};
+
+function atHeroProgressStop() {
+  if (atHeroProgressTimer == null) return;
+  try { clearInterval(atHeroProgressTimer); } catch (_) { /* best-effort */ }
+  atHeroProgressTimer = null;
+}
+
+function atHeroProgressStart() {
+  if (atHeroProgressTimer != null || typeof setInterval !== 'function') return;
+  atHeroProgressTimer = setInterval(function () {
+    try {
+      var c = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
+        ? document.querySelector('#at-canvas') : null;
+      if (!c) { atHeroProgressStop(); return; }
+      atHydrateHeroProgress(c);
+    } catch (_) { atHeroProgressStop(); }
+  }, AT_HERO_PROGRESS_TICK_MS);
+  // A timer must never hold a headless test run (or a closed tab) open.
+  try { if (atHeroProgressTimer && typeof atHeroProgressTimer.unref === 'function') atHeroProgressTimer.unref(); } catch (_) {}
+}
+
+/** Write the footer bar for the CURRENT model. Hidden (and the timer stopped)
+ *  when the trip is not on trail: nothing claims progress before the start or
+ *  after the finish. */
+function atHydrateHeroProgress(canvas) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  var host = canvas.querySelector('#at-hero-progress');
+  if (!host) return;
+  var m = null;
+  try { m = atHeroProgressModel(); } catch (_) { m = null; }
+  if (!m) {
+    if ('hidden' in host) host.hidden = true; else host.setAttribute('hidden', '1');
+    atHeroProgressStop();
+    return;
+  }
+  if ('hidden' in host) host.hidden = false; else host.setAttribute('hidden', '');
+  var q = function (sel) { return canvas.querySelector(sel); };
+  var pctEl = q('#at-progress-pct');
+  var paceEl = q('#at-progress-pace');
+  var track = q('#at-progress-track');
+  var fill = q('#at-progress-fill');
+  var clock = q('#at-progress-clock');
+  var marksEl = q('#at-progress-marks');
+  var youEl = q('#at-progress-you');
+  var pctTxt = (m.isEstimate ? '~' : '') + m.pct + '%';
+  if (pctEl) pctEl.textContent = pctTxt;
+  // The pace word is a real word, not just a tint (§5.2): it rides the i18n
+  // walker, so a locale flip re-translates it like every other label.
+  var paceKey = (m.pace === 'ahead') ? 'at.footer.progressAhead'
+    : (m.pace === 'behind' ? 'at.footer.progressBehind' : 'at.footer.progressOn');
+  if (paceEl) {
+    var cur = null;
+    try { cur = paceEl.getAttribute('data-i18n'); } catch (_) { cur = null; }
+    if (cur !== paceKey) {
+      paceEl.setAttribute('data-i18n', paceKey);
+      atReapplyI18n();
+    }
+  }
+  if (fill && fill.style) fill.style.width = m.pct + '%';
+  if (clock) {
+    if (m.clockPct == null) {
+      if ('hidden' in clock) clock.hidden = true; else clock.setAttribute('hidden', '1');
+    } else {
+      if ('hidden' in clock) clock.hidden = false; else clock.setAttribute('hidden', '');
+      if (clock.style) clock.style.left = Math.max(1, Math.min(99, m.clockPct)) + '%';
+    }
+  }
+  if (marksEl) {
+    var html = '';
+    for (var i = 0; i < m.marks.length; i++) {
+      var mk = m.marks[i];
+      var tint = AT_HERO_MARK_TINT[mk.cat] || '#94a3b8';
+      html += '<span class="hf-progress-mark" style="left:' + mk.pct + '%;--hf-mark:' + tint + '"></span>';
+    }
+    try { marksEl.innerHTML = html; } catch (_) {}
+  }
+  // The marker stands at the end of what was actually WALKED; its offset from
+  // the clock edge IS the schedule answer.
+  if (youEl) {
+    var youPos = Math.max(3, Math.min(97, m.pct));
+    if (youEl.style) youEl.style.left = youPos + '%';
+    try {
+      youEl.className = 'hf-progress-you hf-progress-you--' + m.pace;
+      var paceWord = m.pace === 'ahead' ? 'ahead' : (m.pace === 'behind' ? 'behind' : 'on schedule');
+      youEl.setAttribute('aria-label', pctTxt + ' \u00b7 ' + paceWord);
+    } catch (_) { /* best-effort */ }
+    try { youEl.innerHTML = atHeroProgressAvatarHtml(); } catch (_) {}
+  }
+  if (track) {
+    try {
+      track.setAttribute('aria-valuenow', String(m.pct));
+      track.setAttribute('aria-valuetext', pctTxt + ' \u00b7 ' + m.km.toFixed(1) + ' / '
+        + m.dist.toFixed(1) + ' km \u00b7 ' + m.done + '/' + m.total
+        + (m.clockPct != null ? ' \u00b7 ' + m.clockPct + '%' : ''));
+    } catch (_) { /* best-effort */ }
+  }
+  atHeroProgressStart();
+}
+
 function atHydrateDeployBtn(canvas) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
+  try { atHydrateHeroProgress(canvas); } catch (_) { /* best-effort */ }
   var btn = canvas.querySelector('#at-deploy-btn');
   if (!btn || typeof btn.querySelector !== 'function') return;
   var state = atDeriveTripState();
@@ -29852,6 +30122,19 @@ if (typeof window !== 'undefined') {
   // scripts/window-namespace-repo-baseline.json like every other global here.
   window.atRoutePanelToSideInspector = atRoutePanelToSideInspector;
   window.globalOpenActiveTripMap = globalOpenActiveTripMap;
+  // DOES THE HERO FOOTER ALREADY CARRY THIS TRIP'S PROGRESS BAR? The Trip Route
+  // card asks before drawing its own copy, so one walk never shows two bars
+  // (the bar moved to the footer beside the CTA — user request 2026-12-11).
+  // False on any host without the Active Trip canvas (the dashboard), where the
+  // card keeps its bar and nothing else states the progress.
+  window.atHeroProgressOwnsBar = function () {
+    try {
+      if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return false;
+      if (!document.querySelector('#at-canvas')) return false;
+      var st = atDeriveTripState();
+      return st === 'active' || st === 'paused';
+    } catch (_) { return false; }
+  };
   // THE FULL READ-ONLY MAP, ON THE WINDOW (user report 2026-12-11: "tapping
   // [the Map rail tab] should also open the same as when we tap [the route
   // map]"). The route panel's map, the route card's preview and the rail's Map

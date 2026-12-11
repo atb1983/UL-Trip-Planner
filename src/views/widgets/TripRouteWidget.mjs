@@ -1798,6 +1798,15 @@
 
   function _progressRowHtml(data, stats, state) {
     if (!state || !state.total) return '';
+    // ONE BAR PER TRAIL (user request 2026-12-11: the progress bar MOVED to the
+    // Active Trip hero footer, beside the CTA). While that footer is carrying it
+    // for this trip — the Active Trip canvas, trip on trail — this card does not
+    // draw a second one. Anywhere else (the dashboard, a pre-start plan) the
+    // footer does not exist and the card keeps its bar.
+    try {
+      if (typeof window !== 'undefined' && typeof window.atHeroProgressOwnsBar === 'function'
+          && window.atHeroProgressOwnsBar()) return '';
+    } catch (_) { /* no seam → the card's own bar stands */ }
     var pp = _progressPct(_progressModel(data, stats, state), state);
     var pct = pp.pct;
     var pctTxt = (pp.isEstimate ? '~' : '') + pct + '%';

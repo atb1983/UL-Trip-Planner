@@ -7255,6 +7255,111 @@
   @media (prefers-reduced-motion: reduce) {
     .predep-checks-panel .predep-checks-row-go { transition: none; }
   }
+  /* TRIP PROGRESS, LEFT OF THE CTA (user request 2026-12-11: "move the progress
+     bar … place it here (to the left of the CTA) and it is only visible when the
+     user starts the trip"). A compact reading of the walk: the share done, the
+     pace word, and one track that carries the walk's fill, the planned clock as
+     its own edge, the timeline's moments and the walker's own marker. Hidden by
+     `hidden` before departure and after the finish. */
+  .hf-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 0 0 auto;
+    width: 132px;
+    min-width: 0;
+    margin-left: auto; }
+  .hf-progress[hidden] { display: none; }
+  .hf-progress-head {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0; }
+  .hf-progress-pct {
+    font-family: var(--font-display, 'Sora', sans-serif);
+    font-size: 11px;
+    font-weight: 850;
+    color: var(--text-primary, #f8fafc);
+    font-variant-numeric: tabular-nums; }
+  .hf-progress-pace {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    color: var(--text-tertiary, #94a3b8);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis; }
+  .hf-progress-track {
+    position: relative;
+    display: block;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.09); }
+  .hf-progress-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(6, 182, 212, 0.95), rgba(16, 185, 129, 0.95));
+    transition: width 0.3s ease; }
+  .hf-progress-clock {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 2px;
+    margin-left: -1px;
+    border-radius: 2px;
+    background: rgba(248, 250, 252, 0.9);
+    box-shadow: 0 0 0 1px rgba(2, 6, 23, 0.5); }
+  .hf-progress-clock[hidden] { display: none; }
+  .hf-progress-marks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none; }
+  .hf-progress-mark {
+    position: absolute;
+    top: -2px;
+    width: 3px;
+    height: 10px;
+    margin-left: -1.5px;
+    border-radius: 2px;
+    background: var(--hf-mark, #94a3b8); }
+  /* "You are here": the avatar wears the pace ring the word beside the bar
+     states, so the marker and the sentence never point different ways. */
+  .hf-progress-you {
+    position: absolute;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: #0b1220;
+    color: #f8fafc;
+    font-family: var(--font-display, 'Sora', sans-serif);
+    font-size: 7px;
+    font-weight: 900;
+    line-height: 1;
+    box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.95); }
+  .hf-progress-you--ahead { box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.95); }
+  .hf-progress-you--behind { box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.95); }
+  .hf-progress-you img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  @media (prefers-reduced-motion: reduce) {
+    .hf-progress-fill { transition: none; }
+  }
+  @media (max-width: 900px) {
+    .hf-progress { width: 96px; }
+    .hf-progress-pace { display: none; }
+  }
+  @media (max-width: 560px) {
+    .hf-progress { width: 76px; }
+    .hf-progress-marks { display: none; }
+  }
   .hf-btn-group {
     display: flex;
     align-items: center;
