@@ -3964,6 +3964,55 @@ tester.group('Group 13-C2c — the hero gear chip opens a developer row list', f
     'the header line confronts the ratio with the checklist\u2019s own ticks (got '
       + (body.match(/[^>]*Checklist ticks:[^<]*/) || '') + ')');
 
+  // THE PLAN'S MIRRORED LINES ARE ONE ROW IN THIS LIST TOO (user report
+  // 2026-12-11: "it is not grouping the hydration and nutrition elements, and
+  // it is counting [Baked oat flapjack …] as individual"). `snapshotRows` names
+  // every line the model draws; the list states the SECTION once — packed from
+  // the section's own answer — instead of a group tagged "not packed" above
+  // its own unpacked-looking members.
+  const planCtx = makeCtx(true);
+  const planBridge = function () { return { packed: 2, total: 37, unpacked: ['Stove'] }; };
+  planBridge.snapshotRows = function () {
+    return [
+      { name: 'Baked oat flapjack', g: 120 },
+      { name: 'Instant mash & cheese', g: 390 },
+      { name: 'Hydration & Nutrition Planner', g: 5020, syncId: 'hyd:group' },
+      { name: 'Tent', g: 2100 },
+    ];
+  };
+  planBridge.packedKeys = function () { return { tent: true, hydnp: true }; };
+  planBridge.isPlanRow = function (name) { return name === 'Baked oat flapjack' || name === 'Instant mash & cheese'; };
+  planBridge.planSectionPacked = function () { return true; };
+  planCtx.sandbox.window.atHydrateHeroGearPacked(planCtx.canvas);
+  planCtx.sandbox.window.gearPackChecklistProgress = planBridge;
+  planCtx.listeners.click({ preventDefault: function () {} });
+  const planBody = String((planCtx.modals[0] || {}).bodyHtml || '');
+  tester.assert(planBody.indexOf('Baked oat flapjack') === -1 && planBody.indexOf('Instant mash & cheese') === -1,
+    'the plan\u2019s meals are not listed as individual rows');
+  tester.assert(planBody.indexOf('Hydration &amp; Nutrition Planner') !== -1 || planBody.indexOf('Hydration & Nutrition Planner') !== -1,
+    'the section is listed once, by its own name');
+  tester.assert(/<li class="at-gear-debug-row"[\s\S]{0,400}Hydration &(?:amp; )?Nutrition Planner[\s\S]{0,400}at-gear-debug-tag--on/.test(planBody),
+    'and it reads PACKED from the section\u2019s own answer, not from a line\u2019s tick');
+  tester.assert(/Packed \(2\)/.test(planBody),
+    'the packed list is the gear row plus the section — not two gear rows and a group (got '
+      + (planBody.match(/Packed \(\d+\)/) || [''])[0] + ')');
+
+  // …AND AN UNPACKED SECTION IS ONE ROW TO PACK, in the list that says what is left.
+  const openCtx = makeCtx(true);
+  const openBridge = function () { return { packed: 1, total: 37, unpacked: ['Hydration & Nutrition Planner', 'Stove'] }; };
+  openBridge.snapshotRows = planBridge.snapshotRows;
+  openBridge.packedKeys = function () { return { tent: true }; };
+  openBridge.isPlanRow = planBridge.isPlanRow;
+  openBridge.planSectionPacked = function () { return false; };
+  openCtx.sandbox.window.atHydrateHeroGearPacked(openCtx.canvas);
+  openCtx.sandbox.window.gearPackChecklistProgress = openBridge;
+  openCtx.listeners.click({ preventDefault: function () {} });
+  const openBody = String((openCtx.modals[0] || {}).bodyHtml || '');
+  tester.assert(/Not packed[\s\S]*Hydration &(?:amp; )?Nutrition Planner/.test(openBody),
+    'an unpacked section is listed once among the rows still to pack');
+  tester.assert(openBody.indexOf('Baked oat flapjack') === -1,
+    'and its mirrored lines are still not rows of their own');
+
   // KEYBOARD → Enter and Space open the same list (a role=button must work).
   ctx.modals.length = 0;
   if (typeof ctx.listeners.keydown === 'function') {

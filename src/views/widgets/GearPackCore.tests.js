@@ -446,6 +446,36 @@ async function runTests() {
         && /Hydration/.test(mealsUnpacked.unpacked[0]),
       'and unpacking it leaves ONE row to pack, named as the section (got '
         + JSON.stringify(mealsUnpacked) + ')');
+
+    // …AND THE MEAL IS REMEMBERED AS THE PLAN'S ROW (user report 2026-12-11:
+    // the Active Trip's row list counted the meals one by one under a group
+    // that read "not packed"). A meal the planner syncs carries no plan-row
+    // record and a ghost with no `src`, so the surface that draws the plan
+    // records the names — one writer, additive, never a second key.
+    const bare = buildCore({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', category: 'Shelter', weight: 1200 }]),
+        'td_gear_checklist': JSON.stringify({
+          Tent: true, 'Baked oat flapjack': true, 'Instant mash & cheese': true,
+        }),
+        'td_gear_packed_missing': JSON.stringify({
+          'Baked oat flapjack': { wt: 120, cat: 'Cook & Hydration', sub: 'Food' },
+          'Instant mash & cheese': { wt: 390, cat: 'Cook & Hydration', sub: 'Food' },
+        }),
+      },
+      lastApiResult: { totalList: [{ name: 'Tent', category: 'Shelter', weight: 1200 }] },
+    });
+    bare.api._setRenderedSubjectRows([{ name: 'Tent' }, { name: 'Baked oat flapjack' }]);
+    const before = bare.api.gearPackChecklistProgress();
+    bare.api.gearPackRememberPlanRows(['Baked oat flapjack', 'Instant mash & cheese']);
+    const after = bare.api.gearPackChecklistProgress();
+    t.assert(bare.api.gearPackIsPlanRow('Baked oat flapjack') === true,
+      'the recorded name answers as a plan row');
+    t.assert(before.total === 3 && before.packed === 3 && after.total === 2 && after.packed === 2,
+      'so the meal folds into the section\u2019s one row instead of counting as gear (got '
+        + after.packed + '/' + after.total + ' after ' + before.packed + '/' + before.total + ')');
+    t.assert(bare.api.gearPackRememberPlanRows(['Baked oat flapjack']) === 0,
+      'a second call records nothing — remembering is additive, never a rewrite');
   });
 
   await tester.group('a stale plan amount the list no longer draws is out of the denominator', (t) => {

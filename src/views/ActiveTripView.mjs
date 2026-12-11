@@ -23161,12 +23161,51 @@ function atGearPackDebugModel() {
       var nk = _atNormGearName(name);
       return !!nk && !!tickedSet && tickedSet[nk] === true;
     };
+    // THE PLAN'S LINES ARE ONE ROW HERE TOO (user report 2026-12-11: "it is not
+    // grouping the hydration and nutrition elements, and it is counting
+    // [Baked oat flapjack … ] as individual"). `snapshotRows` is the list's
+    // model, so it names every mirrored line; this view draws the SECTION once
+    // — the group row the model already states — and its state is the section's
+    // own answer, never a single line's leftover tick.
+    var isPlanLine = function (name, syncId) {
+      var sid = String(syncId || '');
+      if (sid === 'hyd:group') return false;
+      try {
+        if (bridge && typeof bridge.isPlanRow === 'function' && name) return bridge.isPlanRow(name) === true;
+      } catch (_) { /* fall through to the derived-row id */ }
+      return /^hyd:/.test(sid);
+    };
+    var sectionPacked = false;
+    try {
+      sectionPacked = !!(bridge && typeof bridge.planSectionPacked === 'function'
+        && bridge.planSectionPacked() === true);
+    } catch (_) { sectionPacked = false; }
+    var planLines = 0;
     var i;
     for (i = 0; i < rows.length; i++) {
       var r = rows[i] || {};
       var nm = String(r.name || '');
       if (!nm) continue;
-      out.packed.push({ name: nm, g: Number(r.g) || 0, ghost: !!ghosts[_atNormGearName(nm)], ticked: isTicked(nm), syncId: String(r.syncId || '') });
+      var sid = String(r.syncId || '');
+      if (isPlanLine(nm, sid)) { planLines++; continue; }
+      var isGroup = sid === 'hyd:group';
+      out.packed.push({
+        name: nm,
+        g: Number(r.g) || 0,
+        ghost: !!ghosts[_atNormGearName(nm)],
+        ticked: isGroup ? sectionPacked : isTicked(nm),
+        syncId: sid
+      });
+    }
+    // A section that is NOT packed is one row to pack, not five lines: move the
+    // group row to the list that names what is left.
+    if (planLines > 0 && !sectionPacked) {
+      for (i = out.packed.length - 1; i >= 0; i--) {
+        if (out.packed[i] && out.packed[i].syncId === 'hyd:group') {
+          var moved = out.packed.splice(i, 1)[0];
+          out.unpacked.unshift(moved);
+        }
+      }
     }
     if (!out.packed.length) {
       // No edit-modal view model yet: the KEY SET still names the count, only
