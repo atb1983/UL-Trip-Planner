@@ -2613,6 +2613,8 @@ function frozenTripResult(store) {
     }
     if (Number(data.deployStamp) !== stamp || !data.result) return null;
     if (Number(data.v) !== FROZEN_PLAN_VERSION) return null;
+    // A SNAPSHOT TAKEN FOR ANOTHER TRIP IS NOT THIS TRIP'S PLAN.
+    if (!_snapshotBelongsToThisTrip(data, store)) return null;
     // A SNAPSHOT THAT LOST THE ANIMALS IS NOT THIS TRIP'S PLAN. Version 5 retired
     // the snapshots that kept the totals only; this is the same loss one
     // generation later — the snapshot records the animals' food and not their
@@ -2689,6 +2691,8 @@ function freezeTripResult(result, store) {
     var shape = _tripShape(draftAtFreeze);
     st.setItem(FROZEN_PLAN_KEY, JSON.stringify({
       v: FROZEN_PLAN_VERSION, deployStamp: stamp, at: Date.now(),
+      // WHICH TRIP THIS WAS TAKEN FOR (see `_snapshotBelongsToThisTrip`).
+      tripId: _tripCreationTime(draftAtFreeze) || '',
       windowDays: windowDays, shape: shape || null, result: result
     }));
     return true;
@@ -3118,6 +3122,41 @@ function _draftForPlanLength(store) {
  * witness is left alone, because a plan is never shrunk by a draft it did not
  * come from (a resumed trip can legitimately quote the window it started with).
  */
+/**
+ * Was this snapshot taken for the trip that is asking for it?
+ *
+ * `td_hnp_frozen_plan` is ONE record, and it used to be bound to the running
+ * app rather than to a trip: a deploy stamp, the window it priced, and the
+ * trip's SHAPE (activity · days · km). Two trips of the same shape therefore
+ * passed every witness — and the very next trip down a familiar walk is exactly
+ * that shape (hike, one day, no distance yet). A new trip then quoted the old
+ * trip's water, food and electrolytes as its own recommendation, which reads as
+ * "the planner is stuck on the last trip" (user report 2026-12-11).
+ *
+ * The trip's creation time is the identity the stepped amounts already use
+ * (`planAdjustKey` appends `::c<createdAt>` for the same reason), so the
+ * snapshot records it and a reader compares it. Legacy records carry no id:
+ * they are refused when the trip asking was CREATED AFTER the snapshot was
+ * taken — a snapshot cannot be the starting plan of a trip that did not exist
+ * yet. When no creation time can be read for the current draft (a partial boot,
+ * a resume before the created record lands) the recorded witnesses still decide,
+ * because refusing on absence would recompute a resumed trip's confirmed plan.
+ */
+function _snapshotBelongsToThisTrip(data, store) {
+  try {
+    var d = _draftForPlanLength(store);
+    var mine = _tripCreationTime(d);
+    var recorded = String((data && data.tripId) || '');
+    if (recorded && mine) return recorded === mine;
+    if (recorded) return true;              // no identity to compare — witnesses decide
+    if (!mine) return true;
+    var at = Number(data && data.at) || 0;
+    var mineAt = Date.parse(mine);
+    if (at > 0 && isFinite(mineAt) && mineAt > at + 1000) return false;
+    return true;
+  } catch (_) { return true; }
+}
+
 function _snapshotPricesTheWindowItWasTakenFor(data, store) {
   try {
     var stated = Number(data && data.result && data.result.tripDays);
@@ -3408,6 +3447,7 @@ function recalculateTripPlan(draft, store, opts) {
     st.setItem(FROZEN_PLAN_KEY, JSON.stringify({
       v: FROZEN_PLAN_VERSION,
       deployStamp: stamp,
+      tripId: _tripCreationTime(draftForWitness) || '',
       at: frozenAt,
       recalculatedAt: Date.now(),
       windowDays: windowDays,

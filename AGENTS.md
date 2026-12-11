@@ -332,7 +332,8 @@ State: problem + user/operational impact; scope + non-goals; files changed; data
  - **Dead source gate:** `npm run audit:dead-source` finds superseded files; `npm run prune:served` removes sourceless served files at build.
  - **Doc inventory gate:** `npm run audit:doc-inventory` enforces doc hygiene.
  - **Locale refresh gate:** `npm run audit:locale-refresh` fails if a real `td_locale` flip stops refreshing the open inspector panel, re-rendering the sidebar, walking `[data-i18n]`, or publishing `td:locale-changed` — the fan-out that keeps rendered-at-mount copy from waiting for a reload.
- - **This manual is ONE file:** `npm run check:agents-manual` measures duplication + structural integrity.
+ - **A trip's plan snapshot belongs to ONE trip.** `td_hnp_frozen_plan` is a single record; `freezeTripResult` now writes `tripId` (the trip's creation time, the identity `planAdjustKey` already appends as `::c<createdAt>`) and `frozenTripResult` refuses a record naming another trip, or a legacy record taken before the asking trip was created. Deploy stamp + window alone could not tell two trips of the same shape apart (hike · 1 day · same distance), so the next trip down a familiar walk quoted the previous trip's water, food and tabs as its own recommendation.
+- **This manual is ONE file:** `npm run check:agents-manual` measures duplication + structural integrity.
  
  ---
  
