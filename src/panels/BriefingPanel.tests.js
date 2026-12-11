@@ -1003,6 +1003,49 @@ async function runTests() {
       'with no owner the shape is unknown, so the pitch pillar is withheld, not invented (got ' + nV.total + ')');
 });
 
+  await tester.group('Pitch cell: an overnight trip counts down to camp, a day trip draws none', (t) => {
+    // Same rule as the canonical card (user request 2026-12-11): the fallback
+    // renderer states how long until the timeline's next pitch fact — camp this
+    // evening, or breaking camp this morning — instead of a bare clock.
+    const TTA = {
+      computeSunTimes: function () { return { sunrise: 6 * 60 + 40, sunset: 20 * 60 + 14 }; },
+      recommendedCamp: function () { return '8:14 PM'; },
+      recommendedDepart: function () { return { time: '7:10 AM', iso: '07:10' }; },
+      parseTimeToMinutes: function (txt) {
+        const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(String(txt || '').trim());
+        if (!m) return null;
+        let h = Number(m[1]);
+        if (/pm/i.test(m[3] || '') && h < 12) h += 12;
+        return h * 60 + Number(m[2]);
+      },
+    };
+    const pad = (n) => String(n).padStart(2, '0');
+    const d = new Date();
+    // The trip starts TODAY, so "tonight's camp" (or this morning's break, when
+    // the suite runs after the recommended hour) is a real milestone of it.
+    const todayDraft = JSON.stringify({
+      origin: 'Trailhead', destination: 'Estes Park',
+      startDate: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T07:00',
+    });
+
+    const overnightSb = buildSandbox({ winExtras: { TripTimeAdvisor: TTA } });
+    const overnightHtml = vm.runInContext('_brTripDialerCompanionHtml(' + todayDraft + ')', overnightSb);
+    t.assert(overnightHtml.indexOf('Pitch camp') !== -1 || overnightHtml.indexOf('Break camp') !== -1,
+      'an overnight trip draws the pitch cell');
+    t.assert(/\u00b7 (in \d|Now)/.test(overnightHtml),
+      'and it states how long there is until it, not just the clock');
+
+    const daySb = buildSandbox({
+      winExtras: {
+        TripTimeAdvisor: TTA,
+        __tdTripShapeFacts: function () { return { shape: 'day', overnight: false, quick: true }; },
+      },
+    });
+    const dayHtml = vm.runInContext('_brTripDialerCompanionHtml(' + todayDraft + ')', daySb);
+    t.assert(dayHtml.indexOf('Pitch camp') === -1 && dayHtml.indexOf('Break camp') === -1,
+      'a day trip has no campsite, so it has no pitch cell');
+  });
+
   return tester.report();
 }
 

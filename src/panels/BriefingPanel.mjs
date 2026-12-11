@@ -666,6 +666,87 @@ function _brTripIsOvernight(draft) {
   return false;
 }
 
+// The next pitch milestone the plan states for TODAY, as
+// `{ kind: 'camp' | 'break', clock, at, mins }` — or null when there is none.
+// Mirror of the canonical card's `_pitchMilestone` (this renderer is the
+// pre-bridge fallback for the same markup, so it must answer the same two
+// questions the same way): breaking camp comes first in a day, camp last; a
+// break only exists from day 2, and a camp only while the trip still has a
+// night in it. The clocks are `TripTimeAdvisor`'s own — the ones the weather
+// timeline's recommended camp / depart cells print.
+function _brPitchMilestone(draft) {
+  try {
+    var TTA = (typeof window !== 'undefined') ? window.TripTimeAdvisor : null;
+    if (!TTA || typeof TTA.recommendedCamp !== 'function') return null;
+    var now = Date.now();
+    var today = new Date(now);
+    var dayMs = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    var startMs = (draft && draft.startDate) ? Date.parse(draft.startDate) : NaN;
+    var startDayMs = NaN;
+    if (isFinite(startMs)) {
+      var sd = new Date(startMs);
+      startDayMs = new Date(sd.getFullYear(), sd.getMonth(), sd.getDate()).getTime();
+    }
+    if (isFinite(startDayMs) && dayMs < startDayMs) return null;
+    var endMs = NaN;
+    try {
+      var endRaw = draft && (draft.endDate || draft.end);
+      endMs = endRaw ? Date.parse(endRaw) : NaN;
+    } catch (_) { endMs = NaN; }
+    var sun = (typeof TTA.computeSunTimes === 'function') ? TTA.computeSunTimes(today) : null;
+    var campClock = String(TTA.recommendedCamp(today, sun) || '');
+    var campMin = (typeof TTA.parseTimeToMinutes === 'function') ? TTA.parseTimeToMinutes(campClock) : null;
+    var breakClock = '';
+    var breakMin = null;
+    if (typeof TTA.recommendedDepart === 'function') {
+      var dep = TTA.recommendedDepart(draft, sun);
+      if (dep) {
+        breakClock = String(dep.time || dep.iso || '');
+        var depIso = String(dep.iso || dep.time || '');
+        breakMin = (depIso && typeof TTA.parseTimeToMinutes === 'function')
+          ? TTA.parseTimeToMinutes(depIso) : null;
+      }
+    }
+    var dayIndex = isFinite(startDayMs) ? Math.round((dayMs - startDayMs) / 86400000) : 0;
+    if (dayIndex >= 1 && breakMin != null && isFinite(breakMin)) {
+      var breakAt = dayMs + Number(breakMin) * 60000;
+      if (now < breakAt) {
+        return { kind: 'break', clock: breakClock, at: breakAt, mins: Math.round((breakAt - now) / 60000) };
+      }
+    }
+    if (campMin != null && isFinite(campMin)) {
+      var campAt = dayMs + Number(campMin) * 60000;
+      if (isFinite(endMs) && campAt > endMs) return null;
+      if (now < campAt) {
+        return { kind: 'camp', clock: campClock, at: campAt, mins: Math.round((campAt - now) / 60000) };
+      }
+      if (!isFinite(endMs) || now < endMs) {
+        return { kind: 'camp', clock: campClock, at: campAt, mins: 0 };
+      }
+    }
+  } catch (_) { /* no advisor → no cell, never a guess */ }
+  return null;
+}
+
+// "8:14 PM · in 11h 14m" — the timeline's clock, then how long until it.
+function _brPitchCellValue(m) {
+  if (!m) return '';
+  var mins = (typeof m.mins === 'number' && isFinite(m.mins)) ? Math.max(0, m.mins) : 0;
+  var when;
+  if (mins <= 0) {
+    when = _brT('dashboard.widget.tripDialerCompanion.campNow', 'Now');
+  } else if (mins < 60) {
+    when = _brT('dashboard.widget.tripDialerCompanion.departsInMinutes', 'in {n}m', { n: mins });
+  } else {
+    var h = Math.floor(mins / 60);
+    var rem = mins % 60;
+    when = rem > 0
+      ? _brT('dashboard.widget.tripDialerCompanion.departsInHoursMinutes', 'in {h}h {m}m', { h: h, m: rem })
+      : _brT('dashboard.widget.tripDialerCompanion.departsInHours', 'in {h}h', { h: h });
+  }
+  return m.clock ? (m.clock + ' \u00b7 ' + when) : when;
+}
+
 function _brHazardsNeedAck() {
   // Source-of-truth parity with TripDialerWidget.readCtaHazardMode (user
   // report: the dialer read 100% ready while the companion card still said
@@ -780,21 +861,16 @@ function _brTripDialerCompanionHtml(draft) {
   } else if (crewStats.humans > 1) crewTxt = String(crewStats.humans);
   else crewTxt = petTxt;
 
-  // Pitch-camp time (overnight trips, when Pitch Guide is on): gives a 4th
-  // useful cell so the card surfaces when camp should be set up.
-  var pitchCampTxt = '';
+  // Pitch milestone (overnight trips, when Pitch Guide is on): the timeline's
+  // NEXT pitch fact today — camp this evening, or break camp this morning —
+  // and how long until it (user request 2026-12-11). Same rule as the
+  // canonical card: `_brPitchApplies` decides whether the cell exists, and
+  // the countdown answers "how long do we have".
+  var pitchCell = null;
   try {
-    if (_isPluginEnabled('pitch') && _brPitchApplies(draft)) {
-      var TTA = (typeof window !== 'undefined') ? window.TripTimeAdvisor : null;
-      if (TTA && typeof TTA.recommendedCamp === 'function') {
-        var startMs = draft && draft.startDate ? Date.parse(draft.startDate) : NaN;
-        var campDay = isFinite(startMs) ? new Date(startMs) : new Date();
-        var campSun = (typeof TTA.computeSunTimes === 'function') ? TTA.computeSunTimes(campDay) : null;
-        var campTxtRaw = TTA.recommendedCamp(campDay, campSun);
-        if (campTxtRaw) pitchCampTxt = String(campTxtRaw);
-      }
-    }
-  } catch (_) { pitchCampTxt = ''; }
+    if (_brPitchApplies(draft)) pitchCell = _brPitchMilestone(draft);
+  } catch (_) { pitchCell = null; }
+  var pitchCellTxt = pitchCell ? _brPitchCellValue(pitchCell) : '';
 
   // Phase pill — same labels as TripDialerWidget (Idle / X% Ready / On Trail
   // / Completed), and the same rule the card applies: while any applicable
@@ -929,7 +1005,9 @@ function _brTripDialerCompanionHtml(draft) {
     +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val" title="' + _brEsc(departs) + '">' + _brEsc(departs) + '</strong></div>'
     +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCalendar || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val" title="' + _brEsc(tripWindow) + '">' + _brEsc(tripWindow) + '</strong></div>' : '')
     +     (paceTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20a8 8 0 1 1 8-8"></path><path d="M12 12l4-2"></path><path d="M12 7v1"></path><path d="M16.5 8.5l-.7.7"></path></svg></span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellPace', 'Pace')) + '</span><strong class="br-tp-val" title="' + _brEsc(paceTxt) + '">' + _brEsc(paceTxt) + '</strong></div>' : '')
-    +     (pitchCampTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCamp || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellPitchCamp', 'Pitch camp')) + '</span><strong class="br-tp-val" title="' + _brEsc(pitchCampTxt) + '">' + _brEsc(pitchCampTxt) + '</strong></div>' : '')
+    +     (pitchCell ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCamp || '') + '</span> ' + _brEsc(pitchCell.kind === 'break'
+      ? _brT('dashboard.widget.tripDialerCompanion.cellBreakCamp', 'Break camp')
+      : _brT('dashboard.widget.tripDialerCompanion.cellPitchCamp', 'Pitch camp')) + '</span><strong class="br-tp-val" title="' + _brEsc(pitchCellTxt) + '">' + _brEsc(pitchCellTxt) + '</strong></div>' : '')
     +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgBox || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.radarGear', 'Gear')) + '</span><strong class="br-tp-val" title="' + _brEsc(gearTxt) + '">' + _brEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
     + '</div>';
