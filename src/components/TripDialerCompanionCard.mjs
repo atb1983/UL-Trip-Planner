@@ -1536,7 +1536,10 @@ function _renderOnTrailCard(params, phase) {
   // one.
   var packedLoad = _trailPackedLoad();
   var waterVal = '—';
-  if (packedLoad) {
+  if (packedLoad && water && water.planned != null) {
+    waterVal = _tdccT('dashboard.widget.tripDialerCompanion.trailWaterPackedOfPlanned',
+      '{packed} L packed / {planned} L planned', { packed: packedLoad.waterL, planned: water.planned });
+  } else if (packedLoad) {
     waterVal = _tdccT('dashboard.widget.tripDialerCompanion.trailWaterPacked',
       '{l} L in your pack', { l: packedLoad.waterL });
   } else if (water) {
