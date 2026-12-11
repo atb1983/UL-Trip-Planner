@@ -1745,6 +1745,26 @@ export function renderCompanionCardHtml(params) {
     }
   } catch (_) { paceTxt = ''; }
 
+  // Pitch-camp time (overnight trips, Pitch Guide on): extra cell for when to
+  // set up camp.
+  var pitchCampTxt = '';
+  try {
+    if (isPluginEnabled('pitch')) {
+      var _dur = Number(draft && draft.durationDays);
+      var _overnight = isFinite(_dur) ? _dur >= 1 : !!(draft && draft.isOvernight);
+      if (_overnight) {
+        var TTA = (typeof window !== 'undefined') ? window.TripTimeAdvisor : null;
+        if (TTA && typeof TTA.recommendedCamp === 'function') {
+          var _cStartMs = draft && draft.startDate ? Date.parse(draft.startDate) : NaN;
+          var _campDay = isFinite(_cStartMs) ? new Date(_cStartMs) : new Date();
+          var _campSun = (typeof TTA.computeSunTimes === 'function') ? TTA.computeSunTimes(_campDay) : null;
+          var _campRaw = TTA.recommendedCamp(_campDay, _campSun);
+          if (_campRaw) pitchCampTxt = String(_campRaw);
+        }
+      }
+    }
+  } catch (_) { pitchCampTxt = ''; }
+
   var pill = '', pillClass = '';
   if (phase === 'wrap') { pill = _tdccT('dashboard.widget.tripDialerCompanion.pillCompleted', 'Completed'); pillClass = 'success'; }
   else if (phase === 'active') { pill = _tdccT('dashboard.widget.tripDialerCompanion.pillOnTrail', '\uD83D\uDFE2 On Trail'); pillClass = 'live'; }
@@ -1836,6 +1856,7 @@ export function renderCompanionCardHtml(params) {
     +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(departs) + '">' + _tdccEsc(departs) + '</strong></div>'
     +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCalendar || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(tripWindow) + '">' + _tdccEsc(tripWindow) + '</strong></div>' : '')
     +     (paceTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20a8 8 0 1 1 8-8"></path><path d="M12 12l4-2"></path><path d="M12 7v1"></path><path d="M16.5 8.5l-.7.7"></path></svg></span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPace', 'Pace')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(paceTxt) + '">' + _tdccEsc(paceTxt) + '</strong></div>' : '')
+    +     (pitchCampTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCamp || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPitchCamp', 'Pitch camp')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(pitchCampTxt) + '">' + _tdccEsc(pitchCampTxt) + '</strong></div>' : '')
     +     (isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgBox || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.radarGear', 'Gear')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(gearTxt) + '">' + _tdccEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
     + '</div>';

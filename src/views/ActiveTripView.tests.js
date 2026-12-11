@@ -19362,30 +19362,23 @@ tester.group('Group 35-E — hero ⋯ menu: Export PDF + Social Share Card actua
   sb.window.globalCloseTopmostModal = function () { modalClosings++; };
   sb.window.atWireHeaderMore(canvas);
 
-  // Add to calendar → the ONE event-shape module (js/trip-calendar.mjs). The
-  // hero menu and the trip-detail subpanel both go through it, so one trip
-  // cannot produce two different events from two screens.
-  var calCalls = [];
-  sb.window.TripCalendar = {
-    canExport: function (trip) { return !!(trip && trip.startDate); },
-    addToCalendar: function (trip) { calCalls.push(trip); return 'google'; },
-  };
+  // Add to calendar → opens the INTERNAL Calendar panel (not Google/ICS export).
+  var calPanelCalls = [];
+  sb.window.globalShowPanel = function (id) { calPanelCalls.push(id); };
   itemHandlers['add-to-calendar'].call(itemStubs['add-to-calendar'], { stopPropagation: function () {} });
-  tester.assert(calCalls.length === 1,
-    'the ⋯ menu Add-to-calendar item routes through window.TripCalendar');
-  tester.assert(calCalls[0] && calCalls[0].startDate === '2026-08-14T06:00',
-    'it hands the ACTIVE draft over (the module decides all-day vs timed from it)');
+  tester.assert(calPanelCalls.length === 1 && calPanelCalls[0] === 'calendar',
+    'the ⋯ menu Add-to-calendar item opens the internal Calendar panel');
   tester.assert(toasts.some(function (m) { return /calendar/i.test(m); }),
-    'the user is told the calendar is opening');
+    'the user is told the calendar opened');
 
-  // A draft with no start must be refused, not exported with an invented date.
-  toasts.length = 0; calCalls.length = 0;
-  sb.window.TripCalendar.canExport = function () { return false; };
+  // No-start draft still opens the internal calendar (no external export/no fabricated date).
+  toasts.length = 0; calPanelCalls.length = 0;
+  delete sb.window._atReadTripDraft;
   itemHandlers['add-to-calendar'].call(itemStubs['add-to-calendar'], { stopPropagation: function () {} });
-  tester.assert(calCalls.length === 0,
-    'a draft with no readable start is NOT exported (no fabricated date)');
-  tester.assert(toasts.some(function (m) { return /start date/i.test(m); }),
-    'it names the missing start date instead of silently doing nothing');
+  tester.assert(calPanelCalls.length === 1 && calPanelCalls[0] === 'calendar',
+    'add-to-calendar still opens internal Calendar panel even without a start date');
+  // Restore draft reader for following assertions.
+  sb.window._atReadTripDraft = function () { return { startDate: '2026-08-14T06:00', origin: 'Sierra', destination: 'Ridge' }; };
 
   // Export PDF → the shared trip-summary PDF helper gets (event, draft).
   var clickEv = { stopPropagation: function () {}, target: itemStubs['export-pdf'] };

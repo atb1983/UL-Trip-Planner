@@ -780,6 +780,22 @@ function _brTripDialerCompanionHtml(draft) {
   } else if (crewStats.humans > 1) crewTxt = String(crewStats.humans);
   else crewTxt = petTxt;
 
+  // Pitch-camp time (overnight trips, when Pitch Guide is on): gives a 4th
+  // useful cell so the card surfaces when camp should be set up.
+  var pitchCampTxt = '';
+  try {
+    if (_isPluginEnabled('pitch') && _brPitchApplies(draft)) {
+      var TTA = (typeof window !== 'undefined') ? window.TripTimeAdvisor : null;
+      if (TTA && typeof TTA.recommendedCamp === 'function') {
+        var startMs = draft && draft.startDate ? Date.parse(draft.startDate) : NaN;
+        var campDay = isFinite(startMs) ? new Date(startMs) : new Date();
+        var campSun = (typeof TTA.computeSunTimes === 'function') ? TTA.computeSunTimes(campDay) : null;
+        var campTxtRaw = TTA.recommendedCamp(campDay, campSun);
+        if (campTxtRaw) pitchCampTxt = String(campTxtRaw);
+      }
+    }
+  } catch (_) { pitchCampTxt = ''; }
+
   // Phase pill — same labels as TripDialerWidget (Idle / X% Ready / On Trail
   // / Completed), and the same rule the card applies: while any applicable
   // pillar is outstanding the pill states the outstanding count INSTEAD of
@@ -913,6 +929,7 @@ function _brTripDialerCompanionHtml(draft) {
     +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val" title="' + _brEsc(departs) + '">' + _brEsc(departs) + '</strong></div>'
     +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCalendar || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val" title="' + _brEsc(tripWindow) + '">' + _brEsc(tripWindow) + '</strong></div>' : '')
     +     (paceTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20a8 8 0 1 1 8-8"></path><path d="M12 12l4-2"></path><path d="M12 7v1"></path><path d="M16.5 8.5l-.7.7"></path></svg></span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellPace', 'Pace')) + '</span><strong class="br-tp-val" title="' + _brEsc(paceTxt) + '">' + _brEsc(paceTxt) + '</strong></div>' : '')
+    +     (pitchCampTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCamp || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellPitchCamp', 'Pitch camp')) + '</span><strong class="br-tp-val" title="' + _brEsc(pitchCampTxt) + '">' + _brEsc(pitchCampTxt) + '</strong></div>' : '')
     +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgBox || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.radarGear', 'Gear')) + '</span><strong class="br-tp-val" title="' + _brEsc(gearTxt) + '">' + _brEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
     + '</div>';

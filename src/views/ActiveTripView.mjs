@@ -14654,7 +14654,6 @@ function atUpdateCanvasTools() {
  */
 function atAddTripToCalendar() {
   var draft = atReadTripDraft() || atReadRawTripDraft() || {};
-  var TC = (typeof window !== 'undefined') ? window.TripCalendar : null;
   function toast(msg, kind) {
     try { if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') window.globalShowToast(msg, kind); } catch (_) {}
   }
@@ -14667,22 +14666,27 @@ function atAddTripToCalendar() {
     } catch (_) { /* fall back */ }
     return fallback;
   }
-  if (!TC || typeof TC.addToCalendar !== 'function') {
-    toast(t('at.more.calendarFailed', 'Could not open your calendar'), 'error');
+  // Internal calendar (not external Google/ICS export): open the Calendar panel
+  // so the trip is managed inside the app's own calendar.
+  var opened = false;
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+      window.globalShowPanel('calendar');
+      opened = true;
+    }
+  } catch (_) { /* fall back below */ }
+  // If the calendar panel exposes a direct add hook for the active trip, use it.
+  if (!opened) {
+    try {
+      var CP = (typeof window !== 'undefined') ? window.CalendarPanel : null;
+      if (CP && typeof CP.openForTrip === 'function') { CP.openForTrip(draft); opened = true; }
+    } catch (_) {}
+  }
+  if (!opened) {
+    toast(t('at.more.calendarFailed', 'Could not open calendar'), 'error');
     return;
   }
-  if (!TC.canExport(draft)) {
-    toast(t('at.more.calendarNoDate', 'Set a start date to add this trip to your calendar'), 'warning');
-    return;
-  }
-  var how = TC.addToCalendar(draft);
-  if (!how) {
-    toast(t('at.more.calendarFailed', 'Could not open your calendar'), 'error');
-    return;
-  }
-  toast(how === 'ics'
-    ? t('at.more.calendarSaved', '📅 Calendar event downloaded')
-    : t('at.more.calendarOpened', '📅 Opening your calendar…'), 'success');
+  toast(t('at.more.calendarOpenedInternal', '📅 Opened in Calendar'), 'success');
 }
 
 // Social Share Card (item 14): renders the app-styled adventure card from the
