@@ -22302,6 +22302,26 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(gsShareSlice.indexOf('sum-role-badge') === -1,
       'and they carry no carried/worn/consumable badge (got ' + gsShareSlice.slice(0, 260) + ')');
 
+    /* …AND THE LINE SURVIVES THE ROW THAT USED TO CARRY IT (user report
+       2026-12-11: "here we are missing the water carry -> pet water so we
+       match"). The pets' water is no longer a checklist row — its litres ride
+       in the Water Carry — so the summary must read the share from the plan's
+       own mirror (`td_gear_plan_rows`) instead of from a row nobody draws. */
+    gs.sandbox.window.localStorage.setItem('td_gear_plan_rows',
+      JSON.stringify([{ n: 'Pet Water 0.10L', w: 100, c: 'Companion', s: 'Dog Gear' }]));
+    const mirrorSumModel = gs.sandbox._packSummaryModel(
+      [DERIVED('Water Carry 0.6L', 600, 'Cook & Hydration', gsCat.food)],
+      { 'Water Carry 0.6L': true });
+    const mirrorSumHtml = gs.sandbox._packSummarySectionsHtml(mirrorSumModel);
+    t.assert(mirrorSumHtml.indexOf('Pet water') !== -1,
+      'with no pet-water row in the pack, the summary still draws the share line from the plan\u2019s mirror'
+        + ' (got ' + JSON.stringify(mirrorSumHtml.match(/summary-item-name">[^<]+/g)) + ')');
+    t.assert(mirrorSumHtml.indexOf('0.10 L') !== -1,
+      'and states the water it accounts for');
+    t.assert((mirrorSumHtml.match(/summary-item-row summary-item-share/g) || []).length === 1,
+      'exactly one share line \u2014 the mirror\u2019s count, never doubled');
+    gs.sandbox.window.localStorage.removeItem('td_gear_plan_rows');
+
     /* A row is NOT folded when the carrier is not in this pack: without a Water
        Carry row there is nothing to state a breakdown under, so the two rows are
        listed as themselves — the shape every surface had before. */
