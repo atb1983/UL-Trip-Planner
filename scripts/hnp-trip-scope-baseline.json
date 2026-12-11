@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "updated": "2026-12-11T20:14:03.621Z",
+  "note": "Known non-seam accesses to the trip-scoped Hydration & Nutrition documents. Regenerate with `node scripts/audit-hnp-trip-scope.mjs --update` after migrating one. The growth gate fails on any NEW file or any NEW key in a listed file.",
+  "files": {
+    "js/views/trip-designer/wiring.mjs": [
+      "td_hnp_consumption_state"
+    ],
+    "src/panels/HydrationAndNutritionTrackerPanel.mjs": [
+      "td_hnp_consumption_state"
+    ],
+    "src/views/ActiveTripView.mjs": [
+      "td_hnp_consumption_state"
+    ]
+  }
+}
