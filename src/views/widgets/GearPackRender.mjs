@@ -573,10 +573,18 @@ function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, packedN) {
       '<span class="gp-plan-ico" aria-hidden="true">' + GEAR_PACK_PLAN_ICON_SVG + '</span>' +
       '<span class="gp-plan-label">' + _esc(t('widget.gearpack.planSectionTitle', 'Hydration & Nutrition Planner')) + '</span>' +
       '<span class="gp-plan-count" aria-label="' + _esc(countAria) + '">' + _esc(countTxt) + '</span>' +
-      '<button type="button" class="gp-pack-btn gp-plan-pack" data-gp-plan-' + (allPacked ? 'unpack' : 'pack') + '="1">' +
-        '<span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg>' + '</span> ' +
-        _esc(allPacked ? t('widget.gearpack.planUnpackAll', 'Unpack all') : t('widget.gearpack.planPackAll', 'Pack all')) +
-      '</button>' +
+      // ONE CHECKBOX FOR THE WHOLE SECTION (user request 2026-12-11: "I need
+      // only one checkbox because we pack the whole section"). The plan's lines
+      // are a MIRROR of the Hydration & Nutrition card — read only — so the only
+      // control this band owns is the tick that packs every line in it. It
+      // replaces the Pack all / Unpack all button, which did the same write but
+      // never stated whether the section was packed; a checkbox shows its state
+      // and the same press undoes it.
+      '<div class="gp-cb gp-plan-sec-cb" role="checkbox" tabindex="0" data-gp-plan-sec-cb="1" aria-checked="' + (allPacked ? 'true' : 'false') + '" aria-label="' + _esc(allPacked
+        ? t('widget.gearpack.planSecUnpackAria', 'Unpack the Hydration & Nutrition plan')
+        : t('widget.gearpack.planSecPackAria', 'Pack the Hydration & Nutrition plan')) + '">' +
+        (allPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
+      '</div>' +
     '</div>' +
     _block('widget.gearpack.planSecMeals', 'Meals', foodRows, foodN) +
     _block('widget.gearpack.planSecPack', 'Hydration & essentials', hydRows, hydN) +
@@ -3153,7 +3161,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // not a packing instruction — a simulation never becomes a checklist
           // row (AGENTS.md §8) — so the control a tick would write through is not
           // drawn at all, and the row says where its amount comes from.
-          (g._sandboxRow
+          (g._sandboxRow || planOwned || g._derivedHydration
             ? '<span class="gp-cb gp-cb--mirror" aria-hidden="true" title="' + _esc(_gprT('widget.gearpack.planMirrorRow', 'From your plan for this scenario — not on the checklist')) + '"></span>'
             : '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="" aria-label="' + _esc((isPacked
               ? _gprT('widget.gearpack.unpackAria', 'Unpack {name}')

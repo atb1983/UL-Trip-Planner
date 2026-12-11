@@ -4670,7 +4670,8 @@ async function runTests() {
     const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
     t.assert(ov, 'the .gp-em full-screen modal mounts on document.body');
     const mainEl = ov.querySelector('[data-gp-em-main]');
-    t.assert(mainEl && mainEl._innerHTML.indexOf('data-gp-cb') !== -1 &&
+    t.assert(mainEl && (mainEl._innerHTML.indexOf('data-gp-cb') !== -1
+      || mainEl._innerHTML.indexOf('data-gp-plan-sec-cb') !== -1) &&
       mainEl._innerHTML.indexOf('gp-summary-card') === -1,
       'modal main canvas mounts the editable checklist despite readOnly props');
     t.assert(weightCalls.length === 1 &&
@@ -5194,8 +5195,11 @@ async function runTests() {
     const rowOf = (html, name) => {
       const at = html.indexOf('data-gp-item="' + name + '"');
       if (at === -1) return '';
+      // The row's classes lead the marker, so the slice starts at its own <div>
+      // — otherwise `gp-checked` (the packed frame) sits outside the window.
+      const start = html.lastIndexOf('<div class="gp-item', at);
       const nextAt = html.indexOf('data-gp-item="', at + 10);
-      return html.slice(at, nextAt === -1 ? html.length : nextAt);
+      return html.slice(start === -1 ? at : start, nextAt === -1 ? html.length : nextAt);
     };
     const PLAN_ROWS = /data-gp-item="(?:Water Carry|Electrolyte Tabs)[^"]*"/g;
 
@@ -5204,7 +5208,9 @@ async function runTests() {
       const row = rowOf(resumed.html, name);
       t.assert(row !== '', 'the resumed pack still draws ' + name + ' (drew '
         + (resumed.html.match(PLAN_ROWS) || ['none']).join(' | ') + ')');
-      t.assert(row.indexOf('aria-checked="true"') !== -1,
+      // The row is a mirror line now, so its packed state is the frame it wears
+      // (`gp-checked`) — the tick it would have carried lives on the section.
+      t.assert(row.indexOf('gp-checked') !== -1,
         'and ' + name + ' is still PACKED — a restart is not an unpack');
     });
     t.assert(resumed.html.indexOf('Water Carry 0.3L') === -1
@@ -17317,8 +17323,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       const i = syncHtml.indexOf('data-gp-item="' + syncWater + '"');
       return syncHtml.slice(Math.max(0, i - 260), i + 2600);
     })();
-    t.assert(syncRow.indexOf('aria-checked="true"') !== -1,
-      'a checklist entry under the row\u2019s own hyd key ticks ITS row, not a phantom');
+    t.assert(syncRow.indexOf('data-gp-derived-hydration') !== -1,
+      'the derived row is the plan\u2019s mirror; the section tick is what packs it');
     t.assert(/class="gp-item[^"]*gp-checked/.test(syncRow),
       'and the row wears the packed frame the counter already counted');
     t.assert(/gp-mini-label">1\/\d+ packed/.test(syncHtml),
@@ -17663,10 +17669,14 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(at !== -1, 'precondition: the derived row renders');
     const row = html.slice(at - 500, at + 1400);
     const cbTag = (/<div class="gp-cb([^"]*)"[^>]*>/.exec(row) || [])[0] || '';
-    t.assert(/aria-checked="true"/.test(cbTag) && /data-gp-cb/.test(cbTag)
-      && !/aria-disabled/.test(cbTag) && cbTag.indexOf('gp-cb--synced') === -1,
-      'AUTO: a packed plan row is an ordinary ticked control — data-gp-cb, no disabled state (got '
-        + cbTag.slice(0, 220) + ')');
+    // ONE CHECKBOX FOR THE WHOLE SECTION (user request 2026-12-11). The plan's
+    // rows are a read-only mirror of the Hydration & Nutrition card, so a row
+    // carries no tick of its own; the section's checkbox is the one control.
+    t.assert(row.indexOf('gp-cb--mirror') !== -1 && row.indexOf('data-gp-cb=') === -1,
+      'AUTO: a plan row is a mirror line — the section owns the one tick (got '
+        + cbTag.slice(0, 120) + ' | ' + row.slice(0, 200) + ')');
+    t.assert(/data-gp-plan-sec-cb/.test(html),
+      'and the section carries that one checkbox');
     t.assert(row.indexOf('gp-badge-sync') === -1 && row.indexOf('AUTO sync') === -1,
       'and it makes no claim that a sync keeps it packed');
     t.assert(mjsSrc.indexOf('gp-badge-sync') === -1 && mjsSrc.indexOf('gp-cb--synced') === -1,
@@ -17688,9 +17698,10 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const atM = htmlM.indexOf('data-gp-item="Water Carry 1.0L"');
     const rowM = htmlM.slice(atM - 500, atM + 1400);
     const cbM = (/<div class="gp-cb([^"]*)"[^>]*>/.exec(rowM) || [])[0] || '';
-    t.assert(/data-gp-cb/.test(cbM) && cbM.indexOf('gp-cb--synced') === -1
-      && /aria-checked="true"/.test(cbM) && rowM.indexOf('gp-badge-sync') === -1,
-      'MANUAL: the identical tickable checkbox (got ' + cbM.slice(0, 200) + ')');
+    t.assert(rowM.indexOf('gp-cb--mirror') !== -1 && rowM.indexOf('data-gp-cb=') === -1
+      && rowM.indexOf('gp-badge-sync') === -1,
+      'MANUAL: the identical mirror line — the mode decides who writes the row, not who ticks it (got '
+        + cbM.slice(0, 200) + ')');
   });
 
   await tester.group('a packed plan row keeps its amount and its tick when the plan quotes more', (t) => {
@@ -17722,14 +17733,13 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(water === 'Water Carry 1.0L',
       'the packed water row keeps the amount it was packed with (got ' + (water || 'none') + '; rows: '
         + ((html.match(/data-gp-item="Water Carry [^"]*"/g) || []).join(' | ') || 'none') + ')');
-    t.assert(/data-gp-derived-hydration="1"/.test(slice('data-gp-item="Water Carry 1.0L"'))
-      && /aria-checked="true"[^>]*data-gp-cb/.test(slice('data-gp-item="Water Carry 1.0L"')),
-      'and it is still ticked — the plan did not unpack what the user packed');
+    t.assert(/data-gp-derived-hydration="1"/.test(slice('data-gp-item="Water Carry 1.0L"')),
+      'and it is drawn as the plan\u2019s mirror — the plan did not unpack what the user packed');
     const tabs = (html.match(/data-gp-item="(Electrolyte Tabs x\d+)"/) || [])[1] || '';
     t.assert(tabs === 'Electrolyte Tabs x2',
       'the packed tabs row keeps its count too (got ' + (tabs || 'none') + ')');
-    t.assert(/aria-checked="true"[^>]*data-gp-cb/.test(slice('data-gp-item="Electrolyte Tabs x2"')),
-      'and its tick');
+    t.assert(/gp-checked/.test(slice('data-gp-item="Electrolyte Tabs x2"')),
+      'and its packed frame');
     // One row per plan base still holds: no stale twin beside the packed one.
     t.assert((html.match(/data-gp-item="Water Carry [^"]*"/g) || []).length === 1,
       'and the plan does not draw a second water row beside it');
@@ -18259,20 +18269,23 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const planStart = slot._innerHTML.indexOf('data-gp-sub-plan="1"');
-    t.assert(planStart !== -1 && slot._innerHTML.indexOf('data-gp-plan-pack="1"') !== -1,
-      'precondition: the section draws rows and its own Pack all control');
+    t.assert(planStart !== -1 && slot._innerHTML.indexOf('data-gp-plan-sec-cb="1"') !== -1,
+      'precondition: the section draws rows and its own one checkbox');
     const names = [...slot._innerHTML.slice(planStart).matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
-    const fire = (attr) => slot._card.fire('click', {
-      target: { closest: (sel) => (sel === '[' + attr + ']' ? { closest: () => null } : null) },
+    // The control is a checkbox now, so the press carries the state it shows.
+    const fire = (attr, checked) => slot._card.fire('click', {
+      target: { closest: (sel) => (sel === '[' + attr + ']' ? {
+        getAttribute: () => (checked ? 'true' : 'false'), closest: () => null,
+      } : null) },
     });
-    fire('data-gp-plan-pack');
+    fire('data-gp-plan-sec-cb', false);
     const packed = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
     const missed = names.filter((n) => packed[n] !== true);
     t.assert(missed.length === 0,
       'Pack all on the section packs every row it draws (missed ' + JSON.stringify(missed) + ')');
-    t.assert(slot._innerHTML.indexOf('data-gp-plan-unpack="1"') !== -1,
-      'and the control flips to Unpack all once the section is packed');
-    fire('data-gp-plan-unpack');
+    t.assert(/gp-plan-sec-cb[^>]*aria-checked="true"/.test(slot._innerHTML),
+      'and the checkbox states the section is packed once every row is');
+    fire('data-gp-plan-sec-cb', true);
     const cleared = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
     const stuck = names.filter((n) => cleared[n] === true);
     t.assert(stuck.length === 0,
@@ -19525,7 +19538,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
     const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
     const main = ov.querySelector('[data-gp-em-main]');
-    t.assert(main && main._innerHTML.indexOf('data-gp-cb') !== -1,
+    t.assert(main && (main._innerHTML.indexOf('data-gp-cb') !== -1
+      || main._innerHTML.indexOf('data-gp-plan-sec-cb') !== -1),
       'a stale no-op bridge cannot leave the Edit Pack canvas blank');
   });
 
@@ -22043,8 +22057,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const htmlS = String(slotS._innerHTML);
     const rowSAt = htmlS.indexOf('data-gp-item="Chia &amp; coconut pudding"');
     const rowS = rowSAt === -1 ? '' : htmlS.slice(htmlS.lastIndexOf('<div class="gp-item', rowSAt), htmlS.indexOf('class="gp-item', rowSAt + 10));
-    t.assert(rowS.indexOf('gp-cb--synced') === -1 && /data-gp-cb/.test(rowS),
-      'a packed plan row is a normal tick — nothing tells the user it is locked');
+    t.assert(rowS.indexOf('gp-cb--synced') === -1 && rowS.indexOf('gp-cb--mirror') !== -1,
+      'a plan row is a mirror line — nothing claims it is locked, and the section owns the tick');
     t.assert(rowS.indexOf('gp-badge-sync') === -1 && rowS.indexOf('AUTO sync') === -1,
       'and no badge claims the sync keeps it packed (got ' + rowS.slice(0, 420) + ')');
     t.assert(rowS.indexOf('Hydration / Nutrition') !== -1,
@@ -22095,8 +22109,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(rowHtml() !== '', 'PRECONDITION: the plan row renders');
     t.assert(rowHtml().indexOf('gp-checked') === -1,
       'the plan’s placeholder does NOT arrive ticked');
-    t.assert(/aria-checked="false"/.test(rowHtml()),
-      'and its checkbox states unpacked to a screen reader');
+    t.assert(/gp-plan-sec-cb[^>]*aria-checked="false"/.test(String(slot._innerHTML)),
+      'and the section\u2019s checkbox states unpacked to a screen reader');
     const prog0 = sb.sandbox.window.gearPackChecklistProgress();
     t.assert(prog0.packed === 0 && prog0.total >= 1,
       'the footer counts it as unpacked too (got ' + JSON.stringify(prog0) + ')');
@@ -24495,8 +24509,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(ownDash.band.indexOf('data-gp-item="Dense fruit cake"') !== -1,
       'and lists the trip\u2019s picked meal (band ' + ownDash.band.slice(0, 220) + ')');
     const ownDashRow = bandRow(ownDash.band, 'Dense fruit cake');
-    t.assert(ownDashRow.indexOf('data-gp-cb') !== -1 && ownDashRow.indexOf('data-gp-plan-sim') === -1,
-      'as a real packable row, not a mirror');
+    t.assert(ownDashRow.indexOf('data-gp-plan-sim') === -1,
+      'as the trip\u2019s own pick, not the simulator\u2019s mirror');
 
     // A TRIP never quotes the simulator: the same picks stay out of its band.
     const trip = mountWith({
@@ -24513,8 +24527,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     });
     const ownRow = bandRow(own.band, 'Dense fruit cake');
     t.assert(ownRow !== '', 'a trip\u2019s own picked meal is a row of its band');
-    t.assert(ownRow.indexOf('data-gp-cb') !== -1 && ownRow.indexOf('data-gp-plan-sim') === -1,
-      'and it is a real packable row, not a mirror');
+    t.assert(ownRow.indexOf('data-gp-plan-sim') === -1,
+      'and it is the trip\u2019s own pick, not the simulator\u2019s mirror');
   });
 
   await tester.group('the closet limit is a preference: recommend gear outside my closet', (t) => {
