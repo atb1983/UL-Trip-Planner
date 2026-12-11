@@ -358,6 +358,7 @@ var _CSS = ''
   + '.rl-poi-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}'
   + '.rl-poi-dist{flex:0 0 auto;font-size:10px;font-weight:800;color:var(--rl-tint,#94a3b8);opacity:0.9}'
   + '.rl-poi:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  + '.rl-poi--more{color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.35);background:rgba(6,182,212,0.08);font-weight:800}'
   + '.rl-status{margin:0;font-size:10.5px;color:var(--text-secondary,#94a3b8);min-height:0}'
   + '.rl-status:empty{display:none}'
   // The host lives INSIDE the map now, so the sidebar clamp it used to dodge is
@@ -758,7 +759,9 @@ export function attachRouteLiveHud(opts) {
       if (chips.length) {
         var html = '';
         var userPos = input.userPos;
-        for (var i = 0; i < chips.length; i++) {
+        var maxChips = 3;
+        var shown = Math.min(chips.length, maxChips);
+        for (var i = 0; i < shown; i++) {
           var p = chips[i].p;
           var poiIdx = chips[i].i;
           // DISTINCT, CANONICAL, AND MEASURED (user request): each place wears
@@ -785,6 +788,12 @@ export function attachRouteLiveHud(opts) {
             + '<span class="rl-poi-name">' + _esc(p.name) + '</span>'
             + (awayM != null ? '<span class="rl-poi-dist">' + _esc(routeLiveDistanceLabel(awayM)) + '</span>' : '')
             + '</button>';
+        }
+        if (chips.length > maxChips) {
+          var moreLbl = _fmt(t, 'at.routeLive.showAllPois', 'See all {n} places', { n: chips.length });
+          html += '<button type="button" class="rl-poi rl-poi--more" data-rl-pois-all="1"'
+            + ' aria-label="' + _esc(moreLbl) + '">'
+            + _esc(moreLbl) + '</button>';
         }
         try { elPois.innerHTML = html; } catch (_) {}
       }
@@ -883,6 +892,19 @@ export function attachRouteLiveHud(opts) {
         var rowIdx = parseInt(rowBtn.getAttribute('data-rl-stop-checkin'), 10);
         var rowStop = (model && Array.isArray(model.stops)) ? model.stops[isNaN(rowIdx) ? -1 : rowIdx] : null;
         if (rowStop && !rowStop.locked) _checkIn({ kind: 'stop', index: rowStop.index, name: rowStop.name });
+        return;
+      }
+      var seeAllBtn = target.closest('[data-rl-pois-all]');
+      if (seeAllBtn) {
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') window.globalShowPanel('map');
+        } catch (_) {}
+        setTimeout(function () {
+          try {
+            var tab = (typeof document !== 'undefined') ? document.getElementById('mp-tab-pois') : null;
+            if (tab && typeof tab.click === 'function') tab.click();
+          } catch (_) {}
+        }, 120);
         return;
       }
       var btn = target.closest('[data-rl-poi]');
