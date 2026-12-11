@@ -178,7 +178,26 @@ function _dwPlanRow(item) {
 }
 
 /**
- * THE TRIP'S WATER IS ONE THING HERE TOO (user report 2026-12-11: "shows here
+ * IS THIS ROW UNUSED IN THIS TRIP?
+ *
+ * An explicit verdict always wins (`td_gear_used_state[name] === false` is the
+ * user saying "this earned nothing"). With no verdict, a HYDRATION & NUTRITION
+ * row is UNUSED: food, water and the animals' supplies are the plan's carried
+ * load, and they only become used when they are actually consumed — defaulting
+ * them to "Used" answered a question nobody had answered yet, and hid the whole
+ * consumable load from the review (user report 2026-12-11: "don't make those
+ * elements automatically as USED. default should be not used in this case (all
+ * the hydration and nutrition) they get USED when we consume them"). Gear keeps
+ * the unjudged state it always had: a tent is not dead weight because nobody
+ * pressed a button.
+ */
+function _dwIsUnused(usedKeys, key, item) {
+  if (!key) return false;
+  if (Object.prototype.hasOwnProperty.call(usedKeys || {}, key)) return usedKeys[key] === false;
+  return _dwPlanRow(item);
+}
+
+/**
  * independently and with wrong values … perhaps group all the water for the trip
  * into 1 single element").
  *
@@ -838,7 +857,7 @@ function deadWeightSummary(vm, context) {
     if (key && waterFolding.folded[key]) continue;
     var wt = rowWeight(item);
     packTotalG += wt;
-    var isUnused = !!key && Object.prototype.hasOwnProperty.call(usedKeys, key) && usedKeys[key] === false;
+    var isUnused = _dwIsUnused(usedKeys, key, item);
     var catKey = _dwPlanRow(item) ? PLAN_DW_GROUP : (catOfItem(item) || '');
     var g = byCat[catKey];
     if (!g) { g = byCat[catKey] = { key: catKey, n: 0, unused: 0, deadG: 0 }; }
@@ -1208,7 +1227,7 @@ function renderGearPackDeadWeight(mainEl, context) {
     var nameKey = norm(name);
     // A share is not a row here — its litres are inside the anchor above it.
     if (nameKey && waterFolding.folded[nameKey]) continue;
-    var isUnused = nameKey && Object.prototype.hasOwnProperty.call(usedKeys, nameKey) && usedKeys[nameKey] === false;
+    var isUnused = _dwIsUnused(usedKeys, nameKey, item);
     // THE weight seam, passed in by the caller. This site used
     // `Number(item.weight || item.weightG) || 0`, which ignores both the user's
     // typed override and the engine estimate — so a weightless owned row
