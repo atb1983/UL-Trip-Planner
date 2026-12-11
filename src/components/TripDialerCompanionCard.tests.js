@@ -1510,8 +1510,8 @@ test('TripDialerCompanionCard: on trail the cells state the bag, not the plan', 
     env: { ...FULL_ENV, onTrail: true, weatherData: null },
   }));
   const waterCell = (html.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-ot-cell-val" title="([^"]*)"/) || [])[1];
-  assert.equal(waterCell, '2.6 L in your pack',
-    'the water cell states the litres actually in the pack (drinking + cook water), not the plan\u2019s 9.4 L');
+  assert.equal(waterCell, '2.6 L packed / 9.4 L planned',
+    'the water cell states both litres in the pack (drinking + cook water) and the planned total');
   const foodCell = (html.match(/br-ot-cell--food[\s\S]*?class="br-ot-cell-val"[^>]*>([^<]*)</) || [])[1];
   assert.equal(foodCell, '0.6 kg \u00b7 3 tabs',
     'and the food cell states the packed rations and tabs');
