@@ -63,11 +63,15 @@ import {
       }) +
       '<div class="widget-mini-preview" style="gap:10px;">' +
         '<span style="font-size:20px;" aria-hidden="true">⚠️</span>' +
-        '<span data-bind="ov-insight-high" style="font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:#ef4444;">--</span>' +
+        // The counts read the STATUS TOKENS, not their day literals (user
+        // request 2026-12-11: "in night mode … tone down … yellows"): an
+        // inline hex cannot follow a night flip, so the compact preview kept
+        // its day amber and emerald while the card beside it muted.
+        '<span data-bind="ov-insight-high" style="font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--critical,#ef4444);">--</span>' +
         '<span style="color:var(--text-tertiary,#64748b);">·</span>' +
-        '<span data-bind="ov-insight-med" style="font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:#f59e0b;">--</span>' +
+        '<span data-bind="ov-insight-med" style="font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-warning,#f59e0b);">--</span>' +
         '<span style="color:var(--text-tertiary,#64748b);">·</span>' +
-        '<span data-bind="ov-insight-low" style="font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:#10b981;">--</span>' +
+        '<span data-bind="ov-insight-low" style="font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-success,#10b981);">--</span>' +
         '<span data-bind="ov-insight-sub" style="margin-left:auto;font-size:10px;color:var(--text-secondary,#94a3b8);">--</span>' +
       '</div>' +
       '<div class="ov-insight-summary" id="ov-insight-summary">' +
