@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { gearPackPickTier, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _subDisplayLabel, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _checklistPresentSet, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, gearPackHydrationKeyForName, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
+import { gearPackPickTier, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _subDisplayLabel, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _checklistPresentSet, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, gearPackHydrationKeyForName, gearPackPlanMirrorRows, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -972,6 +972,31 @@ function _tierWord(which) {
       var entry = { item: it, name: name, wt: wt, role: role, cat: cat, unused: isUnused };
       byCat[bucket].push(entry);
       if (waterAnchor && hydKey === 'water') waterEntry = entry;
+    }
+    // THE PLAN'S OWN MIRROR STATES A SHARE EVEN WHEN NO ROW DOES (user request
+    // 2026-12-11: "here we are missing the water carry -> pet water so we
+    // match"). The pets' water is no longer a checklist row — its litres ride in
+    // the Water Carry — so folding shares from ROWS alone left the summary
+    // without the line the checklist draws under the same carry. The mirror
+    // (`td_gear_plan_rows`, the plan's own statement of what it carries) is
+    // where a share lives once its row is gone; a share a row already supplied
+    // is never counted twice.
+    if (waterEntry) {
+      var shareKinds = {};
+      for (var sk = 0; sk < waterShares.length; sk++) shareKinds[waterShares[sk].kind] = true;
+      var planMirror = [];
+      try { planMirror = gearPackPlanMirrorRows() || []; } catch (_) { planMirror = []; }
+      for (var mi = 0; mi < planMirror.length; mi++) {
+        var mRow = planMirror[mi] || {};
+        var mKey = _hydKeyOf(mRow.name);
+        if (mKey !== 'cookWater' && mKey !== 'petWater') continue;
+        var mKind = mKey === 'cookWater' ? 'cook' : 'pet';
+        if (shareKinds[mKind]) continue;
+        var mGrams = Math.max(0, Number(mRow.grams) || 0);
+        if (!(mGrams > 0)) continue;
+        shareKinds[mKind] = true;
+        waterShares.push({ kind: mKind, grams: mGrams });
+      }
     }
     // Attach the breakdown to the row that carries it, in the checklist's own
     // order (the meals' water, then the animals'). The weights above already
