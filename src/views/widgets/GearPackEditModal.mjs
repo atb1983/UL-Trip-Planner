@@ -1856,13 +1856,54 @@ function packListCounts(el, context) {
     return !!(keys && key && keys[key]);
   };
   var visibleNames = discoverVisiblePackNames(el, norm, context.resolvePackName);
+  // THE PLAN'S LINES ARE ONE ROW (user instruction 2026-12-11: "the hydration
+  // and nutrition section is the whole ROW … the subrows we show for
+  // informative purposes only"). The list draws every line, so counting the
+  // drawn names counted seven rows for the one thing the user packed: the footer
+  // read "6 of 41" over a band whose own head states "1 row from the plan".
+  // The lines collapse here exactly as they do in the progress bridge — ONE
+  // counted row, packed from the section's own key, never from a single line's
+  // leftover tick.
+  var planIsRow = function (name) {
+    try {
+      if (typeof context.isPlanRow === 'function') return context.isPlanRow(name) === true;
+      var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+      if (bridge && typeof bridge.isPlanRow === 'function') return bridge.isPlanRow(name) === true;
+    } catch (_) { /* not a plan line */ }
+    return false;
+  };
+  var planLines = 0;
+  var planLinesPacked = 0;
   var visiblePacked = 0;
+  var visibleTotal = 0;
   for (var vi = 0; vi < visibleNames.length; vi++) {
+    if (planIsRow(visibleNames[vi])) {
+      planLines++;
+      if (packedHas(packedKeys, visibleNames[vi])) planLinesPacked++;
+      continue;
+    }
+    visibleTotal++;
     if (packedHas(packedKeys, visibleNames[vi])) visiblePacked++;
   }
-  var listScoped = visibleNames.length > 0;
+  if (planLines > 0) {
+    visibleTotal += 1;
+    var sectionPacked = false;
+    try {
+      if (typeof context.planSectionPacked === 'function') {
+        sectionPacked = context.planSectionPacked() === true;
+      } else {
+        var secBridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+        sectionPacked = !!(secBridge && typeof secBridge.planSectionPacked === 'function'
+          && secBridge.planSectionPacked() === true);
+      }
+    } catch (_) { sectionPacked = false; }
+    if (sectionPacked || planLinesPacked > 0) visiblePacked++;
+  }
+  // `visibleNames` stays the FULL drawn list: Pack All must still reach every
+  // line, the collapse is about what the footer COUNTS.
+  var listScoped = visibleTotal > 0;
   var packed = listScoped ? visiblePacked : packedCount;
-  var total = listScoped ? visibleNames.length : totalCount;
+  var total = listScoped ? visibleTotal : totalCount;
   return {
     packed: packed,
     total: total,

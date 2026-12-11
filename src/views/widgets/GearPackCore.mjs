@@ -3608,8 +3608,26 @@ function _ghostRow(name, entry) {
     // The section's OWN key is not a line (see `gearPackPlanSectionPacked`).
     if (raw === GEAR_PACK_PLAN_SECTION || _normGearName(raw) === _normGearName(GEAR_PACK_PLAN_SECTION)) return false;
     if (/^(hyd|meal):/.test(raw)) return true;
-    try { return gearPackIsPlanRow(raw) === true || gearPackIsHydrationPlanName(raw) === true; }
-    catch (_) { return false; }
+    try { if (gearPackIsPlanRow(raw) === true || gearPackIsHydrationPlanName(raw) === true) return true; }
+    catch (_) { /* the ghost record below still answers */ }
+    // A MEAL THE PLAN PACKED IS A LINE OF THIS SECTION TOO. The planner's meals
+    // are not in the hydration name families and are not in `td_gear_plan_rows`
+    // (the planner wrote them straight into the checklist), so the two answers
+    // above miss them — and the section then counted four meals as four gear
+    // rows beside the band that drew them as "1 row from the plan" (user report
+    // 2026-12-11: "I packed this, it should count as 1 row but here counts
+    // more"). Their authorship IS recorded: the pack writes them as `src:'plan'`
+    // ghosts.
+    try {
+      var ghosts = _getGhostPacked() || {};
+      var want = _normGearName(raw);
+      for (var gk in ghosts) {
+        if (!Object.prototype.hasOwnProperty.call(ghosts, gk)) continue;
+        if (!ghosts[gk] || ghosts[gk].src !== 'plan') continue;
+        if (_normGearName(gk) === want) return true;
+      }
+    } catch (_) { /* no ghost record → not a plan line */ }
+    return false;
   }
 
   function gearPackPlanSectionOrder(row) {

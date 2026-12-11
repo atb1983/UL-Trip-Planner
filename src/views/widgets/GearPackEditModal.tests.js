@@ -558,6 +558,58 @@ const stripScope = context.packListCounts(listFooter, {
 assert(stripScope.packed === 3 && stripScope.total === 3,
   'the journey strip reports the same list-scoped fraction as the footer (got '
     + stripScope.packed + ' of ' + stripScope.total + ')');
+
+// THE PLAN'S LINES ARE ONE ROW IN THE FOOTER TOO (user report 2026-12-11: "I
+// packed this, it should count as 1 row but here it counts more" — the footer
+// read "6 of 41 Packed" and "Unpack All 6" over a band whose own head states
+// "1 row from the plan"). The list DRAWS every line, so counting drawn names
+// counted the whole section as gear; it collapses to one row, packed from the
+// section's own key, exactly as the progress bridge counts it.
+const planFooter = makeFooterNode([
+  'Tent',
+  'Baked oat flapjack', 'Instant mash & cheese', 'Salted rice balls', 'Noodle soup, miso style',
+  'Water Carry 3.0L', 'Electrolyte Tabs x6',
+]);
+let planPackedNames = null;
+context.renderGearPackEditFooter(planFooter, {
+  // The bridge's own numbers: the section already folds into ONE row (Tent +
+  // section = 2), which is what this footer must agree with.
+  progress() { return { packed: 2, total: 2, pct: 100 }; },
+  packedKeys() { return { tent: true }; },
+  packedHas(keys, name) { return !!keys[String(name).toLowerCase()]; },
+  norm(value) { return String(value).toLowerCase(); },
+  // The caller's authorship answer, as GearPackWidget supplies it.
+  isPlanRow(name) {
+    return ['Baked oat flapjack', 'Instant mash & cheese', 'Salted rice balls',
+      'Noodle soup, miso style', 'Water Carry 3.0L', 'Electrolyte Tabs x6'].indexOf(name) !== -1;
+  },
+  planSectionPacked() { return true; },
+  // Not confirmed yet: the CTA's count is only stated in the open state.
+  confirmState() { return { packedComplete: false }; },
+  tFormat(key, fallback, vars) {
+    let value = fallback;
+    Object.keys(vars || {}).forEach((name) => { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  },
+  icon(name, className) { return '<i class="' + className + '">' + name + '</i>'; },
+  onPackAll(names) { planPackedNames = names; },
+  onConfirm() {},
+  refresh() {},
+});
+const planHtml = planFooter.innerHTML;
+assert(/2 of 2 Packed \(100%\)/.test(planHtml),
+  'seven plan lines plus a gear row read as TWO rows (got: '
+    + (planHtml.match(/[^<>]*Packed \([^)]*\)/) || [''])[0] + ')');
+assert(/Confirm gear packed \(2\/2\)/.test(planHtml),
+  'and the confirm CTA states that same two-row fraction');
+assert(/Unpack All <span class="gw-pp-badge"[^>]*>2</.test(planHtml),
+  'with Unpack All badged 2, not one badge per mirrored line (got: '
+    + (planHtml.match(/Unpack All[\s\S]{0,80}/) || [''])[0] + ')');
+assert(planHtml.indexOf('6 of 41') === -1 && planHtml.indexOf('of 7 Packed') === -1,
+  'the registry of mirrored lines never reaches the caption');
+planFooter.controls['[data-gw-pack-all]'].fn({ stopPropagation() {} });
+assert(planPackedNames && planPackedNames.length === 7,
+  'while Pack All still packs every line it drew (got ' + JSON.stringify(planPackedNames) + ')');
 // Nothing packed yet in the list: still the LIST that is reported, and the
 // warning state keys off it.
 const emptyListFooter = makeFooterNode(['Tent', 'Stove']);

@@ -409,6 +409,43 @@ async function runTests() {
     const repacked = built.api.gearPackChecklistProgress();
     t.assert(repacked.packed === 2 && repacked.unpacked.length === 0,
       'and packing it again closes the pack (got ' + JSON.stringify(repacked) + ')');
+
+    // THE MEALS ARE THE SECTION TOO (user report 2026-12-11: "I packed this, it
+    // should count as 1 row but here counts more" — the footer read "6 of 41"
+    // over a band whose head said "1 row from the plan"). The planner's meals
+    // are neither in the hydration name families nor in `td_gear_plan_rows`;
+    // their authorship is the `src:'plan'` ghost the pack writes for them, and
+    // that record has to fold them into the same single row.
+    const meals = buildCore({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', category: 'Shelter', weight: 1200 }]),
+        'td_gear_checklist': JSON.stringify({
+          Tent: true,
+          'Baked oat flapjack': true,
+          'Instant mash & cheese': true,
+          'Salted rice balls': true,
+          'Noodle soup, miso style': true,
+        }),
+        'td_gear_packed_missing': JSON.stringify({
+          'Baked oat flapjack': { src: 'plan', wt: 120, cat: 'Food' },
+          'Instant mash & cheese': { src: 'plan', wt: 390, cat: 'Food' },
+          'Salted rice balls': { src: 'plan', wt: 360, cat: 'Food' },
+          'Noodle soup, miso style': { src: 'plan', wt: 260, cat: 'Food' },
+        }),
+      },
+      lastApiResult: { totalList: [{ name: 'Tent', category: 'Shelter', weight: 1200 }] },
+    });
+    meals.api._setRenderedSubjectRows([{ name: 'Tent' }, { name: 'Baked oat flapjack' }]);
+    const withMeals = meals.api.gearPackChecklistProgress();
+    t.assert(withMeals.total === 2 && withMeals.packed === 2,
+      'four plan meals are ONE row beside the gear row, not four (got '
+        + withMeals.packed + '/' + withMeals.total + ': ' + JSON.stringify(withMeals.unpacked) + ')');
+    meals.api.gearPackSetPlanSectionPacked(false);
+    const mealsUnpacked = meals.api.gearPackChecklistProgress();
+    t.assert(mealsUnpacked.packed === 1 && mealsUnpacked.unpacked.length === 1
+        && /Hydration/.test(mealsUnpacked.unpacked[0]),
+      'and unpacking it leaves ONE row to pack, named as the section (got '
+        + JSON.stringify(mealsUnpacked) + ')');
   });
 
   await tester.group('a stale plan amount the list no longer draws is out of the denominator', (t) => {
