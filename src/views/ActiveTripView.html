@@ -7440,6 +7440,49 @@
     box-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
   }
 
+  /* ── Night mode: the emerald CTA and the amber inks (user request
+     2026-12-11: "in night mode, we should tone down [START TRIP] … and
+     yellows"). The emerald START TRIP was a saturated #10b981→#059669
+     gradient with a 20px glow, which on a near-black page is the brightest
+     object on screen; the amber CTAs and the insight counts carried the day
+     values (#f59e0b / #fbbf24). Night keeps both HUES at the depth the
+     palette's own night tokens state (--success #0d7a5a, --text-warning
+     #d9a521), so "go" and "careful" still read as different colours, just no
+     longer as light sources. Matched on both the hero CTA family and the
+     button's own state classes, because the same control is drawn on two
+     surfaces. */
+  html[data-night-mode] .hero-footer .btn-step-action.emerald,
+  html[data-night-mode] .deploy-btn.emerald {
+    background: linear-gradient(135deg, rgba(13, 122, 90, 0.62), rgba(8, 74, 55, 0.62));
+    border-color: rgba(47, 143, 112, 0.42);
+    box-shadow: 0 0 10px rgba(13, 122, 90, 0.16);
+    color: #cfe9dd;
+  }
+  html[data-night-mode] .hero-footer .btn-step-action.emerald:hover,
+  html[data-night-mode] .deploy-btn.emerald:hover {
+    background: linear-gradient(135deg, rgba(15, 138, 101, 0.7), rgba(9, 84, 62, 0.7));
+    box-shadow: 0 0 14px rgba(13, 122, 90, 0.22);
+  }
+  html[data-night-mode] .hero-footer .btn-step-action.amber,
+  html[data-night-mode] .hero-footer .btn-step-action.warn-amber,
+  html[data-night-mode] .deploy-btn.amber,
+  html[data-night-mode] .deploy-btn.pre-deploy.review,
+  html[data-night-mode] .deploy-btn.complete {
+    background: linear-gradient(135deg, rgba(160, 110, 10, 0.55), rgba(110, 74, 6, 0.55));
+    border-color: rgba(201, 138, 12, 0.42);
+    box-shadow: 0 0 10px rgba(160, 110, 10, 0.16);
+    color: #f0dcb8;
+  }
+  /* The insight counts are TEXT, so they take the night TEXT tokens: the day
+     amber (#fbbf24) sat 12:1 on near-black and out-shouted the advisory it
+     counted, and the "low" count used the fill token rather than the text one. */
+  html[data-night-mode] .ov-insight-count .med {
+    color: var(--text-warning, #d9a521);
+  }
+  html[data-night-mode] .ov-insight-count .low {
+    color: var(--text-success, #2f8f70);
+  }
+
   /* ── Footer icon slots: stroke marks in tinted tiles ───────────────
      The footer's glyphs were emoji at four different sizes (12/13/14px)
      floating on the surface. Every slot is now a tile that owns the icon's
