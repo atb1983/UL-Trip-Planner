@@ -671,7 +671,18 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // The user's stepped amount REPLACES the engine's figure (it is the trip's
     // plan row, the number the Gear Pack and the planner both draw), so the
     // card cannot state a volume the plan itself has already moved past.
-    var planWater = (adj && adj.water != null) ? adj.water : (Number(scen.totalWater) || 0);
+    // WITHOUT a stepped amount the card states what the BAG HOLDS on its
+    // heaviest leg, not the trip's whole need: over a carry cap the plan packs
+    // the cap and gathers the rest, so "Water to carry 5.0 L" beside a row
+    // saying "pack 3 L · gather 2 L" was the card disagreeing with the plan it
+    // sits above (user report 2026-12-11: "we only carry 3 L. not 3.8 L. 3.8 L
+    // is the total planned water"). The packed figure comes from the engine
+    // that split the legs (`resupply.waterPackedL`); a payload that predates
+    // it still reads its own total.
+    var packedWater = (scen && scen.resupply) ? Number(scen.resupply.waterPackedL) : NaN;
+    var planWater = (adj && adj.water != null)
+      ? adj.water
+      : ((isFinite(packedWater) && packedWater > 0) ? packedWater : (Number(scen.totalWater) || 0));
     var water = Math.round((planWater / d) * 10) / 10;
     var rate = Number(scen.perPersonWaterRate) || 0;
     // The pace is derived from the volume and the activity hours, so a stepped

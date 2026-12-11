@@ -1177,6 +1177,24 @@ function calculateScenario(input) {
       });
     }
   }
+  /* WHAT THE BAG ACTUALLY PACKS, stated by the engine that split the legs.
+     A leg that needs more than the cap is carried in TWO parts: what the bag
+     holds on that leg and what is gathered before the next stop. So the bag's
+     own load is the heaviest leg's carry, not `waterToCarry` — which is the
+     trip's whole need and, over a cap, a number no one ever carries at once
+     (user report 2026-12-11: "we only carry 3 L. not 3.8 L. 3.8 L is the total
+     planned water"). Derived here rather than in each renderer because the leg
+     split is this function's rule, and a second copy of it is how two surfaces
+     came to state two different carries for one bag. */
+  var packedWaterL = 0;
+  var packedFoodKg = 0;
+  for (var wk = 0; wk < resupplyAllLegs.length; wk++) {
+    packedWaterL = Math.max(packedWaterL, Math.min(Number(resupplyAllLegs[wk].waterNeededL) || 0, capWater));
+    packedFoodKg = Math.max(packedFoodKg, Math.min(Number(resupplyAllLegs[wk].foodNeededKg) || 0, capFood));
+  }
+  // …and with no leg split the trip is one leg, so the cap is still the answer.
+  if (!(packedWaterL > 0)) packedWaterL = Math.min(waterToCarry, capWater);
+  if (!(packedFoodKg > 0)) packedFoodKg = Math.min(foodToCarry, capFood);
   var waterPerLeg = waterToCarry / numLegs;
   var foodPerLeg = foodToCarry / numLegs;
 
@@ -1260,9 +1278,14 @@ function calculateScenario(input) {
       // The load the legs were measured against, so a surface can say whether
       // the overflow came from the trip's need or from what the plan carries.
       waterToCarryL: Math.round(waterToCarry * 10) / 10,
+      // WHAT THE BAG HOLDS ON ITS HEAVIEST LEG — the gathered part is not in it.
+      // A surface that says "water to carry" reads this one; `waterToCarryL`
+      // above is the trip's whole need and is the right figure for the caps.
+      waterPackedL: Math.round(packedWaterL * 10) / 10,
       // The bag's food load (the picked meals' real weight when the surface
       // states it), which is what every cap and leg above was measured against.
       foodToCarryKg: Math.round(foodToCarry * 100) / 100,
+      foodPackedKg: Math.round(packedFoodKg * 100) / 100,
       foodPerLegKg: Math.round(foodPerLeg * 100) / 100,
       // `null` = UNLIMITED, and that is a different statement from "no cap was
       // measured": a bar is drawn only for an axis that HAS a cap.
