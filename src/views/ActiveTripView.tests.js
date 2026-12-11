@@ -19362,23 +19362,32 @@ tester.group('Group 35-E — hero ⋯ menu: Export PDF + Social Share Card actua
   sb.window.globalCloseTopmostModal = function () { modalClosings++; };
   sb.window.atWireHeaderMore(canvas);
 
-  // Add to calendar → opens the INTERNAL Calendar panel (not Google/ICS export).
+  // Add to calendar → creates the INTERNAL calendar event (PlannedTrips), not
+  // Google/ICS export and not just opening the calendar panel.
+  var savedTrips = [];
+  sb.window.PlannedTrips = { save: function (rec) { savedTrips.push(rec); return rec; } };
   var calPanelCalls = [];
   sb.window.globalShowPanel = function (id) { calPanelCalls.push(id); };
   itemHandlers['add-to-calendar'].call(itemStubs['add-to-calendar'], { stopPropagation: function () {} });
-  tester.assert(calPanelCalls.length === 1 && calPanelCalls[0] === 'calendar',
-    'the ⋯ menu Add-to-calendar item opens the internal Calendar panel');
+  tester.assert(savedTrips.length === 1,
+    'the ⋯ menu Add-to-calendar item saves a planned trip (internal calendar event)');
+  tester.assert(savedTrips[0] && savedTrips[0].startDate === '2026-08-14T06:00',
+    'it saves the ACTIVE draft start date');
+  tester.assert(calPanelCalls.length === 0,
+    'add-to-calendar creates the event without opening the calendar panel');
   tester.assert(toasts.some(function (m) { return /calendar/i.test(m); }),
-    'the user is told the calendar opened');
+    'the user is told the event was added to calendar');
 
-  // No-start draft still opens the internal calendar (no external export/no fabricated date).
-  toasts.length = 0; calPanelCalls.length = 0;
-  delete sb.window._atReadTripDraft;
+  // A draft with no start must be refused (no fabricated date/event).
+  toasts.length = 0; savedTrips.length = 0;
+  ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'hike', intensity: 'mod', durationDays: 4, distance: 54.2 }));
   itemHandlers['add-to-calendar'].call(itemStubs['add-to-calendar'], { stopPropagation: function () {} });
-  tester.assert(calPanelCalls.length === 1 && calPanelCalls[0] === 'calendar',
-    'add-to-calendar still opens internal Calendar panel even without a start date');
-  // Restore draft reader for following assertions.
-  sb.window._atReadTripDraft = function () { return { startDate: '2026-08-14T06:00', origin: 'Sierra', destination: 'Ridge' }; };
+  tester.assert(savedTrips.length === 0,
+    'a draft with no readable start is NOT added to calendar');
+  tester.assert(toasts.some(function (m) { return /start date/i.test(m); }),
+    'it names the missing start date instead of silently doing nothing');
+  // Restore draft for following assertions.
+  ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'hike', intensity: 'mod', durationDays: 4, distance: 54.2, startDate: '2026-08-14T06:00' }));
 
   // Export PDF → the shared trip-summary PDF helper gets (event, draft).
   var clickEv = { stopPropagation: function () {}, target: itemStubs['export-pdf'] };
