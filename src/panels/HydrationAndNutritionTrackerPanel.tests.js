@@ -10655,8 +10655,21 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const TRIP_PLAN = { totalWater: 1.1, humanWater: 1.1, totalCalories: 1000, electrolytes: 2, foodKg: 0.25, tripDays: 1 };
     const DIALED = { totalWater: 4.4, humanWater: 4.4, totalCalories: 1490, electrolytes: 7, foodKg: 0.4, tripDays: 1 };
     const frozen = [];
+    // THE FREEZE STATES THE MEALS' WATER AND FOOD (user report 2026-12-11: "water
+    // for cooking disappeared after I packed"). Asked bare, `tripPlanResult`
+    // prices the plan without `cookWaterL`, and this snapshot is what every
+    // surface quotes afterwards — so the cook-water share line under Water Carry
+    // vanished for the rest of the trip. The call's own arguments are recorded
+    // here, which is the only place the panel's side of that contract is visible.
+    const asked = [];
     const bridge = Object.assign(scenarioBridge(), {
-      tripPlanResult() { return TRIP_PLAN; },
+      // The answer STATES THE FIGURES IT WAS GIVEN, exactly as the engine does
+      // (`result.cookWaterL`), so the frozen snapshot is the evidence: a bare
+      // call freezes 0 and the cook-water line can never come back.
+      tripPlanResult(draft, store, opts) {
+        asked.push(opts || null);
+        return Object.assign({}, TRIP_PLAN, { cookWaterL: Number(opts && opts.cookWaterL) || 0 });
+      },
       frozenTripResult() { return null; },
       freezeTripResult(result) { frozen.push(result); return true; },
       readDashboardScenario() { return { temperature: 'hot' }; },
@@ -10667,7 +10680,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const run = loadPanel({
       storage: withTrip(),
       bridges: {
-        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: bridge,
+        MealLibrary: packStore({ b1: 1 }),
+        // The planner prices the picked meals' water — the figure the freeze must
+        // hand over.
+        MealPlanner: Object.assign(mkMealPlanner(), { cookWaterForSelection() { return 0.6; } }),
+        HydrationScenarioCalculator: bridge,
         globalIsPluginEnabled() { return true; },
         gearPackChecklistProgress: {
           addMealRow() { return { changed: true }; },
@@ -10679,6 +10696,12 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const slot = mkSlot();
     run.api.mount(slot);
     t.assert(frozen.length > 0, 'a live trip records its plan (got ' + frozen.length + ' freeze(s))');
+    t.assert(Number(frozen[0] && frozen[0].cookWaterL) === 0.6,
+      'and the recorded plan carries the meals\u2019 water, so the cook-water line survives the freeze (got '
+        + JSON.stringify(frozen.map((r) => r && r.cookWaterL)) + ', asked: ' + JSON.stringify(asked) + ')');
+    const withFood = asked.filter((o) => o && Object.prototype.hasOwnProperty.call(o, 'foodKgCarried'));
+    t.assert(withFood.length > 0,
+      'the plan is asked with the picked food too, the other figure only a caller that owns the meals can state');
     const first = frozen[0] || {};
     t.assert(Number(first.totalWater) === 1.1,
       'the frozen plan is the trip\u2019s 1.1 L, not the sandbox\u2019s 4.4 L (got ' + first.totalWater + ')');
