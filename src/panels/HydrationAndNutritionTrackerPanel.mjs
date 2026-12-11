@@ -11147,7 +11147,46 @@ function _packOpenHtml() {
   function _packHasMeal(label) {
     var b = _packBridge();
     if (!b || typeof b.hasRow !== 'function') return false;
-    try { return b.hasRow(label) === true; } catch (_) { return false; }
+    try { if (b.hasRow(label) === true) return true; } catch (_) { return false; }
+    // …AND BY BASE, BECAUSE THE NAME CLOSES WITH ITS AMOUNT. A row's label is
+    // its amount ("Water Carry 0.6L", "Electrolyte Tabs x5"), so the checklist's
+    // spelling of one family can differ from the row on screen by nothing more
+    // than the figure — and the presence test then answered "not handed over"
+    // for a row the bag was carrying, which made the journey rail say "Not
+    // packed" over a fully ticked section (user report 2026-12-11: "I packed
+    // this but here it says that is not packed").
+    return _packHoldsBase(label);
+  }
+
+  /** The pack's spelling of this row's BASE — the row it carries for the item,
+   *  whatever amount its name closes with. Null when the pack carries none. */
+  function _packCarriedNameFor(label) {
+    var b = _packBridge();
+    if (!b || typeof b.carriedRowFor !== 'function') return '';
+    var base = String(_rowBaseLabel({ name: String(label || '') }) || '').trim();
+    if (!base || base === String(label || '')) return '';
+    try {
+      var carried = b.carriedRowFor(base, '');
+      return (carried && carried.name) ? String(carried.name) : '';
+    } catch (_) { return ''; }
+  }
+
+  function _packHoldsBase(label) {
+    var b = _packBridge();
+    if (!b || typeof b.hasRow !== 'function') return false;
+    var carried = _packCarriedNameFor(label);
+    if (!carried) return false;
+    try { return b.hasRow(carried) === true; } catch (_) { return false; }
+  }
+
+  /** Is this row TICKED in the pack? Asked by name first, then by the spelling
+   *  the pack actually carries for the row's base (see `_packHasMeal`). */
+  function _packRowPacked(seam, label) {
+    if (!seam || typeof seam.isPacked !== 'function') return false;
+    try { if (seam.isPacked(label) === true) return true; } catch (_) { return false; }
+    var carried = _packCarriedNameFor(label);
+    if (!carried) return false;
+    try { return seam.isPacked(carried) === true; } catch (_) { return false; }
   }
 
   /**
@@ -11239,11 +11278,7 @@ function _packOpenHtml() {
     var names = _packSubjectNames();
     out.total = names.length;
     for (var p = 0; p < names.length; p++) {
-      var packed = false;
-      try {
-        if (seam && typeof seam.isPacked === 'function') packed = seam.isPacked(names[p]) === true;
-      } catch (_) { packed = false; }
-      if (!packed) out.remaining++;
+      if (!_packRowPacked(seam, names[p])) out.remaining++;
     }
     return out;
   }
