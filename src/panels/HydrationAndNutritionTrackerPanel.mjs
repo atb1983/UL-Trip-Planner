@@ -8775,6 +8775,14 @@
     // through the same writer even when no hydration row is outstanding (the
     // early return below is about the water, not about the food).
     _syncPlanMealsToPack();
+    // …AND THE ANIMALS' WATER LEAVES THE CHECKLIST (user report 2026-12-11:
+    // "still happening it shows the pet water as an independent row"). Its
+    // litres ride in the Water Carry, but a checklist written by an earlier
+    // build still holds the row, and the pack card's own sweep runs on ITS
+    // mount — which the Active Trip's plan section does not depend on. This
+    // panel is the row's author, so it is the surface that takes it back, on a
+    // surface that is certainly painted.
+    try { _sweepPetWaterChecklistRows(_packBridge()); } catch (_) { /* best-effort */ }
     // THE BRIDGE IS THE TEST, not `_packAvailable()`. That predicate answers
     // "does this panel DRAW the pack strip" — and it answers false on the
     // dashboard, where the gear checklist is a WIDGET beside the card rather
@@ -11268,6 +11276,33 @@ function _packOpenHtml() {
    * (even at a new amount) is left alone, and a name this session never wrote is
    * not this panel's to remove.
    */
+  /** Take back any Pet Water row an earlier build left on the checklist.
+   *
+   *  The plan's row for the animals' water is a LINE under the Water Carry now;
+   *  the checklist row it used to be is the one that could never be ticked by
+   *  itself. Removed through the bridge's own `removeMealRow` (the pack's single
+   *  mutation) so its ghost, worn and used entries go with it.
+   */
+  function _sweepPetWaterChecklistRows(bridge) {
+    if (!bridge || typeof bridge.hasRow !== 'function'
+        || typeof bridge.removeMealRow !== 'function') return 0;
+    var rows = [];
+    try { rows = _adjustedDerivedRows() || []; } catch (_) { rows = []; }
+    var removed = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (!row || row._hydKey !== 'petWater') continue;
+      var name = String(row.name || '');
+      if (!name) continue;
+      try {
+        if (bridge.hasRow(name) !== true) continue;
+        bridge.removeMealRow(name);
+        removed++;
+      } catch (_) { /* one row must not abandon the rest */ }
+    }
+    return removed;
+  }
+
   function _syncPackRemovals() {
     var bridge = _packBridge();
     if (!bridge || typeof bridge.removeMealRow !== 'function') return 0;
