@@ -24140,6 +24140,89 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the Bottoms section is filled rather than collapsing to an add chip');
   });
 
+  await tester.group('a cold night asks for a sleep bottom, not an empty Bottoms chip', (t) => {
+    // User report 2026-12-10: "still not adding here the bottoms subcategory
+    // item. why?" — the Sleep group listed a Bag (liner), a Pad, a Top and an
+    // Accessory and Bottoms was still only the "✚ Bottoms" chip, on a trip whose
+    // Thermal Sleep Top said the band was 4 °C or colder. The ladder asks Sleep
+    // for `top` AND `bottom` through 4 °C (`LAYER_SETS.Sleep.tiers`), and the
+    // catalog answers the cold bands with Thermal Sleep Leggings, so a missing
+    // row is a DROPPED row, not an unanswerable one.
+    const renderSleep = (strategy) => {
+      const sb = buildSandbox({
+        storage: {
+          'td_gear_pack_strategy': strategy,
+          'td_shell_designer_draft': JSON.stringify({
+            origin: 'Sierra', activity: 'hiking', tempLow: 0, tempHigh: 9,
+            isOvernight: true, nights: 1, shape: 'overnight',
+          }),
+        },
+        // The closet the report came from: a pad and a liner for the night and
+        // trousers for the day. The day's Bottoms row is the one that used to
+        // claim the shared `bottom` slot, which is why the night's stayed empty.
+        gear: [
+          { name: 'Naturehike Sleeping bag liner gray UL', category: 'Sleep', weight: 250 },
+          { name: 'Naturehike Sleeping Pad R 5.8', category: 'Sleep', weight: 640 },
+          { name: 'Insulated Pants', category: 'Clothing', weight: 280 },
+        ],
+      });
+      // The suite shares ONE global scope, so HydrationScenario's `_tripShape`
+      // descriptor can shadow the pack's string-returning one and plan a DAY trip
+      // (see the removed-recommendation group below); re-run the pack's core last.
+      vm.runInContext(stripEsm(coreSrc), sb.sandbox);
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { sb: sb, slot: slot, html: groupHtml(String(slot._innerHTML || ''), 'Sleep') };
+    };
+    // The recommended mode is the one the report's card was in (✨ rows on
+    // every other Sleep subcategory). The mode changes which rows are
+    // RECOMMENDED, never whether a required role has an answer.
+    const rendered = renderSleep('recommended');
+    const sleep = rendered.html;
+    t.assert(sleep !== '', 'precondition: the Sleep group renders (recommended, got none)');
+    const subs = (sleep.match(/data-gp-sub="([^"]+)"/g) || []).map((m) => m.slice(13, -1));
+    t.assert(subs.indexOf('Bottoms') !== -1,
+      'the Sleep group carries a Bottoms SECTION, not only its add chip (subs ' + JSON.stringify(subs) + ')');
+    // The section is a section only when a row lives in it: a `gp-sub-sec` with
+    // nothing but the chip is exactly what the report pointed at.
+    const bottomsAt = sleep.indexOf('data-gp-sub="Bottoms"');
+    const secEnd = bottomsAt === -1 ? -1 : sleep.indexOf('gp-sub-sec', bottomsAt + 5);
+    const sec = bottomsAt === -1 ? '' : sleep.slice(bottomsAt, secEnd === -1 ? sleep.length : secEnd);
+    t.assert(sec.indexOf('data-gp-item=') !== -1 || sec.indexOf('data-gp-missing=') !== -1,
+      'and a sleep-bottom ROW is drawn in it (got ' + JSON.stringify(sec.replace(/<svg[\s\S]*?<\/svg>/g, '').slice(0, 240)) + ')');
+    t.assert(sleep.indexOf('data-gp-add-sub="Bottoms"') === -1,
+      'so the empty-sub add chip for Bottoms is gone');
+    // The row is the SLEEP bottom, not the day's trousers: Clothing's own
+    // Bottoms row is a different item in a different section, and a night needs
+    // both (this is the pair the slot dedupe used to collapse).
+    t.assert(/Thermal Sleep Leggings|Sleep Leggings/.test(sec),
+      'and it is a sleep garment (got ' + JSON.stringify(sec.match(/data-gp-(?:item|missing)="([^"]+)"/g)) + ')');
+
+    // …AND THE AUTOFILL PRESS WRITES IT. The ✨ row above comes from the gap
+    // scan; the press writes a LIST, and that write deduped its rows on the
+    // LAYER CLASS alone — Clothing › Bottoms answered `bottom` first, so the
+    // sleep bottom was never written and the section stayed an empty chip on
+    // every trip the user applied a list to. Both categories must be written.
+    rendered.slot._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => 'recommended' } : null) },
+    });
+    const written = Object.keys(JSON.parse(rendered.sb.storage['td_gear_checklist'] || '{}'));
+    const sleepBottoms = written.filter((n) => /leggings/i.test(n));
+    t.assert(sleepBottoms.length === 1,
+      'the press writes the sleep bottom it lists (checklist ' + JSON.stringify(written) + ')');
+    t.assert(written.indexOf('Insulated Pants') !== -1,
+      'beside the day\u2019s Bottoms row, not instead of it (checklist ' + JSON.stringify(written) + ')');
+    const afterPress = groupHtml(String(rendered.slot._innerHTML || ''), 'Sleep');
+    const apAt = afterPress.indexOf('data-gp-sub="Bottoms"');
+    const apEnd = apAt === -1 ? -1 : afterPress.indexOf('gp-sub-sec', apAt + 5);
+    const apSec = apAt === -1 ? '' : afterPress.slice(apAt, apEnd === -1 ? afterPress.length : apEnd);
+    t.assert(apSec.indexOf('data-gp-item=') !== -1,
+      'and the drawn Sleep \u203A Bottoms section carries it (got '
+        + JSON.stringify(apSec.replace(/<svg[\s\S]*?<\/svg>/g, '').slice(0, 240)) + ')');
+  });
+
   await tester.group('a removed recommendation states the decision instead of vanishing', (t) => {
     // User report 2026-12-10: an overnight at 0 °C showed the Sleep bag, pad,
     // top and accessories beside an EMPTY "✚ Bottoms" chip — no sleep-bottom

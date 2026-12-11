@@ -5739,7 +5739,18 @@ function _scanTripTemps(dayArr, draft) {
       var pnm = String(pick.name || '');
       if (!pnm || seen[pnm]) continue;
       var pLayerCls = ((SUG_LAYER_MAP[pick.layer] || {}).cls) || '';
-      var pSlot = pLayerCls || (String(layerCat[layerKey] || '') + '::' + String(pick.layer || ''));
+      /* THE SLOT IS A ROW, AND A ROW LIVES IN A CATEGORY (user report
+         2026-12-10: "still not adding here the bottoms subcategory item" — Sleep
+         listed a Top, a Bag, a Pad and an Accessory but Bottoms stayed an empty
+         "✚ Bottoms" chip). Keyed on the layer CLASS alone, `bottom` is ONE slot
+         for the whole pack while two categories draw it: Clothing › Bottoms and
+         Sleep › Bottoms. The Clothing row claimed it first, so the pack dropped
+         the required Sleep bottom (the ladder asks for sleep `top` AND `bottom`
+         through 4 °C) and the night's legs went unpacked. Class-based dedupe is
+         what answers one slot ONCE inside a category (`active` + `wind` are the
+         one Active Layer row) — it was never a licence to merge two groups. */
+      var pSlotCat = String(layerCat[layerKey] || '');
+      var pSlot = pSlotCat + '::' + (pLayerCls || String(pick.layer || ''));
       // HEAD AND NECK ARE TWO ROLES, not one `acc` slot. The pack files them
       // under Clothing › Head and Clothing › Neck, and the catalogue names one
       // item for each at the cold bands — so a single slot answered the layer
@@ -5750,7 +5761,7 @@ function _scanTripTemps(dayArr, draft) {
       // one, exactly as `selectStrategyItems` already keys accessories.
       if (pLayerCls === 'acc' || pLayerCls === 'accessory') {
         var pAccSub = _accessorySubForName(pick);
-        if (pAccSub) pSlot = pLayerCls + ':' + pAccSub;
+        if (pAccSub) pSlot = pSlotCat + '::' + pLayerCls + ':' + pAccSub;
       }
       if (seenSlot[pSlot]) continue;
       // …AND THE ANSWER IS THE SIMULATOR'S: the user's own item for this slot
@@ -12052,15 +12063,31 @@ function _scanTripTemps(dayArr, draft) {
             lLayerCls = String((lLayerObj && lLayerObj.cls) || '');
           } catch (_) { lLayerCls = ''; }
         }
-        // THE SLOT IS THE HEAD/NECK SECTION for accessories: the engine has one
-        // `acc` layer, but a beanie and a buff answer different roles and both
-        // are in a 5–8 °C list. Keying on the raw layer wrote the first one and
-        // silently skipped the other (user direction 2026-12-02).
-        var lSlotKey = lLayerCls;
+        // THE SLOT IS A ROW, AND A ROW LIVES IN A CATEGORY (user report
+        // 2026-12-10: "still not adding here the bottoms subcategory item" — the
+        // Sleep group kept every row the autofill wrote except Bottoms). The
+        // engine has one `bottom` layer, but two categories draw it: Clothing ›
+        // Bottoms and Sleep › Bottoms. Keyed on the layer class alone, the
+        // Clothing row answered the slot first and the night's bottom was
+        // skipped ON THE WRITE — so the card listed bag, pad, top and
+        // accessories while Sleep › Bottoms stayed an empty "✚ Bottoms" chip,
+        // and the night's legs went unpacked. Class-based dedupe is what answers
+        // one slot ONCE inside a category (`active` + `wind` are the one Active
+        // Layer row); it was never a licence to merge two groups.
+        //
+        // THE SLOT IS ALSO THE HEAD/NECK SECTION for accessories: a beanie and a
+        // buff answer different roles and both are in a 5–8 °C list. Keying on
+        // the raw layer wrote the first one and silently skipped the other (user
+        // direction 2026-12-02).
+        var lRowCat = String(lMetaRow.category || '');
+        if (!lRowCat) {
+          try { lRowCat = String(_catOfItem({ name: lName }) || ''); } catch (_) { lRowCat = ''; }
+        }
+        var lSlotKey = lLayerCls ? ((lRowCat ? _catKey(lRowCat) + '::' : '') + lLayerCls) : '';
         if (lLayerCls === 'acc' || lLayerCls === 'accessory') {
           var lAccSub = '';
           try { lAccSub = _accessorySubForName({ _name: lName, name: lName }) || ''; } catch (_) { lAccSub = ''; }
-          if (lAccSub) lSlotKey = lLayerCls + ':' + lAccSub;
+          if (lAccSub) lSlotKey = lSlotKey + ':' + lAccSub;
         }
         if (lSlotKey) {
           if (lUsedLayers[lSlotKey]) continue;   // this slot is already answered
@@ -12115,6 +12142,11 @@ function _scanTripTemps(dayArr, draft) {
       // Down Jacket).
       try {
         // Which slots this list answers, from its own rows.
+        // …AND THE SLOT IS CATEGORY-SCOPED HERE TOO, for the same reason as
+        // step 2: a list that answers Clothing › Bottoms must not retire an
+        // unpacked SLEEP bottom's row. Layer alone made the day's trousers the
+        // answer for the night's legs, so this pass deleted the sleep row the
+        // same press had just written on a later layer pass.
         var lAnswered = {};
         for (var lan = 0; lan < lNames.length; lan++) {
           var lanName = lNames[lan];
@@ -12125,16 +12157,27 @@ function _scanTripTemps(dayArr, draft) {
             try { lanSlot = String((_layer({ name: lanName, category: lanMeta.category }) || {}).cls || ''); }
             catch (_) { lanSlot = ''; }
           }
-          if (lanSlot) lAnswered[lanSlot] = true;
+          var lanCat = String(lanMeta.category || '');
+          if (!lanCat) {
+            try { lanCat = String(_catOfItem({ name: lanName }) || ''); } catch (_) { lanCat = ''; }
+          }
+          if (lanSlot) lAnswered[(lanCat ? _catKey(lanCat) + '::' : '') + lanSlot] = true;
         }
         for (var lst in state) {
           if (!Object.prototype.hasOwnProperty.call(state, lst)) continue;
           if (state[lst] === true) continue;              // a tick is the user's
           if (lSeen[_normGearName(lst)]) continue;        // the list names it
           var lstSlot = '';
-          try { lstSlot = String((_layer({ name: lst, category: '' }) || {}).cls || ''); }
+          // The placeholder knows the category the row was written for; a row
+          // the user owns is classified by its own name.
+          var lstGhost = ghosts[lst] || ghosts[_checklistKeyFor(ghosts, lst)] || null;
+          var lstCat = String((lstGhost && (lstGhost.cat || lstGhost.category)) || '');
+          if (!lstCat) {
+            try { lstCat = String(_catOfItem({ name: lst }) || ''); } catch (_) { lstCat = ''; }
+          }
+          try { lstSlot = String((_layer({ name: lst, category: lstCat }) || {}).cls || ''); }
           catch (_) { lstSlot = ''; }
-          if (!lstSlot || !lAnswered[lstSlot]) continue;
+          if (!lstSlot || !lAnswered[(lstCat ? _catKey(lstCat) + '::' : '') + lstSlot]) continue;
           // …AND IT MUST BE THE CATALOGUE'S ROW, not a name the user made up:
           // `_suggestForName` answers the catalogue entry for a name, and a
           // null is the user's own gear.
