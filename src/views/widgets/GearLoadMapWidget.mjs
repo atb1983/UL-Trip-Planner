@@ -3080,7 +3080,7 @@ function loadMapStylesCss() {
          ends in `+`. */
       'pointer-events:none;box-shadow:0 1px 2px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.28);} ' +
     '.glmpack-in{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;' +
-      'padding:1px 2px;overflow:hidden;border-radius:4px;} ' +
+      'padding:0 2px;overflow:hidden;border-radius:4px;} ' +
     '.glmpack-item:hover{background:rgba(255,255,255,0.26);border-color:rgba(255,255,255,0.6);} ' +
     '.glmpack-item.is-on{background:rgba(6,182,212,0.5);border-color:#7dd3fc;box-shadow:0 0 16px rgba(6,182,212,0.55);} ' +
     '.glmpack-item:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
@@ -3127,8 +3127,17 @@ function loadMapStylesCss() {
     '.glmpack-heat:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
     /* ZONE LABELS OFF: the captions disappear, the bands and every item stay. */
     '.glmpack[data-zone-labels="0"] .glmpack-band-h{display:none;} ' +
-    '.glmpack-item .g{overflow-wrap:anywhere;} ' +
-    '.glmpack-item .gw{display:block;font-size:.82em;opacity:.72;font-variant-numeric:tabular-nums;} ' +
+    /* THE LABEL IS MEASURED IN PIXELS, SO IT MUST LAY OUT IN PIXELS TOO (user
+       report 2026-12-10: "reduce the height and waste of real estate" on the in-pack
+       label). `fitLabel` gives a box's name `fs + 1.2` px per line and the weight
+       `fs * 0.82 + 1.5` px, but the text itself inherited the PAGE's line-height
+       (1.5 here), so a 7.5 px label was laid out ~11 px tall per line — a third
+       more room than the fit had promised, which is what pushed the weight onto
+       its own line and left boxes padded out for text nobody could see. The
+       declared line-heights are the ones the fit assumes, so the label takes its
+       measured height and the box keeps the rest for the figure. */
+    '.glmpack-item .g{overflow-wrap:anywhere;line-height:1.12;} ' +
+    '.glmpack-item .gw{display:block;font-size:.8em;line-height:1.06;opacity:.72;font-variant-numeric:tabular-nums;} ' +
     /* THE ITEM'S OWN DEPTH. A box with no side face is a CARD: it carries a z
        offset but shows nothing of it, so turning the pack rotates seven flat
        rectangles and the depth cue buys nothing a reader can see. These two are
