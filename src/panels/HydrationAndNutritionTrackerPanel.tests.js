@@ -4129,6 +4129,65 @@ tester.group('auto-fill on trip create writes the picks where the panel reads th
   t.assert(offCalls.length === 0, 'and never touches the meal store');
 });
 
+tester.group('the create-time fill derives the NEW trip, never the last one on screen', (t) => {
+  // User report 2026-12-11: a new trip came back filled with the previous
+  // trip's numbers, and only 240 g of meals. The plan cache is scoped to one
+  // PAINT and this seam runs from the designer, not from a paint, so the fill
+  // read whichever trip was painted last. It now moves the paint token before
+  // reading, so the calculation runs again for the trip it was asked about —
+  // and a plan with no per-day target is refused rather than half-filled.
+  const SLOTTED = [
+    { id: 'oat', name: 'Oats', icon: '🥣', slot: 'breakfast', kind: 'cold', kcal: 600, grams: 120 },
+    { id: 'bar', name: 'Bar', icon: '🍫', slot: 'trail', kind: 'cold', kcal: 300, grams: 60 },
+  ];
+  let calcs = 0;
+  const calc = scenarioBridge();
+  const realCalculate = calc.calculate;
+  calc.calculate = function () { calcs++; return realCalculate(); };
+  const target = { kcalPerDay: 0 };
+  const planner = function () {
+    return {
+      days: 2,
+      kcalPerDay: target.kcalPerDay,
+      chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: SLOTTED.map(function (m) {
+        return { key: m.slot, kcalTarget: 700, ideas: [{ meal: m, fit: 'spot', servings: 1, kcalTotal: m.kcal, needsFuel: false }] };
+      }),
+    };
+  };
+  const writes = [];
+  const store = mkMealLibrary({
+    listLibrary() { return SLOTTED.slice(); },
+    surfaceTripKey() { return 'id:fresh-trip'; },
+    getSelection() { return {}; },
+    setSelectionCount(k, id, n) { writes.push([k, id, n]); },
+  });
+  const { win } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: store,
+      MealPlanner: mkMealPlanner(planner),
+      HydrationScenarioCalculator: calc,
+      globalIsPluginEnabled() { return true; },
+    },
+  });
+  t.assert(win.hnpAutoFillApply('td_shell_designer_draft') === 0,
+    'with no per-day target the fill writes nothing (one guess per meal time is what left a day with 240 g)');
+  t.assert(writes.length === 0, 'and the meal store is untouched');
+  const primed = calcs;
+  t.assert(primed > 0, 'the scenario was read once (the cache now holds it)' + ' — got ' + primed);
+
+  // A real target on the next call: the fill must re-derive, not reuse what the
+  // last paint cached.
+  target.kcalPerDay = 2350;
+  win.hnpAutoFillApply('td_shell_designer_draft');
+  t.assert(calcs > primed,
+    'the create-time fill re-derives the scenario instead of reading the previous paint\u2019s cache');
+  t.assert(writes.length > 0, 'and writes the picks for the new trip');
+  t.assert(writes.every(function (w) { return w[0] === 'id:fresh-trip'; }),
+    'under the bucket the panel reads');
+});
+
 tester.group('the "apply autofill when creating" switch is honoured when it is OFF', (t) => {
   // User report 2026-12-05: the switch showed off and CREATE TRIP still filled
   // the meals. The seam asked a value this module read at LOAD, so a preference

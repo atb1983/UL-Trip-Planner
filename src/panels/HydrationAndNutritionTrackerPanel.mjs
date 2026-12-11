@@ -14832,6 +14832,17 @@ function _packOpenHtml() {
         // reported meals, and the panel stayed empty (user request: applying the
         // panel's own auto-fill on trip create). Ask the panel's ONE key reader.
         var key = _tripKey() || tripKey;
+        // A NEW TRIP IS NOT FILLED FROM THE PREVIOUS TRIP'S NUMBERS. The plan
+        // cache is scoped to one PAINT (`_paintToken`), and this seam runs from
+        // the designer, not from a paint: at create time the cache still held
+        // the scenario of whichever trip was on screen last, so the fill read
+        // that trip's hours, people and calories and wrote one meal of it into
+        // the new one (user report 2026-12-11: "the autofill … seem to be stuck
+        // with the data from the previous trip … only added 240 g of meals").
+        // The token moves before the read, so the fill derives the trip that
+        // was just created.
+        _paintToken++;
+        _invalidatePlanCache();
         var scen = _scenario();
         var days = (scen && scen.tripDays) || 1;
         // The PEOPLE'S share — see the note in `_planResult` (a menu is human
@@ -14869,6 +14880,13 @@ function _packOpenHtml() {
           if (!plan) return 0;
           plan = _withOwnMeals(plan, lib);
         } catch (_) { return 0; }
+        // A PLAN WITH NO PER-DAY TARGET CANNOT BE FILLED, only guessed at: the
+        // fill places one idea per meal time and stops, because there is no
+        // deficit to top up against — which is exactly one meal for a day that
+        // needs five. Nothing is written and the trip is NOT marked filled, so
+        // the next save (or the panel, once the trip's targets resolve) still
+        // fills it properly.
+        if (!(Number(plan.kcalPerDay) > 0)) return 0;
         var _added = _autoFill(plan, key);
         // Marked even when nothing could be added: the fill RAN for this trip at
         // creation, and a later save must not try again over the user's picks.
