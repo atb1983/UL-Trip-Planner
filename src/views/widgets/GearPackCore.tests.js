@@ -7385,6 +7385,52 @@ async function runTests() {
       'a packed row the new list drops stays packed (' + JSON.stringify(checklist()['Down Jacket']) + ')');
   });
 
+  // ── One layer class, TWO categories: a list writes both ──────────────────
+  // User report 2026-12-10: "still not adding here the bottoms subcategory
+  // item" — an applied list named the bag, the pad, the top and the accessories
+  // of the Sleep group and left Bottoms as an empty "✚ Bottoms" chip. The
+  // engine has ONE `bottom` layer and TWO categories draw it (Clothing ›
+  // Bottoms, Sleep › Bottoms), so the write's layer-class dedupe answered the
+  // slot once and dropped the night's legs. `listApply` keys its slots on
+  // CATEGORY + layer, exactly as `selectStrategyItems` groups them.
+  await tester.group('a list writes one row per CATEGORY and layer, not per layer', (t) => {
+    const storage = { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 0, tempHigh: 9, activity: 'hiking' }) };
+    const api = buildCore({ storage }).api;
+    const meta = {
+      'Insulated Pants': { category: 'Clothing', weight: 280, layer: 'bottom', tier: 'recommended' },
+      'Thermal Sleep Leggings': { category: 'Sleep', weight: 180, layer: 'bottom', tier: 'recommended' },
+    };
+    const checklist = function () { return JSON.parse(storage['td_gear_checklist'] || '{}'); };
+
+    api.gearPackChecklistMutation('listApply', {
+      names: ['Thermal Sleep Leggings'], replaced: [], ghostMeta: meta,
+    });
+    t.assert(checklist()['Thermal Sleep Leggings'] === false,
+      'precondition: the list\u2019s sleep bottom is on the checklist, unpacked ('
+        + JSON.stringify(Object.keys(checklist())) + ')');
+
+    // The day's Bottoms row is a DIFFERENT slot, so a list naming only it must
+    // not retire the sleep row above (step 2b reads the same key).
+    api.gearPackChecklistMutation('listApply', {
+      names: ['Insulated Pants'], replaced: [], ghostMeta: meta,
+    });
+    t.assert(checklist()['Insulated Pants'] === false,
+      'the day\u2019s Bottoms row is written');
+    t.assert(checklist()['Thermal Sleep Leggings'] === false,
+      'and the sleep bottom survives a list that answers only Clothing\u2019s slot ('
+        + JSON.stringify(Object.keys(checklist())) + ')');
+
+    // …and one list that names BOTH writes both, rather than one per layer.
+    api.gearPackChecklistMutation('clear', {});
+    api.gearPackChecklistMutation('listApply', {
+      names: ['Insulated Pants', 'Thermal Sleep Leggings'], replaced: [], ghostMeta: meta,
+    });
+    const both = checklist();
+    t.assert(both['Insulated Pants'] === false && both['Thermal Sleep Leggings'] === false,
+      'a list naming both categories\u2019 bottoms writes both (checklist '
+        + JSON.stringify(Object.keys(both)) + ')');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }
