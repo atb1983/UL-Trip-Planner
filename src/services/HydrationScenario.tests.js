@@ -479,6 +479,67 @@ function assert(condition, message) {
   assert(sandbox.frozenTripResult().totalCalories === 1000, 'and its calories survive');
 })();
 
+// A SNAPSHOT IS BOUND TO THE TRIP IT WAS TAKEN FOR (user instruction 2026-12-11:
+// "can you make sure the hydration & nutrition plugin doesn't include data from
+// any other trips or simulator for when we create trips or resume trips?").
+// `td_hnp_frozen_plan` is ONE record, proven until now by a deploy stamp and the
+// window it priced — and the next trip down a familiar walk is the same window,
+// so a NEW trip quoted the LAST trip's water, food and tabs as its own
+// recommendation. The trip's creation time is the identity the stepped amounts
+// already carry (`planAdjustKey`), so the snapshot records it.
+(function aSnapshotBelongsToOneTrip() {
+  const PLAN = {
+    totalWater: 1.9, humanWater: 1.6, petWater: 0.3,
+    electrolytes: 4, foodKg: 0.6, humanFoodKg: 0.5, petFoodKg: 0.1, tripDays: 1,
+  };
+  const draft = () => ({
+    created: true, createdAt: '2026-12-11T20:02:26.724Z', origin: 'Ciudad Real',
+    activity: 'hike', durationDays: 1, durationHours: 4, distance: 6, ascent: 200,
+  });
+  const memory = new Map([['td_shell_designer_draft', JSON.stringify(draft())]]);
+  const store = {
+    getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+    setItem: (k, v) => memory.set(k, String(v)),
+    removeItem: (k) => memory.delete(k),
+  };
+  const window = {
+    NUTRITION_CONFIG,
+    localStorage: store,
+    tdReadCreatedDraft() { return JSON.parse(memory.get('td_shell_designer_draft') || 'null'); },
+  };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  store.setItem('mission_deployed_at', String(Date.now()));
+
+  // A LEGACY RECORD (no id) TAKEN BEFORE THIS TRIP EXISTED is not its plan.
+  store.setItem('td_hnp_frozen_plan', JSON.stringify({
+    v: sandbox.FROZEN_PLAN_VERSION, deployStamp: Number(store.getItem('mission_deployed_at')),
+    at: Date.parse('2026-12-11T19:00:00.000Z'), windowDays: 1, result: PLAN,
+  }));
+  assert(sandbox.frozenTripResult() === null,
+    'a snapshot taken before the trip was created is not its starting plan');
+
+  assert(sandbox.freezeTripResult(PLAN) === true, 'the trip records its own plan');
+  const recorded = JSON.parse(store.getItem('td_hnp_frozen_plan'));
+  assert(recorded.tripId === '2026-12-11T20:02:26.724Z',
+    'the snapshot names the trip that took it (got ' + recorded.tripId + ')');
+  assert(sandbox.frozenTripResult() && sandbox.frozenTripResult().totalWater === 1.9,
+    'so resuming THAT trip still quotes its plan');
+
+  // A NEW TRIP OF THE SAME SHAPE — the normal next walk — must not inherit it.
+  memory.set('td_shell_designer_draft', JSON.stringify(Object.assign(draft(), {
+    createdAt: '2026-12-11T21:30:00.000Z',
+  })));
+  assert(sandbox.frozenTripResult() === null,
+    'a new trip of the same activity, days and distance does not inherit the previous plan');
+  assert(sandbox.freezeTripResult(PLAN) === true,
+    'and the new trip records its OWN plan, rather than being refused');
+  assert(JSON.parse(store.getItem('td_hnp_frozen_plan')).tripId === '2026-12-11T21:30:00.000Z',
+    'the record moved to the new trip');
+})();
+
 // A SNAPSHOT A PRE-GATE BUILD FROZE FROM THE SIMULATION IS NOT THIS TRIP'S PLAN
 // (user report 2026-11-22, after restarting the app: the checklist "shows those
 // dashboard simulator data" — Pet Water 41.4L, Water Carry 70.9L, Electrolyte
