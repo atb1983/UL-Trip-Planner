@@ -363,7 +363,19 @@ var _CSS = ''
   + 'color:var(--text-primary,#f8fafc)}'
   + '.rl-stop-btn{background:rgba(16,185,129,0.2);color:#a7f3d0;border-color:rgba(16,185,129,0.35)}'
   + '.rl-stop-btn:focus-visible,.rl-stop-undo:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-  + '.rl-pois{display:flex;flex-wrap:wrap;gap:6px}'
+  // ONE LINE, ALWAYS (user request: "try to fix them all in 1 line if it's
+  // possible"). Chips no longer wrap, so a long name is truncated inside its own
+  // chip instead of pushing the row onto a second line under the map. The name
+  // keeps a floor so a chip cannot shrink into an unreadable stub; when three
+  // chips plus "See all" still cannot fit, the HUD paints two instead (see
+  // paintPois) — one line either way.
+  + '.rl-pois{display:flex;flex-wrap:nowrap;gap:6px;min-width:0;overflow:hidden}'
+  // Places hold their intrinsic width, so the row can be MEASURED (a shrinkable
+  // child never overflows, and an overflowing row is the only honest signal that
+  // three chips do not fit). When it does overflow, the HUD paints two and marks
+  // the row tight, and only then do the chips share the line by ellipsising.
+  + '.rl-poi{flex:0 0 auto;min-width:0}'
+  + '.rl-pois[data-rl-pois-tight="1"] .rl-poi{flex:0 1 auto}'
   // A place beside the route wears the tint of its canonical point type (the
   // same one its map pin wears). Route stops are NOT chips — they hold a row
   // in the ordered list above, which owns their state and their action.
@@ -372,10 +384,13 @@ var _CSS = ''
   + 'border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);max-width:100%}'
   + '.rl-poi-ico{display:inline-flex;align-items:center;color:var(--rl-tint,#cbd5e1);flex:0 0 auto}'
   + '.rl-poi-ico svg{display:block}'
-  + '.rl-poi-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}'
+  + '.rl-poi-name{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}'
   + '.rl-poi-dist{flex:0 0 auto;font-size:10px;font-weight:800;color:var(--rl-tint,#94a3b8);opacity:0.9}'
   + '.rl-poi:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-  + '.rl-poi--more{color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.35);background:rgba(6,182,212,0.08);font-weight:800}'
+  // The "See all" chip is the row's action, not another place: it never
+  // shrinks, so the places give up the width first.
+  + '.rl-pois[data-rl-pois-tight="1"] .rl-poi--more{flex:0 0 auto}'
+  + '.rl-poi--more{flex:0 0 auto;color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.35);background:rgba(6,182,212,0.08);font-weight:800}'
   + '.rl-status{margin:0;font-size:10.5px;color:var(--text-secondary,#94a3b8);min-height:0}'
   + '.rl-status:empty{display:none}'
   // The host lives INSIDE the map now, so the sidebar clamp it used to dodge is
@@ -789,9 +804,14 @@ export function attachRouteLiveHud(opts) {
       }
       setHidden(elPois, !chips.length);
       if (chips.length) {
-        var html = '';
         var userPos = input.userPos;
-        var maxChips = 3;
+        // ONE LINE, ALWAYS (user request: "try to fix them all in 1 line if it's
+        // possible, if not … show max 2"). The row is painted at three, measured,
+        // and repainted at two when three chips plus "See all" cannot share the
+        // width — the names truncate inside their chips, they never wrap the row.
+        var paintPois = function (maxN) {
+        var html = '';
+        var maxChips = maxN;
         var shown = Math.min(chips.length, maxChips);
         for (var i = 0; i < shown; i++) {
           var p = chips[i].p;
@@ -827,7 +847,18 @@ export function attachRouteLiveHud(opts) {
             + ' aria-label="' + _esc(moreLbl) + '">'
             + _esc(moreLbl) + '</button>';
         }
-        try { elPois.innerHTML = html; } catch (_) {}
+        return html;
+        };
+        var tight = false;
+        try { elPois.innerHTML = paintPois(3); } catch (_) {}
+        // Measured after paint. A hidden or detached HUD reports 0 width — there
+        // three is as good a reading as two, so the row keeps what it had.
+        var rowW = Number(elPois.clientWidth) || 0;
+        if (rowW > 0 && chips.length > 2 && Number(elPois.scrollWidth) > rowW + 1) {
+          tight = true;
+          try { elPois.innerHTML = paintPois(2); } catch (_) {}
+        }
+        setAttr(elPois, 'data-rl-pois-tight', tight ? '1' : '0');
       }
     }
     if (elUndo) {

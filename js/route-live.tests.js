@@ -208,6 +208,12 @@ run('css: 44px touch targets and a reduced-motion branch', () => {
   // One cell for state + distance: the current row (state, km, action) used to
   // overflow its four tracks and wrap its button onto a second line.
   assert.ok(css.includes('.rl-stop-meta{display:flex'), 'the row meta is one cell');
+  // The place chips are ONE line: they never wrap, and the row only lets them
+  // share the width (ellipsising) once it has been switched to the two-chip
+  // tight layout.
+  assert.ok(css.includes('.rl-pois{display:flex;flex-wrap:nowrap'), 'the chip row never wraps');
+  assert.ok(css.includes('.rl-pois[data-rl-pois-tight="1"] .rl-poi{flex:0 1 auto}'),
+    'sharing the width is opt-in, so the three-chip row can be measured');
 });
 
 run('css: the HUD floats over the MAP only, above Leaflet, off the details strip', () => {
@@ -553,6 +559,38 @@ run('places: only places beside the route are chips — a stop already owns a ro
   assert.ok(html.includes('--rl-tint:#38bdf8'), 'and its canonical tint');
   assert.ok(/rl-poi-dist">[\d,.]+\s?(m|km)</.test(html), 'each place states how far it is from the walker');
   assert.ok(!html.includes('{name}'), 'the label is interpolated, never a raw template');
+  hud.destroy();
+});
+
+run('places: the chips stay on ONE line — three when they fit, two when they do not', () => {
+  const { root, map } = fakeRoot();
+  const many = [1, 2, 3, 4, 5].map((n) => ({
+    kind: 'poi', name: 'Fuente ' + n, lat: 38.94 + n / 1000, lon: -3.895, pointType: 'water'
+  }));
+  const hud = attachRouteLiveHud({
+    root: root, tickMs: 0, document: null, now: () => NOW,
+    getState: () => ({
+      waypoints: WAYPOINTS, progress: progressStub(), tripStartMs: NOW - 60000,
+      userPos: { lat: 38.955, lon: -3.895 }, pois: many
+    }),
+    placeIcon: () => '<svg></svg>',
+    placeTint: () => '#38bdf8',
+    onCheckIn: () => ({ ok: true })
+  });
+  const row = map['[data-rl-pois]'];
+  const chips = (html) => (html.match(/rl-poi--place/g) || []).length;
+  // No layout to read in this harness: three is what it paints and what a real
+  // HUD keeps whenever the row fits.
+  assert.strictEqual(chips(row.innerHTML), 3, 'three places when the row has room');
+  assert.ok(row.innerHTML.includes('See all 5 places'), 'the rest stay one tap away');
+  // …and when three cannot share the line, two places plus the same See all.
+  row.clientWidth = 300;
+  row.scrollWidth = 900;
+  hud.render();
+  assert.strictEqual(chips(row.innerHTML), 2, 'two places when three would not fit on one line');
+  assert.ok(row.innerHTML.includes('See all 5 places'), 'and the count still names every place');
+  assert.strictEqual(row.attrs['data-rl-pois-tight'], '1',
+    'the row is marked tight, so the two chips ellipsise instead of pushing it wider');
   hud.destroy();
 });
 
