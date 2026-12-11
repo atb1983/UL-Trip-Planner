@@ -8440,6 +8440,9 @@
       var names = [];
       for (var i = 0; i < rows.length; i++) {
         if (!rows[i] || !rows[i].name) continue;
+        // The animals' water is a LINE inside the Water Carry, not a subject of
+        // its own (see `_isPetWaterRowName`).
+        if (rows[i]._hydKey === 'petWater') continue;
         names.push(String(rows[i].name));
       }
       return names;
@@ -11176,6 +11179,24 @@ function _packOpenHtml() {
    * ONE reader for two jobs: the strip's counts and the removal reconcile below,
    * so "what this card is about" cannot be two different lists.
    */
+  /** Is this row name the ANIMALS' water? It rides inside the Water Carry, so it
+   *  is never a checklist row of its own (user request 2026-12-11: "pet water
+   *  shouldn't be an independent row anymore") and must not count as a pending
+   *  row either — counting it made the journey rail say "Not packed" over a
+   *  section whose one checkbox was ticked (user report 2026-12-11: "this is
+   *  packed but here it says it is not"). The pack owns the family table; this
+   *  is its exported answer, with a name guard for when it has not loaded. */
+  function _isPetWaterRowName(name) {
+    var n = String(name || '').trim();
+    if (!n) return false;
+    try {
+      var fn = (typeof window !== 'undefined' && window.gearPackHydrationKeyForName)
+        ? window.gearPackHydrationKeyForName : null;
+      if (typeof fn === 'function') return fn(n) === 'petWater';
+    } catch (_) { /* fall through to the name guard */ }
+    return /^pet water\b/i.test(n) || /^agua para la mascota\b/i.test(n);
+  }
+
   function _packSubjectNames() {
     var names = [];
     try {
@@ -11192,7 +11213,8 @@ function _packOpenHtml() {
       var rows = _carriedRowNames() || [];
       for (var i = 0; i < rows.length; i++) {
         var n = String(rows[i] || '');
-        if (n && names.indexOf(n) === -1) names.push(n);
+        if (!n || _isPetWaterRowName(n)) continue;
+        if (names.indexOf(n) === -1) names.push(n);
       }
     } catch (_) { /* no derived rows → the meals alone */ }
     return names;
@@ -11333,6 +11355,12 @@ function _packOpenHtml() {
     var rows = _bulkSubjectRows() || [];
     var labels = [];
     for (var i = 0; i < rows.length; i++) {
+      // THE ANIMALS' WATER IS NOT A ROW TO HAND OVER (user report 2026-12-11:
+      // "this is packed but here it says it is not"). Its litres ride in the
+      // Water Carry, and the pack never receives it — so counting it as a
+      // pending row made the journey rail say "Not packed" over a section whose
+      // checkbox was ticked, forever.
+      if (rows[i] && rows[i]._hydKey === 'petWater') continue;
       var name = String((rows[i] && rows[i].name) || '');
       if (!name || labels.indexOf(name) !== -1) continue;
       try {
@@ -11375,6 +11403,10 @@ function _packOpenHtml() {
     var added = 0;
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i] || {};
+      // The animals' water never becomes a checklist row: it is inside the
+      // Water Carry (see `_syncDerivedRowsToPack`), so a bulk hand-over must not
+      // put it back on the list this change removed it from.
+      if (row._hydKey === 'petWater') continue;
       var name = String(row.name || '');
       if (!name || seen[name]) continue;
       seen[name] = true;
