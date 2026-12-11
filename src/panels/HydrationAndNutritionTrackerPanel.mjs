@@ -5258,6 +5258,13 @@
     row('panel.hydrationNutrition.devBasisDistance', 'Distance', distRow);
     var tempBand = scenKey('temperature') || asText(plan && plan.temperature);
     var tempC = (plan && Number(plan.temperatureC)) || (plan && plan.temperature && Number(plan.temperature.tempC)) || 0;
+    // THE READING, NOT THE BAND'S MIDPOINT. "cool · 12°C" was the band's own
+    // canonical figure printed as the trip's weather, beside a banner that said
+    // 0–8 °C (user report 2026-12-11: "why if for the trip I got 12º degrees
+    // here? … the later is wrong"). The band still decides the multiplier; the
+    // degree the row states is the one the plan was priced from.
+    var tempSourceC = (plan && Number(plan.sourceTemperatureC)) || 0;
+    if (tempSourceC > 0) tempC = tempSourceC;
     // THE MULTIPLIER IS THE ANSWER, not the band: the heat tiers start at 25 °C,
     // so a cool trip is priced ×1 — and a reader who saw "(priced)" beside 12 °C
     // had no way to know the band added nothing (user report 2026-12-09).

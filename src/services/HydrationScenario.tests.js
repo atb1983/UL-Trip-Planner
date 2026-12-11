@@ -479,7 +479,56 @@ function assert(condition, message) {
   assert(sandbox.frozenTripResult().totalCalories === 1000, 'and its calories survive');
 })();
 
-// A SNAPSHOT IS BOUND TO THE TRIP IT WAS TAKEN FOR (user instruction 2026-12-11:
+// A CREATED TRIP IS PRICED ON ITS OWN FORECAST, NOT ON THE PICKER'S BAND
+// (user report 2026-12-11, the calculation basis beside the environment banner:
+// "why if for the trip I got 12º degrees here? … the later is wrong"). A band
+// states its own midpoint, so the saved `temperature: 'cool'` priced the trip at
+// 12 °C while its own window read 0–8 °C — and the basis printed the midpoint as
+// the weather.
+(function aTripPricesItsOwnForecast() {
+  const DRAFT = {
+    created: true, origin: 'Ciudad Real', destination: 'Ciudad Real',
+    activity: 'hike', durationDays: 1, durationHours: 11.2,
+    startDate: '2026-12-11', startTime: '20:23', temperature: 'cool',
+  };
+  function sandboxWith(envelope) {
+    const win = {
+      NUTRITION_CONFIG,
+      localStorage: { getItem: () => null },
+      __tdTripEnvelope: envelope || null,
+    };
+    const sb = { window: win, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+    vm.createContext(sb);
+    loadScenario(sb);
+    return sb;
+  }
+
+  const trip = sandboxWith({ hi: 8, actionable: { hi: 8, entries: 2 } });
+  const plan = trip.tripPlanResult(DRAFT, null, {});
+  assert(plan && Number(plan.sourceTemperatureC) === 8,
+    'the trip\u2019s plan states the reading it priced (got '
+      + (plan && plan.sourceTemperatureC) + ')');
+  assert(Number(plan.temperatureC) === 12,
+    'while the band keeps its own midpoint — the band is what sets the multiplier (got '
+      + (plan && plan.temperatureC) + ')');
+  assert(Number(plan.temperatureMultiplier) === 1,
+    'and a cool reading adds no heat adjustment (got ' + (plan && plan.temperatureMultiplier) + ')');
+
+  // The DASHBOARD's what-if keeps the picker: there is no trip window, so the
+  // saved band is the only condition the reader stated.
+  const sim = trip.calculateScenario(trip.tripDraftScenario(DRAFT));
+  assert(Number(sim.sourceTemperatureC) === 12 && Number(sim.temperatureC) === 12,
+    'the simulator prices the band the reader chose (got '
+      + sim.sourceTemperatureC + ' / ' + sim.temperatureC + ')');
+
+  // A band with no forecast behind it still has an answer: the midpoint.
+  const bare = sandboxWith(null);
+  const barePlan = bare.tripPlanResult(DRAFT, null, {});
+  assert(Number(barePlan.temperatureC) === 12 && Number(barePlan.sourceTemperatureC) === 12,
+    'with no forecast the band\u2019s midpoint is stated, and it is not invented as weather');
+})();
+
+// A SNAPSHOT IS BOUND TO THE TRIP THAT FROZE IT (user instruction 2026-12-11:
 // "can you make sure the hydration & nutrition plugin doesn't include data from
 // any other trips or simulator for when we create trips or resume trips?").
 // `td_hnp_frozen_plan` is ONE record, proven until now by a deploy stamp and the

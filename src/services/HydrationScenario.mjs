@@ -1227,6 +1227,10 @@ function calculateScenario(input) {
     // gave it (1 = no heat adjustment — the tiers start at 25 °C), so a "priced"
     // band can state its own contribution instead of implying one.
     temperatureC: Number(temperature && temperature.tempC) || 0,
+    // …and the READING it was mapped from (0 = the band was chosen or defaulted,
+    // so the band's midpoint is all anyone knows). `temperatureC` above is the
+    // band's canonical figure, not the weather.
+    sourceTemperatureC: Math.round(toNumber(input && input.sourceTempC, 0) * 10) / 10,
     temperatureMultiplier: Math.round(temperatureMultiplier * 100) / 100,
     // PER-DAY targets. `totalWater` is a TRIP total, so a check-in card that
     // compares one day's log against it would report "behind" for every day of
@@ -1600,13 +1604,20 @@ function resolveTripTempC(draft, opts) {
   draft = draft || {};
   if (typeof draft.tempC === 'number' && !isNaN(draft.tempC)) return draft.tempC;
   if (typeof draft.temperature === 'number' && !isNaN(draft.temperature)) return draft.temperature;
-  if (!opts.weatherPrimary && typeof draft.temperature === 'string') {
+  // THE PICKER'S BAND, resolved here and ANSWERED LAST when the weather is the
+  // primary source: a band is a real answer when nothing better exists, and it
+  // must not swallow the trip's own forecast on the way (see the fallback below).
+  var bandC = null;
+  if (typeof draft.temperature === 'string') {
     var tempMap = { cool: 12, mild: 22, warm: 30, hot: 35 };
     var lower = draft.temperature.toLowerCase();
-    if (typeof tempMap[lower] === 'number') return tempMap[lower];
-    var num = parseFloat(draft.temperature);
-    if (!isNaN(num)) return num;
+    if (typeof tempMap[lower] === 'number') bandC = tempMap[lower];
+    else {
+      var num = parseFloat(draft.temperature);
+      if (!isNaN(num)) bandC = num;
+    }
   }
+  if (!opts.weatherPrimary && bandC !== null) return bandC;
   // The trip's worst hour across the whole route, BEFORE the origin's current
   // temperature: `current.temp` is NOW and only where the trailhead is, which
   // is the narrower question. Order matters — an origin reading would
@@ -1639,6 +1650,11 @@ function resolveTripTempC(draft, opts) {
       if (typeof lw.temperature === 'number') return lw.temperature;
     }
   } catch (_) {}
+  // NO FORECAST, BUT THE READER STILL PICKED A BAND: the picker is the only
+  // condition anyone stated, so it answers. («No weather» must not blank the
+  // trip's temperature — the band's midpoint is a weaker answer than a reading,
+  // not a wrong one, and dropping it planned the trip at the engine's default.)
+  if (bandC !== null) return bandC;
   return null;
 }
 
@@ -1872,6 +1888,14 @@ function tripDraftScenario(draft, opts) {
     // estimate stays readable (see the basis dialog).
     scenario.routePriced = routeActiveHours > 0;
   }
+  // THE REAL TEMPERATURE THE BAND WAS CHOSEN FROM, beside the band itself.
+  // A band states its own midpoint (cool = 12 °C), and that midpoint was being
+  // printed as though it were the trip's weather: a trip whose own banner read
+  // 0–8 °C showed "cool · 12°C" in the calculation basis (user report
+  // 2026-12-11: "why if for the trip I got 12º degrees here? … the later is
+  // wrong"). The band decides the multiplier; the reading decides what the
+  // figure is, so both ride the scenario and the basis can state the real one.
+  if (tempC !== null && isFinite(Number(tempC))) scenario.sourceTempC = Number(tempC);
   if (routeActiveHours > 0) {
     scenario.activeHours = routeActiveHours;
     // The route's own length and climb, so the calorie model can be priced per
@@ -2519,7 +2543,9 @@ function tripRunning(store) {
 function tripConditions(draft) {
   var d = (draft && typeof draft === 'object') ? draft : {};
   var scen = null;
-  try { scen = tripDraftScenario(d); } catch (_) { scen = null; }
+  // The SAME temperature preference the plan priced with (`tripPlanResult`), or
+  // this dialog would describe a different trip than the one it just priced.
+  try { scen = tripDraftScenario(d, { weatherPrimary: true }); } catch (_) { scen = null; }
   var startMs = _dateTimeMs(d.startDate, d.startTime);
   var endMs = 0;
   try {
@@ -3306,7 +3332,13 @@ function tripPlanResult(draft, store, opts) {
     var cook = Number(opts && opts.cookWaterL) || 0;
     var foodKg = Number(opts && opts.foodKgCarried) || 0;
     if (frozen) base = frozen;
-    else if (draft && typeof draft === 'object') base = calculateScenario(_carriedScenario(tripDraftScenario(draft), adj, cook, foodKg));
+    // A CREATED TRIP IS PRICED ON ITS OWN FORECAST, not on the designer's band
+    // picker. The picker is the dashboard's what-if ("price it as if it were
+    // hot"); the trip has a window and a forecast over it, and that is the
+    // condition the plan states. Without the flag the picker's saved band won
+    // and a 0–8 °C trip was priced at cool's 12 °C (user report 2026-12-11,
+    // showing the basis beside the environment banner).
+    else if (draft && typeof draft === 'object') base = calculateScenario(_carriedScenario(tripDraftScenario(draft, { weatherPrimary: true }), adj, cook, foodKg));
     else base = calculateScenario(_carriedScenario(readTripDraftScenario(), adj, cook, foodKg));
     // The user's own stepped amounts outrank the engine's requirement and the
     // snapshot alike (see `applyPlanAdjust`): they are the figure every surface
@@ -3428,7 +3460,7 @@ function recalculateTripPlan(draft, store, opts) {
     var cook = Number(opts && opts.cookWaterL) || 0;
     var foodKg = Number(opts && opts.foodKgCarried) || 0;
     var next = (draft && typeof draft === 'object')
-      ? calculateScenario(_carriedScenario(tripDraftScenario(draft), adj, cook, foodKg))
+      ? calculateScenario(_carriedScenario(tripDraftScenario(draft, { weatherPrimary: true }), adj, cook, foodKg))
       : calculateScenario(_carriedScenario(readTripDraftScenario(), adj, cook, foodKg));
     next = applyPlanAdjust(next, adj);
     if (!next || typeof next !== 'object') return null;
