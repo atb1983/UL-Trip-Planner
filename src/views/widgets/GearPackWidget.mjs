@@ -6065,6 +6065,11 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // no frame to wait for and runs it now, which keeps the repaint ordering
   // pinned by the existing tests honest.
   var _gpSideRefreshQueued = false;
+  // One frame-deferred re-mount for the plan section's press. The press paints
+  // its own tick immediately; this flag keeps a second press in the same frame
+  // from queueing a second whole-card render (see the section branch in
+  // `handleCardClick`).
+  var _gpSecRemountQueued = false;
   function _gpRefreshSideStackCards() {
     var run = function () {
       try {
@@ -11035,6 +11040,30 @@ function mountGearPackWidget(slotEl, props) {
         } catch (_) { /* the derivation above is still a valid subject */ }
         if (!planNames.length) return;
         _capturePackSnapshot();
+        // PAINT THE PRESS IN THIS FRAME (user report 2026-12-11: "it takes like
+        // 2-3 seconds to pack"). The write is instant, but the card is re-mounted
+        // right after it, and until that finishes the band the user just pressed
+        // showed the OLD state — the press read as a 2-3 second job. The band's
+        // rows and its own checkbox ARE the visible answer, so they flip now;
+        // the re-mount below stays the authority and repaints every counter.
+        var _secPackedNow = !planUnpackBtn;
+        try {
+          var _secBandEl = (planSecCb && planSecCb.closest) ? planSecCb.closest('[data-gp-sub-plan]') : null;
+          if (_secBandEl && _secBandEl.querySelectorAll) {
+            var _secBandRows = _secBandEl.querySelectorAll('[data-gp-item]');
+            for (var _sbr = 0; _sbr < _secBandRows.length; _sbr++) {
+              var _sbrEl = _secBandRows[_sbr];
+              // A shared-water note (cooking / pet) is a mirror of the carry,
+              // not a row of its own: it is never struck either way.
+              if (!_sbrEl || !_sbrEl.classList || _sbrEl.classList.contains('gp-item--share')) continue;
+              _sbrEl.classList.toggle('gp-checked', _secPackedNow);
+            }
+          }
+          if (planSecCb && planSecCb.setAttribute) {
+            planSecCb.setAttribute('aria-checked', _secPackedNow ? 'true' : 'false');
+            if (planSecCb.classList) planSecCb.classList.toggle('gp-checked', _secPackedNow);
+          }
+        } catch (_) { /* the re-mount still states the press */ }
         // ONE STORAGE WRITE, ONE ANNOUNCEMENT (user report 2026-12-11: "packing
         // and unpacking takes too long"). Each mutation used to persist, invalidate
         // the confirmation, re-hydrate the AT chrome and fire two change signals —
@@ -11060,8 +11089,32 @@ function mountGearPackWidget(slotEl, props) {
             catch (_) { /* the rows above still state the press */ }
           });
         } catch (_) { /* a failed batch still leaves the rows the loop reached */ }
-        mountGearPackWidget(slotEl, props);
-        _refreshSideWidgets();
+        // THE RE-MOUNT WAITS FOR THE FRAME (same report). It is the authority —
+        // it repaints the counters, the group heads and the trip gate from what
+        // was actually written — but it is also the expensive half, and running
+        // it before the browser has painted the tick above is what made the
+        // press feel slow. One remount per frame, no matter how many presses
+        // land in it.
+        var _secRemount = function () {
+          _gpSecRemountQueued = false;
+          try { mountGearPackWidget(slotEl, props); } catch (_) {}
+          try { _refreshSideWidgets(); } catch (_) {}
+        };
+        if (_gpSecRemountQueued) {
+          // A remount is already scheduled; it reads the state as it is by then.
+          return;
+        }
+        _gpSecRemountQueued = true;
+        try {
+          // No rAF (a test host, an old shell) re-mounts at once: the paint
+          // above has already happened, and a host that cannot schedule a frame
+          // must not be left with a card stating the old counters.
+          if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            window.requestAnimationFrame(_secRemount);
+          } else {
+            _secRemount();
+          }
+        } catch (_) { _secRemount(); }
         return;
       }
 

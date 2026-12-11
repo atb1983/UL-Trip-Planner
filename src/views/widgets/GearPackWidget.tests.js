@@ -25172,6 +25172,45 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(struck.length === bandRows(after).length && struck.length > 0,
       'every line of the section reads PACKED after one press (struck '
         + JSON.stringify(struck) + ' of ' + JSON.stringify(bandRows(after)) + ')');
+
+    // THE WRITE IS INSTANT; THE CARD REBUILD IS NOT (user report 2026-12-11: "it
+    // takes like 2-3 seconds to pack"). The press paints its own tick in the
+    // frame it happens, and the whole-card re-mount — the expensive half, the one
+    // that repaints every counter — waits for the next frame. A host with rAF
+    // must therefore end the press WITHOUT re-mounting, and two presses landing
+    // in one frame must queue ONE rebuild, not two.
+    const frames = [];
+    sb.sandbox.window.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
+    const press = function (checked) {
+      slot._card.fire('click', {
+        target: {
+          closest: (sel) => (sel === '[data-gp-plan-sec-cb]'
+            ? { getAttribute: (n) => (n === 'aria-checked' ? (checked ? 'true' : 'false') : null) }
+            : (sel === '[data-gp-sub-plan]' ? bandEl : null)),
+        },
+      });
+    };
+    // Frames are counted as a DELTA: the side stack legitimately queues its own
+    // refresh on the same rAF, so an absolute count would be measuring that
+    // instead of the card.
+    const queuedBefore = frames.length;
+    press(true);
+    t.assert(frames.length === queuedBefore + 1,
+      'the press queues one re-mount (queued ' + (frames.length - queuedBefore) + ')');
+    t.assert(JSON.parse(sb.storage['td_gear_checklist']).__hydnp === false,
+      'and the write itself already landed — the tick the user made is stored');
+    press(false);
+    t.assert(frames.length === queuedBefore + 1,
+      'a second press in the same frame does not queue a second whole-card render (queued '
+        + (frames.length - queuedBefore) + ')');
+    // Drain the frame queue (a rebuild can queue the side stack's own refresh).
+    for (let drain = 0; drain < 6 && frames.length; drain++) frames.shift()();
+    t.assert(slot._innerHTML.indexOf('data-gp-sub-plan="1"') !== -1,
+      'running the queued frame rebuilds the card from what was written');
+    const afterDrain = frames.length;
+    press(true);
+    t.assert(frames.length > afterDrain,
+      'and the queue is free again once that frame has run');
   });
 
   // ONE SURFACE, ONE PLAN (user report 2026-12-03: "it is not synch correctly
