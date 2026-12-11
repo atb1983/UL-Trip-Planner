@@ -11088,8 +11088,13 @@ tester.group('the carried total is the sum of the rows it sits above', (t) => {
   const slot = mkSlot();
   api.mount(slot);
   const html = slot._html;
-  t.assert(html.indexOf('Carrying 5.1 L water') !== -1,
-    'the summary packs the cap (3 L), not the requirement (4.3 L), plus cook and pet water (got '
+  /* AND IT COUNTS THE COOK / PET SHARES ONCE (user report 2026-12-11: "we are
+     not carrying 4 L. we carry 3 L and gather later the rest 0.7 L"). The
+     Water Carry row states the whole load — its shares are inside that figure —
+     so the summary reads the packed 3 L, not 3 + 1.2 + 0.9. */
+  t.assert(html.indexOf('Carrying 3 L water') !== -1,
+    'the summary states what the bag packs (3 L), the whole load the cap holds — not the '
+      + 'requirement, and not the requirement plus its own cook / pet shares (got '
       + JSON.stringify((html.match(/hnp-carry-sum-text[^>]*>([^<]*)/) || [])[1] || null) + ')');
   t.assert(html.indexOf('7 electrolyte tabs') !== -1,
     'and reads the tab count off the row it sits above');
