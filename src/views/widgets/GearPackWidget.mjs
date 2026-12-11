@@ -1115,6 +1115,90 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   }
 
   /**
+   * Make the plan's rows state the plan's current amounts.
+   *
+   * A hydration/meal row's own NAME closes with its amount ("Water Carry
+   * 0.6L", "Electrolyte Tabs x5"), so the checklist's copy is a snapshot of
+   * whichever planning pass wrote it. The planner re-plans (a resume, a new
+   * trip shape, a step) and the card states the new figures while the checklist
+   * keeps the old ones — and because the tick is keyed by the name, the section
+   * then reads "not packed" over rows the reader already packed.
+   *
+   * The MIRROR is the plan's own answer (`gearPackPlanMirrorRows`, written by the
+   * planner each paint), so it is the authority here; this module only carries
+   * it across. `addMealRow` with `oldName` is the pack's rename seam: the row
+   * moves, its tick and its decisions move with it, and no duplicate is left
+   * behind. Nothing is written when the spelling already matches, so a repaint
+   * is free and cannot loop.
+   *
+   * Only HYDRATION FAMILIES are reconciled: a meal's name is its own (the same
+   * flapjack at a new serving count keeps the same label), so a rename there
+   * would be a guess rather than a correction.
+   */
+  var _reconcilingPlanRows = false;
+  function _reconcilePlanRowsToPlan() {
+    if (_reconcilingPlanRows) return 0;
+    _reconcilingPlanRows = true;
+    var fixed = 0;
+    try {
+      var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+      if (!bridge || typeof bridge.addMealRow !== 'function') return 0;
+      var want = {};
+      try {
+        var mirror = (typeof gearPackPlanMirrorRows === 'function') ? gearPackPlanMirrorRows() : [];
+        for (var mi = 0; mi < (mirror || []).length; mi++) {
+          var m = mirror[mi] || {};
+          var mName = String(m.name || '').trim();
+          if (!mName) continue;
+          var mFam = '';
+          try { mFam = gearPackHydrationKeyForName(mName) || ''; } catch (_) { mFam = ''; }
+          if (!mFam || mFam === 'petWater') continue;
+          want[mFam] = m;
+        }
+      } catch (_) { want = {}; }
+      if (!Object.keys(want).length) return 0;
+      var state = {};
+      try { state = _getPackedState() || {}; } catch (_) { state = {}; }
+      for (var key in state) {
+        if (!Object.prototype.hasOwnProperty.call(state, key)) continue;
+        var name = String(key || '').trim();
+        if (!name) continue;
+        var fam = '';
+        try { fam = gearPackHydrationKeyForName(name) || ''; } catch (_) { fam = ''; }
+        var target = fam ? want[fam] : null;
+        if (!target) continue;
+        var wantName = String(target.name || '').trim();
+        if (!wantName || _normGearName(wantName) === _normGearName(name)) continue;
+        try {
+          var grams = Math.round(Number(target.grams) || 0);
+          _planMealNames[_normGearName(wantName)] = true;
+          _planMealFacts[_normGearName(wantName)] = {
+            name: wantName,
+            weight: grams,
+            category: String(target.category || 'Cook & Hydration'),
+            sub: String(target.sub || ''),
+            qty: Math.max(1, Math.round(Number(target.qty) || 1)),
+            icon: String(target.icon || '').trim() || undefined,
+            countsAs: 'consumable'
+          };
+          bridge.addMealRow({
+            name: wantName,
+            item: String(target.name || ''),
+            grams: grams,
+            category: String(target.category || 'Cook & Hydration'),
+            sub: String(target.sub || ''),
+            hydKey: fam,
+            packed: false,
+            oldName: name
+          });
+          fixed++;
+        } catch (_) { /* one row must not abandon the rest */ }
+      }
+    } catch (_) { return fixed; } finally { _reconcilingPlanRows = false; }
+    return fixed;
+  }
+
+  /**
    * …and the same pass for the HYDRATION families while their plugin is OFF: the
    * derivation above stops new rows, and this takes off the ones an earlier
    * session wrote — otherwise the dashboard keeps counting rows of a plan the
@@ -1195,6 +1279,20 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // `_prunePlanPetWaterRows`), so a confirmed trip keeps its tick and loses
     // only the row that could never be ticked on its own.
     _prunePlanPetWaterRows();
+    // …THEN THE PLAN'S AMOUNTS ARE THE PLAN'S. A plan row's NAME carries its
+    // amount, so a checklist written against one planning pass keeps that
+    // spelling forever while the card beside it states the current figures —
+    // resuming a trip showed "Water Carry 2.7L" and "Electrolyte Tabs x5"
+    // against a plan that said 0.6 L and 1 tab, with the section checkbox stuck
+    // at "not packed" because the tick belonged to the spellings on screen
+    // (user report 2026-12-11: "I had this if I restart the app and resume the
+    // trip now it shows… but the meals planner shows correctly"). The mirror is
+    // the plan's OWN statement of its rows (`gearPackPlanMirrorRows`), written
+    // by the planner each time it paints, so it is what the checklist is
+    // reconciled to: the row MOVES to the plan's spelling through `addMealRow`
+    // (`oldName`), and the tick, the ghost and the Counts-As decision travel
+    // with it instead of being orphaned on a name nothing renders.
+    _reconcilePlanRowsToPlan();
     if (_gearPackFrozen()) return;
     // A stored aggregate Food Rations row leaves the checklist before anything
     // is read, so the paint cannot draw a row nothing derives any more.
@@ -15199,12 +15297,6 @@ function mountGearPackWidget(slotEl, props) {
         // A CONFIRMED PACK IS FROZEN: the plan's rows are already on the
         // checklist and the user has confirmed that list, so a later forecast
         // (or a re-rendered plan) does not rewrite them behind their back.
-        // Editing the pack reopens the confirmation, which releases this.
-        try {
-          if (gearPackRecommendationLock().locked) {
-            return { added: 0, renamed: 0, removed: 0, changed: false, locked: true };
-          }
-        } catch (_) { /* no lock seam — the live plan stands */ }
         var list = Array.isArray(rows) ? rows : [];
         // THE MIRROR IS WRITTEN FIRST (user request 2026-12-11): the plan's own
         // rows and amounts are recorded in ONE list the pack can draw without
@@ -15212,6 +15304,14 @@ function mountGearPackWidget(slotEl, props) {
         // reconcile below still runs while the one-row model is rolled out — so
         // nothing on screen changes yet, but every reader can now be re-pointed
         // at `gearPackPlanMirrorRows()` instead of at checklist names.
+        //
+        // IT IS WRITTEN BEFORE THE LOCK'S EARLY RETURN. The lock says the
+        // LIST is confirmed — not that the plan has stopped stating figures —
+        // and returning first froze the mirror at whatever the last unlocked
+        // sync wrote. The card beside it then drew a plan it could not see the
+        // current amounts of, so a resumed, confirmed trip showed one planning
+        // pass's rows ("Water Carry 2.7L") next to a planner card stating the
+        // live ones ("Carrying 0.6 L", user report 2026-12-11).
         try { gearPackSetPlanMirror(list.map(function (p) { return {
           name: p && (p.name || p.item),
           grams: p && p.weight,
@@ -15221,6 +15321,12 @@ function mountGearPackWidget(slotEl, props) {
           gather: p && p.gather,
           gatherUnit: p && p.gatherUnit
         }; })); } catch (_) { /* the checklist reconcile below still runs */ }
+        // Editing the pack reopens the confirmation, which releases this.
+        try {
+          if (gearPackRecommendationLock().locked) {
+            return { added: 0, renamed: 0, removed: 0, changed: false, locked: true };
+          }
+        } catch (_) { /* no lock seam — the live plan stands */ }
         // A WATER SHARE IS NOT AN ITEM (user report 2026-12-11: "pet water 0.4l
         // here it is a ghost row. it shouldn't be as it is included in the water
         // carry. don't try to create an independent row"). The cooking water and
