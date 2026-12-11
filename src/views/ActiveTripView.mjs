@@ -8683,7 +8683,11 @@ function atTimelineSchedule(d) {
 // render without saying which switch hides it.
 var AT_TIMELINE_CAT = {
   created: 'plan', plannedStart: 'plan', plannedReturn: 'plan',
-  camp: 'plan', campOut: 'plan', eta: 'plan', destination: 'plan', return: 'plan',
+  eta: 'plan', destination: 'plan', return: 'plan',
+  // Camp/pitch is one concept: the overnight camp row and the leave-camp row
+  // share the Pitch category with pitchCamp/pitchBreak advice so the filter,
+  // color and name are unified.
+  camp: 'pitch', campOut: 'pitch',
   // The weather timeline's recommended times are their OWN category (user
   // request 2026-11-17): a reader can keep the plan and hide the advice, or
   // hide the plan and keep only the recommended start / camp / return.
@@ -11816,13 +11820,14 @@ function atTimelineFiltersHtml(draft, rows) {
       defs.push({ id: 'intake', key: 'at.timeline.filterIntake', fb: 'Hydration & nutrition' });
     }
   } catch (_) { /* no plugin seam — no intake filter */ }
-  // Pitch advice only exists while its plugin owns it AND the trip has a night
-  // to give the advice a subject (user request 2026-11-18).
+  // Pitch/camp is one unified category: camp rows (overnight) and pitch-advice
+  // rows share it. Show the filter when the trip has overnights so camp rows are
+  // controllable and consistently categorized; pitch advice joins when present.
   try {
-    if (atIsPluginEnabled('pitch') && atTimelineHasOvernights(draft)) {
+    if (atTimelineHasOvernights(draft)) {
       defs.push({ id: 'pitch', key: 'at.timeline.filterPitch', fb: 'Pitch' });
     }
-  } catch (_) { /* no plugin seam — no pitch filter */ }
+  } catch (_) { /* no pitch filter */ }
   // A SWITCH EXISTS ONLY ONCE IT HAS A ROW TO GOVERN (user request 2026-11-20):
   // the menu offered all nine categories whatever the log held, so a reader could
   // toggle a category that had nothing to show and nothing to hide. Measured on
@@ -12205,10 +12210,10 @@ function atTimelineRowLabel(row) {
   } else if (row.kind === 'camp') {
     var nm = String((row.vars && row.vars.name) || '').trim();
     var night = row.vars && row.vars.n;
-    if (nm && night) label = _atT('at.timeline.campNamed', 'Camp · night {n} · {name}', row.vars);
-    else if (nm) label = _atT('at.timeline.campPlace', 'Camp · {name}', row.vars);
-    else if (night) label = _atT('at.timeline.camp', 'Camp · night {n}', row.vars);
-    else label = _atT('at.timeline.campShort', 'Camp');
+    if (nm && night) label = _atT('at.timeline.campNamed', 'Pitch camp · night {n} · {name}', row.vars);
+    else if (nm) label = _atT('at.timeline.campPlace', 'Pitch camp · {name}', row.vars);
+    else if (night) label = _atT('at.timeline.camp', 'Pitch camp · night {n}', row.vars);
+    else label = _atT('at.timeline.campShort', 'Pitch camp');
   } else if (row.kind === 'campOut') {
     var coName = String((row.vars && row.vars.name) || '').trim();
     label = coName
@@ -12845,10 +12850,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       } else if (row.kind === 'camp') {
         var nm = String((row.vars && row.vars.name) || '').trim();
         var night = row.vars && row.vars.n;
-        if (nm && night) label = _atT('at.timeline.campNamed', 'Camp · night {n} · {name}', row.vars);
-        else if (nm) label = _atT('at.timeline.campPlace', 'Camp · {name}', row.vars);
-        else if (night) label = _atT('at.timeline.camp', 'Camp · night {n}', row.vars);
-        else label = _atT('at.timeline.campShort', 'Camp');
+        if (nm && night) label = _atT('at.timeline.campNamed', 'Pitch camp · night {n} · {name}', row.vars);
+        else if (nm) label = _atT('at.timeline.campPlace', 'Pitch camp · {name}', row.vars);
+        else if (night) label = _atT('at.timeline.camp', 'Pitch camp · night {n}', row.vars);
+        else label = _atT('at.timeline.campShort', 'Pitch camp');
       } else if (row.kind === 'campOut') {
         // The night's end is its own row at the recommended departure time
         // (user report 2026-11), so the camp row states the place and when it
