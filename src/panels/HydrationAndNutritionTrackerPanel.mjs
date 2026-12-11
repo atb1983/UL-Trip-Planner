@@ -8785,7 +8785,16 @@
       // `sourceRows` lets a drift reconcile push the PLAN's own figures (an
       // unstepped row the checklist still carries at an older amount), while a
       // step hands over the person's figure — the only two writers of an amount.
-      var rows = sourceRows || _adjustedDerivedRows() || [];
+      // PET WATER IS NEVER HANDED OVER (user request 2026-12-11: "pet water
+      // shouldn't be an independent row anymore"). Its litres are already
+      // inside the Water Carry figure the plan states (one bag holds drinking,
+      // cooking and the animals' water), and the plan's own card draws the
+      // animal's share as a line beneath the carry. Writing it as a checklist
+      // row made a row that could never be ticked by itself while its litres
+      // sat packed in the carry above it.
+      var rows = (sourceRows || _adjustedDerivedRows() || []).filter(function (r) {
+        return !(r && r._hydKey === 'petWater');
+      });
       if (!bridge || !rows.length) return;
       var payload = rows.map(function (r) {
         return {
