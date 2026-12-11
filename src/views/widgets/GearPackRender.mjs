@@ -332,9 +332,9 @@ function _rowFitBadgeHtml(g, wxCtx, draft) {
   if (!fit || !fit.risk) return '';
   var reuse = '';
   if (fit.reuse) {
-    var reuseTitle = _esc(_tR('panel.gearOptimizer.reuseBadge', 'reuse') + ' — '
-      + _tR('panel.gearOptimizer.riskWhyAct', 'rated for another activity than this trip'));
-    reuse = '<span class="gp-badge gp-badge-reuse" title="' + reuseTitle + '">'
+    var reuseTitle = _tR('panel.gearOptimizer.reuseBadge', 'reuse') + ' — '
+      + _tR('panel.gearOptimizer.riskWhyAct', 'rated for another activity than this trip');
+    reuse = '<span class="gp-badge gp-badge-reuse" title="' + _esc(reuseTitle) + '">'
       + _esc(_tR('panel.gearOptimizer.reuseBadge', 'reuse')) + '</span>';
   }
   var why = fit.axes === 'activity'
@@ -342,8 +342,8 @@ function _rowFitBadgeHtml(g, wxCtx, draft) {
     : (fit.axes === 'temp'
       ? _tR('panel.gearOptimizer.riskWhyTemp', 'rated for warmer temperatures than this trip')
       : _tR('panel.gearOptimizer.riskWhyBoth', 'rated for different conditions than this trip'));
-  var riskTitle = _esc(_tR('panel.gearOptimizer.riskBadgeTitle', 'Risky here — {why}').replace('{why}', why));
-  return reuse + '<span class="gp-badge gp-badge-risk" title="' + riskTitle + '">&#9888;&#65039;</span>';
+  var riskTitle = _tR('panel.gearOptimizer.riskBadgeTitle', 'Risky here — {why}').replace('{why}', why);
+  return reuse + '<span class="gp-badge gp-badge-risk" title="' + _esc(riskTitle) + '">&#9888;&#65039;</span>';
 }
 
 /** The tier a ROW was applied from, read from the pick record by the row's
@@ -691,9 +691,10 @@ function _planShareLineHtml(kind, entry) {
   var grams = Math.max(0, Number(entry && entry.grams) || 0);
   var litres = grams / 1000;
   var amount = litres > 0 ? (litres.toFixed(2) + ' L') : '';
+  var shareAriaText = label + (amount ? ' ' + amount : '') + ' — ' + tip;
   return '<div class="gp-item gp-item--share" data-gp-plan-share="' + _esc(kind)
     + '" role="note" title="' + _esc(tip)
-    + '" aria-label="' + _esc(label + (amount ? ' ' + amount : '') + ' — ' + tip) + '">'
+    + '" aria-label="' + _esc(shareAriaText) + '">'
     // The FAMILY glyph, not a generic arrow: the pets' line wears the paw and
     // the cooking line the water drop, so a share is still recognisable as the
     // family it belongs to (the row itself no longer draws one).
@@ -1078,8 +1079,9 @@ function _tierWord(which) {
         : _tR('widget.gearpack.petShareTip', 'Part of Water Carry — the plan carries this water for the animals, so there is nothing to pack separately');
       var grams = Math.max(0, Number(s.grams) || 0);
       var amount = grams > 0 ? (grams / 1000).toFixed(2) + ' L' : '';
+      var shareAriaText = label + (amount ? ' ' + amount : '') + ' — ' + tip;
       html += '<div class="summary-item-row summary-item-share" role="note" title="' + _esc(tip)
-        + '" aria-label="' + _esc(label + (amount ? ' ' + amount : '') + ' — ' + tip) + '">'
+        + '" aria-label="' + _esc(shareAriaText) + '">'
         + '<div class="sum-item-left"><span class="summary-item-visual" aria-hidden="true">' + _esc(_derivedHydrationGlyph(isCook ? 'cookWater' : 'petWater')) + '</span>'
         + '<div><span class="summary-item-name">' + _esc(label) + '</span> <span class="summary-item-meta">(' + base + ')</span></div></div>'
         + (amount ? '<span class="summary-item-share-amt">' + _esc(amount) + '</span>' : '')

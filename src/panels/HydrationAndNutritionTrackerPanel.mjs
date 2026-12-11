@@ -9180,9 +9180,10 @@
       // DRINKING part the steps move — it has to say so, or the two figures on
       // one line look like a contradiction.
       if (waterShares && adjustable && !valueTitle) {
-        valueTitle = ' title="' + _esc(_t('panel.hydrationNutrition.packCarryDrinkHint',
+        var drinkHint = _t('panel.hydrationNutrition.packCarryDrinkHint',
           '{pack} L drinking water beside the − / +; the rest of the total is cooking and the animals\u2019 bottles.')
-          .split('{pack}').join(valueText)) + '"';
+          .split('{pack}').join(valueText);
+        valueTitle = ' title="' + _esc(drinkHint) + '"';
       }
       var dec = _t('widget.hydration.packDecreaseAria', 'Decrease {item}').replace('{item}', label);
       var inc = _t('widget.hydration.packIncreaseAria', 'Increase {item}').replace('{item}', label);
