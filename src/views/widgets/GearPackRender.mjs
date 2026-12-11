@@ -2030,6 +2030,24 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     var bpWt = 0;
     var carriedG = 0;
     var otherPacked = 0;
+    // ONE ROW PER ITEM. The list can carry the same item twice — a plan row and
+    // its placeholder, a closet row and its ghost, two decorated spellings — and
+    // every sum in this card added both copies (user report 2026-12-10: "17.66 kg
+    // planned … why?", against a trip whose Weight Breakdown totals 12.95 kg).
+    // The first row wins: it is the one the list draws first, and the copies
+    // describe the same physical item.
+    var _seenRows = {};
+    var _uniqueRows = [];
+    for (var uf = 0; uf < (filtered || []).length; uf++) {
+      var uIt = filtered[uf];
+      if (!uIt) continue;
+      var uNm = uIt._name || uIt.name || uIt.item || '';
+      var uKey = _normGearName(uNm);
+      if (uKey && _seenRows[uKey]) continue;
+      if (uKey) _seenRows[uKey] = true;
+      _uniqueRows.push(uIt);
+    }
+    if (_uniqueRows.length !== (filtered || []).length) filtered = _uniqueRows;
     for (var i = 0; i < (filtered || []).length; i++) {
       var it = filtered[i];
       if (!it) continue;
@@ -2159,29 +2177,46 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       }
     } else if (bp && capacityL != null) {
       var totalG = carriedG + bpWt; // the pack itself is carried too
-      // THE TRIP'S LOAD, NOT JUST WHAT IS TICKED. A row nobody has ticked yet is
-      // still weight this trip is planning to carry, so the pack's size has to
-      // answer against the checklist's whole POTENTIAL load — otherwise a pack
-      // reads "comfy" today and overflows the moment the user packs the rest
-      // (user request 2026-11-20: "we need to take into account the gear
-      // checklist possible weight if packed in order to recommend the right
-      // backpack"). `totalG` stays the packed figure the caption reports; the
-      // VERDICT uses the larger of the two and says which one it is.
+      // THE TRIP'S LOAD, NOT JUST WHAT IS TICKED — counted ONCE, by one owner
+      // (user report 2026-12-10: "17.66 kg planned will not fit … why?" — the
+      // Weight Breakdown beside this card totals 12.95 kg for the same trip).
+      // The figure was a second, private sum over every drawn row the classifier
+      // called `carry`, so a row the weight card books as WORN or CONSUMABLE was
+      // added again here, and a row the list carried twice (a plan row and its
+      // placeholder, a closet row and its ghost) was counted twice.
+      //
+      // It is now the SHARED summary (`GearLogicCore.computePackWeightSummary`)
+      // over the list as if every row were packed, deduped by name — the same
+      // arithmetic the Weight Breakdown prints — plus the food and water the trip
+      // eats and drinks (`consWt`), because those ride in the bag too. `totalG`
+      // stays the packed figure the caption reports; the VERDICT uses the larger
+      // of the two and says which one it is.
       var potentialG = totalG;
+      var unpackedRows = 0;
       try {
-        var potCarry = 0;
+        var GLCp = (typeof window !== 'undefined') ? window.GearLogicCore : null;
+        var allList = [];
+        var allPacked = {};
+        var seenP = {};
         for (var pi = 0; pi < (filtered || []).length; pi++) {
           var pIt = filtered[pi];
-          if (!pIt || pIt === bp) continue;
+          if (!pIt) continue;
           var pNm = pIt._name || pIt.name || pIt.item || '';
           if (!pNm) continue;
-          if (_rowCountsAs(pNm, pIt) !== 'carry') continue;
-          var pWt = gearRowWeight(pIt);
-          if (pWt > 0) potCarry += pWt;
+          var pKey = _normGearName(pNm);
+          if (pKey && seenP[pKey]) continue;   // one row per item
+          if (pKey) seenP[pKey] = true;
+          allList.push(Object.assign({}, pIt, { name: pNm }));
+          allPacked[pNm] = true;
+          if (!_packedKeyHas(_packedKeySet(packed), pNm)) unpackedRows++;
         }
-        potentialG = Math.max(totalG, potCarry + bpWt);
+        if (GLCp && typeof GLCp.computePackWeightSummary === 'function' && allList.length) {
+          var psAll = GLCp.computePackWeightSummary(allList, allPacked, { resolveCountsAs: _rowCountsAs });
+          var plannedCarry = (Number(psAll.carryWt) || 0) + (Number(psAll.consWt) || 0);
+          if (plannedCarry > 0) potentialG = Math.max(totalG, plannedCarry);
+        }
       } catch (_) { potentialG = totalG; }
-      var planned = potentialG > totalG;
+      var planned = unpackedRows > 0;
       var loadG = potentialG;
       var capG = capacityL * 1000;
       var utilizationPct = capG > 0 ? (loadG / capG) * 100 : 0;
@@ -2205,10 +2240,47 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
             '<span><b>' + capLabel + '</b> — pack your gear and this will flag when your kit is nearly full or over your comfort load.</span></div>');
         }
       } else {
-        if (comfortG != null && totalG > comfortG) {
-          var overG = totalG - comfortG;
+        // ONE VERDICT, NOT TWO (user report 2026-12-10: the comfort-load chip
+        // and the capacity chip said the same thing in two red boxes — "should
+        // be combined"). A pack is judged against the TIGHTER of its stated
+        // limits, and when both are exceeded the reader gets one sentence, one
+        // figure and one fix instead of two claims about the same bag.
+        var overComfort = comfortG != null && loadG > comfortG;
+        var overCap = loadG > capG;
+        var overG = comfortG != null ? loadG - comfortG : 0;
+        // "This does not fit" outranks "you could save 300 g by switching
+        // modes": the red verdict goes ABOVE the strategy chip.
+        var pushRedFirst = function (html) {
+          for (var si = 0; si < chips.length; si++) {
+            if (chips[si].indexOf('gp-bp-chip--switch') !== -1) { chips.splice(si, 0, html); return; }
+          }
+          chips.push(html);
+        };
+        if (overComfort && comfortG != null && overCap) {
+          var bothAria = _tR('widget.gearPack.advisory.overCapacityFixAria',
+            'Open your gear closet to choose a bigger backpack for this load');
+          pushRedFirst('<div class="gp-bp-chip gp-bp-chip--red"><span class="ic">&#9888;&#65039;</span>' +
+            '<span><b>' + _esc(_tR('widget.gearPack.advisory.overCapacity', 'Over capacity')) + '</b> — ' +
+            _esc(_tR(planned
+              ? 'widget.gearPack.advisory.overCapacityPlanHint'
+              : 'widget.gearPack.advisory.overCapacityHint',
+              planned
+                ? '{load} planned will not fit a {cap} L pack — this trip needs a bigger backpack.'
+                : '{load} carried will not fit a {cap} L pack — this trip needs a bigger backpack.')
+              .split('{load}').join(_fmtWt(loadG))
+              .split('{cap}').join(String(capacityL))) +
+            _esc(_tR('widget.gearPack.advisory.overComfortToo',
+              ', which is {over} over its ~{comfort} recommended load')
+              .split('{over}').join(_fmtWt(overG))
+              .split('{comfort}').join(_fmtWt(comfortG))) +
+            '<span class="gp-bp-chip-actions"><button type="button" class="gpa-btn gpa-btn--primary gpa-btn--mini" data-gp-bp-fix="carry" aria-label="' +
+            _esc(bothAria) + '" title="' + _esc(bothAria) + '">' +
+            _esc(_tR('widget.gearPack.advisory.overCapacityFix', 'Find a bigger pack')) + '</button></span></span>' +
+            '<span class="right">+' + _fmtWt(Math.max(overG, loadG - capG)) + '</span></div>');
+        } else if (overComfort && comfortG != null) {
           chips.push('<div class="gp-bp-chip gp-bp-chip--red"><span class="ic">&#127947;&#65039;</span>' +
-            '<span><b>Over comfort load</b> — ' + _fmtWt(totalG) + ' carried exceeds your pack\'s ~' + _fmtWt(comfortG) + ' recommended load.</span>' +
+            '<span><b>Over comfort load</b> — ' + _fmtWt(loadG) + (planned ? ' planned' : ' carried')
+            + ' exceeds your pack\'s ~' + _fmtWt(comfortG) + ' recommended load.</span>' +
             '<span class="right">+' + _fmtWt(overG) + '</span></div>');
         }
         // The LOAD does not fit the pack at all — a different verdict from
@@ -2216,7 +2288,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // is impossible), and the one this card used to stay silent about
         // whenever the pack was name-only (user report 2026-11-20: "this
         // backpack cannot carry that much").
-        if (loadG > capG) {
+        // A red verdict was already pushed (the combined one, or the comfort
+        // call): the capacity branch and the amber "nearly full" note would only
+        // repeat it — one pack, one verdict.
+        var verdictPushed = !!(overComfort && comfortG != null);
+        if (overCap && !verdictPushed) {
           // THE FIX IS ON THE VERDICT: a red call with no control leaves the
           // reader to find the backpack aisle themselves. The press opens the
           // Gear Closet, where a pack is chosen (user request 2026-11-20: "a
@@ -2246,11 +2322,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           }
           if (switchAt >= 0) chips.splice(switchAt, 0, overCapHtml);
           else chips.push(overCapHtml);
-        } else if (utilizationPct > 90) {
+        } else if (!verdictPushed && utilizationPct > 90) {
           chips.push('<div class="gp-bp-chip gp-bp-chip--amber"><span class="ic">&#127777;&#65039;</span>' +
             '<span><b>Nearly full</b> — ~' + Math.round(utilizationPct) + '% of capacity used. Dense gear may need strapping outside.</span>' +
             '<span class="right">' + Math.round(utilizationPct) + '%</span></div>');
-        } else if (utilizationPct > 0 && loadG < capG * 0.2) {
+        } else if (!verdictPushed && utilizationPct > 0 && loadG < capG * 0.2) {
           var suggestedL = Math.max(10, capacityL - 5);
           chips.push('<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#129718;</span>' +
             '<span><b>Consider a smaller pack</b> — only ' + _fmtWt(loadG) + ' for a ' + capacityL + ' L pack. A ' + suggestedL + ' L daypack may suit this trip.</span></div>');
