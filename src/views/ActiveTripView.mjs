@@ -13179,19 +13179,6 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             ? ' <span class="at-tl-missed">' + escapeHtml(missedWord) + '</span>'
             : '')
           + (rowDone || adviceDone ? ' <span class="at-tl-check" aria-hidden="true">\u2713</span>' : '')
-          // UNDO A CHECK-IN FROM ITS OWN RECORD (user request 2026-11-27: "allow
-          // me to undo the action"). The `Registrado en · X` row IS the record,
-          // so the inverse lives there — not on the plan row it completed, which
-          // is a div a second write would have to explain. Always visible and
-          // 44px tall: an undo you have to find is an undo that gets missed.
-          + ((row.kind === 'checkin' && row.vars && row.vars.wpId && !readOnlyLog)
-            ? ' <button type="button" class="at-tl-undo"'
-              + ' data-at-tl-undo-checkin="' + escapeHtml(String(row.vars.wpId)) + '"'
-              + ' data-at-tl-undo-route="' + escapeHtml(String(row.vars.wkey || '')) + '"'
-              + ' data-at-tl-undo-what="' + escapeHtml(label) + '"'
-              + ' aria-label="' + escapeHtml(_atT('at.timeline.undoCheckin', 'Undo check-in')) + '">'
-              + escapeHtml(_atT('at.timeline.undo', 'Undo')) + '</button>'
-            : '')
           + lockedHint + '</span>';
       // DONE IS A RECORD, NOT A CONTROL (user request 2026-11-23: "don't allow
       // me to tap on an already done row (i.e checkin or log water). instead, we
@@ -13295,6 +13282,15 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
           + ' data-at-tl-undo-what="' + escapeHtml(adviceWhat || adviceText || label) + '"';
         ctaLabel = _atT('at.timeline.undoCta', 'Undo');
         ctaHint = _atT('at.timeline.undoIntake', 'Undo logging');
+        ctaAria = ctaHint;
+      } else if (row.kind === 'checkin' && row.vars && row.vars.wpId && !readOnlyLog) {
+        // Undo check-in from the same hover CTA slot as other row actions
+        // (right-aligned, concise), not inline in the text.
+        ctaAttr = ' data-at-tl-undo-checkin="' + escapeHtml(String(row.vars.wpId)) + '"'
+          + ' data-at-tl-undo-route="' + escapeHtml(String(row.vars.wkey || '')) + '"'
+          + ' data-at-tl-undo-what="' + escapeHtml(label) + '"';
+        ctaLabel = _atT('at.timeline.undoCta', 'Undo');
+        ctaHint = _atT('at.timeline.undoCheckin', 'Undo check-in');
         ctaAria = ctaHint;
       } else if (trailDoorAttr) {
         ctaAttr = trailDoorAttr;
