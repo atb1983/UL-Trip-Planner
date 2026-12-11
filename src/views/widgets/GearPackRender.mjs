@@ -2909,6 +2909,16 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // Hoisted above `isPacked`: whether a ghost means "packed" depends on
         // who wrote it (see the tick below).
         var planOwned = _isPlanOwnedRow(g);
+        // A PLAN LINE IS NOT A GEAR ROW (user request 2026-12-11: "we don´t need
+        // those checkboxes for those. only the big one. don´t treat the rows after
+        // the hydration and nutrition … as normal gear checklist rows … they
+        // don´t require that green or pinky red border"). Every row the plan
+        // states — a meal the planner picked, the water/electrolyte/pet rows the
+        // engine derives, the simulator's mirrored picks — is a read-only LINE:
+        // no tick (the section's checkbox packs them all), no layer strip or
+        // coloured edge (they are not gear), no Consumable toggle and no weight
+        // picker (the planner states both, and this view edits neither).
+        var planLineRow = !!(planOwned || g._derivedHydration || g._derivedPlanMeal || g._sandboxRow);
         // A Hydration & Nutrition row is NEVER packed by its own presence. A
         // plan-added placeholder is written so the row EXISTS on the list, not
         // so it counts as in the bag — the ghost used to imply `packed`, which
@@ -3132,12 +3142,12 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         var gHasRealTags = (Array.isArray(g.tags) && g.tags.length > 0)
           || (typeof g.tags === 'string' && String(g.tags).trim() !== '');
         var gSyncId = rowSyncId;
-        var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._sandboxRow ? ' data-gp-plan-sim="1"' : '') + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + (g._derivedPlanMeal ? ' data-gp-plan-meal="1"' : '') + (gSyncId ? ' data-sync-id="' + _esc(gSyncId) + '"' : '') + ' style="--gp-layer-color:' + lyr.color + ';--gp-sub-color:' + gCaptionClr + '">' +
+        var gRowHtml = '<div class="gp-item' + tierCls + (planLineRow ? ' gp-item--plan' : '') + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._sandboxRow ? ' data-gp-plan-sim="1"' : '') + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + (g._derivedPlanMeal ? ' data-gp-plan-meal="1"' : '') + (gSyncId ? ' data-sync-id="' + _esc(gSyncId) + '"' : '') + (planLineRow ? ' data-gp-counts-as="consumable"' : '') + ' style="--gp-layer-color:' + lyr.color + ';--gp-sub-color:' + gCaptionClr + '">' +
           // Both colours travel as custom properties (see the missing-item row
           // above): the strip and the caption paint `--gp-sub-color`, the
           // derived / plan-added row borders read `--gp-layer-color` — no
           // hand-written per-layer rule that can drift from LAYERS.
-          '<span class="gp-layer-strip" data-gp-layer="' + lyr.cls + '"></span>' +
+          (planLineRow ? '' : '<span class="gp-layer-strip" data-gp-layer="' + lyr.cls + '"></span>') +
           // ONE owner for "what does this item look like": `_itemVisual`
           // resolves photo → emoji/icon → category glyph, and accepts every
           // photo key the closet stores (photo/imgUrl/imageUrl/image) rather
@@ -3161,8 +3171,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // not a packing instruction — a simulation never becomes a checklist
           // row (AGENTS.md §8) — so the control a tick would write through is not
           // drawn at all, and the row says where its amount comes from.
-          (g._sandboxRow || planOwned || g._derivedHydration
-            ? '<span class="gp-cb gp-cb--mirror" aria-hidden="true" title="' + _esc(_gprT('widget.gearpack.planMirrorRow', 'From your plan for this scenario — not on the checklist')) + '"></span>'
+          (planLineRow
+            // NO BOX AT ALL (user request 2026-12-11): an empty mirror square was
+            // still read as a checkbox. The section's one tick is the control.
+            ? ''
             : '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="" aria-label="' + _esc((isPacked
               ? _gprT('widget.gearpack.unpackAria', 'Unpack {name}')
               : _gprT('widget.gearpack.packAria', 'Pack {name}')).replace('{name}', String(gDispName == null ? '' : gDispName))) + '">' +
@@ -3172,7 +3184,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(gDispName) + '</span> ' + ((planOwned || g._derivedHydration) ? '' : badgeHtml) + _rowFitBadgeHtml(g, wxCtx, draft) + planQtyHtml + gatherHtml + '</span>' +
             '<span class="gp-sub">' + _esc(_subDisplayLabel(subTxt)) + '</span>' +
           '</div>' +
-          wornBtnHtml +
+          (planLineRow ? '' : wornBtnHtml) +
           // A plan-derived row's WEIGHT is the amount baked into its NAME ("Water
           // Carry 2.8L"), and the planner rewrites both together. Offering the
           // inline weight picker here let a hand set 3000 g on a row still called
@@ -3180,7 +3192,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // silently discarding the edit. The cell states the plan's number and
           // names the planner as the place that changes it: no plan row carries a
           // stepper any more, so the cell must never promise one.
-          (g._derivedHydration
+          (planLineRow
             // …and it is FOCUSABLE: the sentence that names the owner was a
             // `title` only, so touch and keyboard users were told the number was
             // editable by them (or not at all). A plan figure is a statement, not

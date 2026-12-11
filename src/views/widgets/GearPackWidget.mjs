@@ -13975,6 +13975,15 @@ function mountGearPackWidget(slotEl, props) {
       // the plan's frame wins the cascade without a specificity war.
       '.gp-item.gp-item-planadded { background:rgba(56,189,248,0.06); border:1px solid var(--gp-layer-color, #f472b6); animation:none; } ' +
       '.gp-item.gp-item-planadded:hover { background:rgba(56,189,248,0.12); border-color:var(--gp-layer-color, #f472b6); } ' +
+      // A PLAN LINE, NOT A GEAR ROW (user request 2026-12-11: "don´t treat the
+      // rows after the hydration and nutrition as normal gear checklist rows …
+      // they don´t require that green or pinky red border"). No coloured edge, no
+      // card: a quiet indented line under the section's heading, so the plan reads
+      // as one block with one tick.
+      '.gp-item.gp-item--plan { background:none; border:0; border-radius:0; box-shadow:none; animation:none; padding:5px 6px 5px 10px; margin:1px 0 1px 6px; border-left:2px solid color-mix(in srgb, var(--text-tertiary, #94a3b8) 28%, transparent); min-height:0; } ' +
+      '.gp-item.gp-item--plan:hover { background:rgba(255,255,255,0.04); border-color:color-mix(in srgb, var(--text-tertiary, #94a3b8) 45%, transparent); } ' +
+      '.gp-item--plan .gp-name-txt { font-weight:500; } ' +
+      '.gp-item--plan .gp-weight { font-variant-numeric:tabular-nums; opacity:0.85; } ' +
       '.gp-missing-act { font-size:9.5px; font-weight:850; color:var(--accent,#06b6d4); padding:3px 9px; margin:0; line-height:1; border-radius:6px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); cursor:pointer; white-space:nowrap; flex-shrink:0; display:inline-flex; align-items:center; transition:all 0.15s ease; } ' +
       '.gp-missing-act:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.5); } ' +
       '.gp-txt-missing { color:#fbbf24; font-weight:700; } ' +
