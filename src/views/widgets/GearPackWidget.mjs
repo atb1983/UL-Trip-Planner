@@ -1058,6 +1058,52 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   }
 
   /**
+   * PET WATER IS A LINE UNDER THE WATER CARRY, NOT A ROW OF ITS OWN (user
+   * request 2026-12-11: "pet water shouldn't be an independent row anymore").
+   *
+   * One bag holds the person's water, the meals' water and the animals' — the
+   * planner sums them into the Water Carry figure, and the plan's card states
+   * the pet's share as a line under it. The checklist used to carry the share as
+   * its own row too, which is the row that could never be ticked by itself and
+   * kept the pack's count one short of a fully packed list.
+   *
+   * ONLY THE PLAN'S OWN SPELLING IS DROPPED ("Pet Water 0.1L"): a base with an
+   * amount after it. A closet item the reader owns that happens to start with
+   * the words ("Pet Water Bottle", "Pet Water 500ml bottle") has no such shape
+   * and is never touched — the prune may not delete the user's gear.
+   */
+  var _pruningPlanPetWater = false;
+  function _prunePlanPetWaterRows() {
+    if (_pruningPlanPetWater) return 0;
+    _pruningPlanPetWater = true;
+    var removed = 0;
+    try {
+      var base = _normGearName(_tGp('widget.gearPack.petWater', 'Pet Water'));
+      if (!base) return 0;
+      var owned = {};
+      try {
+        var ownList = _getOwnedClosetItems() || [];
+        for (var oi = 0; oi < ownList.length; oi++) {
+          owned[_normGearName(ownList[oi] && ownList[oi].name)] = true;
+        }
+      } catch (_) { owned = {}; }
+      var live = _getPackedState() || {};
+      for (var k in live) {
+        if (!Object.prototype.hasOwnProperty.call(live, k)) continue;
+        var nk = _normGearName(k);
+        if (!nk || nk.indexOf(base) !== 0) continue;
+        var rest = nk.slice(base.length).trim();
+        // " 0.1L" / " 0.02kg" — the shape the planner writes. Anything else is
+        // a name of the reader's and stays.
+        if (!/^\d+(?:\.\d+)?(?:l|kg)$/.test(rest)) continue;
+        if (owned[nk]) continue;
+        try { if (gearPackChecklistMutation('remove', { name: k })) removed++; } catch (_) {}
+      }
+    } catch (_) { return removed; } finally { _pruningPlanPetWater = false; }
+    return removed;
+  }
+
+  /**
    * …and the same pass for the HYDRATION families while their plugin is OFF: the
    * derivation above stops new rows, and this takes off the ones an earlier
    * session wrote — otherwise the dashboard keeps counting rows of a plan the
@@ -1134,6 +1180,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // A stored aggregate Food Rations row leaves the checklist before anything
     // is read, so the paint cannot draw a row nothing derives any more.
     _prunePlanFoodRations();
+    // …and the animals' water, which is part of the Water Carry and never a row
+    // the reader could tick on its own (user request 2026-12-11).
+    _prunePlanPetWaterRows();
     // …and the hydration families while their plugin is off, so a row of a plan
     // the user switched off cannot outlive it.
     _prunePlanHydrationRows();

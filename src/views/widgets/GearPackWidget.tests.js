@@ -23837,7 +23837,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
   // only a row CALCULATED this paint carries; a stored plan row has its amount
   // in its NAME and no marker, so both the block and the glyph now read the name
   // family the plan's own band order already uses.
-  await tester.group('a stored plan row files under its own family, not under Meals', (t) => {
+  await tester.group('a stored Pet Water row is folded away, never drawn as its own row', (t) => {
     // Pet Water is the family this trip does NOT derive (there are no pets on
     // it), so the row below can only have come from STORAGE — and a stored plan
     // row carries no `_hydKey`: its amount lives in its name.
@@ -23859,16 +23859,17 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const hydAt = band.indexOf('gp-plan-block-label\">Hydration &amp; essentials');
     const petAt = band.indexOf('data-gp-item="' + PET + '"');
     const bandRows = Array.from(band.matchAll(/data-gp-item="([^"]+)"/g)).map((m) => m[1]);
-    // …and since 2026-12-09 it is stated as a LINE under Water Carry rather
-    // than a row of its own (the animals' water rides in the same bag).
-    const petLineAt = band.indexOf('data-gp-plan-share="pet"');
-    t.assert(hydAt !== -1 && petLineAt > hydAt,
-      'the stored hydration row sits in the Hydration & essentials block (pet line ' + petLineAt
-        + ', block ' + hydAt + ', rows ' + JSON.stringify(bandRows) + ')');
+    // …and it is not a row AT ALL (user request 2026-12-11: "pet water
+    // shouldn't be an independent row anymore"): its litres ride in the Water
+    // Carry, and the mount removes the plan's own "Pet Water 0.1L" spelling
+    // from the checklist so a fully packed bag cannot read one row short.
     t.assert(petAt === -1,
-      'as a line under Water Carry, not a checklist row (got ' + petAt + ')');
-    t.assert(band.indexOf('\uD83D\uDC15') !== -1,
-      'and states its own family glyph (\uD83D\uDC15), not the category one');
+      'the stored Pet Water row is not drawn (got ' + petAt + ', rows ' + JSON.stringify(bandRows) + ')');
+    const storedAfter = JSON.parse(sb.sandbox.window.localStorage.getItem('td_gear_checklist') || '{}');
+    t.assert(!Object.prototype.hasOwnProperty.call(storedAfter, PET),
+      'nor left on the checklist (got ' + JSON.stringify(Object.keys(storedAfter)) + ')');
+    t.assert(hydAt === -1 || bandRows.every((n) => n.indexOf('Pet Water') !== 0),
+      'and the band draws no row of that family');
   });
 
   // THE BAND READS IN THE PLANNER CARD'S ORDER (user request 2026-12-08: "order
@@ -23928,11 +23929,15 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(w < el && el < pf,
       'water, tabs, then the animals\u2019 food \u2014 whatever order the categories arrive in (got '
         + JSON.stringify(bandRows) + ')');
+    // The animals' water is never a ROW of its own (user request 2026-12-11).
+    // When the plan itself derives a share it is painted as a line under the
+    // Water Carry; a stored row of that family is pruned on mount, so the band
+    // here carries none.
+    t.assert(posOf('Pet Water') === -1,
+      'and pet water is no row at all (got ' + JSON.stringify(bandRows) + ')');
     const petLineAt = band.indexOf('data-gp-plan-share="pet"');
-    t.assert(petLineAt !== -1 && petLineAt > band.indexOf('data-gp-item="Water Carry')
-      && petLineAt < band.indexOf('data-gp-item="Electrolyte Tabs'),
-      'and the pets\u2019 water is a line under Water Carry, ahead of the tabs (got '
-        + JSON.stringify(petLineAt) + ')');
+    t.assert(petLineAt === -1 || petLineAt > band.indexOf('data-gp-item="Water Carry'),
+      'a share that IS derived is a line under the carry, never above it');
   });
 
   // Backpack specs are CLOSET data: a pack row (the plan/API list) carries no
