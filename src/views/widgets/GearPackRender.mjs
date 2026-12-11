@@ -3218,11 +3218,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // names the planner as the place that changes it: no plan row carries a
           // stepper any more, so the cell must never promise one.
           (planLineRow
-            // …and it is FOCUSABLE: the sentence that names the owner was a
-            // `title` only, so touch and keyboard users were told the number was
-            // editable by them (or not at all). A plan figure is a statement, not
-            // a control, but its explanation has to be reachable.
-            ? '<span class="gp-weight gp-weight--plan" tabindex="0" title="' + _esc(_tt('widget.gearpack.planWeightTipPlanner', 'Set by your Hydration & Nutrition plan — change the amount in the meal planner')) + '" aria-label="' + _esc(_tt('widget.gearpack.planWeightTipPlanner', 'Set by your Hydration & Nutrition plan — change the amount in the meal planner')) + '">' + wtStr + '</span>'
+            // NOT FOCUSABLE, NOT A CONTROL (user request 2026-12-11: "make the
+            // subrows inert"). The line states the plan's figure; the sentence
+            // that names its owner rides on the text itself, so a tab stop here
+            // only put a "control" in the keyboard path that does nothing.
+            ? '<span class="gp-weight gp-weight--plan" title="' + _esc(_tt('widget.gearpack.planWeightTipPlanner', 'Set by your Hydration & Nutrition plan — change the amount in the meal planner')) + '" aria-label="' + _esc(_tt('widget.gearpack.planWeightTipPlanner', 'Set by your Hydration & Nutrition plan — change the amount in the meal planner')) + '">' + wtStr + '</span>'
             // A REAL BUTTON (user request 2026-11-29: the audit found the weight
             // picker was a `<span>` — mouse-only). Styled as the same dashed
             // figure, so the row looks unchanged.
