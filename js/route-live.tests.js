@@ -188,6 +188,16 @@ run('markup: every live value has a hook, and the current stop is drawn ONCE', (
   assert.ok(html.includes('aria-pressed="false"'), 'follow is a toggle with a state');
   assert.ok(html.includes('aria-live="polite"'), 'check-in result is announced');
   assert.ok(html.includes('role="status"'));
+  // Two groups, not six siblings: the four numbers share one grid and the two
+  // map controls share one divided cluster, so the row can distribute instead
+  // of sizing itself to the translations (user request: "a bit more compact and
+  // better distributed").
+  const top = html.slice(html.indexOf('class="rl-top"'), html.indexOf('data-rl-stops'));
+  assert.ok(/\.rl-stats/.test(routeLiveCss()), 'the numbers are their own group');
+  assert.ok(top.includes('class="rl-actions"'), 'the controls are their own group');
+  const actions = top.slice(top.indexOf('class="rl-actions"'));
+  assert.ok(actions.includes('data-rl-follow') && actions.includes('data-rl-collapse'),
+    'both map controls live inside the actions cluster');
 });
 
 run('css: 44px touch targets and a reduced-motion branch', () => {

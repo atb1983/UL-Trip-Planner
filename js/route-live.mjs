@@ -286,14 +286,27 @@ var _CSS = ''
   + 'max-height:calc(100% - 22px);overflow-y:auto;overscroll-behavior:contain}'
   + '.rl-hud{pointer-events:auto;max-width:560px;margin:0 auto;max-height:none;border-radius:14px;border:1px solid rgba(255,255,255,0.14);'
   + 'background:rgba(15,23,42,0.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);'
-  + 'box-shadow:0 10px 30px rgba(0,0,0,0.45);padding:10px 12px;color:var(--text-primary,#f8fafc);'
-  + 'font-family:inherit;display:flex;flex-direction:column;gap:8px}'
+  + 'box-shadow:0 10px 30px rgba(0,0,0,0.45);padding:9px 10px;color:var(--text-primary,#f8fafc);'
+  + 'font-family:inherit;display:flex;flex-direction:column;gap:7px}'
   + '.rl-hud{will-change:transform}'
+  // ── The top row: four numbers, then the map controls ──────────────────────
+  // Read at arm's length mid-walk, so it is ONE line. The numbers share the
+  // width as a single 4-column grid (equal columns; tabular figures, so the
+  // ticking timer cannot shift its neighbours), and the actions sit behind a
+  // hairline divider on the right. The old flex row sized each stat to its own
+  // label, so the four values landed unevenly and the label column of every
+  // stat pushed the two buttons further off the end as the translations grew.
   + '.rl-top{display:flex;align-items:center;gap:8px}'
+  + '.rl-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:8px;'
+  + 'align-items:end;flex:1 1 auto;min-width:0}'
+  // Controls: one cluster, divided from the numbers, so the eye reads
+  // "where I am" then "what I can press".
+  + '.rl-actions{display:flex;align-items:center;gap:2px;flex:0 0 auto;padding-left:8px;'
+  + 'border-left:1px solid rgba(255,255,255,0.1)}'
   + '.rl-collapse{flex:0 0 auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;'
   + 'justify-content:center;border:0;border-radius:10px;background:transparent;cursor:pointer;'
-  + 'font-family:inherit;font-size:12px;line-height:1;color:var(--text-tertiary,#64748b);opacity:0.72}'
-  + '.rl-collapse:hover{opacity:1;color:var(--text-secondary,#94a3b8)}'
+  + 'font-family:inherit;font-size:12px;line-height:1;color:var(--text-secondary,#94a3b8);opacity:0.8}'
+  + '.rl-collapse:hover{opacity:1;color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.07)}'
   + '.rl-collapse:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;opacity:1}'
   + '.rl-follow:hover{color:var(--text-primary,#f8fafc)}'
   // Collapsed: the four numbers stay; the list, the places and the status line go.
@@ -301,12 +314,16 @@ var _CSS = ''
   + '.rl-hud[data-rl-collapsed="1"] .rl-pois,'
   + '.rl-hud[data-rl-collapsed="1"] .rl-status,'
   + '.rl-hud[data-rl-collapsed="1"] [data-rl-undo]{display:none}'
-  + '.rl-stats{display:flex;flex:1 1 auto;gap:12px;min-width:0;overflow:hidden}'
-  + '.rl-stat{display:flex;flex-direction:column;min-width:0;line-height:1.15}'
-  + '.rl-k{font-size:9px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
-  + '.rl-v{font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);white-space:nowrap}'
-  + '.rl-follow{flex:0 0 auto;min-height:44px;min-width:44px;padding:0 12px;border-radius:10px;cursor:pointer;'
-  + 'font-family:inherit;font-size:11px;font-weight:800;display:inline-flex;align-items:center;gap:6px;'
+  // Collapsed there is nothing under the numbers, so the card sheds the padding
+  // it keeps for the list.
+  + '.rl-hud[data-rl-collapsed="1"]{padding:6px 8px;gap:0}'
+  + '.rl-stat{display:flex;flex-direction:column;gap:1px;min-width:0;line-height:1.1}'
+  + '.rl-k{font-size:8px;font-weight:800;letter-spacing:0.45px;text-transform:uppercase;'
+  + 'color:var(--text-tertiary,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  + '.rl-v{font-size:12.5px;font-weight:800;color:var(--text-primary,#f8fafc);white-space:nowrap;'
+  + 'font-variant-numeric:tabular-nums;letter-spacing:-0.01em;overflow:hidden;text-overflow:ellipsis}'
+  + '.rl-follow{flex:0 0 auto;min-height:44px;min-width:44px;padding:0 10px;border-radius:10px;cursor:pointer;'
+  + 'font-family:inherit;font-size:11px;font-weight:800;display:inline-flex;align-items:center;gap:5px;'
   + 'border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.14);color:#67e8f9}'
   + '.rl-follow[aria-pressed="true"]{background:rgba(6,182,212,0.34);color:#fff;border-color:rgba(6,182,212,0.75)}'
   + '.rl-follow:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
@@ -365,6 +382,17 @@ var _CSS = ''
   // unnecessary: `left/right:0` are the map's own edges.
   // The 22px bottom offset keeps Leaflet's attribution line readable under the
   // HUD instead of hidden behind it.
+  // A phone map is mostly map. Below ~430px the Follow button drops its word —
+  // its accessible name is unchanged, the aria-label carries it, and the ◎ glyph
+  // keeps it legible — which hands the four numbers the width they need instead
+  // of squeezing two of them into ellipses.
+  + '@media (max-width:430px){'
+  + '.rl-stats{column-gap:6px}'
+  + '.rl-k{font-size:7.5px;letter-spacing:0.3px}'
+  + '.rl-v{font-size:12px}'
+  + '.rl-actions{padding-left:6px}'
+  + '.rl-follow{width:44px;padding:0;justify-content:center}'
+  + '.rl-follow [data-rl-follow-lbl]{display:none}}'
   + '@media (prefers-reduced-motion: reduce){.rl-hud{transition:none}}';
 
 export function routeLiveCss() { return _CSS; }
@@ -413,6 +441,9 @@ export function routeLiveHudHtml(t) {
     + '<span class="rl-stat"><span class="rl-k">' + _esc(tt('at.routeLive.remaining', 'Left')) + '</span>'
     + '<span class="rl-v" data-rl-remaining>--</span></span>'
     + '</div>'
+    // The controls read as ONE cluster behind a hairline divider, so the numbers
+    // and the actions are two groups rather than five items in a row.
+    + '<div class="rl-actions">'
     + '<button type="button" class="rl-follow" data-rl-follow aria-pressed="false"'
     + ' aria-label="' + _esc(tt('at.routeLive.followAria', 'Follow my position on the map')) + '">'
     + '<span aria-hidden="true">◎</span> <span data-rl-follow-lbl>'
@@ -423,6 +454,7 @@ export function routeLiveHudHtml(t) {
     + '<button type="button" class="rl-collapse" data-rl-collapse aria-expanded="true" aria-label="'
     + _esc(tt('at.routeLive.collapse', 'Hide details')) + '">'
     + '<span aria-hidden="true" data-rl-collapse-ico>\u25be</span></button>'
+    + '</div>'
     + '</div>'
     // THE WALK'S ORDER, and the only place a stop is drawn. This HUD used to
     // repeat the current stop: a "next stop" card above the list said
