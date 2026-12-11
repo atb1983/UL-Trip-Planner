@@ -1115,103 +1115,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   }
 
   /**
-   * Make the plan's rows state the plan's current amounts.
-   *
-   * A hydration/meal row's own NAME closes with its amount ("Water Carry
-   * 0.6L", "Electrolyte Tabs x5"), so the checklist's copy is a snapshot of
-   * whichever planning pass wrote it. The planner re-plans (a resume, a new
-   * trip shape, a step) and the card states the new figures while the checklist
-   * keeps the old ones — and because the tick is keyed by the name, the section
-   * then reads "not packed" over rows the reader already packed.
-   *
-   * The MIRROR is the plan's own answer (`gearPackPlanMirrorRows`, written by the
-   * planner each paint), so it is the authority here; this module only carries
-   * it across. `addMealRow` with `oldName` is the pack's rename seam: the row
-   * moves, its tick and its decisions move with it, and no duplicate is left
-   * behind. Nothing is written when the spelling already matches, so a repaint
-   * is free and cannot loop.
-   *
-   * Only HYDRATION FAMILIES are reconciled: a meal's name is its own (the same
-   * flapjack at a new serving count keeps the same label), so a rename there
-   * would be a guess rather than a correction.
-   */
-  var _reconcilingPlanRows = false;
-  function _reconcilePlanRowsToPlan() {
-    if (_reconcilingPlanRows) return 0;
-    _reconcilingPlanRows = true;
-    var fixed = 0;
-    try {
-      var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
-      if (!bridge || typeof bridge.addMealRow !== 'function') return 0;
-      var want = {};
-      try {
-        var mirror = (typeof gearPackPlanMirrorRows === 'function') ? gearPackPlanMirrorRows() : [];
-        for (var mi = 0; mi < (mirror || []).length; mi++) {
-          var m = mirror[mi] || {};
-          var mName = String(m.name || '').trim();
-          if (!mName) continue;
-          var mFam = '';
-          try { mFam = gearPackHydrationKeyForName(mName) || ''; } catch (_) { mFam = ''; }
-          if (!mFam || mFam === 'petWater') continue;
-          want[mFam] = m;
-        }
-      } catch (_) { want = {}; }
-      if (!Object.keys(want).length) return 0;
-      var state = {};
-      try { state = _getPackedState() || {}; } catch (_) { state = {}; }
-      for (var key in state) {
-        if (!Object.prototype.hasOwnProperty.call(state, key)) continue;
-        var name = String(key || '').trim();
-        if (!name) continue;
-        var fam = '';
-        try { fam = gearPackHydrationKeyForName(name) || ''; } catch (_) { fam = ''; }
-        var target = fam ? want[fam] : null;
-        if (!target) continue;
-        var wantName = String(target.name || '').trim();
-        // A DISPLAY NAME HAS A SPACE IN IT ("Water Carry 0.6L"); the pack's
-        // normalized spelling ("watercarry06l") does not. The mirror reads every
-        // stored shape — including an entry that only carries `n` — and the first
-        // cut of this pass renamed the row to that normalized string, which drew
-        // a second row called "watercarry27l" beside the real Water Carry (user
-        // report 2026-12-11: "weird data is shown when trying to pack the
-        // hydration and nutrition group"). A target that looks normalized is a
-        // mirror artifact, never an amount the plan states.
-        if (!wantName || !/\s/.test(wantName)) continue;
-        if (_normGearName(wantName) === _normGearName(name)) continue;
-        try {
-          var grams = Math.round(Number(target.grams) || 0);
-          _planMealNames[_normGearName(wantName)] = true;
-          _planMealFacts[_normGearName(wantName)] = {
-            name: wantName,
-            weight: grams,
-            category: String(target.category || 'Cook & Hydration'),
-            sub: String(target.sub || ''),
-            qty: Math.max(1, Math.round(Number(target.qty) || 1)),
-            icon: String(target.icon || '').trim() || undefined,
-            countsAs: 'consumable'
-          };
-          bridge.addMealRow({
-            name: wantName,
-            item: String(target.name || ''),
-            grams: grams,
-            category: String(target.category || 'Cook & Hydration'),
-            sub: String(target.sub || ''),
-            hydKey: fam,
-            packed: false,
-            oldName: name
-          });
-          fixed++;
-        } catch (_) { /* one row must not abandon the rest */ }
-      }
-    } catch (_) { return fixed; } finally { _reconcilingPlanRows = false; }
-    return fixed;
-  }
-
-  /**
    * Take off the rows an earlier reconcile INVENTED.
    *
    * The mirror can carry an entry whose only name is the normalized spelling,
-   * and the first cut of `_reconcilePlanRowsToPlan` renamed a plan row to that
+   * and a mount pass that renamed a plan row from it produced exactly that
    * string — which drew a second Water Carry called `watercarry27l` beside the
    * real one, as a NOT-IN-CLOSET placeholder (user report 2026-12-11: "weird
    * data is shown when trying to pack the hydration and nutrition group").
@@ -1345,10 +1252,14 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // reconciled to: the row MOVES to the plan's spelling through `addMealRow`
     // (`oldName`), and the tick, the ghost and the Counts-As decision travel
     // with it instead of being orphaned on a name nothing renders.
-    // …and the rows an EARLIER cut of that pass invented go first, before
-    // anything reads the list.
+    // The rows an earlier, mis-owned reconcile INVENTED (`watercarry27l`) go
+    // before anything reads the list. The amount reconcile itself lived here for
+    // one revision and is gone: renaming a plan row from the pack's own mirror
+    // is the wrong writer — the plan owns its rows' amounts, and a reader that
+    // renames them is how a second Water Carry appears beside the real one (user
+    // report 2026-12-11). `addMealRow` now refuses a normalized spelling, so the
+    // rule is enforced where rows are created rather than repaired afterwards.
     _pruneNormalizedPlanRows();
-    _reconcilePlanRowsToPlan();
     if (_gearPackFrozen()) return;
     // A stored aggregate Food Rations row leaves the checklist before anything
     // is read, so the paint cannot draw a row nothing derives any more.
@@ -15113,6 +15024,18 @@ function mountGearPackWidget(slotEl, props) {
         // name-keyed map with the row (tick, Counts-As, used state, ghost, plan
         // authorship) through the ONE checklist writer, so the new spelling IS
         // the old row and no duplicate is ever created.
+        // A PLAN ROW'S NAME IS THE PLANNER'S DISPLAY NAME ("Water Carry 0.6L"),
+        // never the pack's normalized spelling ("watercarry06l"). The first cut
+        // of the mount reconcile renamed rows from the plan mirror, which can
+        // hold the normalized form, and a packed trip then drew a second Water
+        // Carry called `watercarry27l` as a NOT-IN-CLOSET placeholder beside the
+        // real one (user report 2026-12-11: "weird data is shown when trying to
+        // pack the hydration and nutrition group"). A hydration-family row whose
+        // name has no space in it is that mistake arriving again, so it is
+        // refused HERE, at the one writer, instead of being swept afterwards.
+        var famGuard = '';
+        try { famGuard = gearPackHydrationKeyForName(name) || ''; } catch (_) { famGuard = ''; }
+        if (famGuard && famGuard !== 'petWater' && !/\s/.test(name)) return null;
         var oldName = String(o.oldName || '').trim();
         if (oldName && _normGearName(oldName) !== _normGearName(name)) {
           try { gearPackChecklistMutation('rename', { name: oldName, newName: name }); } catch (_) {}
