@@ -20,7 +20,8 @@
  *       plan:     { owner: 'hydrationAndNutrition', updatedAt, meals: [...], hydration: [...] },
  *       gear:     { owner: 'gearPackCore', updatedAt, rows: [...], count },
  *       route:    { owner: 'tripDesigner', updatedAt, start, end, waypoints, distanceKm },
- *       timeline: { owner: 'tripTimeline', updatedAt, days: [...] }
+ *       timeline: { owner: 'tripTimeline', updatedAt, days: [...] },
+ *       laps:     { owner: 'tripLapTimer', updatedAt, laps: [...] }
  *     }
  *   }
  *
@@ -54,6 +55,12 @@ export const TRIP_GATE_SECTIONS = Object.freeze({
   gear: Object.freeze({ owner: 'gearPackCore', migrated: true }),
   route: Object.freeze({ owner: 'tripDesigner', migrated: true }),
   timeline: Object.freeze({ owner: 'tripTimeline', migrated: true }),
+  // The trip's LAP LOG (user request 2026-12-11: "elapsed time and laps (and
+  // reason for resetting lap) is written as part of the trip … so we can export
+  // it or store it and show it later"). Every lap states what started it — the
+  // trip's start or a check-in — and how long it ran with the breaks removed, so
+  // the record is the walk's own timing rather than a page-local stopwatch.
+  laps: Object.freeze({ owner: 'tripLapTimer', migrated: true }),
 });
 
 export function isGateSection(name) {
@@ -265,11 +272,46 @@ function _normalizeTimelineSection(value, updatedAt) {
   };
 }
 
+// ── laps section ───────────────────────────────────────────────────────────
+// The lap log the hero clock shows: one row per lap, with the reason it began
+// (`start` or `checkin`), where it began, its window and the walking time inside
+// it (breaks excluded, so a rest is never charged to a lap).
+const MAX_LAPS = 200;
+const MAX_LAP_MS = 12 * 60 * 60 * 1000;
+
+function _normalizeLapsSection(value, updatedAt) {
+  if (!value || typeof value !== 'object') return null;
+  const laps = [];
+  for (const raw of Array.isArray(value.laps) ? value.laps : []) {
+    if (laps.length >= MAX_LAPS) break;
+    if (!raw || typeof raw !== 'object') continue;
+    const startedAt = Number(raw.startedAt);
+    if (!isFinite(startedAt) || startedAt <= 0) continue;
+    const endedRaw = Number(raw.endedAt);
+    const reason = (raw.reason === 'start') ? 'start' : 'checkin';
+    laps.push({
+      index: laps.length + 1,
+      reason,
+      place: _text(raw.place),
+      startedAt: Math.round(startedAt),
+      endedAt: (isFinite(endedRaw) && endedRaw > startedAt) ? Math.round(endedRaw) : null,
+      ms: Math.max(0, Math.min(MAX_LAP_MS, Math.round(Number(raw.ms) || 0))),
+    });
+  }
+  if (!laps.length) return null;
+  return {
+    owner: TRIP_GATE_SECTIONS.laps.owner,
+    updatedAt: _text(value.updatedAt) || _text(updatedAt) || new Date().toISOString(),
+    laps,
+  };
+}
+
 const SECTION_NORMALIZERS = {
   plan: _normalizePlanSection,
   gear: _normalizeGearSection,
   route: _normalizeRouteSection,
   timeline: _normalizeTimelineSection,
+  laps: _normalizeLapsSection,
 };
 
 // ── reads ──────────────────────────────────────────────────────────────────
@@ -453,6 +495,7 @@ const TripGate = {
   normalizeGearSection: _normalizeGearSection,
   normalizeRouteSection: _normalizeRouteSection,
   normalizeTimelineSection: _normalizeTimelineSection,
+  normalizeLapsSection: _normalizeLapsSection,
   gateSnapshot,
   normalizePlanMealRow,
   normalizePlanHydrationRow,
