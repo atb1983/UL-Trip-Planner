@@ -1323,12 +1323,17 @@ const wfCtx = Object.assign({}, dwSummaryCtx, {
 const wfHost = { innerHTML: '', querySelectorAll() { return []; } };
 context.renderGearPackDeadWeight(wfHost, wfCtx);
 const wfHtml = wfHost.innerHTML;
-assert(wfHtml.indexOf('data-gp-dw-row="Water Carry 3.6L"') !== -1,
-  'the water carry is ONE row in the review');
-assert(wfHtml.indexOf('data-gp-dw-row="Pet Water 0.8L"') === -1
-  && wfHtml.indexOf('data-gp-dw-row="Cook & soak water 1.8L"') === -1,
-  'the cooking and pet water are NOT rows of their own (got '
-    + JSON.stringify((wfHtml.match(/data-gp-dw-row="[^"]+"/g) || [])) + ')');
+// THE PLAN IS ONE ROW (user request 2026-12-11: "hydratation and nutrition is a
+// group with only 1 row"), so its lines are MIRRORS under the section's own row
+// rather than rows of their own.
+assert(wfHtml.indexOf('data-gp-dw-mirror-name="Water Carry 3.6L"') !== -1,
+  'the water carry is ONE line of the plan\u2019s single row');
+assert(wfHtml.indexOf('data-gp-dw-row="Water Carry 3.6L"') === -1,
+  'and it is NOT a row of its own any more');
+assert(wfHtml.indexOf('data-gp-dw-name="Pet Water 0.8L"') === -1
+  && wfHtml.indexOf('data-gp-dw-name="Cook & soak water 1.8L"') === -1,
+  'the cooking and pet water own no verdict control (got '
+    + JSON.stringify((wfHtml.match(/data-gp-dw-name="[^"]+"/g) || [])) + ')');
 assert((wfHtml.match(/data-gp-dw-share=/g) || []).length === 2,
   'they ride as two notes under the row that holds them');
 const wfSum = context.deadWeightSummary(wfVm, wfCtx);
@@ -1361,8 +1366,15 @@ assert(!duSum.unused.some((r) => r.name === 'Tent 2P'),
   '…and gear nobody judged is NOT called dead weight');
 const duHost = { innerHTML: '', querySelectorAll() { return []; } };
 context.renderGearPackDeadWeight(duHost, duCtx);
-assert(/data-gp-dw-name="Salted rice balls" aria-pressed="false"/.test(duHost.innerHTML),
-  'the row\u2019s own control says Unused, so the first press is the one that marks it eaten');
+// ONE verdict for the plan (user request 2026-12-11): the section's own row
+// carries the control, its meals are the informative mirrors under it.
+assert(/data-gp-dw-plan-toggle="1"[^>]*aria-pressed="false"/.test(duHost.innerHTML),
+  'the plan\u2019s single row says Unused, so the first press is the one that marks the plan eaten');
+assert(/data-gp-dw-mirror-name="Salted rice balls"/.test(duHost.innerHTML)
+  && !/data-gp-dw-name="Salted rice balls"/.test(duHost.innerHTML),
+  'the meal is a mirror, not a sixth control the reader must judge');
+assert(/1 row · /.test(duHost.innerHTML),
+  'and the group states it is one row (got the meta line of the review)');
 assert(/data-gp-dw-name="Tent 2P" aria-pressed="true"/.test(duHost.innerHTML),
   'a gear row with no verdict keeps the unjudged state');
 const duUsedVm = Object.assign({}, duVm, { usedKeys: { 'salted rice balls': true, 'tent 2p': true } });

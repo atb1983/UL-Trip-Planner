@@ -5858,6 +5858,31 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         var el = view && view.element ? view.element() : null;
         if (el) _refreshEditModalCompanion(el, 'deadweight', null, null, false);
       },
+      // THE PLAN'S ONE VERDICT (user request 2026-12-11: "hydratation and
+      // nutrition is a group with only 1 row"). The section is one packed
+      // thing, so one press marks every line of it — written ONCE through the
+      // used-state owner, announced once, and confirmed with one toast naming
+      // the plan rather than six naming single meals.
+      onTogglePlanMany: function (names, markUnused) {
+        var list = Array.isArray(names) ? names : [];
+        var state = _getUsedState();
+        for (var pi = 0; pi < list.length; pi++) {
+          if (!list[pi]) continue;
+          state[_checklistKeyFor(state, list[pi])] = markUnused ? false : true;
+        }
+        _setUsedState(state);
+        _renderEditModalDeadWeightForHost(mainEl, view);
+        var elPlan = view && view.element ? view.element() : null;
+        if (elPlan) _refreshEditModalCompanion(elPlan, 'deadweight');
+        if (typeof window.atHydrateHeroTools === 'function') {
+          try { window.atHydrateHeroTools(document.getElementById('shell-canvas')); } catch (_) {}
+        }
+        if (window.globalShowToast) window.globalShowToast(
+          markUnused
+            ? _tGp('widget.gearpack.modal.deadweight.markedPlanUnused', 'Plan marked unused')
+            : _tGp('widget.gearpack.modal.deadweight.markedPlanUsed', 'Plan marked used'),
+          'success');
+      },
       onToggle: function (name) {
         var isUnused = _toggleEditModalDeadWeight(name);
         _renderEditModalDeadWeightForHost(mainEl, view);

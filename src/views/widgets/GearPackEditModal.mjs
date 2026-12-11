@@ -612,6 +612,12 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dw-group-dead{color:#fca5a5;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.32);border-radius:99px;padding:2px 7px;letter-spacing:0.2px;text-transform:none;} ' +
     '.gp-em-dw-group-rows{display:flex;flex-direction:column;gap:3px;} ' +
     '.gp-em-dw-row{position:relative;cursor:pointer;} ' +
+    // The plan's lines are MIRRORS of its one row: readable, indented under the
+    // section, and carrying no control of their own.
+    '.gp-em-dw-row--mirror{cursor:default;padding-left:22px;background:transparent;border-color:rgba(255,255,255,0.04);} ' +
+    '.gp-em-dw-mirror-state{flex:0 0 auto;font-size:10px;font-weight:800;letter-spacing:0.2px;color:var(--text-tertiary,#94a3b8);} ' +
+    '.gp-em-dw-mirror-state.is-unused{color:#fca5a5;} ' +
+    '.gp-em-dw-plan-toggle{margin-left:auto;flex:0 0 auto;} ' +
     '.gp-em-dw-row:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
     /* ── The dead-weight companion card ─────────────────────────────────────
        Same surface language as its siblings (a `.gc-card` with a collapsible
@@ -1220,6 +1226,13 @@ function renderGearPackDeadWeight(mainEl, context) {
     ? function (it) { return Number(context.rowWeight(it)) || 0; }
     : function (it) { return Number((it && (it.weight || it.weightG)) || 0) || 0; };
   var waterFolding = _dwWaterFolding(items, packedKeys, context, norm, packedHas, rowWeight);
+  // The plan's one row: its lines (mirrors), their names (for the one verdict
+  // write) and their total, collected as the loop reads them.
+  var planMirrors = [];
+  var planNames = [];
+  var planWt = 0;
+  var planDeadW = 0;
+  var planUnused = 0;
   for (var i = 0; i < items.length; i++) {
     var item = items[i] || {};
     var name = item.name || item.item || item._name || '';
@@ -1342,23 +1355,49 @@ function renderGearPackDeadWeight(mainEl, context) {
       // container.
       + notePanel;
     var planRow = _dwPlanRow(item);
-    var catKey = planRow ? PLAN_DW_GROUP : (catOfItem(item) || '');
-    var g = groupBy[catKey];
-    if (!g) { g = groupBy[catKey] = groupRows(catKey); groups.push(g); }
     // THE WATER'S SHARES TRAVEL WITH THE ROW THAT CARRIES THEM: they are
     // rendered INSIDE this entry's own html, so the group's sort can never
     // separate them from the row they belong to. They are notes (`role="note"`),
     // not rows: no verdict button, no note editor, and no grams of their own in
-    // any total (see `_dwWaterFolding`).
+    // any total (see `_dwWaterFolding`). The plan's mirrors carry them too — the
+    // cooking and pet water are shares of the plan's own Water Carry.
     var shareHtml = '';
     if (nameKey && waterFolding.shareItems[nameKey] && waterFolding.shareItems[nameKey].length) {
-      var shareList = waterFolding.shareItems[nameKey];
-      for (var shi = 0; shi < shareList.length; shi++) {
-        shareHtml += _dwWaterShareLineHtml(shareList[shi], {
+      var shareListP = waterFolding.shareItems[nameKey];
+      for (var ship = 0; ship < shareListP.length; ship++) {
+        shareHtml += _dwWaterShareLineHtml(shareListP[ship], {
           rowWeight: rowWeight, fmtWt: fmtWt, t: t, tFormat: tFormat, anchorName: name
         });
       }
     }
+    // THE PLAN IS ONE ROW (user request 2026-12-11: "hydratation and nutrition is
+    // a group with only 1 row"). Its meals and waters are lines of ONE carried
+    // thing — the checklist packs them from one section key and the summary
+    // counts them once — so the review lists them as informative MIRRORS under
+    // the section's own row instead of asking the reader to judge six verdicts
+    // for one pack. The mirrors keep their own name, grams and water notes (that
+    // is the "informative" half) and carry no control of their own.
+    if (planRow) {
+      var mirrorState = isUnused
+        ? t('widget.gearpack.modal.deadweight.unused', 'Unused')
+        : t('widget.gearpack.modal.deadweight.used', 'Used');
+      planMirrors.push('<div class="gp-em-dw-row gp-em-dw-row--mirror" data-gp-dw-mirror="' + esc(name) + '"'
+        + ' data-gp-dw-mirror-name="' + esc(name) + '">'
+        + '<span class="gp-em-dw-ico" aria-hidden="true">'
+          + (itemVisual ? itemVisual(item, catOfItem(item), { cls: 'gp-em-dw-img' }) : catIcon(catOfItem(item)))
+        + '</span>'
+        + '<span class="gp-em-dw-label"><span class="gp-em-dw-name">' + esc(name) + '</span></span>'
+        + '<span class="gp-em-dw-wt">' + fmtWt(wt) + '</span>'
+        + '<span class="gp-em-dw-mirror-state' + (isUnused ? ' is-unused' : '') + '">' + esc(mirrorState) + '</span>'
+        + '</div>' + shareHtml);
+      planNames.push(name);
+      planWt += wt;
+      if (isUnused) { planUnused++; planDeadW += wt; }
+      continue;
+    }
+    var catKey = catOfItem(item) || '';
+    var g = groupBy[catKey];
+    if (!g) { g = groupBy[catKey] = groupRows(catKey); groups.push(g); }
     // Every row is collected first and ordered per group afterwards, so the
     // sort is a statement about ORDER rather than a second rendering path.
     g.rowList.push({
@@ -1371,6 +1410,19 @@ function renderGearPackDeadWeight(mainEl, context) {
     g.wt += wt;
     g.n++;
     if (isUnused) { g.unused++; g.deadW += wt; }
+  }
+  // THE PLAN'S ONE ROW, with its lines inside it as mirrors. `n` stays 1 — that
+  // is the count the reader is meant to see — while the grams are every line's,
+  // because the load is real even when the row is one.
+  if (planMirrors.length) {
+    var pg = groupRows(PLAN_DW_GROUP);
+    pg.n = 1;
+    pg.wt = planWt;
+    pg.unused = planUnused;
+    pg.deadW = planDeadW;
+    pg.rows = planMirrors.join('');
+    pg.planNames = planNames.slice();
+    groups.push(pg);
   }
   for (var rgi = 0; rgi < groups.length; rgi++) {
     var rg = groups[rgi];
@@ -1392,6 +1444,10 @@ function renderGearPackDeadWeight(mainEl, context) {
       if (filterUnused && !rg.rowList[rli].unused) continue;
       rg.rows += rg.rowList[rli].html;
     }
+    // The plan's mirrors are informative, so the filter hides the whole section
+    // when no line is unused — otherwise a "show unused only" list would print
+    // the plan's used meals as if they were findings.
+    if (filterUnused && rg.key === PLAN_DW_GROUP && !rg.unused) rg.rows = '';
     rg.shown = rg.rows ? true : false;
   }
   // The owner's category order first, then anything it does not rank (a
@@ -1456,10 +1512,32 @@ function renderGearPackDeadWeight(mainEl, context) {
         + '<span class="gp-em-dw-group-ico" aria-hidden="true">' + (gPlan ? _dwPlanIcon() : catIcon(grp.key)) + '</span>'
         + '<span class="gp-em-dw-group-name">' + esc(gLabel) + '</span>'
         + '<span class="gp-em-dw-group-meta">'
-          + esc(tFormat('widget.gearpack.modal.deadweight.groupMeta', '{n} items · {wt}', { n: grp.n, wt: fmtWt(grp.wt) }))
+          // The plan is ONE row, not six items: its meta states the count the
+          // reader acts on, and its grams are still the whole carried load.
+          + esc(gPlan
+            ? tFormat('widget.gearpack.modal.deadweight.groupMetaOneRow', '1 row · {wt}', { wt: fmtWt(grp.wt) })
+            : tFormat('widget.gearpack.modal.deadweight.groupMeta', '{n} items · {wt}', { n: grp.n, wt: fmtWt(grp.wt) }))
         + '</span>'
         + (grp.unused > 0
           ? '<span class="gp-em-dw-group-dead">' + esc(tFormat('widget.gearpack.modal.deadweight.groupDead', '{wt} dead', { wt: fmtWt(grp.deadW || 0) })) + '</span>'
+          : '')
+        // THE PLAN'S ONE VERDICT: one press marks every line of the section,
+        // because the section is what was packed. The lines below stay readable
+        // per item, but nobody has to judge six of them for one pack.
+        + ((gPlan && live && grp.planNames && grp.planNames.length)
+          ? '<button type="button" class="gp-em-dw-toggle gp-em-dw-plan-toggle' + (grp.unused > 0 ? ' unused' : '') + '"'
+            + ' data-gp-dw-plan-toggle="1"'
+            + ' data-gp-dw-plan-names="' + esc(JSON.stringify(grp.planNames)) + '"'
+            + ' data-gp-dw-plan-unused="' + (grp.unused > 0 ? '1' : '0') + '"'
+            + ' aria-pressed="' + (grp.unused > 0 ? 'false' : 'true') + '"'
+            + ' title="' + esc(grp.unused > 0
+              ? t('widget.gearpack.modal.deadweight.markPlanUsed', 'Mark the whole plan as used')
+              : t('widget.gearpack.modal.deadweight.markPlanUnused', 'Mark the whole plan as unused')) + '">'
+            + icon(grp.unused > 0 ? 'svgX' : 'svgCheck', 'gp-em-dw-state-ico')
+            + esc(grp.unused > 0
+              ? t('widget.gearpack.modal.deadweight.unused', 'Unused')
+              : t('widget.gearpack.modal.deadweight.used', 'Used'))
+          + '</button>'
           : '')
       + '</h4>'
       + '<div class="gp-em-dw-group-rows">' + grp.rows + '</div>'
@@ -1597,6 +1675,23 @@ function renderGearPackDeadWeight(mainEl, context) {
           context.onToggle(name, mainEl);
         });
       }(buttons[bi]));
+    }
+  }
+  // THE PLAN'S ONE VERDICT writes every line of the section in a single pass
+  // (`onTogglePlanMany`), so one press is one write and ONE toast — never six
+  // announcements over the same action.
+  if (live && mainEl.querySelectorAll && typeof context.onTogglePlanMany === 'function') {
+    var planButtons = mainEl.querySelectorAll('[data-gp-dw-plan-toggle]') || [];
+    for (var pbi = 0; pbi < planButtons.length; pbi++) {
+      (function (button) {
+        button.addEventListener('click', function (event) {
+          if (event && event.stopPropagation) event.stopPropagation();
+          var names = [];
+          try { names = JSON.parse(button.getAttribute('data-gp-dw-plan-names') || '[]') || []; } catch (_) { names = []; }
+          var markUnused = button.getAttribute('data-gp-dw-plan-unused') !== '1';
+          context.onTogglePlanMany(names, markUnused);
+        });
+      }(planButtons[pbi]));
     }
   }
   // ── The note editor ──────────────────────────────────────────────────────
