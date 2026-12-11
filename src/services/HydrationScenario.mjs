@@ -2413,7 +2413,16 @@ var FROZEN_PLAN_KEY = 'td_hnp_frozen_plan';
 // those snapshots are discarded and re-derived from the trip. Same remedy, same
 // reason as 3 -> 4; the stated per-animal figures that make the loss visible are
 // what `splitConsumables` reads now.
-var FROZEN_PLAN_VERSION = 5;
+// Version 6: a v5 snapshot could be recorded by a caller that never stated the
+// meals' water (`opts.cookWaterL`), so it carries `cookWaterL: 0` and the
+// "Cooking & soaking water" line under Water Carry vanishes as soon as the trip
+// freezes — and `tripPlanResult` returns a frozen plan as is, so no later caller
+// can put the figure back (user report 2026-12-11: "water for cooking
+// disappeared after I packed"). `tripPlanResult` no longer records a plan whose
+// cook figure was never stated; this version discards the snapshots taken while
+// it did, and each trip re-derives a complete plan — meals' water included — on
+// its next paint.
+var FROZEN_PLAN_VERSION = 6;
 
 function deployedStamp(store) {
   try {
@@ -3247,6 +3256,14 @@ function tripPlanResult(draft, store, opts) {
     // `opts.cookWaterL` is the meal picks' water (see `MealPlanner`): the caller
     // that owns the meal list states it, and the plan then prices the bottles
     // and the resupply legs with it. A frozen plan already carries its own.
+    //
+    // WAS IT STATED AT ALL? A figure of 0 and "this caller does not know the
+    // meals' water" are different answers, and the snapshot below cannot tell
+    // them apart once recorded — which is how a plan priced without the cook
+    // water became the trip's recommendation and the "Cooking & soaking water"
+    // line under Water Carry disappeared the moment a trip froze (user report
+    // 2026-12-11: "water for cooking disappeared after I packed").
+    var cookStated = !!(opts && Object.prototype.hasOwnProperty.call(opts, 'cookWaterL'));
     var cook = Number(opts && opts.cookWaterL) || 0;
     var foodKg = Number(opts && opts.foodKgCarried) || 0;
     if (frozen) base = frozen;
@@ -3275,8 +3292,16 @@ function tripPlanResult(draft, store, opts) {
     // `_planPartyIsGuessed`): a resume whose draft still lacks its crew would
     // otherwise freeze the roster's water into the trip for good, and every
     // later read — the pack, the card, the dialer — would quote it.
+    // …AND NEITHER IS A PLAN THAT DOES NOT KNOW THE MEALS' WATER. The snapshot
+    // is a promise, and the figure it lacks is the one no later caller can add:
+    // a frozen plan is returned AS IS (`if (frozen) base = frozen` above), so
+    // `opts.cookWaterL` handed in afterwards is ignored and the meals' share
+    // reads 0 for the life of the trip. A caller that states the figure (the
+    // planner panel, the gear pack — the surfaces that own the meal picks) still
+    // records the trip's plan; one that does not simply answers live and leaves
+    // the recording to them.
     try {
-      if (!frozen && out && typeof out === 'object' && !_planPartyIsGuessed(draft)) {
+      if (!frozen && cookStated && out && typeof out === 'object' && !_planPartyIsGuessed(draft)) {
         freezeTripResult(out, store);
       }
     } catch (_) { /* the answer stands whether or not it could be recorded */ }

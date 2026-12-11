@@ -8116,7 +8116,16 @@
       // freezes the trip's own rows below, never a simulation.
       var plan = null;
       if (typeof hsc.tripPlanResult === 'function') {
-        try { plan = hsc.tripPlanResult(); } catch (_) { plan = null; }
+        // WITH THE MEAL PICKS' WATER AND FOOD, like every other caller in this
+        // file (`_scenario`, `_recalculatePlan`). Asked bare, the plan was
+        // priced without `cookWaterL`, so it carried `cookWaterL: 0` and
+        // `deriveHydrationRows` emitted no Cook & soak water row — and this
+        // snapshot is what every surface quotes afterwards, so the meals' share
+        // of the bag disappeared the moment a trip froze (user report
+        // 2026-12-11: "water for cooking disappeared after I packed").
+        try {
+          plan = hsc.tripPlanResult(_draft(), undefined, { cookWaterL: _cookWaterL(), foodKgCarried: _pickedFoodKg() });
+        } catch (_) { plan = null; }
       }
       var result = null;
       if (plan && typeof plan === 'object') {

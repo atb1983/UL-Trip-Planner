@@ -103,8 +103,8 @@ function assert(condition, message) {
       // A hand-written fixture must carry the CURRENT shape version, or it is
       // not a plan to quote at all (see FROZEN_PLAN_VERSION): this block is
       // about the stepped overlay, not about version handling.
-      v: 5, deployStamp: 1700000000000, at: 1700000000000,
-      result: { humanWater: 4.4, totalWater: 4.4, electrolytes: 6, foodKg: 0.8 },
+      v: 6, deployStamp: 1700000000000, at: 1700000000000,
+      result: { humanWater: 4.4, totalWater: 4.4, electrolytes: 6, foodKg: 0.8, cookWaterL: 0 },
     }),
     'td_hnp_plan_adjust': JSON.stringify({ 'trip:1': { water: 1.1 } }),
   };
@@ -124,7 +124,7 @@ function assert(condition, message) {
   const base = sandbox.frozenTripResult();
   assert(base && base.totalWater === 4.4,
     'precondition: the trip started on the engine\u2019s 4.4 L requirement');
-  const plan = sandbox.tripPlanResult();
+  const plan = sandbox.tripPlanResult(null, null, { cookWaterL: 0 });
   assert(plan && plan.humanWater === 1.1 && plan.totalWater === 1.1,
     'the plan states the amount the user stepped, not the requirement (got '
       + JSON.stringify(plan && plan.totalWater) + ')');
@@ -141,7 +141,7 @@ function assert(condition, message) {
 
   // A trip that never stepped an amount keeps its plan's figure.
   delete store['td_hnp_plan_adjust'];
-  const untouched = sandbox.tripPlanResult();
+  const untouched = sandbox.tripPlanResult(null, null, { cookWaterL: 0 });
   assert(untouched && untouched.totalWater === 4.4,
     'with no step recorded the plan\u2019s own 4.4 L still stands (got '
       + JSON.stringify(untouched && untouched.totalWater) + ')');
@@ -514,7 +514,9 @@ function assert(condition, message) {
   }));
   assert(sandbox.frozenTripResult() === null,
     'a v2 snapshot is not a plan to quote, whatever it holds');
-  const plan = sandbox.tripPlanResult();
+  // The CALLER states the meals' water (`opts.cookWaterL`), because this is the
+  // answer that gets recorded as the trip's plan — see the rule above.
+  const plan = sandbox.tripPlanResult(null, null, { cookWaterL: 0 });
   assert(plan && plan.totalWater > 0 && plan.totalWater < 10,
     'the trip states the plan its own draft asks for (got '
       + JSON.stringify(plan && plan.totalWater) + ')');
@@ -707,7 +709,7 @@ function assert(condition, message) {
   loadScenario(sandbox);
   assert(sandbox.tripRunning() === true, 'precondition: the trip is running');
 
-  const guessed = sandbox.tripPlanResult();
+  const guessed = sandbox.tripPlanResult(null, null, { cookWaterL: 0 });
   assert(guessed && guessed.totalWater > 0,
     'the trip still states a plan (got ' + JSON.stringify(guessed && guessed.totalWater) + ')');
   assert(store.getItem('td_hnp_frozen_plan') == null,
@@ -718,7 +720,7 @@ function assert(condition, message) {
   memory.set('td_shell_designer_draft', JSON.stringify({
     origin: 'Sierra', activity: 'hike', durationDays: 1, durationHours: 4, distance: 6, ascent: 200, crew: 'solo',
   }));
-  const solo = sandbox.tripPlanResult();
+  const solo = sandbox.tripPlanResult(null, null, { cookWaterL: 0 });
   assert(solo && solo.totalWater > 0, 'a stated party still answers a plan');
   const frozen = sandbox.frozenTripResult();
   assert(frozen && frozen.totalWater === solo.totalWater,
@@ -756,7 +758,7 @@ function assert(condition, message) {
   store.setItem('mission_deployed_at', String(Date.now()));
   assert(sandbox.sandboxPlanResult() === null, 'a running trip has no sandbox to answer for');
   assert(sandbox.sandboxScenario() === null, '…neither the raw scenario');
-  const live = sandbox.tripPlanResult();
+  const live = sandbox.tripPlanResult(null, null, { cookWaterL: 0 });
   assert(live && live.totalWater > 0,
     'while the trip states its own plan (got ' + JSON.stringify(live && live.totalWater) + ')');
   assert(!live._sandbox, 'which is not marked as a simulation');
@@ -1071,8 +1073,8 @@ function assert(condition, message) {
 
     // …and the snapshot that could not state them is retired, so the trip
     // re-derives instead of quoting the loss forever.
-    assert(sb.FROZEN_PLAN_VERSION === 5,
-      'the frozen plan version moved to 5 (got ' + sb.FROZEN_PLAN_VERSION + ')');
+    assert(sb.FROZEN_PLAN_VERSION === 6,
+      'the frozen plan version moved to 6 (got ' + sb.FROZEN_PLAN_VERSION + ')');
   })();
 
   // A RE-STATEMENT MUST NOT DELETE AN ANIMAL THE PLAN RECORDS (user report
@@ -2557,7 +2559,7 @@ function loadDashboardSandbox(store, extraWindow) {
   loadScenario(sb);
 
   store.setItem('mission_deployed_at', String(Date.now()));
-  const first = sb.tripPlanResult();
+  const first = sb.tripPlanResult(null, null, { cookWaterL: 0 });
   assert(first && first.totalWater > 0, 'the created trip states a plan');
   assert(sb.frozenTripResult() && sb.frozenTripResult().totalWater === first.totalWater,
     'and the answer itself recorded it, with no planner confirm in between');
@@ -2571,6 +2573,58 @@ function loadDashboardSandbox(store, extraWindow) {
   assert(after && after.totalWater === first.totalWater && after.totalCalories === first.totalCalories,
     'a later read states the SAME plan, whatever the app sees now (got '
       + (after && after.totalWater) + ' vs ' + first.totalWater + ')');
+})();
+
+// A PLAN THAT DOES NOT KNOW THE MEALS' WATER IS NEVER RECORDED (user report
+// 2026-12-11: "water for cooking disappeared after I packed"). The snapshot is a
+// promise and a frozen plan is returned AS IS, so a caller that never stated
+// `opts.cookWaterL` used to freeze `cookWaterL: 0` into the trip — and the
+// "Cooking & soaking water" line under Water Carry could never come back,
+// because no later caller's figure is read once a snapshot exists.
+(function aPlanWithoutTheMealsWaterIsNotRecorded() {
+  const mem = new Map([
+    ['td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'hike', durationDays: 1, durationHours: 4, distance: 6 })],
+    ['mission_deployed_at', String(Date.now())],
+  ]);
+  const store = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+  const win = { NUTRITION_CONFIG, localStorage: store };
+  const sb = { window: win, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sb);
+  loadScenario(sb);
+
+  // A caller that owns no meal picks states no figure: it still gets an answer
+  // (the drinking estimate), but it may not pin the trip to it.
+  const bare = sb.tripPlanResult();
+  assert(bare && bare.totalWater > 0, 'the plan still answers a bare caller');
+  assert(store.getItem('td_hnp_frozen_plan') == null,
+    'but a plan that never stated the meals\u2019 water is NOT recorded as the trip\u2019s');
+
+  // A caller that owns the picks states them — that answer IS the trip's plan.
+  const cooked = sb.tripPlanResult(null, null, { cookWaterL: 0.6 });
+  assert(cooked && Number(cooked.cookWaterL) === 0.6,
+    'the stated cook water is what the plan prices (got ' + JSON.stringify(cooked && cooked.cookWaterL) + ')');
+  const frozen = sb.frozenTripResult();
+  assert(frozen && Number(frozen.cookWaterL) === 0.6,
+    'and the recorded plan carries it, so a later read cannot lose it (got '
+      + JSON.stringify(frozen && frozen.cookWaterL) + ')');
+
+  // The line the reader sees under Water Carry is derived from that figure.
+  const names = sb.deriveHydrationRows(frozen, (k, f) => f).map((r) => r.name);
+  assert(names.some((n) => /Cook & soak water/.test(n)),
+    'so the pack still draws the cooking-water share (got ' + JSON.stringify(names) + ')');
+
+  // …and the snapshots written while a bare call could record one are retired:
+  // a v5 plan may carry `cookWaterL: 0` whatever the meals asked for.
+  store.setItem('td_hnp_frozen_plan', JSON.stringify({
+    v: 5, deployStamp: Number(store.getItem('mission_deployed_at')), at: 1,
+    result: { totalWater: 4.4, humanWater: 4.4, electrolytes: 6, foodKg: 0.8, cookWaterL: 0 },
+  }));
+  assert(sb.frozenTripResult() === null,
+    'a v5 snapshot is not a plan to quote (it may have lost the meals\u2019 water)');
 })();
 
 // A STARTED TRIP PRICES THE PARTY IT STARTED WITH, NEVER THE WHOLE ROSTER.
@@ -2817,7 +2871,7 @@ function loadDashboardSandbox(store, extraWindow) {
   snap({ totalWater: 1.2, humanWater: 1.0, electrolytes: 2, foodKg: 0.37, totalCalories: 1475, tripDays: 1 });
   assert(sandbox.frozenTripResult() === null,
     'a snapshot priced for one day is refused by a two-day window');
-  const plan = sandbox.tripPlanResult();
+  const plan = sandbox.tripPlanResult(null, null, { cookWaterL: 0 });
   assert(plan && Number(plan.tripDays) >= 2,
     'so the trip re-derives a plan for its whole window (got ' + (plan && plan.tripDays) + ')');
   const names = sandbox.deriveHydrationRows(plan, (k, f) => f).map((r) => r.name);
@@ -3174,7 +3228,7 @@ function loadDashboardSandbox(store, extraWindow) {
 (function resetTripPlanRemovesTheSnapshotAndOnlyThat() {
   const memory = new Map([
     ['mission_deployed_at', String(Date.now())],
-    ['td_hnp_frozen_plan', JSON.stringify({ v: 5, deployStamp: 1, at: 1, result: { totalWater: 9 } })],
+    ['td_hnp_frozen_plan', JSON.stringify({ v: 6, deployStamp: 1, at: 1, result: { totalWater: 9 } })],
     ['td_hnp_plan_adjust', JSON.stringify({ 'id:trip-1': { water: 2 } })],
   ]);
   const window = {
