@@ -13983,10 +13983,16 @@ function mountGearPackWidget(slotEl, props) {
       // they don´t require that green or pinky red border"). No coloured edge, no
       // card: a quiet indented line under the section's heading, so the plan reads
       // as one block with one tick.
-      '.gp-item.gp-item--plan { background:none; border:0; border-radius:0; box-shadow:none; animation:none; padding:5px 6px 5px 10px; margin:1px 0 1px 6px; border-left:2px solid color-mix(in srgb, var(--text-tertiary, #94a3b8) 28%, transparent); min-height:0; } ' +
+      '.gp-item.gp-item--plan { background:none; border:0; border-radius:0; box-shadow:none; animation:none; padding:5px 6px 5px 10px; margin:1px 0 1px 6px; border-left:2px solid color-mix(in srgb, var(--text-tertiary, #94a3b8) 28%, transparent); min-height:0; cursor:default; } ' +
       '.gp-item.gp-item--plan:hover { background:rgba(255,255,255,0.04); border-color:color-mix(in srgb, var(--text-tertiary, #94a3b8) 45%, transparent); } ' +
       '.gp-item--plan .gp-name-txt { font-weight:500; } ' +
       '.gp-item--plan .gp-weight { font-variant-numeric:tabular-nums; opacity:0.85; } ' +
+      // NOTHING TO OPEN (user request 2026-12-11: "don´t allow to click on those
+      // elements and do not show"). A plan line is a statement, not a gear row:
+      // its detail card is never shown, so hovering and clicking it do nothing,
+      // and the weight cell is plain text rather than a picker.
+      '.gp-item.gp-item--plan .gp-detail-pop { display:none !important; } ' +
+      '.gp-item.gp-item--plan .gp-weight--plan { cursor:default; } ' +
       // A RULE BETWEEN THE LINES (user request 2026-12-11: "add some horizontal
       // line separators between the rows"). Each plan line is a row of one list,
       // so the separator is drawn by the row BELOW its neighbour, inside the
