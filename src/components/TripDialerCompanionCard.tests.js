@@ -114,7 +114,10 @@ test('TripDialerCompanionCard: the on-trail card owns the clock, next stop and c
   assert.match(hosted, /br-ot-back-proj/, 'the projected return rides the same row as the plan');
   assert.match(hosted, /proj\. <b>Nov 17, 15:34<\/b>/, 'with the projected clock time');
   assert.match(hosted, /\(\+24 min vs plan\)/, 'and the delta against the plan');
-  assert.match(hosted, /class="br-ot-prog"/, 'one progress statement');
+  // NO PROGRESS BAR ON THE CARD (user request 2026-12-11: "remove the
+  // br-ot-prog block"): a walk states its progress once, in the Active Trip
+  // hero footer beside the CTA.
+  assert.doesNotMatch(hosted, /br-ot-prog/, 'the card draws no second progress bar');
   assert.doesNotMatch(hosted, /atf-status-strip/, 'no host band inside or beside the card');
   assert.match(hosted, /data-br-checkin="1"/, 'the next stop can be checked in from here');
   assert.match(hosted, /class="br-ot-checkin" data-br-checkin="1" aria-label="Check in \u00b7 [^"]*">Check in<\/button>/,
@@ -1049,11 +1052,11 @@ test('TripDialerCompanionCard: the on-trail card reports state, not a readiness 
     env: { ...FULL_ENV, weatherData: w.__tdWeatherService.getWeatherData(), onTrail: true },
   }));
 
-  // Progress from the ONE projection: two of three stops reached, 8.4 of 21 km.
-  assert.match(html, /8\.4 \/ 21 km/, 'the route progress is the distance actually walked');
-  assert.match(html, /Refugio/, 'and it names the waypoint that is next');
-  assert.match(html, /br-ot-route[^>]*aria-label="40 percent of the route covered"/,
-    'the track states its position for a screen reader, not just its colour');
+  // The card names the NEXT stop and leaves the progress bar to the Active Trip
+  // footer — one statement of the walk, beside the CTA.
+  assert.match(html, /Refugio/, 'it names the waypoint that is next');
+  assert.doesNotMatch(html, /br-ot-route|br-ot-prog/,
+    'and draws no second progress bar (that lives in the Active Trip footer)');
 
   // Daylight through the ONE solar calculator, at the waypoint the user is at.
   // The countdown is now withheld until the light is inside its last six hours,
@@ -1281,12 +1284,11 @@ test('TripDialerCompanionCard: the Water cell opens the log the hydration card o
     'when the dialog cannot open, the panel is the fallback');
 });
 
-test('TripDialerCompanionCard: progress counts stops LOGGED, not the one you are walking to', () => {
-  // User report 2026-12-04: the card read "1 / 1 stops" at 0% beside the trip
-  // dialer's "0 of 2 waypoints logged" and the route pane's "0/2 Checked in".
-  // Two faults, one line: the numerator was the 1-based position of the NEXT
-  // stop, and the denominator was this card's own waypoint list — which never
-  // carries the derived Return stop of a hand-built out-and-back.
+test('TripDialerCompanionCard: the card no longer states its own progress fraction', () => {
+  // The card used to print "0 of 2 stops · 0%" above a route track. Both are
+  // gone (user request 2026-12-11): the Active Trip hero footer owns the bar,
+  // and a second fraction here could disagree with it (the row once read
+  // "1 / 1 stops" at 0% while the dialer said "0 of 2 waypoints logged").
   const stop = { name: '38.9838, -3.9307', lat: 40.1, lon: -3.2, distKm: 0 };
   const progressOf = (arrived) => {
     const w = onTrailWindow({
@@ -1302,17 +1304,11 @@ test('TripDialerCompanionCard: progress counts stops LOGGED, not the one you are
     }));
   };
   const fresh = progressOf(0);
-  assert.match(fresh, /<span class="br-ot-proglbl">0 of 2 stops<\/span>/,
-    'before a single check-in the card says 0 of 2, the same fraction the dialer prints');
-  assert.doesNotMatch(fresh, /1 \/ 1 stops/, 'never the position of the stop ahead');
-  assert.match(fresh, /aria-label="0 percent of the route covered"/,
-    'and the track is still at 0%');
-
+  assert.doesNotMatch(fresh, /br-ot-proglbl|br-ot-progpct/, 'no stop fraction and no percentage');
+  assert.doesNotMatch(fresh, /br-ot-route/, 'and no route track beside them');
+  assert.doesNotMatch(fresh, /0 of 2 stops/, 'the fraction the dialer prints is not repeated here');
   const started = progressOf(1);
-  assert.match(started, /<span class="br-ot-proglbl">1 of 2 stops<\/span>/,
-    'the numerator follows the check-ins (start logged = 1 of 2)');
-  assert.match(started, /aria-label="50 percent of the route covered"/,
-    'the return half is part of the route, so one of two logs is 50%');
+  assert.doesNotMatch(started, /br-ot-prog|br-ot-route/, 'the row stays gone once the walk starts');
 });
 
 test('TripDialerCompanionCard: detected nearby POIs are a cell that opens the Nearby POIs full view', () => {
@@ -1404,7 +1400,8 @@ test('TripDialerCompanionCard: on-trail rows are omitted rather than invented', 
     draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
     env: { ...FULL_ENV, onTrail: true, weatherData: null },
   }));
-  assert.doesNotMatch(html, /br-ot-route/, 'no route ⇒ no progress row');
+  assert.doesNotMatch(html, /br-ot-route|br-ot-prog/,
+    'no progress row here at all — the Active Trip footer owns the bar');
   assert.doesNotMatch(html, /br-ot-sun/, 'no solar answer ⇒ no daylight row');
   assert.match(html, /<strong class="br-ot-cell-val" title="—">—<\/strong>/,
     'the controls remain, showing no measurement rather than a fabricated one');

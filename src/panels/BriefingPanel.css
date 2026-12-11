@@ -401,31 +401,9 @@
   line-height: 1.15;
   color: var(--text-primary, #f8fafc);
 }
-/* The on-trail route track, with the position marker that makes
-   "where am I" readable at a glance. */
-.br-ot-route {
-  position: relative;
-  height: 8px;
-  border-radius: var(--radius-full, 9999px);
-  background: rgba(255, 255, 255, 0.08);
-  margin: 2px 0 6px;
-}
-.br-ot-route i {
-  position: absolute;
-  top: 0; bottom: 0; left: 0;
-  border-radius: var(--radius-full, 9999px);
-  background: linear-gradient(90deg, var(--br-accent, #818cf8), var(--success));
-}
-.br-ot-route b {
-  position: absolute;
-  top: 50%;
-  width: 11px; height: 11px;
-  margin: -5.5px 0 0 -5.5px;
-  border-radius: 50%;
-  background: var(--text-primary, #f8fafc);
-  border: 2px solid var(--br-accent, #818cf8);
-  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.2);
-}
+/* The on-trail route track and its head line lived here. They were REMOVED with
+   the card's own progress row (user request 2026-12-11): a walk states its
+   progress once, in the Active Trip hero footer beside the CTA. */
 .br-ot-next {
   display: flex;
   align-items: center;
@@ -615,16 +593,6 @@
 .br-ot-back.is-past b,
 .br-ot-back-past {
   color: var(--warning, #f59e0b);
-}
-.br-ot-prog { display: flex; flex-direction: column; gap: 4px; }
-.br-ot-proghead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.br-ot-proglbl { font-size: 11px; font-weight: 700; color: var(--text-secondary, #94a3b8); }
-.br-ot-progpct {
-  font-family: 'Sora', sans-serif;
-  font-size: 12px;
-  font-weight: 850;
-  color: var(--text-success);
-  font-variant-numeric: tabular-nums;
 }
 /* The next stop, laid out like the route pane's own stop row (user request
    2026-12-04): the NAME and its TIME, then ONE foot carrying the walk's state
