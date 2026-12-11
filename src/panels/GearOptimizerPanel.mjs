@@ -655,7 +655,10 @@
       'Companion': { label: 'Companion', icon: '🐕', color: '#52d399',
         subs: _taxSubs('Companion', ['Dog Gear', 'Dog Sleep']) },
       'Sleep': { label: 'Sleep', icon: '🛌', color: '#a78bfa',
-        subs: _taxSubs('Sleep', ['Accessories', 'Bag', 'Bottoms', 'Pad', 'Top']) },
+        // The canonical ladder, not A–Z: see GearTaxonomy's Sleep entry (pad →
+        // bag → top → bottoms → accessories). The fallback states the same
+        // order so a taxonomy-less boot cannot draw the columns differently.
+        subs: _taxSubs('Sleep', ['Pad', 'Bag', 'Top', 'Bottoms', 'Accessories']) },
       'Shelter': { label: 'Shelter', icon: '⛺', color: '#60a5fa',
         // ONE ground column, not two. A groundsheet and a tent footprint are
         // the same job and the engine has always classified both as `ground`

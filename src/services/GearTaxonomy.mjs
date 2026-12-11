@@ -160,7 +160,16 @@ const CATEGORIES = Object.freeze({
   },
   'Sleep': {
     label: 'Sleep', icon: '🛌', color: '#a78bfa',
-    subs: Object.freeze(['Accessories', 'Bag', 'Bottoms', 'Pad', 'Top']),
+    // THE ONE CATEGORY WHOSE ORDER IS PHYSICAL, NOT ALPHABETICAL (user report
+    // 2026-12-11: "make sure the subcategories are shown in the right order
+    // (canonical order)"). A–Z put Accessories first and the pad fourth, so the
+    // pack drew the eye mask before the thing you lie on and the sleeping bag
+    // before the top you wear in it. The canonical order is the ENGINE's sleep
+    // ladder — `GearKit`'s sleep layer map (pad, bag, top, bottom, acc) — which
+    // is the order the kit is built and packed in: what you lie on, what you
+    // sleep in, what you sleep in it, then the extras. Every other category
+    // below stays A–Z on purpose (Clothing's A–Z was an explicit request).
+    subs: Object.freeze(['Pad', 'Bag', 'Top', 'Bottoms', 'Accessories']),
   },
   'Shelter': {
     label: 'Shelter', icon: '⛺', color: '#60a5fa',
@@ -1246,20 +1255,33 @@ function subColor(key, sub) {
   return _hslToHex(hue, sat, lig);
 }
 
-// Always A–Z, with "Other"/"Others" pinned last. The arrays above are authored
-// sorted, and this re-sorts the copy so a category that gains a sub in the wrong
-// place cannot render out of order on any surface — the guarantee lives in the
-// reader, not in the author's care. "Other" is a catch-all, not a primary pick,
-// so it sorts last (and never becomes the auto-selected default).
+// THE ARRAY IS THE ORDER. This used to re-sort every category A–Z (with
+// "Other"/"Others" pinned last), on the theory that a reader-side sort could
+// not be argued with. It could not be argued with — which is why the one
+// category whose order is deliberately NOT alphabetical was silently drawn in
+// the wrong order everywhere at once: re-sorting here overwrote what the entry
+// authored, so a corrected `subs` list changed nothing on screen (user report
+// 2026-12-11: "make sure the subcategories are shown in the right order
+// (canonical order)").
+//
+// The entries above are the ONE order now: A–Z with "Other" last for every
+// category whose parts have no sequence (the reader can scan them), and Sleep's
+// physical ladder (pad → bag → top → bottoms → accessories) for the one whose
+// parts are packed in an order. `GearTaxonomy.tests.js` pins both halves, so a
+// stray sub still fails a test rather than rendering out of place.
 function subs(key) {
   const m = meta(key);
   if (!m) return [];
-  return m.subs.slice().sort(function (a, b) {
-    const aOther = /^others?$/i.test(String(a));
-    const bOther = /^others?$/i.test(String(b));
-    if (aOther !== bOther) return aOther ? 1 : -1;
-    return String(a).localeCompare(String(b), 'en', { sensitivity: 'base' });
-  });
+  // Authored order, with the catch-all pinned last: "Other" is not a primary
+  // pick, so it never leads a list and never becomes the auto-selected default
+  // — that half of the old rule survives, and nothing else does.
+  const out = [];
+  const others = [];
+  for (const s of m.subs) {
+    if (/^others?$/i.test(String(s))) others.push(s);
+    else out.push(s);
+  }
+  return out.concat(others);
 }
 
 /** The emoji-suffixed STORAGE id ('Clothing 🧥', 'Cook & Hydration 🍳',

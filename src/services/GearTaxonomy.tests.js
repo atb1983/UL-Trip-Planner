@@ -260,6 +260,38 @@ function run() {
   assert.deepEqual(norm(t.subs('Shelter')),
     ['Bivy', 'Groundsheet', 'Stakes', 'Tarp', 'Tent'],
     'Shelter subs are A–Z, and Footprint is gone from them');
+  // ── SLEEP'S CANONICAL ORDER IS PHYSICAL, NOT A–Z ─────────────────────
+  // User report 2026-12-11: "make sure the subcategories are shown in the right
+  // order (canonical order)". Sleep rendered Accessories, Bag, Bottoms, Pad,
+  // Top — alphabetical — so the pack drew the eye mask above the pad. The
+  // ladder is the ENGINE's (GearKit's sleep layer map): what you lie on, what
+  // you sleep in, what you wear in it, then the extras.
+  // Compared as a STRING: the module is evaluated in a vm sandbox, so its
+  // arrays come from another realm and a deepStrictEqual against a local array
+  // fails on the prototype even when the contents are identical.
+  assert.equal(t.subs('Sleep').join('|'), 'Pad|Bag|Top|Bottoms|Accessories',
+    'Sleep publishes the physical ladder (pad → bag → top → bottoms → accessories), got '
+      + JSON.stringify(t.subs('Sleep')));
+  // The READER must not re-sort it: `subs()` returned A–Z for every category
+  // once, which silently overwrote this order on every surface at the same
+  // time (fixing the array alone changed nothing on screen).
+  assert.equal(t.subs('Sleep')[0], 'Pad',
+    'the reader returns the authored order, not an A–Z re-sort');
+  // …and the rest stay A–Z with "Other" last, the invariant the reader used to
+  // enforce for all of them. Authored order still has to BE that order.
+  (t.ORDER || []).forEach(function (cat) {
+    if (cat === 'Sleep') return;
+    const got = t.subs(cat);
+    const want = got.slice().sort(function (a, b) {
+      const aOther = /^others?$/i.test(String(a));
+      const bOther = /^others?$/i.test(String(b));
+      if (aOther !== bOther) return aOther ? 1 : -1;
+      return String(a).localeCompare(String(b), 'en', { sensitivity: 'base' });
+    });
+    assert.equal(got.join('|'), want.join('|'),
+      cat + ' subs stay A–Z with Other last: ' + JSON.stringify(got));
+  });
+
   // Footprint retired INTO Groundsheet (a footprint and a groundsheet are one
   // `ground` role), so an already-saved value still reads and still saves as
   // something the surfaces render — it is migrated, never stranded (AGENTS
