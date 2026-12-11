@@ -7342,6 +7342,43 @@ async function runTests() {
       'the rebuilt placeholder keeps its author (got ' + JSON.stringify(ghost.src) + ')');
   });
 
+  // ── The water's shares are LINES, not items (user report 2026-12-11) ───────
+  // "pet water 0.4l here it is a ghost row. it shouldn't be as it is included in
+  // the water carry. don't try to create an independent row". The checklist
+  // draws the cooking water and the animals' bottles UNDER a packed Water Carry,
+  // so the pack's own subject must not also count them: that is what made the
+  // footer read "43 of 44" over a list of 43 ticks.
+  await tester.group('the water\u2019s shares are not items', (t) => {
+    const storage = {};
+    const api = buildCore({ storage }).api;
+    const rows = function () {
+      return [
+        { name: 'Water Carry 3.0L', item: 'Water Carry', weight: 3000 },
+        { name: 'Cook & soak water 1.8L', item: 'Cook & soak water', weight: 1800 },
+        { name: 'Pet Water 0.4L', item: 'Pet Water', weight: 400 },
+        { name: 'Electrolyte Tabs x4', item: 'Electrolyte Tabs', weight: 20 },
+      ];
+    };
+    t.assert(api.gearPackStripWaterShareRows(rows()).length === 4,
+      'nothing folds while the carry is not in the bag \u2014 the rows are on screen');
+    api.gearPackChecklistMutation('set', { name: 'Water Carry 3.0L', packed: true });
+    const kept = api.gearPackStripWaterShareRows(rows()).map(function (r) { return r.name; });
+    t.assert(kept.length === 2 && kept[0] === 'Water Carry 3.0L' && kept[1] === 'Electrolyte Tabs x4',
+      'a PACKED carry folds both shares out of the subject (got ' + JSON.stringify(kept) + ')');
+    // A plan that disagrees with itself is not a licence to delete litres: a
+    // carry smaller than its shares keeps them as the rows they are on screen.
+    const small = [
+      { name: 'Water Carry 0.5L', item: 'Water Carry', weight: 500 },
+      { name: 'Pet Water 0.8L', item: 'Pet Water', weight: 800 },
+    ];
+    t.assert(api.gearPackStripWaterShareRows(small).length === 2,
+      'a carry stating less than its shares keeps them (got '
+        + JSON.stringify(api.gearPackStripWaterShareRows(small)) + ')');
+    // No carry at all: nobody can state the share, so it stands alone.
+    t.assert(api.gearPackStripWaterShareRows([{ name: 'Pet Water 0.8L', item: 'Pet Water', weight: 800 }]).length === 1,
+      'without a carry the animals\u2019 water is its own row');
+  });
+
   // ── The second autofill REPLACES the first list — one layer, one row ──────
   // User report 2026-12-01: "I used autofill → recommendations and it is giving
   // me duplicated category items the live simulator (gear optimizer) shows it

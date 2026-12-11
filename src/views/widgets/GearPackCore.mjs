@@ -3269,6 +3269,62 @@ function _ghostRow(name, entry) {
     return ['water', 'cookWater', 'petWater', 'electrolytes', 'petFood', 'food'][idx] || '';
   }
 
+  // ── THE WATER'S SHARES ARE LINES, NOT ITEMS ─────────────────────────────
+  //
+  // One bag holds the person's water, the meals' water and the animals'
+  // bottles. The checklist states the last two as lines UNDER the Water Carry
+  // row, and every other surface folds them the same way (the Packed Items
+  // Summary, the Load Map, the Dead Weight review). They are still ITEMS in
+  // the pack's model, though, so the progress pair counted them: a trip read
+  // "43 of 44" over a list whose 44th line could never be ticked by itself, and
+  // the Active Trip's pack debug named "Pet Water 0.4L" as a row that was not
+  // packed while its litres were already inside the Water Carry above it (user
+  // report 2026-12-11: "pet water 0.4l here it is a ghost row. it shouldn't be
+  // as it is included in the water carry. don't try to create an independent
+  // row").
+  //
+  // The RULE IS THE ONE THE RENDER USES: fold only when the row that carries
+  // them is in this list AND states at least what its shares do. An anchor
+  // smaller than its shares is a plan that disagrees with itself, and dropping
+  // the shares there would delete litres from the bag instead of stating them.
+  function gearPackStripWaterShareRows(rows, opts) {
+    opts = opts || {};
+    var list = Array.isArray(rows) ? rows : [];
+    var weightOf = function (row) {
+      var v = row && (row.weight != null ? row.weight : (row.wt != null ? row.wt : row.grams));
+      return Number(v) || 0;
+    };
+    var keyOf = function (row) {
+      var nm = row && (row._name || row.name || row.item);
+      if (!nm) return '';
+      try { return gearPackHydrationKeyForName(nm) || ''; } catch (_) { return ''; }
+    };
+    var packedKeys = {};
+    try { packedKeys = _packedKeySet(opts.checklist || _getPackedState() || {}); } catch (_) { packedKeys = {}; }
+    var anchorName = '';
+    var anchorG = 0;
+    var shareG = 0;
+    for (var i = 0; i < list.length; i++) {
+      var k = keyOf(list[i]);
+      if (k === 'water') {
+        var g = weightOf(list[i]);
+        if (g > anchorG) { anchorG = g; anchorName = String(list[i]._name || list[i].name || list[i].item || ''); }
+      } else if (k === 'cookWater' || k === 'petWater') shareG += weightOf(list[i]);
+    }
+    // THE CARRY MUST BE IN THE BAG: the render states the shares under a PACKED
+    // Water Carry, and an unpacked one still lists them as their own rows (there
+    // is no row on screen to state them under). The subject follows the picture.
+    if (!anchorG || anchorG < shareG || !anchorName) return list.slice();
+    if (!_packedKeyHas(packedKeys, anchorName)) return list.slice();
+    var kept = [];
+    for (var j = 0; j < list.length; j++) {
+      var jk = keyOf(list[j]);
+      if (jk === 'cookWater' || jk === 'petWater') continue;
+      kept.push(list[j]);
+    }
+    return kept;
+  }
+
   // ── THE PLAN'S SECTION: one key, one name, one glyph, one predicate ───────
   //
   // Three surfaces give the Hydration & Nutrition plan its own section, last in
@@ -12452,4 +12508,4 @@ try {
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
 export { packCapacityL, gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, gearPackListGeneration, _itemVisual, _derivedHydrationGlyph, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode,    gearPackPlanSyncState,
-    gearPackVisibleRecommendations, gearPackOnePerSub, _accessorySubForName, gearPackChecklistProgress, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, gearPackDropOutOfShapePlanRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackHydrationKeyForName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackRowFit, gearPackPickTier, _getPackPicks, strategyPickRows, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _subDisplayLabel, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };
+    gearPackVisibleRecommendations, gearPackOnePerSub, _accessorySubForName, gearPackChecklistProgress, gearPackStripWaterShareRows, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, gearPackDropOutOfShapePlanRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackHydrationKeyForName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackRowFit, gearPackPickTier, _getPackPicks, strategyPickRows, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _subDisplayLabel, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };

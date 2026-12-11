@@ -15302,12 +15302,14 @@ async function runTests() {
     t.assert(planList['Food Rations 0.5kg'] === true && planList['Food Rations 0.76kg'] === undefined,
       'a row the user TICKED is renamed to the plan\u2019s amount and keeps its tick (got '
         + JSON.stringify(Object.keys(planList)) + ')');
-    // …EXCEPT A WATER SHARE, which rides with the bag (user request 2026-12-09:
-    // the animals' water is a line under Water Carry, so there is no tick to
-    // give it). It lands packed and never parks a row nobody can tick in the
-    // pack's own "n of m packed".
-    t.assert(planList['Pet Water 0.6L'] === true,
-      'a water share the plan asks for lands with the bag it rides in (got '
+    // …AND A WATER SHARE IS NOT A ROW AT ALL (user report 2026-12-11: "pet water
+    // 0.4l here it is a ghost row. it shouldn't be as it is included in the water
+    // carry. don't try to create an independent row"). It is a LINE under Water
+    // Carry, drawn from the plan's own rows, so nothing is written for it: the
+    // old "land it packed" rule left an element with a tick nobody can give, and
+    // the pack counted it as a row that was never packed.
+    t.assert(planList['Pet Water 0.6L'] === undefined,
+      'a water share is not written into the checklist (got '
         + JSON.stringify(planList) + ')');
     t.assert(planList['Pet Food 0.13kg'] === undefined,
       'while an unticked derived row the plan no longer asks for is dropped (got '
@@ -15315,8 +15317,9 @@ async function runTests() {
     const planGhosts = JSON.parse(sbPlan.storage['td_gear_packed_missing'] || '{}');
     t.assert(planGhosts['Water Carry 3.1L'] && planGhosts['Water Carry 3.1L'].wt === 3100,
       'the renamed row weighs the new amount (got ' + JSON.stringify(planGhosts) + ')');
-    t.assert(counts && counts.changed === true && counts.renamed === 2 && counts.added === 1 && counts.removed === 1,
-      'and the answer states what it did (got ' + JSON.stringify(counts) + ')');
+    t.assert(counts && counts.changed === true && counts.renamed === 2 && counts.added === 0 && counts.removed === 1,
+      'and the answer states what it did \u2014 two renames, the dropped Pet Food, no share row (got '
+        + JSON.stringify(counts) + ')');
 
     // …AND THE GATHERED HALF TRAVELS WITH THE ROW (user request 2026-12-09: the
     // checklist carried "Water Carry 6.7L" while the planner said "pack 3 L ·
