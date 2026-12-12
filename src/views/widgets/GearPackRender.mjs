@@ -631,7 +631,11 @@ function _planMirrorRowHtml(entry) {
     + '<span class="gp-plan-mirror-row-body">'
       + '<span class="gp-plan-mirror-row-name">' + _esc(name) + '</span>'
       + (note
-        ? '<span class="gp-plan-mirror-row-note">'
+        // AMBER, BECAUSE IT IS WORK STILL TO DO (user request 2026-12-12: "it
+        // should be tinted yellow"). The neutral note states a fact ("Part of
+        // Water Carry"); this one says part of the load is NOT in the bag yet,
+        // which is the same message the panel tints on its own gather chip.
+        ? '<span class="gp-plan-mirror-row-note gp-plan-mirror-row-note--gather">'
           + _esc(_gprT('widget.gearpack.planGatherNote', 'Gather during the trip · {n} {u}')
             .replace('{n}', note).replace('{u}', noteUnit)) + '</span>'
         : '')
