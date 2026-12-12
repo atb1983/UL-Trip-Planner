@@ -1424,6 +1424,34 @@ group('route page: a geometry-only route still draws the map', (t) => {
   });
 });
 
+group('the report map draws the route line, not a chord between its stops', (t) => {
+  // User report 2026-12-12: "the route has directions (step by step) but it
+  // only exports a straight line between the waypoints". The map points were
+  // read from the stops FIRST, so a route with two ends and 55 steps printed one
+  // straight chord. The capture here is synchronous: the renderer is handed its
+  // list before it returns a promise.
+  let seen = null;
+  const { open } = makeOpenStub();
+  const PE_LINE = loadPrintExport({ units: UnitsMetric, open,
+    mapLeaflet: { renderPdfMapImage(points) { seen = points; return Promise.resolve('data:image/png;base64,AA'); } } });
+  const mission = Object.assign({}, liveMission, {
+    waypoints: [{ name: 'Trailhead', lat: 41.1, lon: -4.1 }, { name: 'Saddle', lat: 41.5, lon: -4.5 }],
+    routeFeature: { geometry: { coordinates: [[-4.1, 41.1], [-4.2, 41.2], [-4.3, 41.3], [-4.5, 41.5]] } }
+  });
+  PE_LINE.openTripPackPdf(mission, {});
+  assert(t, Array.isArray(seen) && seen.length === 4,
+    'the map is drawn from the routed geometry (got ' + (seen ? seen.length : 'none') + ' points)');
+  // …and a route that states no line still prints its stops.
+  let plain = null;
+  const PE_PLAIN = loadPrintExport({ units: UnitsMetric, open,
+    mapLeaflet: { renderPdfMapImage(points) { plain = points; return Promise.resolve('data:image/png;base64,AA'); } } });
+  PE_PLAIN.openTripPackPdf(Object.assign({}, liveMission, {
+    waypoints: [{ name: 'Trailhead', lat: 41.1, lon: -4.1 }, { name: 'Saddle', lat: 41.5, lon: -4.5 }]
+  }), {});
+  assert(t, Array.isArray(plain) && plain.length === 2,
+    'a route with no line still prints its two stops');
+});
+
 group('weather page: the forecast carries the hour-by-hour timeline', (t) => {
   const mission = Object.assign({}, liveMission, {
     weather: {

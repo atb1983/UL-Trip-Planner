@@ -19,7 +19,7 @@
 // Shared formatting/escaping/activity helpers come from js/route-ui-helpers.mjs
 // (single source of truth — findings F2/P1); no per-file redefinitions.
 
-import { esc as _esc, t as _t, toast as _toast, fmtDate as _fmtDate, fmtDuration as _fmtDuration, fmtRouteElev as _fmtRouteElev, fmtRouteDist as _fmtRouteDist, haversineKm as _haversineKm, projectRouteSvg as _projectRouteSvg, pointTypeLabel as _pointTypeLabel, routeElevationProfile as _routeElevationProfile, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_LABELS, TRANSPORT_EMOJI } from '/js/route-ui-helpers.mjs';
+import { esc as _esc, t as _t, toast as _toast, fmtDate as _fmtDate, fmtDuration as _fmtDuration, fmtRouteElev as _fmtRouteElev, fmtRouteDist as _fmtRouteDist, haversineKm as _haversineKm, projectRouteSvg as _projectRouteSvg, pointTypeLabel as _pointTypeLabel, routeElevationProfile as _routeElevationProfile, routeLinePoints as _routeLinePoints, ACTIVITY_EMOJI, ACTIVITY_LABELS, TRANSPORT_LABELS, TRANSPORT_EMOJI } from '/js/route-ui-helpers.mjs';
 
 export const ROUTE_STORAGE_KEY = 'td_saved_routes';
 
@@ -583,13 +583,21 @@ export function createRouteActions(host) {
     return new Promise(function (resolve) {
       var ml = (typeof window !== 'undefined') ? window.mapLeaflet : null;
       if (ml && typeof ml.renderPdfMapImage === 'function') {
+        // THE LINE, NOT THE STOPS (user report 2026-12-12: "the route has
+        // directions (step by step) but it only exports a straight line between
+        // the waypoints"). The raster map was built from the stops alone, so a
+        // 25 km calculated route printed as one chord across the page while the
+        // sheet beside it listed 55 steps. `routeLinePoints` is the shared
+        // reader — the routed geometry when the record carries one, the stops
+        // when it does not.
         var wps = (route && route.waypoints) || [];
-        var pts = [];
+        var fallbackPts = [];
         for (var pi = 0; pi < wps.length; pi++) {
           if (typeof wps[pi].lat === 'number' && typeof wps[pi].lon === 'number') {
-            pts.push({ lat: wps[pi].lat, lon: wps[pi].lon });
+            fallbackPts.push({ lat: wps[pi].lat, lon: wps[pi].lon });
           }
         }
+        var pts = _routeLinePoints(route, fallbackPts);
         if (pts.length < 2) { resolve(null); return; }
         ml.renderPdfMapImage(pts, {
           zoom: (typeof opts.zoom === 'number' && isFinite(opts.zoom)) ? opts.zoom : undefined,
@@ -614,11 +622,16 @@ export function createRouteActions(host) {
           || !document.createElement('canvas') || !document.createElement('canvas').getContext) {
           resolve(null); return;
         }
+        // Same rule as the shared renderer: the line the route states wins over
+        // the stops that bound it.
         var wps = (route && route.waypoints) || [];
-        var pts = [];
+        var fallbackPts = [];
         for (var i = 0; i < wps.length; i++) {
-          if (typeof wps[i].lat === 'number' && typeof wps[i].lon === 'number') pts.push([wps[i].lat, wps[i].lon]);
+          if (typeof wps[i].lat === 'number' && typeof wps[i].lon === 'number') fallbackPts.push({ lat: wps[i].lat, lon: wps[i].lon });
         }
+        var line = _routeLinePoints(route, fallbackPts);
+        var pts = [];
+        for (var li = 0; li < line.length; li++) pts.push([line[li].lat, line[li].lon]);
         if (pts.length < 2) { resolve(null); return; }
 
         // Padded bbox around the route (shared helper when available).
@@ -974,11 +987,15 @@ export function createRouteActions(host) {
   // markers with start/end accents. No tiles required — an honest vector
   // preview consistent with the in-app route shape (real geometry only).
   function _buildRoutePdfMapSvg(route) {
+    // THE LINE, NOT THE STOPS: the offline schematic draws the same shape the
+    // raster map and the app draw (user report 2026-12-12), so a route with 55
+    // steps is never printed as one chord between its two ends.
     var wps = route && route.waypoints ? route.waypoints : [];
-    var pts = [];
+    var fallbackPts = [];
     for (var i = 0; i < wps.length; i++) {
-      if (typeof wps[i].lat === 'number' && typeof wps[i].lon === 'number') pts.push(wps[i]);
+      if (typeof wps[i].lat === 'number' && typeof wps[i].lon === 'number') fallbackPts.push(wps[i]);
     }
+    var pts = _routeLinePoints(route, fallbackPts);
     if (pts.length < 2) {
       return '<h2 style="font-size:14px;margin:18px 0 6px;">' + _t('panel.savedRoutes.routeMap', 'Route Map') + '</h2>' +
         '<p style="color:#888;font-size:12px;">' + _t('panel.savedRoutes.mapPreview', 'Map preview not available') + '</p>';
