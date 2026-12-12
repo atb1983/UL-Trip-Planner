@@ -1125,7 +1125,23 @@ function calculateScenario(input) {
   // row states its litres; the legs then measure the LOAD, and `foodKg` stays the
   // requirement the meals are chosen against.
   var carriedFoodKg = Math.max(0, toNumber(input && input.foodKgCarried, 0));
-  var foodToCarry = carriedFoodKg > foodKg ? carriedFoodKg : foodKg;
+  // THE ANIMALS EAT TOO (user question 2026-12-12: "it is not counting the pet
+  // food perhaps"). `foodKg` is the HUMAN + PET requirement, and the picks state
+  // the PEOPLE's dry weight only. Taking the larger of the two therefore dropped
+  // the pet's share whenever the picks outweighed the requirement — a 1.40 kg bag
+  // of human meals hid the dog's 0.13 kg. The bag's load is the people's picks
+  // PLUS the animals' share; with no picks stated the requirement is already the
+  // whole figure and nothing is added.
+  var humanFoodReq = foodKg;
+  try {
+    var _allKcal = Number(totalCalories) || 0;
+    var _humanKcal = Number(humanCalories) || 0;
+    if (_allKcal > 0 && _humanKcal >= 0) humanFoodReq = Math.round(foodKg * (_humanKcal / _allKcal) * 100) / 100;
+  } catch (_) { humanFoodReq = foodKg; }
+  var petFoodKg = Math.max(0, Math.round((foodKg - humanFoodReq) * 100) / 100);
+  var foodToCarry = carriedFoodKg > 0
+    ? Math.max(carriedFoodKg, humanFoodReq) + petFoodKg
+    : foodKg;
   var foodCarryPerDay = foodToCarry / tripDays;
   // THE CAP COMES FROM THE USER'S SETTING (see `readCarryLimits`), unless the
   // caller states its own — the planner's slider is an input, and an input beats
@@ -1219,6 +1235,12 @@ function calculateScenario(input) {
     perPersonWaterRate: Math.round(perPersonWaterRate * 100) / 100,
     electrolytes: electrolytes,
     foodKg: foodKg,
+    // THE BAG'S FOOD, SPLIT LIKE THE WATER: the people's share of the
+    // requirement and the animals'. A surface that adds the picks' dry weight
+    // adds `petFoodKg` on top, so the pet's food is never dropped (see
+    // `foodToCarry` above).
+    humanFoodKg: humanFoodReq,
+    petFoodKg: petFoodKg,
     protein: protein,
     // The trip's shape, so a surface can say "7 days" instead of showing the
     // day window (12h) as though it were the trip.
@@ -3775,7 +3797,33 @@ function waterCarrySplit(result) {
   return { needL: one(need), packL: one(packed), gatherL: one(gather), capped: gather > 0 };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, tripWindowEnded, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, draftWindowHours, tripConditions, resetTripPlan, applyPlanAdjust, petsWaterShare, resetPlanAdjust, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, SANDBOX_ADJUST_BUCKET, CARRY_LIMITS_KEY, waterCarrySplit, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
+/**
+ * The bag's FOOD mass, stated once — the same seam as `waterCarrySplit`.
+ *
+ * `pickedKg` is the people's picks (their own dry weight, the grams the
+ * planner's meal rows state). The animals' share (`petFoodKg`) is added to it,
+ * never compared against it: a 1.40 kg bag of human meals used to hide the
+ * dog's 0.13 kg (user question 2026-12-12: "it is not counting the pet food
+ * perhaps"). With no picks stated the plan's own carried mass answers, and the
+ * requirement is the last resort.
+ */
+function foodCarrySplit(result, pickedKg) {
+  var r = result || {};
+  var rp = r.resupply || {};
+  var two = function (n) { return Math.round((Number(n) || 0) * 100) / 100; };
+  var human = Number(r.humanFoodKg);
+  if (!isFinite(human) || human < 0) human = Number(r.foodKg) || 0;
+  var pet = Math.max(0, Number(r.petFoodKg) || 0);
+  var picks = Math.max(0, Number(pickedKg) || 0);
+  var stated = Number(rp.foodToCarryKg);
+  var packed;
+  if (picks > 0) packed = Math.max(picks, human) + pet;
+  else if (isFinite(stated) && stated > 0) packed = stated;
+  else packed = human + pet;
+  return { packedKg: two(packed), humanKg: two(human), petKg: two(pet), pickedKg: two(picks) };
+}
+
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, tripWindowEnded, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, draftWindowHours, tripConditions, resetTripPlan, applyPlanAdjust, petsWaterShare, resetPlanAdjust, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, SANDBOX_ADJUST_BUCKET, CARRY_LIMITS_KEY, waterCarrySplit, foodCarrySplit, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
   DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
   readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).

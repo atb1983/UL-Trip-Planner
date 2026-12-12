@@ -8101,8 +8101,19 @@
       }
     }
     if (!hadWater && hadShare) { waterL = shareL; waterNeedL = shareL; hadWater = true; }
-    // Food is the picks' own dry weight — the same grams the rows above state.
+    // Food is the picks' own dry weight — the same grams the rows above state —
+    // PLUS the animals' share, which the picks do not contain (user question
+    // 2026-12-12: "it is not counting the pet food perhaps"). The engine states
+    // that share, so the bag's mass is the two added, never the larger of them.
     var foodKg = _pickedFoodKg();
+    if (foodKg > 0) {
+      try {
+        var _calcFood = _scenarioBridge();
+        foodKg = (_calcFood && typeof _calcFood.foodCarrySplit === 'function')
+          ? Number(_calcFood.foodCarrySplit(scen, foodKg).packedKg) || foodKg
+          : Math.round((foodKg + Math.max(0, Number(scen && scen.petFoodKg) || 0)) * 100) / 100;
+      } catch (_) { /* keep the picks */ }
+    }
     if (!(foodKg > 0)) foodKg = Number((scen.resupply || {}).foodToCarryKg) || 0;
     if (!(foodKg > 0)) foodKg = Number(scen.foodKg) || 0;
     // THE WHOLE LOAD, NOT ONLY THE BOTTLE (user request 2026-12-12: "missing the

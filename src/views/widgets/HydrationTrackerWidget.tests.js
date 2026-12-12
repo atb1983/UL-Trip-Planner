@@ -553,7 +553,9 @@ async function runTests() {
         resupply: { waterCarryCapacityL: 3, foodToCarryKg: 1.06, legsNeedingResupply: [] }
       }),
       // The engine's own split — the ONE seam both the card and the planner use.
-      waterCarrySplit: () => ({ needL: 6.1, packL: 3, gatherL: 3.1, capped: true })
+      waterCarrySplit: () => ({ needL: 6.1, packL: 3, gatherL: 3.1, capped: true }),
+      // The bag's food mass (picks + the animals' share), stated once.
+      foodCarrySplit: () => ({ packedKg: 1.06, humanKg: 0.93, petKg: 0.13, pickedKg: 0.93 })
     };
     loadWidget(sb.sandbox);
     const slot = buildMockSlot();
