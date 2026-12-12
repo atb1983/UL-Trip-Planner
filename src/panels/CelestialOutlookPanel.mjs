@@ -1683,13 +1683,18 @@ function _celSatNextPass(bundle) {
  * tracked pass. `window._celSatellitesDetailData` keeps the exact bundle the row
  * counted, so the sheet cannot disagree with the row that opened it.
  */
-function _celestialPanelSatellitesHtml(sl, tr, S) {
+function _celestialPanelSatellitesHtml(sl, tr, S, opts) {
+  opts = opts || {};
   var bundle = _celSatellitesBundle(sl, tr);
   if (!bundle.fleet && !bundle.starlinkPasses.length && !bundle.trackedPasses.length) return '';
   try { if (typeof window !== 'undefined') window._celSatellitesDetailData = bundle; } catch (_) {}
   var next = _celSatNextPass(bundle);
+  // Only show a "next pass" line if the pass is on/after the focused day start context makes sense.
+  // For non-today views, hide next pass to avoid showing stale "next pass" from today.
+  var showNextPass = true;
+  if (opts && opts.isTodayFocus === false) showNextPass = false;
   var when = '';
-  if (next) {
+  if (next && showNextPass) {
     try {
       when = new Date(_celPassMs(next)).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     } catch (_) { when = ''; }
@@ -1704,11 +1709,11 @@ function _celestialPanelSatellitesHtml(sl, tr, S) {
     : _escCele(S.t('panel.celestial.satellitesSummaryShort', '{s} Starlink · {t} tracked')
       .replace('{s}', String(bundle.starlinkPasses.length))
       .replace('{t}', String(bundle.trackedPasses.length)));
-  var nextLine = next
+  var nextLine = (next && showNextPass && when)
     ? (_escCele(S.t('panel.celestial.starlinkNextPass', 'Next pass')) + ': ' + _escCele(next.name) + ' ' + _escCele(when) + ' · ' + _escCele(String(next.maxElev || '')) + '°')
     : '';
   var title = _escCele(S.t('panel.celestial.satellites', 'Satellites'));
-  return '<button type="button" class="cel-starlink-summary cel-satellites-open-detail" data-cel-satellites-open="1" aria-label="' + title + '">'
+  return '<button type="button" class="cel-starlink-summary cel-satellites-open-detail" data-cel-satellites-open="1" aria-label="' + _escCele(S.t('panel.celestial.satellites', 'Satellites')) + '">'
     + '<span class="cel-starlink-toggle-ico" aria-hidden="true">' + _celSvg('svgRadio', '🛰️') + '</span>'
     + '<span class="cel-starlink-toggle-body">'
     +   '<span class="cel-starlink-toggle-title">' + title + '</span>'
@@ -1908,7 +1913,7 @@ function _openSatPassDetail(kind, idx) {
       azimuth: (typeof pass.azimuth === 'number') ? pass.azimuth : null
     };
   }
-  try { _openCelestialEventDetail(evObj, { closeParent: true }); } catch (_) {}
+  try { _openCelestialEventDetail(evObj, { closeParent: false }); } catch (_) {}
 }
 function _openSatReentryDetail(idx) {
   var S = window._sharedPanel;
@@ -1922,7 +1927,7 @@ function _openSatReentryDetail(idx) {
     reEntry: true,
     date: reDate || null
   };
-  try { _openCelestialEventDetail(evObj, { closeParent: true }); } catch (_) {}
+  try { _openCelestialEventDetail(evObj, { closeParent: false }); } catch (_) {}
 }
 
 if (typeof document !== 'undefined' && document.addEventListener) {
@@ -2422,9 +2427,9 @@ function _celestialPanelBuildBodyHtml(props) {
   // them look like two systems. Emitted only when it can carry content; when a
   // snapshot is cold the placeholder ships `hidden` and mount()'s one async fill
   // refreshes once the service answers.
-  // Pass predictions only cover the next 24 h, so the satellites row belongs to
-  // TODAY's view; a future night simply does not know its passes yet.
-  var satellitesHtml = isTodayFocus ? _celestialPanelSatellitesHtml(starlinkCached, trackedCached, S) : '';
+  // Pass predictions only cover the next 24 h; hide "next pass" on future days,
+  // but still show the satellites row if we have fleet/cached data.
+  var satellitesHtml = _celestialPanelSatellitesHtml(starlinkCached, trackedCached, S, { isTodayFocus: isTodayFocus });
   var starlinkCanFill = typeof window !== 'undefined' && window.StarlinkDataService
     && typeof window.StarlinkDataService.getStarlinkData === 'function';
   var trackedCanFill = typeof window !== 'undefined' && window.TrackedSatellitesService
@@ -2433,7 +2438,7 @@ function _celestialPanelBuildBodyHtml(props) {
   var starlinkAvailable = !!(satellitesHtml || starlinkCanFill);
   var satellitesComplete = !!(starlinkCached && starlinkCached.fleet)
     && !!(trackedCached && Array.isArray(trackedCached.passes) && trackedCached.passes.length);
-  var satellitesMountHtml = isTodayFocus && (satellitesHtml || starlinkCanFill || trackedCanFill)
+  var satellitesMountHtml = (satellitesHtml || starlinkCanFill || trackedCanFill)
     ? '<div id="cel-satellites-mount"' + (satellitesHtml ? '' : ' hidden') + ' data-satellites-rendered="' + (satellitesComplete ? '1' : '0') + '">' + satellitesHtml + '</div>'
     : '';
 
