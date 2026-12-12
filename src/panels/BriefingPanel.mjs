@@ -1345,6 +1345,16 @@ function _brLiveSync(slotEl) {
       if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
       if (ev.type === 'keydown' && typeof ev.preventDefault === 'function') ev.preventDefault();
       try {
+        // Trigger the same check-in as the route card's button (user request):
+        // click the real route check-in control when present so one path owns it.
+        var routeBtn = (typeof document !== 'undefined')
+          ? (document.querySelector('.tr-checkin[data-tr-checkin]') || document.querySelector('[data-tr-checkin]'))
+          : null;
+        if (routeBtn && typeof routeBtn.click === 'function') {
+          routeBtn.click();
+          onSync();
+          return;
+        }
         if (window.TripDialerCompanionCard && typeof window.TripDialerCompanionCard.runCheckin === 'function') {
           if (window.TripDialerCompanionCard.runCheckin()) {
             // A same-tab write does not fire `storage`, so the card that names
