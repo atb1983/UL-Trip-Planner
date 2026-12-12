@@ -140,11 +140,15 @@ test('the totals carry energy, and a logged meal spends it', () => {
 
 test('every row is one press, and a state is spoken, not coloured', () => {
   const html = onTrailBodyHtml(ITEMS, { 'Water Carry 0.4L': true });
-  assert.equal((html.match(/data-htot-log="/g) || []).length, 4, 'one log button per row');
+  // THE WATER LIVES IN ITS CARD (user request 2026-12-12: "combine them because
+  // we only change the water supply itself"). The two bottles in ITEMS are not
+  // listed again: the card owns the one tick, and each other row is one press.
+  assert.equal((html.match(/data-htot-log="/g) || []).length, 3,
+    'one log button per listed row — the water card is not a list');
+  // ONE TICK, ON THE CARRY (user request 2026-12-12): the second bottle is a
+  // share of the same bag, so it owns no tick of its own.
   assert.ok(/data-htot-log="Water Carry 0\.4L"[^>]*aria-pressed="true"/.test(html),
-    'the logged row is pressed');
-  assert.ok(/data-htot-log="Water Carry 0\.8L"[^>]*aria-pressed="false"/.test(html),
-    'and the unlogged one is not');
+    'the card ticks the carry row');
   assert.equal((html.match(/data-htot-cook="/g) || []).length, 1,
     'only a meal carries the step-by-step door');
   assert.ok(/data-htot-cook="Oats &amp; nuts &lt;b&gt;bold&lt;\/b&gt;"/.test(html),
@@ -509,8 +513,9 @@ test('a water row states what it has against what it holds, and offers its parts
     'the card states the part inside the whole');
   assert.ok(/data-htot-log="Water Carry 0\.4L"[^>]*aria-pressed="false"/.test(html),
     'a part does not tick the row — it is not finished');
-  assert.ok(/data-htot-part="Water Carry 0\.4L"[^>]*aria-expanded="true"/.test(html),
-    'the part control is open and says so');
+  // The parts door is the AMOUNTS ROW now (user request 2026-12-12): the card
+  // offers the part as a chip instead of a button that opened a field.
+  assert.ok(/data-htot-use="100"/.test(html), 'the card offers the quarter as a press');
   assert.ok(/data-htot-use="100"/.test(html) && /data-htot-use="200"/.test(html),
     'and it offers to drink the quarter and the half of the row');
   assert.ok(/data-htot-refill="500"/.test(html) && /data-htot-refill="1000"/.test(html),
@@ -521,20 +526,22 @@ test('the parts door says CONSUME, not add', () => {
   // User report 2026-12-04: the `+` "looks like we are adding something but we
   // are consuming it". The door wears a stroke glyph — a glass with its level
   // for a bottle, the shell's fork and knife for a meal — and never the plus.
-  const doorOf = (html) => {
-    const start = html.indexOf('data-htot-part=');
-    return start < 0 ? '' : html.slice(start, html.indexOf('</button>', start));
-  };
-  const waterDoor = doorOf(onTrailBodyHtml([{ name: 'Water Carry 0.4L', category: 'water' }], {}));
-  assert.ok(/htot-part-ico/.test(waterDoor) && /<svg class="ul-ico-svg"/.test(waterDoor),
-    'the bottle\u2019s door draws a stroke glyph (got ' + waterDoor + ')');
-  assert.ok(waterDoor.indexOf('>+<') === -1, 'and no plus sign stands in for it');
+  const waterHtml = onTrailBodyHtml([{ name: 'Water Carry 0.4L', category: 'water' }], {});
+  // The amount that takes water OUT wears a minus (user request 2026-12-12);
+  // the plus is the restock, and it says so.
+  const useChip = (waterHtml.match(/<button[^>]*data-htot-use="\d+"[^>]*>[\s\S]*?<\/button>/) || [''])[0];
+  const refillChip = (waterHtml.match(/<button[^>]*data-htot-refill="\d+"[^>]*>[\s\S]*?<\/button>/) || [''])[0];
+  assert.ok(useChip.indexOf('\u2212') !== -1, 'the use amount carries a minus (got ' + useChip + ')');
+  assert.ok(refillChip.indexOf('+') !== -1, 'the restock amount carries a plus (got ' + refillChip + ')');
+  assert.ok(/class="htot-ml-chip htot-ml-chip--out"/.test(waterHtml)
+    && /htot-ml-chip--in"/.test(waterHtml), 'and each group has its own tint');
 
   // A MEAL HAS NO PARTS DOOR AT ALL (user request 2026-12-04): its row press
   // logs the serving, so there is no second control to mislabel.
-  const foodDoor = doorOf(onTrailBodyHtml(
-    [{ name: 'Granola bar & dried fruit', category: 'food', qty: 2 }], {}));
-  assert.equal(foodDoor, '', 'a meal row offers no parts door (got ' + foodDoor + ')');
+  const foodHtml = onTrailBodyHtml(
+    [{ name: 'Granola bar & dried fruit', category: 'food', qty: 2 }], {});
+  assert.equal(foodHtml.indexOf('data-htot-part='), -1,
+    'a meal row offers no parts door');
 });
 
 test('the parts are fractions of the row, never the whole row', () => {
@@ -592,7 +599,7 @@ test('another day of the trip logs in parts too', () => {
   // multidays too"): the millilitres and the units go into that day's own
   // journal bucket, so the dialog no longer refuses the press off Today.
   const html = onTrailBodyHtml(ITEMS, {}, { days: days, dayLabel: 'Fri, Dec 4', supply: { leftL: 1 } });
-  assert.ok(html.indexOf('data-htot-part=') !== -1, 'the part door is on another day too');
+  assert.ok(html.indexOf('data-htot-use=') !== -1, 'the amounts row is on another day too');
   assert.ok(html.indexOf('data-htot-supply=') !== -1, 'and so are the supply presses');
   assert.equal(html.indexOf('htot-day-note'), -1, 'no note about a limitation that no longer exists');
 });
@@ -931,13 +938,16 @@ test('resupply: a refill adds water, a drink takes it out, and the block states 
   assert.ok(html.indexOf('0.25 L left') !== -1, 'it states what is left first');
   assert.ok(html.indexOf('0.5 L found') !== -1 && html.indexOf('0.25 L drunk') !== -1,
     'and what each press did');
-  assert.equal((html.match(/data-htot-refill="/g) || []).length, 1,
-    'ONE found press (user request 2026-12-03: as simple as possible)');
-  assert.equal((html.match(/data-htot-use="/g) || []).length, 1, 'and ONE drunk press');
+  // THE AMOUNTS, NOT ONE SIZE (user request 2026-12-12: "fill the available
+  // width with suggested amounts"): two restock sizes, and the drink sizes the
+  // part rule offers.
+  assert.equal((html.match(/data-htot-refill="/g) || []).length, 2,
+    'two restock amounts');
+  assert.ok((html.match(/data-htot-use="/g) || []).length >= 1, 'and at least one drink amount');
   assert.equal(html.indexOf('data-htot-refill-undo'), -1,
     'the card offers no undo row (user request 2026-12-04)');
-  assert.ok(/aria-label="Found water — refill 0.5 L"/.test(html), 'the found press says what it does');
-  assert.ok(/aria-label="Log 0.5 L of water used"/.test(html), 'so does the drunk press');
+  assert.ok(/aria-label="Restock 0\.5 L into/.test(html), 'a restock amount says what it does');
+  assert.ok(/aria-label="Log [\d.]+ L of .* used"/.test(html), 'so does a drink amount');
   assert.equal(onTrailSupplyHtml(onTrailSupply(items, {}, {}, [])).indexOf('data-htot-refill-undo'), -1,
     'nothing to undo before a refill — and nothing after one either');
   assert.equal(onTrailSupplyHtml(null), '', 'no supply, no block');
@@ -946,9 +956,11 @@ test('resupply: a refill adds water, a drink takes it out, and the block states 
   assert.ok(body.indexOf('data-htot-supply=') !== -1, 'the day body carries it');
   // The water card is the water surface on every day; what belongs to THIS day
   // is the found/drunk presses — another day has its own supply.
-  assert.ok(/data-htot-refill="/.test(body), 'with the day\u2019s found press');
-  assert.equal(onTrailBodyHtml(items, {}).indexOf('data-htot-refill='), -1,
-    'and another day of the trip states its own, not this one\u2019s');
+  assert.ok(/data-htot-refill="/.test(body), 'with the day\u2019s restock amounts');
+  // Every day builds its own card from its own rows, so the amounts are always
+  // the amounts of the day on screen — never a figure carried over.
+  assert.ok(/data-htot-refill="/.test(onTrailBodyHtml(items, {})),
+    'and a day with no supply record still offers its own amounts');
 
   const css = onTrailCss();
   // The found/drunk presses are the biggest target in the card: 52px clears
@@ -1087,18 +1099,19 @@ test('the water card states the stove’s share of the carry', () => {
     Object.assign({}, ctx, cookWaterL === undefined ? {} : { cookWaterL: cookWaterL }));
 
   const withCook = line(0.3);
-  assert.match(withCook, /data-htot-supply-cook="1"/, 'the card states the cook water');
-  assert.match(withCook, /Cook water 0\.3 L/, 'with the litres the meals need');
+  assert.match(withCook, /data-htot-supply-shares="1"/, 'the card states its shares');
+  assert.match(withCook, /0\.3 L for cooking/, 'with the litres the meals need');
+  assert.match(withCook, /inside the total above/, 'and says they are in the total');
 
-  // A bag of no-cook food still answers: "none" is a fact, not a silence.
-  const noCook = line(0);
-  assert.match(noCook, /data-htot-supply-cook="1"/);
-  assert.match(noCook, /No cook water/);
+  // A bag with no cook water and no animals needs no line (user request
+  // 2026-12-04: remove duplicated data). "No cook water" was a sentence about
+  // nothing.
+  assert.doesNotMatch(line(0), /data-htot-supply-shares/);
 
   // …and an unreadable pick list states nothing rather than inventing a zero.
-  assert.doesNotMatch(line(undefined), /htot-supply-cook/);
+  assert.doesNotMatch(line(undefined), /htot-supply-shares/);
 
   // It rides the body the dialog renders, not a private second card.
   const body = onTrailBodyHtml(rows, {}, { supply: supply, cookWaterL: 0.3, parts: true });
-  assert.match(body, /Cook water 0\.3 L/, 'the dialog body carries the same line');
+  assert.match(body, /0\.3 L for cooking/, 'the dialog body carries the same line');
 });

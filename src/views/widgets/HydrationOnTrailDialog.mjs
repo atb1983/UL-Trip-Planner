@@ -542,6 +542,20 @@
     // from the plan's carry and there is no "logged of carried" to show — the
     // headline then states what is left (user report 2026-12-04).
     var rowsTotalL = Math.max(0, Number(waterTotalL) || 0);
+    // THE SHARES ARE INSIDE THE CARRY, so the card states the carry (user report
+    // 2026-12-12: "0 / 4.6 L" over a 3.0 L bottle, because the cook and pet rows
+    // were added to it again). When the rows name a carry and a share, the carry
+    // is the bag.
+    // Only when a SHARE is present: two plain bottles are two bottles, and their
+    // litres add up.
+    var carryRow = _carryRowOf(rowList);
+    var hasShare = rowList.some(function (r) {
+      return /\b(cook|soak|pet)\b/i.test(String((r && r.name) || ''));
+    });
+    if (carryRow && hasShare) {
+      var carryL = Math.max(0, onTrailLitres(String(carryRow.name || '')));
+      if (carryL > 0) rowsTotalL = carryL;
+    }
     var rowsLoggedL = Math.max(0, Number(waterLoggedL) || 0);
     // THE BAR ALWAYS MOVES (user report 2026-12-04: "the progress bar doesn't
     // work" — a day whose water rides the PLAN's carry instead of a row left it
@@ -559,6 +573,8 @@
     // whether 0.7 L was left or 0.7 L was gone.
     var availL = Number(supply.leftL);
     if (!(isFinite(availL) && availL >= 0)) availL = rowsTotalL;
+    // A pack cannot hold more than the bag it states.
+    if (rowsTotalL > 0 && availL > rowsTotalL) availL = rowsTotalL;
     var leftTxt = rowsTotalL > 0
       ? _fmt(Math.round(availL * 100) / 100) + ' / ' + _fmt(rowsTotalL) + ' L'
       : _t('widget.hydration.onTrailLeft', '{left} L left').replace('{left}', _fmt(leftL));
@@ -580,7 +596,11 @@
     // sits beside the found/drunk presses, so no second list repeats the bottle
     // that the litres above already describe. Two or more rows keep the list:
     // each bottle has its own amount and its own tick.
-    var single = (rowList.length === 1) ? rowList[0] : null;
+    // THE ROW THE CARD CONTROLS IS THE CARRY (user request 2026-12-12: "we only
+    // change the water supply itself, the other rows, the cook and pet water
+    // rows are just informative"). A share is not a second bottle, so the tick
+    // and the amounts always act on the carry row.
+    var single = (rowList.length === 1) ? rowList[0] : _carryRowOf(rowList);
     var ctx = (rowCtx && typeof rowCtx === 'object') ? rowCtx : {};
     var singleName = single ? String(single.name || '') : '';
     var singleDone = singleName
@@ -689,67 +709,85 @@
       // we would need"). A supply card that states only the total cannot answer
       // whether the bottles are drinking water or dinner; `null` (no meal picks
       // readable) states nothing rather than a zero nobody measured.
-      + _cookWaterLineHtml(ctx && ctx.cookWaterL)
-      // The found/drunk presses belong to a day that carries a pack: a day with
-      // no water plan has nothing to refill or spend. ONE press each (user
-      // request 2026-12-03: "as simple as possible").
-      + (((totalL > 0) || partBtn)
-        ? ('<div class="htot-supply-acts' + (partBtn ? ' htot-supply-acts--part' : '') + '" role="group" aria-label="' + _esc(head) + '">'
-          + (totalL > 0
-            ? ('<button type="button" class="htot-supply-btn htot-supply-btn--in"'
-              + ' data-htot-refill="500"'
-              + ' aria-label="' + _esc(_t('widget.hydration.onTrailRefillAria', 'Found water \u2014 refill {n} L')
-                .replace('{n}', _fmt(0.5))) + '">'
-              + '<span aria-hidden="true">+</span>'
-              + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailFound', 'Found 0.5 L'))
-              + '</span></button>'
-            + '<button type="button" class="htot-supply-btn htot-supply-btn--out"'
-              + ' data-htot-use="500"'
-              + ' aria-label="' + _esc(_t('widget.hydration.onTrailUseAria', 'Log {n} L of water used')
-                .replace('{n}', _fmt(0.5))) + '">'
-              + '<span aria-hidden="true">\u2212</span>'
-              + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailDrank', 'Drank 0.5 L'))
-              + '</span></button>')
-            : '')
-          + partBtn
-          + '</div>')
+      + _sharesLineHtml(ctx && ctx.cookWaterL, _petShareL(rowList))
+      // ONE ACTION ROW: the amounts to drink (use tint) on the left, the amounts
+      // to restock (refill tint) on the right, a divider between them (user
+      // request 2026-12-12: "fill the available width with suggested amounts to
+      // use or refill, add a separation in the middle, use different tint").
+      // The two fixed 0.5 L presses are gone: they were one size each, and the
+      // parts door now lives in this row as its negative amounts.
+      + (((totalL > 0) || singleName)
+        ? _mlPartsRowHtml(singleName || head, singleOwedL)
         : '')
-    // The millilitres door, opened in place under the presses (only when a part
-    // of the bottle is what the walker drank).
-    if (partOpen) h += _mlPartsRowHtml(singleName, singleOwedL);
     h += '</div>';
     // NO UNDO ROW UNDER THE WATER CARD (user request 2026-12-04: "remove [the
     // two undo buttons]"). `undoOnTrailRefill` / `undoOnTrailUse` still own the
     // arithmetic for any surface that offers to take a press back; this card
     // states the water and no longer carries a second pair of controls.
-    // THE WATER ROWS LIVE IN THIS CARD: a bottle is not a second list beside
-    // the card that already states its litres (user request 2026-12-03).
-    if (rowList.length > 1) {
-      h += '<div class="htot-water-rows">' + _rowsHtml(rowList, ctx) + '</div>';
-    }
+    // NO SECOND LIST OF WATER ROWS (user request 2026-12-12: "combine them
+    // because we only change the water supply itself, the cook and pet water
+    // rows are just informative"). The card states the bag, its shares and every
+    // amount a walker can press; a row beside it repeated the same litres with a
+    // tick that changed nothing.
     return h + '</div>';
   }
 
   /**
-   * The cook water the picked meals need, as one line under the supply.
-   *
-   * The supply card answers "how much is in the pack"; this answers "how much
-   * of it is the stove's", which the card never said (user request 2026-12-08:
-   * "we don't mention if we need water for cooking and how much we would
-   * need"). Zero is a real answer — a bag of no-cook food needs no pan — so it
-   * is stated too, in words rather than as "0 L".
+   * WHAT THE BAG HOLDS BESIDES DRINKING (user request 2026-12-12: "the cook and
+   * pet water rows are just informative"). One quiet line under the bar states
+   * the shares the walker cannot press — the stove's water and the animals' —
+   * so the card answers "how much of this is not for me" without a second list
+   * of rows that looked changeable and were not.
    */
-  function _cookWaterLineHtml(cookWaterL) {
-    if (cookWaterL === null || cookWaterL === undefined) return '';
-    var cook = Number(cookWaterL);
-    if (!isFinite(cook) || cook < 0) return '';
-    var txt = cook > 0
-      ? _t('widget.hydration.onTrailCookWater', 'Cook water {n} L — for the hot meals')
-        .replace('{n}', _fmt(cook))
-      : _t('widget.hydration.onTrailCookWaterNone', 'No cook water — these meals need none');
-    return '<div class="htot-supply-cook" data-htot-supply-cook="1">'
+  function _sharesLineHtml(cookWaterL, petL) {
+    var cook = (cookWaterL === null || cookWaterL === undefined) ? null : Number(cookWaterL);
+    if (cook !== null && (!isFinite(cook) || cook < 0)) cook = null;
+    var pet = Number(petL);
+    if (!isFinite(pet) || pet < 0) pet = 0;
+    var bits = [];
+    if (cook !== null && cook > 0) {
+      bits.push(_t('widget.hydration.onTrailIncludesCook', '{n} L for cooking').replace('{n}', _fmt(cook)));
+    }
+    if (pet > 0) {
+      bits.push(_t('widget.hydration.onTrailIncludesPet', '{n} L for the animals').replace('{n}', _fmt(pet)));
+    }
+    if (!bits.length) {
+      // A bag of no-cook food and no animals needs no line: "no cook water" was a
+      // sentence about nothing (user request 2026-12-04: "remove duplicated data").
+      return '';
+    }
+    var txt = _t('widget.hydration.onTrailIncludesLine', 'Includes {list} — inside the total above')
+      .replace('{list}', bits.join(' \u00b7 '));
+    return '<div class="htot-supply-cook" data-htot-supply-shares="1">'
       + '<span aria-hidden="true">\ud83c\udf72</span> '
       + '<span>' + _esc(txt) + '</span></div>';
+  }
+
+  /**
+   * The row the card controls: the carry, never a share. A pack whose rows are
+   * "Water Carry 3.0L", "Cook & soak water 1.2L" and "Pet Water 0.4L" has ONE
+   * bottle; the other two are amounts inside it.
+   */
+  function _carryRowOf(rows) {
+    var list = Array.isArray(rows) ? rows : [];
+    var share = /^(cook|soak|pet)\b|\b(cook|soak|pet)\b/i;
+    for (var i = 0; i < list.length; i++) {
+      var nm = String((list[i] && list[i].name) || '');
+      if (nm && !share.test(nm)) return list[i];
+    }
+    return list.length ? list[0] : null;
+  }
+
+  /** How much of the pack is the animals' water, in litres (0 when there is none). */
+  function _petShareL(rows) {
+    var list = Array.isArray(rows) ? rows : [];
+    var total = 0;
+    for (var i = 0; i < list.length; i++) {
+      var nm = String((list[i] && list[i].name) || '');
+      if (!/\bpet\b/i.test(nm)) continue;
+      total += Math.max(0, onTrailLitres(nm));
+    }
+    return Math.round(total * 100) / 100;
   }
 
   /**
