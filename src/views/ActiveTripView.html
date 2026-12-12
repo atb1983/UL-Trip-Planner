@@ -11030,48 +11030,50 @@
     min-height: 0;
   }
 
-  /* ── Phone hero (user report 2026-12-12, Pixel 5 at 393px) ──────────────
-     The trip name was cut to "SCENIC HIKE IN CI" and the telemetry read
-     "25.8/3.1L … in 11h 1m" wrapped onto two lines. Cause: the top grid
-     reserves `46px | 1fr | auto | auto`, so the telemetry capsule and the
-     ⋯ cluster both take space from an `auto` column before the name gets
-     what is left, and the name itself was `white-space: nowrap`.
-
-     On a phone the name gets its own row, two lines deep, and the telemetry
-     capsule drops below it at full width. Nothing is clipped, and no figure
-     is squeezed into a second line of its own cell. */
-  @media (max-width: 640px) {
+  /* ── Narrow hero (user reports 2026-12-12, 780px window and 393px phone) ──
+     Two faults showed in the narrow hero:
+       1. The ⋯ + score cluster dropped to a line of its own under the icon,
+          left-aligned, because the flex hero (≤1080px) gives `.ha-row1` all
+          the room and the cluster, which comes after it in the DOM, wraps.
+       2. The chip row was clipped mid-pill and read as two overlapping lines.
+     The cluster now keeps its place at the end of the title line, the chip row
+     scrolls sideways instead of clipping, and the name may use two lines. */
+  @media (max-width: 1080px) {
     .at-hero .ha-top-grid {
-      grid-template-columns: 44px minmax(0, 1fr) auto;
-      grid-template-rows: auto auto;
-      row-gap: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: 10px;
+      row-gap: 6px;
     }
-    .at-hero .ha-icon { grid-column: 1; grid-row: 1; }
-    .at-hero .ha-row1 { grid-column: 2; grid-row: 1; }
-    .at-hero .ha-row1-end { grid-column: 3; grid-row: 1; }
+    .at-hero .ha-icon { flex: 0 0 46px; }
+    .at-hero .ha-row1 { flex: 1 1 auto; min-width: 0; }
+    .at-hero .ha-row1-end { flex: 0 0 auto; margin-left: auto; align-self: center; }
+    .at-hero .ha-chips-slot { flex: 1 1 100%; margin-left: 0; margin-top: 2px; min-width: 0; }
+    .at-hero .ha-telemetry-capsule { flex: 1 0 100%; margin-top: 2px; }
     .at-hero .ha-title {
-      /* Two lines, then an ellipsis: a full trip name beats a cut one. */
       white-space: normal;
       overflow: hidden;
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
-      font-size: 18px;
       line-height: 1.2;
     }
-    .at-hero .ha-telemetry-capsule {
-      grid-column: 1 / -1;
-      grid-row: 2;
-      justify-self: stretch;
-      padding: 8px 10px;
+    .at-hero .ha-row2 {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
     }
-    .at-hero .ha-tel-cell { padding: 0 8px; }
-    .at-hero .ha-tel-cell .ha-timer-sub,
-    .at-hero .ha-telemetry-capsule .ha-timer-sub {
-      white-space: nowrap;
-    }
+    .at-hero .ha-row2::-webkit-scrollbar { display: none; }
+    .at-hero .ha-row2 .trip-chip,
+    .at-hero .ha-row2 .trip-chip-pair { flex-shrink: 0; }
   }
-
+  @media (max-width: 640px) {
+    .at-hero .ha-title { font-size: 18px; }
+    .at-hero .ha-top-grid { column-gap: 8px; }
+  }
 
   /* ── Phone stepper + CTA (user report 2026-12-12) ───────────────────────
      At 393px the three milestones and their two connectors shared 360px, and
