@@ -1757,8 +1757,12 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     try { waterShortL = Number(_resupplyShortfalls(scen).waterL) || 0; } catch (_) { waterShortL = 0; }
     var waterPairHtml = '';
     if (waterShortL > 0 && Number(hData.water) > 0) {
-      var carryParts = _volumeParts(Number(hData.water));
-      var needParts = _volumeParts(Number(hData.water) + waterShortL);
+      var _capPair = Number(scen && scen.resupply && scen.resupply.waterCarryCapacityL) || 0;
+      var _carryPairL = Number(hData.water);
+      var _needPairL = _carryPairL + waterShortL;
+      if (_capPair > 0 && _carryPairL > _capPair) { _needPairL = _carryPairL; _carryPairL = _capPair; }
+      var carryParts = _volumeParts(_carryPairL);
+      var needParts = _volumeParts(_needPairL);
       if (carryParts.unit === needParts.unit) {
         var pairTxt = carryParts.amount + ' / ' + needParts.amount + ' ' + needParts.unit;
         var pairTitle = _t('widget.hydration.waterCarryNeedTitle',
@@ -1857,8 +1861,19 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // state three answers for one trip.
     var miniNeedHtml = '';
     var miniResupplyHtml = '';
-    if (waterShortL > 0 && Number(hData.water) > 0) {
-      var miniNeed = _volumeParts(Number(hData.water) + waterShortL);
+    var _miniCarryL = Number(hData.water) || 0;
+    var _miniTotalL = _miniCarryL + waterShortL;
+    var _miniCap = Number(scen && scen.resupply && scen.resupply.waterCarryCapacityL) || 0;
+    if (_miniCap > 0 && _miniCarryL > _miniCap && waterShortL > 0) {
+      // Over cap: carry is cap, total is adjusted need.
+      _miniTotalL = _miniCarryL;
+      _miniCarryL = _miniCap;
+    }
+    if (waterShortL > 0 && _miniCarryL > 0) {
+      var miniNeed = _volumeParts(_miniTotalL);
+      var miniCarryParts = _volumeParts(_miniCarryL);
+      hData.vol = miniCarryParts;
+      hData.volText = _volumeText(_miniCarryL);
       miniNeedHtml = '<span class="ht-mini-need"> / ' + _esc(miniNeed.amount + ' ' + miniNeed.unit) + '</span>';
       // The collapsed copy wears its OWN modifier, so a surface counting the
       // two carry-tile pills cannot mistake this one for a third tile.
