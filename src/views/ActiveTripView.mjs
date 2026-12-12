@@ -23493,6 +23493,9 @@ function atGearPackDebugModel() {
     for (i = 0; i < un.length; i++) {
       var n2 = String(un[i] || '');
       if (!n2) continue;
+      // A plan line is never "not packed": it is not a row to pack at all (user
+      // report 2026-12-12: the four meals were listed as 4 rows short).
+      if (isPlanLine(n2, '')) continue;
       out.unpacked.push({ name: n2, g: 0, ghost: !!ghosts[_atNormGearName(n2)], ticked: isTicked(n2) });
     }
     // One tick per ROW, not per section: a row the bridge counts as packed
