@@ -2341,14 +2341,13 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
       _derivedHydration: true, _hydKey: 'petWater' },
   ]);
   const sharedWater = rowOf(shared, 'water');
-  t.assert(sharedWater.indexOf('hnp-row-wt') !== -1 && sharedWater.indexOf('>total<') !== -1,
-    'the water row states the WHOLE load, worded as the total (got '
+  // The redundant "total" chip was removed (total is shown in the stepper when
+  // over cap, and shares still say "included").
+  t.assert(sharedWater.indexOf('>total<') === -1,
+    'the water row does not render a redundant whole-load total chip (got '
       + JSON.stringify(sharedWater.slice(0, 320)) + ')');
-  t.assert(sharedWater.indexOf('5.80 L') !== -1,
-    'the total is the trip\u2019s whole water load (5.8 L), not the 3 L the bag packs');
-  t.assert(/The whole water load: 4\.30 L drinking \+ 0\.60 L cooking \+ 0\.90 L pet/.test(sharedWater),
-    'and its tooltip breaks that total into drinking, cooking and the animals\u2019 bottles (got '
-      + JSON.stringify((sharedWater.match(/title="The whole[^"]*/) || [])[0] || null) + ')');
+  t.assert(sharedWater.indexOf('3.0 / 5.8 L') !== -1,
+    'over the limit the stepper states packed cap and the trip\u2019s whole water load (5.8 L)');
   const sharedCook = rowOf(shared, 'cookWater');
   const sharedPet = rowOf(shared, 'petWater');
   t.assert(sharedCook.indexOf('hnp-row-inc') !== -1 && sharedCook.indexOf('>included<') !== -1,
