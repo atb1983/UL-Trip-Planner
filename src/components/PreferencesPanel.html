@@ -3312,7 +3312,7 @@
         // explains. A settings card that has to be read once should not stay
         // expanded over the controls forever.
         + '<details class="pref-limit-how">'
-        + '<summary><svg class="pref-limit-how-chev ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg><span>' + tr('preferences.hnp.limitsHowTitle', 'How this works') + '</span></summary>'
+        + '<summary><span class="pref-limit-how-title">' + tr('preferences.hnp.limitsHowTitle', 'How this works') + '</span><svg class="pref-limit-how-chev ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg></summary>'
         + '<div class="pref-limit-how-body">'
         + '<ul>'
         + '<li>' + tr('preferences.hnp.limitsHow1', 'Each leg of the trip is measured on its own: water for the driest stretch, food for the longest.') + '</li>'
@@ -7810,7 +7810,8 @@
         .pref-limit-switch input:checked+.pref-limit-switch-track .pref-limit-switch-knob{transform:translateX(14px)}
         .pref-limit-switch input:focus-visible+.pref-limit-switch-track{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
         .pref-limit-how{margin:0;padding:0;border-top:1px solid rgba(148,163,184,.14)}
-        .pref-limit-how>summary{display:flex;align-items:center;gap:6px;min-height:0;margin:0;padding:7px 0 5px;list-style:none;cursor:pointer;color:var(--text-tertiary,#94a3b8);font:750 10px/1.2 Inter,system-ui,sans-serif;letter-spacing:.4px;text-transform:uppercase}
+        .pref-limit-how>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:0;margin:0;padding:7px 4px 5px 4px;list-style:none;cursor:pointer;color:var(--text-tertiary,#94a3b8);font:750 10px/1.2 Inter,system-ui,sans-serif;letter-spacing:.4px;text-transform:uppercase}
+        .pref-limit-how-title{flex:1 1 auto;min-width:0}
         .pref-limit-how>summary::-webkit-details-marker{display:none}
         .pref-limit-how>summary::marker{content:none}
         .pref-limit-how>summary::before,.pref-limit-how>summary::after{content:none !important;display:none !important}
