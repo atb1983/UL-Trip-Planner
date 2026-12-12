@@ -3423,7 +3423,68 @@ function _ghostRow(name, entry) {
         });
       }
     } catch (_) { /* unreadable list → no mirror */ }
+    // NO MIRROR, A PLAN: read the TRIP's own record (user request 2026-12-12:
+    // "so the gear checklist can read it"). The mirror is written by the gear
+    // pack's bridge, which exists only while a pack is mounted; a plan created
+    // with none — the full planner, a fresh trip — left this band empty. The
+    // trip states its plan in `tripGate.sections.plan`, and that is what the
+    // band mirrors. The simulator keeps its own answer.
+    if (!out.length) out = _planGateMirrorRows();
     return out;
+  }
+
+  /** The trip's own plan section, as the mirror's rows (`[]` with no trip, on
+   *  the simulator, or for a trip saved before the gate existed). */
+  function _planGateMirrorRows() {
+    try {
+      if (typeof window === 'undefined') return [];
+      try { if (gearPackIsSimulatorSurface()) return []; } catch (_) { /* unknown surface */ }
+      var G = window.TripGate || null;
+      if (!G || typeof G.readGateSection !== 'function') return [];
+      var draft = null;
+      try { if (window.draftTripData && typeof window.draftTripData === 'object') draft = window.draftTripData; } catch (_) { draft = null; }
+      if (!draft) {
+        try {
+          var key = (typeof window.tdDraftKey === 'function') ? window.tdDraftKey() : 'td_shell_designer_draft';
+          var stored = window.localStorage ? window.localStorage.getItem(key) : null;
+          draft = stored ? JSON.parse(stored) : null;
+        } catch (_) { draft = null; }
+      }
+      var plan = draft ? G.readGateSection(draft, 'plan') : null;
+      if (!plan || typeof plan !== 'object') return [];
+      var rows = [];
+      var meals = Array.isArray(plan.meals) ? plan.meals : [];
+      for (var m = 0; m < meals.length; m++) {
+        var meal = meals[m] || {};
+        if (!meal.name) continue;
+        rows.push({
+          name: String(meal.name),
+          grams: Math.round(Number(meal.grams) || 0),
+          category: 'Cook & Hydration',
+          sub: 'Food',
+          icon: String(meal.icon || ''),
+          qty: Math.max(0, Math.round(Number(meal.servings) || 0)),
+          gather: '',
+          gatherUnit: 'L'
+        });
+      }
+      var hyd = Array.isArray(plan.hydration) ? plan.hydration : [];
+      for (var h = 0; h < hyd.length; h++) {
+        var row = hyd[h] || {};
+        if (!row.name) continue;
+        rows.push({
+          name: String(row.name),
+          grams: Math.round(Number(row.grams) || 0),
+          category: '',
+          sub: '',
+          icon: '',
+          qty: 0,
+          gather: '',
+          gatherUnit: 'L'
+        });
+      }
+      return rows;
+    } catch (_) { return []; }
   }
 
   /** The PLAN'S retired animals'-water row ("Pet Water 0.1L"), by normalized

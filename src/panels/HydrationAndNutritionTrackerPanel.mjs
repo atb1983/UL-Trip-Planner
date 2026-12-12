@@ -11452,6 +11452,14 @@
       // still appeared (the pack derives those itself): a plan section that
       // showed the bottles and none of the food (user report 2026-11-22: "also
       // the meals are missing there"). `_packBridge()` fails closed on its own.
+      // THE TRIP'S OWN RECORD IS WRITTEN EVEN WITH NO PACK HERE (user request
+      // 2026-12-12: "when create a plan, make sure the hydratation and
+      // nutrition plugin is writting the autofill data correctly to the trip. so
+      // the gear checklist can read it"). `syncPlanMeals` needs a mounted gear
+      // pack, and a plan created with none — the full planner, a fresh trip —
+      // left the trip stating no plan at all, so the checklist had nothing to
+      // read when it opened. The gate section is that record.
+      try { _syncPlanMealsToPack(); } catch (_) { /* the trip is best-effort */ }
       if (!_packBridge()) return 0;
       var handed = 0;
       try { handed += _packAllPickedMeals(); } catch (_) { /* no bridge */ }
