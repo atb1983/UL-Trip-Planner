@@ -7078,19 +7078,21 @@ async function runTests() {
     const railHtml = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Rail.html'), 'utf8');
 
     // Phone breakpoint + single-column grid with the rail on the bottom row.
-    t.assert(/@media \(max-width: 480px\)/.test(shellHtml),
-      'Shell.html defines the ≤480px phone breakpoint');
+    // The bar starts at 640px, where the topbar is hidden (user report
+    // 2026-12-12: a 480px bar left a vertical rail hidden on a 600px window).
+    t.assert(/@media \(max-width: 640px\)/.test(shellHtml),
+      'Shell.html defines the ≤640px phone breakpoint');
     t.assert(/grid-template-areas:\s*"topbar"\s*"header"\s*"canvas"\s*"footer"\s*"rail"/.test(shellHtml),
       'mobile grid places the rail on the bottom row (bottom tab bar)');
 
     // Desktop sidebar preferences must not be able to hide phone navigation.
-    t.assert(/@media \(max-width: 480px\)[\s\S]*#shell\.sidebar-disabled:not\(\.shell-mode-designing\) #shell-rail\s*\{[\s\S]*display: flex !important/.test(shellHtml),
+    t.assert(/@media \(max-width: 640px\)[\s\S]*#shell\.sidebar-disabled:not\(\.shell-mode-designing\) #shell-rail\s*\{[\s\S]*display: flex !important/.test(shellHtml),
       'disabled sidebar renders as the bottom bar on phones, but not inside the designer');
 
     // Rail re-lays horizontally inside the bar; plugin tabs scroll.
-    t.assert(/@media \(max-width: 480px\)[\s\S]*#shell\.active-new-shell #shell-rail\s*\{[\s\S]*flex-direction: row !important/.test(railHtml),
+    t.assert(/@media \(max-width: 640px\)[\s\S]*#shell\.active-new-shell #shell-rail\s*\{[\s\S]*flex-direction: row !important/.test(railHtml),
       'Rail.html re-lays the rail horizontally for the bottom tab bar');
-    t.assert(/@media \(max-width: 480px\)[\s\S]*rail-tablist-scroll[\s\S]*overflow-x: auto !important/.test(railHtml),
+    t.assert(/@media \(max-width: 640px\)[\s\S]*rail-tablist-scroll[\s\S]*overflow-x: auto !important/.test(railHtml),
       'plugin tabs scroll horizontally inside the bar');
 
     // Safe areas for notched devices.

@@ -695,6 +695,15 @@
     }
   }
 
+  /* Phone (≤480px): the two-column plan grid and the three-column quick links
+     were squeezed into 375px (user report 2026-12-12: "widgets are all over
+     the place"). One column, full width, in reading order. */
+  @media (max-width: 480px) {
+    .tp-grid { grid-template-columns: 1fr; }
+    .tp-quick-grid { grid-template-columns: 1fr; }
+    .map-telemetry-grid { grid-template-columns: 1fr 1fr !important; }
+  }
+
   @media (max-width: 767px) {
     .dashboard-widget-grid {
       grid-template-columns: 1fr;

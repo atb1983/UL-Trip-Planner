@@ -20,16 +20,11 @@
     padding-right: env(safe-area-inset-right);
   }
 
-  /* 44px minimum touch targets (AGENTS.md §5.2).
-     Two tiers: generic buttons only get the size floor (preserves their
-     own display/block/full-width layout — forcing inline-flex here would
-     shrink full-width buttons to content); compact icon-style controls
-     additionally get centered flex treatment. */
-  button,
-  [role="button"] {
-    min-height: 44px;
-    min-width: 44px;
-  }
+  /* 44px minimum touch targets (AGENTS.md §5.2) — on the CONTROLS that need
+     one, never on every button. A blanket `button { min-height:44px }` turned
+     each 24px row action, chip and stepper into a 44px tile and broke the
+     dashboard's rows (user report 2026-12-12: "the ctas are huge screwing up
+     the ui layout"). These selectors are icon/primary controls only. */
   .tab-btn,
   .header-btn,
   .filter-btn,
@@ -111,10 +106,19 @@
  * Scoped to #shell ids: no element gets a bare rule (AGENTS.md §5.1).
  */
 @media (max-width: 640px) {
-  #shell.active-new-shell {
-    /* topbar 0 (hidden) · header auto · canvas 1fr · footer 32px */
-    grid-template-rows: 0 auto 1fr 32px !important;
+  /* Shell.html makes the rail the last row on a phone (the bottom bar), so the
+     five rows stay five — only the hidden topbar's 34px becomes 0. Every
+     sidebar variant is named so no desktop track wins over this one. */
+  #shell.active-new-shell,
+  #shell.active-new-shell.sidebar-labels,
+  #shell.active-new-shell.sidebar-auto-hide,
+  #shell.active-new-shell.sidebar-disabled,
+  #shell.shell-mode-designing.active-new-shell {
+    grid-template-rows: 0 auto 1fr auto auto !important;
   }
+}
+
+@media (max-width: 640px) {
 
   #shell-topbar {
     display: none !important;
