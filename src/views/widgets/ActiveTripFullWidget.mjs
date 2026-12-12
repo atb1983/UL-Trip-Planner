@@ -7238,19 +7238,35 @@ function mountActiveTripFull(slotEl, props) {
   function _atResolveWaypointPlace(place) {
     var raw = String(place || '').trim();
     if (!raw) return '';
+    var low = raw.toLowerCase();
     var wps = [];
+    var saved = null;
     try {
-      var saved = (typeof window !== 'undefined' && window.RouteUiHelpers
+      saved = (typeof window !== 'undefined' && window.RouteUiHelpers
         && typeof window.RouteUiHelpers.findSavedRoute === 'function' && draft && draft.routeId)
         ? window.RouteUiHelpers.findSavedRoute(draft.routeId) : null;
       wps = (saved && Array.isArray(saved.waypoints)) ? saved.waypoints
         : ((draft && Array.isArray(draft.waypoints)) ? draft.waypoints : []);
-    } catch (_) { wps = []; }
+    } catch (_) { wps = []; saved = null; }
+
+    // Special return/home token used by check-ins.
+    if (low === 'wp-return' || low === 'return' || low === 'wp-home' || low === 'home') {
+      var origin = (draft && (draft.originName || draft.originLabel || draft.origin || draft.startName || draft.startLabel)) || (saved && (saved.originName || saved.originLabel || saved.origin)) || '';
+      if (origin && typeof origin === 'object') origin = origin.name || origin.label || origin.address || '';
+      origin = String(origin || '').trim();
+      if (origin) return _t('widget.activeTrip.lap.returnTo', 'Return to {place}', { place: origin });
+      var dest = (draft && (draft.destinationName || draft.destinationLabel || draft.destination || draft.destName || draft.dest)) || (saved && (saved.destinationName || saved.destinationLabel || saved.destination)) || '';
+      if (dest && typeof dest === 'object') dest = dest.name || dest.label || dest.address || '';
+      dest = String(dest || '').trim();
+      if (dest) return _t('widget.activeTrip.lap.returnTo', 'Return to {place}', { place: dest });
+      return _t('widget.activeTrip.lap.return', 'Return');
+    }
+
     var wp = null;
     for (var i = 0; i < wps.length; i++) {
       var w = wps[i] || {};
-      var wid = String(w.id || w.wpId || w.uid || '').trim();
-      if (wid && wid === raw) { wp = w; break; }
+      var wid = String(w.id || w.wpId || w.uid || w.key || '').trim();
+      if (wid && wid.toLowerCase() === low) { wp = w; break; }
     }
     if (!wp) {
       var m = /^wp-(\d+)$/i.exec(raw);
@@ -7259,8 +7275,22 @@ function mountActiveTripFull(slotEl, props) {
         if (idx >= 0 && idx < wps.length) wp = wps[idx];
       }
     }
-    if (!wp) return /^wp-\d+$/i.test(raw) ? raw : raw;
-    var name = String(wp.name || wp.label || wp.title || '').trim();
+    // Some routes store start/end as synthetic waypoints; also try destination.
+    if (!wp && (low === 'wp-dest' || low === 'destination' || low === 'dest')) {
+      var dname = (draft && (draft.destinationName || draft.destinationLabel || draft.destName)) || (saved && (saved.destinationName || saved.destinationLabel)) || '';
+      if (dname && typeof dname === 'object') dname = dname.name || dname.label || dname.address || '';
+      dname = String(dname || '').trim();
+      if (dname) return dname;
+      if (draft && draft.destination && typeof draft.destination === 'object') wp = draft.destination;
+    }
+
+    if (!wp) {
+      // If it already looks human (not wp-id), keep it.
+      if (!/^wp-[a-z0-9_-]+$/i.test(raw)) return raw;
+      // Last resort: show coordinates from draft destination/origin if ids match common names.
+      return raw;
+    }
+    var name = String(wp.name || wp.label || wp.title || wp.address || '').trim();
     if (name) return name;
     var lat = (wp.lat != null ? wp.lat : (wp.latitude != null ? wp.latitude : (Array.isArray(wp.coords) ? wp.coords[0] : (wp.location && wp.location.lat))));
     var lon = (wp.lon != null ? wp.lon : (wp.lng != null ? wp.lng : (wp.longitude != null ? wp.longitude : (Array.isArray(wp.coords) ? wp.coords[1] : (wp.location && (wp.location.lng != null ? wp.location.lng : wp.location.lon))))));
