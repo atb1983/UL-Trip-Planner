@@ -369,11 +369,9 @@ var _CSS = ''
   // keeps a floor so a chip cannot shrink into an unreadable stub; when three
   // chips plus "See all" still cannot fit, the HUD paints two instead (see
   // paintPois) — one line either way.
-  + '.rl-pois{display:flex;flex-wrap:nowrap;gap:6px;min-width:0;overflow:hidden}'
-  // Places hold their intrinsic width, so the row can be MEASURED (a shrinkable
-  // child never overflows, and an overflowing row is the only honest signal that
-  // three chips do not fit). When it does overflow, the HUD paints two and marks
-  // the row tight, and only then do the chips share the line by ellipsising.
+  + '.rl-pois{display:flex;flex-wrap:nowrap;gap:6px;min-width:0;align-items:center}'
+  + '.rl-pois-scroll{display:flex;flex-wrap:nowrap;gap:6px;min-width:0;overflow-x:auto;overflow-y:hidden;flex:1 1 auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}'
+  + '.rl-pois-scroll::-webkit-scrollbar{display:none}'
   + '.rl-poi{flex:0 0 auto;min-width:0}'
   + '.rl-pois[data-rl-pois-tight="1"] .rl-poi{flex:0 1 auto}'
   // A place beside the route wears the tint of its canonical point type (the
@@ -810,7 +808,7 @@ export function attachRouteLiveHud(opts) {
         // and repainted at two when three chips plus "See all" cannot share the
         // width — the names truncate inside their chips, they never wrap the row.
         var paintPois = function (maxN) {
-        var html = '';
+        var placesHtml = '';
         var maxChips = maxN;
         var shown = Math.min(chips.length, maxChips);
         for (var i = 0; i < shown; i++) {
@@ -831,7 +829,7 @@ export function attachRouteLiveHud(opts) {
           if (userPos && isFinite(Number(p.lat)) && isFinite(Number(p.lon))) {
             awayM = routeLiveDistanceM(userPos, { lat: Number(p.lat), lon: Number(p.lon) });
           }
-          html += '<button type="button" class="rl-poi rl-poi--place"'
+          placesHtml += '<button type="button" class="rl-poi rl-poi--place"'
             + ' data-rl-poi="' + poiIdx + '"'
             + (tint ? ' style="--rl-tint:' + _esc(tint) + '"' : '')
             + ' aria-label="' + _esc(_fmt(t, 'at.routeLive.centerOnPlace', 'Centre on {name}', { name: p.name }))
@@ -841,24 +839,17 @@ export function attachRouteLiveHud(opts) {
             + (awayM != null ? '<span class="rl-poi-dist">' + _esc(routeLiveDistanceLabel(awayM)) + '</span>' : '')
             + '</button>';
         }
+        var moreHtml = '';
         if (chips.length > maxChips) {
           var moreLbl = _fmt(t, 'at.routeLive.showAllPois', 'See all {n} places', { n: chips.length });
-          html += '<button type="button" class="rl-poi rl-poi--more" data-rl-pois-all="1"'
+          moreHtml = '<button type="button" class="rl-poi rl-poi--more" data-rl-pois-all="1"'
             + ' aria-label="' + _esc(moreLbl) + '">'
             + _esc(moreLbl) + '</button>';
         }
-        return html;
+        return '<div class="rl-pois-scroll" data-rl-pois-scroll>' + placesHtml + '</div>' + moreHtml;
         };
-        var tight = false;
         try { elPois.innerHTML = paintPois(3); } catch (_) {}
-        // Measured after paint. A hidden or detached HUD reports 0 width — there
-        // three is as good a reading as two, so the row keeps what it had.
-        var rowW = Number(elPois.clientWidth) || 0;
-        if (rowW > 0 && chips.length > 2 && Number(elPois.scrollWidth) > rowW + 1) {
-          tight = true;
-          try { elPois.innerHTML = paintPois(2); } catch (_) {}
-        }
-        setAttr(elPois, 'data-rl-pois-tight', tight ? '1' : '0');
+        setAttr(elPois, 'data-rl-pois-tight', '0');
       }
     }
     if (elUndo) {
