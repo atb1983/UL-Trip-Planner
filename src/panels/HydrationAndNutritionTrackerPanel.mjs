@@ -6910,12 +6910,16 @@
    * section so we separate them from the meals … we treat them in a uniform
    * way"). Both sections use the same `.hnp-sec` frame and the same row.
    */
-  function _mealsSectionHtml(inner, count) {
+  function _mealsSectionHtml(inner, count, units) {
     return '<div class="hnp-sec hnp-sec--meals" data-hnp-sec="meals">'
       + '<div class="hnp-sec-head">'
       + '<span class="hnp-sec-ico" aria-hidden="true">🍱</span>'
       + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.mealsSecTitle', 'Meals')) + '</span>'
-      + '<span class="hnp-sec-count">' + Number(count || 0) + '</span>'
+      // THE COUNT IS PORTIONS, NOT PICKS (user request 2026-12-12: "Meals should
+      // count the total of meals, including the units"). A day of two flapjacks
+      // and one porridge is three things to carry, not two lines — the row's own
+      // stepper is what the figure follows.
+      + '<span class="hnp-sec-count">' + Number(units || count || 0) + '</span>'
       // NO over-the-cap chip here (user request 2026-12-07: "per-meal hint"):
       // the section's figure said the bag was over but not WHICH meal put it
       // there, and the reader had to open rows to find out. The meal's own pane
@@ -7957,7 +7961,11 @@
       h += '<div class="hnp-note">' + _esc(_t('panel.hydrationNutrition.gapNote', 'Still short of the day — add another meal to cover the rest.')) + '</div>';
     }
     return _cardHtml('chosen', _chosenTitle(), '',
-      planBar + _carriedSummaryHtml(scen, ids.length) + _mealsSectionHtml(h, ids.length)
+      planBar + _carriedSummaryHtml(scen, ids.length) + _mealsSectionHtml(h, ids.length, (function () {
+        var units = 0;
+        for (var ui = 0; ui < ids.length; ui++) units += Math.max(0, Math.round(Number(chosen[ids[ui]]) || 0));
+        return units;
+      })())
         + (pack ? pack.html : '') + carryLimits);
   }
 
@@ -8031,10 +8039,22 @@
     var foodKg = _pickedFoodKg();
     if (!(foodKg > 0)) foodKg = Number((scen.resupply || {}).foodToCarryKg) || 0;
     if (!(foodKg > 0)) foodKg = Number(scen.foodKg) || 0;
+    // THE WHOLE LOAD, NOT ONLY THE BOTTLE (user request 2026-12-12: "missing the
+    // total water i.e. 3 L carry / 4.5L total"). The row states what the bag
+    // holds; the plan states what the day needs. With resupply planning on the
+    // two differ, and one figure alone made the card look short of its own plan.
+    var totalWaterL = 0;
+    try {
+      totalWaterL = Number(scen && (scen.totalWater != null
+        ? scen.totalWater
+        : (scen.plan && scen.plan.totalWater))) || 0;
+    } catch (_) { totalWaterL = 0; }
     var parts = [];
     if (hadWater && waterL > 0) {
+      var waterTxt = String(Math.round(waterL * 10) / 10);
+      if (totalWaterL > waterL + 0.05) waterTxt += ' / ' + String(Math.round(totalWaterL * 10) / 10);
       parts.push(_t('panel.hydrationNutrition.carrySumWater', '{n} L water')
-        .split('{n}').join(String(Math.round(waterL * 10) / 10)));
+        .split('{n}').join(waterTxt));
     }
     if (foodKg > 0) {
       parts.push(_t('panel.hydrationNutrition.carrySumFood', '{n} kg food')
