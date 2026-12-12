@@ -222,6 +222,7 @@ function loadSw(overrides) {
           () => resolve(new Response(SVG_BYTES, { headers: { 'Content-Type': 'image/svg+xml' } })),
           40));
       }
+      if (plan.plain === '503') return new Response('<html>outage</html>', { status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'text/html; charset=utf-8' } });
       // The app's image-based backdrop artwork, precached at install. Reached
       // only after the offline switch above, so `plain: 'throw'` takes it down
       // with everything else (an offline install caches nothing).
@@ -229,6 +230,7 @@ function loadSw(overrides) {
         const kind = plan.artwork || 'ok';
         if (kind === 'throw') throw new TypeError('Failed to fetch');
         if (kind === 'html') return new Response('<html>not an image</html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+        if (kind === '503') return new Response('<html>outage</html>', { status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'text/html; charset=utf-8' } });
         return new Response(SVG_BYTES, { headers: { 'Content-Type': 'image/svg+xml' } });
       }
       // Shell graph members (the module/style/font graph the shell boots with).
