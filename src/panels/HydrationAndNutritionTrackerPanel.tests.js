@@ -2280,11 +2280,11 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
       + ((overCap.match(/--hnp-stop:[\d.]+%/g) || []).join(', ') || 'none') + ')');
   t.assert(overCap.indexOf('hnp-row-limit') !== -1 && overCap.indexOf('gather 3.7 L') !== -1,
     'and the row states what has to be gathered');
-  // WHAT THE BAG HOLDS, not what the trip needs (user request 2026-12-07: "it
-  // should only pack 3L . so show 3L here"): the row's figure and weight are
-  // the heaviest leg's carry, and the trip total moves into its tooltip.
-  t.assert(overCap.indexOf('>3.0 L</span>') !== -1,
-    'the row states the 3 L it packs, not the 6.7 L the trip needs');
+  // WHAT THE BAG HOLDS vs what the trip needs (user request 2026-12-07/12): when
+  // over the carry limit the stepper shows "cap / total need" so +/- gives visible
+  // feedback (it changes the total) instead of appearing stuck at the cap.
+  t.assert(overCap.indexOf('>3.0 / 6.7 L</span>') !== -1,
+    'the row states the 3 L it packs and the 6.7 L the trip needs (cap / total)');
   // The row states its amount ONCE: "3.0 L" beside the stepper is already the
   // packed figure, so it is no longer repeated as "3.00 kg/L" on the same line
   // (audit 2026-12-07). Cook & soak water, which has no stepper, keeps its litres.

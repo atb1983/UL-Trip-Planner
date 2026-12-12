@@ -9179,7 +9179,20 @@
           };
         }
       }
-      var valueText = stepKey ? _fmtAdjustValue(stepKey, overPack != null ? overPack : _rowAmount(row)) : '';
+      var valueText = '';
+      if (stepKey) {
+        if (overPack != null && figs) {
+          // Over the carry limit the row carries the cap, but +/- changes the
+          // total need — show "cap / total" so the stepper gives visible feedback
+          // instead of appearing stuck at the cap.
+          var _totalNeed = Math.round((Number(overPack) + Math.max(0, Number(figs.gather) || 0)) * 10) / 10;
+          var _capTxt = _fmtAdjustValue(stepKey, overPack);
+          var _totalTxt = _fmtAdjustValue(stepKey, _totalNeed);
+          valueText = _capTxt.replace(/\s*(L|kg)\s*$/i, '') + ' / ' + _totalTxt;
+        } else {
+          valueText = _fmtAdjustValue(stepKey, _rowAmount(row));
+        }
+      }
       var valueTitle = '';
       if (overPack != null) {
         var unit = hydKey === 'water' ? 'L' : 'kg';
