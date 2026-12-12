@@ -533,15 +533,19 @@
     var mlTxt = function (ml) {
       return ml >= 1000 ? _fmt(ml / 1000) + ' L' : String(ml) + ' ml';
     };
-    if (useMl > 0) {
-      out += '<span class="htot-delta htot-delta--out" data-htot-delta="out">'
-        + _esc('\u2212' + mlTxt(useMl)) + '</span>';
-    }
-    if (inMl > 0) {
-      out += '<span class="htot-delta htot-delta--in" data-htot-delta="in">'
-        + _esc('+' + mlTxt(inMl)) + '</span>';
-    }
-    return out;
+    // ONE PILL, ONE FIGURE (user request 2026-12-12: "−10.84 L" and "+13.5 L"
+    // had no start point and read as two separate days). The pill states the
+    // day's NET: what the refills and the drinks left behind.
+    if (useMl <= 0 && inMl <= 0) return '';
+    var netMl = inMl - useMl;
+    var tone = netMl < 0 ? 'out' : 'in';
+    var sign = netMl < 0 ? '\u2212' : '+';
+    var txt = _t('widget.hydration.onTrailNetToday', '{n} today')
+      .replace('{n}', sign + mlTxt(Math.abs(netMl)));
+    return '<span class="htot-delta htot-delta--' + tone + '" data-htot-delta="net"'
+      + ' title="' + _esc(_t('widget.hydration.onTrailNetTodayTitle',
+        'Drunk minus refilled today')) + '">'
+      + _esc(txt) + '</span>';
   }
 
   function onTrailSupplyHtml(supply, waterRows, waterTotalL, waterLoggedL, rowCtx) {
@@ -1544,6 +1548,12 @@
           + _esc(_t('widget.hydration.onTrailGroupEaten', '{done} of {total} eaten')
             .replace('{done}', String(grp.done)).replace('{total}', String(rows.length)))
           + '</span></div>';
+      // WHAT IS LEFT COMES FIRST (user request 2026-12-12: finished rows sat
+      // between the open ones). A walker scans for what is still to eat, so a
+      // spent row sinks — and keeps its order inside each half.
+      rows = _openRowsFirst(rows, day, {
+        progress: progress, unitsMap: unitsMap, gramsMap: gramsMap
+      });
       h += _rowsHtml(rows, {
         day: day, progress: progress, unitsMap: unitsMap, gramsMap: gramsMap,
         partsOn: partsOn, openPart: openPart
@@ -1976,6 +1986,27 @@
   }
 
   /** Every water row's litres logged that day, for the dialog's paint. */
+  /**
+   * The rows still to eat, then the spent ones. Stable inside each half so a
+   * press only moves the row it states.
+   */
+  function _openRowsFirst(rows, day, ctx) {
+    var list = Array.isArray(rows) ? rows.slice() : [];
+    var c = ctx || {};
+    var done = function (it) {
+      var nm = String((it && it.name) || '');
+      if (!nm) return true;
+      var units = onTrailUnits(nm);
+      if (units > 1) return (Number(c.unitsMap && c.unitsMap[nm]) || 0) >= units;
+      var grams = _gramsFor(nm);
+      if (grams > 0) return (Number(c.gramsMap && c.gramsMap[nm]) || 0) > 0;
+      var p = c.progress && c.progress[nm];
+      if (p && typeof p === 'object' && Number(p.totalL) > 0) return Number(p.leftL) <= 0;
+      return _flagOn(day, nm);
+    };
+    return list.sort(function (a, b) { return (done(a) ? 1 : 0) - (done(b) ? 1 : 0); });
+  }
+
   function _progress(items, dayKey) {
     var out = {};
     var list = Array.isArray(items) ? items : [];
