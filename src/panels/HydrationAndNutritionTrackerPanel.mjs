@@ -8865,12 +8865,10 @@
           // that keeps stating the previous grams. Handed back as `oldName`, the
           // pack renames through its own checklist writer, so the tick and the
           // row's decisions travel with it.
-          var oldName = wantNow && wantNow !== String(wRow.name) ? wantNow : '';
-          bridge.addMealRow({
-            name: wRow.name, item: wRow.item, grams: wRow.weight,
-            category: wRow.category, sub: wRow.sub, hydKey: wRow.hydKey || '',
-            packed: false, oldName: oldName
-          });
+          // NO CHECKLIST ROW (user instruction 2026-12-12: one way, read-only).
+          // The stepped amount is already in the trip's plan section, written at
+          // the top of this pass, and that is what the checklist reads.
+          void wantNow;
         } catch (_) { /* the pack owns the write */ }
       }
       // PAINT NOW (user request: "make the meal planner's stepper repaint the
@@ -11377,52 +11375,15 @@
    * button: the press then runs the pack's bulk tick, which is what marks them
    * packed. Returns how many rows it added.
    */
-  function _packAllPendingRows(opts) {
-    var alsoPack = !!(opts && opts.packed);
-    var bridge = _packBridge();
-    if (!bridge || typeof bridge.addMealRow !== 'function') return 0;
-    // Same rule as `_syncDerivedRowsToPack`: with no trip of its own this
-    // surface's derived rows are the sandbox's, and a bulk press must not be a
-    // second road for them into the checklist.
+  function _packAllPendingRows() {
+    // ONE WAY (user instruction 2026-12-12: "it is never stored in the gear
+    // checklist. it is 1 way ok?"). This pass used to walk its derived rows and
+    // write each one into the checklist (`bridge.addMealRow`); the plan's own
+    // section on the trip is the record, and the gear checklist READS it. So the
+    // whole pass is the trip write, and it adds no checklist row.
     if (!_hasTrip()) return 0;
-    // DERIVED ROWS RECONCILE BY BASE FIRST. Their amount lives in the NAME
-    // ("Water Carry 2.8L"), so handing the new spelling to `addMealRow` — which
-    // adds by exact name — left the previous amount on the checklist and grew
-    // it by one row on every water change (user report: "it adds a new row of
-    // water carry every time I make a change"). `syncPlanRows` renames the row
-    // the pack already carries, and the `_packHasMeal` check below then skips
-    // it instead of adding a twin.
-    // Not when this paint already handed them (see `_planRowsHanded`): a second
-    // reconcile writes nothing and buys the pack a second repaint.
-    if (!_planRowsHanded) {
-      try { _syncDerivedRowsToPack(); _planRowsHanded = true; } catch (_) { /* the pack owns the write */ }
-    }
-    var rows = _bulkSubjectRows() || [];
-    var seen = {};
-    var added = 0;
-    for (var i = 0; i < rows.length; i++) {
-      var row = rows[i] || {};
-      // The animals' water never becomes a checklist row: it is inside the
-      // Water Carry (see `_syncDerivedRowsToPack`), so a bulk hand-over must not
-      // put it back on the list this change removed it from.
-      if (row._hydKey === 'petWater') continue;
-      var name = String(row.name || '');
-      if (!name || seen[name]) continue;
-      seen[name] = true;
-      if (_packHasMeal(name)) continue;
-      try {
-        // A derived row states its own filing; a picked MEAL has none, so it
-        // takes the plan's pair rather than the pack's unclassified fallback.
-        if (bridge.addMealRow({
-          name: name,
-          grams: Number(row.weight != null ? row.weight : row.wt) || 0,
-          category: row.category || _PLAN_MEAL_CATEGORY,
-          sub: row.sub || _PLAN_MEAL_SUB,
-          packed: alsoPack,
-        })) added++;
-      } catch (_) { /* the pack owns the write */ }
-    }
-    return added;
+    try { _syncDerivedRowsToPack(); _planRowsHanded = true; } catch (_) { /* the trip is best-effort */ }
+    return 0;
   }
 
   /**
@@ -11518,26 +11479,11 @@
     return _syncPackNow();
   }
 
-  function _packAllPickedMeals(opts) {
-    var alsoPack = !!(opts && opts.packed);
-    var store = _meals();
-    var sel = store ? store.getSelection(_tripKey()) : {};
-    var added = 0;
-    Object.keys(sel || {}).forEach(function (id) {
-      var n = Number(sel[id]) || 0;
-      if (n <= 0) return;
-      var meal = _mealById(id);
-      if (!meal) return;
-      var label = _mealName(meal);
-      if (!label) return;
-      // Presence alone is not enough: a row already on the checklist whose
-      // author the pack does not name is re-handed so `addMealRow` stamps the
-      // plan's authorship and repairs the placeholder's filing/weight. The call
-      // is idempotent and never changes the tick, so a settled row costs nothing.
-      if (_packHasMeal(label) && _packPlanAuthored(label)) return;
-      if (_addToPack(meal, n, { packed: alsoPack, fromSync: true })) added++;
-    });
-    return added;
+  function _packAllPickedMeals() {
+    // ONE WAY: a picked meal is a row of the trip's plan, never of the checklist
+    // (user instruction 2026-12-12). `_syncPackNow` writes the trip's plan
+    // section before it calls this pass, so the picks are already recorded.
+    return 0;
   }
 
   /**
@@ -11570,63 +11516,9 @@
    * count as packed — while the row's own 🎒 press says "this is in my bag"
    * and packs it (user request).
    */
-  function _addToPack(meal, servings, opts) {
-    var label = _mealName(meal);
-    // An EXPLICIT press also ticks the row (user request: "if the user clicks
-    // here we add to the gear pack checklist and also mark it as packed"), and
-    // so does the plan's own AUTO sync — in AUTO the plan owns the checklist.
-    var alsoPack = !!(opts && opts.packed);
-    var n = Math.max(1, Math.round(Number(servings) || 1));
-    var grams = Math.round(Number(meal && meal.grams) * n);
-    try {
-      // The button is not rendered while the plugin is off, but the pack may be
-      // switched off between a paint and a tap — refuse rather than write into
-      // a surface the user cannot see. The planner's OWN sync (`fromSync`) asks
-      // the BRIDGE instead: `_packAvailable()` answers "does this panel draw the
-      // pack strip", which is false on the dashboard and when the gear flag is
-      // off, while the checklist can be right beside the card — that gate kept
-      // every picked MEAL off it (user report 2026-11-22: "also the meals are
-      // missing there"). A bridge that is not listening still refuses below.
-      if (!_packAvailable() && !(opts && opts.fromSync)) {
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('⚠️ ' + _t('panel.hydrationNutrition.packOff', 'Gear pack is off — enable Gear Manager to pack meals'), 'error');
-        }
-        return false;
-      }
-      var bridge = _packBridge();
-      if (!bridge) {
-        // The pack's widget has not been published on this surface (or the
-        // Gear Manager is off). Say so rather than failing silently.
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('⚠️ ' + _t('panel.hydrationNutrition.packUnavailable', 'Gear pack is not available on this surface.'), 'error');
-        }
-        return false;
-      }
-      // The meal's own glyph travels with the row (user: "we are missing the
-      // meal´s emoji"): the gear checklist drew every planner meal with the
-      // category fallback (🍳) while this card showed 🥣/🍜/🍪.
-      return !!bridge.addMealRow({
-        name: label,
-        grams: grams,
-        // HOW MANY of it the plan picked. The row weighs servings × grams, so the
-        // weight alone cannot say "two of these" — the checklist had no way to
-        // draw that, and a meal picked twice looked exactly like one picked once
-        // (user request: "I was expecting to see Trail mix & jerky x 2"). The
-        // count rides on the row's authorship record and prints as × n beside
-        // the name; the NAME stays the plan's stable label, because it is the key
-        // both lists match on.
-        servings: n,
-        icon: String((meal && meal.icon) || '').trim() || undefined,
-        // The pair the pack files it by (see _PLAN_MEAL_CATEGORY).
-        category: _PLAN_MEAL_CATEGORY,
-        sub: _PLAN_MEAL_SUB,
-        packed: alsoPack
-      });
-    } catch (_) { return false; }
-  }
 
   /**
-   * Keep the pack's copy of a meal in step with the plan.
+   * Re-state the trip's plan after a meal's servings changed.
    *
    * The planner lists every meal it picks, so this weight write is the other
    * half of that promise: "Add to pack" used to record the row's weight once,
@@ -11644,8 +11536,9 @@
     // more way a dashboard figure becomes a real trip's packing list.
     if (_dashboardSurface()) return;
     try {
-      var bridge = _packBridge();
-      if (!bridge) return;
+      // NO PACK NEEDED (user instruction 2026-12-12: the checklist only READS
+      // the trip). The write below is the trip's plan section, so a surface with
+      // no gear pack still records the change.
       var meal = _mealById(id);
       if (!meal) return;
       var label = _mealName(meal);
@@ -11655,20 +11548,12 @@
       // Zero servings means it left the plan, not that it weighs nothing: the
       // pack row stays as the user last packed it.
       if (servings <= 0) return;
-      bridge.addMealRow({
-        name: label,
-        grams: Math.round(Number(meal.grams) * servings),
-        // The same count the weight was computed from, so a servings change moves
-        // the row's weight AND its × n together.
-        servings: Math.round(servings),
-        // The filing too: a servings change must not move the row back to the
-        // pack's unclassified bucket (see _PLAN_MEAL_CATEGORY).
-        category: _PLAN_MEAL_CATEGORY,
-        sub: _PLAN_MEAL_SUB,
-        // Presence only: a row this sync creates arrives UNPACKED — ticking it
-        // is the checklist's gesture, not the plan's.
-        packed: false
-      });
+      // NO CHECKLIST ROW (user instruction 2026-12-12: one way). The servings
+      // change is in the plan, so the trip's plan section is re-stated and the
+      // gear checklist reads the new weight from it.
+      void servings;
+      void label;
+      try { _writeTripGatePlan(); } catch (_) { /* the trip is best-effort */ }
     } catch (_) { /* no pack bridge → nothing to coordinate */ }
   }
 

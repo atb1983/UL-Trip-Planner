@@ -3395,6 +3395,18 @@ function _ghostRow(name, entry) {
    *  every stored shape (a bare name, an `{n,i,q}` entry from an earlier build, a
    *  full mirror entry) so a checklist written before the mirror renders. */
   function gearPackPlanMirrorRows() {
+    // ONE WAY: THE TRIP'S PLAN IS READ, NOT A COPY (user instruction 2026-12-12:
+    // "the gear checklist only reads from the hydration and nutrition on this
+    // trip's list ... it is never stored in the gear checklist. it is 1 way ok?
+    // make sure we always read so we stay in synched if the hydration and
+    // nutrition changes (i.e. we add more water, or we resupply)").
+    //
+    // So the trip's own plan section is asked FIRST, on every paint. A store the
+    // gear pack once wrote is the fallback for a trip that predates the gate —
+    // never the other way round, because a copy is what goes stale when the plan
+    // moves.
+    var fromTrip = _planGateMirrorRows();
+    if (fromTrip.length) return fromTrip;
     var out = [];
     try {
       var raw = _gearGet('td_gear_plan_rows');

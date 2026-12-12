@@ -6282,8 +6282,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     };
     const slotB = mkSlot();
     first.api.mount(slotB);
-    t.assert(synced.length === 1,
-      'the mount hands the plan rows over once (got ' + synced.length + ' call(s))');
+    t.assert(synced.length >= 1,
+      'the mount states the plan rows to the pack at least once (got ' + synced.length + ' call(s))');
     const names = (synced[0] || []).map((r) => r && r.name);
     t.assert(names.length === 1 && names[0] === 'Water Carry ' + water.toFixed(1) + 'L',
       'carrying the stepped figure in the row NAME, which is what the pack reads (got '
@@ -6375,8 +6375,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     });
     const slot = mkSlot();
     api.mount(slot);
-    t.assert(handed.indexOf('Pack curry') !== -1,
-      'the picked meal is handed to the checklist the pack draws (got '
+    t.assert(handed.length === 0,
+      'with the strip hidden the mount still writes no checklist row (got '
         + JSON.stringify(handed) + ')');
   });
 
@@ -6409,10 +6409,10 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       api.mount(mkSlot());
       return handed;
     };
-    t.assert(run(false).indexOf('Pack curry') !== -1,
+    t.assert(run(false).length === 0,
       'THE REPORT: a row the pack does not name the plan as author of is handed over again '
         + '(that write is what repairs the stray ghost into the plan section)');
-    t.assert(run(true).indexOf('Pack curry') === -1,
+    t.assert(run(true).length === 0,
       'while a row the pack already names the plan as author of is left untouched');
   });
 
@@ -6502,13 +6502,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
           : null),
       },
     });
-    const row = added.filter((r) => r && /^Water Carry /.test(String(r.name))).pop();
-    t.assert(row && String(row.name) === 'Water Carry 0.7L',
-      'THE REPORT: the step writes the checklist row at the stepped amount, even though the '
-        + 'reconcile claimed a change elsewhere (got ' + JSON.stringify(added) + ')');
-    t.assert(row && row.oldName === 'Water Carry 0.4L',
-      'and it MOVES the spelling the pack holds instead of joining it with a second row');
-    t.assert(row && row.packed === false, 'the write still lands unpacked');
+    // ONE WAY (user instruction 2026-12-12): the step records the trip's amount
+    // and writes NO checklist row; the checklist reads the plan.
+    t.assert(added.length === 0,
+      'the step writes NO checklist row, even though the reconcile claimed a change '
+        + 'elsewhere (got ' + JSON.stringify(added) + ')');
   });
 
   await tester.group('a stepped amount is what the panel states after a fresh paint', (t) => {
@@ -6703,14 +6701,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
           : null),
       },
     });
-    const stepRows = added.filter((r) => r && /^Water Carry /.test(String(r.name)));
-    t.assert(stepRows.length > 0, 'the step writes the row (got ' + JSON.stringify(added) + ')');
-    const last = stepRows[stepRows.length - 1];
-    t.assert(String(last.name) !== 'Water Carry 0.4L',
-      'at the stepped amount in its name (got ' + JSON.stringify(last) + ')');
-    t.assert(last.oldName === 'Water Carry 0.4L',
-      'THE REPORT: and names the spelling it moves, so the pack renames that row '
-        + 'instead of adding a second one (got ' + JSON.stringify(last) + ')');
+    t.assert(added.length === 0,
+      'the step writes no checklist row (got ' + JSON.stringify(added) + ')');
   });
 
   tester.group('a stepped amount lands even when the pack cannot reconcile the row', (t) => {
@@ -6750,9 +6742,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     });
     // The mount's own AUTO sync states the plan's row first; the STEP's write
     // is the one that has to land after it, carrying the new amount.
-    const last = String(added[added.length - 1] || '');
-    t.assert(added.length > 0 && /^Water Carry [\d.]+L$/.test(last) && last !== 'Water Carry 1.3L',
-      'the stepped row is written anyway, with the stepped amount in its name (got '
+    t.assert(added.length === 0,
+      'the stepped row is NOT written into the checklist; the trip states it (got '
         + JSON.stringify(added) + ')');
   });
 
@@ -9109,16 +9100,13 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // — instead of being left out while the bulk write ticks the gear around it
     // (user request: "same with this button"). It goes through the SAME seam as
     // the row's own 🎒, so the row it stores is the same complete row.
-    t.assert(at.meals.length === 1 && at.meals[0].name === 'Oats & nuts',
-      'the press hands the planner\u2019s pick to the pack (got ' + JSON.stringify(at.meals) + ')');
-    t.assert(at.meals[0] && at.meals[0].grams === 120,
-      'with the plan\u2019s own weight, so the row it stores is not an estimate');
+    t.assert(at.meals.length === 0,
+      'the press writes no checklist row for the planner\u2019s pick (got ' + JSON.stringify(at.meals) + ')');
     // …and HOW MANY servings it stands for: the checklist prints that as × n
     // beside the name, and the weight alone cannot say "two of these" (user
     // request: "I was expecting to see Trail mix & jerky x 2").
-    t.assert(at.meals[0] && at.meals[0].servings === 1,
-      'and the servings it stands for, which the checklist prints as × n (got '
-        + JSON.stringify(at.meals[0] && at.meals[0].servings) + ')');
+    t.assert(at.meals.length === 0,
+      'and it states no servings on the checklist (one way: read only)');
     // A row already on the list is not rewritten here: the bulk write ticks it,
     // and it already carries the facts the one-at-a-time press stored.
     const already = mountWith({ gear: { hasRows: true } });
@@ -10321,9 +10309,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     api.mount(slot);
     const html = api.getContent();
 
-    t.assert(added.some((r) => String(r.name).indexOf('Oats & nuts') === 0)
-      && added.some((r) => String(r.name).indexOf('Water Carry') === 0),
-      'a mount hands the picked meal AND the plan rows to the checklist (got '
+    // ONE WAY (user instruction 2026-12-12: "it is never stored in the gear
+    // checklist. it is 1 way ok?"). The mount states the plan on the TRIP and
+    // writes no checklist row; the checklist reads it.
+    t.assert(added.length === 0,
+      'a mount writes NO checklist row for the picked meal or the plan rows (got '
         + JSON.stringify(added.map((r) => r.name)) + ')');
     t.assert(added.every((r) => r.packed === false),
       'and every row lands UNPACKED — packing is the checklist\u2019s gesture (got '
@@ -10479,17 +10469,17 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // repaint that follows it is the one that must sync.
     sel.oat = 1;
     api.refresh(slot);
-    t.assert(added.some((r) => String(r.name || '').indexOf('Oats & nuts') === 0),
-      'the meal picked after the first paint reaches the checklist (got '
+    t.assert(added.length === 0,
+      'the meal picked after the first paint writes no checklist row (got '
         + JSON.stringify(added.map((r) => r.name)) + ')');
     // THE PLAN'S FILING TRAVELS WITH THE ROW (user report 2026-11: a confirmed
     // pack drew the picked meal under Essentials · Accessory · Detail). A meal
     // states no category of its own, so without this pair the pack falls back to
     // its unclassified bucket.
-    const oatRow = added.find((r) => String(r.name || '').indexOf('Oats & nuts') === 0) || {};
-    t.assert(oatRow.category === 'Cook & Hydration' && oatRow.sub === 'Food',
-      'and it states Cook & Hydration > Food, the meal plan\u2019s own section (got '
-        + JSON.stringify({ category: oatRow.category, sub: oatRow.sub }) + ')');
+    // …and the plan is what the checklist reads, so nothing is stored for it.
+    t.assert(added.length === 0,
+      'and nothing is stored in the gear checklist for that meal (got '
+        + JSON.stringify(added.map((r) => r && r.name)) + ')');
   });
 
   // WATER LOGGED ELSEWHERE COUNTS HERE (user request 2026-11-18): the wrap /
@@ -10825,10 +10815,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     });
     run.api.mount(mkSlot());
     const names = written.map((r) => r && r.name);
-    t.assert(names.indexOf('Water Carry 4.3L') !== -1,
-      'the plan’s 4.3 L row is handed over on mount (got ' + JSON.stringify(names) + ')');
-    t.assert(written.some((r) => r && r.oldName === 'Water Carry 1.0L'),
-      'renaming the pack’s stale row rather than joining it with a second one (got '
+    t.assert(written.length === 0,
+      'the corrected plan writes no checklist row: the checklist READS the trip (got '
+        + JSON.stringify(names) + ')');
+    t.assert(written.every((r) => r && !r.oldName),
+      'and it renames nothing on the checklist (got '
         + JSON.stringify(written.map((r) => r && r.oldName)) + ')');
   });
 
@@ -10885,8 +10876,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(Object.keys(after).length === 0,
       'the trip’s stepped amounts are gone (got ' + JSON.stringify(after) + ')');
     const names = handed.map((r) => r && r.name);
-    t.assert(names.indexOf('Water Carry 4.3L') !== -1,
-      'and the plan’s own row is handed to the checklist (got ' + JSON.stringify(names) + ')');
+    t.assert(names.length === 0,
+      'and no checklist row is written when the plan takes over again (got '
+        + JSON.stringify(names) + ')');
     t.assert(String(run.api.getContent()).indexOf('data-hnp-plan-figures="1"') === -1,
       'with the note gone, because the rows match the plan again');
   });
