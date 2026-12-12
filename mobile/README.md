@@ -61,11 +61,11 @@ npm run open:ios      # opens Xcode (run from there)
 npm run open:android  # opens Android Studio (run from there)
 ```
 
-## Android test build (hosted production app)
+## Android build (bundled offline shell)
 
-The Android test build currently loads the hosted production app directly via Capacitor `server.url` (`https://trip-dialed-app.onrender.com`). This is the safest short-term path for login/Google auth/session cookies because auth stays on the hosted origin.
+The Android build loads bundled web assets from `../public` (`webDir`) so the app can open offline from scratch (no server connection required for first load). Build/sync assets first (`npm run apk:full` or `npm run build:web && npx cap sync android`).
 
-Tradeoff: it behaves like a remote-wrapper shell for web content (not the full bundled/offline web model). The Capacitor native shell/plugins still ship in the APK. Remove `server.url` only after the bundled-shell mobile auth/session go/no-go is solved.
+Hosted-login note: loading from the bundled shell means auth/session/CSRF behavior must be validated for the mobile origin before relying on hosted account login. For temporary hosted-origin testing only, you can set `server.url` in `capacitor.config.json`, but that makes the app depend on the remote server and is not offline-from-scratch.
 
 ## Build the Android APK
 
