@@ -770,8 +770,15 @@
 /* A share of the row above, not a sibling: the meals' cook water sits indented
    under Water Carry (one bag, one headline, a breakdown beneath). The frame
    recedes so the indent reads as a hierarchy rather than another consumable. */
-.hnp-row--pack.is-sub{margin-left:16px;padding-left:8px;background:rgba(255,255,255,.012);border-color:rgba(255,255,255,.04)}
-.hnp-row--pack.is-sub .hnp-row-ico{font-size:11px;opacity:.8}
+/* ONE ROW WE CAN CHANGE, TWO NOTES UNDER IT (user request 2026-12-12: "the
+   water carry is the only one we can change … the pet water or carry to cook
+   rows are subrows of that water carry and those are only indications"). The
+   shares keep their own line — so the reader still sees what the meals and the
+   animals need — but they lose the frame, the icon box and the height of a
+   consumable, so the group reads as ONE bottle with a breakdown. */
+.hnp-row--pack.is-sub{margin-left:18px;padding:2px 0 2px 8px;min-height:0;background:none;border:0;border-left:1px solid rgba(255,255,255,.07);border-radius:0;opacity:.92}
+.hnp-row--pack.is-sub .hnp-row-ico{display:none}
+.hnp-row--pack.is-sub .hnp-row-name{font-weight:600;color:var(--text-secondary,#94a3b8)}
 
 /* When the head carries both, the chip takes the free space and the count sits
    beside it; on its own the count keeps the right edge (its base rule). */
