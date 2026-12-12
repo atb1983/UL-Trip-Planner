@@ -549,6 +549,19 @@
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
     slotEl.innerHTML = _tpl();
+    // THE SAME ⋯ MENU AS EVERY OTHER CARD (user report 2026-12-12: "doesn't have
+    // the widget options button as the other widgets"). This card is a legacy
+    // `ov-card`, not a registry slot, so nothing attached one. The menu is the
+    // shared WidgetActionMenu, attached to the card's own host: collapse works
+    // because the card already renders `widget-mini-preview`, and Hide is keyed
+    // by the card's id.
+    try {
+      if (typeof window !== 'undefined' && window.widgetActionMenu
+        && typeof window.widgetActionMenu.attach === 'function') {
+        slotEl.removeAttribute('data-wam-wired');
+        window.widgetActionMenu.attach(slotEl, 'TripTimer', null, 'ov-timer-card');
+      }
+    } catch (_) { /* no menu is not a broken card */ }
 
     var draft = props.draft || readTripDraft() || {};
 
@@ -627,11 +640,11 @@
       });
     }
 
-    // Border accent — amber while a break is running, so the card's own edge
-    // carries the state too (colour is never the ONLY carrier: the badge and the
-    // sub line both say "on break" in words).
-    var card = slotEl.querySelector('#ov-timer-card');
-    if (card && card.style) card.style.borderLeft = '4px solid ' + (breakLabel ? '#f59e0b' : '#10b981');
+    // NO COLOURED EDGE (user request 2026-12-12: "it got an extra left tint green
+    // that needs to be removed"). The card used to paint its own left border
+    // green (live) or amber (on break); the state is already stated in words by
+    // the badge and the sub line, so the edge was decoration the other cards do
+    // not have.
 
     // ── Live interval: tick the elapsed timer every second when active
     if (_timerInterval) clearInterval(_timerInterval);
