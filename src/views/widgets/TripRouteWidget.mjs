@@ -2481,8 +2481,18 @@
     }
     // Land where the door said: a chip that opens the top of the dialog makes
     // the user find the section they asked for.
+    // THE STOPS CHIP IS THE DIRECTIONS DOOR (user report 2026-12-12: "tapping
+    // here should show a dialog with the step by step info"). The chip is drawn
+    // only when the route HAS turn-by-turn steps, so that is what its press must
+    // land on; the stops list stays one section below it, for whoever wants it.
+    var landOn = String(section || 'timing');
+    if (landOn === 'stops') {
+      var stepsHead = null;
+      try { stepsHead = overlay.querySelector('#tr-brief-steps'); } catch (_) { stepsHead = null; }
+      if (stepsHead) landOn = 'steps';
+    }
     var target = null;
-    try { target = overlay.querySelector('#tr-brief-' + String(section || 'timing')); } catch (_) { target = null; }
+    try { target = overlay.querySelector('#tr-brief-' + landOn); } catch (_) { target = null; }
     if (target) {
       if (typeof target.scrollIntoView === 'function') {
         try { target.scrollIntoView({ block: 'start' }); } catch (_) {}

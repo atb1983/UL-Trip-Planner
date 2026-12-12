@@ -1222,6 +1222,80 @@ const tester = new SimpleTester();
       'the map is told which check-in bucket this ride uses (got ' + props.routeKey + ')');
   });
 
+  // User report 2026-12-12: "tapping here [the Stops chip] should show a dialog
+  // with the step by step info". The chip is drawn only when the route HAS
+  // steps, so its press must land on them — it used to open the stops list and
+  // leave the directions one section above, where nobody looked.
+  await tester.group('the Stops chip opens the dialog on the step-by-step list', (t) => {
+    const g = checkinGlobals(null);
+    const modals = [];
+    const asked = [];
+    const overlay = {
+      querySelector: function (sel) {
+        asked.push(sel);
+        return sel === '#tr-brief-steps'
+          ? { scrollIntoView: function () {}, focus: function () {} }
+          : null;
+      }
+    };
+    const { sandbox } = runSandbox({
+      localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins,
+      globalShowSharedModal: function (opts) { modals.push(opts); return overlay; },
+      UL_ICONS: { svgRoute: '<svg></svg>', svgMountain: '<svg></svg>', svgPin: '<svg></svg>', svgCompass: '<svg></svg>' },
+      RouteUiHelpers: {
+        computeRouteStats: function () {
+          return { dist: 12.4, ascent: 640, descent: 120, duration: 14400, legs: [0, 12.4] };
+        },
+        routeSteps: function () {
+          return [{ instruction: 'Turn left at the gate' }, { instruction: 'Follow the river' }];
+        },
+        routeStepsHtml: function () {
+          return '<ol class="tr-brief-step-list"><li class="tr-brief-step-row">Turn left at the gate</li></ol>';
+        },
+        routeLinePoints: function () {
+          return [{ lat: 40.1, lon: -3.1 }, { lat: 40.2, lon: -3.2 }];
+        },
+        routePoisNearby: function () { return []; }
+      }
+    });
+    sandbox.atComposePreStartBriefing = function () {
+      return { beforeStart: true, durationLabel: '2h' };
+    };
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, {
+      routeData: {
+        routeId: 'r4', routeName: 'Ciudad Real → Malagón', transportMode: 'walk',
+        waypoints: [
+          { lat: 40.1, lon: -3.1, name: 'Start' },
+          { lat: 40.2, lon: -3.2, name: 'End' }
+        ],
+        routeFeature: {
+          type: 'Feature',
+          properties: { segments: [{ steps: [{ instruction: 'Turn left at the gate' }] }] },
+          geometry: { type: 'LineString', coordinates: [[-3.1, 40.1], [-3.15, 40.15], [-3.2, 40.2]] }
+        }
+      }
+    });
+    const body = bodyMarkup(slot.innerHTML);
+    t.assert(body.indexOf('data-tr-plan-open="stops"') !== -1,
+      'the Stops chip is offered when the route has steps');
+    const root = slot.querySelector('.tr-widget-root');
+    const chip = createMockElement('button', { 'data-tr-plan-open': 'stops' });
+    root.trigger('click', {
+      target: { closest: (sel) => (sel === '[data-tr-plan-open]' ? chip : null) },
+      stopPropagation() {}
+    });
+    t.assert(modals.length === 1, 'the press opens the briefing dialog (got ' + modals.length + ')');
+    const html = String((modals[0] && modals[0].bodyHtml) || '');
+    t.assert(html.indexOf('Step by step') !== -1 && html.indexOf('Turn left at the gate') !== -1,
+      'the dialog carries the turn-by-turn list, not only the stops');
+    t.assert(asked.indexOf('#tr-brief-steps') !== -1,
+      'and it lands on the step-by-step section (asked for: ' + JSON.stringify(asked) + ')');
+    t.assert(asked.indexOf('#tr-brief-stops') === -1,
+      'not on the stops list below the directions');
+  });
+
   // The preview host is the SHARED one — the same markup contract as the
   // location picker's preview and the Saved Routes route preview, so the app
   // has one preview box instead of a per-widget copy (user request).
