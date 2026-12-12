@@ -7453,6 +7453,13 @@
     var waterSum = _coverageSum(recRows, ['water', 'petWater', 'cookWater']);
     var waterTarget = Math.round(waterSum.target * 100) / 100;
     var waterCarried = Math.round(waterSum.carried * 100) / 100;
+    var waterFig = _resupplyFigures(scen, 'water');
+    // When resupply applies, use the same pack+gather total as the pack section
+    // so the coverage value matches the row/limit (avoid mixed sources).
+    if (waterFig) {
+      var _wTotal = Math.round((Number(waterFig.pack) + Math.max(0, Number(waterFig.gather) || 0)) * 10) / 10;
+      if (_wTotal > 0) { waterTarget = _wTotal; waterCarried = _wTotal; }
+    }
     if (waterTarget > 0 && waterCarried > 0) {
       var waterGather = _resupplyGatherHtml(scen, 'water');
       var wpct = Math.round((waterCarried / waterTarget) * 100);
@@ -9193,7 +9200,11 @@
           // Over the carry limit the row carries the cap, but +/- changes the
           // total need — show "cap / total" so the stepper gives visible feedback
           // instead of appearing stuck at the cap.
-          var _totalNeed = Math.round((Number(overPack) + Math.max(0, Number(figs.gather) || 0)) * 10) / 10;
+          var _adjTotal = (_packAdjust && _packAdjust[stepKey] != null) ? Number(_packAdjust[stepKey]) : _rowAmount(row);
+          var _totalNeed = Math.max(0, Number(_adjTotal) || 0);
+          if (!(_totalNeed > 0) || _totalNeed <= Number(overPack)) {
+            _totalNeed = Math.round((Number(overPack) + Math.max(0, Number(figs.gather) || 0)) * 10) / 10;
+          }
           var _capTxt = _fmtAdjustValue(stepKey, overPack);
           var _totalTxt = _fmtAdjustValue(stepKey, _totalNeed);
           valueText = _capTxt.replace(/\s*(L|kg)\s*$/i, '') + ' / ' + _totalTxt;
