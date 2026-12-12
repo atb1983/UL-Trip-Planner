@@ -3481,11 +3481,18 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
             hydKey: planHydKey,
             glyph: _planMirrorGlyph(planHydKey)
           };
-          if (planHydKey) planHydList.push(planEntry);
-          else planFoodList.push(planEntry);
-          var planBaseSeen2 = '';
-          try { planBaseSeen2 = _planNameBase(planName) || _normGearName(planName); } catch (_) { planBaseSeen2 = _normGearName(planName); }
-          if (planBaseSeen2) _planDrawnBases[planBaseSeen2] = true;
+          // A KEY IS NOT A NAME (user report 2026-12-12: the band's first row read
+          // "bakedoatflapjack", with no amount and no meal mark). An older build
+          // stored the plan's rows by their normalized key; the plan states a
+          // readable name, so a key-shaped row draws nothing here and the
+          // mirror's own row for that meal stands in its place.
+          if (planName && planName !== _normGearName(planName)) {
+            if (planHydKey) planHydList.push(planEntry);
+            else planFoodList.push(planEntry);
+            var planBaseSeen2 = '';
+            try { planBaseSeen2 = _planNameBase(planName) || _normGearName(planName); } catch (_) { planBaseSeen2 = _normGearName(planName); }
+            if (planBaseSeen2) _planDrawnBases[planBaseSeen2] = true;
+          }
         } else if (gSub) {
           if (!subBuckets[gSub]) subBuckets[gSub] = { rows: [], missingN: 0, itemsN: 0 };
           subBuckets[gSub].rows.push({ k: _normGearName(g._name) || _esc(g._name), html: gRowHtml, missing: false, disp: _normGearName(String(gDispName || g._name || '')) });
