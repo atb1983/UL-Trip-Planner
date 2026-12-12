@@ -67,6 +67,9 @@ var WR_CSS = ''
   + '.wr-pois-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}'
   + '.wr-pois-title{font-size:9px;font-weight:850;letter-spacing:.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
   + '.wr-pois-count{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:700;}'
+  + '.wr-pois-all{margin-left:auto;border:0;background:transparent;color:var(--accent,#06b6d4);font:700 10px/1.2 Inter,system-ui,sans-serif;cursor:pointer;padding:4px 0;white-space:nowrap}'
+  + '.wr-pois-all:hover{text-decoration:underline;text-underline-offset:2px}'
+  + '.wr-pois-all:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:4px}'
   + '.wr-poi-list{display:flex;flex-direction:column;gap:6px;}'
   + '.wr-source-card{background:rgba(15,23,42,0.5);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-sm,6px);padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;transition:all 0.15s ease;}'
   + '.wr-source-card:hover{background:rgba(255,255,255,0.04);border-color:rgba(6,182,212,0.25);}'
@@ -1719,7 +1722,7 @@ function _renderNearbyPois(props, opts) {
   var savedNote = wideOnly
     ? '<div class="wr-pois-saved" role="note">' + _esc(_t('widget.nearbyTrails.wideNearbyNote', 'Nothing on the route line — nearest saved places, up to {n} km away').replace('{n}', String(POI_WIDE_NEARBY_KM))) + '</div>'
     : '';
-  return '<div class="wr-pois"><div class="wr-pois-head"><span class="wr-pois-title">' + _esc(_t('widget.nearbyTrails.nearbyPois', 'Nearby POIs')) + '</span><span class="wr-pois-count" title="' + _esc(_t('widget.nearbyTrails.poiTotalTitle', '{n} nearby places in total').replace('{n}', String(total))) + '" aria-label="' + _esc(_t('widget.nearbyTrails.poiTotalTitle', '{n} nearby places in total').replace('{n}', String(total))) + '">' + total + '</span></div>'
+  return '<div class="wr-pois"><div class="wr-pois-head"><span class="wr-pois-title">' + _esc(_t('widget.nearbyTrails.nearbyPois', 'Nearby POIs')) + '</span><span class="wr-pois-count" title="' + _esc(_t('widget.nearbyTrails.poiTotalTitle', '{n} nearby places in total').replace('{n}', String(total))) + '" aria-label="' + _esc(_t('widget.nearbyTrails.poiTotalTitle', '{n} nearby places in total').replace('{n}', String(total))) + '">' + total + '</span><button type="button" class="wr-pois-all" data-wr-pois-all="1" aria-label="' + _esc(_t('widget.nearbyTrails.seeAllPois', 'See all places')) + '">' + _esc(_t('widget.nearbyTrails.seeAllPois', 'See all places')) + '</button></div>'
     + savedNote
     + '<div class="wr-poi-list">' + rows + '</div></div>';
 }
@@ -2005,6 +2008,23 @@ function _openPoiRow(rowEl, props) {
   } catch (_) { /* no toast seam */ }
 }
 
+function _openAllPois() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalOpenActiveTripMap === 'function') {
+      window.globalOpenActiveTripMap({ openTab: 'pois' });
+      return true;
+    }
+  } catch (_) {}
+  try {
+    var ri = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+    if (ri && typeof ri.mountPanel === 'function') {
+      ri.mountPanel('map', { openTab: 'pois', readOnly: true }, { push: true, fullscreen: true });
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
 function _wireBodyControls(slotEl, props, cat) {
   // ONE delegated pair on the card body, so the POI rows stay tappable across
   // every re-render (the rows are rebuilt by innerHTML). The props are read at
@@ -2013,6 +2033,12 @@ function _wireBodyControls(slotEl, props, cat) {
   if (typeof slotEl.addEventListener === 'function' && !slotEl.__wrPoiBound) {
     slotEl.__wrPoiBound = true;
     slotEl.addEventListener('click', function (ev) {
+      var allBtn = (ev && ev.target && typeof ev.target.closest === 'function') ? ev.target.closest('[data-wr-pois-all]') : null;
+      if (allBtn) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        _openAllPois();
+        return;
+      }
       var rowEl = _poiRowEl(ev && ev.target);
       if (!rowEl) return;
       if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
@@ -2020,6 +2046,12 @@ function _wireBodyControls(slotEl, props, cat) {
     });
     slotEl.addEventListener('keydown', function (ev) {
       if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+      var allBtn = (ev && ev.target && typeof ev.target.closest === 'function') ? ev.target.closest('[data-wr-pois-all]') : null;
+      if (allBtn) {
+        if (typeof ev.preventDefault === 'function') ev.preventDefault();
+        _openAllPois();
+        return;
+      }
       var rowEl = _poiRowEl(ev.target);
       if (!rowEl) return;
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
