@@ -2721,11 +2721,19 @@
             // rows strike out and toast as success, taking it back is a removal.
             var wasLogged = String(logBtn.getAttribute('aria-pressed')) === 'true'
               || String(logBtn.getAttribute('aria-pressed')) === 'mixed';
-            toggleOnTrailItem(name, day);
+            var applied = toggleOnTrailItem(name, day);
             var isWaterRow = onTrailCategory({ name: name }) === 'water';
             if (!wasLogged && !isWaterRow) eatSound();
             reply(onTrailReplyText(name, day), wasLogged ? 'info' : 'success');
+            // REPAINT TWICE (user report 2026-12-12: "it is not updated when I
+            // tap on it until we reload the dialog"). The press answers at once,
+            // but a serving lands in the journal a moment later, so the first
+            // repaint drew the state before the write. The second paints what
+            // the write left behind.
             repaint();
+            if (applied && typeof applied.then === 'function') {
+              try { applied.then(repaint, repaint); } catch (_) { /* sync write */ }
+            }
           });
         }
       });
