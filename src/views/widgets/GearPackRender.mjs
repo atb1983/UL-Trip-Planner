@@ -1413,17 +1413,63 @@ function _tierWord(which) {
   // surfaces both call this one builder; the optimizer owns the same
   // `.pack-summary-modal` view for its simulator data, so there is no second
   // checklist summary design to keep in sync.
+  /**
+   * THE PLAN'S OWN BAND, inside the pack summary (user request 2026-12-12: "in
+   * the summary, mention the hydration and nutrition group's data and
+   * consumable weight").
+   *
+   * It is the SAME band the checklist draws (`_planSectionHtml`), built from the
+   * trip's plan, so the summary cannot describe the plan a second way: the group
+   * counts, the rows with their amounts and the one row's worth of weight.
+   */
+  function _packSummaryPlanHtml(planRows) {
+    if (!planRows || !planRows.length) return '';
+    var foodRows = '';
+    var foodN = 0;
+    var hydRows = '';
+    var hydN = 0;
+    var totalG = 0;
+    for (var i = 0; i < planRows.length; i++) {
+      var row = planRows[i] || {};
+      var name = String(row.name || '').trim();
+      if (!name) continue;
+      var hydKey = '';
+      try { hydKey = gearPackHydrationKeyForName(name) || ''; } catch (_) { hydKey = ''; }
+      var grams = Math.max(0, Math.round(Number(row.grams) || 0));
+      var entry = {
+        name: name,
+        icon: String(row.icon || ''),
+        grams: grams,
+        hydKey: hydKey,
+        glyph: _planMirrorGlyph(hydKey)
+      };
+      totalG += grams;
+      if (hydKey) { hydRows += _planMirrorRowHtml(entry); hydN++; }
+      else { foodRows += _planMirrorRowHtml(entry); foodN++; }
+    }
+    return _planSectionHtml(foodRows, foodN, _tR, hydRows, hydN, totalG);
+  }
+
   function _buildPackSummaryModalHtml(filtered, packed, opts) {
     opts = opts || {};
     var model = _packSummaryModel(filtered || [], packed || {});
-    var totalWt = model.packedWt + model.wornWt + model.consWt;
+    // THE PLAN'S CONSUMABLES COUNT IN THIS SUMMARY TOO: its food and water are
+    // carried weight that burns off, and they are read from the trip rather than
+    // stored on the checklist (user request 2026-12-12).
+    var planRows = [];
+    try { planRows = gearPackPlanMirrorRows() || []; } catch (_) { planRows = []; }
+    var planG = 0;
+    for (var pri = 0; pri < planRows.length; pri++) {
+      planG += Math.max(0, Math.round(Number(planRows[pri] && planRows[pri].grams) || 0));
+    }
+    var totalWt = model.packedWt + model.wornWt + model.consWt + planG;
     var title = opts.title || (globalThis.globalT ? globalThis.globalT('widget.gearpack.summary.title', 'Packed Items Summary') : 'Packed Items Summary');
     var closeAttr = opts.closeAttr || 'data-gp-summary-close';
     var strategy = opts.strategyLabel ? '<span class="summary-strategy-badge">' + _esc(opts.strategyLabel) + '</span>' : '';
     var metrics = '<div class="summary-metrics-ribbon">' +
       '<div class="summary-metric-box"><span class="sum-metric-lbl">🎒 ' + _esc(_tR('widget.gearpack.summary.inBag', 'In Bag')) + '</span><span class="sum-metric-val">' + _esc(_fmtWt(model.packedWt)) + '</span></div>' +
       '<div class="summary-metric-box"><span class="sum-metric-lbl">👕 ' + _esc(_tR('widget.gearpack.summary.worn', 'Worn')) + '</span><span class="sum-metric-val">' + _esc(_fmtWt(model.wornWt)) + '</span></div>' +
-      '<div class="summary-metric-box"><span class="sum-metric-lbl">💧 ' + _esc(_tR('widget.gearpack.summary.consumed', 'Consumed')) + '</span><span class="sum-metric-val">' + _esc(_fmtWt(model.consWt)) + '</span></div>' +
+      '<div class="summary-metric-box"><span class="sum-metric-lbl">💧 ' + _esc(_tR('widget.gearpack.summary.consumed', 'Consumed')) + '</span><span class="sum-metric-val">' + _esc(_fmtWt(model.consWt + planG)) + '</span></div>' +
       /* THE DEAD WEIGHT IS PART OF WHAT THE PACK WEIGHED, so the ribbon states
          it \u2014 user request: "include the dead weight in the summary … add if the
          user has an item marked as USED or NOT USED".
@@ -1448,7 +1494,9 @@ function _tierWord(which) {
         : '') +
       '<div class="summary-metric-box" style="background:rgba(34,211,238,0.1); border-color:rgba(34,211,238,0.3);"><span class="sum-metric-lbl" style="color:var(--accent,#22d3ee);">⚖️ ' + _esc(_tR('widget.gearpack.summary.total', 'Total')) + '</span><span class="sum-metric-val" style="color:var(--accent,#22d3ee);">' + _esc(_fmtWt(totalWt)) + '</span></div>' +
       '</div>';
-    var body = model.count ? _packSummarySectionsHtml(model) : '<div class="summary-empty">' + _tR('widget.gearPack.loadmap.empty', 'Nothing packed yet — mark items in the checklist and this fills in.') + '</div>';
+    var summaryPlanHtml = _packSummaryPlanHtml(planRows);
+    var body = (model.count ? _packSummarySectionsHtml(model) : '') + summaryPlanHtml;
+    if (!body) body = '<div class="summary-empty">' + _tR('widget.gearPack.loadmap.empty', 'Nothing packed yet — mark items in the checklist and this fills in.') + '</div>';
     // `embedded` = the summary is PAINTED INSIDE another surface (the gear
     // checklist's Summary stage). That surface already owns the title, the
     // strategy and the close control, so this header band would be a second
@@ -1503,7 +1551,14 @@ function _tierWord(which) {
   // checklist and weight surfaces use _buildPackSummaryModalHtml above.
   function _buildPackSummaryHtml(filtered, packed) {
     var model = _packSummaryModel(filtered || [], packed || {});
-    return '<div class="summary-modal-body">' + (model.count ? _packSummarySectionsHtml(model) : '<div class="summary-empty">' + _tR('widget.gearPack.loadmap.empty', 'Nothing packed yet — mark items in the checklist and this fills in.') + '</div>') + '</div>';
+    // THE PLAN'S BAND IS PART OF EVERY SUMMARY BODY, including this lighter
+    // refresh path (user request 2026-12-12: "in the summary, mention the
+    // hydration and nutrition group's data and consumable weight").
+    var refreshPlanRows = [];
+    try { refreshPlanRows = gearPackPlanMirrorRows() || []; } catch (_) { refreshPlanRows = []; }
+    var refreshBody = (model.count ? _packSummarySectionsHtml(model) : '') + _packSummaryPlanHtml(refreshPlanRows);
+    if (!refreshBody) refreshBody = '<div class="summary-empty">' + _tR('widget.gearPack.loadmap.empty', 'Nothing packed yet — mark items in the checklist and this fills in.') + '</div>';
+    return '<div class="summary-modal-body">' + refreshBody + '</div>';
   }
 
   // Unifies the three drift categories (weight changes / ghosts now in the
