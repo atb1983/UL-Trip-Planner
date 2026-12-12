@@ -688,7 +688,7 @@
 @media (pointer:coarse){.hnp-cook-reset,.hnp-cook-dot-btn,.hnp-cook-gk,.hnp-cook-nav .hnp-btn{min-height:44px}.hnp-cook-dot-btn{width:44px;height:44px}}
 @media (prefers-reduced-motion:reduce){.hnp-cook-ring-fill,.hnp-cook-t-fill,.hnp-cook-dot-btn{transition:none}.hnp-cook-tick-ring,.hnp-cook-tick-mark{animation:none;stroke-dashoffset:0}}
 .hnp-more{position:relative;display:flex;flex:0 0 auto}
-.hnp-more-toggle{min-width:38px;justify-content:center;font:800 13px/1 Inter,system-ui,sans-serif;letter-spacing:1px;padding-left:8px}
+.hnp-more-toggle{min-width:38px;justify-content:center;font:800 13px/1 Inter,system-ui,sans-serif;letter-spacing:1px;padding:0 8px}
 .hnp-more-toggle[aria-expanded="true"]{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);color:#bae6fd}
 /* Opens UPWARD and to the LEFT: the footer is the last element in a
    scrolling pane, so a list dropping down would be clipped by the overlay's
