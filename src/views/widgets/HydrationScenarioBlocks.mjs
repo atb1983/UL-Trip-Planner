@@ -123,6 +123,8 @@ function resupplyPlanHtml(result, t, esc, opts) {
       pack = Math.max(pack, need - cut);
     }
     if (!(pack > 0) && cap > 0) pack = cap;
+    // Never report packing more than the carry cap.
+    if (cap > 0 && pack > cap) pack = cap;
     return pack;
   }
   var trim = function (n) { return String(Math.round(n * 100) / 100); };
