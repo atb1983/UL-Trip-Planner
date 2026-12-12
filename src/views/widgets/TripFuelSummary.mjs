@@ -201,14 +201,35 @@ function _fmtTrace(n) {
   return (Math.abs(r - Math.round(r)) < 1e-9) ? String(Math.round(r)) : String(r);
 }
 
-/** The mass the plan's picks carry: the engine's own `foodToCarryKg` (the
- *  picked meals' dry weight) when it states one, else its requirement. */
+/**
+ * The people's picks' dry weight, from the meal library the planner owns.
+ * 0 when that library is not on the page.
+ */
+function pickedFoodKg() {
+  try {
+    var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+    var P = (typeof window !== 'undefined') ? window.MealPlanner : null;
+    if (!M || !P || typeof M.listLibrary !== 'function' || typeof P.pickedFoodKg !== 'function') return 0;
+    var key = null;
+    try {
+      key = (typeof M.surfaceTripKey === 'function') ? M.surfaceTripKey()
+        : (typeof M.mealTripKey === 'function' ? M.mealTripKey() : null);
+    } catch (_) { key = null; }
+    var chosen = (typeof M.getSelection === 'function') ? (M.getSelection(key) || {}) : {};
+    return Math.max(0, Number(P.pickedFoodKg(M.listLibrary() || [], chosen)) || 0);
+  } catch (_) { return 0; }
+}
+
+/**
+ * The mass the bag carries in food — ONE seam for both surfaces
+ * (`foodCarrySplit`), so the picks and the animals' share are added in one
+ * place, never in two.
+ */
 function foodKgInPlan() {
   try {
     var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
     var res = (hsc && typeof hsc.tripPlanResult === 'function') ? (hsc.tripPlanResult() || {}) : {};
-    var picked = Number((res.resupply || {}).foodToCarryKg);
-    if (isFinite(picked) && picked > 0) return picked;
+    if (hsc && typeof hsc.foodCarrySplit === 'function') return hsc.foodCarrySplit(res, pickedFoodKg()).packedKg;
     var kg = Number(res.foodKg);
     return (isFinite(kg) && kg > 0) ? kg : 0;
   } catch (_) { return 0; }

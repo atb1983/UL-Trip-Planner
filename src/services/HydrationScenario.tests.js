@@ -3527,6 +3527,39 @@ function loadDashboardSandbox(store, extraWindow) {
     'with no crew animal the simulator still invents its default pet');
 })();
 
+(function thePetsFoodIsAddedToThePicks() {
+  // User question 2026-12-12: "it is not counting the pet food perhaps". The
+  // people's picks state their OWN dry weight, and the requirement is the human +
+  // pet aggregate — taking the larger of the two dropped the animals' share
+  // whenever the picks outweighed it.
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const trip = {
+    duration: 8, activity: 'hike', intensity: 'moderate', temperature: 'mild',
+    userWeight: 68, resupplyDays: 2,
+    participants: [{ id: 'sora', name: 'Sora', type: 'pet', weight: 25, selected: true }],
+  };
+  const withPet = sandbox.calculateScenario(trip);
+  const picked = sandbox.calculateScenario(Object.assign({}, trip, { foodKgCarried: 1.4 }));
+  assert(withPet.petFoodKg > 0 && withPet.humanFoodKg < withPet.foodKg,
+    'the plan states the animals\u2019 food share beside the people\u2019s (got '
+      + withPet.humanFoodKg + ' / ' + withPet.petFoodKg + ' of ' + withPet.foodKg + ')');
+  assert(picked.resupply.foodToCarryKg === Math.round((Math.max(1.4, withPet.humanFoodKg) + withPet.petFoodKg) * 100) / 100,
+    'the bag carries the people\u2019s share PLUS the animals\u2019, not the larger of them (got '
+      + picked.resupply.foodToCarryKg + ', people ' + withPet.humanFoodKg + ', pet ' + withPet.petFoodKg + ')');
+  // …and the animals' share survives a bag of picks that outweighs the
+  // requirement, which is the case the old rule dropped.
+  const heavyPicks = sandbox.calculateScenario(Object.assign({}, trip,
+    { foodKgCarried: Math.round((withPet.humanFoodKg + 1) * 100) / 100 }));
+  assert(heavyPicks.resupply.foodToCarryKg === Math.round((heavyPicks.humanFoodKg + 1 + withPet.petFoodKg) * 100) / 100,
+    'a heavy bag keeps the animals\u2019 food on top of it (got ' + heavyPicks.resupply.foodToCarryKg + ')');
+  const solo = sandbox.calculateScenario(Object.assign({}, trip, { participants: [] }));
+  assert(solo.petFoodKg === 0 && solo.resupply.foodToCarryKg === Math.round(solo.foodKg * 100) / 100,
+    'a solo trip states its requirement and nothing is invented (got ' + solo.resupply.foodToCarryKg + ')');
+})();
+
 (function heavyFoodMovesTheFoodCarry() {
   // User report 2026-12-07: a 5 kg meal was picked and no food carry limit was
   // flagged. `foodKg` is kcal ÷ density, so the meals' REAL weight has to be
