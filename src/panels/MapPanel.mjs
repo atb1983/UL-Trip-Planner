@@ -4104,11 +4104,61 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     { action: 'roads', labelKey: 'panel.map.roads', fallback: 'Roads', tint: '#f97316', swatch: { color: '#f97316', weight: 3 }, path: '<path d="M4 21 9 3"/><path d="M20 21 15 3"/><path d="M12 6v3"/><path d="M12 13v3"/>' }
   ];
 
-  /** The live switch for one row, or null when the panel is not mounted. */
+  /** The saved on/off of one overlay — the state the dialog must state, whether
+   *  or not a mount has published its switches. */
+  var MAP_LAYER_STATE = {
+    'hiking-trails': { get: function () { return _hikingTrailsVisible; }, set: function (v) { _hikingTrailsVisible = !!v; _persistHikingTrailsVisible(!!v); } },
+    'place-labels': { get: function () { return _placeLabelsVisible; }, set: function (v) { _placeLabelsVisible = !!v; _persistPlaceLabelsVisible(!!v); } },
+    'cycling-trails': { get: function () { return _cyclingTrailsVisible; }, set: function (v) { _cyclingTrailsVisible = !!v; _persistCyclingTrailsVisible(!!v); } },
+    'mtb-trails': { get: function () { return _mtbTrailsVisible; }, set: function (v) { _mtbTrailsVisible = !!v; _persistMtbTrailsVisible(!!v); } },
+    'local-paths': { get: function () { return _localPathsVisible; }, set: function (v) { _localPathsVisible = !!v; _persistLocalPathsVisible(!!v); } },
+    'roads': { get: function () { return _roadsVisible; }, set: function (v) { _roadsVisible = !!v; _persistRoadsVisible(!!v); } }
+  };
+
+  /** Paint one overlay straight on the map, for a surface with no mount of its
+   *  own (a viewer, or a dialog opened before the panel published its switches).
+   *  Best effort: a map that is not there simply draws nothing. */
+  function _applyLayerDirect(action, on) {
+    try {
+      var ml = (typeof window !== 'undefined') ? window.mapLeaflet : null;
+      if (!ml) return false;
+      var fn = {
+        'hiking-trails': 'toggleHikingTrailsLayer',
+        'place-labels': 'togglePlaceLabelsLayer',
+        'cycling-trails': 'toggleCyclingTrailsLayer',
+        'mtb-trails': 'toggleMtbTrailsLayer',
+        'local-paths': 'toggleLocalPathsLayer',
+        'roads': 'toggleRoadsLayer'
+      }[action];
+      if (!fn || typeof ml[fn] !== 'function') return false;
+      return !!ml[fn](!!on);
+    } catch (_) { return false; }
+  }
+
+  /**
+   * The switch for one row.
+   *
+   * THE MOUNT'S OWN SWITCH WINS when it exists: it also repaints the menu item
+   * and the map. It does NOT always exist — a viewer mount never publishes
+   * `_layerControls`, and the dialog then stated every layer as OFF while the
+   * saved preferences were ON (user report 2026-12-12: "it is not loading the
+   * saved map layers … I have all of them supposedly enabled but it doesn't show
+   * here"). The saved state is module scope, so the fallback states and turns
+   * the layer without a mount.
+   */
   function _layerControl(action) {
-    if (!_layerControls) return null;
-    var c = _layerControls[action];
-    return (c && typeof c.on === 'function' && typeof c.toggle === 'function') ? c : null;
+    var live = _layerControls && _layerControls[action];
+    if (live && typeof live.on === 'function' && typeof live.toggle === 'function') return live;
+    var saved = MAP_LAYER_STATE[action];
+    if (!saved) return null;
+    return {
+      on: function () { try { return !!saved.get(); } catch (_) { return false; } },
+      toggle: function () {
+        var want = !saved.get();
+        saved.set(want);
+        _applyLayerDirect(action, want);
+      }
+    };
   }
 
   /** A 40×8 stroke sample of the line this option puts on the map — a linetype
@@ -9103,13 +9153,19 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       item.classList.toggle('active', !!on);
     }
 
-    /** A preview — a saved route, a shared route, a condensed mini-map — shows
-     *  THAT route. The reference overlays (hiking, cycling, MTB, roads, place
-     *  labels) and the local-path tracing are the tools used to BUILD one, and
-     *  they were painting paths nobody asked for over a saved route (user
-     *  report 2026-12-08). The map is a singleton, so switching them OFF here
-     *  also clears the layer an editable mount left attached. */
-    function _previewNoOverlays() { return !!_readOnlyMode || _panelState.view === 'condensed'; }
+    /**
+     * A CONDENSED mini-map shows the route and nothing else it was not asked
+     * for.
+     *
+     * IT IS NOT A VIEWER RULE (user report 2026-12-12: "it is not loading the
+     * saved map layers … all of them supposedly enabled but it doesn't show
+     * here", plus "allow me to toggle and untoggle, even if view mode only"). A
+     * read-only map is a map the reader LOOKS AT, and trails, place names, roads
+     * and path lines are what they came to look at; suppressing the saved
+     * preferences there made the Map layers dialog state one thing and the map
+     * draw another. Every layer switch stays live in view mode — it changes what
+     * is drawn, never what is stored about the route. */
+    function _previewNoOverlays() { return _panelState.view === 'condensed'; }
 
     function _applyHikingTrailsLayer() {
       if (typeof window === 'undefined' || !window.mapLeaflet
