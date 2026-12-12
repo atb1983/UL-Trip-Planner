@@ -3527,6 +3527,47 @@ function loadDashboardSandbox(store, extraWindow) {
     'with no crew animal the simulator still invents its default pet');
 })();
 
+(function thePlanReadsTheMealsEvenWhenTheCallerDoesNotStateThem() {
+  // User report 2026-12-12: the hydration card said "3,0 / 4,3 L" and "1.18 kg"
+  // while the planner said "3 L · 3.1 L to gather" and "1.40 kg" for the same
+  // trip. Only the planner passed its picks and cook water; every other caller
+  // priced a plan without them.
+  const window = {
+    NUTRITION_CONFIG,
+    localStorage: { getItem: () => null },
+    MealLibrary: {
+      surfaceTripKey: () => 'trip-1',
+      listLibrary: () => [
+        { id: 'porridge', grams: 90, waterMl: 300 },
+        { id: 'rice', grams: 120, waterMl: 400 },
+      ],
+      getSelection: () => ({ porridge: 4, rice: 4 }),
+      // 4 x 90 + 4 x 120 = 840 g of picks; 4 x 300 + 4 x 400 = 2800 ml of water.
+      pickedGrams: 840,
+    },
+    MealPlanner: {
+      pickedFoodKg: () => 0.84,
+      cookWaterForSelection: () => 2.8,
+    },
+  };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  // `tripPlanResult()` needs a store; an in-memory one is enough.
+  const store = { getItem: () => null, setItem: () => {} };
+  const bare = sandbox.tripPlanResult({ duration: 8, activity: 'hike', intensity: 'moderate', temperature: 'mild', userWeight: 68 }, store);
+  const stated = sandbox.tripPlanResult({ duration: 8, activity: 'hike', intensity: 'moderate', temperature: 'mild', userWeight: 68 }, store,
+    { cookWaterL: 2.8, foodKgCarried: 0.84 });
+  assert(bare.cookWaterL > 0, 'the plan prices the meals\u2019 water even when the caller does not state it (got '
+    + JSON.stringify(bare.cookWaterL) + ')');
+  assert(Math.abs(Number(bare.cookWaterL) - Number(stated.cookWaterL)) < 0.001,
+    'and states the SAME figure a caller that does pass it gets (bare ' + bare.cookWaterL
+      + ' vs stated ' + stated.cookWaterL + ')');
+  assert(Math.abs(Number(bare.resupply.foodToCarryKg) - Number(stated.resupply.foodToCarryKg)) < 0.001,
+    'both plans carry the same food mass (bare ' + (bare.resupply && bare.resupply.foodToCarryKg)
+      + ' vs stated ' + (stated.resupply && stated.resupply.foodToCarryKg) + ')');
+})();
+
 (function thePetsFoodIsAddedToThePicks() {
   // User question 2026-12-12: "it is not counting the pet food perhaps". The
   // people's picks state their OWN dry weight, and the requirement is the human +

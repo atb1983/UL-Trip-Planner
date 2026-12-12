@@ -3335,6 +3335,36 @@ function _planPartyIsGuessed(draft) {
   } catch (_) { return false; }
 }
 
+/**
+ * The picked meals' own figures, read through the seam the planner owns:
+ * `cookWaterForSelection` (the meals' water) and `pickedFoodKg` (their dry
+ * weight). Null when the meal library is not on the page, so a caller keeps its
+ * own figures rather than pricing from an empty library.
+ */
+function _mealPickedFigures() {
+  try {
+    if (typeof window === 'undefined') return null;
+    var M = window.MealLibrary || null;
+    var P = window.MealPlanner || null;
+    if (!M || !P) return null;
+    var key = null;
+    try {
+      key = (typeof M.surfaceTripKey === 'function') ? M.surfaceTripKey()
+        : (typeof M.mealTripKey === 'function' ? M.mealTripKey() : null);
+    } catch (_) { key = null; }
+    var chosen = (typeof M.getSelection === 'function') ? (M.getSelection(key) || {}) : {};
+    var lib = (typeof M.listLibrary === 'function') ? (M.listLibrary() || []) : [];
+    var out = { cookWaterL: 0, foodKgCarried: 0 };
+    if (typeof P.cookWaterForSelection === 'function') {
+      out.cookWaterL = Math.max(0, Number(P.cookWaterForSelection(lib, chosen)) || 0);
+    }
+    if (typeof P.pickedFoodKg === 'function') {
+      out.foodKgCarried = Math.max(0, Number(P.pickedFoodKg(lib, chosen)) || 0);
+    }
+    return out;
+  } catch (_) { return null; }
+}
+
 function tripPlanResult(draft, store, opts) {
   try {
     var adj = readPlanAdjust(draft, store);
@@ -3353,6 +3383,23 @@ function tripPlanResult(draft, store, opts) {
     var cookStated = !!(opts && Object.prototype.hasOwnProperty.call(opts, 'cookWaterL'));
     var cook = Number(opts && opts.cookWaterL) || 0;
     var foodKg = Number(opts && opts.foodKgCarried) || 0;
+    /* WHOEVER ASKS, THE PLAN KNOWS THE MEALS. Only the planner stated the picked
+       meals and their cooking water, so every other caller priced a plan without
+       them: the hydration card said "3,0 / 4,3 L" and "1.18 kg" while the
+       planner said "3 L water · 3.1 L to gather" and "1.40 kg" for the SAME trip
+       (user report 2026-12-12: "we should have 1 source of truth for this").
+       The seam read here is the planner's own (`window.MealPlanner` over
+       `window.MealLibrary`), which is what the planner passes explicitly — so a
+       caller that states nothing now gets the same plan, not a smaller one. */
+    var foodStated = !!(opts && Object.prototype.hasOwnProperty.call(opts, 'foodKgCarried'))
+      && Number(opts.foodKgCarried) > 0;
+    if (!cookStated || !foodStated) {
+      var seam = _mealPickedFigures();
+      if (seam) {
+        if (!cookStated && seam.cookWaterL > 0) cook = seam.cookWaterL;
+        if (!foodStated && seam.foodKgCarried > 0) foodKg = seam.foodKgCarried;
+      }
+    }
     if (frozen) base = frozen;
     // A CREATED TRIP IS PRICED ON ITS OWN FORECAST, not on the designer's band
     // picker. The picker is the dashboard's what-if ("price it as if it were
