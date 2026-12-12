@@ -7199,8 +7199,8 @@
   }
 
   /** The resupply half of a line: what is packed for the heaviest leg, what is gathered. */
-  function _resupplyGatherHtml(scen, kind) {
-    var figs = _resupplyFigures(scen, kind);
+  function _resupplyGatherHtml(scen, kind, figsOverride) {
+    var figs = figsOverride || _resupplyFigures(scen, kind);
     if (!figs) return '';
     var food = kind === 'food';
     var hint = (food
@@ -7457,11 +7457,15 @@
     // When resupply applies, use the same pack+gather total as the pack section
     // so the coverage value matches the row/limit (avoid mixed sources).
     if (waterFig) {
+      var _adjW = (_packAdjust && _packAdjust.water != null) ? Number(_packAdjust.water) : NaN;
+      if (isFinite(_adjW) && _adjW > Number(waterFig.pack)) {
+        waterFig = { pack: waterFig.pack, gather: String(Math.round((_adjW - Number(waterFig.pack)) * 10) / 10) };
+      }
       var _wTotal = Math.round((Number(waterFig.pack) + Math.max(0, Number(waterFig.gather) || 0)) * 10) / 10;
       if (_wTotal > 0) { waterTarget = _wTotal; waterCarried = _wTotal; }
     }
     if (waterTarget > 0 && waterCarried > 0) {
-      var waterGather = _resupplyGatherHtml(scen, 'water');
+      var waterGather = _resupplyGatherHtml(scen, 'water', waterFig);
       var wpct = Math.round((waterCarried / waterTarget) * 100);
       var wtone = wpct >= 100 ? ' is-full' : (wpct >= 60 ? '' : ' is-low');
       html += '<span class="hnp-coverage-tag hnp-coverage-tag--water">'
@@ -7666,9 +7670,47 @@
       var cap = Number(rs.waterCarryCapacityL);
       var capFood = Number(rs.foodCarryCapacityKg);
       if (!(cap > 0) && !(capFood > 0)) return '';
+      var scenForResupply = scen;
+      try {
+        if (_packAdjust && scen && scen.resupply && ((_packAdjust.water != null) || (_packAdjust.food != null))) {
+          scenForResupply = JSON.parse(JSON.stringify(scen));
+          var _rs2 = scenForResupply.resupply || {};
+          var _legsR = Array.isArray(_rs2.legsNeedingResupply) ? _rs2.legsNeedingResupply : [];
+          var _adjW2 = (_packAdjust.water != null) ? Number(_packAdjust.water) : NaN;
+          if (isFinite(_adjW2) && _adjW2 > 0 && _legsR.length) {
+            var _capW2 = Math.max(0, Number(_rs2.waterCarryCapacityL) || 0);
+            var _targetGatherW2 = Math.max(0, Math.round((_adjW2 - _capW2) * 10) / 10);
+            var _curGatherW2 = 0;
+            for (var _li = 0; _li < _legsR.length; _li++) _curGatherW2 += Math.max(0, Number(_legsR[_li].waterShortfallL) || 0);
+            if (_curGatherW2 > 0) {
+              var _scaleW2 = _targetGatherW2 / _curGatherW2;
+              for (var _lj = 0; _lj < _legsR.length; _lj++) {
+                if (_legsR[_lj] && isFinite(Number(_legsR[_lj].waterShortfallL))) {
+                  _legsR[_lj].waterShortfallL = Math.round(Math.max(0, Number(_legsR[_lj].waterShortfallL) * _scaleW2) * 10) / 10;
+                }
+              }
+            }
+          }
+          var _adjF2 = (_packAdjust.food != null) ? Number(_packAdjust.food) : NaN;
+          if (isFinite(_adjF2) && _adjF2 > 0 && _legsR.length) {
+            var _capF2 = Math.max(0, Number(_rs2.foodCarryCapacityKg) || 0);
+            var _targetGatherF2 = Math.max(0, Math.round((_adjF2 - _capF2) * 10) / 10);
+            var _curGatherF2 = 0;
+            for (var _fi = 0; _fi < _legsR.length; _fi++) _curGatherF2 += Math.max(0, Number(_legsR[_fi].foodShortfallKg) || 0);
+            if (_curGatherF2 > 0) {
+              var _scaleF2 = _targetGatherF2 / _curGatherF2;
+              for (var _fj = 0; _fj < _legsR.length; _fj++) {
+                if (_legsR[_fj] && isFinite(Number(_legsR[_fj].foodShortfallKg))) {
+                  _legsR[_fj].foodShortfallKg = Math.round(Math.max(0, Number(_legsR[_fj].foodShortfallKg) * _scaleF2) * 10) / 10;
+                }
+              }
+            }
+          }
+        }
+      } catch (_) { scenForResupply = scen; }
       var blocks = typeof _blocks === 'function' ? _blocks() : null;
       var detail = (blocks && typeof blocks.resupplyPlanHtml === 'function')
-        ? blocks.resupplyPlanHtml(scen, _t, _esc, {
+        ? blocks.resupplyPlanHtml(scenForResupply, _t, _esc, {
           simulator: !_hasTrip(),
           foodCarriedKg: _foodIsCarried() ? undefined : 0,
         })
@@ -9155,6 +9197,13 @@
       // against the walker's caps.
       var figs = (hydKey === 'water' || hydKey === 'food')
         ? _resupplyFigures(_currentScenario(), hydKey) : null;
+      if (figs && stepKey && _packAdjust && _packAdjust[stepKey] != null) {
+        var _adjNeed = Math.max(0, Number(_packAdjust[stepKey]) || 0);
+        var _capN = Math.max(0, Number(figs.pack) || 0);
+        if (_adjNeed > _capN) {
+          figs = { pack: figs.pack, gather: String(Math.round((_adjNeed - _capN) * 10) / 10) };
+        }
+      }
       var packAmount = figs ? Number(figs.pack) : NaN;
       var overPack = (isFinite(packAmount) && packAmount > 0) ? packAmount : null;
       // THE WHOLE LOAD, AND WHAT IS INSIDE IT (user request 2026-12-09: "there is
