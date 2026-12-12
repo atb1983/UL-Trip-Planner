@@ -941,6 +941,12 @@ function _preStartIntakeSummary() {
       if (res) {
         out.hasPlan = true;
         out.waterL = Math.round((Number(res.totalWater) || 0) * 10) / 10;
+        try {
+          var _padj = (typeof hsc.readPlanAdjust === 'function') ? hsc.readPlanAdjust() : null;
+          if (_padj && _padj.water != null && isFinite(Number(_padj.water)) && Number(_padj.water) > 0) {
+            out.waterL = Math.round(Number(_padj.water) * 10) / 10;
+          }
+        } catch (_) {}
         var el = Number(res.electrolytes);
         if (isFinite(el) && el > 0) out.electrolytes = Math.round(el);
         var fkg = Number(res.foodKg);
@@ -975,6 +981,12 @@ function _preStartIntakeSummary() {
             foodShort += Number(leg.foodShortfallKg) || 0;
             if (!nextStop && leg.nextStopLabel) nextStop = String(leg.nextStopLabel);
           }
+          try {
+            var _padj2 = (typeof hsc.readPlanAdjust === 'function') ? hsc.readPlanAdjust() : null;
+            if (_padj2 && _padj2.water != null && isFinite(Number(_padj2.water)) && Number(_padj2.water) > 0 && isFinite(Number(rs.waterCarryCapacityL))) {
+              waterShort = Math.max(0, Math.round((Number(_padj2.water) - Number(rs.waterCarryCapacityL)) * 10) / 10);
+            }
+          } catch (_) {}
           if (waterShort > 0 || foodShort > 0) {
             out.resupplyNeeded = true;
             out.resupplyText = nextStop;
