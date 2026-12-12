@@ -1702,6 +1702,14 @@ function _renderNearbyPois(props, opts) {
     // carries the coordinates and the base, so the map can frame exactly the pair
     // the badge just described.
     var canOpen = (typeof src.lat === 'number' && typeof src.lon === 'number');
+    var _poiSvg = '';
+    var _poiClr = '';
+    try {
+      var _RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (_RH && typeof _RH.placeIcon === 'function') _poiSvg = _RH.placeIcon(String((cat && cat.id) || ''), 14) || '';
+      if (_RH && typeof _RH.placeTint === 'function') _poiClr = _RH.placeTint(String((cat && cat.id) || '')) || '';
+    } catch (_) {}
+    var _poiIcon = _poiSvg || _esc((cat && cat.icon) || '📍');
     return '<div class="wr-source-card wr-source-card--poi ' + _esc(src.status) + '" data-wr-poi-id="' + _esc(src.id) + '"'
       + (canOpen
         ? ' role="button" tabindex="0" data-wr-poi-lat="' + _esc(src.lat) + '" data-wr-poi-lon="' + _esc(src.lon) + '"'
@@ -1710,7 +1718,7 @@ function _renderNearbyPois(props, opts) {
         : '')
       + '>'
       + '<div class="wr-src-left">'
-      + '<div class="wr-src-name"><span>' + cat.icon + '</span> ' + _esc(src.name) + '</div>'
+      + '<div class="wr-src-name"><span aria-hidden="true"' + (_poiClr ? ' style="color:' + _esc(_poiClr) + '"' : '') + '>' + _poiIcon + '</span> ' + _esc(src.name) + '</div>'
       + '<div class="wr-src-meta"><span>' + _esc(cat.label) + '</span>' + routeMeta + _esc(wideMeta) + (src.flow ? ' · <span style="color:var(--accent,#06b6d4);">' + _esc(src.flow) + '</span>' : '') + '</div>'
       + '</div>'
       + '<div class="wr-src-right">' + baseChip + (relClass === 'saved' ? '' : '<span class="wr-reliability-tag ' + relClass + '">' + rel + '</span>') + '</div>'
