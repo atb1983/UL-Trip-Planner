@@ -713,10 +713,27 @@ function _planRowQty(g) {
  */
 // The two marks the mirror can draw. Stroke only, so the line inherits its
 // colour from the band and no platform emoji decides how a plan row looks.
+// ONE MARK PER FAMILY, and the family is the plan's own key — a tablet is not
+// water and a dog's food is not water (user report 2026-12-12: the Electrolyte
+// Tabs and the Pet Food rows both wore the water drop because every row with a
+// `hydKey` was drawn with it).
 var PLAN_MIRROR_GLYPHS = {
   meal: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 11h16"></path><path d="M6 11a6 6 0 0 0 12 0"></path><path d="M5 20h14"></path></svg>',
-  water: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5c3.2 3.6 5 6.4 5 8.9a5 5 0 0 1-10 0c0-2.5 1.8-5.3 5-8.9z"></path></svg>'
+  water: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5c3.2 3.6 5 6.4 5 8.9a5 5 0 0 1-10 0c0-2.5 1.8-5.3 5-8.9z"></path></svg>',
+  // A tablet: a capsule split by its seam.
+  tab: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="8" width="18" height="8" rx="4"></rect><path d="M12 8v8"></path></svg>',
+  // A paw: the animals' rows, so a dog's food never reads as the walker's water.
+  pet: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="7" cy="8" r="1.6"></circle><circle cx="12" cy="6" r="1.6"></circle><circle cx="17" cy="8" r="1.6"></circle><path d="M8 15a4 4 0 0 1 8 0c0 3-2 5-4 5s-4-2-4-5z"></path></svg>'
 };
+
+/** The mark a plan row wears, from the plan's own family key. */
+function _planMirrorGlyph(hydKey) {
+  var k = String(hydKey || '');
+  if (k === 'electrolytes' || k === 'tabs') return PLAN_MIRROR_GLYPHS.tab;
+  if (k === 'petFood' || k === 'petWater') return PLAN_MIRROR_GLYPHS.pet;
+  if (k === 'water' || k === 'cookWater') return PLAN_MIRROR_GLYPHS.water;
+  return PLAN_MIRROR_GLYPHS.meal;
+}
 
 function _planShareLineHtml(kind, entry) {
   var isCook = kind === 'cook';
@@ -3462,7 +3479,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
             gather: planGather ? planGather.g : '',
             gatherUnit: planGather ? planGather.u : 'L',
             hydKey: planHydKey,
-            glyph: planHydKey ? PLAN_MIRROR_GLYPHS.water : PLAN_MIRROR_GLYPHS.meal
+            glyph: _planMirrorGlyph(planHydKey)
           };
           if (planHydKey) planHydList.push(planEntry);
           else planFoodList.push(planEntry);
@@ -3683,7 +3700,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           gather: mr.gather ? String(mr.gather) : '',
           gatherUnit: mr.gatherUnit || 'L',
           hydKey: mHydKey,
-          glyph: mHydKey ? PLAN_MIRROR_GLYPHS.water : PLAN_MIRROR_GLYPHS.meal
+          glyph: _planMirrorGlyph(mHydKey)
         };
         if (mHydKey) planHydList.push(mEntry);
         else planFoodList.push(mEntry);
