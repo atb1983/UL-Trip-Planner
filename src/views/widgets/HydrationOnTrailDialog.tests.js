@@ -49,7 +49,9 @@ test('a water row takes any typed amount, not only its fractions', () => {
   assert.doesNotMatch(html, /data-htot-ml-input="Water Carry 0\.4L"/,
     'the open water row offers no millilitre field');
   assert.doesNotMatch(html, /data-htot-ml-go=/, 'and no press that would log a typed amount');
-  assert.match(html, /data-htot-use="100"/, 'it offers the negative amounts');
+  // THREE PRESSES, NOT SIX (user request 2026-12-12: "condense it"): one usual
+  // drink, the whole bottle, one refill.
+  assert.match(html, /data-htot-use="500"/, 'it offers the usual drink');
   assert.match(html, /htot-ml-chip--out/, 'tinted as use');
   assert.match(html, /data-htot-refill="500"/, 'and the positive ones');
   assert.match(html, /htot-ml-chip--in/, 'tinted as refill');
@@ -519,11 +521,11 @@ test('a water row states what it has against what it holds, and offers its parts
   assert.equal(html.indexOf('htot-supply-check'), -1, 'the card carries no tick');
   // The parts door is the AMOUNTS ROW now (user request 2026-12-12): the card
   // offers the part as a chip instead of a button that opened a field.
-  assert.ok(/data-htot-use="100"/.test(html), 'the card offers the quarter as a press');
-  assert.ok(/data-htot-use="100"/.test(html) && /data-htot-use="200"/.test(html),
-    'and it offers to drink the quarter and the half of the row');
-  assert.ok(/data-htot-refill="500"/.test(html) && /data-htot-refill="1000"/.test(html),
-    'and to restock the half and the full litre');
+  assert.ok(/data-htot-use="500"/.test(html), 'the card offers the usual drink as a press');
+  assert.ok(/data-htot-use="500"/.test(html) && /data-htot-use="400"/.test(html),
+    'and it offers the usual drink and the whole row');
+  assert.ok(/data-htot-refill="500"/.test(html),
+    'and to restock half a litre, pressed again for more');
 });
 
 test('the parts door says CONSUME, not add', () => {
@@ -951,8 +953,8 @@ test('resupply: a refill adds water, a drink takes it out, and the block states 
   // THE AMOUNTS, NOT ONE SIZE (user request 2026-12-12: "fill the available
   // width with suggested amounts"): two restock sizes, and the drink sizes the
   // part rule offers.
-  assert.equal((html.match(/data-htot-refill="/g) || []).length, 2,
-    'two restock amounts');
+  assert.equal((html.match(/data-htot-refill="/g) || []).length, 1,
+    'one restock amount, pressed again for another');
   assert.ok((html.match(/data-htot-use="/g) || []).length >= 1, 'and at least one drink amount');
   assert.equal(html.indexOf('data-htot-refill-undo'), -1,
     'the card offers no undo row (user request 2026-12-04)');
