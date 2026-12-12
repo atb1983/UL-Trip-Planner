@@ -3144,3 +3144,42 @@
 /* Inline stroke SVG chrome icons */
 .mp-svg{width:1em;height:1em;display:inline-block;vertical-align:-0.125em;flex-shrink:0}
 .mp-tab .mp-svg,.mp-popover-item .mp-svg,.mp-header-title .mp-svg,.mp-open-full-btn .mp-svg,.mp-route-page-title .mp-svg{margin-right:2px}
+
+/* ── Phone: the map sidebar is a sheet behind the bar's ▤ Panel ───────────
+   At ≤560px the sidebar kept a 150–220px column beside the map, so its search
+   field, tabs and place list were cut off at the right edge (user report
+   2026-12-12: "how do we fix this for mobile … perhaps it should only be shown
+   when we tap Panel"). Below 640px the map takes the whole width and the
+   sidebar appears only when asked for, as a sheet over it. `.mp-phone-panel`
+   is set by the phone bar's Panel button. */
+@media (max-width: 640px) {
+  .mp-body,
+  .mp-body.mp-body--collapsed {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .mp-body .mp-sidebar,
+  .mp-body.mp-body--collapsed .mp-sidebar {
+    display: none !important;
+  }
+  .mp-body.mp-phone-panel .mp-sidebar {
+    display: flex !important;
+    position: fixed !important;
+    inset: 0 !important;
+    /* Below the phone bar (9000), which holds the button that closes it. */
+    z-index: 8900 !important;
+    width: 100% !important;
+    max-width: none !important;
+    /* `inset: 0` plus padding overflows without this: the sheet measured 417px
+       on a 393px screen. */
+    box-sizing: border-box !important;
+    padding: 12px calc(12px + env(safe-area-inset-right)) calc(68px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)) !important;
+    overflow-y: auto !important;
+    border-left: 0 !important;
+    background: #0a0f1a !important;
+  }
+  .mp-body.mp-phone-panel .mp-sidebar-content {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+  .mp-body.mp-phone-panel .mp-sidebar-grip { display: none !important; }
+}

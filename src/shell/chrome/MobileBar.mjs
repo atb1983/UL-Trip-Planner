@@ -202,12 +202,23 @@ function _tdmbTogglePanel() {
     return;
   }
   var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+  var inspEl = (typeof document !== 'undefined') ? document.getElementById('shell-inspector') : null;
+  var inspOpen = !!(inspEl && inspEl.classList && inspEl.classList.contains('inspector-open'));
+  // THE MAP'S OWN SIDEBAR. Inside the Map panel the places list is a column
+  // beside the map; at phone width it was cut off. While that panel is open,
+  // Panel brings the column forward as a sheet instead of closing the panel
+  // (user request 2026-12-12).
+  var mpSide = (typeof document !== 'undefined') ? document.getElementById('mp-sidebar') : null;
+  if (mpSide && inspOpen) {
+    var mpBody = mpSide.closest ? mpSide.closest('.mp-body') : null;
+    if (!mpBody && mpSide.parentNode) mpBody = mpSide.parentNode;
+    if (mpBody && mpBody.classList) {
+      mpBody.classList.toggle('mp-phone-panel');
+      return;
+    }
+  }
   if (!insp) return;
-  var open = false;
-  try {
-    var el = document.getElementById('shell-inspector');
-    open = !!(el && el.classList && el.classList.contains('inspector-open'));
-  } catch (_) { open = false; }
+  var open = inspOpen;
   if (open) {
     try { insp.close(); } catch (_) {}
     return;
