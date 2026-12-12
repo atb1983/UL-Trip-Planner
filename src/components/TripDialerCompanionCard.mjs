@@ -1465,6 +1465,33 @@ function _renderOnTrailCard(params, phase) {
     // nothing the row did not — and "here" was the wrong place whenever a stop
     // was logged. The foot is the check-in and nothing else.
     var _nextMeta = _trailNextStopMeta(draft, progress.nextWp, progress.nextIndex);
+    var _nextName = String(progress.name || '');
+    var _isFinalStop = false;
+    var _isReturnStop = false;
+    try {
+      if (typeof window !== 'undefined' && typeof window.atCurrentLocation === 'function') {
+        var _loc2 = window.atCurrentLocation(draft || {});
+        var _wps2 = (_loc2 && Array.isArray(_loc2.waypoints)) ? _loc2.waypoints : [];
+        _isFinalStop = (_wps2.length > 0 && progress.nextIndex === _wps2.length - 1);
+        var _nw = (progress.nextIndex >= 0 && _wps2[progress.nextIndex]) ? _wps2[progress.nextIndex] : null;
+        _isReturnStop = !!(_nw && (_nw._derivedReturn === true || _nw.role === 'return' || String(_nw.id) === 'wp-return'));
+      }
+    } catch (_) {}
+    var _checkinFullLbl = _checkinLbl;
+    var _checkinText = _checkinLbl;
+    if (_checkinLbl) {
+      if (_isFinalStop) {
+        var _retName = _nextName;
+        if (_isReturnStop && _retName && !/^return to\s/i.test(_retName) && !/^volver a\s/i.test(_retName)) {
+          _retName = _tdccT('widget.activeTrip.status.returnTo', 'Return to') + ' ' + _retName;
+        }
+        _checkinFullLbl = _tdccT('widget.tripRoute.checkInFinal', 'Check in \u00b7 Final destination \u00b7 {name}', { name: _retName });
+        _checkinText = _checkinFullLbl;
+      } else {
+        _checkinFullLbl = _checkinLbl + ' \u00b7 ' + _nextName;
+        _checkinText = _checkinLbl;
+      }
+    }
     nextRowHtml = '<div class="br-ot-nextrow">'
       + '<div class="br-ot-nextmain">'
       +   '<b class="br-ot-nextname" id="atf-status-next-name">' + _tdccEsc(progress.name) + '</b>'
@@ -1472,8 +1499,8 @@ function _renderOnTrailCard(params, phase) {
       + '</div>'
       + '<div class="br-ot-nextfoot">'
       +   (_checkinLbl ? '<button type="button" class="br-ot-checkin" data-br-checkin="1" aria-label="'
-        + _tdccEsc(_checkinLbl) + ' \u00b7 ' + _tdccEsc(progress.name) + '">'
-        + _tdccEsc(_checkinLbl)
+        + _tdccEsc(_checkinFullLbl) + '">'
+        + _tdccEsc(_checkinText)
         + '</button>' : '')
       + '</div>'
       + poiHtml

@@ -120,8 +120,8 @@ test('TripDialerCompanionCard: the on-trail card owns the clock, next stop and c
   assert.doesNotMatch(hosted, /br-ot-prog/, 'the card draws no second progress bar');
   assert.doesNotMatch(hosted, /atf-status-strip/, 'no host band inside or beside the card');
   assert.match(hosted, /data-br-checkin="1"/, 'the next stop can be checked in from here');
-  assert.match(hosted, /class="br-ot-checkin" data-br-checkin="1" aria-label="Check in \u00b7 [^"]*">Check in<\/button>/,
-    'the check-in action is label-only');
+  assert.match(hosted, /class="br-ot-checkin" data-br-checkin="1" aria-label="Check in \u00b7 Final destination \u00b7 Meadow">Check in \u00b7 Final destination \u00b7 Meadow<\/button>/,
+    'the final stop check-in names the destination and return');
   assert.doesNotMatch(hosted, /br-ot-checkin-ico/,
     'no check-in icon is rendered');
   // The row is the route pane's stop row (user request 2026-12-04): name, then a
