@@ -1153,6 +1153,21 @@
    *  contract — see SavedRoutesPanel's "view on map"). */
   function _openTripMapModal(data) {
     if (typeof window === 'undefined') return false;
+    var live = null;
+    try { live = _readDraftForRoute() || null; } catch (_) { live = null; }
+    var routeLive = null;
+    try {
+      var tState = (typeof window.atDeriveTripState === 'function') ? window.atDeriveTripState() : '';
+      if (tState === 'active' || tState === 'paused') {
+        routeLive = { routeKey: _routeKey(data) };
+        if (live && live.liveSince) routeLive.liveSince = live.liveSince;
+        var _dk = Number((live && live.distanceKm) || (data && data.distanceKm) || 0);
+        if (_dk > 0) routeLive.routeDistanceKm = _dk;
+        if (live && live.planDurationMin != null) routeLive.planDurationMin = Number(live.planDurationMin) || 0;
+        var _livePois = Array.isArray(data && data.waypoints) ? data.waypoints : (Array.isArray(live && live.waypoints) ? live.waypoints : []);
+        if (_livePois.length) routeLive.livePois = _livePois;
+      }
+    } catch (_) { routeLive = null; }
     // THE SAME FULL MAP THE TRIP ROUTE PANEL OPENS (user report 2026-12-11:
     // "tapping here should open the same as tapping this" — the card's preview
     // and the full route panel's own map opened two different surfaces for one
@@ -1163,13 +1178,11 @@
       if (typeof window.atOpenCanvasMapReadOnly === 'function') {
         var canvasEl = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
           ? document.querySelector('#at-canvas') : null;
-        if (canvasEl && window.atOpenCanvasMapReadOnly(canvasEl, null, null, {})) return true;
+        if (canvasEl && window.atOpenCanvasMapReadOnly(canvasEl, null, null, routeLive ? { routeLive: routeLive } : {})) return true;
       }
     } catch (_) { /* no canvas map → the panel below */ }
     var ri = window.globalRightInspector;
     if (!ri || typeof ri.mountPanel !== 'function') return false;
-    var live = null;
-    try { live = _readDraftForRoute() || null; } catch (_) { live = null; }
     var wps = (data && Array.isArray(data.waypoints) && data.waypoints.length)
       ? data.waypoints
       : ((live && Array.isArray(live.waypoints)) ? live.waypoints : []);
@@ -1195,6 +1208,14 @@
     };
     if (feat) props.routeFeature = feat;
     if (data && data.routeId) props.routeId = data.routeId;
+    if (routeLive) {
+      props.routeLive = true;
+      if (routeLive.routeKey) props.routeKey = routeLive.routeKey;
+      if (routeLive.liveSince) props.liveSince = routeLive.liveSince;
+      if (typeof routeLive.routeDistanceKm === 'number') props.routeDistanceKm = routeLive.routeDistanceKm;
+      if (typeof routeLive.planDurationMin === 'number') props.planDurationMin = routeLive.planDurationMin;
+      if (Array.isArray(routeLive.livePois)) props.livePois = routeLive.livePois;
+    }
     try { ri.mountPanel('map', props, { push: true, fullscreen: true }); return true; }
     catch (_) { return false; }
   }

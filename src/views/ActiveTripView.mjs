@@ -24276,6 +24276,25 @@ function atOpenCanvasMapReadOnly(canvas, fallback, inlineRoute, opts) {
     if (typeof rl.routeDistanceKm === 'number') props.routeDistanceKm = rl.routeDistanceKm;
     if (typeof rl.planDurationMin === 'number') props.planDurationMin = rl.planDurationMin;
     if (Array.isArray(rl.livePois)) props.livePois = rl.livePois;
+  } else {
+    // Default: when an active/paused trip opens its own map, show the live HUD.
+    try {
+      var _tState = (typeof atDeriveTripState === 'function') ? atDeriveTripState() : '';
+      if (_tState === 'active' || _tState === 'paused') {
+        var _draft = (typeof atReadTripDraft === 'function') ? (atReadTripDraft() || {}) : {};
+        var _key = '';
+        try { _key = (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function') ? window.RouteUiHelpers.activeRouteKey(_draft) : String((_draft && _draft.routeId) || 'default'); } catch (_) { _key = String((_draft && _draft.routeId) || 'default'); }
+        var _since = null;
+        try { var _WC = window.WaypointCheckins; _since = (_WC && typeof _WC.tripStartMs === 'function') ? _WC.tripStartMs(_draft) : null; } catch (_) { _since = null; }
+        props.routeLive = true;
+        props.routeKey = _key;
+        if (_since) props.liveSince = _since;
+        var _dur = (current && typeof current.duration === 'number' && current.duration > 0) ? (current.duration / 60) : (Number(_draft.planDurationMin) || null);
+        if (_dur) props.planDurationMin = _dur;
+        if (!props.routeDistanceKm && _draft && Number(_draft.distanceKm) > 0) props.routeDistanceKm = Number(_draft.distanceKm);
+        if (Array.isArray(props.waypoints)) props.livePois = props.waypoints;
+      }
+    } catch (_) {}
   }
   try {
     if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
