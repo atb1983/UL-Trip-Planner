@@ -205,7 +205,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // 2026-11-20): quiet pills under the doorways.
     + '.ht-ready{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:0}'
     + '.ht-ready-fact{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:2px 9px;border-radius:999px;border:1px solid rgba(255,255,255,0.09);background:rgba(255,255,255,0.03);font-size:9.5px;font-weight:800;color:var(--text-secondary,#94a3b8)}'
-    + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:0;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{display:inline-flex;align-items:center;font-size:13px;flex-shrink:0}.ht-resupply-lead{flex:1;min-width:0;font-size:10px;font-weight:850;color:#fde68a;letter-spacing:0.1px}.ht-resupply-lead--press{appearance:none;-webkit-appearance:none;background:none;border:0;padding:2px 0;margin:0;font:inherit;font-size:10px;font-weight:850;letter-spacing:0.1px;color:#fde68a;text-align:left;cursor:pointer;min-height:32px}.ht-resupply-lead--press:hover{color:#fff7d6;text-decoration:underline}.ht-resupply-lead--press:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:4px}.ht-resupply-cta{display:inline-block;margin:0 0 0 4px;padding:2px;background:none;border:0;font:inherit;font-weight:800;color:#7dd3fc;text-decoration:underline;cursor:pointer}.ht-resupply-cta:hover{color:#bae6fd}.ht-resupply-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:3px}@media (pointer:coarse){.ht-resupply-cta{min-height:44px;min-width:44px;padding:0 6px}}'
     // The consumption line stays a FACT (no chevron, no hover); the ACTIVE-TRIP
     // count is the card's On-trail door, so only it leans in.
     + '.htw-consumption-row{cursor:default}'
@@ -1927,8 +1926,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       // On trail the CARDS are the log: the day's log row that used to sit beside
       // them repeated the press the water and food cards already offer (user
       // request 2026-12-02). The plan's own resupply warning still follows.
-      ? ('<div class="ht-body">' + _onTrailHtml(nData)
-          + _buildResupplyWarningHtml(scen) + '</div>')
+      ? ('<div class="ht-body">' + _onTrailHtml(nData) + '</div>')
       : '<div class="ht-body">'
       // ── THE TWO NUMBERS, AS PEERS ───────────────────────────────────────
       // Water and fuel are both "what you carry", so they get equal tiles
@@ -2015,10 +2013,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       // On-trip: consumption chip "X of Y items consumed today".
       // Briefing: read-only targets pill below the water/kcal chips.
       + logRowHtml
-      // Carry-limit advisory (user request). It was WRITTEN but never rendered:
-      // `_buildResupplyWarningHtml` had no caller, so the widget the user asked
-      // to warn about resupply showed nothing at all.
-      + _buildResupplyWarningHtml(scen)
     + '</div>';
 
     // Dashboard: the weather demo-data badge is NEVER shown (user request:
@@ -2057,7 +2051,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // the canonical globalOpenWidgetFullPanel route — the same pattern as
     // the Score / Insights / Forecast / legacy Hydration widgets.
     _wireTrackerFullTap(slotEl);
-    _wireResupplyRoute(slotEl);
     wireMealPlanLine(slotEl);
     _wireConsumePdf(slotEl);
     _wireOnTrail(slotEl);
@@ -2109,72 +2102,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       + '<span class="ht-resupply-badge-txt">' + _esc(label) + '</span></span>';
   }
 
-  // Resupply warning (user request: warn when a trip needs water/food
-  // resupply stops because the carry capacity per leg is exceeded).
-  function _buildResupplyWarningHtml(scen) {
-    if (!scen || !scen.resupply || scen.resupply.totalResupplyPoints === 0) return '';
-    var rs = scen.resupply;
-    var _short = _resupplyShortfalls(scen);
-    var waterShort = _short.waterL, foodShort = _short.foodKg;
-    var parts = [];
-    if (waterShort > 0) parts.push(_t('widget.hydration.resupplyWater', '{n} L water').replace('{n}', waterShort.toFixed(1)));
-    if (foodShort > 0) parts.push(_t('widget.hydration.resupplyFood', '{n} kg food').replace('{n}', foodShort.toFixed(2)));
-    if (parts.length === 0) return '';
-    // The carry LIMIT itself (user request: "we need a limit of how much liters
-    // of water and kg of food the user can carry at once"). The reduction the
-    // plan just made is only honest if the cap it hit is stated with it — the
-    // full planner owns the sliders that set it, and this card reports what they
-    // are set to.
-    // An UNLIMITED axis states no number (`null`) and has no shortfall either —
-    // the axis this plan actually hit is the other one.
-    var capText = function (v) { return v == null ? '\u221e' : String(v); };
-    var limitTxt = _t('widget.hydration.resupplyLimit', 'carry limit {water} L \u00b7 {food} kg')
-      .replace('{water}', capText(rs.waterCarryCapacityL))
-      .replace('{food}', capText(rs.foodCarryCapacityKg));
-    // WHERE to restock: the user's own tagged stops, by NAME (the store hands
-    // the waypoint's label over with the stop), or the honest "none tagged yet"
-    // — with the route card named as the place to fix that, because the route
-    // card is what OWNS the tagging.
-    var stopNames = [];
-    for (var si = 0; si < (rs.stops || []).length; si++) {
-      if (rs.stops[si] && rs.stops[si].label) stopNames.push(rs.stops[si].label);
-    }
-    var whereTxt = stopNames.length
-      ? _t('widget.hydration.resupplyStopsNamed', 'restock at {stops}').replace('{stops}', stopNames.join(' \u00b7 '))
-      // The instruction that used to trail this sentence ("— add them on the
-      // trip route") was the CTA's own label, one line away (user request:
-      // "simplify this, remove duplications"). The button states where.
-      : _t('widget.hydration.resupplyNoStops', 'no restock stops tagged yet');
-    // A real BUTTON, not the span this used to be: that span looked like a link
-    // and did nothing at all (user request: the card should tell the user where
-    // to get more water). role=status rather than role=alert: this is a standing
-    // fact about the plan, not an event, and it repaints with the card.
-    // ONE line, not a paragraph (user request: "this is a widget so it should
-    // be simpler"): the card states the fact and the way out, while the
-    // shortfall, the carry cap and the tagged stops ride the tooltip and the
-    // region's accessible name. Nothing is lost, it just stops being a wall of
-    // text in a dashboard tile — and the full planner still prints the lot.
-    var detailTxt = parts.join(' \u00b7 ') + ' \u00b7 ' + limitTxt + ' \u2014 ' + whereTxt;
-    var leadTxt = _t('widget.hydration.resupplyLabelShort', 'Resupply needed');
-    // Each part escapes on its own: building the aria string with `+` INSIDE
-    // one `_esc(...)` split the concatenation into a bare `detailTxt)` chunk for
-    // the attr-escaping gate, which cannot see a call across a `+`.
-    return '<div class="ht-resupply-warn" role="status" title="' + _esc(detailTxt) + '" aria-label="' +
-        _esc(leadTxt) + ': ' + _esc(detailTxt) + '">' +
-      '<span class="ht-resupply-ico" aria-hidden="true">' + _ico('svgAlert') + '</span>' +
-      // THE SENTENCE IS THE DOOR: pressing "Resupply needed" opens the resupply
-      // plan dialog — the same one the water card's resupply tile opens (user
-      // request 2026-12-06: "we need the same dialog too"). A real button, so
-      // Enter/Space work and the press has an accessible name.
-      '<button type="button" class="ht-resupply-lead ht-resupply-lead--press" data-ht-resupply-dialog aria-label="' +
-        _esc(_t('widget.hydration.resupplyAria', 'Resupply plan')) + '">' +
-        _esc(leadTxt) + '</button>' +
-      '<button type="button" class="ht-resupply-cta" data-ht-resupply-route aria-label="' +
-        _esc(_t('widget.hydration.resupplyCtaAria', 'Open the trip route to tag resupply stops')) +
-        '" title="' + _esc(_t('widget.hydration.resupplyCtaAria', 'Open the trip route to tag resupply stops')) + '">' +
-        _esc(_t('widget.hydration.resupplyCtaShort', 'Plan stops')) + '</button>' +
-    '</div>';
-  }
 
   }
 
@@ -2226,41 +2153,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         window.globalRightInspector.mountPanel('TripRouteFull');
       }
     } catch (_) { /* best-effort */ }
-  }
-
-  /**
-   * Wire the advisory's button. Bound on the CONTROL, and it stops the click:
-   * the whole card opens the hydration planner on a tap, so without this a press
-   * on "Plan stops" would open the planner instead of the route the button
-   * names.
-   */
-  function _wireResupplyRoute(slotEl) {
-    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-    // THE PLAN, explained: pressing the advisory's own sentence opens the
-    // resupply plan dialog — the same dialog the water card's resupply tile
-    // opens (user request 2026-12-06). "Plan stops" below still goes straight
-    // to the route card that owns the tagging.
-    var lead = null;
-    try { lead = slotEl.querySelector('[data-ht-resupply-dialog]'); } catch (_) { lead = null; }
-    if (lead && !lead._wired && typeof lead.addEventListener === 'function') {
-      lead._wired = true;
-      lead.addEventListener('click', function (e) {
-        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-        var opened = null;
-        try { opened = openResupplyDialog(); } catch (_) { opened = null; }
-        // No plan to state (or no dialog host yet): the advisory keeps its own
-        // door instead of swallowing the press.
-        if (!opened) _openTripRouteCard();
-      });
-    }
-    var btn = null;
-    try { btn = slotEl.querySelector('[data-ht-resupply-route]'); } catch (_) { btn = null; }
-    if (!btn || btn._wired || typeof btn.addEventListener !== 'function') return;
-    btn._wired = true;
-    btn.addEventListener('click', function (e) {
-      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-      _openTripRouteCard();
-    });
   }
 
   function _clearTrackerFullTap(slotEl) {
