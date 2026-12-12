@@ -360,7 +360,11 @@
       var routeKey = (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function')
         ? window.RouteUiHelpers.activeRouteKey(draft || readTripDraft() || {})
         : String((draft && draft.routeId) || 'default');
-      var checkins = (WC && typeof WC.list === 'function') ? (WC.list(routeKey) || []) : [];
+      var checkins = [];
+      if (WC && window.localStorage) {
+        if (typeof WC.loadCheckins === 'function') checkins = WC.loadCheckins(window.localStorage, routeKey) || [];
+        else if (typeof WC.list === 'function') checkins = WC.list(routeKey) || [];
+      }
       var last = startMs;
       var now = Date.now();
       for (var i = 0; i < checkins.length; i++) {
