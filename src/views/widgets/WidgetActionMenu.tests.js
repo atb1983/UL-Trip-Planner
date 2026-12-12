@@ -508,24 +508,30 @@ async function runTests() {
     // must wrap the emoji in the same .wam-item-ico span. The menu is now
     // built by a single locale-aware builder (_wamT keys), so we assert on
     // both source variants and runtime EN/ES output.
-    var settingsVariants = (MENU_SRC.match(/wam-item-settings[\s\S]*?wam-item-ico[\s\S]*?⚙️[\s\S]*?<\/span>[\s\S]*?<\/button>/g) || []);
+    // THE ICON IS THE SHELL GLYPH, not an emoji (the menu draws `svgSettings`
+    // from UL_ICONS so it matches the ⋯ and the other items). What the rule
+    // pins is the WRAPPER: every settings variant puts its icon inside the
+    // fixed-width .wam-item-ico span, so the label column lines up.
+    var settingsVariants = (MENU_SRC.match(/wam-item-settings[\s\S]*?wam-item-ico[\s\S]*?<\/span>[\s\S]*?<\/button>/g) || []);
     t.assert(settingsVariants.length >= 2,
-      'settings variants wrap the ⚙️ emoji in .wam-item-ico — got ' + settingsVariants.length);
-    var bareSettings = (MENU_SRC.match(/wam-item-settings[\s\S]*?role="menuitem"[^>]*>⚙️\s*(Settings|Configuración)<\/button>/g) || []).length;
+      'settings variants wrap their icon in .wam-item-ico — got ' + settingsVariants.length);
+    t.assert((MENU_SRC.match(/_wamIco\('svgSettings'/g) || []).length >= 2,
+      'both settings variants draw the shell\u2019s settings glyph');
+    var bareSettings = (MENU_SRC.match(/wam-item-settings[\s\S]*?role="menuitem"[^>]*>(?:⚙️|Settings|Configuración)\s*<\/button>/g) || []).length;
     t.assert(bareSettings === 0,
-      'no settings variant leaves the ⚙️ emoji as bare inline text');
+      'no settings variant leaves its icon or label as bare inline text');
     var enSb = buildSandbox();
     vm.runInContext(MENU_SRC, enSb);
     var enSlot = makeMockElement('div');
     enSb.window.widgetActionMenu.attach(enSlot, 'Test', 'testPlugin');
-    t.assert(enSlot._innerHTML.indexOf('<span class="wam-item-ico">⚙️</span>') !== -1 && enSlot._innerHTML.indexOf('Settings') !== -1,
-      'EN runtime settings item wraps ⚙️ in .wam-item-ico');
+    t.assert(/wam-item-settings[\s\S]*?<span class="wam-item-ico">[\s\S]*?<\/span>[\s\S]*?Settings/.test(enSlot._innerHTML),
+      'EN runtime settings item wraps its icon in .wam-item-ico');
     var esSb = buildSandbox({ navigator: { language: 'es-ES' } });
     vm.runInContext(MENU_SRC, esSb);
     var esSlot = makeMockElement('div');
     esSb.window.widgetActionMenu.attach(esSlot, 'Test', 'testPlugin');
-    t.assert(esSlot._innerHTML.indexOf('<span class="wam-item-ico">⚙️</span>') !== -1 && esSlot._innerHTML.indexOf('Configuración') !== -1,
-      'ES runtime settings item wraps ⚙️ in .wam-item-ico');
+    t.assert(/wam-item-settings[\s\S]*?<span class="wam-item-ico">[\s\S]*?<\/span>[\s\S]*?Configuración/.test(esSlot._innerHTML),
+      'ES runtime settings item wraps its icon in .wam-item-ico');
   });
 
   // ─── 5b. No per-surface margin neutralizer needed ─────────

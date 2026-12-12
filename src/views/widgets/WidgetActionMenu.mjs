@@ -109,6 +109,53 @@
       : _wamT('widget.wam.collapse', 'Collapse', 'Contraer');
   }
 
+  /**
+   * THE CARD A SLOT STATES. A registry slot wraps its widget in a
+   * `[data-widget]` container; a legacy overview card (`#ov-timer-card`) IS the
+   * widget, and passes itself as the slot. Collapse and restore must land on the
+   * element that carries the collapsed styles, or the menu's label and the card
+   * disagree (user report 2026-12-12: the Trip Timer collapsed itself back open
+   * after every reload).
+   */
+  function _cardOf(slotEl) {
+    if (!slotEl) return null;
+    try {
+      if (slotEl.classList && slotEl.classList.contains('widget')) return slotEl;
+      return slotEl.querySelector ? slotEl.querySelector('.widget') : null;
+    } catch (_) { return null; }
+  }
+
+  /**
+   * Apply mini/expanded to BOTH the slot and the card it states. The registry
+   * owns the slot; the card is what renders collapsed, so both get the state and
+   * the class the collapsed CSS keys off.
+   */
+  function _applyState(slotEl, newState) {
+    if (!slotEl) return;
+    var card = _cardOf(slotEl);
+    var apply = function (el) {
+      if (!el || !el.setAttribute) return;
+      el.setAttribute('data-widget-state', newState);
+      if (!el.classList) return;
+      if (newState === 'mini') {
+        el.classList.add('widget-mini');
+        el.classList.add('is-collapsed');
+      } else {
+        el.classList.remove('widget-mini');
+        el.classList.remove('is-collapsed');
+      }
+    };
+    apply(slotEl);
+    apply(card);
+  }
+
+  /** The widget name a slot is persisted under. */
+  function _nameOf(slotEl) {
+    try {
+      return (slotEl && slotEl.getAttribute && slotEl.getAttribute('data-widget')) || '';
+    } catch (_) { return ''; }
+  }
+
   // ── Menu HTML ─────────────────────────────────────────────
 
   function buildMenuHTML(widgetName, pluginId) {
@@ -294,18 +341,20 @@ function _escapeAttr(s) {
     state[widgetName] = newState;
     writeState(state);
 
-    // Notify WidgetRegistry
+    // Notify WidgetRegistry. A legacy overview card is not a registry slot, so
+    // the registry answers nothing for it — the card itself is then the element
+    // that must carry the state (and the restored one on the next boot).
+    var knownToRegistry = false;
+    try {
+      knownToRegistry = !!(typeof window !== 'undefined' && window.WidgetRegistry &&
+        typeof window.WidgetRegistry.setWidgetState === 'function' &&
+        window.WidgetRegistry.getWidgetState && window.WidgetRegistry.getWidgetState(slotEl));
+    } catch (_) { knownToRegistry = false; }
     if (typeof window !== 'undefined' && window.WidgetRegistry &&
         typeof window.WidgetRegistry.setWidgetState === 'function') {
-      window.WidgetRegistry.setWidgetState(slotEl, newState);
-    } else {
-      // Direct fallback
-      slotEl.setAttribute('data-widget-state', newState);
-      if (slotEl.classList) {
-        if (newState === 'mini') slotEl.classList.add('widget-mini');
-        else slotEl.classList.remove('widget-mini');
-      }
+      try { window.WidgetRegistry.setWidgetState(slotEl, newState); } catch (_) {}
     }
+    if (!knownToRegistry) _applyState(slotEl, newState);
 
     // Update toggle label (locale-aware)
     syncToggleLabel(slotEl, menuEl, widgetName);
@@ -665,17 +714,21 @@ function _escapeAttr(s) {
     // + child hiding on every call, so restoring here is safe even when the
     // slot already carries the state from an earlier layout pass.
     try {
+      // THE CARD'S OWN NAME, when the caller handed us a legacy overview card
+      // that carries no `data-widget` (it passes itself as the slot).
+      var stateName = widgetName || _nameOf(slotEl);
       var state = readState();
-      if (state[widgetName] === 'mini') {
-        // Notify WidgetRegistry (sets slot attr + wrapper mirror + hides children)
+      var persisted = stateName ? state[stateName] : null;
+      if (persisted === 'mini') {
         if (typeof window !== 'undefined' && window.WidgetRegistry &&
             typeof window.WidgetRegistry.setWidgetState === 'function') {
-          window.WidgetRegistry.setWidgetState(slotEl, 'mini');
-        } else {
-          // Fallback: set slot attr + CSS class
-          slotEl.setAttribute('data-widget-state', 'mini');
-          if (slotEl.classList) slotEl.classList.add('widget-mini');
+          try { window.WidgetRegistry.setWidgetState(slotEl, 'mini'); } catch (_) {}
         }
+        // Restore on the card as well: the collapsed styles key off it, and a
+        // registry slot that answered nothing left the card expanded.
+        _applyState(slotEl, 'mini');
+      } else if (persisted === 'expanded') {
+        _applyState(slotEl, 'expanded');
       }
       // Sync the toggle label to match the actual live state (locale-aware).
       // isWidgetCollapsed reads the DOM attr, classes, registry, and persisted
