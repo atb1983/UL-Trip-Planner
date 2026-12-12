@@ -163,7 +163,11 @@ export const MIRROR_RULES = [
 /** Single-file mirrors: [source, destination, opts?]. */
 export const FILE_MIRRORS = [
   ['_redirects', 'public/_redirects'],
-  ['src/sw.js', 'public/sw.js'],
+  // `stamped`: the build appends a `// build: <stamp>` line to the served copy so
+  // the browser sees new worker bytes and reinstalls (a service worker only
+  // updates when its script changes — see vite.config.mjs). The pair is still a
+  // mirror: it is compared after that one trailing line is removed.
+  ['src/sw.js', 'public/sw.js', { stamped: true }],
   ['src/presenters/PluginsPresenter.js', 'public/src/presenters/PluginsPresenter.js'],
   // The compatibility URL keeps its classic-script name while its payload is
   // generated from the canonical ESM source (stripEsmKeywords) — mtime only.
@@ -355,7 +359,7 @@ export function buildPairs() {
     const transformed = !!(opts && opts.transformed);
     pairs.push({
       kind: 'mirror', block: 'mirror', source, dest,
-      contents: !transformed, fix: 'npm run build',
+      contents: !transformed, stamped: !!(opts && opts.stamped), fix: 'npm run build',
       // A transformed mirror cannot be byte-compared (the build rewrites it),
       // so it is judged by provenance like a composed artifact — which means it
       // must carry an `inputs` list, not just `source`, or its record would
