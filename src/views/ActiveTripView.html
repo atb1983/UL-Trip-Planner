@@ -11029,4 +11029,47 @@
     flex: 1 1 auto;
     min-height: 0;
   }
+
+  /* ── Phone hero (user report 2026-12-12, Pixel 5 at 393px) ──────────────
+     The trip name was cut to "SCENIC HIKE IN CI" and the telemetry read
+     "25.8/3.1L … in 11h 1m" wrapped onto two lines. Cause: the top grid
+     reserves `46px | 1fr | auto | auto`, so the telemetry capsule and the
+     ⋯ cluster both take space from an `auto` column before the name gets
+     what is left, and the name itself was `white-space: nowrap`.
+
+     On a phone the name gets its own row, two lines deep, and the telemetry
+     capsule drops below it at full width. Nothing is clipped, and no figure
+     is squeezed into a second line of its own cell. */
+  @media (max-width: 640px) {
+    .at-hero .ha-top-grid {
+      grid-template-columns: 44px minmax(0, 1fr) auto;
+      grid-template-rows: auto auto;
+      row-gap: 8px;
+    }
+    .at-hero .ha-icon { grid-column: 1; grid-row: 1; }
+    .at-hero .ha-row1 { grid-column: 2; grid-row: 1; }
+    .at-hero .ha-row1-end { grid-column: 3; grid-row: 1; }
+    .at-hero .ha-title {
+      /* Two lines, then an ellipsis: a full trip name beats a cut one. */
+      white-space: normal;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      font-size: 18px;
+      line-height: 1.2;
+    }
+    .at-hero .ha-telemetry-capsule {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-self: stretch;
+      padding: 8px 10px;
+    }
+    .at-hero .ha-tel-cell { padding: 0 8px; }
+    .at-hero .ha-tel-cell .ha-timer-sub,
+    .at-hero .ha-telemetry-capsule .ha-timer-sub {
+      white-space: nowrap;
+    }
+  }
+
 </style>
