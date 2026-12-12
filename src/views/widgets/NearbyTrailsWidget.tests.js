@@ -384,10 +384,11 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('Muesli, cold-soak') !== -1, 'food CTA shows next unconsumed meal');
     t.assert(html.indexOf('wr-pois') !== -1, 'renders nearby POIs section');
     t.assert(html.indexOf('Spring') !== -1, 'nearby POIs state the NEAREST tagged water source');
-    // The card lists ONE row and badges the total (user request 2026-11-26); the
-    // fuller list lives in the Near by POIs panel.
-    t.assert(html.indexOf('Shelter rock') === -1,
-      'the card does not list the further sources');
+    // The card lists the nearest few and badges the total (user request
+    // 2026-12-12: "if available, show at least POIs"); the fuller list lives in
+    // the Near by POIs panel.
+    t.assert(html.indexOf('Shelter rock') !== -1,
+      'the card lists the nearby sources, not one');
     const totalM = html.match(/class="wr-pois-count"[^>]*>(\d+)</);
     t.assert(!!totalM && Number(totalM[1]) >= 2,
       'and the badge states how many were detected in total (got ' + (totalM && totalM[1]) + ')');
