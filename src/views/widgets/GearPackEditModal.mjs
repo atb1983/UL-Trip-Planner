@@ -2014,27 +2014,11 @@ function packListCounts(el, context) {
     visibleTotal++;
     if (packedHas(packedKeys, visibleNames[vi])) visiblePacked++;
   }
-  if (planLines > 0) {
-    visibleTotal += 1;
-    var sectionPacked = false;
-    try {
-      if (typeof context.planSectionPacked === 'function') {
-        sectionPacked = context.planSectionPacked() === true;
-      } else {
-        var secBridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
-        sectionPacked = !!(secBridge && typeof secBridge.planSectionPacked === 'function'
-          && secBridge.planSectionPacked() === true);
-      }
-    } catch (_) { sectionPacked = false; }
-    // …and the DRAWN section's checkbox is the verdict the user actually sees
-    // and ticks, so it outranks a stale line tick (an AUTO pack ticks the
-    // section, not its meals).
-    var planSecCb = (planSectionEl && planSectionEl.querySelector)
-      ? planSectionEl.querySelector('[data-gp-plan-sec-cb]')
-      : null;
-    if (planSecCb && planSecCb.getAttribute && planSecCb.getAttribute('aria-checked') === 'true') sectionPacked = true;
-    if (sectionPacked || planLinesPacked > 0) visiblePacked++;
-  }
+  // THE PLAN ADDS NO ROW TO THIS FRACTION (user request 2026-12-12: "the
+  // hydration and nutrition section cannot be counted as part of the total! and
+  // it cannot be packed!"). Its lines are excluded above and nothing stands in
+  // for them — the old rule folded them into ONE counted row, which is what made
+  // the Edit Pack stage read "34 of 38" after Pack All.
   // `visibleNames` stays the FULL drawn list: Pack All must still reach every
   // line, the collapse is about what the footer COUNTS.
   var listScoped = visibleTotal > 0;
@@ -2504,8 +2488,27 @@ function renderGearPackEditFooter(footEl, context) {
       try { context.refresh(); } catch (_) {}
     }
   }
+  // Is this name one of the PLAN's rows? Asked through the host's own predicate
+  // first, then the progress bridge — the same two doors `packListCounts` uses.
+  function isPlanLineName(name) {
+    try {
+      if (typeof context.isPlanRow === 'function') return context.isPlanRow(name) === true;
+      var planBridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+      if (planBridge && typeof planBridge.isPlanRow === 'function') return planBridge.isPlanRow(name) === true;
+    } catch (_) { /* not a plan line */ }
+    return false;
+  }
   bind('[data-gw-pack-all]', function () {
-    if (typeof context.onPackAll === 'function') context.onPackAll(visibleNames.slice());
+    // …AND PACK ALL NEVER TOUCHES THE PLAN (user request 2026-12-12). The plan's
+    // rows are a mirror of the planner card, so a bulk press must not turn them
+    // into checklist rows — the same rule the single row follows: there is
+    // nothing here to tick.
+    var toPack = [];
+    for (var pn = 0; pn < visibleNames.length; pn++) {
+      if (isPlanLineName(visibleNames[pn])) continue;
+      toPack.push(visibleNames[pn]);
+    }
+    if (typeof context.onPackAll === 'function') context.onPackAll(toPack);
     refresh();
   });
   bind('[data-gw-unpack-all]', function () {
