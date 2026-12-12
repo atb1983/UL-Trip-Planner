@@ -2007,7 +2007,10 @@ var CSS = ''
           + '<span class="ht-stat-lbl">' + _esc(scenTotals
             ? _t('widget.hydration.fuelToCarry', 'Fuel to carry')
             : _t('widget.hydration.fuelPerDay', 'Fuel per day')) + '</span>'
-          + _resupplyBadgeHtml('fuel', scen)
+          // NO RESTOCK BADGE BESIDE THE HERO (user report 2026-12-12: "we are
+          // showing duplicated info"). The trip summary's resupply tile states
+          // the shortfall, and the collapsed mini keeps its own badge because
+          // the summary is not on screen there.
         + '</div>'
         + '<div class="ht-stat ht-stat--water">'
           + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%" title="' + _esc(hData.volText + ' ' + (scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day'))) + '">'
@@ -2033,7 +2036,7 @@ var CSS = ''
           + '<span class="ht-stat-lbl">' + _esc(scenTotals
             ? _t('widget.hydration.waterToCarry', 'Water to carry')
             : _t('widget.hydration.waterPerDay', 'Water per day')) + '</span>'
-          + _resupplyBadgeHtml('water', scen)
+          // (the restock is the trip summary tile's statement — see above)
         + '</div>'
       + '</div>'
       // The scenario caption ("Hike · 2h · 0,11 L/h") is not rendered (user
@@ -2124,8 +2127,11 @@ var CSS = ''
         var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
         if (hsc && typeof hsc.waterCarrySplit === 'function' && typeof hsc.tripPlanResult === 'function') {
           var split = hsc.waterCarrySplit(hsc.tripPlanResult() || {});
-          if (split && Number(split.needL) > 0) {
-            out.waterL = split.capped ? Number(split.gatherL) || 0 : 0;
+          // Only a CAP answers here: a plan that says the bag covers every leg
+          // while this card's own legs are short is a plan priced without the
+          // picks, so the card keeps its own shortfall rather than printing 0.
+          if (split && split.capped && Number(split.gatherL) > 0) {
+            out.waterL = Number(split.gatherL) || 0;
           }
         }
       } catch (_) { /* keep the scenario's own legs */ }

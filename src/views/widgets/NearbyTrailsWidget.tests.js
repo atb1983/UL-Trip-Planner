@@ -698,14 +698,16 @@ const tester = new SimpleTester();
     // same plan fixture. The places stay this card's subject.
     const html = summaryHtml(ctx);
     t.assert(html.indexOf('wr-fuel') !== -1, 'pre-trip renders the fuelling summary');
-    t.assert(html.indexOf('6.2 L') !== -1, 'water total comes from the plan');
     t.assert(html.indexOf('9 tabs') !== -1, 'electrolyte tabs come from the plan');
-    // KCAL is the headline and the breaks are the caption (user request
-    // 2026-11-26: "instead of showing the weight we need to show the kcals").
-    t.assert(html.indexOf('8400 kcal') !== -1, 'the food tile states the plan\u2019s calories');
-    t.assert(html.indexOf('2.4 kg') === -1, 'and no longer its weight');
-    t.assert(html.indexOf('Meal breaks \u00b7 4') !== -1,
-      'meal breaks come from the plan, as the caption (got ' + (html.match(/wr-fuel-lbl">[^<]*Meal[^<]*/) || [''])[0] + ')');
+    // ONE FIGURE, ONE PLACE (user report 2026-12-12: "we are showing duplicated
+    // info"). The hydration card's hero states the litres, the calories and the
+    // mass; these tiles state the SCHEDULE, so they never repeat the hero.
+    t.assert(html.indexOf('6.2 L') === -1, 'the water tile does not restate the plan\u2019s litres');
+    t.assert(html.indexOf('8400 kcal') === -1, 'and the food tile not the plan\u2019s calories');
+    t.assert(html.indexOf('2.4 kg') === -1, 'nor its weight');
+    t.assert(/<span class="wr-fuel-val">4<\/span><\/span><span class="wr-fuel-lbl">Meal breaks/.test(html),
+      'the meal tile states the plan\u2019s meal breaks as its figure (got '
+        + (html.match(/wr-fuel-lbl">[^<]*Meal[^<]*/) || [''])[0] + ')');
     // No route-stop count here any more: the hydration card has no route to
     // count (the module takes `opts.waterStops` for a caller that does), so the
     // water tile states the timeline's drink breaks and never a place count it
@@ -872,13 +874,15 @@ const tester = new SimpleTester();
     const html = summaryHtml(ctx);
     // Anchor on the MARKUP (the bare class names also occur in the stylesheet).
     const start = html.indexOf('class="wr-fuel-tile wr-fuel-tile--food"');
-    const end = html.indexOf('class="wr-fuel-tile wr-fuel-tile--resupply"', start);
+    // END AT THE NEXT TILE: the slice used to run to the resupply tile, so the
+    // salt and water tiles' own figures were read as this one's.
+    const end = html.indexOf('class="wr-fuel-tile wr-fuel-tile--salt"', start);
     const tile = start === -1 ? '' : html.slice(start, end === -1 ? undefined : end);
     t.assert(html.indexOf('wr-fuel-grid') !== -1,
       'the fuel summary grid renders (grid=' + html.indexOf('wr-fuel-grid') + ' len=' + html.length + ')');
-    t.assert(tile.indexOf('\u2014') === -1, 'the food tile states a count, not a dash, beside the next-meal CTA');
-    t.assert(/Meal breaks \u00b7 1/.test(tile),
-      '...counting the food stop the route carries in its caption (tile: ' + tile + ')');
+    t.assert(tile.indexOf('\u2014') === -1, 'the food tile states a count, not a dash, beside the next-meal CTA (tile: ' + tile + ')');
+    t.assert(/<span class="wr-fuel-val">1<\/span>/.test(tile) && /Meal breaks/.test(tile),
+      '...counting the food stop the route carries (tile: ' + tile + ')');
   });
 
   // Before departing there is nothing due to be eaten or drunk, so the next-water
@@ -1011,12 +1015,14 @@ const tester = new SimpleTester();
     t.assert(asked > 0, 'the card asks the timeline for its intake rows');
     const waterStart = html.indexOf('class="wr-fuel-tile wr-fuel-tile--water"');
     const waterTile = html.slice(waterStart, html.indexOf('wr-fuel-tile--salt', waterStart));
-    t.assert(/2 drink breaks/.test(waterTile), 'the water tile states the 2 drink breaks (got ' + waterTile + ')');
+    t.assert(/<span class="wr-fuel-val">2<\/span>/.test(waterTile) && /Drink breaks/.test(waterTile),
+      'the water tile states the 2 drink breaks as its figure (got ' + waterTile + ')');
     const foodStart = html.indexOf('class="wr-fuel-tile wr-fuel-tile--food"');
     const foodTile = html.slice(foodStart, html.indexOf('wr-fuel-tile--resupply', foodStart));
-    t.assert(/<span class="wr-fuel-val">210 kcal<\/span>/.test(foodTile),
-      'the food tile carries the calories as its figure, like water\u2019s litres (got ' + foodTile + ')');
-    t.assert(/Meal breaks \u00b7 2/.test(foodTile), '...and states the 2 meal breaks in its caption');
+    t.assert(/<span class="wr-fuel-val">2<\/span>/.test(foodTile) && /Meal breaks/.test(foodTile),
+      'the food tile states the 2 meal breaks as its figure (got ' + foodTile + ')');
+    t.assert(/kcal/.test(foodTile) === false,
+      'and no calories, because the hydration card\u2019s fuel stat states them (got ' + foodTile + ')');
   });
 
   // On the trail the summary must say what the day has actually taken, not only

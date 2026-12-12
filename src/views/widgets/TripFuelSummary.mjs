@@ -151,6 +151,20 @@ function _preStartIntakeSummary() {
               waterShort = Math.max(0, Math.round((Number(_padj2.water) - Number(rs.waterCarryCapacityL)) * 10) / 10);
             }
           } catch (_) {}
+          /* THE GATHER IS THE PLAN'S OWN FIGURE (user report 2026-12-12: this
+             tile said "1.3 L water" while the orb reared "3,0 / 4,3 L" and the
+             planner "3.1 L to gather" — three figures for one shortfall). The
+             legs' sum misses the meals' cooking water, so `waterCarrySplit`
+             answers instead, and when it says the bag covers every leg there is
+             no restock to state. */
+          try {
+            if (typeof hsc.waterCarrySplit === 'function') {
+              var _wsplit = hsc.waterCarrySplit(res);
+              if (_wsplit && Number(_wsplit.needL) > 0) {
+                waterShort = _wsplit.capped ? Math.max(0, Number(_wsplit.gatherL) || 0) : 0;
+              }
+            }
+          } catch (_) { /* keep the legs' sum */ }
           if (waterShort > 0 || foodShort > 0) {
             out.resupplyNeeded = true;
             out.resupplyText = nextStop;
@@ -459,12 +473,38 @@ export function renderTripFuelSummary(opts) {
   // "1.06 kg food" while this tile said "1130 g in plan"). `foodToCarryKg` IS
   // the picked meals' dry weight — the figure the carry cap applies to — so the
   // tile states that mass when the engine was told it.
-  if (foodProg && s.foodKcal > 0 && foodProg.indexOf(' g in plan') !== -1) {
+  // ONLY BEFORE THE TRIP: on the trail the line states what was EATEN against
+  // the plan, and rewriting it kcal-first replaced that with a figure the meal
+  // library may not be able to state at all (0 g).
+  if (!logged && foodProg && s.foodKcal > 0 && foodProg.indexOf(' g in plan') !== -1) {
     foodProg = String(s.foodKcal) + ' kcal \u00b7 ' + String(Math.round(foodKgInPlan() * 1000)) + ' g in plan';
   }
-  var mealVal = (foodCount > 0 ? String(foodCount) : dash);
-  var mealLabel = _t(foodLeft != null ? 'widget.nearbyTrails.fuelMealsLeft' : 'widget.nearbyTrails.fuelMeals',
-    foodLeft != null ? 'Meals left' : 'Meals');
+  // ON THE TRAIL THE REMAINDER IS THE FIGURE (user request 2026-12-08: "make
+  // easier to read what it is left"), and the caption carries what was eaten.
+  var mealVal = (foodLeft != null)
+    ? (_fmtTrace(Math.round(foodLeft)) + ' g')
+    : (foodCount > 0 ? String(foodCount) : dash);
+  // A GRAM REMAINDER IS "Food left", not "Meals left": the caption counts the
+  // meal breaks, and a tile whose figure is grams cannot be labelled with them.
+  var mealLabel = _t(foodLeft != null ? 'widget.nearbyTrails.fuelFoodLeft' : 'widget.nearbyTrails.fuelMeals',
+    foodLeft != null ? 'Food left' : 'Meals');
+  /* BEFORE THE TRIP THE HERO ALREADY STATES THE LITRES, THE KCAL AND THE MASS.
+     The water orb says "3,0 / 4,3 L" and the fuel stat "4.725 kcal ≈ 1.18 kg";
+     these tiles said the same litres, kcal and grams a second time (user report
+     2026-12-12: "we are showing duplicated info"). Before the trip each tile
+     states the SCHEDULE the hero cannot: how many meal breaks, how many drink
+     breaks. On the trail it keeps its remainder, which the hero does not state. */
+  if (!logged) {
+    // The count, or an honest dash: the litres are the hero's statement, so this
+    // tile never repeats them.
+    mealVal = (foodCount > 0 ? String(foodCount) : dash);
+    mealLabel = _t('widget.nearbyTrails.fuelMeals', 'Meal breaks');
+    foodProg = '';
+    waterVal = ((s.waterBreaks > 0 || waterStops > 0)
+      ? String(s.waterBreaks > 0 ? s.waterBreaks : waterStops) : dash);
+    waterLabel = _t('widget.nearbyTrails.fuelWaterBreaks', 'Drink breaks');
+    waterProg = '';
+  }
   var resupplyVal = s.resupplyNeeded
     ? (s.resupplyText || _t('widget.nearbyTrails.resupplyNeeded', 'Resupply needed'))
     : (s.hasPlan ? _t('widget.nearbyTrails.fuelNone', 'Not needed') : dash);
