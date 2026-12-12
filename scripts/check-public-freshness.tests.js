@@ -612,6 +612,34 @@ if (preexistingBundle) {
 ok(pendingRestores.length === 0,
   'no probe is still owed a restore once its own has been undone (' + pendingRestores.length + ' pending)');
 
+group('3c3. The service worker may carry a build stamp; nothing else');
+{
+  // public/sw.js is the ONE mirror whose served copy is expected to differ: the
+  // build appends `// build: <stamp>` so the browser sees new worker bytes and
+  // installs it (a service worker only updates when its script changes). The
+  // stamp must not be a divergence, and an edit BESIDE it must still be one —
+  // otherwise the exception would have swallowed the whole file.
+  const SW_DEST = 'public/sw.js';
+  const builtSw = snapshot(SW_DEST);
+  const clean = runGate();
+  ok(!(clean.json && clean.json.diverged.some((d) => d.dest === SW_DEST)),
+    'the trailing build line is not reported as a divergence (got '
+      + JSON.stringify(clean.json && clean.json.diverged) + ')');
+  try {
+    const text = fs.readFileSync(abs(SW_DEST), 'utf8');
+    const edited = text.replace(/\/\/ build: \d+/, '// build: edited-by-test');
+    ok(edited !== text, 'precondition: the served worker carries the stamp line');
+    fs.writeFileSync(abs(SW_DEST), edited);
+    const r = runGate();
+    ok(r.code === 1, 'an edit that is not the stamp still fails the gate');
+    ok(!!(r.json && r.json.diverged.some((d) => d.dest === SW_DEST)),
+      '...as DIVERGED for the served worker (got ' + JSON.stringify(r.json && r.json.diverged) + ')');
+  } finally {
+    restore(SW_DEST, builtSw);
+  }
+  ok(fs.readFileSync(abs(SW_DEST)).equals(builtSw.bytes), 'the served worker is restored byte for byte');
+}
+
 group('3c2. A probe killed before its undo still gets the file back');
 // The failure the try/finally cannot cover: the suite dies (Ctrl-C, a runner
 // timeout, an OOM) between the edit and the undo. `public/` is untracked build

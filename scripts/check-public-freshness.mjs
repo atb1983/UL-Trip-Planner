@@ -156,6 +156,17 @@ if (!fs.existsSync(path.join(ROOT, 'public'))) {
  *     hand-edited `public/` file is caught, the one thing AGENTS.md §1.2
  *     forbids outright).
  */
+/**
+ * A served copy without the build stamp line, for the ONE declared `stamped`
+ * mirror (`public/sw.js`): the build appends `// build: <n>` so the browser
+ * installs a new worker. The OTHER direction is not excused — a source change
+ * with no rebuild still differs above the stamp.
+ */
+function stripBuildStamp(buf) {
+  const text = buf.toString('utf8');
+  return Buffer.from(text.replace(/\n?\/\/ build: \d+\n?$/, ''), 'utf8');
+}
+
 function classify(pairs, manifest) {
   const stale = [];
   const diverged = [];
@@ -172,7 +183,12 @@ function classify(pairs, manifest) {
         continue;
       }
       checked++;
-      if (!a.equals(b)) {
+      // A STAMPED MIRROR carries one trailing build line the source does not
+      // have (a service worker must change bytes to reinstall). Everything above
+      // it is still compared byte for byte, so a real edit to the source without
+      // a rebuild is still DIVERGED.
+      const equals = pair.stamped ? stripBuildStamp(a).equals(stripBuildStamp(b)) : a.equals(b);
+      if (!equals) {
         diverged.push({ dest: pair.dest, source: pair.source, kind: pair.kind, fix: pair.fix });
       }
       continue;

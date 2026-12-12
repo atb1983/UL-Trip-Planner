@@ -98,7 +98,14 @@
   // their own device cache (`td-images-…`). The classifier and the worker both
   // changed, so an installed worker has to reinstall for the new fetch branch to
   // exist at all.
-  var CACHE_VERSION = '2026-12-08a';    // bump: CyclOSM basemap host added to the fetch/cache allowlists
+  // 2026-12-12a — the hydration card's trip summary stopped restating the litres,
+  // the calories and the mass, and its water and food figures now come from the
+  // plan's own splits. Those modules are STATIC (/js/) URLs, i.e.
+  // stale-while-revalidate: an installed worker keeps answering the previous
+  // build's card, so the rebuilt `public/` drew the old tiles and the fix looked
+  // like it had not landed (user report 2026-12-12: "still showing the wrong
+  // water and food values" straight after a build).
+  var CACHE_VERSION = '2026-12-12a';    // bump: hydration card states each figure once
 // (user report: "The requested module '/js/widgets/GearPackCore.mjs' doesn't
 // provide an export named: 'gearPackLighterSwaps'"). The export WAS in the
 // source and in the built mirror — but a `.mjs` widget file matches

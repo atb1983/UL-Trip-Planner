@@ -408,11 +408,25 @@ const staticFilesPlugin = {
     });
     // PR-TF.2 (slice 1): offline service worker → public/sw.js (module
     // worker; imports /js/offline-cache.mjs from the js/ mirror).
+    // THE WORKER'S BYTES MUST CHANGE EVERY BUILD. A browser installs a new
+    // service worker only when the script's bytes differ, and it re-reads the
+    // worker's imports only at install — so a copy that never changes leaves
+    // every installed browser on the FIRST build's `CACHE_VERSION`, answering
+    // `/js/widgets/*.mjs` from `td-static-<old>` (stale-while-revalidate) for
+    // whole sessions. That is how a rebuilt `public/` still drew the previous
+    // card (user report 2026-12-12: "still showing the wrong water and food
+    // values" straight after a build). The stamp line below makes the install
+    // fire, and the new `CACHE_VERSION` then drops the old shell/static caches.
     ['src/sw.js'].forEach(file => {
       const src = path.join(projectRoot, file);
       if (fs.existsSync(src)) {
         const dest = path.join(PUBLIC_DIR, path.basename(file));
-        atomicCopyFile(src, dest);
+        let stamp = '';
+        try {
+          stamp = fs.readFileSync(path.join(projectRoot, 'src', 'utils', 'ver.html'), 'utf8').trim();
+        } catch (_) { stamp = ''; }
+        atomicWriteFile(dest, fs.readFileSync(src, 'utf8')
+          + '\n// build: ' + (stamp || String(Date.now())) + '\n');
       }
     });
     ['src/presenters/PluginsPresenter.js', 'src/utils/Config.mjs', 'src/utils/Theme.mjs', 'src/utils/WeatherGrades.mjs'].forEach(file => {
