@@ -12014,12 +12014,21 @@ tester.group('Group 33 — globalArrangeActiveTripWidgets applies visibility + o
 // a persisting layout pass left `Forecast: 'mini'` behind and the dashboard
 // restored it collapsed. Layout/hydration calls must pass `{ persist: false }`;
 // explicit toggles (⋯ menu, section expand/collapse-all) still persist.
+// The layout still defaults Focus→expanded / Everything-Else→mini, but it must
+// RESPECT an explicit persisted user choice (read-only) so a refresh/reapply
+// never silently collapses widgets the user expanded.
 tester.group('Group 33-B2 — AT widget layout hydrates state without persisting it', function () {
   const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  tester.assert(/setWidgetState\(fEl, 'expanded', \{ persist: false \}\)/.test(src),
-    'step layout expands Focus slots without writing td_widget_state');
-  tester.assert(/setWidgetState\(sEl, 'mini', \{ persist: false \}\)/.test(src),
-    'step layout collapses Everything-Else slots without writing td_widget_state');
+  tester.assert(/_atSavedWidgetStateRaw\s*=\s*window\.localStorage\s*&&\s*window\.localStorage\.getItem\('td_widget_state'\)/.test(src),
+    'step layout reads persisted widget state (read-only) before applying defaults');
+  tester.assert(/var fState = \(fSaved === 'mini' \|\| fSaved === 'expanded'\) \? fSaved : 'expanded';/.test(src),
+    'Focus defaults to expanded but respects an explicit persisted choice');
+  tester.assert(/var sState = \(sSaved === 'mini' \|\| sSaved === 'expanded'\) \? sSaved : 'mini';/.test(src),
+    'Everything-Else defaults to mini but respects an explicit persisted choice');
+  tester.assert(/setWidgetState\(fEl, fState, \{ persist: false \}\)/.test(src),
+    'step layout applies Focus state without writing td_widget_state');
+  tester.assert(/setWidgetState\(sEl, sState, \{ persist: false \}\)/.test(src),
+    'step layout applies Everything-Else state without writing td_widget_state');
   tester.assert(/setWidgetState\(as, desired, \{ persist: false \}\)/.test(src),
     'the deferred re-apply hydrates the persisted state without rewriting it');
   tester.assert(/setWidgetState\(w, newState\);/.test(src),

@@ -14199,27 +14199,57 @@ function atApplyStepWidgetLayout(canvas, step) {
   // way back (user report 2026-11: "after I completed the trip I came back to
   // the dashboard and was all collapsed"). Explicit toggles — the ⋯ menu and
   // the section expand/collapse-all buttons — still persist.
+  //
+  // Respect an explicit user choice when one exists: the layout pass runs on
+  // mount, step/state sync and periodic refresh, so forcing the default every
+  // time silently collapsed widgets the user had expanded (reported as "away
+  // for a few minutes and got back, all the widgets collapsed"). The persisted
+  // value is only READ here (never written) so the original "don't leak a
+  // layout default into storage" constraint still holds.
   try {
+    var _atSavedWidgetState = {};
+    try {
+      var _atSavedWidgetStateRaw = window.localStorage && window.localStorage.getItem('td_widget_state');
+      _atSavedWidgetState = _atSavedWidgetStateRaw ? (JSON.parse(_atSavedWidgetStateRaw) || {}) : {};
+    } catch (_) { _atSavedWidgetState = {}; }
     var allFocusSlots = focusGrid.querySelectorAll('[data-widget]');
     for (var fsi = 0; fsi < allFocusSlots.length; fsi++) {
       var fEl = allFocusSlots[fsi];
+      var fName = fEl ? fEl.getAttribute('data-widget') : '';
+      var fSaved = fName ? _atSavedWidgetState[fName] : null;
+      var fState = (fSaved === 'mini' || fSaved === 'expanded') ? fSaved : 'expanded';
       if (typeof window !== 'undefined' && window.WidgetRegistry && typeof window.WidgetRegistry.setWidgetState === 'function') {
-        window.WidgetRegistry.setWidgetState(fEl, 'expanded', { persist: false });
+        window.WidgetRegistry.setWidgetState(fEl, fState, { persist: false });
       } else if (fEl) {
-        fEl.removeAttribute('data-widget-state');
-        var fWrap = fEl.querySelector(':scope > .widget, :scope > [class*="widget"]');
-        if (fWrap) fWrap.removeAttribute('data-widget-state');
+        if (fState === 'mini') {
+          fEl.setAttribute('data-widget-state', 'mini');
+          var fWrapM = fEl.querySelector(':scope > .widget, :scope > [class*="widget"]');
+          if (fWrapM) fWrapM.setAttribute('data-widget-state', 'mini');
+        } else {
+          fEl.removeAttribute('data-widget-state');
+          var fWrap = fEl.querySelector(':scope > .widget, :scope > [class*="widget"]');
+          if (fWrap) fWrap.removeAttribute('data-widget-state');
+        }
       }
     }
     var allSecSlots = secGrid.querySelectorAll('[data-widget]');
     for (var ssi = 0; ssi < allSecSlots.length; ssi++) {
       var sEl = allSecSlots[ssi];
+      var sName = sEl ? sEl.getAttribute('data-widget') : '';
+      var sSaved = sName ? _atSavedWidgetState[sName] : null;
+      var sState = (sSaved === 'mini' || sSaved === 'expanded') ? sSaved : 'mini';
       if (typeof window !== 'undefined' && window.WidgetRegistry && typeof window.WidgetRegistry.setWidgetState === 'function') {
-        window.WidgetRegistry.setWidgetState(sEl, 'mini', { persist: false });
+        window.WidgetRegistry.setWidgetState(sEl, sState, { persist: false });
       } else if (sEl) {
-        sEl.setAttribute('data-widget-state', 'mini');
-        var sWrap = sEl.querySelector(':scope > .widget, :scope > [class*="widget"]');
-        if (sWrap) sWrap.setAttribute('data-widget-state', 'mini');
+        if (sState === 'mini') {
+          sEl.setAttribute('data-widget-state', 'mini');
+          var sWrap = sEl.querySelector(':scope > .widget, :scope > [class*="widget"]');
+          if (sWrap) sWrap.setAttribute('data-widget-state', 'mini');
+        } else {
+          sEl.removeAttribute('data-widget-state');
+          var sWrapE = sEl.querySelector(':scope > .widget, :scope > [class*="widget"]');
+          if (sWrapE) sWrapE.removeAttribute('data-widget-state');
+        }
       }
     }
   } catch (_) {}
