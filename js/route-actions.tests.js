@@ -161,6 +161,54 @@ async function runTests() {
       'no menu element is created until the first open (lazy mount)');
   });
 
+  await tester.group('the PDF map follows the route line, not a chord between its stops', async (t) => {
+    // User report 2026-12-12: "the route has directions (step by step) but it
+    // only exports a straight line between the waypoints". The raster basemap
+    // was built from `route.waypoints` alone, so a calculated route with two
+    // ends printed one chord while the sheet beside it listed 55 steps.
+    const route = Object.assign(sampleRoute(), {
+      routeFeature: { geometry: { type: 'LineString', coordinates: [
+        [-3.0, 40.0], [-3.05, 40.05], [-3.1, 40.1], [-3.15, 40.15], [-3.2, 40.2],
+      ] } }
+    });
+    let seen = null;
+    const fakeWin = {
+      document: { open() {}, write() {}, close() {} },
+      focus() {}, print() {}, close() {},
+    };
+    const { actions } = loadRouteActions({
+      routes: [route],
+      win: {
+        open: () => fakeWin,
+        mapLeaflet: {
+          renderPdfMapImage(points) { seen = points; return Promise.resolve('data:image/png;base64,AA'); },
+        },
+      },
+    });
+    actions.exportPdfObject(route);
+    await new Promise((r) => setTimeout(r, 0));
+    t.assert(Array.isArray(seen) && seen.length === 5,
+      'the map is rendered from the routed geometry (got ' + (seen ? seen.length : 'none') + ' points)');
+    t.assert(Array.isArray(seen) && Math.abs(seen[1].lat - 40.05) < 1e-9 && Math.abs(seen[1].lon + 3.05) < 1e-9,
+      'and the vertices are read in the route\u2019s own order (lon, lat → lat, lon)');
+    // …and a route with no line still prints its stops (the fallback is kept).
+    let plainSeen = null;
+    const plain = sampleRoute();
+    const plainRun = loadRouteActions({
+      routes: [plain],
+      win: {
+        open: () => fakeWin,
+        mapLeaflet: {
+          renderPdfMapImage(points) { plainSeen = points; return Promise.resolve('data:image/png;base64,AA'); },
+        },
+      },
+    });
+    plainRun.actions.exportPdfObject(plain);
+    await new Promise((r) => setTimeout(r, 0));
+    t.assert(Array.isArray(plainSeen) && plainSeen.length === 2,
+      'a route that states no line still prints its two stops');
+  });
+
   await tester.group('⋯ opens the menu on a first press', (t) => {
     const { actions, menuHosts } = loadRouteActions({ routes: [sampleRoute()] });
     const trigger = fakeEl('button');

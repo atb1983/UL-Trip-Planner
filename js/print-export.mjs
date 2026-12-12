@@ -116,6 +116,28 @@
 
   function _reportMapPoints(mission) {
     var out = [];
+    /* THE LINE WINS OVER THE STOPS (user report 2026-12-12: "the route has
+       directions (step by step) but it only exports a straight line between the
+       waypoints"). This read the stops FIRST and the polyline only when there
+       were none, so a calculated route with two ends printed one straight chord
+       across a 25 km walk while its own directions listed 55 steps. The stops
+       are still the fallback, for a record that states no line. */
+    var linePts = [];
+    try {
+      var rm = _resolvedRouteRecord(mission);
+      var own = (mission && mission.routeFeature) || (rm && rm.routeFeature) || null;
+      var ownCoords = (own && own.geometry && Array.isArray(own.geometry.coordinates))
+        ? own.geometry.coordinates : null;
+      if (ownCoords) {
+        for (var oi = 0; oi < ownCoords.length; oi++) {
+          var oc = ownCoords[oi];
+          if (!Array.isArray(oc)) continue;
+          var olat = Number(oc[1]), olon = Number(oc[0]);
+          if (isFinite(olat) && isFinite(olon)) linePts.push({ lat: olat, lon: olon });
+        }
+      }
+    } catch (_) { linePts = []; }
+    if (linePts.length >= 2) return linePts;
     var src = (mission && (mission.waypoints || mission.routeWaypoints))
       || (mission && mission.missionParams && mission.missionParams.waypoints)
       || (mission && mission.route && mission.route.waypoints);
