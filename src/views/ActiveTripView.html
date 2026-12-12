@@ -11072,4 +11072,49 @@
     }
   }
 
+
+  /* ── Phone stepper + CTA (user report 2026-12-12) ───────────────────────
+     At 393px the three milestones and their two connectors shared 360px, and
+     the CTA label ("FINISH TRIP & VIEW WRAP") was forced onto one nowrap line
+     between 22px paddings. The connectors give way, the station labels drop a
+     size, and the CTA may use two lines instead of shrinking its text. */
+  @media (max-width: 640px) {
+    .at-hero .ha-roadmap {
+      gap: 2px;
+      padding: 4px 2px;
+    }
+    .at-hero .ha-road-track {
+      flex: 0 0 10px;
+      height: 3px;
+    }
+    .at-hero .ha-step {
+      padding: 6px 2px;
+      gap: 3px;
+      min-height: 56px;
+    }
+    .at-hero .ha-step .ha-node {
+      width: 30px;
+      height: 30px;
+    }
+    .at-hero .ha-step .ha-sl {
+      font-size: 9.5px;
+      letter-spacing: 0.2px;
+      line-height: 1.1;
+    }
+    /* The node's colour already states the phase; the 8px sub-line was
+       unreadable and took the room the label needed. */
+    .at-hero .ha-step .ha-ss { display: none; }
+
+    .hero-footer .btn-step-action {
+      /* Two lines beat a label squeezed between two 22px paddings. */
+      white-space: normal;
+      text-align: center;
+      line-height: 1.15;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      letter-spacing: 0.3px;
+      min-height: 48px;
+    }
+  }
+
 </style>
