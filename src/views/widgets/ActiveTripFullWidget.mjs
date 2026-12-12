@@ -7235,8 +7235,43 @@ function mountActiveTripFull(slotEl, props) {
     } catch (_) { /* no stored log — derive below */ }
     return [];
   }
+  function _atResolveWaypointPlace(place) {
+    var raw = String(place || '').trim();
+    if (!raw) return '';
+    var wps = [];
+    try {
+      var saved = (typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.findSavedRoute === 'function' && draft && draft.routeId)
+        ? window.RouteUiHelpers.findSavedRoute(draft.routeId) : null;
+      wps = (saved && Array.isArray(saved.waypoints)) ? saved.waypoints
+        : ((draft && Array.isArray(draft.waypoints)) ? draft.waypoints : []);
+    } catch (_) { wps = []; }
+    var wp = null;
+    for (var i = 0; i < wps.length; i++) {
+      var w = wps[i] || {};
+      var wid = String(w.id || w.wpId || w.uid || '').trim();
+      if (wid && wid === raw) { wp = w; break; }
+    }
+    if (!wp) {
+      var m = /^wp-(\d+)$/i.exec(raw);
+      if (m) {
+        var idx = parseInt(m[1], 10);
+        if (idx >= 0 && idx < wps.length) wp = wps[idx];
+      }
+    }
+    if (!wp) return /^wp-\d+$/i.test(raw) ? raw : raw;
+    var name = String(wp.name || wp.label || wp.title || '').trim();
+    if (name) return name;
+    var lat = (wp.lat != null ? wp.lat : (wp.latitude != null ? wp.latitude : (Array.isArray(wp.coords) ? wp.coords[0] : (wp.location && wp.location.lat))));
+    var lon = (wp.lon != null ? wp.lon : (wp.lng != null ? wp.lng : (wp.longitude != null ? wp.longitude : (Array.isArray(wp.coords) ? wp.coords[1] : (wp.location && (wp.location.lng != null ? wp.location.lng : wp.location.lon))))));
+    if (typeof lat === 'number' && typeof lon === 'number' && isFinite(lat) && isFinite(lon)) {
+      return lat.toFixed(5) + ', ' + lon.toFixed(5);
+    }
+    return raw;
+  }
+
   function _atLapReasonLabel(lap) {
-    var place = lap && lap.place ? String(lap.place) : '';
+    var place = _atResolveWaypointPlace(lap && lap.place ? String(lap.place) : '');
     if (lap && lap.reason === 'start') return _t('widget.activeTrip.lap.start', 'Trip start');
     return place
       ? _t('widget.activeTrip.lap.checkinAt', 'Check-in · {place}', { place: place })
