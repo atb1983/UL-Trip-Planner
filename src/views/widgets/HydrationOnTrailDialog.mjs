@@ -433,29 +433,51 @@
    */
   function _mlPartsRowHtml(name, owedL) {
     var nm = String(name || '');
-    return '<div class="htot-partrow" data-htot-ml-row="' + _esc(nm) + '">'
-      + '<input type="number" inputmode="decimal" min="0" step="50"'
-      + ' class="htot-ml-input" data-htot-ml-input="' + _esc(nm) + '"'
-      + ' aria-label="' + _esc(_t('widget.hydration.onTrailMlAria', 'How many millilitres of {name} you drank')
-        .replace('{name}', nm)) + '"'
-      + ' placeholder="ml">'
-      + (function () {
-        // The quarter and the half sit beside the free field: a fast press for
-        // the usual drink, the field for the drink that is not.
-        var out = '';
-        var quick = onTrailPartAmounts(owedL);
-        for (var q = 0; q < quick.length; q++) {
-          out += '<button type="button" class="htot-ml-chip"'
-            + ' data-htot-part-log="' + _esc(nm) + '"'
-            + ' data-htot-ml="' + quick[q] + '"'
-            + ' aria-label="' + _esc(_t('widget.hydration.onTrailMlChipAria', 'Log {n} L of {name}')
-              .replace('{n}', _fmt(quick[q] / 1000)).replace('{name}', nm)) + '">'
-            + _esc(_fmt(quick[q] / 1000) + ' L') + '</button>';
-        }
-        return out;
-      })()
-      + '<button type="button" class="htot-ml-go" data-htot-ml-go="' + _esc(nm) + '">'
-      + _esc(_t('widget.hydration.onTrailMlGo', 'Log')) + '</button></div>';
+    // NO TYPED AMOUNT, ONE PRESS PER SUGGESTION (user request 2026-12-12: "add a
+    // few negative amounts but also positive ones (so we can restock) … don't
+    // need manual entering amounts … fill the available width with suggested
+    // amounts, add a separation in the middle, use different tint for 'using
+    // water' and another tint for 'restocking water'"). The row is one question
+    // — did this drink come OUT of the bag or INTO it — so the negative amounts
+    // sit on the left in the "use" tint, the positive on the right in the
+    // "refill" tint, and the divider between them is the question.
+    var uses = onTrailPartAmounts(owedL);
+    var useChips = '';
+    for (var u = 0; u < uses.length; u++) {
+      var outMl = uses[u];
+      useChips += '<button type="button" class="htot-ml-chip htot-ml-chip--out"'
+        + ' data-htot-use="' + outMl + '"'
+        + ' aria-label="' + _esc(_t('widget.hydration.onTrailMlUseAria', 'Log {n} L of {name} used')
+          .replace('{n}', _fmt(outMl / 1000)).replace('{name}', nm)) + '">'
+        + _esc('\u2212' + _fmt(outMl / 1000) + ' L') + '</button>';
+    }
+    if (!useChips) {
+      useChips = '<button type="button" class="htot-ml-chip htot-ml-chip--out"'
+        + ' data-htot-use="250"'
+        + ' aria-label="' + _esc(_t('widget.hydration.onTrailMlUseAria', 'Log {n} L of {name} used')
+          .replace('{n}', _fmt(0.25)).replace('{name}', nm)) + '">'
+        + _esc('\u2212' + _fmt(0.25) + ' L') + '</button>';
+    }
+    // HALF A LITRE AND A LITRE: the two a fountain usually gives.
+    var refills = [500, 1000];
+    var refillChips = '';
+    for (var r = 0; r < refills.length; r++) {
+      var inMl = refills[r];
+      refillChips += '<button type="button" class="htot-ml-chip htot-ml-chip--in"'
+        + ' data-htot-refill="' + inMl + '"'
+        + ' aria-label="' + _esc(_t('widget.hydration.onTrailMlRefillAria', 'Restock {n} L into {name}')
+          .replace('{n}', _fmt(inMl / 1000)).replace('{name}', nm)) + '">'
+        + _esc('+' + _fmt(inMl / 1000) + ' L') + '</button>';
+    }
+    return '<div class="htot-partrow" data-htot-ml-row="' + _esc(nm) + '"'
+      + ' role="group" aria-label="' + _esc(_t('widget.hydration.onTrailMlGroupAria', 'Use or restock {name}')
+        .replace('{name}', nm)) + '">'
+      + '<span class="htot-partrow-lbl">' + _esc(_t('widget.hydration.onTrailMlUseLbl', 'Use')) + '</span>'
+      + useChips
+      + '<span class="htot-partrow-sep" aria-hidden="true"></span>'
+      + '<span class="htot-partrow-lbl">' + _esc(_t('widget.hydration.onTrailMlRefillLbl', 'Refill')) + '</span>'
+      + refillChips
+      + '</div>';
   }
 
   /**
@@ -1533,7 +1555,13 @@
       + '.htot-ml-input{flex:1 1 64px;min-width:0;min-height:44px;padding:6px 8px;border-radius:10px;border:1px solid rgba(56,189,248,.28);background:rgba(2,6,23,.55);color:#e0f2fe;font:800 11px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}'
       + '.htot-ml-input::placeholder{color:rgba(148,163,184,.75);font-weight:700}'
       + '.htot-ml-go{flex:0 0 auto;padding:6px 10px;min-height:44px}'
-      + '.htot-ml-chip{flex:0 0 auto;min-height:44px;min-width:56px;padding:4px 8px;border-radius:10px;border:1px solid rgba(56,189,248,.28);background:rgba(56,189,248,.1);color:#7dd3fc;font:800 11px/1.2 Inter,system-ui,sans-serif}'
+      + '.htot-ml-chip{flex:1 1 0;min-height:44px;min-width:0;padding:4px 6px;border-radius:10px;text-align:center;font:800 11px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer}'
+      + '.htot-ml-chip--out{border:1px solid rgba(251,191,36,.35);background:rgba(251,191,36,.1);color:#fde68a}'
+      + '.htot-ml-chip--out:hover{background:rgba(251,191,36,.18);border-color:rgba(251,191,36,.55)}'
+      + '.htot-ml-chip--in{border:1px solid rgba(16,185,129,.38);background:rgba(16,185,129,.12);color:#6ee7b7}'
+      + '.htot-ml-chip--in:hover{background:rgba(16,185,129,.2);border-color:rgba(16,185,129,.6)}'
+      + '.htot-partrow-lbl{flex:0 0 auto;font:800 8.5px/1 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
+      + '.htot-partrow-sep{flex:0 0 1px;align-self:stretch;margin:2px 1px;background:rgba(255,255,255,.14)}'
       + '.htot-ml-chip:hover{background:rgba(56,189,248,.2)}'
       + '.htot-water-rows{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,.16)}'
       + '.htot-empty{padding:14px;border:1px dashed rgba(255,255,255,.14);border-radius:12px;color:var(--text-secondary,#94a3b8);font:600 11.5px/1.5 Inter,system-ui,sans-serif}'

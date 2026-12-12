@@ -41,11 +41,19 @@ test('a water row takes any typed amount, not only its fractions', () => {
   assert.equal(onTrailCustomMl(900, 400), 400, 'a part never exceeds the whole bottle');
   assert.equal(onTrailCustomMl(400, 0), 0, 'a row that holds nothing logs nothing');
 
+  // NO TYPED AMOUNT ANY MORE (user request 2026-12-12: "don't need manual
+  // entering amounts — fill the available width with suggested amounts"). The
+  // open bottle row states every suggestion as one press: the negative ones
+  // take water OUT, the positive ones put it back IN.
   const html = onTrailBodyHtml(ITEMS, {}, { openPart: 'Water Carry 0.4L' });
-  assert.ok(/data-htot-ml-input="Water Carry 0\.4L"/.test(html),
-    'the open water row offers a millilitre field');
-  assert.ok(/data-htot-ml-go="Water Carry 0\.4L"/.test(html), 'and the press that logs it');
-  assert.ok(/type="number"/.test(html), 'the field is numeric — a phone opens its keypad');
+  assert.doesNotMatch(html, /data-htot-ml-input="Water Carry 0\.4L"/,
+    'the open water row offers no millilitre field');
+  assert.doesNotMatch(html, /data-htot-ml-go=/, 'and no press that would log a typed amount');
+  assert.match(html, /data-htot-use="100"/, 'it offers the negative amounts');
+  assert.match(html, /htot-ml-chip--out/, 'tinted as use');
+  assert.match(html, /data-htot-refill="500"/, 'and the positive ones');
+  assert.match(html, /htot-ml-chip--in/, 'tinted as refill');
+  assert.match(html, /htot-partrow-sep/, 'with the divider between the two groups');
 });
 
 // User request 2026-12-06 (build step 1): the water card's resupply row opens
@@ -499,8 +507,10 @@ test('a water row states what it has against what it holds, and offers its parts
     'a part does not tick the row — it is not finished');
   assert.ok(/data-htot-part="Water Carry 0\.4L"[^>]*aria-expanded="true"/.test(html),
     'the part control is open and says so');
-  assert.ok(/data-htot-ml="100"/.test(html) && /data-htot-ml="200"/.test(html),
-    'and it offers the quarter and the half of the row');
+  assert.ok(/data-htot-use="100"/.test(html) && /data-htot-use="200"/.test(html),
+    'and it offers to drink the quarter and the half of the row');
+  assert.ok(/data-htot-refill="500"/.test(html) && /data-htot-refill="1000"/.test(html),
+    'and to restock the half and the full litre');
 });
 
 test('the parts door says CONSUME, not add', () => {
