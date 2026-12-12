@@ -1889,10 +1889,10 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
           + '<span class="ht-mini-fig-unit">' + _esc(hData.vol.unit) + '</span>'
           + miniNeedHtml
         + '</span>'
+        + miniResupplyHtml
         + '<div class="ht-mini-info">'
           + '<span class="ht-mini-label">' + _esc(miniName) + '</span>'
           + '<span class="ht-mini-sub">' + miniSub + '</span>'
-          + miniResupplyHtml
         + '</div>'
       + '</div>'
     + '</div>';
