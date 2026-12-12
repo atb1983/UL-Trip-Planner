@@ -45,8 +45,10 @@ var NTF_CSS = ''
   // before the reader presses it.
   + '.ntf-pill-count{min-width:16px;padding:0 4px;border-radius:999px;background:rgba(255,255,255,0.10);color:var(--text-secondary,#94a3b8);font-family:var(--font-display,Sora,sans-serif);font-size:10px;font-weight:850;line-height:16px;text-align:center;font-variant-numeric:tabular-nums;}'
   + '.ntf-pill.is-active .ntf-pill-count{background:color-mix(in srgb,var(--accent,#06b6d4) 30%,transparent);color:var(--text-primary,#f8fafc);}'
-  + '.ntf-map{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin:2px 0 0;padding:8px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent,#06b6d4) 32%,transparent);background:color-mix(in srgb,var(--accent,#06b6d4) 10%,transparent);color:var(--text-primary,#f8fafc);font:inherit;font-size:12px;font-weight:800;cursor:pointer;}'
+  + '.ntf-map{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin:10px 0 8px;padding:8px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent,#06b6d4) 32%,transparent);background:color-mix(in srgb,var(--accent,#06b6d4) 10%,transparent);color:var(--text-primary,#f8fafc);font:inherit;font-size:12px;font-weight:800;cursor:pointer;position:sticky;bottom:0;z-index:1;backdrop-filter:blur(6px);}'
   + '.ntf-map:hover{background:color-mix(in srgb,var(--accent,#06b6d4) 16%,transparent);}'
+  + '.ntf-pill-ico{display:inline-flex;align-items:center;justify-content:center;line-height:0;}'
+  + '.ntf-pill[style*="--ntf-tint"].is-active{background:color-mix(in srgb,var(--ntf-tint) 16%, transparent);border-color:color-mix(in srgb,var(--ntf-tint) 42%, transparent);color:var(--text-primary,#f8fafc);}'
   + '.ntf-map:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
   + '.ntf-map[hidden]{display:none;}'
   + '.ntf-empty{padding:12px;border-radius:10px;border:1px dashed var(--border-subtle,rgba(255,255,255,0.12));color:var(--text-secondary,#94a3b8);font-size:12px;line-height:1.4;}'
@@ -127,9 +129,18 @@ function nearbyTrailsFullHtml(props, type) {
   for (var t = 0; t < types.length; t++) {
     var ty = types[t];
     var on = active === ty.id;
+    var _iconSvg = '';
+    var _tint = '';
+    try {
+      var _RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (_RH && typeof _RH.placeIcon === 'function') _iconSvg = _RH.placeIcon(String(ty.id || ''), 14) || '';
+      if (_RH && typeof _RH.placeTint === 'function') _tint = _RH.placeTint(String(ty.id || '')) || '';
+    } catch (_) {}
+    var _iconInner = _iconSvg || (ty.icon ? _ntfEsc(ty.icon) : '');
     pills += '<button type="button" class="ntf-pill' + (on ? ' is-active' : '')
-      + '" data-ntf-filter="' + _ntfEsc(ty.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
-      + (ty.icon ? '<span aria-hidden="true">' + ty.icon + '</span> ' : '')
+      + '" data-ntf-filter="' + _ntfEsc(ty.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '"'
+      + (_tint ? ' style="--ntf-tint:' + _ntfEsc(_tint) + '"' : '') + '>'
+      + (_iconInner ? '<span aria-hidden="true" class="ntf-pill-ico"' + (_tint ? ' style="color:' + _ntfEsc(_tint) + '"' : '') + '>' + _iconInner + '</span> ' : '')
       + _ntfEsc(ty.label || ty.id)
       + '<span class="ntf-pill-count">' + ty.count + '</span></button>';
   }
