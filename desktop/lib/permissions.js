@@ -23,13 +23,19 @@ const ALLOWED_ON_ORIGIN = new Set([
  *
  * @param {string} permission - Electron permission type
  * @param {string} requestingUrl - origin that asks (URL string or origin string)
- * @param {Object} [opts] - overrides for testability: { appOrigin }
+ * @param {Object} [opts] - overrides for testability: { appOrigin, allowLocalBundle }
  */
 function decide(permission, requestingUrl, opts) {
   const cfg = opts || {};
   const origin = cfg.appOrigin || appOrigin();
 
   if (!ALLOWED_ON_ORIGIN.has(permission)) return false;
+
+  // Offline/local desktop bundle runs from file://. Only allow when the main
+  // process explicitly enabled local-bundle mode.
+  if (cfg.allowLocalBundle && typeof requestingUrl === 'string' && requestingUrl.indexOf('file:') === 0) {
+    return true;
+  }
 
   let parsed;
   try {

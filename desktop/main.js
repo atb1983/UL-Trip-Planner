@@ -202,12 +202,13 @@ function createWindow() {
 
 // ── Permissions: deny by default ───────────────────────────────────────
 function installPermissionHandlers() {
+  const allowLocalBundle = !!localIndexPath();
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
     const url = (details && details.requestingUrl) || webContents.getURL();
-    callback(permissions.decide(permission, url, { appOrigin: APP_ORIGIN }));
+    callback(permissions.decide(permission, url, { appOrigin: APP_ORIGIN, allowLocalBundle }));
   });
   session.defaultSession.setPermissionCheckHandler((_wc, permission, requestingOrigin) => {
-    return permissions.decide(permission, requestingOrigin, { appOrigin: APP_ORIGIN });
+    return permissions.decide(permission, requestingOrigin, { appOrigin: APP_ORIGIN, allowLocalBundle }));
   });
 }
 
