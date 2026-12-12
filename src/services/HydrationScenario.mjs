@@ -1136,7 +1136,7 @@ function calculateScenario(input) {
   try {
     var _allKcal = Number(totalCalories) || 0;
     var _humanKcal = Number(humanCalories) || 0;
-    if (_allKcal > 0 && _humanKcal >= 0) humanFoodReq = Math.round(foodKg * (_humanKcal / _allKcal) * 100) / 100;
+    if (_allKcal > 0 && _humanKcal > 0) humanFoodReq = Math.round(foodKg * (_humanKcal / _allKcal) * 100) / 100;
   } catch (_) { humanFoodReq = foodKg; }
   var petFoodKg = Math.max(0, Math.round((foodKg - humanFoodReq) * 100) / 100);
   var foodToCarry = carriedFoodKg > 0
@@ -3811,8 +3811,11 @@ function foodCarrySplit(result, pickedKg) {
   var r = result || {};
   var rp = r.resupply || {};
   var two = function (n) { return Math.round((Number(n) || 0) * 100) / 100; };
+  // A stated 0 is UNKNOWN, not an empty bag: a result built from rows can carry
+  // `humanFoodKg: 0` beside a real `foodKg`, and reading it literally priced the
+  // bag at nothing.
   var human = Number(r.humanFoodKg);
-  if (!isFinite(human) || human < 0) human = Number(r.foodKg) || 0;
+  if (!isFinite(human) || !(human > 0)) human = Number(r.foodKg) || 0;
   var pet = Math.max(0, Number(r.petFoodKg) || 0);
   var picks = Math.max(0, Number(pickedKg) || 0);
   var stated = Number(rp.foodToCarryKg);

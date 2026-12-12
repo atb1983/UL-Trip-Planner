@@ -532,25 +532,30 @@ async function runTests() {
       'inside its own root');
     t.assert(html.indexOf('class="wr-fuel"') < html.indexOf('class="ht-visual"'),
       'and above the card\u2019s two tiles (the block leads)');
-    t.assert(html.indexOf('4.2 L') !== -1, 'the water tile states the plan\u2019s litres');
     t.assert(html.indexOf('6 tabs') !== -1, 'the salt tile the plan\u2019s tabs');
-    t.assert(html.indexOf('4525 kcal') !== -1, 'the food tile the plan\u2019s calories');
-    t.assert(html.indexOf('Meals') !== -1, 'and the meals tile its count');
+    t.assert(html.indexOf('Meal breaks') !== -1, 'the food tile the meal breaks');
+    t.assert(html.indexOf('Drink breaks') !== -1, 'and the water tile the drink breaks');
+    // ONE FIGURE, ONE PLACE (user report 2026-12-12: "we are showing duplicated
+    // info"). The hero states the litres, the calories and the mass; the tiles
+    // no longer repeat them, so no tile draws an against-the-plan line before
+    // the trip.
+    t.assert(html.indexOf('class="wr-fuel-prog"') === -1,
+      'and no tile restates a litre, a calorie or a gram the hero already states');
     t.assert(html.indexOf('.wr-fuel{') !== -1, 'the card carries the block\u2019s stylesheet');
   });
 
-  await tester.group('the trip summary states what the bag carries and what the stops supply', (t) => {
-    // User report 2026-12-12: the tile said "4.2 L · Water to carry" while the
-    // card beneath it said "3,0 / 4,2 L" and the planner's line "3 L water ·
-    // 3.8 L to gather on the way". The plan's total is the TRIP's need; the bag
-    // holds the carry cap, and the rest is picked up on the way.
+  await tester.group('the tiles state the schedule, the hero the litres', (t) => {
+    // User report 2026-12-12: "we are showing duplicated info". The water tile
+    // stated the same litres as the orb beside it, the food tile the same kcal
+    // and grams as the fuel stat, and the restock pill repeated the resupply
+    // tile. Each figure is now stated once.
     const sb = buildSandbox({});
     sb.sandbox.window.HydrationScenarioCalculator = {
       tripPlanResult: () => ({
         totalWater: 4.2, waterToCarryL: 6.1, waterPackedL: 3, electrolytes: 6,
         foodKg: 1.13, totalCalories: 4525,
         people: [{ meals: [{}, {}, {}, {}] }],
-        resupply: { waterCarryCapacityL: 3, foodToCarryKg: 1.06, legsNeedingResupply: [] }
+        resupply: { totalResupplyPoints: 1, waterCarryCapacityL: 3, foodToCarryKg: 1.06, legsNeedingResupply: [] }
       }),
       // The engine's own split — the ONE seam both the card and the planner use.
       waterCarrySplit: () => ({ needL: 6.1, packL: 3, gatherL: 3.1, capped: true }),
@@ -563,14 +568,21 @@ async function runTests() {
     const html = slot._innerHTML;
     const start = html.indexOf('class="wr-fuel-tile wr-fuel-tile--water"');
     const waterTile = start === -1 ? '' : html.slice(start, html.indexOf('wr-fuel-tile--resupply', start));
-    t.assert(/<span class="wr-fuel-val">3 L<\/span>/.test(waterTile),
-      'the water tile states the 3 L the bag holds, not the trip\u2019s 4.2 L (got ' + waterTile + ')');
-    t.assert(/3\.1 L to gather on the way/.test(waterTile),
-      'and names the rest as gathered on the way (got ' + waterTile + ')');
+    t.assert(waterTile.indexOf('4.2 L') === -1 && waterTile.indexOf('6.1 L') === -1 && waterTile.indexOf('3 L') === -1,
+      'the water tile states no litres, because the orb beside it does (got ' + waterTile + ')');
+    t.assert(waterTile.indexOf('Drink breaks') !== -1 && waterTile.indexOf('wr-fuel-prog') === -1,
+      'it states the drink breaks instead (got ' + waterTile + ')');
     const foodStart = html.indexOf('class="wr-fuel-tile wr-fuel-tile--food"');
     const foodTile = foodStart === -1 ? '' : html.slice(foodStart, html.indexOf('wr-fuel-tile--salt', foodStart));
-    t.assert(/1060 g in plan/.test(foodTile),
-      'the food tile states the picks\u2019 own mass, the one the planner states (got ' + foodTile + ')');
+    t.assert(foodTile.indexOf('kcal') === -1 && foodTile.indexOf(' g ') === -1,
+      'the food tile states no calories or grams, because the fuel stat beside it does (got ' + foodTile + ')');
+    t.assert(foodTile.indexOf('Meal breaks') !== -1,
+      'it states the meal breaks instead (got ' + foodTile + ')');
+    // The restock is the summary's statement, from the engine's own gather.
+    t.assert(html.indexOf('3.1 L water') !== -1,
+      'the resupply tile states the gather the plan prices (got ' + html.slice(html.indexOf('wr-fuel-tile--resupply')) + ')');
+    t.assert(html.indexOf('1.3 L water') === -1,
+      'and not a second, smaller figure (got ' + html.slice(html.indexOf('wr-fuel-tile--resupply')) + ')');
   });
 
   await tester.group('a card mounted before the start follows the trip when it begins', (t) => {
@@ -657,16 +669,19 @@ async function runTests() {
       'and so is the "Plan stops" control');
     t.assert(html.indexOf('no restock stops tagged yet') === -1 && html.indexOf('carry limit 3 L') === -1,
       'the band\u2019s sentence (limit, shortfall, tagged stops) goes with the band');
-    // WHAT IT STATED IS STILL STATED, on the tile it belongs to: both carry
-    // tiles keep their restock pill, from the plan\u2019s own shortfall.
-    t.assert((html.match(/class="ht-resupply-badge"/g) || []).length === 2,
-      'both carry tiles keep their restock pill');
-    t.assert(html.indexOf('>8.8 L to restock<') !== -1,
-      'the water tile still states the litres to gather mid-trip');
-    t.assert(html.indexOf('>1.38 kg to restock<') !== -1,
-      'and the fuel tile the kilograms');
-    t.assert(/class="ht-resupply-badge" title="8\.8 L of the carry is used up/.test(html),
-      'each pill explains itself in its own tooltip');
+    // ONE STATEMENT OF THE RESTOCK (user report 2026-12-12: "we are showing
+    // duplicated info"): the expanded card states it on the trip summary's
+    // resupply tile, so the pill survives only on the COLLAPSED card, which does
+    // not carry that tile.
+    t.assert((html.match(/class="ht-resupply-badge(?=[ "])/g) || []).length === 1,
+      'only the collapsed mini keeps a restock pill (got '
+        + (html.match(/class="ht-resupply-badge(?=[ "])/g) || []).length + ')');
+    t.assert(html.indexOf('class="ht-resupply-badge ht-mini-badge"') !== -1,
+      'and it is the mini\u2019s own');
+    t.assert(html.indexOf('8.8 L to restock') !== -1,
+      'the mini still states the litres to gather mid-trip');
+    t.assert(/class="ht-resupply-badge ht-mini-badge" title="8\.8 L of the carry is used up/.test(html),
+      'and explains itself in its own tooltip');
     t.assert(html.indexOf('ht-resupply-badge" role="button"') === -1,
       'and it is a stated fact, not a control that looks pressable');
   });
@@ -683,8 +698,8 @@ async function runTests() {
     t.assert(html.indexOf('ht-stat--water') !== -1 && html.indexOf('ht-stat--fuel') !== -1,
       'precondition: both carry tiles are on the card');
     // The stylesheet names the class too, so the assertion is on the MARKUP.
-    t.assert(html.indexOf('class="ht-resupply-badge"') === -1,
-      'and neither carries a pill, because nothing has to be gathered again');
+    t.assert(!/class="ht-resupply-badge(?=[ "])/.test(html),
+      'and nothing carries a pill, because nothing has to be gathered again');
   });
 
   await tester.group('the carried water is what the bag packs, not the trip total', (t) => {
