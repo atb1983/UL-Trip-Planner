@@ -1216,7 +1216,10 @@ function _renderNearbyPois(props, opts) {
   // stating the TOTAL, so a short list never hides how much there is — the
   // panel's own count is the same number from the same list.
   var total = all.length;
-  var limit = (opts && typeof opts.limit === 'number') ? opts.limit : 1;
+  // SHOW A FEW, NOT ONE (user request 2026-12-12: "if available, show at least
+  // POIs"). One row beside a count of 31 said there were places while showing
+  // one; three answer the question without turning the card into the panel.
+  var limit = (opts && typeof opts.limit === 'number') ? opts.limit : 3;
   var shown = (limit > 0) ? all.slice(0, limit) : all;
   if (!all.length) {
     var started = _tripStarted();
