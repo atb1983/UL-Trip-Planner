@@ -567,82 +567,36 @@ async function runTests() {
   // the user can carry at once … maybe a warning in the hydration widget and
   // full widget? maybe some integration with the trip dialer or waypoint widget
   // so the user knows that needs to get more water".
-  await tester.group('carry-limit advisory: states the cap, the shortfall and where to restock', (t) => {
-    // A 4-day high-intensity hike: the trip is FOUR days (the draft's own
-    // length — `durationSource: 'overnight'` no longer collapses it to two),
-    // and its legs carry more than the default 3 L / 1.5 kg limit, so the plan
-    // flags it. The draft is the designer's own vocabulary (what Active Trip
-    // maps).
+  await tester.group('the carry-limit advisory band is gone; the tile pills stay', (t) => {
+    // User request 2026-12-12: remove the `ht-resupply-warn` band. The amber
+    // banner repeated what each carry tile already states as a pill, and its two
+    // controls (the "Resupply needed" lead and "Plan stops") only led to the
+    // same dialog and card the tiles' own doors open.
     const draft = { activity: 'hike', intensity: 'high', durationDays: 4, durationSource: 'overnight' };
     const sb = buildAtSandbox({ 'td_shell_designer_draft': JSON.stringify(draft) });
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: draft });
     const html = slot._innerHTML;
-    // It was written but never rendered (`_buildResupplyWarningHtml` had no
-    // caller), so the card the user asked to warn about resupply showed nothing.
-    t.assert(html.indexOf('ht-resupply-warn') !== -1,
-      'the card renders the carry-limit advisory at all');
-    t.assert(html.indexOf('carry limit 3 L \u00b7 1.5 kg') !== -1,
-      'it states the LIMIT the leg exceeded, not only the shortfall');
-    // Two figures, stated once each and in one unit style: the parts used to
-    // read "gather 8.8L water along the way · gather 1.38kg food along the way"
-    // — a repeated verb and a repeated place, with the unit jammed onto the
-    // number (user request: "simplify this, remove duplications").
-    t.assert(html.indexOf('8.8 L water') !== -1 && html.indexOf('1.38 kg food') !== -1,
-      'and what has to be gathered across the 4-day plan\u2019s legs');
-    t.assert(html.indexOf('along the way') === -1,
-      'with no second copy of "along the way" per figure');
-    // THE PILL ON EACH CARRY TILE (user request 2026-12-11: "mention how many
-    // liters we need to resupply later during the trip … maybe a small badge or
-    // something? do something similar with the food as well"). The tile says
-    // what goes in the bag; the badge says how much of it runs out and has to
-    // be gathered again — the plan's own shortfall, not a second estimate.
+    t.assert(html.indexOf('ht-resupply-warn') === -1,
+      'the card no longer draws the carry-limit advisory band');
+    t.assert(html.indexOf('ht-resupply-lead') === -1 && html.indexOf('Resupply needed') === -1,
+      'and the "Resupply needed" lead is gone with it');
+    t.assert(html.indexOf('ht-resupply-cta') === -1 && html.indexOf('data-ht-resupply-route') === -1,
+      'and so is the "Plan stops" control');
+    t.assert(html.indexOf('no restock stops tagged yet') === -1 && html.indexOf('carry limit 3 L') === -1,
+      'the band\u2019s sentence (limit, shortfall, tagged stops) goes with the band');
+    // WHAT IT STATED IS STILL STATED, on the tile it belongs to: both carry
+    // tiles keep their restock pill, from the plan\u2019s own shortfall.
     t.assert((html.match(/class="ht-resupply-badge"/g) || []).length === 2,
-      'both carry tiles carry the restock pill');
+      'both carry tiles keep their restock pill');
     t.assert(html.indexOf('>8.8 L to restock<') !== -1,
-      'the water tile states the litres to gather mid-trip');
+      'the water tile still states the litres to gather mid-trip');
     t.assert(html.indexOf('>1.38 kg to restock<') !== -1,
       'and the fuel tile the kilograms');
     t.assert(/class="ht-resupply-badge" title="8\.8 L of the carry is used up/.test(html),
-      'the pill explains itself in its tooltip rather than in more visible copy');
+      'each pill explains itself in its own tooltip');
     t.assert(html.indexOf('ht-resupply-badge" role="button"') === -1,
       'and it is a stated fact, not a control that looks pressable');
-    t.assert(html.indexOf('Resupply needed') !== -1, 'with the advisory lead-in');
-    // NO BADGE WITHOUT A SHORTFALL (below, in 'a plan the bag covers …'): an
-    // amber "0 L to restock" pill would be a warning about nothing.
-
-    // WHERE: the derived split names no stop and says so rather than inventing a
-    // place; the route card is named as the surface that owns the tagging.
-    t.assert(html.indexOf('no restock stops tagged yet') !== -1,
-      'an untagged plan says so instead of naming a stop that does not exist');
-    // A real BUTTON (the CTA was a span that looked like a link and did nothing).
-    t.assert(/<button type="button" class="ht-resupply-cta" data-ht-resupply-route/.test(html),
-      'the CTA is a native button carrying the route hook');
-    t.assert(html.indexOf('aria-label="Open the trip route to tag resupply stops"') !== -1,
-      'and an accessible name that says where it goes');
-    // Compacted to one line (user request: "this is a widget so it should be
-    // simpler") — the detail still has to be reachable, so it rides the title
-    // and the region's accessible name instead of three lines of copy.
-    t.assert(/class="ht-resupply-warn" role="status" title="[^"]*carry limit 3 L/.test(html),
-      'the shortfall + carry limit ride the advisory tooltip');
-    t.assert(/class="ht-resupply-warn" role="status" title="[^"]*no restock stops tagged yet/.test(html),
-      'and so does the restock state');
-    // The lead is a PRESS now, not a span: it opens the resupply plan dialog
-    // (user request 2026-12-06: "we need the same dialog too"). Still the short
-    // sentence — the paragraph stays in the tooltip and the region's name.
-    t.assert(/class="ht-resupply-lead ht-resupply-lead--press" data-ht-resupply-dialog aria-label="[^"]*">Resupply needed</.test(html),
-      'the visible line is the short lead, and it is the door to the plan dialog');
-    t.assert(html.indexOf('role="status"') !== -1 && html.indexOf('role="alert"') === -1,
-      'a standing fact about the plan is role=status, not an alert fired on every repaint');
-
-    // Pressing it opens the ROUTE card — the surface that owns resupply tagging —
-    // through the canonical full-panel seam.
-    const opened = [];
-    sb.sandbox.window.globalOpenWidgetFullPanel = (name) => { opened.push(name); return true; };
-    const fired = slot.fire('[data-ht-resupply-route]', 'click', { stopPropagation() {} });
-    t.assert(fired, 'the advisory control has a click listener bound');
-    t.assert(opened.length === 1 && opened[0] === 'TripRoute',
-      'and it opens the Trip Route card (got ' + JSON.stringify(opened) + ')');
   });
 
   await tester.group('a plan the bag covers carries no restock pill', (t) => {
