@@ -360,6 +360,7 @@
     + '.trf-foot .atf-sub-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.trf-foot .atf-tl-ico{display:inline-flex;align-items:center;color:#fbbf24}'
     + '.trf-foot .atf-tl-ico .ul-ico-svg{width:1em;height:1em;stroke:currentColor}'
+    + '.trf-foot .atf-foot-break:hover{background:rgba(251,191,36,0.16);border-color:rgba(251,191,36,0.42);color:#fde68a}'
     + '.trf-foot .atf-foot-break.is-on{background:rgba(251,191,36,0.24);border-color:rgba(251,191,36,0.6);color:#fde68a}'
     + '.trf-foot .atf-foot-stop{background:rgba(239,68,68,0.12);border-color:rgba(248,113,113,0.4);color:#fecaca}'
     + '.trf-foot .atf-foot-stop .atf-tl-ico{color:#fecaca}'

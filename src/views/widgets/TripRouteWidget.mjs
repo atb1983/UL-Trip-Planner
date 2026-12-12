@@ -1362,7 +1362,7 @@
       : _t('widget.activeTrip.route.breakAria', 'Take a break \u2014 check-ins and the trip clock keep running');
     return '<button type="button" class="tr-break" data-tr-break-toggle aria-pressed="' + (on ? 'true' : 'false') + '"'
       + ' aria-label="' + _esc(aria) + '" title="' + _esc(aria) + '">'
-      + '<span class="tr-break-ico" aria-hidden="true">\u2615</span>'
+      + '<span class="tr-break-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 8h12v4.5a4.5 4.5 0 0 1-4.5 4.5h-3A4.5 4.5 0 0 1 4 12.5V8Z"></path><path d="M16 9h1.5a2.5 2.5 0 0 1 0 5H16"></path><path d="M7 3v2"></path><path d="M10.5 3v2"></path><path d="M14 3v2"></path></svg></span>'
       + '<span class="tr-break-txt">' + _esc(label) + '</span>'
       + (on && brk.note ? '<span class="tr-break-note">' + _esc(brk.note) + '</span>' : '')
       + '</button>';
