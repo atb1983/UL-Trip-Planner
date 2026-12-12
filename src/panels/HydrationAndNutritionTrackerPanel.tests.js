@@ -11149,7 +11149,10 @@ tester.group('the carried total is the sum of the rows it sits above', (t) => {
      not carrying 4 L. we carry 3 L and gather later the rest 0.7 L"). The
      Water Carry row states the whole load — its shares are inside that figure —
      so the summary reads the packed 3 L, not 3 + 1.2 + 0.9. */
-  t.assert(html.indexOf('Carrying 3 L water') !== -1,
+  // …AND IT ALSO STATES THE DAY'S WHOLE LOAD beside it (user request 2026-12-12:
+  // "missing the total water i.e. 3 L carry / 4.5L total"), so the carry figure
+  // reads "3 / 4.5 L water" once resupply makes the two differ.
+  t.assert(/Carrying 3(?: \/ [\d.]+)? L water/.test(html),
     'the summary states what the bag packs (3 L), the whole load the cap holds — not the '
       + 'requirement, and not the requirement plus its own cook / pet shares (got '
       + JSON.stringify((html.match(/hnp-carry-sum-text[^>]*>([^<]*)/) || [])[1] || null) + ')');
