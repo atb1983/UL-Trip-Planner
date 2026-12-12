@@ -14183,6 +14183,9 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-plan-mirror-row-body { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; } ' +
       '.gp-plan-mirror-row-name { color:var(--text-primary,#e2e8f0); font:600 12px/1.35 Inter,system-ui,sans-serif; overflow:hidden; text-overflow:ellipsis; } ' +
       '.gp-plan-mirror-row-note { color:var(--text-tertiary,#8a94a6); font:500 10px/1.35 Inter,system-ui,sans-serif; } ' +
+      // The gather note is amber: it states work still to do, not a fact (user
+      // request 2026-12-12). Same amber the panel's own gather chip uses.
+      '.gp-plan-mirror-row-note--gather { color:var(--text-warning,#fbbf24); } ' +
       '.gp-plan-mirror-row-wt { flex:0 0 auto; color:var(--text-secondary,#94a3b8); font:700 11px/1.4 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; } ' +
       '.gp-plan-mirror-share { opacity:.85; } ' +
       '.gp-plan-mirror-share .gp-plan-mirror-row-name { font-weight:500; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +

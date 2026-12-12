@@ -5159,6 +5159,24 @@ async function runTests() {
     void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
+  // THE GATHER NOTE IS AMBER, THE NEUTRAL NOTE IS NOT (user request 2026-12-12:
+  // "it should be tinted yellow"). Two notes share one class, so the tint has to
+  // be a modifier on the gather one — tinting the base class would paint "Part of
+  // Water Carry", which is a fact about the plan, not work still to do.
+  await tester.group('the gather note is tinted, the shared note class is not', (t) => {
+    t.assert(renderSrc.indexOf('class="gp-plan-mirror-row-note gp-plan-mirror-row-note--gather"') !== -1,
+      'the gather note carries the amber modifier');
+    const at = renderSrc.indexOf('gp-plan-mirror-row-note--gather');
+    t.assert(renderSrc.slice(at, at + 400).indexOf("'widget.gearpack.planGatherNote'") !== -1,
+      'and it is the note built from the gather sentence, not another one');
+    t.assert(renderSrc.indexOf('class="gp-plan-mirror-row-note">' + "'" + ' + _esc(') !== -1,
+      'the share note ("Part of Water Carry") keeps the plain class');
+    t.assert(/\.gp-plan-mirror-row-note--gather \{ color:var\(--text-warning/.test(mjsSrc),
+      'and the stylesheet tints it with the warning token');
+    t.assert(!/\.gp-plan-mirror-row-note \{[^}]*color:var\(--text-warning/.test(mjsSrc),
+      'while the base class stays neutral');
+  });
+
   // A RESUMED TRIP KEEPS WHAT WAS PACKED (user report 2026-11-23: "when I
   // restart the app and I resume the trip this is showing different data than
   // what it was before I packed. those item has become unpacked and got
