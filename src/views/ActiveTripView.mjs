@@ -30414,6 +30414,80 @@ if (typeof window !== 'undefined') {
       }
       if (routeWps) report.waypoints = routeWps;
     } catch (_) {}
+    // Trip time + lap logs (Timer widget facts). The lap log is the trip's own
+    // record (js/trip-lap-timer.mjs → tripGate.sections.laps); include it in the
+    // export so the PDF carries elapsed/lap info, not just plan/gear.
+    try {
+      var _tg = (typeof window !== 'undefined') ? window.TripGate : null;
+      if (_tg && typeof _tg.gateSnapshot === 'function') {
+        var _gate = _tg.gateSnapshot(draft) || null;
+        if (_gate && typeof _gate === 'object' && Object.keys(_gate).length) report.gate = _gate;
+      }
+    } catch (_) {}
+    try {
+      var _tlt = (typeof window !== 'undefined') ? window.TripLapTimer : null;
+      if (_tlt && typeof _tlt.tripLapSnapshot === 'function') {
+        var _ls = _tlt.tripLapSnapshot(draft) || null;
+        if (_ls && _ls.ok) {
+          var _resolveLapPlace = function (place) {
+            var raw = String(place || '').trim();
+            if (!raw) return '';
+            var low = raw.toLowerCase();
+            var savedRoute = null;
+            var wps = [];
+            try {
+              savedRoute = (typeof window !== 'undefined' && window.RouteUiHelpers && typeof window.RouteUiHelpers.findSavedRoute === 'function' && draft && draft.routeId)
+                ? window.RouteUiHelpers.findSavedRoute(draft.routeId) : null;
+              wps = (savedRoute && Array.isArray(savedRoute.waypoints)) ? savedRoute.waypoints
+                : ((draft && Array.isArray(draft.waypoints)) ? draft.waypoints : []);
+            } catch (_) { wps = []; savedRoute = null; }
+            if (low === 'wp-return' || low === 'return' || low === 'wp-home' || low === 'home') {
+              var o = (draft && (draft.originName || draft.originLabel || draft.origin || draft.startName || draft.startLabel)) || (savedRoute && (savedRoute.originName || savedRoute.originLabel || savedRoute.origin)) || '';
+              if (o && typeof o === 'object') o = o.name || o.label || o.address || '';
+              o = String(o || '').trim();
+              if (o) return o;
+              return 'Return';
+            }
+            var wp = null;
+            for (var wi = 0; wi < wps.length; wi++) {
+              var w = wps[wi] || {};
+              var wid = String(w.id || w.wpId || w.uid || w.key || '').trim();
+              if (wid && wid.toLowerCase() === low) { wp = w; break; }
+            }
+            if (!wp) {
+              var mm = /^wp-(\d+)$/i.exec(raw);
+              if (mm) { var idx = parseInt(mm[1], 10); if (idx >= 0 && idx < wps.length) wp = wps[idx]; }
+            }
+            if (!wp) return /^wp-[a-z0-9_-]+$/i.test(raw) ? raw : raw;
+            var nm = String(wp.name || wp.label || wp.title || wp.address || '').trim();
+            if (nm) return nm;
+            var lat = (wp.lat != null ? wp.lat : (wp.latitude != null ? wp.latitude : (Array.isArray(wp.coords) ? wp.coords[0] : (wp.location && wp.location.lat))));
+            var lon = (wp.lon != null ? wp.lon : (wp.lng != null ? wp.lng : (wp.longitude != null ? wp.longitude : (Array.isArray(wp.coords) ? wp.coords[1] : (wp.location && (wp.location.lng != null ? wp.location.lng : wp.location.lon))))));
+            if (typeof lat === 'number' && typeof lon === 'number' && isFinite(lat) && isFinite(lon)) return lat.toFixed(5) + ', ' + lon.toFixed(5);
+            return raw;
+          };
+          report.time = {
+            startedAt: _ls.startedAt || 0,
+            nowMs: _ls.nowMs || 0,
+            paused: !!_ls.paused,
+            lapMs: Number(_ls.lapMs) || 0,
+            totalMs: Number(_ls.totalMs) || 0,
+            laps: Array.isArray(_ls.laps) ? _ls.laps.map(function (lap, i) {
+              return {
+                index: i + 1,
+                reason: String((lap && lap.reason) || ''),
+                place: String((lap && lap.place) || ''),
+                placeLabel: _resolveLapPlace(lap && lap.place),
+                startedAt: Number(lap && lap.startedAt) || 0,
+                endedAt: Number(lap && lap.endedAt) || 0,
+                ms: Number(lap && lap.ms) || 0,
+                breaksMs: Number(lap && lap.breaksMs) || 0
+              };
+            }) : []
+          };
+        }
+      }
+    } catch (_) {}
     return report;
   };
 
