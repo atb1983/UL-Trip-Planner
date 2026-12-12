@@ -81,6 +81,19 @@ function _tdmbEnsureCss() {
   style.textContent = [
     '#td-mobile-bar{display:none}',
     '#td-mobile-sheet{display:none}',
+    '#td-mobile-edge{display:none}',
+    '@media (max-width:640px){',
+    /* THE HANDLE. A gesture cannot be discovered, so the drawer keeps a visible
+       door: a slim tab on the left edge, at any scroll position, that opens the
+       same list. It sits under the bar (9000) and under both sheets. */
+    '#td-mobile-edge{display:flex;position:fixed;left:0;top:50%;transform:translateY(-50%);',
+    'z-index:8980;align-items:center;justify-content:center;width:22px;height:64px;padding:0;',
+    'border:1px solid rgba(148,163,184,.28);border-left:0;border-radius:0 10px 10px 0;',
+    'background:rgba(15,23,42,.92);color:#cbd5e1;font:700 15px/1 Inter,system-ui,sans-serif;',
+    'box-shadow:2px 0 10px rgba(0,0,0,.35);cursor:pointer}',
+    '#td-mobile-edge[hidden]{display:none !important}',
+    '#td-mobile-edge:focus-visible{outline:2px solid #22d3ee;outline-offset:-2px}',
+    '}',
     '@media (max-width:640px){',
     // The bar is the navigation on a phone: fixed to the viewport, above the
     // canvas and below a panel, with the home indicator reserved.
@@ -147,6 +160,13 @@ function _tdmbSetSheetOpen(open) {
   if (open) sheet.removeAttribute('hidden');
   else sheet.setAttribute('hidden', '');
   trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+  // The handle and the drawer must never both be on screen: the handle opens
+  // the drawer, so while it is open the handle would only cover the sheet.
+  var edge = document.getElementById('td-mobile-edge');
+  if (edge) {
+    if (open) edge.setAttribute('hidden', '');
+    else edge.removeAttribute('hidden');
+  }
 }
 
 function _tdmbRenderSheet() {
@@ -325,6 +345,21 @@ export function globalMountMobileBar() {
     bar.id = TDMB_BAR_ID;
     bar.setAttribute('aria-label', _tdmbT('sidebar.mobileNav', 'Sections'));
     document.body.appendChild(bar);
+  }
+  if (!document.getElementById('td-mobile-edge')) {
+    var edge = document.createElement('button');
+    edge.type = 'button';
+    edge.id = 'td-mobile-edge';
+    edge.setAttribute('aria-haspopup', 'dialog');
+    edge.setAttribute('aria-controls', TDMB_SHEET_ID);
+    edge.setAttribute('aria-label', _tdmbT('sidebar.openSections', 'Open sections'));
+    edge.setAttribute('title', _tdmbT('sidebar.openSections', 'Open sections'));
+    edge.innerHTML = '<span aria-hidden="true">\u203A</span>';
+    edge.addEventListener('click', function () {
+      _tdmbRenderSheet();
+      _tdmbSetSheetOpen(true);
+    });
+    document.body.appendChild(edge);
   }
   if (!document.getElementById(TDMB_SHEET_ID)) {
     var sheet = document.createElement('div');
