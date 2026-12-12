@@ -1997,14 +1997,11 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 .hnp-panel .pref-limit-how{margin:0;padding:0;border-top:1px solid rgba(148,163,184,.14)}
 .insp-subpanel-body .pref-limit-how>summary{display:flex;align-items:center;gap:6px;min-height:0;margin:0;padding:7px 0 5px;list-style:none;cursor:pointer;color:var(--text-tertiary,#94a3b8);font:750 10px/1.2 Inter,system-ui,sans-serif;letter-spacing:.4px;text-transform:uppercase}
 .hnp-panel .pref-limit-how>summary{display:flex;align-items:center;gap:6px;min-height:0;margin:0;padding:7px 0 5px;list-style:none;cursor:pointer;color:var(--text-tertiary,#94a3b8);font:750 10px/1.2 Inter,system-ui,sans-serif;letter-spacing:.4px;text-transform:uppercase}
-.insp-subpanel-body .pref-limit-how>summary::-webkit-details-marker{display:none}
-.hnp-panel .pref-limit-how>summary::-webkit-details-marker{display:none}
-.insp-subpanel-body .pref-limit-how>summary::marker{content:none}
-.hnp-panel .pref-limit-how>summary::marker{content:none}
-.insp-subpanel-body .pref-limit-how>summary::before{content:"";flex:0 0 auto;width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s ease}
-.hnp-panel .pref-limit-how>summary::before{content:"";flex:0 0 auto;width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s ease}
-.insp-subpanel-body .pref-limit-how[open]>summary::before{transform:rotate(45deg)}
-.hnp-panel .pref-limit-how[open]>summary::before{transform:rotate(45deg)}
+.insp-subpanel-body .pref-limit-how>summary::-webkit-details-marker,.hnp-panel .pref-limit-how>summary::-webkit-details-marker{display:none}
+.insp-subpanel-body .pref-limit-how>summary::marker,.hnp-panel .pref-limit-how>summary::marker{content:none}
+.insp-subpanel-body .pref-limit-how>summary::before,.insp-subpanel-body .pref-limit-how>summary::after,.hnp-panel .pref-limit-how>summary::before,.hnp-panel .pref-limit-how>summary::after{content:none !important;display:none !important}
+.insp-subpanel-body .pref-limit-how-chev,.hnp-panel .pref-limit-how-chev{flex:0 0 auto;width:14px;height:14px;transition:transform .15s ease}
+.insp-subpanel-body .pref-limit-how[open] .pref-limit-how-chev,.hnp-panel .pref-limit-how[open] .pref-limit-how-chev{transform:rotate(180deg)}
 .insp-subpanel-body .pref-limit-how>summary:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:6px}
 .hnp-panel .pref-limit-how>summary:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:6px}
 .insp-subpanel-body .pref-limit-how-body{color:var(--text-secondary,#cbd5e1);font-size:10px;line-height:1.45}

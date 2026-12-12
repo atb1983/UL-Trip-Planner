@@ -3312,7 +3312,7 @@
         // explains. A settings card that has to be read once should not stay
         // expanded over the controls forever.
         + '<details class="pref-limit-how">'
-        + '<summary>' + tr('preferences.hnp.limitsHowTitle', 'How this works') + '</summary>'
+        + '<summary><svg class="pref-limit-how-chev ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg><span>' + tr('preferences.hnp.limitsHowTitle', 'How this works') + '</span></summary>'
         + '<div class="pref-limit-how-body">'
         + '<ul>'
         + '<li>' + tr('preferences.hnp.limitsHow1', 'Each leg of the trip is measured on its own: water for the driest stretch, food for the longest.') + '</li>'
@@ -7813,8 +7813,9 @@
         .pref-limit-how>summary{display:flex;align-items:center;gap:6px;min-height:0;margin:0;padding:7px 0 5px;list-style:none;cursor:pointer;color:var(--text-tertiary,#94a3b8);font:750 10px/1.2 Inter,system-ui,sans-serif;letter-spacing:.4px;text-transform:uppercase}
         .pref-limit-how>summary::-webkit-details-marker{display:none}
         .pref-limit-how>summary::marker{content:none}
-        .pref-limit-how>summary::before{content:"";flex:0 0 auto;width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s ease}
-        .pref-limit-how[open]>summary::before{transform:rotate(45deg)}
+        .pref-limit-how>summary::before,.pref-limit-how>summary::after{content:none !important;display:none !important}
+        .pref-limit-how-chev{flex:0 0 auto;width:14px;height:14px;transition:transform .15s ease}
+        .pref-limit-how[open] .pref-limit-how-chev{transform:rotate(180deg)}
         .pref-limit-how>summary:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:6px}
         .pref-limit-how-body{color:var(--text-secondary,#cbd5e1);font-size:10px;line-height:1.45}
         .pref-limit-how-body ul{display:grid;gap:2px;margin:0 0 3px;padding-left:14px}
