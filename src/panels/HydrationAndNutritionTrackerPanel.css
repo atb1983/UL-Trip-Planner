@@ -329,7 +329,6 @@
    line's size, weight and tertiary colour, so the kcal/servings line rendered as
    plain body text (user report: "the kcal labels don't have style"). */
 .hnp-idea-cta{grid-column:4 / 5;grid-row:2;align-self:stretch;display:flex;align-items:center;gap:3px 5px;min-width:0;cursor:pointer;padding:2px 4px;border:0;background:transparent;border-radius:6px}
-.hnp-idea-cta:hover{background:rgba(56,189,248,.1)}
 .hnp-idea-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
 .hnp-idea-cta *{pointer-events:none}
 .hnp-idea-pantry{position:relative;z-index:1}
