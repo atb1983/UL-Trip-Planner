@@ -98,6 +98,20 @@ function nativeApiBaseUrl() {
   } catch (_) { return ''; }
 }
 
+function desktopApiBaseUrl() {
+  try {
+    if (typeof window === 'undefined') return '';
+    if (!window.tripdialedDesktop) return '';
+    const origin = (window.location && window.location.origin) ? String(window.location.origin) : '';
+    const proto = (window.location && window.location.protocol) ? String(window.location.protocol) : '';
+    const isLocalFile = proto === 'file:';
+    const isOpaqueLocal = origin === 'null' || origin.startsWith('capacitor://') || origin.startsWith('ionic://');
+    if (!isLocalFile && !isOpaqueLocal) return '';
+    const override = (window.__TRIP_DIALED_API_BASE_URL || '').toString().trim();
+    return (override ? override.replace(/\/+$/, '') : 'https://trip-dialed-app.onrender.com/api');
+  } catch (_) { return ''; }
+}
+
 export function resolveApiBaseUrl() {
   if (typeof window !== 'undefined' && window.location && window.location.origin) {
     // Capacitor bundled shells run from a local app origin (capacitor://localhost,
@@ -106,6 +120,10 @@ export function resolveApiBaseUrl() {
     // errors. In native Capacitor builds, route API calls to the hosted backend.
     const nativeBase = nativeApiBaseUrl();
     if (nativeBase) return nativeBase;
+    // Electron desktop shell can load bundled local files (offline-from-scratch).
+    // In that case file:// origin has no API; use hosted backend when online.
+    const desktopBase = desktopApiBaseUrl();
+    if (desktopBase) return desktopBase;
     return window.location.origin + '/api';
   }
   return (typeof process !== 'undefined' && process.env && process.env.API_URL) || 'http://localhost:3000/api';

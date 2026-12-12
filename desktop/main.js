@@ -18,6 +18,7 @@
  * No server credentials, provider secrets, or session secrets live here.
  */
 
+const fs = require('node:fs');
 const path = require('node:path');
 const { app, BrowserWindow, Menu, ipcMain, session, shell } = require('electron');
 
@@ -28,6 +29,28 @@ const permissions = require('./lib/permissions');
 const APP_ORIGIN = config.appOrigin();
 const AUTH_ORIGINS = config.authOrigins();
 const ERROR_HTML = path.join(__dirname, 'error.html');
+
+function localIndexPath() {
+  const candidates = [
+    path.join(__dirname, '..', 'public', 'index.html'),
+    path.join(process.resourcesPath || '', 'public', 'index.html'),
+    path.join(__dirname, 'public', 'index.html'),
+  ];
+  for (const p of candidates) {
+    try { if (p && fs.existsSync(p)) return p; } catch (_) {}
+  }
+  return '';
+}
+
+function loadAppTarget(win) {
+  if (!win) return;
+  const local = localIndexPath();
+  if (local) {
+    win.loadFile(local).catch(() => { showErrorPage(-1, 'local app bundle not loadable'); });
+    return;
+  }
+  win.loadURL(APP_ORIGIN);
+}
 
 let mainWindow = null;
 let crashCount = 0;
@@ -149,7 +172,7 @@ function createWindow() {
     // shell against a single external landing.
     if (policy.decision !== 'internal' && mainWindow && now - lastRevertAt > REVERT_COOLDOWN_MS) {
       lastRevertAt = now;
-      mainWindow.loadURL(APP_ORIGIN);
+      loadAppTarget(mainWindow);
     }
   });
 
@@ -167,14 +190,14 @@ function createWindow() {
       showErrorPage(-1, 'renderer crashed repeatedly');
       return;
     }
-    if (mainWindow) mainWindow.loadURL(APP_ORIGIN);
+    if (mainWindow) loadAppTarget(mainWindow);
   });
 
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
 
-  mainWindow.loadURL(APP_ORIGIN);
+  loadAppTarget(mainWindow);
 }
 
 // ── Permissions: deny by default ───────────────────────────────────────
