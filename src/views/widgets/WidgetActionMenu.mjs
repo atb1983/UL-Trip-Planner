@@ -404,10 +404,15 @@ function _escapeAttr(s) {
    * share the same logic without code duplication.
    */
   function _performHide(slotEl, widgetName, slotId) {
-    // Use slot-level hide first (immediate visual feedback).
-    if (slotEl && slotEl.style) {
-      slotEl.style.display = 'none';
-    }
+    // Hide the CARD, not only the slot (user report 2026-12-12: "Hide widget …
+    // doesn't work"). A legacy overview card passes itself as the slot, and a
+    // registry slot wraps the card: the element that paints is `.widget`, so it
+    // is the one that must go.
+    var hideCard = _cardOf(slotEl);
+    try {
+      if (hideCard && hideCard.style) hideCard.style.display = 'none';
+      if (slotEl && slotEl.style && slotEl !== hideCard) slotEl.style.display = 'none';
+    } catch (_) { /* a detached card is already gone */ }
 
     // Persist to td_widget_visibility using the slotId key
     // (matches what globalArrangeDashboardWidgets checks).
