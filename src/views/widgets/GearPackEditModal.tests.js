@@ -572,9 +572,9 @@ const planFooter = makeFooterNode([
 ]);
 let planPackedNames = null;
 context.renderGearPackEditFooter(planFooter, {
-  // The bridge's own numbers: the section already folds into ONE row (Tent +
-  // section = 2), which is what this footer must agree with.
-  progress() { return { packed: 2, total: 2, pct: 100 }; },
+  // The bridge's own numbers: the gear alone (Tent = 1), because the plan is a
+  // mirror and no longer a row of the pack.
+  progress() { return { packed: 1, total: 1, pct: 100 }; },
   packedKeys() { return { tent: true }; },
   packedHas(keys, name) { return !!keys[String(name).toLowerCase()]; },
   norm(value) { return String(value).toLowerCase(); },
@@ -597,19 +597,20 @@ context.renderGearPackEditFooter(planFooter, {
   refresh() {},
 });
 const planHtml = planFooter.innerHTML;
-assert(/2 of 2 Packed \(100%\)/.test(planHtml),
-  'seven plan lines plus a gear row read as TWO rows (got: '
+assert(/1 of 1 Packed \(100%\)/.test(planHtml),
+  'seven plan lines add no row beside the one gear row (got: '
     + (planHtml.match(/[^<>]*Packed \([^)]*\)/) || [''])[0] + ')');
-assert(/Confirm gear packed \(2\/2\)/.test(planHtml),
-  'and the confirm CTA states that same two-row fraction');
-assert(/Unpack All <span class="gw-pp-badge"[^>]*>2</.test(planHtml),
-  'with Unpack All badged 2, not one badge per mirrored line (got: '
+assert(/Confirm gear packed \(1\/1\)/.test(planHtml),
+  'and the confirm CTA states the same gear-only fraction');
+assert(/Unpack All <span class="gw-pp-badge"[^>]*>1</.test(planHtml),
+  'with Unpack All badged 1, not one badge per mirrored line (got: '
     + (planHtml.match(/Unpack All[\s\S]{0,80}/) || [''])[0] + ')');
 assert(planHtml.indexOf('6 of 41') === -1 && planHtml.indexOf('of 7 Packed') === -1,
   'the registry of mirrored lines never reaches the caption');
 planFooter.controls['[data-gw-pack-all]'].fn({ stopPropagation() {} });
-assert(planPackedNames && planPackedNames.length === 7,
-  'while Pack All still packs every line it drew (got ' + JSON.stringify(planPackedNames) + ')');
+assert(planPackedNames && planPackedNames.length === 1 && planPackedNames[0] === 'Tent',
+  'while Pack All packs only the gear — never a mirrored plan line (got '
+    + JSON.stringify(planPackedNames) + ')');
 // THE HOST AS IT ACTUALLY IS (user report 2026-12-11: "still counting 5 instead
 // of 1 when I pack this row"). Every assertion above HANDS `packListCounts` an
 // `isPlanRow`; the real host did not, and the bridge behind it only knows the
@@ -664,8 +665,8 @@ context.renderGearPackEditFooter(domFooter, {
   onConfirm() {},
   refresh() {},
 });
-assert(/3 of 3 Packed \(100%\)/.test(domFooter.innerHTML),
-  'the drawn plan section counts as ONE row even when no plan-row answer is supplied (got: '
+assert(/2 of 2 Packed \(100%\)/.test(domFooter.innerHTML),
+  'the drawn plan section counts as NO row even when no plan-row answer is supplied (got: '
     + (domFooter.innerHTML.match(/[^<>]*Packed \([^)]*\)/) || [''])[0] + ')');
 assert(domFooter.innerHTML.indexOf('of 9 Packed') === -1,
   'and its seven lines never reach the caption');
