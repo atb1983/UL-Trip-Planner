@@ -167,6 +167,40 @@ function _tdmbRenderSheet() {
 }
 
 function _tdmbTogglePanel() {
+  // ACTIVE TRIP FIRST. That view's side panel is not the inspector: it is a
+  // column of the canvas (`#at-canvas-grid > .at-canvas-side`), collapsed by
+  // the class `side-collapsed` when nothing is open. On a phone there was no
+  // tab reachable to open it (user report 2026-12-12: "on mobile [the side
+  // panel] should be shown when tapping Panel"), so Panel opens it here.
+  var grid = (typeof document !== 'undefined') ? document.getElementById('at-canvas-grid') : null;
+  if (grid && typeof grid.classList === 'object') {
+    var open = grid.classList.contains('td-side-open');
+    if (open) {
+      grid.classList.remove('td-side-open');
+      grid.classList.add('side-collapsed');
+    } else {
+      grid.classList.remove('side-collapsed');
+      grid.classList.add('td-side-open');
+      // A column with nothing mounted shows the briefing, which is what the
+      // desktop column shows before a tab is pressed.
+      var shown = false;
+      var panels = grid.querySelectorAll('.at-canvas-side .at-side-panel');
+      for (var i = 0; i < panels.length; i++) {
+        var disp = '';
+        try { disp = window.getComputedStyle(panels[i]).display; } catch (_) { disp = panels[i].style.display; }
+        if (disp && disp !== 'none') { shown = true; break; }
+      }
+      if (!shown) {
+        var brief = grid.querySelector('.at-side-briefing');
+        if (brief) { brief.style.display = ''; }
+      }
+      var side = grid.querySelector('.at-canvas-side');
+      if (side && typeof side.scrollIntoView === 'function') {
+        try { side.scrollIntoView({ block: 'start' }); } catch (_) {}
+      }
+    }
+    return;
+  }
   var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
   if (!insp) return;
   var open = false;

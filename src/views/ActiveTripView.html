@@ -11117,4 +11117,36 @@
     }
   }
 
+
+  /* ── The side column as a phone sheet (user report 2026-12-12) ───────────
+     On a phone the Active Trip side panels had no door: the column is the
+     second track of the canvas grid and the tabs that open it live in the
+     rail. The phone bar's ▤ Panel adds `.td-side-open` to the grid, and that
+     is the whole state change — the column becomes a fixed sheet over the
+     canvas, above the bar, with its own scroll. */
+  @media (max-width: 640px) {
+    #at-canvas-grid.td-side-open .at-canvas-side {
+      display: block !important;
+      position: fixed !important;
+      inset: 0 !important;
+      /* BELOW the phone bar (9000): the bar holds the Panel button that
+         closes this sheet, so it must stay on top and tappable. */
+      z-index: 8900 !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      padding: 12px calc(12px + env(safe-area-inset-right)) calc(68px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)) !important;
+      background: #080d17 !important;
+    }
+    #at-canvas-grid.td-side-open .at-canvas-side > .at-side-panel {
+      /* The inline `display:none` a panel ships with is the desktop "nothing
+         mounted yet" state; inside the sheet the column is the surface. */
+      display: block;
+      max-width: none;
+      width: 100%;
+    }
+    #at-canvas-grid.td-side-open .at-canvas-side .at-side-panel[style*="display: none"] {
+      display: none;
+    }
+  }
+
 </style>
