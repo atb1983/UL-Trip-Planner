@@ -389,43 +389,30 @@ async function runTests() {
       'mini body hide rule is slot-scoped');
   });
 
-  await tester.group('the water card logs a drink in ONE press', (t) => {
-    // User request 2026-12-03: "allow me to consume the water directly …
-    // a small CTA that tapping there shows a quick menu with the
-    // recommended consumption but also some other alternatives, the user
-    // taps and it logs directly". The small door, its menu and the press
-    // that IS the log.
-    t.assert(/data-ht-quick="water"/.test(mjsSrc), 'the water card carries the small door');
-    t.assert(/data-ht-quick-menu="water" hidden/.test(mjsSrc),
-      'and its menu starts closed');
-    t.assert(/data-ht-quick-ml="' \+ ml/.test(mjsSrc), 'each alternative is one press');
-    t.assert(/data-ht-quick-more="water"/.test(mjsSrc),
-      'and an other-amount press is the way to the full list');
-    t.assert(/onTrailQuickAmounts\(rec\)/.test(mjsSrc),
-      'the offered amounts are the dialog\u2019s own rule, not a second list');
-    t.assert(/logOnTrailUse\(pickMl\)/.test(mjsSrc),
-      'a press logs through the one water ledger the dialog writes');
+  await tester.group('the water door opens the on-trail log', (t) => {
+    // User request 2026-12-12: "remove [the menu of amounts] … the 💧 cta
+    // should open directly this" — the On-trail dialog. The menu listed sizes
+    // the dialog already states, so the door now opens the surface that owns
+    // the choice.
+    t.assert(/data-ht-quick="water"/.test(mjsSrc), 'the water card carries the door');
+    t.assert(mjsSrc.indexOf('data-ht-quick-menu="water"') === -1,
+      'the water door carries no menu of its own');
+    t.assert(mjsSrc.indexOf('data-ht-quick-ml=') === -1,
+      'and no second list of sizes');
+    t.assert(/aria-haspopup="dialog"/.test(mjsSrc),
+      'the door says it opens a dialog');
+    t.assert(/if \(!menuEl\) \{[\s\S]*?openOnTrailDialog\(\{ group: 'water' \}\)/.test(mjsSrc),
+      'its press opens the log, not a menu');
     t.assert(/\.ht-quick-btn\{[^}]*min-height:44px/.test(mjsSrc),
       'the door keeps a 44px target');
-    t.assert(/\.ht-quick-item\{[^}]*min-height:44px/.test(mjsSrc),
-      'and so does every amount in its menu');
     t.assert(/\.ht-quick-btn:focus-visible/.test(mjsSrc),
       'keyboard focus is visible on the door');
-    t.assert(/\.ht-quick-menu\[hidden\]\{display:none\}/.test(mjsSrc),
-      'a closed menu is not painted');
-    t.assert(/aria-expanded/.test(mjsSrc) && /aria-haspopup="menu"/.test(mjsSrc),
-      'the door states its menu and whether it is open');
-    // Two doors, one per kind: the water card's amounts and the food card's
-    // meal actions — each built by its own builder, never a second copy.
+    // Two doors, one per kind: the water door opens the log, the food door
+    // keeps the meal actions menu.
     t.assert((mjsSrc.match(/data-ht-quick=/g) || []).length === 2,
-      'each card owns exactly one caret door');
-    // A mis-tapped drink is reversible from the same menu (audit 2026-12-03):
-    // the row exists only while a drink is in the ledger, and its press is the
-    // dialog's own undo — one store, one rule.
-    t.assert(/Number\(s\.usedL\) > 0/.test(mjsSrc) && /data-ht-quick-undo="1"/.test(mjsSrc),
-      'a logged drink can be taken back from the same menu');
-    t.assert(/undoOnTrailUse\(\)/.test(mjsSrc),
-      'through the dialog\u2019s own undo, one ledger');
+      'each card owns exactly one door');
+    t.assert(/data-ht-quick-menu="food" hidden/.test(mjsSrc),
+      'the food door keeps its menu, closed');
   });
 
   await tester.group('the row is the log, and an amount previews its own drop', (t) => {

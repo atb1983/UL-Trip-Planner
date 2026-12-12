@@ -1327,48 +1327,18 @@ var CSS = ''
   }
 
   /**
-   * THE QUICK DOOR: the recommended drink, and the other sizes beside it.
-   * A press on the small door opens the menu; a press on a row of the menu
-   * logs that amount and closes it — one press, one drink, no dialog.
+   * THE QUICK DOOR OPENS THE LOG (user request 2026-12-12: "remove [the menu of
+   * amounts] … the 💧 cta should open directly this" — the On-trail dialog). The
+   * menu repeated the choice the dialog already states in full: the suggested
+   * drink, the parts of the bottle, use and restock. One door, one surface.
    */
   function _quickLogHtml(row, s) {
     var rec = Math.round(Number(row && row.amountMl) || 0);
     if (!(rec > 0)) return '';
-    // The dialog's own rule when the module is here, and the recommended
-    // drink alone when it is not — never a second list of sizes.
-    var amounts = (typeof onTrailQuickAmounts === 'function') ? onTrailQuickAmounts(rec) : [];
-    if (!amounts.length) amounts = [rec];
-    var h = '<div class="ht-quick-wrap">'
-      + '<button type="button" class="ht-quick-btn" data-ht-quick="water"'
-      + ' aria-haspopup="menu" aria-expanded="false"'
-      + ' aria-label="' + _esc(_t('widget.hydration.moreAmountsAria', 'Other drink amounts')) + '">'
-      + '<span aria-hidden="true">💧</span>'
-      + '<span class="ht-quick-caret" aria-hidden="true">\u2304</span>'
-      + '</button>'
-      + '<div class="ht-quick-menu" role="menu"'
-      + ' data-ht-quick-menu="water" hidden'
-      + ' aria-label="' + _esc(_t('widget.hydration.quickMenuAria', 'How much water you drank')) + '">';
-    for (var i = 0; i < amounts.length; i++) {
-      var ml = amounts[i];
-      h += '<button type="button" class="ht-quick-item" role="menuitem"'
-        + ' data-ht-quick-ml="' + ml + '">'
-        + '<span class="ht-quick-item-num">' + _esc(String(ml)) + ' ml</span>'
-        + (ml === rec
-          ? '<span class="ht-quick-item-tag">' + _esc(_t('widget.hydration.quickSuggested', 'Suggested')) + '</span>'
-          : '')
-        + '</button>';
-    }
-    h += '<button type="button" class="ht-quick-item ht-quick-item--more" role="menuitem"'
-      + ' data-ht-quick-more="water">'
-      + _esc(_t('widget.hydration.quickOther', 'Other amount\u2026')) + '</button>';
-    // A mis-tapped drink is one press away from being taken back (audit
-    // 2026-12-03): the ledger is one, so the same undo the dialog offers.
-    if (s && Number(s.usedL) > 0) {
-      h += '<button type="button" class="ht-quick-item ht-quick-item--undo" role="menuitem"'
-        + ' data-ht-quick-undo="1">'
-        + _esc(_t('widget.hydration.quickUndo', 'Undo last drink')) + '</button>';
-    }
-    return h + '</div></div>';
+    return '<button type="button" class="ht-quick-btn" data-ht-quick="water"'
+      + ' aria-haspopup="dialog"'
+      + ' aria-label="' + _esc(_t('widget.hydration.openLogAria', 'Open the on-trail log')) + '">'
+      + '<span aria-hidden="true">\uD83D\uDCA7</span></button>';
   }
 
   /**
@@ -1568,6 +1538,12 @@ var CSS = ''
           ? wrapEl.querySelector('[data-ht-quick-menu]') : null;
         if (e.preventDefault) e.preventDefault();
         if (e.stopPropagation) e.stopPropagation();
+        // A DOOR WITH NO MENU IS A DOOR TO THE LOG (the water 💧): the dialog
+        // owns every amount, so this press opens it instead of a list.
+        if (!menuEl) {
+          try { openOnTrailDialog({ group: 'water' }); } catch (_) { /* no dialog seam */ }
+          return;
+        }
         if (menuEl) {
           var opening = !!menuEl.hidden;
           _closeQuickMenus(host, menuEl);
