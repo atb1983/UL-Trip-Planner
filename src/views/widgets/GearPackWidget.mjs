@@ -15402,45 +15402,35 @@ function mountGearPackWidget(slotEl, props) {
       try {
         var o = opts || {};
         var rows = Array.isArray(o.rows) ? o.rows : [];
-        var universe = Array.isArray(o.universe) ? o.universe : [];
-        // A confirmed pack is frozen: the user has already said what the list is.
-        try { if (gearPackRecommendationLock().locked) return { changed: false, locked: true }; } catch (_) { /* live plan stands */ }
-        var desired = {};
-        var changed = false;
+        // THE MEALS GO TO THE MIRROR, NOT THE CHECKLIST (user request
+        // 2026-12-12: "the hydratation and nutrition section doesn't have
+        // anything to do with the gear checklist rows"). They used to be written
+        // as real checklist rows (`addMealRow`), which is where the four meal
+        // rows of "34 of 38" came from; now they are records the band draws.
+        //
+        // AND ONLY THE MEALS' HALF OF THE MIRROR IS STATED: the water and tabs
+        // come from `syncPlanRows`, so a scoped write here cannot delete them.
+        var entries = [];
         for (var i = 0; i < rows.length; i++) {
           var r = rows[i] || {};
           var name = String(r.name || '').trim();
           if (!name) continue;
-          var key = _normGearName(name);
-          if (!key) continue;
-          desired[key] = true;
-          window.gearPackChecklistProgress.addMealRow({
+          entries.push({
             name: name,
             grams: Math.round(Number(r.grams) || 0),
             category: String(r.category || 'Cook & Hydration'),
             sub: String(r.sub || 'Food'),
             servings: Math.max(1, Math.round(Number(r.servings) || 1)),
-            icon: String(r.icon || ''),
-            packed: false
+            icon: String(r.icon || '')
           });
-          changed = true;
         }
-        if (universe.length) {
-          var universeSet = {};
-          for (var u = 0; u < universe.length; u++) {
-            var un = _normGearName(universe[u]);
-            if (un) universeSet[un] = true;
-          }
-          var authored = [];
-          try { authored = gearPackPlanRowNames() || []; } catch (_) { authored = []; }
-          for (var a = 0; a < authored.length; a++) {
-            var an = String(authored[a] || '').trim();
-            var ank = _normGearName(an);
-            if (!an || !ank || desired[ank] || !universeSet[ank]) continue;
-            try { gearPackChecklistMutation('remove', { name: an }); changed = true; } catch (_) { /* the row stays */ }
-          }
-        }
-        return { changed: changed };
+        if (!entries.length) return { changed: false, mirrorOnly: true };
+        var wrote = 0;
+        try { wrote = gearPackSetPlanMirror(entries, 'meals') || 0; } catch (_) { wrote = 0; }
+        // A confirmed pack is frozen for PACKING, not for what the plan states:
+        // the band must mirror the live plan either way.
+        try { if (gearPackRecommendationLock().locked) return { changed: false, locked: true, mirrorOnly: true }; } catch (_) { /* live plan stands */ }
+        return { added: 0, removed: 0, changed: wrote > 0, mirrorOnly: true };
       } catch (_) { return { changed: false }; }
     };
     window.gearPackChecklistProgress.syncPlanRows = function (rows) {
@@ -15471,7 +15461,7 @@ function mountGearPackWidget(slotEl, props) {
           qty: p && (p.qty || p.servings),
           gather: p && p.gather,
           gatherUnit: p && p.gatherUnit
-        }; })); } catch (_) { /* the checklist reconcile below still runs */ }
+        }; }), 'hydration'); } catch (_) { /* the checklist reconcile below still runs */ }
         // THE PLAN NEVER BECOMES A CHECKLIST ROW (user request 2026-12-12:
         // "here we just show a mirror of the hydration and nutrition on this
         // trip's rows. but DO NOT create gear checklist rows … this section

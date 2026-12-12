@@ -3329,7 +3329,18 @@ function _ghostRow(name, entry) {
    *  plan's own rows as a read-only mirror. Writing the mirror is additive while
    *  the per-item rows are retired, so a checkout mid-migration keeps both.
    */
-  function gearPackSetPlanMirror(rows) {
+  /**
+   * Write the plan mirror — the ONE list the checklist band draws.
+   *
+   * `scope` says WHICH part of the plan this call states, and it is what keeps
+   * the two writers from erasing each other: the planner card hands over its
+   * meals (`'meals'`) and its water/tabs rows (`'hydration'`) from two different
+   * seams, and each used to REPLACE the whole list. A step on the water row thus
+   * deleted every meal from the band (user report 2026-12-12: "even the meals
+   * rows are missing after packing"). A scoped write keeps the rows it does not
+   * state; `'plan'` (the default) states the whole list.
+   */
+  function gearPackSetPlanMirror(rows, scope) {
     try {
       var entries = [];
       var seen = {};
@@ -3350,6 +3361,30 @@ function _ghostRow(name, entry) {
         if (qty > 1) e.q = qty;
         if (r.gather) { e.g = String(r.gather); e.u = String(r.gatherUnit || 'L'); }
         entries.push(e);
+      }
+      // KEEP WHAT THIS CALL DOES NOT STATE (see `scope` above): a hydration
+      // write leaves the meals alone, and a meals write leaves the water alone.
+      if (scope === 'meals' || scope === 'hydration') {
+        var previous = [];
+        try { previous = gearPackPlanMirrorRows() || []; } catch (_) { previous = []; }
+        for (var p = 0; p < previous.length; p++) {
+          var pr = previous[p] || {};
+          var pn = _normGearName(pr.name);
+          if (!pn || seen[pn]) continue;
+          var pIsHyd = false;
+          try { pIsHyd = !!gearPackHydrationKeyForName(pr.name); } catch (_) { pIsHyd = false; }
+          if (scope === 'meals' ? pIsHyd : !pIsHyd) {
+            seen[pn] = true;
+            var keep = { n: pn, d: String(pr.name) };
+            if (Number(pr.grams) > 0) keep.w = Math.round(Number(pr.grams));
+            if (pr.category) keep.c = String(pr.category);
+            if (pr.sub) keep.s = String(pr.sub);
+            if (pr.icon) keep.i = String(pr.icon);
+            if (Number(pr.qty) > 1) keep.q = Math.round(Number(pr.qty));
+            if (pr.gather) { keep.g = String(pr.gather); keep.u = String(pr.gatherUnit || 'L'); }
+            entries.push(keep);
+          }
+        }
       }
       _gearSet('td_gear_plan_rows', JSON.stringify(entries));
       return entries.length;
