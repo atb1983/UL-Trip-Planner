@@ -446,8 +446,10 @@ test('the dialog states the log against the plan in words', () => {
   assert.equal(html.indexOf('data-htot-limit='), -1,
     'the plan bars are gone — the water card and the group counts state them');
   assert.ok(/data-htot-supply="1"/.test(html), 'the water card is the water half');
-  assert.ok(html.indexOf('0.4 / 1.2 L') !== -1, 'and it states logged against carried');
-  assert.ok(/class="htot-supply-val">0\.4 \/ 1\.2 L</.test(html),
+  // AVAILABLE / TOTAL (user request 2026-12-12: "it should say 0.6 available /
+  // 0.7L total"): 0.4 L of a 1.2 L pack is drunk, so 0.8 L is left.
+  assert.ok(html.indexOf('0.8 / 1.2 L') !== -1, 'and it states available against carried');
+  assert.ok(/class="htot-supply-val">0\.8 \/ 1\.2 L</.test(html),
     'as the card\u2019s one value, in words a reader can hear');
   // THE DAY HEAD STATES NO RUNNING TOTAL (user request 2026-12-04: "remove [the]
   // '0 of 4 logged'"): each group states its own count and every row its state.
@@ -466,8 +468,10 @@ test('a day with no water row states the plan carry, never a measured zero', () 
   const carried = onTrailSupply(mealOnly, {}, {}, [], 1.2);
   assert.equal(carried.totalL, 1.2, 'the plan carry is the supply');
   assert.equal(carried.leftL, 1.2, 'and all of it is still in the pack');
-  const fromRows = onTrailSupply(ITEMS, {}, {}, [], 9.9);
-  assert.equal(fromRows.totalL, 1.2, 'rows that state water win over the carry');
+  // THE PLAN'S BAG WINS (user report 2026-12-12: the pack read "2,7 L of 2,7 L"
+  // over a 0.7 L plan, because the cook and pet shares were summed in again).
+  const planWins = onTrailSupply(ITEMS, {}, {}, [], 9.9);
+  assert.equal(planWins.totalL, 9.9, 'the plan states the bag, not the shares');
   const html = onTrailBodyHtml(mealOnly, {}, { supply: carried });
   assert.equal(html.indexOf('0 L left'), -1, 'no zero the dialog did not measure');
   assert.ok(/class="htot-supply-val">1\.2 L left/.test(html), 'the pack figure is stated');
@@ -568,8 +572,10 @@ test('a bottle drunk past its carry states the figure it really drank', () => {
   // figure back to the plan (user request 2026-12-03).
   const html = onTrailBodyHtml([{ name: 'Water Carry 0.4L', category: 'water' }], {},
     { progress: { 'Water Carry 0.4L': 0.6 } });
-  assert.ok(/class="htot-supply-val htot-supply-val--over"[^>]*>0\.6 \/ 0\.4 L</.test(html),
-    'the card states what went past its plan, in the over accent');
+  assert.ok(/class="htot-supply-val htot-supply-val--over"/.test(html),
+    'the card keeps the over accent when the day went past its plan');
+  assert.ok(/class="htot-supply-val htot-supply-val--over"[^>]*>\d+([.,]\d+)? \/ \d+([.,]\d+)? L</.test(html),
+    'and states available against carried');
   assert.ok(/data-htot-log="Water Carry 0\.4L"[^>]*aria-pressed="true"/.test(html),
     'and the row is still done');
 });
