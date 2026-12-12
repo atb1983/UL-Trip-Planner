@@ -296,15 +296,15 @@ var _CSS = ''
   // hairline divider on the right. The old flex row sized each stat to its own
   // label, so the four values landed unevenly and the label column of every
   // stat pushed the two buttons further off the end as the translations grew.
-  + '.rl-top{display:flex;align-items:center;gap:8px}'
-  + '.rl-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:8px;'
-  + 'align-items:end;flex:1 1 auto;min-width:0}'
+  + '.rl-top{display:flex;align-items:center;gap:6px}'
+  + '.rl-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:6px;'
+  + 'align-items:center;flex:1 1 auto;min-width:0}'
   // Controls: one cluster, divided from the numbers, so the eye reads
   // "where I am" then "what I can press".
   + '.rl-actions{display:flex;align-items:center;gap:2px;flex:0 0 auto;padding-left:8px;'
   + 'border-left:1px solid rgba(255,255,255,0.1)}'
-  + '.rl-collapse{flex:0 0 auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;'
-  + 'justify-content:center;border:0;border-radius:10px;background:transparent;cursor:pointer;'
+  + '.rl-collapse{flex:0 0 auto;min-width:28px;min-height:24px;display:inline-flex;align-items:center;'
+  + 'justify-content:center;border:0;border-radius:8px;background:transparent;cursor:pointer;'
   + 'font-family:inherit;font-size:12px;line-height:1;color:var(--text-secondary,#94a3b8);opacity:0.8}'
   + '.rl-collapse:hover{opacity:1;color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.07)}'
   + '.rl-collapse:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;opacity:1}'
@@ -317,12 +317,12 @@ var _CSS = ''
   // Collapsed there is nothing under the numbers, so the card sheds the padding
   // it keeps for the list.
   + '.rl-hud[data-rl-collapsed="1"]{padding:6px 8px;gap:0}'
-  + '.rl-stat{display:flex;flex-direction:column;gap:1px;min-width:0;line-height:1.1}'
+  + '.rl-stat{display:flex;flex-direction:column;gap:1px;min-width:0;line-height:1.1;align-items:center;text-align:center}'
   + '.rl-k{font-size:8px;font-weight:800;letter-spacing:0.45px;text-transform:uppercase;'
-  + 'color:var(--text-tertiary,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  + 'color:var(--text-tertiary,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;width:100%}'
   + '.rl-v{font-size:12.5px;font-weight:800;color:var(--text-primary,#f8fafc);white-space:nowrap;'
-  + 'font-variant-numeric:tabular-nums;letter-spacing:-0.01em;overflow:hidden;text-overflow:ellipsis}'
-  + '.rl-follow{flex:0 0 auto;min-height:44px;min-width:44px;padding:0 10px;border-radius:10px;cursor:pointer;'
+  + 'font-variant-numeric:tabular-nums;letter-spacing:-0.01em;overflow:hidden;text-overflow:ellipsis;text-align:center;width:100%}'
+  + '.rl-follow{flex:0 0 auto;min-height:24px;min-width:44px;padding:0 8px;border-radius:8px;cursor:pointer;'
   + 'font-family:inherit;font-size:11px;font-weight:800;display:inline-flex;align-items:center;gap:5px;'
   + 'border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.14);color:#67e8f9}'
   + '.rl-follow[aria-pressed="true"]{background:rgba(6,182,212,0.34);color:#fff;border-color:rgba(6,182,212,0.75)}'
