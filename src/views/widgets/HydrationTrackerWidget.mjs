@@ -77,7 +77,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // pill (mirrors .plugin-demo-badge chrome) but informational (no click).
     + '.hydration-tracker-widget .w-h .ht-scenario-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.38);color:#6ee7b7;font-size:8.5px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;margin-left:auto;line-height:1.5;white-space:nowrap}'
     + '.hydration-tracker-widget .w-h .ht-scenario-badge + .wam-trigger{margin-left:6px}'
-    + '.ht-mini-row{display:flex;align-items:center;gap:8px}'
+    + '.ht-mini-row{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;white-space:nowrap}'
     // The collapsed headline is the VOLUME, in the same formatted pair the
     // orb prints. It used to be a bare percentage (`{n}%`) fed by the orb's
     // decorative fill level — the pace × 100, floored at 20 — so the loudest
@@ -93,9 +93,12 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // the same fact in its own resupply row, and two badges for one shortage
     // would read as two shortages.
     + '.ht-mini-resupply{display:none}'
-    + '[data-widget-state="mini"] .ht-mini-resupply{display:inline-flex}'
+    + '[data-widget-state="mini"] .ht-mini-resupply{display:inline-flex;flex:0 0 auto;margin-top:0}'
+    + '[data-widget-state="mini"] .ht-mini-resupply .ht-resupply-badge{margin-top:0}'
     + '.ht-mini-info{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}'
+    + '[data-widget-state="mini"] .ht-mini-info{flex-direction:row;align-items:center;gap:8px;min-width:0;overflow:hidden}'
     + '.ht-mini-label{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3}'
+    + '[data-widget-state="mini"] .ht-mini-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}'
     + '.ht-mini-sub{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;margin-top:0}'
     // The collapsed progress bar is GONE, with its shimmer: it was never on
     // screen in any state (the mini state hid it, and the expanded card hides
