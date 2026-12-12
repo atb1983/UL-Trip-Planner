@@ -563,7 +563,7 @@ function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, totalG) {
   // in this line.
   // (`opts.t` is the flat lookup — no vars argument — so the three figures are
   // substituted here, once, and the sentence stays translatable as a whole.)
-  var countTxt = t('widget.gearpack.planSectionMeta', '1 row · {meals} meals · {essentials} essentials · {wt}')
+  var countTxt = t('widget.gearpack.planSectionMeta', '{meals} meals · {essentials} essentials · {wt}')
     .split('{meals}').join(String(Number(foodN) || 0))
     .split('{essentials}').join(String(Number(hydN) || 0))
     .split('{wt}').join(_fmtWt(Math.max(0, Number(totalG) || 0)));

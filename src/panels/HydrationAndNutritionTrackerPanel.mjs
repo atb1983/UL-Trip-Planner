@@ -8113,6 +8113,14 @@
       parts.push(_t('panel.hydrationNutrition.carrySumWater', '{n} L water')
         .split('{n}').join(waterTxt));
     }
+    // …AND WHAT IS COLLECTED ALONG THE WAY (user request 2026-12-12). "3 / 4.5 L"
+    // states the gap; naming the litres the stops supply answers the next
+    // question the reader has — where the rest comes from.
+    var gatherL = Number(waterFig && waterFig.gather) || 0;
+    if (gatherL > 0) {
+      parts.push(_t('panel.hydrationNutrition.carrySumGather', '{n} L to gather on the way')
+        .split('{n}').join(String(Math.round(gatherL * 10) / 10)));
+    }
     if (foodKg > 0) {
       parts.push(_t('panel.hydrationNutrition.carrySumFood', '{n} kg food')
         .split('{n}').join(foodKg.toFixed(2)));
