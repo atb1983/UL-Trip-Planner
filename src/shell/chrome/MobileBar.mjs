@@ -21,12 +21,14 @@
  * at which it shows, labels come from each tab's own aria-label (already
  * localised), and every control is 44px.
  */
-const BAR_ID = 'td-mobile-bar';
-const SHEET_ID = 'td-mobile-sheet';
-const CSS_ID = 'td-mobile-bar-css';
-const MAX_TABS = 4;
+const TDMB_BAR_ID = 'td-mobile-bar';
+const TDMB_SHEET_ID = 'td-mobile-sheet';
+const TDMB_CSS_ID = 'td-mobile-bar-css';
+const TDMB_MAX_TABS = 4;
+// One retry loop at a time while the rail has not mounted yet.
+let _tdmbRetrying = false;
 
-function _t(key, fallback) {
+function _tdmbT(key, fallback) {
   try {
     if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
       var v = window.globalT(key);
@@ -36,7 +38,7 @@ function _t(key, fallback) {
   return fallback;
 }
 
-function _railTabs() {
+function _tdmbRailTabs() {
   var rail = (typeof document !== 'undefined') ? document.getElementById('shell-rail') : null;
   if (!rail) return [];
   var out = [];
@@ -62,17 +64,17 @@ function _railTabs() {
   return out;
 }
 
-function _pressRailTab(id) {
+function _tdmbPressRailTab(id) {
   var rail = (typeof document !== 'undefined') ? document.getElementById('shell-rail') : null;
   if (!rail || !id) return;
   var btn = rail.querySelector('.rail-tab[data-tab="' + String(id).replace(/"/g, '\\"') + '"]');
   if (btn && typeof btn.click === 'function') btn.click();
 }
 
-function _ensureCss() {
-  if (typeof document === 'undefined' || document.getElementById(CSS_ID)) return;
+function _tdmbEnsureCss() {
+  if (typeof document === 'undefined' || document.getElementById(TDMB_CSS_ID)) return;
   var style = document.createElement('style');
-  style.id = CSS_ID;
+  style.id = TDMB_CSS_ID;
   style.textContent = [
     '#td-mobile-bar{display:none}',
     '#td-mobile-sheet{display:none}',
@@ -110,15 +112,15 @@ function _ensureCss() {
   (document.head || document.documentElement).appendChild(style);
 }
 
-function _render() {
-  var bar = document.getElementById(BAR_ID);
+function _tdmbRender() {
+  var bar = document.getElementById(TDMB_BAR_ID);
   if (!bar) return;
-  var tabs = _railTabs();
-  var shown = tabs.filter(function (t) { return !t.overflow; }).slice(0, MAX_TABS);
+  var tabs = _tdmbRailTabs();
+  var shown = tabs.filter(function (t) { return !t.overflow; }).slice(0, TDMB_MAX_TABS);
   var html = '<button type="button" class="tdmb-btn" id="tdmb-menu" aria-haspopup="dialog" aria-expanded="false" '
-    + 'aria-controls="' + SHEET_ID + '" title="' + _t('sidebar.more', 'All sections') + '">'
+    + 'aria-controls="' + TDMB_SHEET_ID + '" title="' + _tdmbT('sidebar.more', 'All sections') + '">'
     + '<span class="tdmb-ico" aria-hidden="true">\u2630</span>'
-    + '<span class="tdmb-label">' + _t('sidebar.moreLabel', 'Menu') + '</span></button>';
+    + '<span class="tdmb-label">' + _tdmbT('sidebar.moreLabel', 'Menu') + '</span></button>';
   for (var i = 0; i < shown.length; i++) {
     html += '<button type="button" class="tdmb-btn" data-tdmb-tab="' + shown[i].id + '"'
       + (shown[i].active ? ' aria-current="page"' : '')
@@ -126,17 +128,17 @@ function _render() {
       + '<span class="tdmb-ico" aria-hidden="true">' + shown[i].icon + '</span>'
       + '<span class="tdmb-label">' + shown[i].label + '</span></button>';
   }
-  html += '<button type="button" class="tdmb-btn" id="tdmb-panel" title="' + _t('sidebar.panel', 'Panel') + '">'
+  html += '<button type="button" class="tdmb-btn" id="tdmb-panel" title="' + _tdmbT('sidebar.panel', 'Panel') + '">'
     + '<span class="tdmb-ico" aria-hidden="true">\u25A4</span>'
-    + '<span class="tdmb-label">' + _t('sidebar.panelLabel', 'Panel') + '</span></button>';
+    + '<span class="tdmb-label">' + _tdmbT('sidebar.panelLabel', 'Panel') + '</span></button>';
   if (bar.getAttribute('data-tdmb-sig') === html) return;
   bar.setAttribute('data-tdmb-sig', html);
   bar.innerHTML = html;
-  _wire();
+  _tdmbWire();
 }
 
-function _setSheetOpen(open) {
-  var sheet = document.getElementById(SHEET_ID);
+function _tdmbSetSheetOpen(open) {
+  var sheet = document.getElementById(TDMB_SHEET_ID);
   var trigger = document.getElementById('tdmb-menu');
   if (!sheet || !trigger) return;
   if (open) sheet.removeAttribute('hidden');
@@ -144,10 +146,10 @@ function _setSheetOpen(open) {
   trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 
-function _renderSheet() {
-  var sheet = document.getElementById(SHEET_ID);
+function _tdmbRenderSheet() {
+  var sheet = document.getElementById(TDMB_SHEET_ID);
   if (!sheet) return;
-  var tabs = _railTabs();
+  var tabs = _tdmbRailTabs();
   var items = '';
   for (var i = 0; i < tabs.length; i++) {
     items += '<li><button type="button" class="tdms-item" data-tdms-tab="' + tabs[i].id + '"'
@@ -158,13 +160,13 @@ function _renderSheet() {
   sheet.innerHTML = '<div class="tdms-backdrop" data-tdms-close></div>'
     + '<div class="tdms-panel" role="dialog" aria-modal="true" aria-labelledby="tdms-title">'
     + '<div class="tdms-head"><span class="tdms-title" id="tdms-title">'
-    + _t('sidebar.moreTitle', 'All sections') + '</span>'
+    + _tdmbT('sidebar.moreTitle', 'All sections') + '</span>'
     + '<button type="button" class="tdms-close" data-tdms-close aria-label="'
-    + _t('sidebar.moreClose', 'Close menu') + '"><span aria-hidden="true">\u2715</span></button></div>'
+    + _tdmbT('sidebar.moreClose', 'Close menu') + '"><span aria-hidden="true">\u2715</span></button></div>'
     + '<ul style="list-style:none;margin:0;padding:0">' + items + '</ul></div>';
 }
 
-function _togglePanel() {
+function _tdmbTogglePanel() {
   var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
   if (!insp) return;
   var open = false;
@@ -176,45 +178,45 @@ function _togglePanel() {
     try { insp.close(); } catch (_) {}
     return;
   }
-  var tabs = _railTabs();
+  var tabs = _tdmbRailTabs();
   var active = null;
   for (var i = 0; i < tabs.length; i++) if (tabs[i].active) active = tabs[i];
   var id = (active && active.id) || (tabs[0] && tabs[0].id);
   if (!id) return;
   // The same path a rail press takes: the tab mounts its own panel.
-  _pressRailTab(id);
+  _tdmbPressRailTab(id);
 }
 
-function _wire() {
-  var bar = document.getElementById(BAR_ID);
+function _tdmbWire() {
+  var bar = document.getElementById(TDMB_BAR_ID);
   if (!bar || bar.getAttribute('data-tdmb-wired') === '1') return;
   bar.setAttribute('data-tdmb-wired', '1');
   bar.addEventListener('click', function (event) {
     var t = event && event.target;
     if (!t || typeof t.closest !== 'function') return;
     if (t.closest('#tdmb-menu')) {
-      _renderSheet();
-      _setSheetOpen(document.getElementById(SHEET_ID).hasAttribute('hidden'));
+      _tdmbRenderSheet();
+      _tdmbSetSheetOpen(document.getElementById(TDMB_SHEET_ID).hasAttribute('hidden'));
       return;
     }
-    if (t.closest('#tdmb-panel')) { _togglePanel(); return; }
+    if (t.closest('#tdmb-panel')) { _tdmbTogglePanel(); return; }
     var tabBtn = t.closest('[data-tdmb-tab]');
-    if (tabBtn) _pressRailTab(tabBtn.getAttribute('data-tdmb-tab'));
+    if (tabBtn) _tdmbPressRailTab(tabBtn.getAttribute('data-tdmb-tab'));
   });
-  var sheet = document.getElementById(SHEET_ID);
+  var sheet = document.getElementById(TDMB_SHEET_ID);
   if (sheet) {
     sheet.addEventListener('click', function (event) {
       var t = event && event.target;
       if (!t || typeof t.closest !== 'function') return;
-      if (t.closest('[data-tdms-close]')) { _setSheetOpen(false); return; }
+      if (t.closest('[data-tdms-close]')) { _tdmbSetSheetOpen(false); return; }
       var row = t.closest('[data-tdms-tab]');
       if (!row) return;
       var id = row.getAttribute('data-tdms-tab');
-      _setSheetOpen(false);
-      _pressRailTab(id);
+      _tdmbSetSheetOpen(false);
+      _tdmbPressRailTab(id);
     });
     sheet.addEventListener('keydown', function (event) {
-      if (event && event.key === 'Escape') { _setSheetOpen(false); }
+      if (event && event.key === 'Escape') { _tdmbSetSheetOpen(false); }
     });
   }
 }
@@ -224,23 +226,23 @@ function _wire() {
  */
 export function globalMountMobileBar() {
   if (typeof document === 'undefined' || !document.body) return;
-  _ensureCss();
-  var bar = document.getElementById(BAR_ID);
+  _tdmbEnsureCss();
+  var bar = document.getElementById(TDMB_BAR_ID);
   if (!bar) {
     bar = document.createElement('nav');
-    bar.id = BAR_ID;
-    bar.setAttribute('aria-label', _t('sidebar.mobileNav', 'Sections'));
+    bar.id = TDMB_BAR_ID;
+    bar.setAttribute('aria-label', _tdmbT('sidebar.mobileNav', 'Sections'));
     document.body.appendChild(bar);
   }
-  if (!document.getElementById(SHEET_ID)) {
+  if (!document.getElementById(TDMB_SHEET_ID)) {
     var sheet = document.createElement('div');
-    sheet.id = SHEET_ID;
+    sheet.id = TDMB_SHEET_ID;
     sheet.setAttribute('hidden', '');
     document.body.appendChild(sheet);
   }
   // The bar mirrors the rail, so it follows it: a tab press anywhere moves
   // the highlight, and the rail can re-render a tab list at any time.
-  _render();
+  _tdmbRender();
   try {
     var rail = document.getElementById('shell-rail');
     if (rail && typeof MutationObserver === 'function' && !rail.getAttribute('data-tdmb-watch')) {
@@ -249,10 +251,25 @@ export function globalMountMobileBar() {
       new MutationObserver(function () {
         if (pending) return;
         pending = true;
-        setTimeout(function () { pending = false; _render(); }, 80);
+        setTimeout(function () { pending = false; _tdmbRender(); }, 80);
       }).observe(rail, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected'] });
     }
   } catch (_) { /* observation is an enhancement */ }
+  // The rail can mount after this one (the shell registry mounts slots in its
+  // own order). Until it exists the bar has only Menu and Panel, so retry a
+  // few times rather than staying empty on the phone.
+  if (!document.getElementById('shell-rail') && !_tdmbRetrying) {
+    _tdmbRetrying = true;
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries++;
+      _tdmbRender();
+      if (document.getElementById('shell-rail') || tries > 12) {
+        clearInterval(timer);
+        _tdmbRetrying = false;
+      }
+    }, 1000);
+  }
 }
 
 if (typeof window !== 'undefined') {
@@ -263,7 +280,7 @@ if (typeof window !== 'undefined') {
     window.TripDialed.register('globalMountMobileBar', globalMountMobileBar);
   }
   // Mount after the rail exists, and again when the shell says it is ready.
-  var _boot = function () { try { globalMountMobileBar(); } catch (_) {} };
-  if (document.readyState === 'complete' || document.readyState === 'interactive') _boot();
-  else document.addEventListener('DOMContentLoaded', _boot, { once: true });
+  var _tdmbBoot = function () { try { globalMountMobileBar(); } catch (_) {} };
+  if (document.readyState === 'complete' || document.readyState === 'interactive') _tdmbBoot();
+  else document.addEventListener('DOMContentLoaded', _tdmbBoot, { once: true });
 }
