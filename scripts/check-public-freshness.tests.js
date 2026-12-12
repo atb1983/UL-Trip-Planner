@@ -627,8 +627,11 @@ group('3c3. The service worker may carry a build stamp; nothing else');
       + JSON.stringify(clean.json && clean.json.diverged) + ')');
   try {
     const text = fs.readFileSync(abs(SW_DEST), 'utf8');
-    const edited = text.replace(/\/\/ build: \d+/, '// build: edited-by-test');
-    ok(edited !== text, 'precondition: the served worker carries the stamp line');
+    // An edit BESIDE the stamp, not the stamp itself: the stamp value is the one
+    // tolerated difference, so proving the gate still catches the file needs a
+    // change of its own.
+    const edited = text.replace('self.skipWaiting();', 'self.skipWaiting( );');
+    ok(edited !== text, 'precondition: the served worker carries a line beside the stamp');
     fs.writeFileSync(abs(SW_DEST), edited);
     const r = runGate();
     ok(r.code === 1, 'an edit that is not the stamp still fails the gate');

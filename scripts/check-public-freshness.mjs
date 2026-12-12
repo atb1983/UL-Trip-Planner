@@ -164,7 +164,14 @@ if (!fs.existsSync(path.join(ROOT, 'public'))) {
  */
 function stripBuildStamp(buf) {
   const text = buf.toString('utf8');
-  return Buffer.from(text.replace(/\n?\/\/ build: \d+\n?$/, ''), 'utf8');
+  // The build PREPENDS the stamp constant (sw.js derives its cache names from
+  // it), and older builds appended a comment instead; both are the one line.
+  return Buffer.from(
+    text
+      .replace(/^const __TD_BUILD_STAMP__ = "(?:\d+|[^"]*)";\n/, '')
+      .replace(/\n?\/\/ build: \d+\n?$/, ''),
+    'utf8',
+  );
 }
 
 function classify(pairs, manifest) {

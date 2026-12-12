@@ -34,6 +34,8 @@ const SW_SRC = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
 const CACHE_SRC = fs.readFileSync(path.join(__dirname, '..', 'js', 'offline-cache.mjs'), 'utf8');
 
 const ORIGIN = 'http://127.0.0.1:3000';
+const shellCacheFor = (sandbox) => 'td-shell-' + sandbox.CACHE_VERSION + '-dev';
+
 const TILE_URL = 'https://a.tile.openstreetmap.org/13/4004/3133.png';
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const HTML_BYTES = new TextEncoder().encode('<html><body>429 Too Many Requests</body></html>');
@@ -487,18 +489,18 @@ function bodyText(res) {
     // Network answers: the caller gets the FRESH copy, and it replaces the
     // cached one for the next load.
     const fresh = loadSw({});
-    fresh.caches._entries('td-static-' + fresh.sandbox.CACHE_VERSION)
+    fresh.caches._entries('td-static-' + fresh.sandbox.CACHE_VERSION + '-dev')
       .set(url, new Response('cached-body', { headers: { 'Content-Type': 'text/javascript' } }));
     const served = await dispatch(fresh, new Request(url)).response;
     const servedBody = await bodyText(served);
     assert.ok(servedBody && servedBody !== 'cached-body', 'the network copy wins while online');
-    assert.ok(fresh.caches._entries('td-static-' + fresh.sandbox.CACHE_VERSION).get(url),
+    assert.ok(fresh.caches._entries('td-static-' + fresh.sandbox.CACHE_VERSION + '-dev').get(url),
       '...and a successful response is stored for the next load');
 
     // Network down AND the cache refuses the write: the cached copy is still
     // served and nothing rejects into the event.
     const offline = loadSw({ fetchPlan: { cors: 'throw' }, cacheOpts: { putRejects: true } });
-    offline.caches._entries('td-static-' + offline.sandbox.CACHE_VERSION)
+    offline.caches._entries('td-static-' + offline.sandbox.CACHE_VERSION + '-dev')
       .set(url, new Response('cached-body', { headers: { 'Content-Type': 'text/javascript' } }));
     const fallback = await dispatch(offline, new Request(url)).response;
     assert.strictEqual(await bodyText(fallback), 'cached-body', 'the cached copy is served offline');
@@ -514,7 +516,7 @@ function bodyText(res) {
     // an unexpected error" AT THE respondWith LINE — a worker-shaped message for
     // an origin that is simply slow — so the strategy has to settle on its own.
     const cached = loadSw({ fetchPlan: { plain: 'hang' } });
-    const cacheName = 'td-static-' + cached.sandbox.CACHE_VERSION;
+    const cacheName = 'td-static-' + cached.sandbox.CACHE_VERSION + '-dev';
     cached.caches._entries(cacheName)
       .set(url, new Response(SVG_BYTES, { headers: { 'Content-Type': 'image/svg+xml' } }));
     const res = await cached.sandbox.staleWhileRevalidate(staticAssetRequest(url), cacheName, 20);
@@ -523,7 +525,7 @@ function bodyText(res) {
 
     const cold = loadSw({ fetchPlan: { plain: 'hang' } });
     const res2 = await cold.sandbox.staleWhileRevalidate(
-      staticAssetRequest(url), 'td-static-' + cold.sandbox.CACHE_VERSION, 20);
+      staticAssetRequest(url), 'td-static-' + cold.sandbox.CACHE_VERSION + '-dev', 20);
     assert.strictEqual(res2.status, 504, 'an uncached asset fails fast and cleanly');
     assert.strictEqual(await bodyText(res2), '', '...with no body an <img> could misread');
     await flushUnhandled();
@@ -533,7 +535,7 @@ function bodyText(res) {
   await t('an answer that arrives after the budget is still cached for next time', async () => {
     const url = ORIGIN + '/assets/svg/plugins/briefing.svg';
     const sw = loadSw({ fetchPlan: { plain: 'slow' } });
-    const cacheName = 'td-static-' + sw.sandbox.CACHE_VERSION;
+    const cacheName = 'td-static-' + sw.sandbox.CACHE_VERSION + '-dev';
     const res = await sw.sandbox.staleWhileRevalidate(staticAssetRequest(url), cacheName, 10);
     assert.strictEqual(res.status, 504, 'the caller is not made to wait past the budget');
     await new Promise((r) => setTimeout(r, 80));
@@ -545,7 +547,7 @@ function bodyText(res) {
   await t('shell navigation is network-first, then the cached shell, then an offline page', async () => {
     const sw = loadSw({ fetchPlan: { plain: 'throw' } });
     const cachedShell = new Response('<html>shell</html>', { headers: { 'Content-Type': 'text/html' } });
-    sw.caches._entries('td-shell-' + sw.sandbox.CACHE_VERSION).set(ORIGIN + '/', cachedShell);
+    sw.caches._entries(shellCacheFor(sw.sandbox)).set(ORIGIN + '/', cachedShell);
     const res = await dispatch(sw, navigateRequest(ORIGIN + '/')).response;
     assert.strictEqual(await bodyText(res), '<html>shell</html>', 'the cached shell boots offline');
 
@@ -558,7 +560,7 @@ function bodyText(res) {
   await t('an offline reload boots from the cached shell without waiting for the origin', async () => {
     unhandled.length = 0;
     const sw = loadSw({ fetchPlan: { plain: 'hang' }, onLine: false });
-    sw.caches._entries('td-shell-' + sw.sandbox.CACHE_VERSION)
+    sw.caches._entries(shellCacheFor(sw.sandbox))
       .set(ORIGIN + '/', new Response('<html>shell</html>', { headers: { 'Content-Type': 'text/html' } }));
     const started = Date.now();
     const res = await dispatch(sw, navigateRequest(ORIGIN + '/')).response;
@@ -577,7 +579,7 @@ function bodyText(res) {
   await t('an offline asset answers from the cache immediately, not after 8 s', async () => {
     const url = ORIGIN + '/assets/svg/plugins/briefing.svg';
     const sw = loadSw({ fetchPlan: { plain: 'hang' }, onLine: false });
-    const cacheName = 'td-static-' + sw.sandbox.CACHE_VERSION;
+    const cacheName = 'td-static-' + sw.sandbox.CACHE_VERSION + '-dev';
     sw.caches._entries(cacheName)
       .set(url, new Response(SVG_BYTES, { headers: { 'Content-Type': 'image/svg+xml' } }));
     const started = Date.now();
@@ -591,7 +593,7 @@ function bodyText(res) {
 
   await t('a cached shell answers inside the budget when the origin hangs', async () => {
     const sw = loadSw({ fetchPlan: { plain: 'hang' } });
-    const shellCache = 'td-shell-' + sw.sandbox.CACHE_VERSION;
+    const shellCache = shellCacheFor(sw.sandbox);
     sw.caches._entries(shellCache)
       .set(ORIGIN + '/', new Response('<html>shell</html>', { headers: { 'Content-Type': 'text/html' } }));
     const res = await sw.sandbox.networkFirst(navigateRequest(ORIGIN + '/'), shellCache, 20);
@@ -601,7 +603,7 @@ function bodyText(res) {
     // fallback for a copy we hold, not a way to give up on a first visit.
     const cold = loadSw({ fetchPlan: { plain: 'slow' } });
     const res2 = await cold.sandbox.networkFirst(
-      navigateRequest(ORIGIN + '/'), 'td-shell-' + cold.sandbox.CACHE_VERSION, 20);
+      navigateRequest(ORIGIN + '/'), shellCacheFor(cold.sandbox), 20);
     assert.strictEqual(res2.status, 200, 'a first visit still gets the real document');
     assert.ok(!/<html>shell<\/html>/.test(await bodyText(res2)), '...not a stale stand-in');
     await flushUnhandled();
@@ -642,7 +644,7 @@ function bodyText(res) {
   console.log('\n5. Shell modules: cached outside dev, never behind a dev server');
 
   const CONFIG_URL = ORIGIN + '/src/utils/Config.mjs';
-  const staticCacheName = (sw) => 'td-static-' + sw.sandbox.CACHE_VERSION;
+  const staticCacheName = (sw) => 'td-static-' + sw.sandbox.CACHE_VERSION + '-dev';
   // The classifier is concatenated into the same vm context, so its top-level
   // `var SHELL_MODULE_PATHS` is a global there — read it that way rather than
   // through window.OfflineCache (a real worker has no window).
@@ -737,7 +739,7 @@ function bodyText(res) {
   // controlled. The first-ever offline reload therefore found an EMPTY shell
   // cache and met the minimal offline page — even with every module it needs
   // already cached. The document is now precached at install, next to them.
-  const shellCacheName = (sw) => 'td-shell-' + sw.sandbox.CACHE_VERSION;
+  const shellCacheName = (sw) => 'td-shell-' + sw.sandbox.CACHE_VERSION + '-dev';
   const ROOT = ORIGIN + '/';
 
   await t('outside dev, install precaches the shell document itself', async () => {

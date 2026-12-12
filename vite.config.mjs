@@ -425,8 +425,11 @@ const staticFilesPlugin = {
         try {
           stamp = fs.readFileSync(path.join(projectRoot, 'src', 'utils', 'ver.html'), 'utf8').trim();
         } catch (_) { stamp = ''; }
-        atomicWriteFile(dest, fs.readFileSync(src, 'utf8')
-          + '\n// build: ' + (stamp || String(Date.now())) + '\n');
+        // PREPENDED, not appended: sw.js derives its cache names from this
+        // constant at module evaluation, so it must be defined before the code
+        // that reads it (a trailing `const` would sit in the temporal dead zone).
+        atomicWriteFile(dest, 'const __TD_BUILD_STAMP__ = ' + JSON.stringify(stamp || String(Date.now())) + ';\n'
+          + fs.readFileSync(src, 'utf8'));
       }
     });
     ['src/presenters/PluginsPresenter.js', 'src/utils/Config.mjs', 'src/utils/Theme.mjs', 'src/utils/WeatherGrades.mjs'].forEach(file => {
