@@ -94,7 +94,9 @@
   // confirm bar only shows in pre-deploy and hides once confirmed.
   function _readConfirmState() {
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_active_trip_confirm_state');
+      // SURFACE-RESOLVED (see SIMULATOR_GEAR_KEYS): the dashboard reads its own
+      // confirmation, the trip reads the Active Trip's.
+      var raw = _gearGet('td_active_trip_confirm_state');
       if (raw) { var p = JSON.parse(raw); if (p && typeof p === 'object') return p; }
     } catch (_) {}
     return { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
@@ -138,7 +140,12 @@
     td_gear_pack_excluded: 'td_gear_sim_pack_excluded',
     td_gear_pack_excluded_basis: 'td_gear_sim_pack_excluded_basis',
     td_gear_pack_picks: 'td_gear_sim_pack_picks',
-    htfp_pack_mode: 'td_gear_sim_pack_mode'
+    htfp_pack_mode: 'td_gear_sim_pack_mode',
+    // The pack's CONFIRMATION is a statement about one pack too: the dashboard
+    // confirming its own sandbox must not confirm the trip's (user report
+    // 2026-12-12: the Edit Pack footer asked to confirm the gear checklist
+    // again after the press, because the simulator refused to write it at all).
+    td_active_trip_confirm_state: 'td_gear_sim_confirm_state'
   };
 
   /**
@@ -1426,22 +1433,31 @@ function _ghostRow(name, entry) {
     // "this is not detecting the items added to the gear checklist"). One scan,
     // one answer.
     var unpackedNames = [];
-    // THE PLAN'S SECTION IS ONE ROW (user instruction 2026-12-11: "the
-    // hydratation and nutrition section is the whole ROW the whole thing is
-    // counted as 1 … we show the subrows for informative purposes only"). Its
-    // lines are a read-only mirror of the Hydration & Nutrition card, so they
-    // are counted ONCE below — `gearPackPlanSectionPacked` is the answer — and
-    // never as the gear they mirror. This is what the counters read: the
-    // footer's packed fraction, Unpack All's badge, the Edit Pack stage and the
-    // confirmation. `planSectionRows` is only the "is it there at all" test.
-    // Two counters, because the two loops see the lines from different sides:
-    // the universe's entries are already inside `universe.length`, a leftover
-    // key is not.
-    var planSectionUniverse = 0;
-    var planSectionRows = 0;
+    // THE PLAN IS NOT A ROW OF THE PACK AT ALL (user request 2026-12-12: "the
+    // hydration and nutrition row is not packed … it doesn't count as the
+    // total … is counting it too, it shouldn't"). The band is a read-only
+    // mirror of the planner card, so neither its own key nor its lines enter
+    // this fraction: 34 packed out of 34 rows, never 34 of 35. This is what the
+    // footer's fraction, the rail's badge, Unpack All's count and the
+    // confirmation all read.
+    var _planRowsSkipped = 0;
     for (var u = 0; u < universe.length; u++) {
       var e = universe[u];
-      if (_isPlanSectionKey(e.name || e.key)) { planSectionUniverse++; continue; }
+      // The BAND's own sentinel is a state of the section, never a row of the
+      // pack: skipping it is what stops "Ham & Nutrition Planner" sitting in the
+      // list of what is left to pack (user report 2026-12-12).
+      // …but the READER'S OWN closet row wearing one of those names is still
+      // their gear: only rows the plan wrote (or derived) leave the fraction.
+      var _isOwnGear = false;
+      try {
+        var _ownItems = _getAllClosetItems() || [];
+        var _ownWant = _normGearName(e.name || e.key);
+        for (var _oi = 0; _oi < _ownItems.length; _oi++) {
+          var _ownName = _ownItems[_oi] && (_ownItems[_oi].name || _ownItems[_oi].item);
+          if (_normGearName(_ownName) === _ownWant) { _isOwnGear = true; break; }
+        }
+      } catch (_) { _isOwnGear = false; }
+      if (_isPlanSectionKey(e.name || e.key) && !_isOwnGear) { _planRowsSkipped++; continue; }
       if (packedKeys[e.key] === true || planPacked[e.key] === true) { packed++; continue; }
       // A ghost counts as packed — that is what the map means — UNLESS the
       // checklist says the user unticked that row. This heals the residue of
@@ -1459,7 +1475,7 @@ function _ghostRow(name, entry) {
           && !gearPackIsPlanRow(e.name || e.key)) { packed++; continue; }
       unpackedNames.push(String(e.name || e.key));
     }
-    var total = universe.length;
+    var total = universe.length - _planRowsSkipped;
     // Checklist entries the universe no longer lists (a removed recommendation,
     // a stale ghost) still count as the trip's own rows — they are in the
     // checklist the user ticks, so dropping them would make a packed row
@@ -1490,7 +1506,7 @@ function _ghostRow(name, entry) {
         // the section is counted once above, from its own key.
         if (k === GEAR_PACK_PLAN_SECTION
             || _normGearName(k) === _normGearName(GEAR_PACK_PLAN_SECTION)) continue;
-        if (_isPlanSectionKey(k)) { planSectionRows++; continue; }
+        if (_isPlanSectionKey(k)) continue;
         // …and the trip-shape gate, on the same rule the LIST draws with. A
         // day trip hides Sleep and Shelter, so a leftover checklist entry for
         // either is a row no list will ever render: counting it left the badge
@@ -1506,18 +1522,6 @@ function _ghostRow(name, entry) {
         // bridge hands a surface reads like the row it stands for.
         else unpackedNames.push(String(_checklistKeyFor(map, k) || k));
       }
-    }
-    // THE PLAN'S LINES BECOME THE ONE ROW THEY MIRROR, after BOTH loops have
-    // named them (the universe's entries and the leftovers' keys are the same
-    // lines seen from two sides). Counting it last is what makes the fraction,
-    // the badge and "what is left" agree: one row in the bag, or one line in
-    // the list of what to pack.
-    if (planSectionUniverse || planSectionRows) {
-      // Only the universe's lines are already inside `total`; a leftover key was
-      // never added, so it needs no subtraction.
-      total = total - planSectionUniverse + 1;
-      if (gearPackPlanSectionPacked({ checklist: map })) packed++;
-      else unpackedNames.push(GEAR_PACK_PLAN_SECTION_LABEL);
     }
     return {
       packed: packed,
@@ -1728,7 +1732,9 @@ function _ghostRow(name, entry) {
   }
 
   function _confirmationIsTripOwned() {
-    return !gearPackIsSimulatorSurface();
+    // Both surfaces now own a confirmation of their own (`SIMULATOR_GEAR_KEYS`
+    // splits the key), so a pack surface always has one to read and write.
+    return true;
   }
 
   function _persistConfirm(update) {
@@ -1747,7 +1753,7 @@ function _ghostRow(name, entry) {
         next.packedChecklistSig = _gearTripChecklistSignature();
       }
       if (next.packedComplete === false) delete next.packedChecklistSig;
-      window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(next));
+      window.localStorage.setItem(gearPackStorageKey('td_active_trip_confirm_state'), JSON.stringify(next));
       // Announce the write on the SAME channel the Active Trip view's own
       // confirm actions use (atSaveConfirmState). The briefing checklist
       // re-renders from this event, so the pack's Confirm bar — and a pack
@@ -2012,7 +2018,7 @@ function _ghostRow(name, entry) {
     // closet is a pack change that must reopen the confirmation.
     var parts = [];
     try {
-      var raw = _gearGet('td_gear_checklist', 'trip') || '';
+      var raw = _gearGet('td_gear_checklist') || '';
       var map = raw ? ((typeof raw === 'string') ? JSON.parse(raw) : raw) : null;
       if (map && typeof map === 'object') {
         for (var k in map) {
@@ -2021,7 +2027,7 @@ function _ghostRow(name, entry) {
       }
     } catch (_) { /* an unreadable checklist is no rows */ }
     try {
-      var rawG = _gearGet('td_gear_packed_missing', 'trip') || '';
+      var rawG = _gearGet('td_gear_packed_missing') || '';
       var ghosts = rawG ? ((typeof rawG === 'string') ? JSON.parse(rawG) : rawG) : null;
       if (ghosts && typeof ghosts === 'object') {
         for (var g in ghosts) {

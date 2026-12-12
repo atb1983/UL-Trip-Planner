@@ -6606,7 +6606,13 @@ function _gpRunPackAll(names, opts) {
         // Focus goes back to the opener through the controller's own restore
         // path, so closing does not strand keyboard focus on a removed node.
         try { _gearPackEditModalController.close({ reason: 'confirmed' }); } catch (_) {}
-        if (window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
+        // …BUT NOT FROM THE SIMULATOR. `globalFinishPacking` writes the TRIP's
+        // confirm state, and the dashboard's press must not confirm the real
+        // trip's gear (the same surface rule the pack keys follow). There the
+        // pack records its OWN confirmation, and the footer stops asking.
+        var _simConfirm = false;
+        try { _simConfirm = (typeof gearPackIsSimulatorSurface === 'function' && gearPackIsSimulatorSurface()); } catch (_) { _simConfirm = false; }
+        if (!_simConfirm && window.globalFinishPacking && typeof window.globalFinishPacking === 'function') {
           try { window.globalFinishPacking(); } catch (_) {}
         } else {
           _persistConfirm({ packedComplete: true });
@@ -10977,18 +10983,11 @@ function mountGearPackWidget(slotEl, props) {
       // same per-name write the checkboxes use — `packAll` for the pack
       // direction, `set ... packed:false` for the unpack one (a toggle would
       // invert whatever a row already held).
-      var planPackBtn = e.target.closest('[data-gp-plan-pack]');
+              var planPackBtn = e.target.closest('[data-gp-plan-pack]');
       var planUnpackBtn = planPackBtn ? null : e.target.closest('[data-gp-plan-unpack]');
-      // THE SECTION'S ONE CHECKBOX (user request 2026-12-11: "I need only one
-      // checkbox because we pack the whole section"). It speaks the same write
-      // as the button it replaced — the section's drawn rows — and reads its own
-      // state off `aria-checked`, so one control packs and unpacks.
-      var planSecCb = e.target.closest('[data-gp-plan-sec-cb]');
-      if (planSecCb) {
-        var secPacked = String(planSecCb.getAttribute('aria-checked')) === 'true';
-        planPackBtn = secPacked ? null : planSecCb;
-        planUnpackBtn = secPacked ? planSecCb : null;
-      }
+      // The plan band is a read-only mirror and renders no control, so this
+      // path has nothing to read (user request 2026-12-12).
+      var planSecCb = null;
       if (planPackBtn || planUnpackBtn) {
         // The section's subject, from the same sources the render draws it
         // from: the plan's derived rows (the hydration engine's names) and the
@@ -12634,10 +12633,7 @@ function mountGearPackWidget(slotEl, props) {
         // the real ones: Enter/Space clicks them, and the click bubbles to
         // the row's action (Pack / Add to Closet).
         var recCb = cb ? null : e.target.closest('[data-gp-cb-pack]');
-        // The plan section's ONE checkbox (user request 2026-12-11) is a custom
-        // control like the rows' own ticks, so it answers Enter/Space too.
-        var secCbKb = (cb || recCb) ? null : e.target.closest('[data-gp-plan-sec-cb]');
-        if (cb || recCb || secCbKb) { e.preventDefault(); (cb || recCb || secCbKb).click(); }
+        if (cb || recCb) { e.preventDefault(); (cb || recCb).click(); }
       }
     });
   }
@@ -12660,7 +12656,6 @@ function mountGearPackWidget(slotEl, props) {
   // data, and a quoted selector is an injection seam.
   var GP_FOCUS_KINDS = [
     { kind: 'cb', own: 'data-gp-cb', host: 'data-gp-item' },
-    { kind: 'secCb', own: 'data-gp-plan-sec-cb', host: null },
     { kind: 'cbpack', own: 'data-gp-cb-pack', host: 'data-gp-item' },
     { kind: 'cbmissing', own: 'data-gp-cb-pack', host: 'data-gp-missing' },
     { kind: 'wx', own: 'data-gp-wx-open', host: null },
@@ -14160,22 +14155,32 @@ function mountGearPackWidget(slotEl, props) {
       // the `Hydration / Nutrition` badge on every row inside, so frame, caption
       // and badge are one signal rather than three competing ones. No background
       // tint on the rows themselves: a tint already means NOT IN CLOSET here.
-      '.gp-sub-sec.gp-plan-sec { margin:2px 0 10px; padding:8px 9px 7px; border:1px dashed rgba(56,189,248,0.4); border-radius:12px; background:linear-gradient(180deg, rgba(56,189,248,0.07), rgba(56,189,248,0.015)); } ' +
-      '.gp-plan-head { display:flex; align-items:center; gap:6px; } ' +
-      '.gp-plan-ico { font-size:12px; line-height:1; } ' +
-      '.gp-plan-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#7dd3fc; font:850 9.5px/1.2 Inter,system-ui,sans-serif; letter-spacing:.6px; text-transform:uppercase; } ' +
-      '.gp-plan-count { flex:0 0 auto; padding:0 5px; border-radius:6px; background:rgba(56,189,248,0.16); color:#7dd3fc; font:800 9px/1.5 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; } ' +
-      '.gp-plan-block { margin:6px 0 0; } ' +
-      '.gp-plan-block-h { display:flex; align-items:center; gap:6px; margin:2px 0 3px; } ' +
+      // THE PLAN MIRROR (user request 2026-12-12): a quiet, read-only band that
+      // states what the Hydration & Nutrition plan carries on this trip. It is
+      // NOT a section of the checklist — no ticks, no pack actions, no counting
+      // by Pack All / Unpack All — so it is drawn as an inset panel rather than
+      // a dashed gear frame, and its rows are statements, not rows of the list.
+      '.gp-plan-mirror { margin:4px 0 10px; padding:9px 10px 8px; border:1px solid rgba(56,189,248,0.22); border-radius:12px; background:rgba(56,189,248,0.05); } ' +
+      '.gp-plan-mirror-h { display:flex; align-items:center; gap:6px; } ' +
+      '.gp-plan-mirror-ico { display:inline-flex; align-items:center; color:#7dd3fc; } ' +
+      '.gp-plan-mirror-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#7dd3fc; font:850 9.5px/1.2 Inter,system-ui,sans-serif; letter-spacing:.6px; text-transform:uppercase; } ' +
+      '.gp-plan-mirror-count { flex:0 0 auto; padding:0 6px; border-radius:6px; background:rgba(56,189,248,0.14); color:#7dd3fc; font:800 9px/1.5 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; } ' +
+      '.gp-plan-block { margin:7px 0 0; } ' +
+      '.gp-plan-block-h { display:flex; align-items:center; gap:6px; margin:2px 0 4px; } ' +
       '.gp-plan-block-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-secondary,#94a3b8); font:800 9px/1.2 Inter,system-ui,sans-serif; letter-spacing:.5px; text-transform:uppercase; } ' +
       '.gp-plan-block-count { flex:0 0 auto; padding:0 5px; border-radius:6px; background:rgba(56,189,248,0.12); color:#7dd3fc; font:800 9px/1.5 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; } ' +
-      '.gp-plan-head .gp-plan-pack { flex:0 0 auto; margin-left:4px; min-height:26px; } ' +
-      '.gp-plan-head .gp-plan-sec-cb { flex:0 0 auto; margin-left:4px; width:26px; height:26px; } ' +
-      // PACKED IS GREEN, like every other tick in the card (user request
-      // 2026-12-11). The green lives on `.gp-item.gp-checked .gp-cb`, which this
-      // checkbox is not inside, so it states the same fill from its own state —
-      // the same gradient, border and glow the rows use.
-      '.gp-plan-sec-cb[aria-checked="true"] { background:linear-gradient(135deg,#10b981,#059669); border-color:#10b981; box-shadow:0 0 14px rgba(16,185,129,0.4); } ' +
+      '.gp-plan-mirror-group { border-left:2px solid rgba(56,189,248,0.28); padding-left:8px; margin:0 0 5px; } ' +
+      '.gp-plan-mirror-row, .gp-plan-mirror-share { display:flex; align-items:flex-start; gap:7px; padding:5px 0; border-bottom:1px solid rgba(148,163,184,0.13); } ' +
+      '.gp-plan-mirror-group .gp-plan-mirror-row, .gp-plan-mirror-group .gp-plan-mirror-share { border-bottom:0; padding:3px 0; } ' +
+      '.gp-plan-mirror-row:last-child, .gp-plan-mirror-share:last-child { border-bottom:0; } ' +
+      '.gp-plan-mirror-row-ico { flex:0 0 auto; display:inline-flex; align-items:center; margin-top:1px; color:#7dd3fc; opacity:.85; } ' +
+      '.gp-plan-mirror-row-body { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; } ' +
+      '.gp-plan-mirror-row-name { color:var(--text-primary,#e2e8f0); font:600 12px/1.35 Inter,system-ui,sans-serif; overflow:hidden; text-overflow:ellipsis; } ' +
+      '.gp-plan-mirror-row-note { color:var(--text-tertiary,#8a94a6); font:500 10px/1.35 Inter,system-ui,sans-serif; } ' +
+      '.gp-plan-mirror-row-wt { flex:0 0 auto; color:var(--text-secondary,#94a3b8); font:700 11px/1.4 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; } ' +
+      '.gp-plan-mirror-share { opacity:.85; } ' +
+      '.gp-plan-mirror-share .gp-plan-mirror-row-name { font-weight:500; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +
+      '.gp-plan-mirror-note { margin-top:7px; color:var(--text-tertiary,#8a94a6); font:500 10px/1.4 Inter,system-ui,sans-serif; } ' +
       // The SECOND fact about a plan row on an AUTO pack: the sync keeps it
       // packed (user request: "this row … should have a sync auto badge"). Green,
       // because it states a kept state rather than the plan's authorship (cyan).
@@ -15464,224 +15469,24 @@ function mountGearPackWidget(slotEl, props) {
           gather: p && p.gather,
           gatherUnit: p && p.gatherUnit
         }; })); } catch (_) { /* the checklist reconcile below still runs */ }
-        // Editing the pack reopens the confirmation, which releases this.
-        try {
-          if (gearPackRecommendationLock().locked) {
-            return { added: 0, renamed: 0, removed: 0, changed: false, locked: true };
-          }
-        } catch (_) { /* no lock seam — the live plan stands */ }
-        // A WATER SHARE IS NOT AN ITEM (user report 2026-12-11: "pet water 0.4l
-        // here it is a ghost row. it shouldn't be as it is included in the water
-        // carry. don't try to create an independent row"). The cooking water and
-        // the animals' bottles are LINES under Water Carry — the checklist draws
-        // them from the plan's own rows — so they are not written here: a stored
-        // share row is a second element with a tick nobody can give, and it stays
-        // "not packed" forever. Dropping them from `desired` is also what makes
-        // the stale pass below remove the ones an earlier build already stored
-        // (a share name is a plan base, so `gearPackIsHydrationPlanName` sees it).
-        // Folded only when the carry row is in this very payload and states at
-        // least what the shares do — see `gearPackStripWaterShareRows`.
-        var _foldWaterShares = false;
-        (function () {
-          var anchorG = 0, shareG = 0;
-          for (var fi = 0; fi < list.length; fi++) {
-            var fr = list[fi] || {};
-            var fk = '';
-            try { fk = gearPackHydrationKeyForName(String(fr.name || fr.item || '')) || ''; } catch (_) { fk = ''; }
-            var fg = Number(fr.weight) || 0;
-            if (fk === 'water') anchorG = Math.max(anchorG, fg);
-            else if (fk === 'cookWater' || fk === 'petWater') shareG += fg;
-          }
-          _foldWaterShares = anchorG > 0 && anchorG >= shareG;
-        })();
-        var desired = {};
-        var wantBases = [];
-        for (var di = 0; di < list.length; di++) {
-          var dr = list[di] || {};
-          var dBase = String(dr.item || '').trim();
-          var dName = String(dr.name || '').trim();
-          if (!dBase || !dName) continue;
-          if (_foldWaterShares && isWaterShare(dName)) continue;
-          if (!desired[dBase]) wantBases.push(dBase);
-          desired[dBase] = {
-            name: dName,
-            grams: Math.round(Number(dr.weight) || 0),
-            category: dr.category || '',
-            sub: dr.sub || '',
-            // The part picked up on the way (see `_readPlanRowGathers`): a capped
-            // row states what the bag holds, and the checklist then has to say
-            // how much of it is gathered rather than packed. The plan is the
-            // authority here, so "states none" is an EMPTY STRING (clears the
-            // record) and never `undefined` (which means "this writer has
-            // nothing to say", i.e. a ghost write keeps what was there).
-            gather: (dr.gather == null || dr.gather === '') ? '' : String(dr.gather),
-            gatherUnit: dr.gatherUnit
-          };
-        }
-        if (!wantBases.length) return { added: 0, renamed: 0, removed: 0, changed: false };
-        // The planner has just stated these rows, so their stored amount is the
-        // plan's current statement (see `_hydPlannerStamped`).
-        for (var _st = 0; _st < wantBases.length; _st++) {
-          _hydPlannerStamped[_normGearName(wantBases[_st])] = true;
-        }
-        // The labels the plan can derive, so a row it no longer asks for is still
-        // recognised as the plan's row rather than as user gear with a similar name.
-        var planBasePairs = [
-          ['widget.gearPack.waterCarry', 'Water Carry'],
-          ['widget.gearPack.foodRations', 'Food Rations'],
-          ['widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'],
-          ['widget.gearPack.petWater', 'Pet Water'],
-          ['widget.gearPack.petFood', 'Pet Food']
-        ];
-        var planBases = planBasePairs.map(function (p) { return _tGp(p[0], p[1]); });
-        // A row stored under the OTHER language's label is the same base: the
-        // name in the checklist was written by whichever build was running, and
-        // a locale switch must not turn a plan row into "the user's own gear"
-        // that the collapse below may never touch (see `_hydPlanBaseKeys` in
-        // GearPackCore). Both spellings answer with the LOCALIZED base, so
-        // `desired` / `byBase` stay keyed by one string.
-        function baseOf(key) {
-          var k = String(key || '');
-          if (!k) return null;
-          for (var bi = 0; bi < planBasePairs.length; bi++) {
-            var loc = String(planBases[bi] || '');
-            var en = String(planBasePairs[bi][1] || '');
-            if ((loc && k.indexOf(loc) === 0) || (en && k.indexOf(en) === 0)) return loc || en;
-          }
-          return null;
-        }
-        // THE WATER SHARES RIDE WITH THE BAG (user request 2026-12-09: the
-        // meals' water and the animals' bottles are "sub rows from the total
-        // water carry row … they don't need to be packed or anything"). The
-        // checklist states them as lines under Water Carry, so a share has no
-        // tick to give — it is already inside the container that row stands
-        // for. Written PACKED at the plan's own create: leaving them unticked
-        // would park two rows nobody can tick in "n of m packed" forever.
-        function isWaterShare(nm) {
-          var k = '';
-          try { k = gearPackHydrationKeyForName(nm) || ''; } catch (_) { k = ''; }
-          return k === 'cookWater' || k === 'petWater';
-        }
-        var counts = { added: 0, renamed: 0, removed: 0, changed: false };
-        var state = _getPackedState() || {};
-        var byBase = {};
-        // A plan base at MORE than one spelling is the leftover of a previous
-        // amount ("Water Carry 2.8L" beside "Water Carry 3.1L"). Left unchecked
-        // they accumulate one per change, because only the first row per base
-        // takes part in the reconcile below (user report: "it adds a new row of
-        // water carry every time I make a change"). Collected here and dropped
-        // after the rename pass — unless the user has ticked them, which is
-        // their decision, not a stale amount.
-        for (var key in state) {
-          if (!Object.prototype.hasOwnProperty.call(state, key)) continue;
-          var kb = baseOf(key);
-          if (!kb || byBase[kb]) continue;
-          byBase[kb] = { key: key, packed: state[key] === true };
-        }
-        for (var wi = 0; wi < wantBases.length; wi++) {
-          var wb = wantBases[wi];
-          var want = desired[wb];
-          var now = byBase[wb];
-          if (!now) {
-            if (window.gearPackChecklistProgress.addMealRow({
-              name: want.name, grams: want.grams, category: want.category, sub: want.sub,
-              gather: want.gather, gatherUnit: want.gatherUnit,
-              packed: isWaterShare(want.name)
-            })) { counts.added++; counts.changed = true; }
-            continue;
-          }
-          // A plan row is READ-ONLY in the checklist (it is packed or unpacked,
-          // never edited), so a new AMOUNT is the plan speaking, not an override
-          // of the user's tick: the row is renamed and keeps its tick, which is
-          // why "Electrolyte Tabs x1" becomes "x2" while staying packed (user
-          // report: "I added 2 tabs … you updated the weight but not the x1").
-          if (now.key !== want.name) {
-            var ren = gearPackChecklistMutation('rename', {
-              name: now.key, newName: want.name,
-              gather: want.gather, gatherUnit: want.gatherUnit
-            });
-            if (ren && ren.changed) { counts.renamed++; counts.changed = true; }
-          }
-          // The same quick-add path the plan uses for a weight: `add` on the row's
-          // own name moves its ghost weight and leaves the tick alone.
-          window.gearPackChecklistProgress.addMealRow({
-            name: want.name, grams: want.grams, category: want.category, sub: want.sub,
-            gather: want.gather, gatherUnit: want.gatherUnit,
-            packed: isWaterShare(want.name)
-          });
-        }
-        // Duplicate spellings of a base the plan still asks for: keep exactly
-        // the plan's current name, drop the unticked leftovers. Read from a
-        // FRESH map — the renames above already moved some of the snapshot's
-        // keys, and removing those again would report work that never happened.
-        var after = _getPackedState() || {};
-        for (var ck in after) {
-          if (!Object.prototype.hasOwnProperty.call(after, ck)) continue;
-          var cb = baseOf(ck);
-          if (!cb || !desired[cb]) continue;
-          if (ck === desired[cb].name) continue;
-          // A TICKED row is the user's decision — UNLESS the plan authored it.
-          // A plan row is READ-ONLY (its amount lives in the planner), so its
-          // tick says "it goes in the bag", not "this amount is mine"; the
-          // amount is the plan's statement and it has already moved. Skipping
-          // every ticked leftover left the OLD amount on the list for ever, as
-          // a second packed row beside the new one — which is the row that kept
-          // reporting the previous grams after a step (user report: Water Carry
-          // stepped from 0.4 L to 0.7 L, "but here it says the old value
-          // (400gr)"). The tick is carried onto the plan's current spelling
-          // below, so nothing the user decided is lost.
-          var ckGhosts = _getGhostPacked() || {};
-          var ckGk = _checklistKeyFor(ckGhosts, ck);
-          var ckEntry = ckGk ? ckGhosts[ckGk] : null;
-          var planAuthored = false;
-          // …and a row from the plan's own FAMILY is the plan's, even when the
-          // build that wrote it never registered it (the amount in the name is
-          // what makes it unrecognisable to `gearPackIsPlanRow` later).
-          try {
-            planAuthored = gearPackIsPlanRow(ck) === true
-              || gearPackIsHydrationPlanName(ck) === true;
-          } catch (_) { planAuthored = false; }
-          if (ckEntry && ckEntry.src === 'plan') planAuthored = true;
-          if (after[ck] === true && !planAuthored) continue;
-          if (after[ck] === true) {
-            // Keep "it goes in the bag" while the amount moves to the plan's
-            // spelling: the collapse is about the NUMBER, never the tick.
-            try {
-              var wantKey = desired[cb].name;
-              var wantNow = _checklistKeyFor(after, wantKey);
-              if (wantNow && after[wantNow] !== true) {
-                gearPackChecklistMutation('set', { name: wantKey, packed: true });
-              }
-            } catch (_) { /* the new row stays as it was */ }
-          }
-          if (gearPackChecklistMutation('remove', { name: ck })) {
-            counts.removed++;
-            counts.changed = true;
-          }
-        }
-        // Stale amounts: the plan no longer asks for this row at all.
-        for (var sb in byBase) {
-          if (!Object.prototype.hasOwnProperty.call(byBase, sb)) continue;
-          if (desired[sb]) continue;
-          var stale = byBase[sb];
-          // A ticked row is the user's — unless the PLAN wrote it. A plan row's
-          // amount lives in the planner, so when the plan stops asking for the
-          // base at all, the tick says "it goes in the bag", not "this amount is
-          // mine", and the row is a stale amount like any other (user request
-          // 2026-11-22: "clean the stale plan-row keys out of the stored gear
-          // checklist when the plan changes amounts").
-          var stalePlan = false;
-          try {
-            stalePlan = gearPackIsPlanRow(stale.key) === true
-              || gearPackIsHydrationPlanName(stale.key) === true;
-          } catch (_) { stalePlan = false; }
-          if (stale.packed && !stalePlan) continue;
-          if (gearPackChecklistMutation('remove', { name: stale.key })) {
-            counts.removed++;
-            counts.changed = true;
-          }
-        }
-        return counts;
+        // THE PLAN NEVER BECOMES A CHECKLIST ROW (user request 2026-12-12:
+        // "here we just show a mirror of the hydration and nutrition on this
+        // trip's rows. but DO NOT create gear checklist rows … this section
+        // doesn't count as part of the gear checklist total … it doesn't count
+        // when we pack all or unpack").
+        //
+        // So the reconcile below is not reached at all: the plan's rows and
+        // amounts are recorded in the mirror (`td_gear_plan_rows`) that the
+        // pack DRAWS, and `td_gear_checklist` is left alone. Nothing here is
+        // packed, renamed, ticked or removed by this writer, so Pack All /
+        // Unpack All and every total are about gear only.
+        //
+        // A row an earlier build already stored stays where it is stored; this
+        // writer does not delete the reader's checklist to clean up after it.
+        // It is simply no longer drawn as part of the plan band.
+        return { added: 0, renamed: 0, removed: 0, changed: false, mirrorOnly: true };
+        // (the per-row reconcile that used to follow is gone with the rows
+        // themselves: nothing here writes `td_gear_checklist`.)
       } catch (_) { return null; }
     };
     // THE AMOUNT A DERIVED ROW IS CARRYING AT, for a caller that keeps the

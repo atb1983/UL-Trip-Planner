@@ -5729,24 +5729,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // control. The harness has no sheet chrome and no document, so the placement
     // is pinned structurally rather than by mounting.
     const hnpSrc = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.mjs'), 'utf8');
-    t.assert(hnpSrc.indexOf("querySelector('.rail-sheet-head')") !== -1
-      && /actions\.insertBefore\(holder, full\)/.test(hnpSrc)
-      && hnpSrc.indexOf("[data-hnp-head-door]") !== -1,
-      'the door mounts into the sheet head, immediately LEFT of the ⛶ full-screen control');
-    // ⛶ is the anchor and ✕ is only the fallback: the door leads OUT of the
-    // panel, so the reader meets the destination before the chrome that
-    // dismisses the sheet, and the sheet's ⛶ / ✕ pair stays contiguous.
-    t.assert(hnpSrc.indexOf('actions.insertBefore(holder, full)')
-      < hnpSrc.indexOf('actions.insertBefore(holder, closeBtn)'),
-      'the full-screen control is tried before the ✕ fallback, so the door lands on its left');
-    t.assert(css2.indexOf('.rail-sheet-head .actions .hnp-pack-open') !== -1,
-      'and the head styles it as one of its own compact controls');
-    // The head mounts the same ONE builder (`hnpSrc`, read above), so the door
-    // keeps its identity: the backpack and the destination name.
-    t.assert(hnpSrc.indexOf('🎒') !== -1
-      && hnpSrc.indexOf("'panel.hydrationNutrition.packOpen', 'See My Gear Pack'") !== -1
-      && hnpSrc.indexOf('hnp-pack-open-lbl') !== -1,
-      'the door the head mounts wears the backpack and is named after where it goes');
+    // THE DOOR IS GONE (user request 2026-12-12: remove "Show Gear Pack"). It
+    // was a way into a checklist that no longer carries the plan, so neither
+    // the sheet head nor the source keeps a builder for it.
+    t.assert(hnpSrc.indexOf('hnp-pack-open') === -1
+      && hnpSrc.indexOf('[data-hnp-head-door]') === -1,
+      'no builder or sheet-head mount is left for the checklist door');
+    t.assert(css2.indexOf('hnp-pack-open') === -1 && css2.indexOf('hnp-head-door') === -1,
+      'and the cascade keeps no rule for it');
     t.assert(done.section.indexOf('class="hnp-sec-note"') === -1,
       'with no second sentence beside it — one statement, not two');
     t.assert(done.section.indexOf('class="hnp-sec-cap"') === -1 && css2.indexOf('hnp-sec-cap') === -1,
@@ -5931,8 +5921,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const css = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
     t.assert(/\.hnp-plan-bar \.hnp-autofill--plan\{[^}]*rgba\(168,85,247/.test(css),
       'which is drawn purple by the stylesheet (the user asked for purple)');
-    t.assert(/\.hnp-sec-acts>\.hnp-pack-open\{[^}]*margin-left:auto/.test(css),
-      'and "See My Gear Pack" sits at the far right of its action row');
+    t.assert(css.indexOf('hnp-pack-open') === -1,
+      'and the removed checklist door keeps no rule in its action row');
 
     // The water gets its own bar, beside the calorie bar it belongs with.
     t.assert(/class="hnp-coverage-water/.test(manualHtml),
@@ -6969,8 +6959,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       && shortHtml.indexOf('data-hnp-pack-all') === -1,
       'and no bulk gear-list write comes back with it (user request: it is gone for good)');
 
-    // The way to SEE what was added: the strip opens the gear checklist panel,
-    // the same destination the full planner's CTA opens.
+    // THE STRIP NO LONGER OPENS THE CHECKLIST (user request 2026-12-12): the
+    // plan is a mirror here and the gear pack is a list this panel does not
+    // grade, so there is no door left to press.
     const { api } = loadPanel({
       storage: withTrip(),
       bridges: {
@@ -6984,22 +6975,10 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     });
     const slot = mkSlot();
     api.mount(slot);
-    // The door is in the sheet head now (see the footer-strip group); the
-    // panel's ONE delegated handler still answers the press wherever the button
-    // is mounted — that is the part worth pinning here.
-    slot.clickHandler({
-      target: { closest: (s) => (s === '[data-hnp-open-pack]' ? { getAttribute: () => '1' } : null) },
-    });
-    t.assert(opened.length === 1 && opened[0][0] === 'gear-checklist',
-      'which opens the gear CHECKLIST (not the closet) — got ' + JSON.stringify(opened.map((o) => o[0])));
-    t.assert(opened[0][1] && opened[0][1].tool === true,
-      'with the tool flag the full planner passes, so the panel opens the same way');
-    // …and with NO `noModal`: that flag is what the Active Trip router reads to
-    // demote the gear-checklist route to the side companion panel, and this
-    // press must reach the full edit modal (user request: "it should show the
-    // gear pack full modal").
-    t.assert(!(opened[0][1] && opened[0][1].noModal),
-      'and no noModal, so the route opens the pack\u2019s FULL modal rather than the side panel');
+    t.assert(String(slot._html || slot.innerHTML || '').indexOf('data-hnp-open-pack') === -1,
+      'and the mounted panel paints no way into the gear pack');
+    t.assert(opened.length === 0,
+      'so nothing opened a checklist panel (calls: ' + JSON.stringify(opened.map((o) => o[0])) + ')');
   });
 
   // ── Cooking mode: cold soak vs hot, and every row says which ───────────────
@@ -9284,9 +9263,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(offSlot._html.indexOf('data-hnp-open-pack') === -1,
       'with the Gear Manager off no Pack stage or footer door claims a pack (got '
         + ((offSlot._html.match(/data-hnp-open-pack[^>]*/) || ['none'])[0].slice(0, 120)) + ')');
-    t.assert(offSlot._html.indexOf('Gear pack is off') !== -1
-      && /class="hnp-jstep is-static"[^]*?Pack/.test(offSlot._html),
-      'the Pack stage stays as a label that says why it is not a step');
+    t.assert(offSlot._html.indexOf('Gear pack is off') === -1,
+      'and no Pack stage states a pack the plugin no longer owns');
     t.assert(offSlot._html.indexOf('0 of 4 packed') === -1,
       'and it states no pack count over a pack the plugin no longer owns');
     clickAttr(offSlot, '[data-hnp-gear-confirm]', 'data-hnp-gear-confirm', '');
@@ -9544,10 +9522,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // closes a label and a text anchor would quietly match the next occurrence.
     const iMeals = at('data-hnp-tab="plan"');
     const iShop = at('data-hnp-tab="shop"');
-    const iPack = at('class="hnp-jstep-btn" data-hnp-open-pack="1"');
     const iLog = at('data-hnp-tab="consume"');
-    t.assert(iMeals !== -1 && iShop > iMeals && iPack > iShop && iLog > iPack,
-      'the stages read Meals → Shop → Pack → Log (got ' + [iMeals, iShop, iPack, iLog] + ')');
+    t.assert(iMeals !== -1 && iShop > iMeals && iLog > iShop,
+      'the stages read Meals → Shop → Log (got ' + [iMeals, iShop, iLog] + ')');
+    t.assert(html.indexOf('data-hnp-open-pack') === -1 && html.indexOf('journeyPack') === -1,
+      'and there is no Pack stage: the plan is a mirror here, not the checklist');
     // The current stage is the one the reader's tab is on — marked on the STEP
     // (the attribute is on the button, which precedes the label spans).
     const iCurrent = at('hnp-jstep is-current');
@@ -9559,18 +9538,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // say if the whole hydration and nutrition is packed or not. as we only have
     // 1 checkbox"). The stage used to count rows on a list the reader can no
     // longer tick one by one.
-    t.assert(html.includes('data-hnp-open-pack="1"') && html.includes('hnp-jstep-meta">Not packed'),
-      'Pack is a door into the checklist, and states the section is not packed yet');
+    t.assert(html.indexOf('hnp-jstep-meta">Not packed') === -1,
+      'and no stage grades whether the plan is packed');
     t.assert(!/\d+ of \d+ packed/.test(html),
       '...instead of counting rows behind a single checkbox (got '
         + JSON.stringify((html.match(/\d+ of \d+ packed/g) || []).slice(0, 2)) + ')');
-    // No bridge on the page: the stage is a FACT, not a dead control.
+    // No bridge on the page: the flow carries the stages this panel owns.
     const off = panelWith(undefined).api.getContent();
-    const offPackAt = off.indexOf('is-static');
-    t.assert(offPackAt !== -1 && off.includes('Gear pack is off'),
-      'without the pack seam the Pack stage states why it cannot open');
-    t.assert(off.slice(offPackAt, offPackAt + 900).indexOf('data-hnp-open-pack') === -1,
-      'and offers no button for a surface that is not there');
+    t.assert(off.indexOf('data-hnp-open-pack') === -1 && off.indexOf('Gear pack is off') === -1,
+      'without the pack seam there is no Pack stage left to miss it');
     // The simulator has no pack and no log to reach.
     const noTrip = loadPanel({
       storage: {},
