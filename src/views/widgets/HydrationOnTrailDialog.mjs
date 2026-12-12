@@ -548,7 +548,10 @@
     var rowList = Array.isArray(waterRows) ? waterRows : [];
     if (!supply && !rowList.length) return '';
     if (!supply) supply = {};
-    var head = _t('widget.hydration.onTrailSupplyHead', 'Water supply');
+    // "Water supply" under a dialog already called "On trail" was a second
+    // heading on every session (user request 2026-12-12). The drop and "Water"
+    // say it in one read.
+    var head = _t('widget.hydration.onTrailSupplyHead', 'Water');
     var totalL = Math.max(0, Number(supply.totalL) || 0);
     // Nothing carried and no row to state it: there is no water to report, so
     // there is no block. "0 L left" here was a zero nobody measured (user report
@@ -595,8 +598,11 @@
     // whether 0.7 L was left or 0.7 L was gone.
     var availL = Number(supply.leftL);
     if (!(isFinite(availL) && availL >= 0)) availL = rowsTotalL;
-    // A pack cannot hold more than the bag it states.
-    if (rowsTotalL > 0 && availL > rowsTotalL) availL = rowsTotalL;
+    // THE HEADLINE ADDS UP TO THE BADGES (user report 2026-12-12: the card said
+    // "3 / 3 L" beside −10.84 L drunk and +13.5 L refilled). A cap here printed
+    // the bag size while the log said the bag had been emptied and refilled
+    // twice, so the figure contradicted the two numbers next to it. Past the
+    // plan is a fact and wears the over accent; it is never capped back.
     // AVAILABLE / PLANNED when the plan states a need: the bag holds less than
     // the day asks for exactly when the plan expects water on the way, and that
     // gap is the figure a walker needs.
@@ -1311,15 +1317,10 @@
             + ' title="' + _esc(_t('widget.hydration.onTrailCook', 'Step by step')) + '">'
             + '<span class="htot-cook-ico" aria-hidden="true">' + _cookIconHtml() + '</span></button>'
           : '')
-        + (partsOn && partsRow
-          ? '<button type="button" class="htot-part" data-htot-part="' + _esc(it.name) + '"'
-            + ' aria-expanded="' + (partOpen ? 'true' : 'false') + '"'
-            + ' aria-label="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
-              .replace('{name}', it.name)) + '"'
-            + ' title="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
-              .replace('{name}', it.name)) + '">'
-            + '<span class="htot-part-ico" aria-hidden="true">' + _partIconHtml() + '</span></button>'
-          : '')
+        // NO PARTS DOOR ON A ROW (user request 2026-12-12: "we don't need [the
+        // part button]"). It sat on the tabs row and opened the MILLILITRE
+        // chooser — a tab has no litres. The row press is the serving, and the
+        // water card keeps its own amount row.
       + '</div>';
       // A BOTTLE IS TAKEN IN MILLILITRES, not in halves (user request
       // 2026-12-03: 400 ml out of a litre is neither its quarter nor half).
@@ -1540,7 +1541,9 @@
         + '<div class="htot-group-head"><span aria-hidden="true">' + GROUP_ICON[key] + '</span> '
           + _esc(_t(GROUP_LABEL[key][0], GROUP_LABEL[key][1]))
           + '<span class="htot-group-count">'
-          + _esc(String(grp.done) + ' / ' + String(rows.length)) + '</span></div>';
+          + _esc(_t('widget.hydration.onTrailGroupEaten', '{done} of {total} eaten')
+            .replace('{done}', String(grp.done)).replace('{total}', String(rows.length)))
+          + '</span></div>';
       h += _rowsHtml(rows, {
         day: day, progress: progress, unitsMap: unitsMap, gramsMap: gramsMap,
         partsOn: partsOn, openPart: openPart
