@@ -1690,7 +1690,12 @@
       + '.htot-ml-chip:hover{background:rgba(56,189,248,.2)}'
       + '.htot-water-rows{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,.16)}'
       + '.htot-empty{padding:14px;border:1px dashed rgba(255,255,255,.14);border-radius:12px;color:var(--text-secondary,#94a3b8);font:600 11.5px/1.5 Inter,system-ui,sans-serif}'
-      + '.htot-guide{display:flex;flex-direction:column;gap:10px;max-height:min(60vh,520px);overflow:auto;text-align:left}'
+      + '.htot-guide{display:flex;flex-direction:column;gap:10px;max-height:min(60vh,520px);overflow-y:auto;overflow-x:hidden;text-align:left;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}'
+      // THE GUIDE IS THE ONLY THING ON SCREEN (user report 2026-12-12: "doesn't allow me to scroll vertically"). A repaint put the day's list back
+      // beside the open guide, so the card grew taller than the window and
+      // nothing owned the scroll. The list is hidden while a guide is open.
+      + '.gconfirm-card .htot-guide ~ .htot{display:none}'
+      + '.gconfirm-card .htot-guide ~ .htot-group{display:none}'
       + '.htot-guide-head{display:flex;align-items:center;gap:8px}'
       + '.htot-guide-back{flex:0 0 auto;min-height:44px;min-width:44px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:var(--text-secondary,#94a3b8);font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
       + '.htot-guide-back:hover{background:rgba(255,255,255,.09);color:#e2e8f0}'
