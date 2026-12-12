@@ -379,7 +379,7 @@ var _CSS = ''
   // A place beside the route wears the tint of its canonical point type (the
   // same one its map pin wears). Route stops are NOT chips — they hold a row
   // in the ordered list above, which owns their state and their action.
-  + '.rl-poi{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;border-radius:9px;'
+  + '.rl-poi{display:inline-flex;align-items:center;gap:4px;min-height:22px;padding:0 8px;border-radius:8px;'
   + 'cursor:pointer;font-family:inherit;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);'
   + 'border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);max-width:100%}'
   + '.rl-poi-ico{display:inline-flex;align-items:center;color:var(--rl-tint,#cbd5e1);flex:0 0 auto}'
