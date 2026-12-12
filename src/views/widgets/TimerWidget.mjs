@@ -368,12 +368,23 @@
         : String((draft && draft.routeId) || 'default');
       var checkins = (WC && typeof WC.list === 'function') ? (WC.list(routeKey) || []) : [];
       var last = startMs;
+      var now = Date.now();
       for (var i = 0; i < checkins.length; i++) {
         var c = checkins[i] || {};
         var ts = parseStampMs(c.timestamp || c.checkedAt || c.at);
-        if (ts && ts > last && ts <= Date.now()) last = ts;
+        if (ts && ts > last && ts <= now) last = ts;
       }
-      return fmtHms(Math.max(0, Math.floor((Date.now() - last) / 1000)));
+      // A break start is also a lap boundary (user request): reset when the walker
+      // takes a break, not only when they check in a location.
+      var breaks = (WC && typeof WC.loadBreaks === 'function' && window.localStorage)
+        ? (WC.loadBreaks(window.localStorage, routeKey) || [])
+        : [];
+      for (var j = 0; j < breaks.length; j++) {
+        var b = breaks[j] || {};
+        var bts = parseStampMs(b.startedAt);
+        if (bts && bts > last && bts <= now) last = bts;
+      }
+      return fmtHms(Math.max(0, Math.floor((now - last) / 1000)));
     } catch (_) { return null; }
   }
 
