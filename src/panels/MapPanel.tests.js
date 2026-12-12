@@ -9006,12 +9006,22 @@ async function runTests() {
     t.assert(/PUBLIC_POI_SETS_DEV_ONLY\.indexOf\(key\) !== -1 && !_isDevUser\(\)/.test(mpBootSrc)
       && /PUBLIC_POI_SETS_DEV_ONLY\.indexOf\(key\) !== -1\s*\? '<span class="mp-dev-badge"/.test(mpBootSrc),
       'a stale dialog cannot run a hidden set, and a DEV row says DEV');
-    // A preview (saved route / condensed mini-map) shows the ROUTE: the layers
-    // used to build one (hiking, cycling, MTB, roads, place labels, local-path
-    // tracing) stand down instead of painting over it.
-    t.assert(/function _previewNoOverlays\(\) \{ return !!_readOnlyMode \|\| _panelState\.view === 'condensed'; \}/.test(mpBootSrc)
-      && (mpBootSrc.match(/if \(_previewNoOverlays\(\)\) return !!window\.mapLeaflet\.toggle/g) || []).length === 6,
-      'every reference overlay and the local-path tracing are off in a preview');
+    // A CONDENSED mini-map shows the ROUTE, so the layers used to build one
+    // stand down. A VIEWER does not: making read-only suppress them left the
+    // saved, switched-on layers undrawn and the Map layers dialog stating them
+    // as OFF (user report 2026-12-12: "it is not loading the saved map layers …
+    // all of them supposedly enabled but it doesn't show here").
+    t.assert(/function _previewNoOverlays\(\) \{ return _panelState\.view === 'condensed'; \}/.test(mpBootSrc)
+      && (mpBootSrc.match(/if \(_previewNoOverlays\(\)\) return !!window\.mapLeaflet\.toggle/g) || []).length === 6
+      && !/_previewNoOverlays\(\) \{ return !!_readOnlyMode/.test(mpBootSrc),
+      'only a condensed preview stands the overlays down; a reader\u2019s map keeps them');
+    // …and the dialog states the SAVED preference even when no mount published
+    // its switches (a viewer), so its boxes can neither read as all-off nor
+    // refuse a toggle.
+    t.assert(/var MAP_LAYER_STATE = \{/.test(mpBootSrc)
+      && /var saved = MAP_LAYER_STATE\[action\];/.test(mpBootSrc)
+      && /_applyLayerDirect\(action, want\);/.test(mpBootSrc),
+      'a layer row states and turns the saved preference with or without a mount');
     // The switches must reach the mount's own toggles: a module-level reference
     // to a closure function throws, the handler swallowed it, and the checkbox
     // reverted — a layer could never be switched OFF (user report 2026-12-08).
