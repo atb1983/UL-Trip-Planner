@@ -7587,6 +7587,30 @@ import * as _routeShapes from '/js/route-shapes.mjs';
             if (!mi || !pos || !isFinite(pos.lat) || !isFinite(pos.lon)) return;
             var zoom = (typeof mi.getZoom === 'function' && mi.getZoom() >= 15) ? mi.getZoom() : 15;
             if (typeof mi.setView === 'function') mi.setView([pos.lat, pos.lon], zoom, { animate: true });
+            // Brief glow on the focused POI so the eye lands on it.
+            try {
+              var Lg = (typeof window !== 'undefined') ? window.L : null;
+              if (Lg && typeof Lg.marker === 'function' && typeof Lg.divIcon === 'function') {
+                var glow = Lg.marker([pos.lat, pos.lon], {
+                  interactive: false,
+                  icon: Lg.divIcon({
+                    className: '',
+                    html: '<span data-td-poi-glow="1" style="display:block;width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 2px rgba(34,211,238,.9),0 0 18px 8px rgba(34,211,238,.35);"></span>',
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15]
+                  })
+                }).addTo(mi);
+                var gel = glow.getElement && glow.getElement();
+                var gspan = gel && gel.querySelector ? gel.querySelector('[data-td-poi-glow]') : null;
+                if (gspan && gspan.animate) {
+                  gspan.animate([
+                    { transform: 'scale(0.7)', opacity: 0.9 },
+                    { transform: 'scale(1.7)', opacity: 0 }
+                  ], { duration: 900, iterations: 3, easing: 'ease-out' });
+                }
+                setTimeout(function () { try { mi.removeLayer(glow); } catch (_) {} }, 2600);
+              }
+            } catch (_) {}
           } catch (_) {}
         },
         onCheckIn: function (target) { return _routeLiveCheckIn(liveProps, target); },
