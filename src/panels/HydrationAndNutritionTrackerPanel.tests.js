@@ -11157,6 +11157,16 @@ tester.group('the carried total is the sum of the rows it sits above', (t) => {
       + JSON.stringify((html.match(/hnp-carry-sum-text[^>]*>([^<]*)/) || [])[1] || null) + ')');
   t.assert(html.indexOf('7 electrolyte tabs') !== -1,
     'and reads the tab count off the row it sits above');
+  /* …AND THE GATHER FIGURE TAKES THE PLACE OF THE "/ total" (user report
+     2026-12-12: the line read "3 / 3.4 L water · 1.06 kg food" beside a row that
+     stated "3.0 / 6.8 L" and "gather 3.8 L" — a third figure that matched
+     neither the bag nor the stop plan). With stops planned, the bag holds the
+     pack and the stops supply the rest, which is exactly what the row says. */
+  t.assert(/Carrying 3 L water · 3\.7 L to gather on the way/.test(html),
+    'the summary states the pack and the litres the stops supply, in that order (got '
+      + JSON.stringify((html.match(/hnp-carry-sum-text[^>]*>([^<]*)/) || [])[1] || null) + ')');
+  t.assert(!/3 \/ 6\.7 L water/.test(html) && !/3 \/ 3\.4 L water/.test(html),
+    'and no third water figure beside the pack and the gather');
 });
 
 tester.group('a heavy meal is measured against the food carry limit', (t) => {

@@ -8107,16 +8107,23 @@
     }
     if (hadWater && !(waterNeedL > 0) && shareL > 0) totalWaterL = Math.max(totalWaterL, waterL + shareL);
     var parts = [];
+    // What the stops supply (user request 2026-12-12: "3 L carry / gather later
+    // the rest"). Read before the water part, because a gather plan REPLACES the
+    // "/ total" figure: the row already states pack + gather ("3.0 / 6.8 L"), so
+    // a third number here (the drinking need, 3.4) matched neither the bag nor
+    // its own row and contradicted both (user report 2026-12-12).
+    var gatherL = Number(waterFig && waterFig.gather) || 0;
     if (hadWater && waterL > 0) {
       var waterTxt = String(Math.round(waterL * 10) / 10);
-      if (totalWaterL > waterL + 0.05) waterTxt += ' / ' + String(Math.round(totalWaterL * 10) / 10);
+      if (!(gatherL > 0) && totalWaterL > waterL + 0.05) {
+        waterTxt += ' / ' + String(Math.round(totalWaterL * 10) / 10);
+      }
       parts.push(_t('panel.hydrationNutrition.carrySumWater', '{n} L water')
         .split('{n}').join(waterTxt));
     }
-    // …AND WHAT IS COLLECTED ALONG THE WAY (user request 2026-12-12). "3 / 4.5 L"
-    // states the gap; naming the litres the stops supply answers the next
-    // question the reader has — where the rest comes from.
-    var gatherL = Number(waterFig && waterFig.gather) || 0;
+    // …AND WHAT IS COLLECTED ALONG THE WAY (user request 2026-12-12). "3 L"
+    // states what the bag holds; naming the litres the stops supply answers the
+    // next question the reader has — where the rest comes from.
     if (gatherL > 0) {
       parts.push(_t('panel.hydrationNutrition.carrySumGather', '{n} L to gather on the way')
         .split('{n}').join(String(Math.round(gatherL * 10) / 10)));
