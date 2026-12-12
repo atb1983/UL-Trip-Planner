@@ -559,9 +559,30 @@
       if (typeof window !== 'undefined' && window.widgetActionMenu
         && typeof window.widgetActionMenu.attach === 'function') {
         slotEl.removeAttribute('data-wam-wired');
-        window.widgetActionMenu.attach(slotEl, 'TripTimer', null, 'ov-timer-card');
+        // THE CARD ANSWERS TO THE NORMAL WIDGET KEY (user request 2026-12-12:
+        // "convert the trip timer that is legacy to our normal system"). The
+        // catalogue already names this card `slot-timer-at` ("Timer", trip
+        // timer and pace tracking), so Hide stores that canonical key, the
+        // dashboard arrange pass honours it on the next load, and the sidebar
+        // Widgets panel lists the card to bring it back. The old key was the
+        // card's own id, which nothing read on load and no panel listed.
+        window.widgetActionMenu.attach(slotEl, 'TripTimer', null, 'slot-timer-at');
       }
     } catch (_) { /* no menu is not a broken card */ }
+
+    // A card the walker hid stays hidden across reloads: the key it hides under
+    // is the one the arrange pass and the Widgets panel read.
+    try {
+      var vis = (typeof window !== 'undefined' && window.WidgetPersistence
+        && typeof window.WidgetPersistence.load === 'function')
+        ? window.WidgetPersistence.load() : null;
+      var cardEl = slotEl.querySelector('#ov-timer-card') || slotEl;
+      if (vis && vis['slot-timer-at'] === false) {
+        if (cardEl && cardEl.style) cardEl.style.display = 'none';
+        return;
+      }
+      if (cardEl && cardEl.style && !cardEl.style.display) cardEl.style.display = '';
+    } catch (_) { /* visibility is a courtesy, not a gate */ }
 
     var draft = props.draft || readTripDraft() || {};
 
