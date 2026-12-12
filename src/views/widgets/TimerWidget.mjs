@@ -56,7 +56,7 @@
           '<span class="ts-v" data-bind="ov-timer-pace">--</span>' +
         '</div>' +
         '<div class="ov-timer-stat" id="ov-stat-daylight" style="display:none;">' +
-          '<span class="ts-ico" aria-hidden="true">🌇</span>' +
+          '<span class="ts-ico" aria-hidden="true" style="color:#f59e0b"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 10V2"></path><path d="m4.93 10.93 1.41 1.41"></path><path d="M2 18h2"></path><path d="M20 18h2"></path><path d="m19.07 10.93-1.41 1.41"></path><path d="M22 22H2"></path><path d="m16 6-4 4-4-4"></path><path d="M16 18a4 4 0 0 0-8 0"></path></svg></span>' +
           '<span class="ts-k">' + _t('widget.timer.daylightLeft', 'Daylight left') + '</span>' +
           '<span class="ts-v" data-bind="ov-timer-daylight">--</span>' +
         '</div>' +
@@ -64,6 +64,11 @@
           '<span class="ts-ico" aria-hidden="true">🏁</span>' +
           '<span class="ts-k">' + _t('widget.timer.lapElapsed', 'Lap elapsed') + '</span>' +
           '<span class="ts-v" data-bind="ov-timer-lap">--</span>' +
+        '</div>' +
+        '<div class="ov-timer-stat" id="ov-stat-turnaround" style="display:none;">' +
+          '<span class="ts-ico" data-bind="ov-timer-turnaround-ico" aria-hidden="true" style="color:#22c55e"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l2.5 2.5"></path><path d="M16.5 7.5 19 5"></path><path d="M16 5h3v3"></path></svg></span>' +
+          '<span class="ts-k" data-bind="ov-timer-turnaround-k">' + _t('widget.timer.timeLeftToReturn', 'Time left to return') + '</span>' +
+          '<span class="ts-v" data-bind="ov-timer-turnaround">--</span>' +
         '</div>' +
         '<div class="ov-timer-stat" id="ov-stat-range" style="display:none;">' +
           '<span class="ts-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path></svg></span>' +
@@ -372,6 +377,73 @@
     } catch (_) { return null; }
   }
 
+  function isOvernightTrip(draft) {
+    try {
+      var d = draft || {};
+      if (Number(d.totalDays || d.days || (Array.isArray(d.dayLabels) ? d.dayLabels.length : 0) || 1) > 1) return true;
+      var rt = String(d.routeType || d.tripType || d.mode || '').toLowerCase();
+      if (rt.indexOf('overnight') >= 0 || rt.indexOf('multi') >= 0 || rt.indexOf('thru') >= 0) return true;
+      var wps = Array.isArray(d.waypoints) ? d.waypoints : [];
+      for (var i = 0; i < wps.length; i++) {
+        var wp = wps[i] || {};
+        var k = String(wp.kind || wp.type || wp.pointType || '').toLowerCase();
+        if (k === 'camp' || k === 'campsite' || k === 'pitch') return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function tripEndMs(draft) {
+    try {
+      var d = draft || {};
+      var end = d.endDate || d.returnDate || d.dateEnd || '';
+      if (!end) return null;
+      var t = d.endTime || d.returnTime || '';
+      var ms = t ? parseStampMs(String(end) + 'T' + String(t)) : 0;
+      if (!ms) ms = parseStampMs(String(end) + 'T23:59:59');
+      if (!ms) ms = parseStampMs(end);
+      return ms || null;
+    } catch (_) { return null; }
+  }
+
+  function timeLeftTarget(draft) {
+    try {
+      var d = draft || {};
+      var overnight = isOvernightTrip(d);
+      var endMs = tripEndMs(d);
+      var sun = sunsetMs();
+      var now = Date.now();
+      var lastDay = !overnight;
+      if (overnight) {
+        var startMs = parseStampMs(d.startDate || d.dateStart || d.start || '');
+        var totalDays = Math.max(1, Number(d.totalDays || d.days || (Array.isArray(d.dayLabels) ? d.dayLabels.length : 0) || 1));
+        if (startMs && totalDays > 1) {
+          var dayIdx = Math.floor((now - new Date(new Date(startMs).getFullYear(), new Date(startMs).getMonth(), new Date(startMs).getDate()).getTime()) / 86400000) + 1;
+          lastDay = dayIdx >= totalDays;
+        } else if (endMs) {
+          lastDay = (endMs - now) <= 86400000;
+        } else {
+          lastDay = false;
+        }
+      }
+      var kind = (overnight && !lastDay) ? 'camp' : 'return';
+      var targetMs = (kind === 'camp') ? sun : (endMs || (!overnight ? sun : null));
+      if (!targetMs) return null;
+      var diff = targetMs - now;
+      var label = (kind === 'camp')
+        ? _t('widget.timer.timeLeftToCamp', 'Time left to camp')
+        : _t('widget.timer.timeLeftToReturn', 'Time left to return');
+      var value;
+      if (diff <= 0) {
+        value = (kind === 'camp') ? _t('widget.timer.campWindowPassed', 'Camp window passed') : _t('widget.timer.returnWindowPassed', 'Return window passed');
+      } else {
+        var mins = Math.floor(diff / 60000);
+        value = Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm';
+      }
+      return { label: label, value: value, kind: kind, overdue: diff <= 0 };
+    } catch (_) { return null; }
+  }
+
   // Recompute the live rows (pace + daylight) from the current state and
   // stamp them into the slot. Returns { pace, daylight } for the mini row.
   //
@@ -408,11 +480,19 @@
     if (state === 'active') lap = currentLapLabel(draft);
     setShow(slotEl, 'ov-stat-lap', !!lap);
     setBind(slotEl, 'ov-timer-lap', lap);
+    var tl = (state === 'active') ? timeLeftTarget(draft) : null;
+    setShow(slotEl, 'ov-stat-turnaround', !!tl);
+    if (tl) {
+      setBind(slotEl, 'ov-timer-turnaround-k', tl.label);
+      setBind(slotEl, 'ov-timer-turnaround', tl.value);
+      var tlIco = slotEl.querySelector('[data-bind="ov-timer-turnaround-ico"]');
+      if (tlIco && tlIco.style) tlIco.style.color = tl.overdue ? '#ef4444' : (tl.kind === 'camp' ? '#f59e0b' : '#22c55e');
+    }
     if (!opts.skipPace) {
       setShow(slotEl, 'ov-stat-pace', !!pace);
       setBind(slotEl, 'ov-timer-pace', pace);
     }
-    return { pace: pace, daylight: daylight, lap: lap };
+    return { pace: pace, daylight: daylight, lap: lap, turnaround: tl };
   }
 
   function mountTimerWidget(slotEl, props) {
