@@ -703,7 +703,7 @@ async function runTests() {
       && Math.abs(mounts[0].props.focusPois[0].lat - (ROUTE.waypoints[0].lat + 0.0002)) < 1e-9,
       'read-only, framed on the place you pressed');
     t.assert(mjsSrc.indexOf("target.closest('[data-trf-poi]')") !== -1
-      && /slotEl\.addEventListener\('click'[\s\S]{0,260}\? target\.closest\('\[data-trf-poi\]'\)/.test(mjsSrc),
+      && /slotEl\.addEventListener\('click'[\s\S]{0,520}\? target\.closest\('\[data-trf-poi\]'\)/.test(mjsSrc),
       'and the listener is delegated on the panel, so a re-paint never drops it');
   });
 
@@ -812,7 +812,7 @@ async function runTests() {
   // pushed the check-in the row exists for off the card. The list now states the
   // three CLOSEST and keeps the tail behind one native disclosure — nothing is
   // dropped, and the rows keep their indices for the map press.
-  await tester.group('5e. The nearest places are listed, the rest sit behind one disclosure', (t) => {
+  await tester.group('5e. The nearest places are listed, the rest behind See all', (t) => {
     const base = ROUTE.waypoints[0];
     // Five places north of the hosting stop, ~100 m apart, so "closest" is a
     // fact the test can name: A is nearest, E is furthest.
@@ -832,22 +832,15 @@ async function runTests() {
     const rowsHost = slot.querySelector('[data-bind="trf-wps"]');
     const list = rowsHost.querySelector('[data-bind="trf-pois-list"]').innerHTML;
 
-    const head = list.indexOf('<details');
-    t.assert(head !== -1, 'the tail is one disclosure element, not more rows (got '
-      + list.slice(0, 400) + ')');
-    const shown = list.slice(0, head);
-    const rest = list.slice(head);
-    t.assert((shown.match(/data-trf-poi=/g) || []).length === 3,
-      'three rows are listed outright (got ' + (shown.match(/data-trf-poi=/g) || []).length + ')');
-    t.assert((rest.match(/data-trf-poi=/g) || []).length === 2,
-      'and the other two are inside it, not dropped');
-    t.assert(shown.indexOf('A camp') !== -1 && shown.indexOf('B tap') !== -1
-      && shown.indexOf('C shelter') !== -1,
-      'the closest three are the ones named (got ' + shown.slice(0, 300) + ')');
-    t.assert(shown.indexOf('D bar') === -1 && rest.indexOf('D bar') !== -1,
-      'and a further place waits behind the disclosure');
-    t.assert(/class="trf-pois-more">See all 5 places</.test(rest),
-      'the disclosure states how many places there are (got ' + rest.slice(0, 200) + ')');
+    t.assert((list.match(/data-trf-poi=/g) || []).length === 3,
+      'three closest rows are listed (got ' + (list.match(/data-trf-poi=/g) || []).length + ')');
+    t.assert(list.indexOf('A camp') !== -1 && list.indexOf('B tap') !== -1
+      && list.indexOf('C shelter') !== -1,
+      'the closest three are named');
+    t.assert(list.indexOf('D bar') === -1 && list.indexOf('E church') === -1,
+      'further places are not inlined');
+    t.assert(/data-trf-pois-all="1"[^>]*>See all 5 places</.test(list),
+      'See all opens the full places view (got ' + list.slice(-220) + ')');
   });
 
   // User report 2026-11-27: "here it is showing the route and the POIs. but if

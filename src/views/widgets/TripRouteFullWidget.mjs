@@ -1075,13 +1075,10 @@
     var visibleRows = 3;
     var rows = rowHtml.slice(0, visibleRows).join('');
     if (rowHtml.length > visibleRows) {
-      rows += '<details class="trf-pois-rest">'
-        + '<summary class="trf-pois-more">'
+      rows += '<button type="button" class="trf-pois-more" data-trf-pois-all="1">'
         + _esc(_t('widget.tripRouteFull.poisMore', 'See all {n} places')
           .replace('{n}', String(rowHtml.length)))
-        + '</summary>'
-        + rowHtml.slice(visibleRows).join('')
-        + '</details>';
+        + '</button>';
     }
     list.innerHTML = rows;
     box.hidden = false;
@@ -2401,6 +2398,14 @@
     if (typeof slotEl.addEventListener === 'function') {
       slotEl.addEventListener('click', function (e) {
         var target = e && e.target;
+        if (target && typeof target.closest === 'function') {
+          var allBtn = target.closest('[data-trf-pois-all]');
+          if (allBtn) {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+            _openNearbyPoisPanel();
+            return;
+          }
+        }
         var row = (target && typeof target.closest === 'function')
           ? target.closest('[data-trf-poi]') : null;
         if (!row) return;
