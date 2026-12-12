@@ -848,6 +848,32 @@
       + '</div>';
   }
 
+  /** The row's badge for ONE place: the place TYPE's stroke glyph from the
+   *  shared catalog, tinted with the type's own family colour — not a bare
+   *  emoji, which is a font's opinion and says "some place" for every place
+   *  (user report 2026-12-12: the nearby list showed 📍 for a water source, a
+   *  shelter and a restaurant alike). A place with no type, or a custom one,
+   *  keeps the neutral pin, which is what the map draws for it too.
+   *  Returns `{ html, tint }`; `tint` is '' when the shared module is absent,
+   *  so the row falls back to its own colour rather than to a wrong one. */
+  function _poiTypeGlyph(poi) {
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    var key = (poi && poi.pointType) ? String(poi.pointType) : '';
+    if (key === 'location') key = '';
+    var layout = 'viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor"'
+      + ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+    // The neutral pin: the catalog's own answer for "no type".
+    var neutral = '<svg ' + layout + '>'
+      + '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path>'
+      + '<circle cx="12" cy="11" r="2"></circle></svg>';
+    if (!RH || typeof RH.pointTypeSvgHtml !== 'function') return { html: neutral, tint: '' };
+    var html = '';
+    try { html = RH.pointTypeSvgHtml(key, 12) || ''; } catch (_) { html = ''; }
+    var tint = '';
+    try { tint = (typeof RH.pointTypeTint === 'function') ? RH.pointTypeTint(key) : ''; } catch (_) { tint = ''; }
+    return { html: html || neutral, tint: String(tint || '') };
+  }
+
   function _trfPoiPinHtml() {
     return '<span aria-hidden="true" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%">'
       + '<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false">'
@@ -1019,6 +1045,7 @@
     var rowHtml = [];
     for (var i = 0; i < pois.length; i++) {
       var nm = pois[i].name || _t('widget.tripRouteFull.poiUnnamed', 'Saved place');
+      var glyph = _poiTypeGlyph(pois[i]);
       var kmTxt = '';
       if (pois[i].km != null && RH && typeof RH.fmtRouteDist === 'function') {
         try {
@@ -1029,7 +1056,9 @@
       rowHtml.push('<button type="button" class="trf-pois-row" data-trf-poi="' + i + '"'
         + ' aria-label="' + _esc(openLbl.replace('{name}', nm)) + '"'
         + (kmTxt ? ' title="' + _esc(kmTxt) + '"' : '') + '>'
-        + '<span class="trf-pois-ico" aria-hidden="true">\uD83D\uDCCD</span>'
+        + '<span class="trf-pois-ico" aria-hidden="true"'
+        + (glyph.tint ? ' style="color:' + _esc(glyph.tint) + '"' : '') + '>'
+        + glyph.html + '</span>'
         + '<span class="trf-pois-name">' + _esc(nm) + '</span>'
         + (kmTxt ? '<span class="trf-pois-km">' + _esc(kmTxt) + '</span>' : '')
         + '<span class="trf-pois-go" aria-hidden="true">\u2192</span>'

@@ -4094,22 +4094,24 @@ async function runTests() {
     for (const [key, marker] of [['status', 'class="gw-pp-status"'], ['packAll', 'data-gw-pack-all'],
       ['unpackAll', 'data-gw-unpack-all']]) {
       const at = foot.innerHTML.indexOf(marker);
-      const slice = at === -1 ? '' : foot.innerHTML.slice(at, at + 400);
+      // 800, not 400: a stroke SVG is far longer than the emoji it replaced, and
+      // the wrapper's closing tag must fall inside the window.
+      const slice = at === -1 ? '' : foot.innerHTML.slice(at, at + 800);
       // The glyph sits inside `gp-em-foot-ico` (status uses
       // `gp-em-foot-status-ico`), so read the wrapper's own content rather
       // than any character — the surrounding markup is a control's, not a
       // glyph's.
-      const match = slice.match(/<span class="gp-em-foot-(?:status-)?ico"[^>]*>([^<]+)<\/span>/);
+      const match = slice.match(/<span class="gp-em-foot-(?:status-)?ico"[^>]*>([\s\S]*?)<\/span>/);
       footerIcons[key] = match ? match[1].trim() : '';
       t.assert(footerIcons[key] !== '',
         'the footer ' + key + ' control renders a real glyph (an empty wrapper would render as a blank gap)');
     }
-    // The swap is to emoji, not to no icon: an <svg> coming back here means
-    // the footer reverted to the stroke set.
-    t.assert(foot.innerHTML.indexOf('<svg') === -1,
-      'the footer carries no <svg> — its five controls are emoji');
-    t.assert(footerIcons.status === '🎒',
-      'the status line is the pack itself, the 🎒 the closet and rail already use (got ' + footerIcons.status + ')');
+    // The footer speaks in STROKE SVG (user request 2026-12-12: "replace emojis
+    // with stroke svgs"): a platform emoji ignores CSS colour, so it can never
+    // carry the tint the footer wants.
+    t.assert(foot.innerHTML.indexOf('<svg') !== -1
+      && !/[\u{1F300}-\u{1FAFF}]/u.test(foot.innerHTML),
+      'the footer draws stroke SVG icons and no emoji');
     t.assert(footerIcons.packAll !== footerIcons.status,
       'Pack All does not reuse the status line\'s backpack — it names the ACTION');
     t.assert(footerIcons.packAll !== footerIcons.unpackAll,
@@ -19789,8 +19791,13 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
 
     // 3. FOOTER — the emoji exception: status + Pack All + Unpack All +
     //    Summary + the confirm CTA, one glyph each and no <svg> at all.
-    t.assert(live.footHtml.indexOf('ul-ico-svg') === -1,
-      'the footer draws no .ul-ico-svg — its controls are emoji');
+    // The footer draws its own inline STROKE SVGs (user request 2026-12-12:
+    // "replace emojis with stroke svgs"). It still does not reach for the shared
+    // `.ul-ico-svg` set, which is what this assertion has always been about: the
+    // footer's glyphs are constants of this module, not registry lookups.
+    t.assert(live.footHtml.indexOf('ul-ico-svg') === -1
+      && /<svg[^>]*stroke="currentColor"/.test(live.footHtml),
+      'the footer draws its own stroke icons and no registry .ul-ico-svg');
     // The two reports (Summary / Pack Load Map) moved to the HEADER cluster, so
     // the checklist footer now draws FOUR glyphs: status + Pack All + Unpack All
     // + confirm. Four, written as a hard count ON PURPOSE: the contract is
@@ -19818,14 +19825,15 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // text button (the map's own `glm-export`), so it is excluded from the
     // "each action carries a glyph" rule rather than given a second meaning.
     const footBtns = buttonsIn(live.footHtml).filter((b) => !/class="[^"]*glm-export/.test(b));
-    const glyphOf = (b) => (b.match(/<span class="gp-em-foot-(?:status-)?ico"[^>]*>([^<]+)<\/span>/) || [])[1] || '';
+    // The glyph is the SVG's own first path, which is what identifies a drawing.
+    const glyphOf = (b) => (b.match(/<span class="gp-em-foot-(?:status-)?ico"[^>]*>([\s\S]*?)<\/span>/) || [])[1] || '';
     t.assert(footBtns.length > 0 && footBtns.every((b) => glyphOf(b) !== ''),
-      'every footer button carries its own emoji glyph (got: '
-        + footBtns.map(glyphOf).join(' ') + ')');
+      'every footer button carries its own glyph');
     const glyphs = footBtns.map(glyphOf);
+    t.assert(glyphs.every((g) => g.indexOf('<svg') !== -1),
+      'and every one of them is a stroke SVG, not an emoji character');
     t.assert(new Set(glyphs).size === glyphs.length,
-      'and no two footer buttons share a glyph — they are told apart BY the glyph now that color: is gone (got: '
-        + glyphs.join(' ') + ')');
+      'no two footer buttons share a glyph — they are told apart BY the drawing');
 
     // 4. Dead-weight rows: the used/unused state is an icon + a word. A live
     //    trip opens on this tab, so it is the active setup's panel.
@@ -19840,7 +19848,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const iconSpans = live.footHtml.match(/<span class="gp-em-[^"]*-ico"[^>]*>/g) || [];
     t.assert(iconSpans.length > 0 && iconSpans.every((s) => s.indexOf('aria-hidden="true"') !== -1),
       'every footer icon span is aria-hidden, so the control name is its text label alone');
-    t.assert(footBtns.every((b) => /<span class="gp-em-foot-ico"[^>]*>[^<]+<\/span>[\s\S]*[A-Za-z0-9À-ÿ]/.test(b)),
+    t.assert(footBtns.every((b) => /<span class="gp-em-foot-ico"[^>]*><svg[\s\S]*?<\/svg><\/span>[\s\S]*[A-Za-z0-9À-ÿ]/.test(b)),
       'no icon-bearing footer control is icon-only (each keeps a readable label)');
 
     // 6. Pre-boot fallback: no registry → plain text, no orphan icon spans.
@@ -19858,7 +19866,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // footer control, and a count that quietly follows the new total is what
     // proves it rather than a substring match that would also pass with one
     // control missing.
-    t.assert((bare.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"[^>]*>[^<]+<\/span>/g) || []).length === 4,
+    t.assert((bare.footHtml.match(/<span class="gp-em-foot-(?:status-)?ico"[^>]*><svg[\s\S]*?<\/svg><\/span>/g) || []).length === 4,
       'the footer\'s glyphs are inline, so pre-boot cannot drop one of them');
     t.assert(bare.head.indexOf('gp-em-jstep-ico') === -1
       && bare.head.indexOf('gp-em-seg-ico') === -1,
@@ -19887,11 +19895,13 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // checkmark is inline SVG behind `.gw-confirm-ico`, so it is outside this
     // pattern by design. Unique, because the checklist footer's "told apart BY
     // the glyph" rule holds for this row too.
-    const dwGlyphs = (dwFoot.match(/<span class="gp-em-foot-ico"[^>]*>([^<]+)<\/span>/g) || [])
-      .map((s) => (s.match(/>([^<]+)<\/span>/) || [])[1]);
+    const dwGlyphs = (dwFoot.match(/<span class="gp-em-foot-ico"[^>]*>([\s\S]*?)<\/span>/g) || [])
+      .map((s) => (s.match(/>([\s\S]*)<\/span>$/) || [])[1]);
     t.assert(dwGlyphs.length === 2 && new Set(dwGlyphs).size === 2,
       'the two tab controls beside the CTA each draw a glyph and no two share one (got: '
         + dwGlyphs.join(' ') + ')');
+    t.assert(dwGlyphs.every((g) => g.indexOf('<svg') !== -1),
+      'and both are stroke SVGs, not emoji');
     t.assert(dwFoot.indexOf('Packed (') === -1 && dwFoot.indexOf('Confirm gear packed') === -1
       && dwFoot.indexOf('Gear Confirmed') === -1,
       'and states no pack fraction at all — the numbers it hid are the ones it no longer claims');

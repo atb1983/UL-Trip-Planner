@@ -145,9 +145,15 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-water-orb:hover .ht-water-fill::before{animation-duration:1.6s;height:18px;background:rgba(186,230,253,0.55)}'
     + '.ht-water-orb:hover .ht-water-content{transform:translateY(-2px);text-shadow:0 2px 10px rgba(7,10,19,0.6)}'
     + '.ht-water-fill::before{content:"";position:absolute;top:-7px;left:0;width:100%;height:14px;border-radius:50%;background:rgba(186,230,253,0.4);animation:ht-wave 2.8s ease-in-out infinite;transition:height .35s ease,background .35s ease}'
-    + '.ht-water-content{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;color:#f0f9ff;text-shadow:0 2px 8px rgba(7,10,19,0.45);transition:transform .35s cubic-bezier(.22,1,.36,1),text-shadow .35s ease}'
+    + '.ht-water-content{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;gap:1px;color:#f0f9ff;text-shadow:0 2px 8px rgba(7,10,19,0.45);transition:transform .35s cubic-bezier(.22,1,.36,1),text-shadow .35s ease}'
+    // The figure and its unit share ONE baseline row — a volume is one number,
+    // not a number above a letter.
+    + '.ht-water-fig{display:inline-flex;align-items:baseline;gap:2px;line-height:1}'
+    // Carry / needed, quiet and small: a fact about the trip, under the figure
+    // it qualifies.
+    + '.ht-water-pair{font-family:Inter,system-ui,sans-serif;font-size:8.5px;font-weight:850;letter-spacing:0.2px;color:#bae6fd;opacity:0.92;white-space:nowrap;font-variant-numeric:tabular-nums}'
     + '.ht-amt{font-family:Sora,sans-serif;font-weight:850;font-size:22px;line-height:0.95;letter-spacing:-0.7px;font-variant-numeric:tabular-nums}'
-    + '.ht-unit{font-size:9px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;opacity:0.86}'
+    + '.ht-unit{font-size:11px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;opacity:0.86}'
     // FUEL: the number, its unit and the word that places it (total vs per day).
     // No bar and no gauge — the figure is stated, not measured against a scale
     // the plan never modelled.
@@ -165,31 +171,25 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // means a card on its own (the dashboard has no pack line) still spans the
     // row instead of sitting in half of it.
     + '.ht-actions{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}'
-    + '.ht-meals,.ht-pack-status,.htw-consumption-row{display:flex;align-items:center;gap:9px;width:100%;margin-top:0;padding:10px 11px;border-radius:13px;border:1px solid rgba(255,255,255,0.08);background:linear-gradient(180deg,rgba(255,255,255,0.055),rgba(255,255,255,0.015));color:var(--text-secondary,#94a3b8);font:750 10.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
-    + '.ht-meals-ico,.ht-pack-ico,.htw-consume-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 26px;width:26px;height:26px;border-radius:9px;background:rgba(255,255,255,0.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.06);font-size:14px;line-height:1}'
-    + '.ht-actions .ht-meals,.ht-actions .ht-pack-status{min-height:52px;align-items:center}'
-    + '.ht-meals-txt,.ht-pack-status-txt{min-width:0;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
-    + '.ht-meals,.ht-pack-status{cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease}'
-    + '.ht-meals:hover,.ht-pack-status:hover{transform:translateY(-1px)}'
-    + '.ht-meals-chev,.ht-pack-chev{flex:0 0 auto;align-self:center;font-size:14px;line-height:1;opacity:.55;transition:transform .15s ease,opacity .15s ease}'
-    + '.ht-meals:hover .ht-meals-chev,.ht-pack-status:hover .ht-pack-chev{transform:translateX(2px);opacity:1}'
+    + '.ht-meals,.htw-consumption-row{display:flex;align-items:center;gap:9px;width:100%;margin-top:0;padding:10px 11px;border-radius:13px;border:1px solid rgba(255,255,255,0.08);background:linear-gradient(180deg,rgba(255,255,255,0.055),rgba(255,255,255,0.015));color:var(--text-secondary,#94a3b8);font:750 10.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
+    + '.ht-meals-ico,.htw-consume-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 26px;width:26px;height:26px;border-radius:9px;background:rgba(255,255,255,0.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.06);font-size:14px;line-height:1}'
+    + '.ht-actions .ht-meals{min-height:52px;align-items:center}'
+    + '.ht-meals-txt{min-width:0;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
+    + '.ht-meals{cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease}'
+    + '.ht-meals:hover{transform:translateY(-1px)}'
+    + '.ht-meals-chev{flex:0 0 auto;align-self:center;font-size:14px;line-height:1;opacity:.55;transition:transform .15s ease,opacity .15s ease}'
+    + '.ht-meals:hover .ht-meals-chev{transform:translateX(2px);opacity:1}'
     + '.ht-meals:hover{background:rgba(251,146,60,0.1);border-color:rgba(251,146,60,0.36)}'
-    + '.ht-meals:focus-visible,.ht-pack-status:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '.ht-pack-status:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35)}'
-    + '.ht-pack-ico{background:rgba(56,189,248,0.15);box-shadow:inset 0 0 0 1px rgba(125,211,252,0.2);color:#7dd3fc}'
+    + '.ht-meals:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.ht-meals-ico{background:rgba(251,146,60,0.15);box-shadow:inset 0 0 0 1px rgba(253,186,116,0.22);color:#fdba74}'
-    + '.ht-pack-status.is-added{background:linear-gradient(180deg,rgba(16,185,129,0.14),rgba(16,185,129,0.05));border-color:rgba(16,185,129,0.36);color:#6ee7b7}'
-    + '.ht-pack-status.is-added .ht-pack-ico{background:rgba(16,185,129,0.2);box-shadow:inset 0 0 0 1px rgba(110,231,183,0.28);color:#a7f3d0}'
+
     + '.ht-meals.is-planned .ht-meals-ico{background:rgba(16,185,129,0.2);box-shadow:inset 0 0 0 1px rgba(110,231,183,0.28);color:#a7f3d0}'
     + '.ht-meals.is-shopping .ht-meals-ico,.ht-meals.is-empty .ht-meals-ico{background:rgba(245,158,11,0.2);box-shadow:inset 0 0 0 1px rgba(252,211,77,0.28);color:#fcd34d}'
-    // The packed/total counter beside the label: a pill, not a second sentence.
-    + '.ht-pack-count{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:34px;padding:1px 7px;border-radius:999px;font:800 10px/1.5 Inter,system-ui,sans-serif;background:rgba(255,255,255,0.10);border:1px solid rgba(255,255,255,0.16);color:inherit}'
-    + '.ht-pack-status.is-added .ht-pack-count{background:rgba(16,185,129,0.18);border-color:rgba(16,185,129,0.42);color:#a7f3d0}'
-    + '.ht-pack-status.is-missing{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
+
     + '.ht-meals.is-planned{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
     // `is-shopping`: planned, ingredients still to buy — amber, not green.
     + '.ht-meals.is-empty,.ht-meals.is-shopping{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
-    + '@media (pointer:coarse){.ht-meals,.ht-pack-status,.htw-consumption-row{min-height:44px}}'
+    + '@media (pointer:coarse){.ht-meals,.htw-consumption-row{min-height:44px}}'
     // READINESS — the facts a trip is packed and shopped against (user request
     // 2026-11-20): quiet pills under the doorways.
     + '.ht-ready{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:0}'
@@ -296,8 +296,8 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-quick-btn:focus-visible,.ht-quick-item:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '@keyframes ht-water-rise{from{height:0;transform:translateY(10px)}to{height:var(--ht-water-pct);transform:translateY(0)}}'
     + '@keyframes ht-wave{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}'
-    + '@media (max-width:360px){.ht-visual{gap:8px}.ht-stat{padding:12px 7px 10px}.ht-water-orb{width:72px;height:72px}.ht-amt{font-size:19px}.ht-fuel-value{font-size:20px}.ht-meals,.ht-pack-status{font-size:10px;padding:9px 9px}.ht-meals-ico,.ht-pack-ico{flex:0 0 22px;width:22px;height:22px;border-radius:8px}}'
-    + '@media (prefers-reduced-motion:reduce){.ht-water-fill,.ht-water-fill::before{animation:none!important}.ht-water-fill{height:var(--ht-water-pct)}.ht-meals-chev,.ht-pack-chev,.ht-meals:hover,.ht-pack-status:hover{transition:none;transform:none}}';
+    + '@media (max-width:360px){.ht-visual{gap:8px}.ht-stat{padding:12px 7px 10px}.ht-water-orb{width:72px;height:72px}.ht-amt{font-size:19px}.ht-fuel-value{font-size:20px}.ht-meals{font-size:10px;padding:9px 9px}.ht-meals-ico{flex:0 0 22px;width:22px;height:22px;border-radius:8px}}'
+    + '@media (prefers-reduced-motion:reduce){.ht-water-fill,.ht-water-fill::before{animation:none!important}.ht-water-fill{height:var(--ht-water-pct)}.ht-meals-chev,.ht-meals:hover{transition:none;transform:none}}';
 
   // Canonical escape helper (matches the sibling widgets' module-scope
   // `_esc` pattern — the widget interpolates user/draft-derived strings
@@ -789,10 +789,9 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
    * `shoppingToBuy` (the shopping list's ONE projection, pantry-derived). This
    * row only states them; it never counts anything itself.
    *
-   * It does NOT restate the pack verdict on the Active Trip: `_buildPackStatusHtml`
-   * there already says "X of Y packed" (or "not in your gear pack yet") and is
-   * the doorway into the pack. On the dashboard that line is absent, so packed
-   * progress is added here.
+   * The pack's verdict is stated HERE and only here: the Active Trip's own pack
+   * line was removed (user request 2026-12-12), so this row is the card's one
+   * statement of how much of the plan is packed.
    */
   function _buildReadinessHtml(draft, shopInfo, hideBuy) {
     var facts = [];
@@ -814,45 +813,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     if (!facts.length) return '';
     return '<div class="ht-ready" role="group" aria-label="'
       + _esc(_t('widget.hydration.readyAria', 'Trip readiness')) + '">' + facts.join('') + '</div>';
-  }
-
-  function _buildPackStatusHtml() {
-    if (!_inActiveTrip()) return '';
-    var sync = _planSync();
-    if (!sync || !sync.total) return '';
-    // GREEN MEANS PACKED, not merely filed (user report 2026-11-22: the pill
-    // read "In your gear pack" while the plan's water, electrolyte and food rows
-    // were still unticked). `sync.added` only said the rows were ON the list —
-    // true the moment the planner writes them, unpacked — so a green pill could
-    // sit over a pack nobody had filled. The state is now the ticks: every row
-    // ticked → green, otherwise amber with the real count.
-    var allPacked = sync.packed >= sync.total;
-    var packedTxt = _t('widget.hydration.packLinePacked', '{packed} of {total} packed')
-      .replace('{packed}', String(sync.packed)).replace('{total}', String(sync.total));
-    var txt, cls;
-    if (allPacked) {
-      txt = _t('widget.hydration.packLineAdded', 'In your gear pack') + ' · ' + packedTxt;
-      cls = ' is-added';
-    } else if (sync.present > 0 || sync.packed > 0) {
-      txt = _t('widget.hydration.packLinePartial', '{present} of {total} in your gear pack')
-        .replace('{present}', String(sync.present)).replace('{total}', String(sync.total))
-        + ' · ' + packedTxt;
-      cls = ' is-missing';
-    } else {
-      txt = _t('widget.hydration.packLineMissing', 'Not in your gear pack yet — add it in the planner');
-      cls = ' is-missing';
-    }
-    // Same label the full planner's pack CTA uses — one doorway, one name.
-    var openLabel = _t('widget.hydration.packOpenPackAria', 'Open the Gear Pack');
-    var openAria = openLabel + ' — ' + txt;
-    // The › the meals row carries: the two lines are the same kind of thing (a
-    // doorway), and only one of them used to look like it.
-    return '<button type="button" class="ht-pack-status' + cls + '" data-ht-pack-link="1"'
-      + ' title="' + _esc(openLabel) + '" aria-label="' + _esc(openAria) + '">'
-      + '<span class="ht-pack-ico" aria-hidden="true">' + _ico('svgPack') + '</span>'
-      + '<span class="ht-pack-status-txt">' + _esc(txt) + '</span>'
-      + '<span class="ht-pack-chev" aria-hidden="true">›</span>'
-      + '</button>';
   }
 
   // ── HNP consumption (PR 3) ─────────────────────────────────────────────
@@ -1779,6 +1739,25 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // 0.13 L/h pace showed 20%). A plan with water is a full orb; the
     // consumption row below is the card's only progress statement.
     var waterPct = Number(hData.water) > 0 ? 100 : 0;
+    // The water the trip needs beyond the carry: the plan's own shortfall, so
+    // the pair under the figure is measured by the same rule as the resupply
+    // badge and the warning line below.
+    var waterShortL = 0;
+    try { waterShortL = Number(_resupplyShortfalls(scen).waterL) || 0; } catch (_) { waterShortL = 0; }
+    var waterPairHtml = '';
+    if (waterShortL > 0 && Number(hData.water) > 0) {
+      var carryParts = _volumeParts(Number(hData.water));
+      var needParts = _volumeParts(Number(hData.water) + waterShortL);
+      if (carryParts.unit === needParts.unit) {
+        var pairTxt = carryParts.amount + ' / ' + needParts.amount + ' ' + needParts.unit;
+        var pairTitle = _t('widget.hydration.waterCarryNeedTitle',
+          'Water to carry {carry} — {need} needed with the restock on the way')
+          .replace('{carry}', carryParts.amount + ' ' + carryParts.unit)
+          .replace('{need}', needParts.amount + ' ' + needParts.unit);
+        waterPairHtml = '<span class="ht-water-pair" title="' + _esc(pairTitle) + '" aria-label="' + _esc(pairTitle) + '">'
+          + _esc(pairTxt) + '</span>';
+      }
+    }
 
     // Collapsed (mini) headline: the two numbers a hiker scans for at a
     // glance — total water to carry and the per-hour pace. The headline is the
@@ -1946,9 +1925,22 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         + '<div class="ht-stat ht-stat--water">'
           + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%" title="' + _esc(hData.volText + ' ' + (scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day'))) + '">'
             + '<div class="ht-water-fill" aria-hidden="true"></div>'
+            // ONE LINE: the amount and its unit used to stack in a column, so
+            // "3,0" sat over a lone "L" and the orb read as two figures (user
+            // report 2026-12-12: "1 line instead of 2"). They are one figure,
+            // so they are one baseline row.
             + '<div class="ht-water-content">'
-              + '<span class="ht-amt" id="ht-amt" data-bind="ht-amt">' + _esc(hData.vol.amount) + '</span>'
-              + '<span class="ht-unit">' + _esc(hData.vol.unit) + '</span>'
+              + '<span class="ht-water-fig">'
+                + '<span class="ht-amt" id="ht-amt" data-bind="ht-amt">' + _esc(hData.vol.amount) + '</span>'
+                + '<span class="ht-unit">' + _esc(hData.vol.unit) + '</span>'
+              + '</span>'
+              // CARRY / NEEDED (user request 2026-12-12: "include the carry and
+              // the resupply needed i.e. 3L/4.2L"). The number above is what
+              // goes in the bag; this states the whole of the trip's water —
+              // the carry plus what has to be collected on the way — on ONE
+              // line, and only when there IS a restock, so a plan that carries
+              // everything is never given "3,0 L / 3,0 L".
+              + waterPairHtml
             + '</div>'
           + '</div>'
           + '<span class="ht-stat-lbl">' + _esc(scenTotals
@@ -1967,9 +1959,8 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       // pack line) spans that row instead of sitting in half of it.
       + (function () {
           var mealsCard = mealPlanLineHtml(brief, _t, _esc, shopInfo);
-          var packCard = _buildPackStatusHtml();
-          if (!mealsCard && !packCard) return '';
-          return '<div class="ht-actions">' + packCard + mealsCard + '</div>';
+          if (!mealsCard) return '';
+          return '<div class="ht-actions">' + mealsCard + '</div>';
         })()
       // Readiness (packed progress on the dashboard, ingredients to buy
       // everywhere) — the two gaps a reader hit before starting.
@@ -2021,7 +2012,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // the Score / Insights / Forecast / legacy Hydration widgets.
     _wireTrackerFullTap(slotEl);
     _wireResupplyRoute(slotEl);
-    _wirePackLink(slotEl);
     wireMealPlanLine(slotEl);
     _wireConsumePdf(slotEl);
     _wireOnTrail(slotEl);
@@ -2224,35 +2214,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     btn.addEventListener('click', function (e) {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
       _openTripRouteCard();
-    });
-  }
-
-  /**
-   * The "In your gear pack" line opens the pack itself. Three routes because
-   * the card mounts in three shells: the registered gear-checklist panel (the
-   * same doorway the full planner's Gear CTA uses), a direct inspector mount,
-   * and the GearPack Full widget for a dashboard with no checklist panel.
-   */
-  function _wirePackLink(slotEl) {
-    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-    var btn = null;
-    try { btn = slotEl.querySelector('[data-ht-pack-link]'); } catch (_) { btn = null; }
-    if (!btn || btn._wired || typeof btn.addEventListener !== 'function') return;
-    btn._wired = true;
-    btn.addEventListener('click', function (e) {
-      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-      try {
-        if (typeof window.globalShowPanel === 'function' && window.globalShowPanel('gear-checklist', { tool: true, opener: btn })) return;
-      } catch (_) { /* fall through */ }
-      try {
-        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel('gear-checklist');
-          return;
-        }
-      } catch (_) { /* fall through */ }
-      try {
-        if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('GearPack');
-      } catch (_) { /* no pack surface on this screen */ }
     });
   }
 

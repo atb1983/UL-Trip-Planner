@@ -499,7 +499,14 @@ function injectGearPackEditModalStyles(doc) {
     // column sat mostly empty and the progress bar stayed short beside it. The
     // CTA column now sizes to its own button and the status/track cell absorbs
     // everything left over, which is where a progress bar belongs.
-    '.gp-em-side .gw-progress-card{display:none;} .gp-em-foot .gw-progress-card{margin-top:0;flex:1;min-width:0;display:grid;grid-template-columns:minmax(84px,1fr) auto auto minmax(180px,auto);align-items:center;gap:8px;padding:6px 10px;} ' +
+    '.gp-em-side .gw-progress-card{display:none;} .gp-em-foot .gw-progress-card{margin-top:0;flex:1;min-width:0;display:grid;grid-template-columns:minmax(84px,1fr) auto auto minmax(180px,auto);align-items:center;gap:8px;padding:6px 10px;} '
+    // THE CTAs SIT AT THE RIGHT EDGE (user request 2026-12-12: "the CTAs should
+    // all be justify right"). The confirm track holds a 180px floor while the
+    // button inside it is content-sized, so the button started at the track's
+    // left edge and left a gap against the right one — a CTA that is not flush
+    // with the edge it is anchored to. Every trailing cell now ends where the
+    // card ends.
+    + '.gp-em-foot .gw-progress-card>.gw-pp-actions,.gp-em-foot .gw-progress-card>.gp-em-foot-export,.gp-em-foot .gw-progress-card>.gw-confirm-wrap{justify-self:end;align-self:center;} ' +
     '.gp-em-foot .gw-pp-col{min-width:0;display:flex;flex-direction:column;gap:4px;} .gp-em-foot .gw-pp-track{height:5px;width:100%;} .gp-em-foot .gw-pp-status{font-size:11px;} .gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:0;max-width:100%;width:fit-content;} .gp-em-foot .gw-confirm-subtext{display:none;} .gp-em-foot .gw-confirm-btn{min-height:44px;white-space:normal;padding:8px 14px;max-width:100%;width:fit-content;flex:0 0 auto;} .gp-em-foot .gw-confirm-lbl{white-space:nowrap;overflow-wrap:normal;word-break:normal;} .gp-em-foot .gw-pack-btn{min-height:44px;} ' +
     /* THE ACTIONS ROW IS ONE ROW, and always was meant to be: `.gw-pp-actions` had
        NO base rule at all, so its four buttons were inline-blocks that wrapped the
@@ -2048,6 +2055,53 @@ function packListCounts(el, context) {
   };
 }
 
+// Footer control glyphs are STROKE SVG, not emoji (user request 2026-12-12:
+// "replace emojis with stroke svgs. you can use tint as well"). An emoji is a
+// font's opinion: the platform draws it in its own colours, so no CSS `color`
+// reaches it and a white glyph on the green confirm CTA is impossible. These
+// are inline, single-coloured, and each family carries its own tint — pack a
+// cyan, unpack an amber, the status the pack blue, the review controls violet.
+//
+// They live at MODULE scope, above every caller: the dead-weight footer returns
+// early, so a helper declared after that return does not exist for it.
+var FOOT_SVG = 'viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"'
+  + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+var FOOT_GLYPHS = {
+  // The pack itself — the mark the closet and the rail already use.
+  bag: '<path d="M8 7V5a4 4 0 0 1 8 0v2"></path><rect x="5" y="7" width="14" height="13" rx="3"></rect><path d="M9 12h6"></path><path d="M9 16h4"></path>',
+  // Put everything in / take everything out: the arrow moves, the tray stays.
+  pack: '<path d="M12 3v10"></path><path d="m8 9.5 4 4 4-4"></path><path d="M4 15.5V20h16v-4.5"></path>',
+  unpack: '<path d="M12 14V4"></path><path d="m8 7.5 4-4 4 4"></path><path d="M4 15.5V20h16v-4.5"></path>',
+  check: '<path d="m4 12.5 5 5 11-11"></path>',
+  lock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"></rect><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"></path>',
+  search: '<circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.5 4.5"></path>'
+};
+// The tint per glyph family. '' means "inherit the control's own colour", which
+// is what the confirm CTA needs: its glyph sits on green and must stay white,
+// not be painted a family colour over it.
+var FOOT_TINTS = { bag: '#7dd3fc', pack: '#38bdf8', unpack: '#fbbf24', search: '#c4b5fd', check: '', lock: '' };
+var footSvg = function (name) {
+  var body = FOOT_GLYPHS[name];
+  if (!body) return '';
+  return '<svg ' + FOOT_SVG + '>' + body + '</svg>';
+};
+// Every footer glyph gets the SAME wrapper, so the sizing class, the colour and
+// the decorative hiding are one decision rather than five. `aria-hidden`
+// because the label beside it already says what the control does; a glyph read
+// out as "backpack" in front of "Pack All" is noise, not a name.
+var footIco = function (name) {
+  var body = footSvg(name);
+  if (!body) return '';
+  var tint = FOOT_TINTS[name] || '';
+  return '<span class="gp-em-foot-ico" aria-hidden="true"'
+    + (tint ? ' style="color:' + tint + '"' : '') + '>' + body + '</span>';
+};
+// The status line's own wrapper: same glyph rule, one class the CSS owns.
+var footStatusIco = function (name) {
+  return '<span class="gp-em-foot-status-ico" aria-hidden="true"'
+    + ' style="color:' + (FOOT_TINTS[name] || 'currentColor') + '">' + footSvg(name) + '</span>';
+};
+
 function renderGearPackEditFooter(footEl, context) {
   // The suite evaluates this function in isolation, so its icon lookup has to
   // live inside it as well as at module scope.
@@ -2224,9 +2278,9 @@ function renderGearPackEditFooter(footEl, context) {
     //     host's (`context.onMarkAllUsed` → the used-state owner), because this
     //     module does not touch that map.
     //   OK — the acknowledgement, unchanged.
-    // (`footIco` is declared further down this function, past this early
-    // return, so the glyphs here are wrapped by hand — the same wrapper
-    // class, for the same reason: the glyph is decoration beside a real label.)
+    // `footIco` is module scope, so this footer draws the same stroke glyphs as
+    // the checklist's — each inside the same `aria-hidden` wrapper, because the
+    // glyph is decoration beside a real label.
     var dwFilterOn = deadWeightFilterUnused === true;
     var dwFilterLbl = dwFilterOn
       ? t('widget.gearpack.modal.deadweight.showAll', 'Show all items')
@@ -2243,10 +2297,10 @@ function renderGearPackEditFooter(footEl, context) {
       '<div class="gp-em-dw-acts">' +
         '<button type="button" class="gw-pack-btn' + (dwFilterOn ? ' gw-pack-btn--write' : '') + '" data-gp-dw-filter' +
           ' aria-pressed="' + (dwFilterOn ? 'true' : 'false') + '" title="' + esc(dwFilterLbl) + '">' +
-          '<span class="gp-em-foot-ico" aria-hidden="true">🔍</span><span class="gw-pack-lbl">' + esc(dwFilterLbl) + '</span></button>' +
+          footIco('search') + '<span class="gw-pack-lbl">' + esc(dwFilterLbl) + '</span></button>' +
         '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gp-dw-mark-all' +
           ' title="' + esc(dwMarkAllLbl) + '">' +
-          '<span class="gp-em-foot-ico" aria-hidden="true">✓</span><span class="gw-pack-lbl">' + esc(dwMarkAllLbl) + '</span></button>' +
+          footIco('check') + '<span class="gw-pack-lbl">' + esc(dwMarkAllLbl) + '</span></button>' +
       '</div>' +
       exportControlHtml(!dwHasUnused, { deadWeight: true }) +
       '<div class="gw-confirm-wrap">' +
@@ -2323,24 +2377,6 @@ function renderGearPackEditFooter(footEl, context) {
     wireExportControl();
     return true;
   }
-  // Footer control glyphs are EMOJI (user request: "the footer now speaks in
-  // EMOJI rather than the UL_ICONS stroke set"). When the footer moved into this
-  // module the stroke set came back through the host's `icon()` seam, which put
-  // six <svg> in a dialog whose stages own four and made Pack All wear the same
-  // backpack as the status line above it. The emoji are the design here, not a
-  // fallback — `context.icon` remains the modal's chrome elsewhere.
-  var ICO_STATUS = '🎒';    // the pack itself
-  var ICO_PACK = '📥';      // put everything in
-  var ICO_UNPACK = '📤';    // take everything out
-  var ICO_OK = '✓';
-  var ICO_LOCK = '🔒';
-  // Every footer glyph gets the SAME wrapper, so the sizing class, the colour
-  // and the decorative hiding are one decision rather than five. `aria-hidden`
-  // because the label beside it already says what the control does; a glyph
-  // read out as "backpack" in front of "Pack All" is noise, not a name.
-  var footIco = function (glyph) {
-    return '<span class="gp-em-foot-ico" aria-hidden="true">' + glyph + '</span>';
-  };
   // An empty CHECKLIST is not an empty LIST. In an auto mode the list on screen
   // is the recommendation set, so "No items in your checklist yet" sat under six
   // packable rows with every bulk action disabled (user report, switching manual
@@ -2348,7 +2384,7 @@ function renderGearPackEditFooter(footEl, context) {
   // count is already computed above from the VISIBLE rows, so the status line
   // states what is actually on screen; the checklist is honestly empty either way
   // — this says both, where the old line said one and hid the other.
-  var progressStatus = '<span class="gp-em-foot-status-ico" aria-hidden="true">' + ICO_STATUS + '</span>' + (hasChecklist
+  var progressStatus = footStatusIco('bag') + (hasChecklist
     ? esc(tFormat('widget.gearpack.modal.progress', '{packed} of {total} Packed ({pct}%)', { packed: shownPacked, total: shownTotal, pct: shownPct }))
     : (visibleNames.length > 0
       ? esc(tFormat('widget.gearpack.modal.progressEmptyList', 'Nothing packed yet \u2014 {n} items listed', { n: visibleNames.length }))
@@ -2396,7 +2432,7 @@ function renderGearPackEditFooter(footEl, context) {
       : exportControlHtml(reviewTotal <= 0);
     footEl.innerHTML = '<div class="gw-progress-card gp-em-foot--review">' +
       '<div class="gw-pp-col">' +
-        '<div class="gw-pp-top"><span class="gw-pp-status"><span class="gp-em-foot-status-ico" aria-hidden="true">' + ICO_STATUS + '</span>' + esc(reviewStatus) + '</span></div>' +
+        '<div class="gw-pp-top"><span class="gw-pp-status">' + footStatusIco('bag') + esc(reviewStatus) + '</span></div>' +
         '<div class="gw-pp-track"><div class="gw-pp-fill' + (reviewPacked === 0 ? ' warn' : '') + '" style="width:' + reviewPct + '%;"></div></div>' +
       '</div>' +
       exportHtml +
@@ -2419,7 +2455,7 @@ function renderGearPackEditFooter(footEl, context) {
   var packedComplete = !!confirmState.packedComplete;
   var ctaIco, ctaLbl, ctaCls;
   if (packedComplete && packedCount > 0) {
-    ctaIco = ICO_LOCK;
+    ctaIco = 'lock';
     // A confirmed pack's footer CTA says what pressing it leaves you with —
     // the checklist is done, the modal closes — so it reads "Done" (user
     // request). The gear CARD keeps its own "Update gear" action for the same
@@ -2433,7 +2469,7 @@ function renderGearPackEditFooter(footEl, context) {
     // "must pack first" state: a bare checklist states the ACTION without a
     // vacant pair, any other count states (packed/total), both the normal
     // green confirm treatment.
-    ctaIco = ICO_OK;
+    ctaIco = 'check';
     ctaLbl = hasChecklist
       ? tFormat('widget.gearpack.modal.confirmCount', 'Confirm gear packed ({packed}/{total})', { packed: Math.max(shownPacked, packedCount), total: shownTotal })
       : t('widget.gearWeight.confirmBare', 'Confirm gear packed');
@@ -2446,8 +2482,8 @@ function renderGearPackEditFooter(footEl, context) {
     '</div>' +
     '<div class="gw-pp-actions' + (actionsDisabled ? ' is-disabled' : '') + '"' +
       (actionsDisabled ? ' title="' + esc(emptyHint) + '"' : '') + '>' +
-      '<button type="button" class="gw-pack-btn gw-pack-btn--write" data-gw-pack-all' + disabledAttrs(packDisabled) + (packDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.packAllTitle', 'Pack all {n} remaining', { n: toPackN })) + '"') + '>' + footIco(ICO_PACK) + '<span class="gw-pack-text"><span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.packAll', 'Pack All')) + ' <span class="gw-pp-badge" aria-hidden="true">' + toPackN + '</span></span></span></button>' +
-      '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all' + disabledAttrs(unpackDisabled) + (unpackDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.unpackAllTitle', 'Unpack all {n} packed', { n: toUnpackN })) + '"') + '>' + footIco(ICO_UNPACK) + '<span class="gw-pack-text"><span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.unpackAll', 'Unpack All')) + ' <span class="gw-pp-badge" aria-hidden="true">' + toUnpackN + '</span></span></span></button>' +
+      '<button type="button" class="gw-pack-btn gw-pack-btn--write" data-gw-pack-all' + disabledAttrs(packDisabled) + (packDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.packAllTitle', 'Pack all {n} remaining', { n: toPackN })) + '"') + '>' + footIco('pack') + '<span class="gw-pack-text"><span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.packAll', 'Pack All')) + ' <span class="gw-pp-badge" aria-hidden="true">' + toPackN + '</span></span></span></button>' +
+      '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all' + disabledAttrs(unpackDisabled) + (unpackDisabled ? '' : ' title="' + esc(tFormat('widget.gearpack.modal.unpackAllTitle', 'Unpack all {n} packed', { n: toUnpackN })) + '"') + '>' + footIco('unpack') + '<span class="gw-pack-text"><span class="gw-pack-lbl">' + esc(t('widget.gearpack.modal.unpackAll', 'Unpack All')) + ' <span class="gw-pp-badge" aria-hidden="true">' + toUnpackN + '</span></span></span></button>' +
     '</div>' +
     exportControlHtml(shownTotal <= 0) +
     '<div class="gw-confirm-wrap">' +
