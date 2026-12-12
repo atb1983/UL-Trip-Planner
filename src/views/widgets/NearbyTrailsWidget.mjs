@@ -90,53 +90,25 @@ var WR_CSS = ''
   + '.wr-empty-cat{text-align:center;padding:10px;font-size:10px;color:var(--text-tertiary,#64748b);border:1px dashed var(--border-subtle,rgba(255,255,255,0.10));border-radius:8px;}'
   // The route's fuelling summary (water / electrolytes / meals / resupply):
   // what the trip CARRIES, before any trail-mode prompt.
-  + '.wr-fuel{display:flex;flex-direction:column;gap:8px;background:linear-gradient(160deg,rgba(6,182,212,0.10),rgba(15,23,42,0.55));border:1px solid var(--border-subtle,rgba(255,255,255,0.10));border-radius:12px;padding:12px;}'
-  + '.wr-fuel-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}'
-  + '.wr-fuel-title{font-size:9px;font-weight:850;letter-spacing:.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
-  + '.wr-fuel-sub{font-size:9.5px;color:var(--text-tertiary,#64748b);}'
   // 2×2, not a squeezed 3-across (user request): the four tiles (food, salt,
   // water, resupply) each carry a figure AND a caption, so auto-fit kept
   // collapsing the captions in a wide panel. Two columns give every tile the
   // half-width it needs at both card and full-panel size.
-  + '.wr-fuel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}'
-  + '.wr-fuel-tile{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));}'
-  + '.wr-fuel-top{display:flex;align-items:center;gap:6px;min-width:0;}'
-  + '.wr-fuel-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:14px;height:14px;color:var(--text-secondary,#94a3b8);}'
-  + '.wr-fuel-ico svg{width:14px;height:14px;}'
-  + '.wr-fuel-val{font-family:var(--font-display,Sora,sans-serif);font-size:16px;font-weight:850;color:var(--text-primary,#f8fafc);line-height:1.15;overflow-wrap:anywhere;}'
-  + '.wr-fuel-lbl{font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.25;}'
   // THE THIRD LINE: what is eaten and what is left (user request 2026-12-04:
   // "if on trail we need to mention also how many are consumed and left"). It
   // only appears once the walk has begun — before departure nothing is consumed,
   // so the pair would state a zero nobody earned.
-  + '.wr-fuel-prog{font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.25;font-variant-numeric:tabular-nums;}'
   // WHAT MOVED, IN THE CORNER (user request 2026-12-08: "show a top right coner
   // badge for when we add water (resupply) or we consume it (red and negative)").
   // The tile states what is LEFT, which is the answer to "do I have water?"; the
   // badge states the day's MOVEMENT — green when a refill left more in the pack
   // than the walk started with, red when the sips came out of it.
-  + '.wr-fuel-tile--water{position:relative;}'
-  + '.wr-fuel-badge{position:absolute;top:6px;right:6px;padding:1px 5px;border-radius:999px;font:850 9px/1.4 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.2px;border:1px solid transparent;pointer-events:none;}'
-  + '.wr-fuel-badge--in{color:#6ee7b7;background:rgba(16,185,129,.18);border-color:rgba(16,185,129,.45);}'
-  + '.wr-fuel-badge--out{color:#fca5a5;background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.42);}'
   // A TILE THAT OPENS SOMETHING is a real button now (the resupply one, which
   // states a shortfall and opens the resupply plan dialog). Buttons bring their
   // own type, padding and centring, so this restores the tile's own box — and
   // the press states, which a div never needed.
-  + '.wr-fuel-tile--press{appearance:none;-webkit-appearance:none;font:inherit;text-align:left;color:inherit;cursor:pointer;min-height:44px;box-sizing:border-box;}'
-  + '.wr-fuel-tile--press:hover{background:rgba(255,255,255,0.07);border-color:rgba(56,189,248,0.38);}'
-  + '.wr-fuel-tile--press:active{background:rgba(255,255,255,0.03);}'
-  + '.wr-fuel-tile--press:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
-  + '.wr-fuel-tile--water .wr-fuel-val{color:#67e8f9;}'
-  + '.wr-fuel-tile--salt .wr-fuel-val{color:#c4b5fd;}'
-  + '.wr-fuel-tile--food .wr-fuel-val{color:#fcd34d;}'
-  + '.wr-fuel-tile--resupply .wr-fuel-val{color:#7dd3fc;}'
   // The glyph carries the same hue as its figure, so the row reads by colour
   // without the emoji's own palette.
-  + '.wr-fuel-tile--water .wr-fuel-ico{color:#67e8f9;}'
-  + '.wr-fuel-tile--salt .wr-fuel-ico{color:#c4b5fd;}'
-  + '.wr-fuel-tile--food .wr-fuel-ico{color:#fcd34d;}'
-  + '.wr-fuel-tile--resupply .wr-fuel-ico{color:#7dd3fc;}'
   + '.wr-source-card.saved{border-left:3px solid #a78bfa;}'
   + '.wr-saved-chip{font-size:8.5px;font-weight:750;text-transform:uppercase;padding:1px 5px;border-radius:3px;color:#a78bfa;background:rgba(167,139,250,0.15);}'
   + '.wr-pois-saved{font-size:9.5px;color:#a78bfa;font-weight:750;}'
@@ -926,250 +898,6 @@ function _tripPreStart() {
   } catch (_) {}
   return !_tripStarted();
 }
-
-function _preStartIntakeSummary() {
-  var out = {
-    hasPlan: false, waterStops: 0, foodStops: 0, waterL: 0, meals: 0,
-    // Intake BREAKS the timeline plans (its own advice rows), per kind — the
-    // count the summary tiles state (user request 2026-11-26).
-    waterBreaks: 0, foodBreaks: 0,
-    // Electrolyte DOSES the timeline plans — the salt tile states how many times
-    // to take one, not only how many tabs the bag carries (user request
-    // 2026-11-26: "mention how many breaks to take" for electrolytes too).
-    electrolyteBreaks: 0,
-    electrolytes: 0, foodKg: 0,
-    // The food tile states KCAL, not weight (user request 2026-11-26): what the
-    // day costs to walk is the number a walker plans against; kilos are the
-    // packing consequence. Read from the same plan result, never re-derived.
-    foodKcal: 0,
-    resupplyNeeded: false, resupplyWhen: '', resupplyText: ''
-  };
-  try {
-    var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
-    if (hsc) {
-      var res = null;
-      if (typeof hsc.tripPlanResult === 'function') res = hsc.tripPlanResult() || {};
-      else if (typeof hsc.calculate === 'function' && typeof hsc.readTripDraftScenario === 'function') res = hsc.calculate(hsc.readTripDraftScenario()) || {};
-      if (res) {
-        out.hasPlan = true;
-        out.waterL = Math.round((Number(res.totalWater) || 0) * 10) / 10;
-        try {
-          var _padj = (typeof hsc.readPlanAdjust === 'function') ? hsc.readPlanAdjust() : null;
-          if (_padj && _padj.water != null && isFinite(Number(_padj.water)) && Number(_padj.water) > 0) {
-            out.waterL = Math.round(Number(_padj.water) * 10) / 10;
-          }
-        } catch (_) {}
-        var el = Number(res.electrolytes);
-        if (isFinite(el) && el > 0) out.electrolytes = Math.round(el);
-        var fkg = Number(res.foodKg);
-        if (isFinite(fkg) && fkg > 0) out.foodKg = Math.round(fkg * 100) / 100;
-        var fcal = Number(res.totalCalories);
-        if (isFinite(fcal) && fcal > 0) out.foodKcal = Math.round(fcal);
-        var meals = 0;
-        if (Array.isArray(res.people)) {
-          for (var pi = 0; pi < res.people.length; pi++) {
-            var pr = res.people[pi];
-            if (pr && Array.isArray(pr.meals)) meals += pr.meals.length;
-          }
-        }
-        out.meals = meals;
-        var rs = res.resupply;
-        if (rs && rs.totalResupplyPoints > 0 && Array.isArray(rs.legsNeedingResupply)) {
-          /* ONE RULE, AND IT DOES NOT NEED A TAGGED STOP (user report
-             2026-12-05: this tile said "Not needed" while the hydration card
-             above it said "Resupply needed — 2.2 L water · carry limit 3 L ·
-             1.5 kg — no restock stops tagged yet"). The tile only counted a leg
-             whose `nextStopLabel` was filled in, so a plan that DOES exceed the
-             carry limit stayed silent until the user had already tagged the
-             restock — the exact moment the warning is for. The shortfalls are
-             the fact; the stop is only where it happens. Both surfaces now read
-             the same numbers, summed over every leg and phrased the same way. */
-          var legs = rs.legsNeedingResupply;
-          var waterShort = 0, foodShort = 0, nextStop = '';
-          for (var li = 0; li < legs.length; li++) {
-            var leg = legs[li];
-            if (!leg) continue;
-            waterShort += Number(leg.waterShortfallL) || 0;
-            foodShort += Number(leg.foodShortfallKg) || 0;
-            if (!nextStop && leg.nextStopLabel) nextStop = String(leg.nextStopLabel);
-          }
-          try {
-            var _padj2 = (typeof hsc.readPlanAdjust === 'function') ? hsc.readPlanAdjust() : null;
-            if (_padj2 && _padj2.water != null && isFinite(Number(_padj2.water)) && Number(_padj2.water) > 0 && isFinite(Number(rs.waterCarryCapacityL))) {
-              waterShort = Math.max(0, Math.round((Number(_padj2.water) - Number(rs.waterCarryCapacityL)) * 10) / 10);
-            }
-          } catch (_) {}
-          if (waterShort > 0 || foodShort > 0) {
-            out.resupplyNeeded = true;
-            out.resupplyText = nextStop;
-            var items = [];
-            if (waterShort > 0) items.push(_t('widget.hydration.resupplyWater', '{n} L water').replace('{n}', waterShort.toFixed(1)));
-            if (foodShort > 0) items.push(_t('widget.hydration.resupplyFood', '{n} kg food').replace('{n}', foodShort.toFixed(2)));
-            out.resupplyShortfall = items.join(' · ');
-          }
-        }
-      }
-    }
-  } catch (_) {}
-  // THE TIMELINE'S OWN BREAKS: the summary must state the same number of stops
-  // for drinking and eating that the briefing timeline lists, so it asks the
-  // timeline for its counts instead of inferring one from the plan's weights.
-  try {
-    if (typeof window !== 'undefined' && typeof window.atTimelineIntakeCounts === 'function') {
-      var counts = window.atTimelineIntakeCounts() || null;
-      if (counts) {
-        out.waterBreaks = Number(counts.water) || 0;
-        out.foodBreaks = Number(counts.food) || 0;
-        out.electrolyteBreaks = Number(counts.electrolyte) || 0;
-      }
-    }
-  } catch (_) {}
-  try {
-    if (typeof window !== 'undefined' && typeof window.atTimelineNextIntake === 'function') {
-      var rows = window.atTimelineNextIntake(0, 500) || [];
-      for (var i = 0; i < rows.length; i++) {
-        var r = rows[i];
-        var k = String((r && r.kind) || '');
-        if (k === 'water') out.waterStops++;
-        else if (k === 'food') out.foodStops++;
-        if (k === 'resupply' && !out.resupplyWhen) out.resupplyWhen = _adviceWhen(r);
-      }
-    }
-  } catch (_) {}
-  return out;
-}
-
-function _fmtLitres(l) {
-  return String(Math.round(Number(l) * 10) / 10) + ' L';
-}
-
-/** Stops of ONE category ON the route: tagged waypoints plus saved places near
- *  the line, each name counted once (a saved spring that is also a waypoint is
- *  one stop). Used for water and for food — the two tiles answer the same kind
- *  of question, so they must not be counted by two different rules. */
-function _stopsOnRouteCat(catId, props, saved) {
-  var seen = {};
-  var n = 0;
-  var tagged = _buildCategorySources(catId, props || {});
-  for (var i = 0; i < tagged.length; i++) {
-    var nm = String(tagged[i] && tagged[i].name || '').trim().toLowerCase();
-    if (seen[nm]) continue;
-    seen[nm] = true;
-    n++;
-  }
-  for (var j = 0; j < (saved || []).length; j++) {
-    var e = saved[j];
-    if (!e || !e.cat || e.cat.id !== catId) continue;
-    var sn = String(e.src && e.src.name || '').trim().toLowerCase();
-    if (seen[sn]) continue;
-    seen[sn] = true;
-    n++;
-  }
-  return n;
-}
-
-function _waterStopsOnRoute(props, saved) {
-  return _stopsOnRouteCat('water', props, saved);
-}
-
-/** Food stops ON the route — the same count as water, and the fallback the food
- *  tile needs when the plan reports no meal breaks (user report 2026-11-26: the
- *  tile read "—" beside a live "next meal" CTA). */
-function _foodStopsOnRoute(props, saved) {
-  return _stopsOnRouteCat('food', props, saved);
-}
-
-// The fuelling tiles draw STROKE icons, not emoji (user request 2026-11-26:
-// "use stroke svgs"): an emoji renders in the platform's own colour and width,
-// so the four tiles never lined up, and 💧 beside the app's line art read as a
-// different product. Same geometry rules as UL_ICONS (24-box, 2px stroke,
-// currentColor), inlined here so a widget mount never depends on the icon
-// bundle having loaded first.
-var _WR_FUEL_ICO = {
-  water: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5s6 6.4 6 10.3A6 6 0 0 1 6 13.8C6 9.9 12 3.5 12 3.5z"></path></svg>',
-  salt: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="3" width="8" height="18" rx="4" transform="rotate(-35 12 12)"></rect><path d="M9.4 9.4l5.2 5.2"></path></svg>',
-  food: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3v6a2 2 0 0 0 4 0V3"></path><path d="M9 11v10"></path><path d="M17 3c-1.4 2-2 4-2 6s.6 3 2 3v9"></path></svg>',
-  resupply: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3z"></path><path d="M4 7.5 12 12l8-4.5"></path><path d="M12 12v9"></path></svg>'
-};
-// TWO LINES per tile (user request 2026-11-26): glyph + figure on the first,
-// the caption on the second. One line put three different weights on a single
-// baseline and the figure lost the eye to the text around it.
-// `opts.press` makes the tile a BUTTON that opens its own door — the resupply
-// tile states a shortfall and opens the resupply plan dialog (user request
-// 2026-12-06: "tapping here should open the same resupply dialog"). Its
-// accessible name is the sentence the card is too small to print.
-function _fuelTile(cls, value, label, prog, opts) {
-  var glyph = _WR_FUEL_ICO[cls] || '';
-  var progTxt = String(prog || '');
-  var press = (opts && opts.press) === true;
-  var tag = press ? 'button' : 'div';
-  var attrs = ' class="wr-fuel-tile wr-fuel-tile--' + cls + (press ? ' wr-fuel-tile--press"' : '"');
-  if (press) {
-    // The accessible name is stated ONCE, then escaped as one value (an
-    // unescaped concatenation inside the attribute is exactly what
-    // audit:attr-escaping refuses to guess about).
-    var ariaTxt = String((opts && opts.aria) || '');
-    if (!ariaTxt) ariaTxt = String(value) + ' \u00b7 ' + String(label);
-    attrs = ' type="button" class="wr-fuel-tile wr-fuel-tile--' + cls + ' wr-fuel-tile--press"'
-      + ' data-wr-resupply-dialog="1" aria-label="' + _esc(ariaTxt) + '"';
-  }
-  var badge = (opts && opts.badge && opts.badge.text) ? opts.badge : null;
-  return '<' + tag + attrs + '>'
-    + (badge
-      ? '<span class="wr-fuel-badge wr-fuel-badge--' + (badge.dir === 'out' ? 'out' : 'in') + '"'
-        + ' aria-label="' + _esc(String(badge.aria || badge.text)) + '">'
-        + _esc(String(badge.text)) + '</span>'
-      : '')
-    + '<span class="wr-fuel-top">'
-    + '<span class="wr-fuel-ico" aria-hidden="true">' + glyph + '</span>'
-    + '<span class="wr-fuel-val">' + _esc(value) + '</span>'
-    + '</span>'
-    + '<span class="wr-fuel-lbl">' + _esc(label) + '</span>'
-    + (progTxt ? '<span class="wr-fuel-prog">' + _esc(progTxt) + '</span>' : '')
-    + '</' + tag + '>';
-}
-
-/**
- * What the day's log has actually taken, in the units the summary tiles state.
- *
- * Three seams, one each, so this card never invents a figure: the intake log
- * totals the water and the food mass (`JournalService`), and a counted row's
- * `units` are the tabs the on-trail dialog logged (the log has no "electrolytes"
- * kind — the row's label is what names them). Null when the log cannot be read:
- * "we could not look" is not "nothing eaten".
- */
-function _trailIntakeLogged() {
-  try {
-    var J = (typeof window !== 'undefined') ? window.JournalService : null;
-    if (!J || typeof J.readIntake !== 'function') return null;
-    var entries = J.readIntake() || [];
-    var out = { waterL: 0, waterAddedL: 0, foodG: 0, tabs: 0 };
-    for (var i = 0; i < entries.length; i++) {
-      var e = entries[i] || {};
-      if (e.kind === 'water') {
-        var ml = Number(e.amountMl);
-        if (isFinite(ml) && ml > 0) {
-          // A REFILL IS NOT A DRINK (user request 2026-12-08: the tile should
-          // badge what was "add[ed] (resupply)" separately from what was
-          // consumed). The on-trail dialog writes both into the same water log —
-          // a fountain is `Water refill` — and this read summed them, so found
-          // water read as drunk water and the remainder was short by it.
-          if (/^water refill$/i.test(String(e.label || '').trim())) out.waterAddedL += ml / 1000;
-          else out.waterL += ml / 1000;
-        }
-      }
-      var units = Number(e.units);
-      if (isFinite(units) && units > 0 && /electrolyt/i.test(String(e.label || ''))) {
-        out.tabs += units;
-      }
-    }
-    if (typeof J.readIntakeFoodGrams === 'function') {
-      out.foodG = Math.max(0, Number(J.readIntakeFoodGrams()) || 0);
-    }
-    return out;
-  } catch (_) { return null; }
-}
-
 /** "0.4 L drunk · 0.8 L left" — the tile's pair, in the tile's own unit. */
 function _loggedPair(eaten, plan, unit, keyEaten, wordEaten) {
   var done = Math.max(0, Number(eaten) || 0);
@@ -1183,19 +911,6 @@ function _loggedPair(eaten, plan, unit, keyEaten, wordEaten) {
   return withUnit(done) + ' ' + _t(keyEaten, wordEaten || 'eaten')
     + ' · ' + withUnit(Math.max(0, total - done)) + ' ' + _t('widget.nearbyTrails.fuelLeft', 'left');
 }
-
-/** "0.8 L drunk · 1.2 L in plan" — the pair that sits UNDER a remainder
- *  headline, so the total is stated as context instead of as the answer. */
-function _againstPlan(taken, plan, unit, keyTaken, wordTaken) {
-  var done = Math.max(0, Number(taken) || 0);
-  var total = Math.max(0, Number(plan) || 0);
-  if (!(total > 0)) return '';
-  var u = String(unit || '');
-  var withUnit = function (n) { return _fmtTrace(n) + (u ? ' ' + u : ''); };
-  return withUnit(done) + ' ' + _t(keyTaken, wordTaken || 'taken')
-    + ' \u00b7 ' + withUnit(total) + ' ' + _t('widget.nearbyTrails.fuelInPlan', 'in plan');
-}
-
 /** A tile figure: one decimal at most, and no trailing ".0" on a whole number. */
 function _fmtTrace(n) {
   var v = Number(n);
@@ -1203,164 +918,6 @@ function _fmtTrace(n) {
   var r = Math.round(v * 10) / 10;
   return (Math.abs(r - Math.round(r)) < 1e-9) ? String(Math.round(r)) : String(r);
 }
-
-/**
- * THE ROUTE'S FUELLING SUMMARY (user request 2026-11-26: "the whole is having
- * the info about the water, electrolytes, and meals for the route, like a
- * summary"). Four tiles: how much water to carry and how many sources are on
- * the line, electrolyte tabs, meal breaks and food weight, and whether any leg
- * needs a resupply. Every figure is READ from the plan the trip carries
- * (`tripPlanResult` through `_preStartIntakeSummary`) — nothing is re-derived —
- * and a missing figure is an honest dash, never a plausible zero.
- *
- * This is the non-trail surface: on trail the same numbers are split into the
- * next-intake CTAs, which is why this card does not repeat them as actions.
- */
-function _renderFuelSummary(props) {
-  var s = _preStartIntakeSummary();
-  var saved = _savedPoiEntries(props);
-  var waterStops = _waterStopsOnRoute(props, saved);
-  // Food stops: the plan's timeline rows (`s.foodStops`) prove there is at least
-  // one — the seam reports the NEXT advice of each kind, not a total — and the
-  // route's tagged/saved food places are the rest, so the tile states the larger
-  // of the two. A tile that says "—" while the card beside it offers the next
-  // meal is contradicting itself (user report 2026-11-26).
-  var foodStops = Math.max(s.foodStops || 0, _foodStopsOnRoute(props, saved));
-  var dash = '—';
-  var title = _t('widget.nearbyTrails.tripSummary', 'Trip summary');
-  if (!s.hasPlan && !waterStops && !foodStops) {
-    return '<div class="wr-fuel" role="group" aria-label="' + _esc(title) + '">'
-      + '<div class="wr-fuel-head"><span class="wr-fuel-title">' + _esc(title) + '</span></div>'
-      + '<div class="wr-empty-cat" role="status">' + _esc(_t('widget.nearbyTrails.fuelNoPlan', 'No water or food plan yet')) + '</div></div>';
-  }
-  // WHICH SUMMARY THIS IS (user report 2026-12-02: on a started trip the block
-  // still read "Before you leave"). The sub was a literal, so no amount of
-  // state could change it — it now asks the same pre-departure seam the card's
-  // next-intake CTAs use, so the label and the CTAs can never disagree about
-  // whether the walk has begun.
-  var preStart = _tripPreStart();
-  // CONSUMED AND LEFT, on trail only (user request 2026-12-04: "if on trail we
-  // need to mention also how many are consumed and left").
-  // AND THE LEFT FIGURE LEADS (user request 2026-12-08: "if ON trail mode. we
-  // need to make easier to read what it is left for water and food and
-  // electrolites"). The remainder is the headline in the tile's own unit, the
-  // caption says "left" in words, and the small line states what has been taken
-  // against the plan — the total moves down there, because on the trail it is the
-  // context and not the answer. Before departure nothing is left, so the plan
-  // keeps the figure; a log seam that cannot be read leaves the plan figure too,
-  // rather than inventing a zero.
-  var logged = preStart ? null : _trailIntakeLogged();
-  var waterLeft = null;
-  var foodLeft = null;
-  var saltLeft = null;
-  var waterProg = '';
-  var foodProg = '';
-  var saltProg = '';
-  if (logged) {
-    if (s.waterL > 0) {
-      waterLeft = Math.max(0, s.waterL - (Number(logged.waterL) || 0));
-      waterProg = _againstPlan(logged.waterL, s.waterL, 'L', 'widget.nearbyTrails.fuelDrunk', 'drunk');
-    }
-    if (s.foodKg > 0) {
-      foodLeft = Math.max(0, s.foodKg * 1000 - (Number(logged.foodG) || 0));
-      foodProg = _againstPlan(logged.foodG, s.foodKg * 1000, 'g', 'widget.nearbyTrails.fuelEaten', 'eaten');
-    }
-    if (s.electrolytes > 0) {
-      saltLeft = Math.max(0, s.electrolytes - (Number(logged.tabs) || 0));
-      saltProg = _againstPlan(logged.tabs, s.electrolytes, '', 'widget.nearbyTrails.fuelTaken', 'taken');
-    }
-  }
-  // THE DAY'S MOVEMENT IN THE CORNER (user request 2026-12-08: "show a top right
-  // coner badge for when we add water (resupply) or we consume it (red and
-  // negative)"). Found water is a positive (+0.5 L, green), a sip out of the pack
-  // is a negative (−0.2 L, red), and a day that neither found nor drank anything
-  // gets no badge — a "+0 L" pill is a zero nobody asked about. The figure is NET,
-  // because a day can do both and the pack holds the result.
-  var waterBadge = null;
-  if (logged) {
-    var addedL = Math.max(0, Number(logged.waterAddedL) || 0);
-    var drunkL = Math.max(0, Number(logged.waterL) || 0);
-    var netL = addedL - drunkL;
-    if (Math.abs(netL) >= 0.01) {
-      var netAbs = _fmtTrace(Math.abs(netL));
-      var netSign = netL > 0 ? '+' : '\u2212';
-      waterBadge = {
-        text: netSign + netAbs + ' L',
-        dir: netL > 0 ? 'in' : 'out',
-        aria: _t('widget.nearbyTrails.fuelWaterNet', 'Water in the pack {sign}{n} L since the trip began')
-          .replace('{sign}', netSign).replace('{n}', netAbs)
-      };
-    }
-  }
-  var waterVal = (waterLeft != null)
-    ? (_fmtTrace(waterLeft) + ' L')
-    : (s.waterL > 0 ? _fmtLitres(s.waterL) : dash);
-  // Water: the drinks the timeline plans, else the sources on the route (a trip
-  // with no timeline yet still knows where the water is).
-  var waterLabel = _t(waterLeft != null ? 'widget.nearbyTrails.fuelWaterLeft' : 'widget.nearbyTrails.fuelWater',
-    waterLeft != null ? 'Water left' : 'Water to carry')
-    + (s.waterBreaks > 0
-      ? ' · ' + _t('widget.nearbyTrails.waterBreaksCount', '{n} drink breaks').replace('{n}', String(s.waterBreaks))
-      : (waterStops > 0
-        ? ' · ' + _t('widget.nearbyTrails.waterStopsCount', '{n} water stops').replace('{n}', String(waterStops))
-        : ''));
-  var saltVal = (saltLeft != null)
-    ? _fmtTrace(saltLeft)
-    : (s.electrolytes > 0
-      ? _t('widget.nearbyTrails.electrolyteTabs', '{n} tabs').replace('{n}', String(s.electrolytes))
-      : dash);
-  // Meal breaks when the plan states them; otherwise the number of food stops it
-  // plans (or the route offers). A bare count beside the "Food stops" label, so
-  // singular/plural never needs a second string.
-  // Food: the MEAL BREAKS the timeline plans (the same rows the briefing lists),
-  // then the plan's per-person meals, then the food places on the route.
-  var foodBreaks = s.foodBreaks > 0;
-  // The food tile reads like the water one (user request 2026-11-26: "show the
-  // kgs first and in the label show the number of breaks"): the WEIGHT is the
-  // headline figure and the breaks are the caption, instead of a number that
-  // meant breaks beside a caption that meant kilos.
-  // The count is the same fact the tile used to carry as its figure: the
-  // timeline's meal rows first, then the plan's per-person meals, then the food
-  // places on the route — so the caption never disagrees with the plan.
-  var foodCount = foodBreaks ? s.foodBreaks : (s.meals > 0 ? s.meals : foodStops);
-  if (s.foodKcal > 0 && foodProg && foodProg.indexOf('kcal') === -1) foodProg += ' · ' + String(s.foodKcal) + ' kcal';
-  if (!foodProg && s.foodKcal > 0) foodProg = String(s.foodKcal) + ' kcal' + (s.foodKg > 0 ? ' · ' + String(Math.round(s.foodKg * 1000)) + ' g in plan' : '');
-  var mealVal = (foodCount > 0 ? String(foodCount) : dash);
-  var mealLabel = _t(foodLeft != null ? 'widget.nearbyTrails.fuelMealsLeft' : 'widget.nearbyTrails.fuelMeals',
-    foodLeft != null ? 'Meals left' : 'Meals');
-  var resupplyVal = s.resupplyNeeded
-    ? (s.resupplyText || _t('widget.nearbyTrails.resupplyNeeded', 'Resupply needed'))
-    : (s.hasPlan ? _t('widget.nearbyTrails.fuelNone', 'Not needed') : dash);
-  var resupplyLabel = _t('widget.nearbyTrails.fuelResupply', 'Resupply')
-    + (s.resupplyShortfall ? ' · ' + s.resupplyShortfall : '');
-  var fuelSub = preStart
-    ? _t('widget.nearbyTrails.fuelBeforeLeave', 'Before you leave')
-    : _t('widget.nearbyTrails.fuelOnTrail', 'On the trail');
-  return '<div class="wr-fuel" role="group" aria-label="' + _esc(title) + '">'
-    + '<div class="wr-fuel-head"><span class="wr-fuel-title">' + _esc(title) + '</span>'
-    + '<span class="wr-fuel-sub">' + _esc(fuelSub) + '</span></div>'
-    + '<div class="wr-fuel-grid">'
-    // FOOD FIRST, WATER LAST (user request 2026-11-26: "swap the meal cell for
-    // the water cell and viceversa") — food, electrolytes, water, resupply.
-    + _fuelTile('food', mealVal, mealLabel, foodProg)
-    + _fuelTile('salt', saltVal, _t(saltLeft != null ? 'widget.nearbyTrails.fuelSaltLeft'
-      : 'widget.nearbyTrails.fuelElectrolytes', saltLeft != null ? 'Electrolytes left' : 'Electrolytes')
-      + (s.electrolyteBreaks > 0
-        ? ' · ' + _t('widget.nearbyTrails.electrolyteBreaks', '{n} doses').replace('{n}', String(s.electrolyteBreaks))
-        : ''), saltProg)
-    + _fuelTile('water', waterVal, waterLabel, waterProg, waterBadge ? { badge: waterBadge } : null)
-    // The resupply tile is the PRESS when it states a shortfall: it opens the
-    // resupply plan dialog (the same dialog the hydration advisory opens). With
-    // no shortfall it states "Not needed" and stays a plain tile — there is
-    // nothing behind it to explain.
-    + _fuelTile('resupply', resupplyVal, resupplyLabel, '', s.resupplyNeeded ? {
-      press: true,
-      aria: _t('widget.nearbyTrails.openResupply', 'Resupply plan: {detail}').replace('{detail}',
-        String(resupplyVal) + ' \u00b7 ' + String(resupplyLabel))
-    } : null)
-    + '</div></div>';
-}
-
 function _renderCta(kind, props) {
   if (kind === 'resupply') {
     var rs = _resupplyData();
@@ -1755,12 +1312,14 @@ function _renderBody(catId, props) {
   // keeps the intake CTAs. The summary itself is always on top, because the
   // totals are useful in both modes and are the one thing the card is asked for.
   var preStart = _tripPreStart();
-  var summary = _renderFuelSummary(props);
   var ctas = preStart
     ? ''
     : [_renderCta('water', props), _renderCta('food', props), _renderCta('resupply', props)].filter(Boolean).join('');
-  return (summary || '')
-    + (ctas ? '<div class="wr-cta-stack">' + ctas + '</div>' : '')
+  // THE FUELLING SUMMARY MOVED OUT (user instruction 2026-12-12: "move here:
+  // class=widget hydration-tracker-widget"). It states water, food and tabs —
+  // the hydration card's subject — and this card about PLACES now keeps only
+  // its POIs and the next-intake CTAs. `TripFuelSummary.mjs` is its one home.
+  return (ctas ? '<div class="wr-cta-stack">' + ctas + '</div>' : '')
     + _renderNearbyPois(props);
 }
 
@@ -2211,9 +1770,6 @@ function refreshNearbyTrailsWidget(slotEl, data) {
 // list a place, a distance or a fuel figure the card disagrees with. Kept as
 // `window.*` because the Full widgets load through the include pipeline and
 // share no import graph with the cards (same contract TripRouteFull uses).
-globalThis.nearbyTrailsFuelHtml = function nearbyTrailsFuelHtml(props) {
-  try { return _renderFuelSummary(props || {}); } catch (_) { return ''; }
-};
 globalThis.nearbyTrailsPoiListHtml = function nearbyTrailsPoiListHtml(props, type) {
   // `limit: 0` — the PANEL lists every place; the card's default is the nearest
   // one (see the limit in _renderNearbyPois).

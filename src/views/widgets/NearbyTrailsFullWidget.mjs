@@ -2,22 +2,19 @@
  * NearbyTrailsFullWidget.mjs — the right-panel "Nearby POIs" view.
  * ===============================================================
  *
- * The FULL counterpart of `NearbyTrailsWidget` (the card). The card is a
- * summary: four fuelling tiles and a short list. This panel is the roomy
- * version — the same fuelling summary, EVERY nearby place ordered by distance
- * from the user's base, a type filter, and one door into the full read-only
- * map with everything framed.
+ * The FULL counterpart of `NearbyTrailsWidget` (the card): EVERY nearby place
+ * ordered by distance from the user's base, a type filter, and one door into
+ * the full read-only map with everything framed.
  *
  * ONE DATA PATH, like every other Full widget: the card exposes the seams
- * (`window.nearbyTrailsPanelData`, `nearbyTrailsFuelHtml`,
- * `nearbyTrailsPoiListHtml`) and this panel only renders them. It must never
- * grow a second "what is nearby" model — the numbers and ordering here and on
- * the card have to be the same ones.
+ * (`window.nearbyTrailsPanelData`, `nearbyTrailsPoiListHtml`) and this panel
+ * only renders them. It must never grow a second "what is nearby" model — the
+ * ordering here and on the card has to be the same one.
  *
- * The fuelling summary is ALWAYS here (user request 2026-11-26: "it will be
- * shown always regardless of if the trip is on trial or not"): before a plan
- * exists the card's own empty state stands in, so the section never disappears
- * and the reader always knows where the figures will appear.
+ * THE FUELLING SUMMARY IS NOT HERE ANY MORE (user instruction 2026-12-12:
+ * "move here: class=widget hydration-tracker-widget"). Its four tiles state
+ * water, food and tabs — the hydration card's subject — so `TripFuelSummary.mjs`
+ * is its one home and the hydration tracker hosts it. This panel states places.
  *
  * Mount: window.mountNearbyTrailsFull(slotEl, props) — registered as the
  * `NearbyTrailsFull` WidgetRegistry variant, which is what the card's ⛶
@@ -109,12 +106,6 @@ function nearbyTrailsFullHtml(props, type) {
     if (seen) seen.count += 1;
     else types.push({ id: p.catId, icon: p.catIcon, label: p.catLabel, count: 1 });
   }
-  var fuel = '';
-  try {
-    if (typeof window !== 'undefined' && typeof window.nearbyTrailsFuelHtml === 'function') {
-      fuel = window.nearbyTrailsFuelHtml(props || {}) || '';
-    }
-  } catch (_) { fuel = ''; }
   var listHtml = '';
   try {
     if (typeof window !== 'undefined' && typeof window.nearbyTrailsPoiListHtml === 'function') {
@@ -156,7 +147,6 @@ function nearbyTrailsFullHtml(props, type) {
 
   return '<div class="ntf" data-panel-name="NearbyTrails">'
     + '<style>' + NTF_CSS + '</style>'
-    + '<div class="ntf-fuel">' + fuel + '</div>'
     + (empty || (
       '<div class="ntf-pois">'
       + '<div class="ntf-head"><span class="ntf-title">'

@@ -71,6 +71,9 @@ const mealPlanBriefSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'serv
 // The meal planner's doorway (line markup + opener + wiring), shared with the
 // full widget. No imports of its own, so it is inlined as-is.
 const mealPlanDoorwaySrc = fs.readFileSync(path.join(WIDGET_DIR, 'MealPlanDoorway.mjs'), 'utf8');
+// The trip's fuelling summary lives in its own module now (user instruction
+// 2026-12-12: it moved off the Nearby Trails card to this one).
+const tripFuelSummarySrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripFuelSummary.mjs'), 'utf8');
 
 function loadWidget(sandbox) {
   vm.runInContext(stripEsm(effortGradeSrc), sandbox, { filename: 'EffortGrade.mjs' });
@@ -83,6 +86,7 @@ function loadWidget(sandbox) {
   // the sandbox already holds those functions by the time it is evaluated.
   vm.runInContext(stripEsm(mealPlanBriefSrc), sandbox, { filename: 'MealPlanBrief.mjs' });
   vm.runInContext(stripEsm(mealPlanDoorwaySrc), sandbox, { filename: 'MealPlanDoorway.mjs' });
+  vm.runInContext(stripEsm(tripFuelSummarySrc), sandbox, { filename: 'TripFuelSummary.mjs' });
   vm.runInContext(stripEsm(mjsSrc), sandbox);
 }
 
@@ -292,7 +296,7 @@ async function runTests() {
     const imports = (mjsSrc.match(/^\s*import\s+[^;]+;/gm) || []).map(function (s) {
       return s.replace(/\s+/g, ' ').trim();
     });
-    t.assert(imports.length === 8
+    t.assert(imports.length === 9
       && imports.some(function (i) { return /from '\/js\/services\/EffortGrade\.mjs';$/.test(i); })
       && imports.some(function (i) { return /from '\/js\/services\/HydrationScenario\.mjs';$/.test(i) && /deriveHydrationRows/.test(i); })
       && imports.some(function (i) { return /from '\/js\/services\/MealPlanBrief\.mjs';$/.test(i) && /mealPlanBrief/.test(i); })
@@ -304,6 +308,10 @@ async function runTests() {
       // The resupply plan dialog is the SAME dialog the water card's resupply
       // tile opens (user request 2026-12-06) — one module, two doors.
       && imports.some(function (i) { return /from '\/js\/widgets\/ResupplyDialog\.mjs';$/.test(i) && /openResupplyDialog/.test(i); })
+      // The trip's fuelling summary is ONE module, hosted here since it moved
+      // off the Nearby Trails card (user instruction 2026-12-12: "move here:
+      // class=widget hydration-tracker-widget").
+      && imports.some(function (i) { return /from '\/js\/widgets\/TripFuelSummary\.mjs';$/.test(i) && /renderTripFuelSummary/.test(i); })
       && imports.some(function (i) { return /from '\/js\/stores\/hnpConsumptionStore\.mjs';$/.test(i) && /getConsumptionCount/.test(i); }),
       'imports are the sanctioned shared seams only (' + imports.join(' | ') + ')');
     // The verdict has exactly ONE owner: this card reads it, never re-derives
@@ -503,6 +511,34 @@ async function runTests() {
       'collapsed preview is a direct child of .widget (blank-mini regression)');
   });
 
+  await tester.group('the trip summary lives on this card, not the Nearby Trails one', (t) => {
+    // User instruction 2026-12-12: "move here: class=widget hydration-tracker-widget".
+    // The four tiles state water, food, tabs and resupply — this card's subject —
+    // so they sit INSIDE this card's own root, above its two tiles.
+    const sb = buildSandbox({});
+    sb.sandbox.window.HydrationScenarioCalculator = {
+      tripPlanResult: () => ({
+        totalWater: 4.2, electrolytes: 6, foodKg: 1.13, totalCalories: 4525,
+        people: [{ meals: [{}, {}, {}, {}] }]
+      })
+    };
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { waterTargetL: 3 } });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('hydration-tracker-widget') !== -1, 'the card is the hydration tracker');
+    t.assert(html.indexOf('class="wr-fuel"') !== -1, 'it draws the trip summary');
+    t.assert(html.indexOf('class="wr-fuel"') > html.indexOf('class="ht-root"'),
+      'inside its own root');
+    t.assert(html.indexOf('class="wr-fuel"') < html.indexOf('class="ht-visual"'),
+      'and above the card\u2019s two tiles (the block leads)');
+    t.assert(html.indexOf('4.2 L') !== -1, 'the water tile states the plan\u2019s litres');
+    t.assert(html.indexOf('6 tabs') !== -1, 'the salt tile the plan\u2019s tabs');
+    t.assert(html.indexOf('4525 kcal') !== -1, 'the food tile the plan\u2019s calories');
+    t.assert(html.indexOf('Meals') !== -1, 'and the meals tile its count');
+    t.assert(html.indexOf('.wr-fuel{') !== -1, 'the card carries the block\u2019s stylesheet');
+  });
+
   await tester.group('a card mounted before the start follows the trip when it begins', (t) => {
     // User report 2026-12-03: "the trip started, but this doesn't seem to be
     // notified". The card heard the plan's steps and the consumption log, but
@@ -579,8 +615,10 @@ async function runTests() {
     const html = slot._innerHTML;
     t.assert(html.indexOf('ht-resupply-warn') === -1,
       'the card no longer draws the carry-limit advisory band');
-    t.assert(html.indexOf('ht-resupply-lead') === -1 && html.indexOf('Resupply needed') === -1,
+    t.assert(html.indexOf('ht-resupply-lead') === -1,
       'and the "Resupply needed" lead is gone with it');
+    // (“Resupply needed” still appears — on the trip summary’s own tile, which
+    // is not this band and keeps its own wording.)
     t.assert(html.indexOf('ht-resupply-cta') === -1 && html.indexOf('data-ht-resupply-route') === -1,
       'and so is the "Plan stops" control');
     t.assert(html.indexOf('no restock stops tagged yet') === -1 && html.indexOf('carry limit 3 L') === -1,

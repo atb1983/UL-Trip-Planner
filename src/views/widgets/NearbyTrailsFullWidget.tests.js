@@ -10,7 +10,7 @@
  *   5. The map door opens the READ-ONLY map framed on the base + filtered places
  *
  * The panel is a second HOST for the card's data, so these tests stub the
- * bridges (`window.nearbyTrailsPanelData`, `nearbyTrailsFuelHtml`,
+ * bridges (`window.nearbyTrailsPanelData`,
  * `nearbyTrailsPoiListHtml`) and assert the panel asks them — a second
  * "what is nearby" model is the bug this file exists to prevent.
  *
@@ -77,7 +77,6 @@ function runSandbox(custom = {}) {
     JSON,
     globalT: (k) => custom.t && custom.t[k] ? custom.t[k] : k,
     nearbyTrailsPanelData: () => data,
-    nearbyTrailsFuelHtml: () => '<div class="wr-fuel">FUEL SUMMARY</div>',
     nearbyTrailsPoiListHtml: (props, type) => {
       listCalls.push(type || '');
       const rows = data.pois.filter((p) => !type || p.catId === type);
@@ -110,13 +109,18 @@ const tester = new SimpleTester();
       'meta exists and carries the card\'s plugin owner (map)');
   });
 
-  await tester.group('2. The fuelling summary is always rendered', (t) => {
+  // THE FUELLING SUMMARY MOVED TO THE HYDRATION CARD (user instruction
+  // 2026-12-12: "move here: class=widget hydration-tracker-widget"). This panel
+  // states PLACES; its four fuel tiles are `TripFuelSummary.mjs`'s now, drawn by
+  // the hydration tracker, so the old seam must not creep back here.
+  await tester.group('2. The fuelling summary is NOT drawn here any more', (t) => {
     const { sandbox } = runSandbox();
     const html = sandbox.nearbyTrailsFullHtml({}, '');
     t.assert(html.indexOf('data-panel-name="NearbyTrails"') !== -1, 'names the panel it belongs to');
-    t.assert(html.indexOf('wr-fuel">FUEL SUMMARY') !== -1,
-      'the fuel section comes from the card\'s own renderer (shown even with no plan)');
+    t.assert(html.indexOf('wr-fuel') === -1 && html.indexOf('ntf-fuel') === -1,
+      'no fuelling tiles and no fuel wrapper (the hydration card hosts them)');
     t.assert(html.indexOf('class="ntf"') !== -1, 'the panel shell renders');
+    t.assert(/ntf-pois/.test(html) || /ntf-empty/.test(html), 'and its own places still stand');
   });
 
   await tester.group('3. Every place is listed, nearest first', (t) => {
@@ -184,7 +188,8 @@ const tester = new SimpleTester();
     const html = sandbox.nearbyTrailsFullHtml({}, '');
     t.assert(html.indexOf('ntf-empty') !== -1, 'states that nothing is tagged yet');
     t.assert(html.indexOf('data-ntf-map') === -1, 'and offers no map button for an empty set');
-    t.assert(html.indexOf('FUEL SUMMARY') !== -1, 'while the fuelling summary still stands');
+    t.assert(html.indexOf('wr-fuel') === -1,
+      'and no fuel tiles either — they belong to the hydration card now');
   });
 
   const success = tester.report();
