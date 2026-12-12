@@ -265,6 +265,9 @@
     + '.tr-remain{flex:1 1 100%;font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.35}'
     + '.tr-remain--done{padding:8px 10px;border-radius:10px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.28);color:#6ee7b7;font-weight:700}'
     + '.tr-finish-trip{display:flex;align-items:center;justify-content:center;gap:7px;flex:1 1 100%;min-height:44px;padding:9px 12px;border-radius:10px;border:1px solid color-mix(in srgb, var(--success,#10b981) 46%, transparent);background:linear-gradient(180deg,color-mix(in srgb, var(--success,#10b981) 26%, transparent) 0%,color-mix(in srgb, var(--success,#10b981) 13%, transparent) 100%);color:color-mix(in srgb, var(--success,#10b981) 52%, var(--text-primary,#f8fafc));font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.2px;cursor:pointer}'
+    + '.tr-nextcta--done{flex-wrap:nowrap;align-items:center}'
+    + '.tr-nextcta--done .tr-remain{flex:1 1 auto;min-width:0}'
+    + '.tr-nextcta--done .tr-finish-trip{flex:0 0 auto;width:auto;min-height:40px;padding:8px 12px;white-space:nowrap}'
     + '.tr-finish-trip:hover{background:linear-gradient(180deg,color-mix(in srgb, var(--success,#10b981) 34%, transparent) 0%,color-mix(in srgb, var(--success,#10b981) 20%, transparent) 100%);border-color:color-mix(in srgb, var(--success,#10b981) 68%, transparent)}'
     + '.tr-finish-trip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.tr-finish-trip-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}'
@@ -1308,6 +1311,9 @@
         + '<span class="tr-finish-trip-ico" aria-hidden="true">🏁</span>'
         + '<span class="tr-finish-trip-txt">' + _esc(_t('at.cta.finishTrip', 'Finish trip &amp; view wrap')) + '</span>'
         + '</button>';
+      // No break CTA after completion — trip is ready to finish.
+      if (!out) return '';
+      return '<div class="tr-nextcta tr-nextcta--done">' + out + '</div>';
     }
     // Directions sit beside the check-in: what is left of this leg, and how to
     // walk it, are the two questions an on-trail card answers.
