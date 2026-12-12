@@ -254,6 +254,7 @@ function loadSw(overrides) {
         const kind = plan.document || 'shell';
         if (kind === 'throw') throw new TypeError('Failed to fetch');
         if (kind === 'notok') return corsTypedResponse('<html>500</html>', 'text/html; charset=utf-8', 500);
+        if (kind === '503') return corsTypedResponse('<html>Reconnecting to your data</html>', 'text/html; charset=utf-8', 503);
         if (kind === 'json') return corsTypedResponse('{"ok":true}', 'application/json');
         if (kind === 'graph') {
           return corsTypedResponse('<html><body>shell'
@@ -555,6 +556,19 @@ function bodyText(res) {
     const res2 = await dispatch(cold, navigateRequest(ORIGIN + '/')).response;
     const html = await bodyText(res2);
     assert.ok(/You&#39;re offline|You're offline/.test(html), 'a cold offline reload gets the offline page');
+  });
+
+  await t('a 503 outage page falls back to the cached shell for navigation', async () => {
+    const sw = loadSw({ fetchPlan: { document: '503' } });
+    sw.caches._entries(shellCacheFor(sw.sandbox)).set(ORIGIN + '/', new Response('<html>shell</html>', { headers: { 'Content-Type': 'text/html' } }));
+    const res = await dispatch(sw, navigateRequest(ORIGIN + '/')).response;
+    assert.strictEqual(await bodyText(res), '<html>shell</html>', 'cached shell boots instead of outage page');
+  });
+
+  await t('a 503 outage page is shown when no cached shell exists', async () => {
+    const sw = loadSw({ fetchPlan: { document: '503' } });
+    const res = await dispatch(sw, navigateRequest(ORIGIN + '/')).response;
+    assert.strictEqual(res.status, 503, 'no cached shell means the real outage page is shown');
   });
 
   await t('an offline reload boots from the cached shell without waiting for the origin', async () => {

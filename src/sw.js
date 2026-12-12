@@ -764,6 +764,19 @@ async function networkFirst(request, cacheName, budgetMs) {
         const warmed = res.clone();
         warmed.text().then((body) => warmShellGraph(body)).catch(() => {});
       }
+      return res;
+    }
+    // A server outage/DB-down page (e.g. 503 "Reconnecting to your data") is a
+    // response, not a network error — but for a navigation it should not strand
+    // a user who already has a cached shell (hike/no-signal/server degraded).
+    // Fall back to the cached shell when available; keep the real error when no
+    // cached shell exists so a genuine first-visit failure stays visible.
+    if (res && res.status >= 500) {
+      if (hit) return hit;
+      if (request.mode === 'navigate' || request.destination === 'document') {
+        const shell = await matchQuietly(cache, shellModuleUrl(SHELL_DOCUMENT_PATH));
+        if (shell) return shell;
+      }
     }
     return res;
   } catch (err) {
