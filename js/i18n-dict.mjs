@@ -5153,6 +5153,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.lap.pausedTag': 'paused',
     'widget.activeTrip.lap.checkinAt': 'Check-in · {place}',
     'widget.activeTrip.lap.totalRunning': 'Elapsed walking time (breaks removed): {time}',
+    'widget.activeTrip.lap.totalWalking': 'Elapsed walking time (breaks removed)',
+    'widget.activeTrip.lap.current': 'Current',
     'widget.activeTrip.card.toggleTitle': 'Collapse/Expand',
     'widget.activeTrip.status.startsIn': 'Starts in',
     // Hero countdown wording — words, not a clock face (atFormatHeroCountdown).
@@ -19070,6 +19072,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.lap.pausedTag': 'en pausa',
     'widget.activeTrip.lap.checkinAt': 'Registro · {place}',
     'widget.activeTrip.lap.totalRunning': 'Tiempo caminando (sin pausas): {time}',
+    'widget.activeTrip.lap.totalWalking': 'Tiempo caminando (sin pausas)',
+    'widget.activeTrip.lap.current': 'Actual',
     'widget.activeTrip.card.toggleTitle': 'Contraer/Expandir',
     'widget.activeTrip.status.startsIn': 'Comienza en',
     // Texto de la cuenta atrás del héroe: palabras, no un reloj.
