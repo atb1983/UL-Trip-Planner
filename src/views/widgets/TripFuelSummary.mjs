@@ -336,19 +336,28 @@ export function renderTripFuelSummary(opts) {
   // what the TRIP needs; the bag can only hold the carry cap. The tile states
   // the cap and names the rest as gathered on the way — the same split the
   // planner card and the water orb already state.
-  var capL = 0;
+  // THE ENGINE'S OWN SPLIT, NOT A SECOND SUBTRACTION (user report 2026-12-12:
+  // this tile said "3 L · 1.3 L to gather" while the planner said "3 L · 3.1 L
+  // to gather" for the same trip — "we should have 1 source of truth for this",
+  // and the figure here was the DRINKING need, so the water the meals need for
+  // cooking (and the animals' bottles) was missing). `waterCarrySplit` states
+  // the whole load and what the carry cap allows; both surfaces read it.
   var needL = Math.max(0, Number(s.waterL) || 0);
+  var packL = needL;
+  var gatherL = 0;
   try {
-    var _rs = null;
-    var _hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
-    if (_hsc && typeof _hsc.tripPlanResult === 'function') {
-      var _plan = _hsc.tripPlanResult() || {};
-      _rs = _plan.resupply || null;
+    var _hscSplit = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+    var _plan = (_hscSplit && typeof _hscSplit.tripPlanResult === 'function')
+      ? (_hscSplit.tripPlanResult() || {}) : {};
+    if (_hscSplit && typeof _hscSplit.waterCarrySplit === 'function') {
+      var _split = _hscSplit.waterCarrySplit(_plan);
+      if (_split && Number(_split.needL) > 0) {
+        needL = Number(_split.needL);
+        packL = Number(_split.packL);
+        gatherL = _split.capped ? Number(_split.gatherL) : 0;
+      }
     }
-    if (_rs) capL = Math.max(0, Number(_rs.waterCarryCapacityL) || 0);
-  } catch (_) { capL = 0; }
-  var packL = (capL > 0 && needL > capL) ? capL : needL;
-  var gatherL = Math.max(0, Math.round((needL - packL) * 10) / 10);
+  } catch (_) { /* no plan: state what the rows state */ }
   // CONSUMED AND LEFT, on trail only. AND THE LEFT FIGURE LEADS. The remainder
   // is the headline in the tile's own unit, the caption says "left" in words,
   // and the small line states what has been taken against the plan — the total

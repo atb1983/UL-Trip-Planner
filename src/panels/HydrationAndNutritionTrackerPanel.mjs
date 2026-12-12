@@ -8044,6 +8044,20 @@
    */
   function _carriedSummaryHtml(scen, pickedCount) {
     if (!scen || !(Number(pickedCount) > 0)) return '';
+    // THE BAG'S WATER COMES FROM THE ENGINE'S OWN SPLIT (user report 2026-12-12:
+    // the hydration card and this line disagreed about the same trip — "we
+    // should have 1 source of truth for this", and the card was losing the
+    // cooking water). `waterCarrySplit` reads `waterToCarryL` (the whole load)
+    // and `waterPackedL` (what the cap allows); the leg-derived figures below
+    // stay as the fallback for a result that does not state them.
+    var waterSplit = null;
+    try {
+      var _hscSplit = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+      if (_hscSplit && typeof _hscSplit.waterCarrySplit === 'function'
+          && (Number(scen && scen.waterToCarryL) > 0 || Number(scen && scen.waterPackedL) > 0)) {
+        waterSplit = _hscSplit.waterCarrySplit(scen);
+      }
+    } catch (_) { waterSplit = null; }
     // THE ROWS ARE THE ANSWER, summed as they RENDER — not the scenario's own
     // requirement figures. A trip over its cap shows the packed litres on the
     // Water Carry row (3 L) while the scenario still needs 4.3 L; summing the
@@ -8112,7 +8126,13 @@
     // "/ total" figure: the row already states pack + gather ("3.0 / 6.8 L"), so
     // a third number here (the drinking need, 3.4) matched neither the bag nor
     // its own row and contradicted both (user report 2026-12-12).
-    var gatherL = Number(waterFig && waterFig.gather) || 0;
+    if (waterSplit) {
+      waterL = Number(waterSplit.packL) || 0;
+      totalWaterL = Number(waterSplit.needL) || waterL;
+      hadWater = hadWater || waterL > 0;
+    }
+    var gatherL = Number(waterSplit ? (waterSplit.capped ? waterSplit.gatherL : 0)
+      : (waterFig && waterFig.gather)) || 0;
     if (hadWater && waterL > 0) {
       var waterTxt = String(Math.round(waterL * 10) / 10);
       if (!(gatherL > 0) && totalWaterL > waterL + 0.05) {
