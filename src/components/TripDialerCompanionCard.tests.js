@@ -870,35 +870,33 @@ test('TripDialerCompanionCard: on-trail / completed phases outrank the pill bran
   // on-trail grid is Pace + Water (the missing emergency contact stays a
   // blocker line, not a cell).
   assert.match(active, /br-ot-cell--pace/, 'the recommended-pace cell renders');
-  assert.match(active, /br-ot-cell--food[\s\S]{0,400}(kg|tabs|\u2014)/,
-    'the food & electrolytes cell states the plan or an honest dash');
+  // NO WATER OR FOOD CELL (user request 2026-12-12: remove the 'Water' and
+  // 'Food & electrolytes' cells). The hydration card states both.
+  assert.doesNotMatch(active, /br-ot-cell--food/, 'no food cell on the on-trail grid');
   assert.match(active, /br-ot-cell--pace[\s\S]{0,800}br-ot-cell-hint/,
     'the pace cell states its plan band under the number');
   assert.match(active, /br-ot-cell--pace[\s\S]{0,800}(km\/h|—)/,
     'and the value is a pace, or an honest dash when the plan has no distance/time');
   assert.doesNotMatch(active, /trail-weather/, 'no temperature control on trail');
-  assert.match(active, /data-br-trail-action="trail-water"/);
+  assert.doesNotMatch(active, /data-br-trail-action="trail-water"/,
+    'and no water cell either');
   assert.doesNotMatch(active, /data-br-trail-action="trail-sos"/);
   const wrap = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, phase: 'wrap', departs: 'done' });
   assert.match(wrap, /Completed/);
   assert.doesNotMatch(wrap, /to review/);
 });
 
-test('TripDialerCompanionCard: the on-trail water cell belongs to the hydration plugin', () => {
-  // Water is the Hydration & Nutrition plugin's number, so the cell is SKIPPED
-  // with the plugin — never rendered disabled, and never a "—" pretending the
-  // feature exists (user report 2026-11).
-  const env = { ...FULL_ENV, isPluginEnabled: (p) => p !== 'hydrationNutrition' };
-  const active = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, phase: 'active', departs: 'Day 2' });
-  assert.doesNotMatch(active, /data-br-trail-action="trail-water"/,
-    'hydrationNutrition off → no water cell');
-  assert.doesNotMatch(active, /br-ot-cell--food/,
-    'hydrationNutrition off → no food cell either (the plan is not there)');
-  assert.match(active, /br-ot-cell--pace/,
-    'the pace cell is unaffected by the hydration switch');
-
-  const on = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env: FULL_ENV, phase: 'active', departs: 'Day 2' });
-  assert.match(on, /data-br-trail-action="trail-water"/, 'precondition: the cell renders while the plugin is on');
+test('TripDialerCompanionCard: the on-trail grid states no water cell', () => {
+  // The water cell was the hydration plugin's number, so it came and went with
+  // the plugin. It is gone from the card entirely (user request 2026-12-12): the
+  // hydration card states the pack, and this card states the walk.
+  const on = withWindow(onTrailWindow(), () => renderCompanionCardHtml({
+    draft: READY_DRAFT, gear: PACKED_GEAR, phase: 'active',
+    env: { ...FULL_ENV, onTrail: true, weatherData: null },
+  }));
+  assert.doesNotMatch(on, /data-br-trail-action="trail-water"/,
+    'no water cell while the plugin is on');
+  assert.match(on, /br-ot-cell--pace/, 'the pace cell is still the grid\u2019s first answer');
 });
 
 test('TripDialerCompanionCard: a `na` pillar is neither done nor pending, so it never inflates the count', () => {
@@ -1403,87 +1401,28 @@ test('TripDialerCompanionCard: on-trail rows are omitted rather than invented', 
   assert.doesNotMatch(html, /br-ot-route|br-ot-prog/,
     'no progress row here at all — the Active Trip footer owns the bar');
   assert.doesNotMatch(html, /br-ot-sun/, 'no solar answer ⇒ no daylight row');
-  assert.match(html, /<strong class="br-ot-cell-val" title="—">—<\/strong>/,
-    'the controls remain, showing no measurement rather than a fabricated one');
+  assert.doesNotMatch(html, /data-br-trail-action="trail-water"/,
+    'no water cell to invent a figure for');
+  assert.match(html, /br-ot-cell--pace/, 'the pace cell remains');
 });
 
-test('TripDialerCompanionCard: the food cell states the plan\u2019s rations and electrolytes', () => {
-  // User request 2026-11-21: "we need a third cell with the food/electrolytes
-  // related info". The numbers are the SAME scenario the water cell reads, so a
-  // plan cannot state 1.2 L of water and a food figure from nowhere.
+test('TripDialerCompanionCard: the card states no food or water cell', () => {
+  // User request 2026-12-12: remove the 'Water' and 'Food & electrolytes' cells.
+  // Both figures belong to the hydration card, which can also log them; a cell
+  // here only repeated the plan and opened a panel.
   const w = {
     HydrationScenarioCalculator: {
       tripDraftScenario: () => ({}),
       calculate: () => ({ totalWater: 1.2, foodKg: 1.24, electrolytes: 4 }),
     },
-    // The intake log's own reader (JournalService) — the same total the
-    // Hydration & Nutrition panel reads.
     JournalService: { readIntakeFoodGrams: function () { return 250; } },
   };
   const html = withWindow(w, () => renderCompanionCardHtml({
-    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
+    draft: READY_DRAFT, gear: PACKED_GEAR, phase: 'active',
     env: { ...FULL_ENV, onTrail: true, weatherData: null },
   }));
-  const cell = (html.match(/br-ot-cell--food[\s\S]*?class="br-ot-cell-val"[^>]*>([^<]*)</) || [])[1];
-  assert.equal(cell, '1.2 kg \u00b7 4 tabs',
-    'the cell states the day\u2019s food weight and electrolyte count');
-  assert.match(html, /br-ot-cell--food[\s\S]{0,400}br-ot-cell-hint/,
-    'with the hint that says which plan the figure belongs to');
-  assert.match(html, /br-ot-cell--food[\s\S]{0,400}planned \u00b7 250 g logged/,
-    'and states the logged grams beside the plan (user request 2026-11-21)');
-
-  // With nothing eaten, the hint stays the plan's own word — no "0 g logged"
-  // noise for a log that has nothing to say.
-  const quiet = withWindow({ HydrationScenarioCalculator: w.HydrationScenarioCalculator }, () => renderCompanionCardHtml({
-    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
-    env: { ...FULL_ENV, onTrail: true, weatherData: null },
-  }));
-  assert.match(quiet, /br-ot-cell--food[\s\S]{0,400}br-ot-cell-hint">planned</,
-    'an empty log leaves the plain plan hint');
-});
-
-test('TripDialerCompanionCard: the Water cell carries the real estimate (regression)', () => {
-  // The cell read "—" for every user, forever, while the hydration seam was
-  // right there returning litres. `_trailWater` computed `drank` and then tested
-  // `isFinite(dranked)` — a name that exists nowhere. This file is a module, so
-  // that ReferenceError was thrown and caught by the function's own
-  // `catch { return null; }`, which turned "the code is broken" into the same
-  // quiet placeholder used for "there is no data".
-  //
-  // The `—` above (no seam at all) and the `—` here (seam present, code
-  // throwing) were indistinguishable to every reader. This test pins the
-  // difference.
-  const w = onTrailWindow(); // hydration bridge returns totalWater 9.4
-  const planned = withWindow(w, () => renderCompanionCardHtml({
-    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
-    env: { ...FULL_ENV, onTrail: true, weatherData: w.__tdWeatherService.getWeatherData() },
-  }));
-  const waterCell = (planned.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-ot-cell-val" title="([^"]*)"/) || [])[1];
-  assert.equal(waterCell, '9.4 L planned',
-    'the Water cell states the planned litres from the hydration seam');
-
-  // "Left" only when the trip records what was drunk.
-  const drank = withWindow(onTrailWindow(), () => renderCompanionCardHtml({
-    draft: { ...READY_DRAFT, waterConsumed: 4.4 }, gear: PACKED_GEAR, phase: 'active',
-    env: { ...FULL_ENV, onTrail: true, weatherData: null },
-  }));
-  const leftCell = (drank.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-ot-cell-val" title="([^"]*)"/) || [])[1];
-  assert.equal(leftCell, '5 L left', 'a recorded consumption turns the plan into what is left');
-
-  // User report 2026-11: this cell read "0.7 L planned" — the engine's
-  // ESTIMATE — while the hydration planner and the gear pack carried the "1.0 L"
-  // the person had stepped to. The panel that owns the stepped amount publishes
-  // it, and the cell must prefer it; the estimate is the fallback above, not the
-  // figure a stepped plan states.
-  const steppedWindow = onTrailWindow(); // its estimate is 9.4 L
-  steppedWindow.HydrationAndNutritionTrackerPanel = { packWaterL: () => 1 };
-  const stepped = withWindow(steppedWindow, () => renderCompanionCardHtml({
-    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
-    env: { ...FULL_ENV, onTrail: true, weatherData: null },
-  }));
-  const steppedCell = (stepped.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-ot-cell-val" title="([^"]*)"/) || [])[1];
-  assert.equal(steppedCell, '1 L planned',
-    "the plan's stepped litres win over the engine's estimate");
+  assert.doesNotMatch(html, /br-ot-cell--food/, 'no food cell');
+  assert.doesNotMatch(html, /data-br-trail-action="trail-water"/, 'no water cell');
 });
 
 test('TripDialerCompanionCard: on trail the cells state the bag, not the plan', () => {
@@ -1506,14 +1445,12 @@ test('TripDialerCompanionCard: on trail the cells state the bag, not the plan', 
     draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
     env: { ...FULL_ENV, onTrail: true, weatherData: null },
   }));
-  const waterCell = (html.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-ot-cell-val" title="([^"]*)"/) || [])[1];
-  assert.equal(waterCell, '2.6 L packed / 9.4 L planned',
-    'the water cell states both litres in the pack (drinking + cook water) and the planned total');
-  const foodCell = (html.match(/br-ot-cell--food[\s\S]*?class="br-ot-cell-val"[^>]*>([^<]*)</) || [])[1];
-  assert.equal(foodCell, '0.6 kg \u00b7 3 tabs',
-    'and the food cell states the packed rations and tabs');
-  assert.match(html, /br-ot-cell--food[\s\S]{0,400}br-ot-cell-hint">in your pack/,
-    'the hint says which figure it is, so packed cannot read as planned');
+  // The cell is gone (user request 2026-12-12), so the pack's litres are not
+  // stated here at all — the hydration card owns them.
+  assert.doesNotMatch(html, /data-br-trail-action="trail-water"/,
+    'the card states no water cell, packed or planned');
+  assert.doesNotMatch(html, /br-ot-cell--food/,
+    'and no food cell states the packed rations either');
 
   // An empty bag is a fact, not a gap: it states 0 rather than falling back to
   // the plan the walker did not pack.
@@ -1523,9 +1460,8 @@ test('TripDialerCompanionCard: on trail the cells state the bag, not the plan', 
     draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
     env: { ...FULL_ENV, onTrail: true, weatherData: null },
   }));
-  const emptyWater = (empty.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-ot-cell-val" title="([^"]*)"/) || [])[1];
-  assert.equal(emptyWater, '9.4 L planned',
-    'a pack that cannot be read leaves the plan in place instead of claiming an empty bag');
+  assert.doesNotMatch(empty, /data-br-trail-action="trail-water"/,
+    'an unreadable pack states no water cell at all');
 });
 
 // ── Sun windows ────────────────────────────────────────────────────────

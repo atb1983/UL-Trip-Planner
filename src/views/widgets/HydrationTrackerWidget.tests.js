@@ -401,7 +401,7 @@ async function runTests() {
       'and no second list of sizes');
     t.assert(/aria-haspopup="dialog"/.test(mjsSrc),
       'the door says it opens a dialog');
-    t.assert(/if \(!menuEl\) \{[\s\S]*?openOnTrailDialog\(\{ group: 'water' \}\)/.test(mjsSrc),
+    t.assert(/if \(!menuEl\) \{[\s\S]*?openOnTrailDialog\(\{ group: doorGroup \}\)/.test(mjsSrc),
       'its press opens the log, not a menu');
     t.assert(/\.ht-quick-btn\{[^}]*min-height:44px/.test(mjsSrc),
       'the door keeps a 44px target');
@@ -411,8 +411,8 @@ async function runTests() {
     // keeps the meal actions menu.
     t.assert((mjsSrc.match(/data-ht-quick=/g) || []).length === 2,
       'each card owns exactly one door');
-    t.assert(/data-ht-quick-menu="food" hidden/.test(mjsSrc),
-      'the food door keeps its menu, closed');
+    t.assert(/data-ht-quick="food"[^>]*aria-haspopup="dialog"/.test(mjsSrc),
+      'the food door opens the log too');
   });
 
   await tester.group('the row is the log, and an amount previews its own drop', (t) => {
@@ -448,11 +448,16 @@ async function runTests() {
       'the preview is the same bar, not a second gauge');
     t.assert(mjsSrc.indexOf("meterAfter', '{n} after'") !== -1,
       'the caption names what would be left');
-    // No bar and no separate steps button on the food card.
-    t.assert(mjsSrc.indexOf('ht-next-steps') === -1, 'no steps button on the card face');
-    t.assert(/data-ht-steps="' \+ _esc\(stepsMeal\)/.test(mjsSrc),
-      'the recipe lives in the card\u2019s caret menu');
-    t.assert(/data-ht-quick-menu="food"/.test(mjsSrc), 'with the meal list beside it');
+    // THE RECIPE IS A PRESS OF ITS OWN (user request 2026-12-12: "for meals add
+    // to the right of Log another cta saying steps (if available)").
+    t.assert(/\.ht-next-steps\{[^}]*min-height:44px/.test(mjsSrc),
+      'the steps press keeps a 44px target');
+    t.assert(/data-ht-steps="' \+ _esc\(mealName\)/.test(mjsSrc),
+      'it names the meal whose recipe it opens');
+    t.assert(/openOnTrailDialog\(\{ guide: /.test(mjsSrc),
+      'and its press opens that recipe');
+    t.assert(mjsSrc.indexOf('data-ht-quick-menu="food"') === -1,
+      'the food caret no longer keeps a menu');
   });
 
   await tester.group('_esc escapes HTML at the output boundary', (t) => {

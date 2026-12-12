@@ -311,6 +311,13 @@ var CSS = ''
     // beside the Log chip, so a mis-tapped drink is one press away from undone
     // without opening the amounts menu to find the undo row in it.
     + '.ht-next-undo{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;align-self:center;width:44px;height:44px;margin:0 8px 0 0;padding:0;border-radius:10px;border:1px solid rgba(248,113,113,.42);background:rgba(248,113,113,.1);color:#fca5a5;cursor:pointer}'
+    // The meal's recipe, beside its Log: a 44px press with one stroke icon and
+    // its word, so the row states both choices in one line (user request
+    // 2026-12-12).
+    + '.ht-next-steps{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;align-self:center;min-height:44px;margin:0 8px 0 0;padding:0 10px;border-radius:10px;border:1px solid rgba(245,158,11,.4);background:rgba(245,158,11,.1);color:#fde68a;font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
+    + '.ht-next-steps:hover{background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.6)}'
+    + '.ht-next-steps:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.ht-next-steps-txt{font-size:11px;letter-spacing:.2px}'
     + '.ht-next-undo:hover{background:rgba(248,113,113,.2);border-color:rgba(248,113,113,.72)}'
     + '.ht-next-undo:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.ht-next-undo .ul-ico-svg{width:16px;height:16px}'
@@ -1305,7 +1312,12 @@ var CSS = ''
       + '</button>'
       // A DRINK ALREADY IN THE LOG GETS ITS TAKE-BACK BESIDE THE LOG CHIP.
       + ((isWater && _waterLogged(s)) ? _nextUndoHtml() : '')
-      + (isWater ? _quickLogHtml(row, s) : _foodMenuHtml(mealName, stepsMeal))
+      // A MEAL WITH A RECIPE GETS ITS STEPS BESIDE THE LOG (user request
+      // 2026-12-12: "for meals add to the right of Log another cta saying
+      // steps"). It is a sibling of the row's press, never a button inside a
+      // button.
+      + ((!isWater && stepsMeal) ? _nextStepsHtml(stepsMeal) : '')
+      + (isWater ? _quickLogHtml(row, s) : _foodDoorHtml())
       + '</div>';
     return out;
   }
@@ -1347,29 +1359,33 @@ var CSS = ''
    * meal or the recipe lives one press behind this caret, so the card's face is
    * ONE decision (user request 2026-12-04).
    */
-  function _foodMenuHtml(mealName, stepsMeal) {
-    var moreLbl = _t('widget.hydration.moreMealsAria', 'More meal actions');
-    var h = '<div class="ht-quick-wrap">'
-      + '<button type="button" class="ht-quick-btn ht-quick-btn--food" data-ht-quick="food"'
-      + ' aria-haspopup="menu" aria-expanded="false"'
-      + ' aria-label="' + _esc(moreLbl) + '">'
-      + '<span aria-hidden="true">🍽️</span>'
-      + '<span class="ht-quick-caret" aria-hidden="true">⌄</span>'
-      + '</button>'
-      + '<div class="ht-quick-menu" role="menu" data-ht-quick-menu="food" hidden'
-      + ' aria-label="' + _esc(moreLbl) + '">'
-      + '<button type="button" class="ht-quick-item ht-quick-item--more" role="menuitem"'
-        + ' data-ht-quick-more="meals">'
-        + _esc(_t('widget.hydration.quickOtherMeal', 'Choose another meal\u2026')) + '</button>';
-    if (stepsMeal) {
-      h += '<button type="button" class="ht-quick-item ht-quick-item--more" role="menuitem"'
-        + ' data-ht-steps="' + _esc(stepsMeal) + '"'
-        + ' aria-label="' + _esc(_t('widget.hydration.onTrailStepsAria', 'Show the step-by-step for {name}')
-          .replace('{name}', stepsMeal)) + '">'
-        + '<span class="ht-steps-ico" aria-hidden="true">' + _ico('svgFootprints') + '</span>'
-        + _esc(_t('widget.hydration.onTrailStepsShort', 'Steps')) + '</button>';
-    }
-    return h + '</div></div>';
+  /**
+   * THE FOOD DOOR OPENS THE LOG (user request 2026-12-12: "remove this [menu] …
+   * the 🍽️ cta should open directly the logging dialog"). The menu held two
+   * rows: another meal, and the steps — the dialog lists every meal, and the
+   * row's own Steps press opens the recipe.
+   */
+  function _foodDoorHtml() {
+    var label = _t('widget.hydration.openLogAria', 'Open the on-trail log');
+    return '<button type="button" class="ht-quick-btn ht-quick-btn--food" data-ht-quick="food"'
+      + ' aria-haspopup="dialog" aria-label="' + _esc(label) + '">'
+      + '<span aria-hidden="true">\uD83C\uDF7D</span></button>';
+  }
+
+  /**
+   * THE MEAL'S RECIPE, ONE PRESS (user request 2026-12-12: "another cta saying
+   * steps (if available) it should show a dialog with the step by step of that
+   * meal"). The same stroke footprints the menu used, so the card keeps one
+   * icon vocabulary.
+   */
+  function _nextStepsHtml(mealName) {
+    var label = _t('widget.hydration.onTrailStepsAria', 'Show the step-by-step for {name}')
+      .replace('{name}', String(mealName || ''));
+    return '<button type="button" class="ht-next-steps" data-ht-steps="' + _esc(mealName) + '"'
+      + ' aria-label="' + _esc(label) + '">'
+      + '<span class="ht-steps-ico" aria-hidden="true">' + _ico('svgFootprints') + '</span>'
+      + '<span class="ht-next-steps-txt">' + _esc(_t('widget.hydration.onTrailStepsShort', 'Steps')) + '</span>'
+      + '</button>';
   }
 
   /**
@@ -1541,7 +1557,9 @@ var CSS = ''
         // A DOOR WITH NO MENU IS A DOOR TO THE LOG (the water 💧): the dialog
         // owns every amount, so this press opens it instead of a list.
         if (!menuEl) {
-          try { openOnTrailDialog({ group: 'water' }); } catch (_) { /* no dialog seam */ }
+          var doorGroup = String(quickBtn.getAttribute('data-ht-quick') || 'water') === 'food'
+            ? 'meals' : 'water';
+          try { openOnTrailDialog({ group: doorGroup }); } catch (_) { /* no dialog seam */ }
           return;
         }
         if (menuEl) {

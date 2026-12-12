@@ -1584,23 +1584,10 @@ function _renderOnTrailCard(params, phase) {
     + '<strong class="br-ot-cell-val">' + _tdccEsc(paceLive ? pace.obsTxt : (pace.paceTxt || '—')) + '</strong>'
     + '<span class="br-ot-cell-hint">' + _tdccEsc(paceHint) + '</span>'
     + '</div>';
-  // Water is the HYDRATION plugin's number, so the cell goes with the plugin:
-  // the list is built per enabled plugin, never enabling/disabling a cell.
-  if (isPluginEnabled('hydrationNutrition')) {
-    cells += trailCell(TRAIL_ACTIONS.water, '💧', 'dashboard.widget.tripDialerCompanion.cellWater', 'Water', waterVal);
-    // The FOOD half of the same plan (user request 2026-11-21): rations and
-    // electrolytes, from the scenario the water cell already reads. It is a
-    // statement, not a control — nothing here has a target worth opening, and
-    // the panel is one tap away through the water cell.
-    var food = _trailFood(draft, packedLoad);
-    cells += '<div class="br-ot-cell br-ot-cell--food">'
-      + '<span class="br-ot-cell-lbl"><span class="br-tp-ico" aria-hidden="true">\uD83C\uDF7D</span> '
-      + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellFood', 'Food & electrolytes')) + '</span>'
-      + '<strong class="br-ot-cell-val" title="' + _tdccEsc(food ? food.txt : '\u2014') + '">'
-      + _tdccEsc(food ? food.txt : '\u2014') + '</strong>'
-      + (food && food.hint ? '<span class="br-ot-cell-hint">' + _tdccEsc(food.hint) + '</span>' : '')
-      + '</div>';
-  }
+  // NO WATER OR FOOD CELL ON THIS CARD (user request 2026-12-12: remove the
+  // 'Water' and 'Food & electrolytes' cells). The hydration card states both,
+  // with the amounts a walker can press; repeating them here, in a cell whose
+  // press only opened a panel, said the same plan twice.
   // No pre-trip checks line here (user request: hidden while the trip is
   // active). This card renders only for the active phase, so the whole
   // "N pre-trip checks still open — …" / "Pre-trip checks confirmed" family
