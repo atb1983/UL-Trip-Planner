@@ -13177,8 +13177,8 @@ async function runTests() {
       'the hero is a grid: condition + reading on one line, stats strip beneath');
     t.assert(/\.td-env-wx-metrics\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/.test(htmlSrc),
       'wind and rain are equal halves of ONE stats strip, not two boxed tiles');
-    t.assert(/\.td-env-wx-tile\s*\+\s*\.td-env-wx-tile\s*\{[^}]*border-left/.test(htmlSrc),
-      'a rule divides the strip instead of a second card border');
+    t.assert(!/\.td-env-wx-tile\s*\+\s*\.td-env-wx-tile\s*\{[^}]*border-left/.test(htmlSrc),
+      'adjacent weather tiles have no divider line');
     t.assert(/\.td-env-wx-tile-body\s*\{[^}]*display:\s*grid/.test(htmlSrc),
       'the tile body is a grid: label + reading on the first line, qualifier on the second');
     t.assert(/\.td-env-wx-tile-val\s*\{[^}]*justify-self:\s*end/.test(htmlSrc),
