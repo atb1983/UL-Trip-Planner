@@ -261,7 +261,13 @@
     // separates the one thing the walker does from the facts above it, and the
     // check-in is the row's single filled control — the pause is quiet until it
     // is actually on, so two tinted pills no longer compete for the eye.
-    + '.tr-nextcta{display:flex;align-items:stretch;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid color-mix(in srgb, var(--text-primary,#f8fafc) 10%, transparent)}'
+    + '.tr-nextcta{display:flex;align-items:stretch;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid color-mix(in srgb, var(--text-primary,#f8fafc) 10%, transparent);flex-wrap:wrap}'
+    + '.tr-remain{flex:1 1 100%;font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.35}'
+    + '.tr-remain--done{padding:8px 10px;border-radius:10px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.28);color:#6ee7b7;font-weight:700}'
+    + '.tr-finish-trip{display:flex;align-items:center;justify-content:center;gap:7px;flex:1 1 100%;min-height:44px;padding:9px 12px;border-radius:10px;border:1px solid color-mix(in srgb, var(--success,#10b981) 46%, transparent);background:linear-gradient(180deg,color-mix(in srgb, var(--success,#10b981) 26%, transparent) 0%,color-mix(in srgb, var(--success,#10b981) 13%, transparent) 100%);color:color-mix(in srgb, var(--success,#10b981) 52%, var(--text-primary,#f8fafc));font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.2px;cursor:pointer}'
+    + '.tr-finish-trip:hover{background:linear-gradient(180deg,color-mix(in srgb, var(--success,#10b981) 34%, transparent) 0%,color-mix(in srgb, var(--success,#10b981) 20%, transparent) 100%);border-color:color-mix(in srgb, var(--success,#10b981) 68%, transparent)}'
+    + '.tr-finish-trip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.tr-finish-trip-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}'
     + '.tr-checkin{display:flex;align-items:center;justify-content:center;gap:7px;flex:1 1 auto;min-width:0;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid color-mix(in srgb, var(--success,#10b981) 46%, transparent);background:linear-gradient(180deg,color-mix(in srgb, var(--success,#10b981) 26%, transparent) 0%,color-mix(in srgb, var(--success,#10b981) 13%, transparent) 100%);color:color-mix(in srgb, var(--success,#10b981) 52%, var(--text-primary,#f8fafc));font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.2px;cursor:pointer;box-shadow:inset 0 1px 0 color-mix(in srgb, var(--text-primary,#f8fafc) 12%, transparent),0 6px 16px -10px color-mix(in srgb, var(--success,#10b981) 85%, transparent);transition:background .16s ease,border-color .16s ease,box-shadow .16s ease,transform .12s ease}'
     + '.tr-checkin:hover{background:linear-gradient(180deg,color-mix(in srgb, var(--success,#10b981) 34%, transparent) 0%,color-mix(in srgb, var(--success,#10b981) 20%, transparent) 100%);border-color:color-mix(in srgb, var(--success,#10b981) 68%, transparent)}'
     + '.tr-checkin:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
@@ -1227,9 +1233,9 @@
   function _checkinCtaHtml(data, state, onTrail) {
     if (!onTrail) return '';
     var idx = _nextStopIndex(data, state);
+    var wps = (data && data.waypoints) || [];
     var out = '';
     if (idx >= 0) {
-      var wps = (data && data.waypoints) || [];
       var rawName = _nextStopName(data, state) || _wpLabel(wps[idx]) || ('#' + (idx + 1));
       // A COORDINATE IS NOT A NAME — but it is still a PLACE. `_wpLabel` falls
       // back to "38.984, -3.931" for a stop the draft never named; a later
@@ -1292,6 +1298,16 @@
         + '<span class="tr-checkin-ico" aria-hidden="true">'
         + checkinIcon
         + '</span><span class="tr-checkin-txt">' + _esc(label) + '</span></button>';
+    } else if (wps.length > 0) {
+      // Every stop checked in: same completion state as the full route view,
+      // plus a finish CTA that triggers the Active Trip finish flow.
+      out += '<div class="tr-remain tr-remain--done" role="status">'
+        + _esc(_t('widget.tripRoute.allCheckedIn', 'Trip complete — every stop checked in'))
+        + '</div>';
+      out += '<button type="button" class="tr-finish-trip" data-tr-finish-trip="1" aria-label="' + _esc(_t('at.cta.finishTripAria', 'Finish trip and view wrap')) + '">'
+        + '<span class="tr-finish-trip-ico" aria-hidden="true">🏁</span>'
+        + '<span class="tr-finish-trip-txt">' + _esc(_t('at.cta.finishTrip', 'Finish trip &amp; view wrap')) + '</span>'
+        + '</button>';
     }
     // Directions sit beside the check-in: what is left of this leg, and how to
     // walk it, are the two questions an on-trail card answers.
@@ -3327,6 +3343,17 @@
           window.globalShowToast(_t('widget.activeTrip.route.breakFail', 'Could not update the break'), 'warning');
         }
         try { _repaintOnTrail(slotEl, data); } catch (_) { /* cosmetic only */ }
+        return;
+      }
+      var finishBtn = (t && typeof t.closest === 'function') ? t.closest('[data-tr-finish-trip]') : null;
+      if (finishBtn) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        try {
+          var finishCta = document.getElementById('at-finish-trip-cta')
+            || (document.querySelector && document.querySelector('[data-wired-finish-cta]'));
+          if (finishCta && typeof finishCta.click === 'function') { finishCta.click(); return; }
+        } catch (_) {}
+        try { if (typeof window.globalOpenActiveTrip === 'function') window.globalOpenActiveTrip(); } catch (_) {}
         return;
       }
       var btn = (t && typeof t.closest === 'function') ? t.closest('[data-tr-checkin]') : null;
