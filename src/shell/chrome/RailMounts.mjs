@@ -1420,7 +1420,7 @@ function globalMountRail(container) {
     // click handler (no second routing table to keep in step).
     var railMoreHtml = (isDashboard || isDeployed) ? `
       <button type="button" class="rail-more-trigger" id="rail-more-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="rail-more-sheet" aria-label="${escapeRailText(_railT('sidebar.more', 'More'))}" title="${escapeRailText(_railT('sidebar.more', 'More'))}" data-i18n-aria-label="sidebar.more" data-i18n-title="sidebar.more">
-        <span aria-hidden="true">\u22EF</span>
+        <span aria-hidden="true">\u2630</span>
       </button>
       <div class="rail-more-sheet" id="rail-more-sheet" hidden>
         <div class="rail-more-backdrop" data-rail-more-close></div>
