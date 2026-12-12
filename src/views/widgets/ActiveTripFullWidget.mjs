@@ -7314,9 +7314,27 @@ function mountActiveTripFull(slotEl, props) {
       });
       return;
     }
-    // No modal host: the logs stay a write to the record (a native dialog here
-    // was the one refusal this surface could not afford — the trip is being
-    // timed, not reported on).
+    // Fallback: lightweight modal when no global modal host is available.
+    try {
+      var old = document.getElementById('atf-lap-logs-modal');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      var wrap = document.createElement('div');
+      wrap.id = 'atf-lap-logs-modal';
+      wrap.style.cssText = 'position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;background:rgba(2,6,23,.56);padding:16px;';
+      wrap.innerHTML = '<div role="dialog" aria-modal="true" aria-label="' + _esc(_t('widget.activeTrip.lap.logsTitle', 'Lap logs')) + '" style="max-width:min(520px,100%);width:100%;max-height:min(80vh,720px);overflow:auto;background:var(--surface-1,#0f172a);color:var(--text-primary,#f8fafc);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.45)">'
+        + '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">'
+        + '<strong style="font:800 16px/1.2 Sora,Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc)">' + _esc(_t('widget.activeTrip.lap.logsTitle', 'Lap logs')) + '</strong>'
+        + '<button type="button" data-at-lap-close="1" aria-label="' + _esc(_t('common.close', 'Close')) + '" style="border:0;background:transparent;color:var(--text-secondary,#94a3b8);font:700 18px/1 Inter,system-ui;cursor:pointer;padding:4px 8px;">×</button>'
+        + '</div>' + content + '</div>';
+      wrap.addEventListener('click', function (e) {
+        if (!e) return;
+        if (e.target === wrap || (e.target && e.target.closest && e.target.closest('[data-at-lap-close]'))) {
+          if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+        }
+      });
+      document.body.appendChild(wrap);
+      return;
+    } catch (_) {}
   }
   if (statusBigEl && (state === 'active' || state === 'pre-deploy')) {
     statusBigEl.style.cursor = 'pointer';
