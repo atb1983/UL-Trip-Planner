@@ -456,6 +456,23 @@ function _escapeAttr(s) {
 
     // ── Toast notification ───────────────────────────────────
     // Let the user know the widget is hidden and how to restore it.
+    // A LEGACY CARD HAS NO RESTORE CONTROL (user report 2026-12-12: "Hide widget
+    // doesn't work" on the Trip Timer). Its key is not a canonical slot, so the
+    // dashboard arrange pass ignores it on the next load and there is no panel
+    // that could bring it back. Persisting it would hide the card with no way
+    // home, so the toast says what actually happens.
+    if (!canUseAdapter) {
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          var msg = detectLocale() === 'es'
+            ? 'Ocultado hasta que recargues la página'
+            : 'Hidden until you reload the page';
+          window.globalShowToast('\ud83d\udc41\uFE0F\u200d ' + (detectLocale() === 'es' ? 'Widget ocultado' : 'Widget hidden'),
+            msg, { variant: 'success', duration: 4000 });
+        }
+      } catch (_) {}
+      return;
+    }
     try {
       if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
         var locale = detectLocale();
