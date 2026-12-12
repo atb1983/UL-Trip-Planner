@@ -14170,10 +14170,13 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-plan-block-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-secondary,#94a3b8); font:800 9px/1.2 Inter,system-ui,sans-serif; letter-spacing:.5px; text-transform:uppercase; } ' +
       '.gp-plan-block-count { flex:0 0 auto; padding:0 5px; border-radius:6px; background:rgba(56,189,248,0.12); color:#7dd3fc; font:800 9px/1.5 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; } ' +
       '.gp-plan-mirror-group { border-left:2px solid rgba(56,189,248,0.28); padding-left:8px; margin:0 0 5px; } ' +
-      '.gp-plan-mirror-row, .gp-plan-mirror-share { display:flex; align-items:flex-start; gap:7px; padding:5px 0; border-bottom:1px solid rgba(148,163,184,0.13); } ' +
+      // EVERY LINE IS CENTRED VERTICALLY (user request 2026-12-12): the icon
+      // column, the name and the amount share one baseline, so an emoji as tall
+      // as the line never sits at the top of its row.
+      '.gp-plan-mirror-row, .gp-plan-mirror-share { display:flex; align-items:center; gap:7px; padding:5px 0; border-bottom:1px solid rgba(148,163,184,0.13); } ' +
       '.gp-plan-mirror-group .gp-plan-mirror-row, .gp-plan-mirror-group .gp-plan-mirror-share { border-bottom:0; padding:3px 0; } ' +
       '.gp-plan-mirror-row:last-child, .gp-plan-mirror-share:last-child { border-bottom:0; } ' +
-      '.gp-plan-mirror-row-ico { flex:0 0 auto; display:inline-flex; align-items:center; margin-top:1px; color:#7dd3fc; opacity:.85; } ' +
+      '.gp-plan-mirror-row-ico { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; min-width:14px; font-size:13px; line-height:1; color:#7dd3fc; opacity:.9; } ' +
       '.gp-plan-mirror-row-body { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; } ' +
       '.gp-plan-mirror-row-name { color:var(--text-primary,#e2e8f0); font:600 12px/1.35 Inter,system-ui,sans-serif; overflow:hidden; text-overflow:ellipsis; } ' +
       '.gp-plan-mirror-row-note { color:var(--text-tertiary,#8a94a6); font:500 10px/1.35 Inter,system-ui,sans-serif; } ' +
