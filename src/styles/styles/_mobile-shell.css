@@ -99,3 +99,51 @@
     transition-duration: 0.001ms !important;
   }
 }
+
+/* === Phone shell: a bar the thumb can see (user report 2026-12-12) ==========
+ * On Android the top bar showed but was cut off, and the footer never showed.
+ * The top bar is the least useful chrome on a phone — its pills already repeat
+ * what the canvas and the footer state — so at 640px and below it is hidden and
+ * its 34px row is reclaimed for content. The inspector already filled the width
+ * at 768px; here it becomes a true full-screen sheet, fixed to the viewport, so
+ * a panel opens flush and its own footer is on screen.
+ *
+ * Scoped to #shell ids: no element gets a bare rule (AGENTS.md §5.1).
+ */
+@media (max-width: 640px) {
+  #shell.active-new-shell {
+    /* topbar 0 (hidden) · header auto · canvas 1fr · footer 32px */
+    grid-template-rows: 0 auto 1fr 32px !important;
+  }
+
+  #shell-topbar {
+    display: none !important;
+  }
+
+  /* The header keeps the trip's own name and its Back; nothing else. */
+  #shell-header {
+    padding-top: max(4px, env(safe-area-inset-top)) !important;
+  }
+
+  /* A panel is the whole screen on a phone: flush top and bottom, above the
+     rail, with the home indicator respected. */
+  #shell-inspector.inspector-open {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    z-index: 9000 !important;
+  }
+
+  #shell-inspector .rail-sheet-panel,
+  #shell-inspector .insp-subpanel-panel {
+    height: 100% !important;
+    max-height: 100% !important;
+    padding-bottom: env(safe-area-inset-bottom) !important;
+  }
+
+  /* The footer is a phone's only always-on status line: keep it on screen. */
+  #shell-footer {
+    display: flex !important;
+    min-height: 32px !important;
+  }
+}
