@@ -1296,6 +1296,69 @@ const tester = new SimpleTester();
       'not on the stops list below the directions');
   });
 
+  // User report 2026-12-12: tapping the Elevation chip "should do the same as
+  // tapping [the elevation sparkline]" — that door opens the interactive
+  // profile (`ElevationProfile.openProfileDialog`), so the chip must land on
+  // the same surface instead of the briefing.
+  await tester.group('the Elevation chip opens the interactive profile, like the chart', (t) => {
+    const g = checkinGlobals(null);
+    const modals = [];
+    const opened = [];
+    const { sandbox } = runSandbox({
+      localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins,
+      globalShowSharedModal: function (opts) { modals.push(opts); return null; },
+      ElevationProfile: {
+        openProfileDialog: function (opts) { opened.push(opts); return true; }
+      },
+      UL_ICONS: { svgRoute: '<svg></svg>', svgMountain: '<svg></svg>', svgPin: '<svg></svg>', svgCompass: '<svg></svg>' },
+      RouteUiHelpers: {
+        computeRouteStats: function () {
+          return { dist: 12.4, ascent: 640, descent: 120, duration: 14400, legs: [0, 12.4] };
+        },
+        routeElevationProfile: function () {
+          return {
+            points: [{ dist: 0, elev: 900 }, { dist: 6, elev: 1240 }, { dist: 12.4, elev: 980 }],
+            distance: 12.4, min: 900, max: 1240, ascent: 340, descent: 260
+          };
+        },
+        routeLinePoints: function () {
+          return [{ lat: 40.1, lon: -3.1 }, { lat: 40.2, lon: -3.2 }];
+        },
+        routePoisNearby: function () { return []; }
+      }
+    });
+    sandbox.atComposePreStartBriefing = function () {
+      return { beforeStart: true, durationLabel: '2h' };
+    };
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, {
+      routeData: {
+        routeId: 'r5', routeName: 'Alpine Loop', transportMode: 'walk', distance: 12.4,
+        waypoints: [
+          { lat: 40.1, lon: -3.1, name: 'Start' },
+          { lat: 40.2, lon: -3.2, name: 'End' }
+        ]
+      }
+    });
+    const body = bodyMarkup(slot.innerHTML);
+    t.assert(body.indexOf('data-tr-plan-open="elev"') !== -1,
+      'the Elevation chip is offered when the route has a profile');
+    const root = slot.querySelector('.tr-widget-root');
+    const chip = createMockElement('button', { 'data-tr-plan-open': 'elev' });
+    root.trigger('click', {
+      target: { closest: (sel) => (sel === '[data-tr-plan-open]' ? chip : null) },
+      stopPropagation() {}
+    });
+    t.assert(opened.length === 1,
+      'the press opens the interactive profile (got ' + opened.length + ')');
+    t.assert(opened[0] && Array.isArray(opened[0].pts) && opened[0].pts.length === 3,
+      'with the route\u2019s own profile points');
+    t.assert(opened[0] && opened[0].totalKm === 12.4 && opened[0].routeName === 'Alpine Loop',
+      'and the route\u2019s distance and name');
+    t.assert(modals.length === 0, 'and it does not open the briefing dialog instead');
+  });
+
   // The preview host is the SHARED one — the same markup contract as the
   // location picker's preview and the Saved Routes route preview, so the app
   // has one preview box instead of a per-widget copy (user request).

@@ -2096,6 +2096,50 @@
     try { return RH.routeElevationProfile(data) || null; } catch (_) { return null; }
   }
 
+  /** THE ELEVATION CHIP IS THE CHART'S OWN DOOR (user report 2026-12-12:
+   *  "tapping here [the Elevation chip] should do the same as tapping [the
+   *  chart]"). The card's sparkline opens the INTERACTIVE profile
+   *  (`ElevationProfile.openProfileDialog`), so the chip lands on that same
+   *  surface instead of the briefing, which put the figures one modal away from
+   *  the chart they describe. The fallbacks are the Elevation card's own: the
+   *  widget's full panel, then the inspector. A press that opens nothing
+   *  announces nothing. */
+  function _openProfileDoor(data) {
+    var profile = _planProfile(data);
+    var EP = (typeof window !== 'undefined') ? window.ElevationProfile : null;
+    var totalKm = (profile && typeof profile.distance === 'number' && profile.distance > 0)
+      ? profile.distance
+      : (Number(data && data.distance) || 0);
+    try {
+      if (EP && typeof EP.openProfileDialog === 'function' && profile
+          && Array.isArray(profile.points) && profile.points.length >= 2) {
+        var stops = (totalKm > 0 && typeof EP.stopsAlongRoute === 'function')
+          ? (EP.stopsAlongRoute(data, profile.points, totalKm) || []) : [];
+        var cursorKm = (typeof EP.gpsCursorKm === 'function') ? EP.gpsCursorKm(data) : null;
+        var opened = EP.openProfileDialog({
+          pts: profile.points,
+          totalKm: totalKm,
+          stops: stops,
+          routeName: _routeName(data) || '',
+          initialKm: (cursorKm != null && cursorKm > 0) ? cursorKm : 0,
+          title: _t('widget.tripRoute.detail.elevation', 'Elevation')
+        });
+        if (opened) return true;
+      }
+    } catch (_) { /* fall through to the panel seams */ }
+    try {
+      if (typeof window.globalOpenWidgetFullPanel === 'function'
+          && window.globalOpenWidgetFullPanel('ElevationProfile')) return true;
+    } catch (_) { /* fall through */ }
+    try {
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('ElevationProfileFull');
+        return true;
+      }
+    } catch (_) { /* no elevation surface on this shell */ }
+    return false;
+  }
+
   // The stop times are the itinerary schedule's own (the plan the timeline
   // renders), matched by waypoint id, then index, then name — never re-derived.
   function _planSchedule() {
@@ -2467,16 +2511,9 @@
     if (profBtn && typeof profBtn.addEventListener === 'function') {
       profBtn.addEventListener('click', function (ev) {
         if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        var profile = _planProfile(data);
-        var EP = (typeof window !== 'undefined') ? window.ElevationProfile : null;
-        if (!profile || !EP || typeof EP.openProfileDialog !== 'function') return;
-        try {
-          EP.openProfileDialog({
-            pts: profile.points,
-            totalKm: profile.distance,
-            title: _t('widget.tripRoute.detail.elevation', 'Elevation')
-          });
-        } catch (_) { /* the figures above remain the profile's own */ }
+        // ONE door for the profile (see `_openProfileDoor`): the button inside
+        // the briefing opens exactly what the chip and the sparkline open.
+        _openProfileDoor(data);
       });
     }
     // Land where the door said: a chip that opens the top of the dialog makes
@@ -3318,6 +3355,8 @@
         if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
         var want = '';
         try { want = planBtn.getAttribute('data-tr-plan-open') || ''; } catch (_) { want = ''; }
+        // Elevation is the chart's door, not a section of the briefing.
+        if (want === 'elev') { _openProfileDoor(data); return; }
         _openBrief(data, _planBriefing(), want || 'timing');
         return;
       }
