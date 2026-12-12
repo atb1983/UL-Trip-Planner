@@ -2308,6 +2308,9 @@
       _ensureCss();
       if (!_tripHasStarted()) {
         var notStartedApi = show({
+          // A SHEET, NOT AN ALERT: no icon, no gradient frame, `dialog` not
+          // `alertdialog` (user request 2026-12-12).
+          sheet: true,
           title: _t('widget.hydration.onTrailTitle', 'On trail'),
           messageHtml: onTrailNotStartedHtml(),
           closeOnly: true,
@@ -2358,6 +2361,7 @@
       // find the row first (user request 2026-11-25).
       var guideName = String((opts && opts.guide) || '').trim();
       var api = show({
+        sheet: true,
         title: _t('widget.hydration.onTrailTitle', 'On trail'),
         messageHtml: onTrailBodyHtml(items, _dayState(day), {
           progress: _progress(items, _dayKey(day)), units: _unitsProgress(items, _dayKey(day)),
