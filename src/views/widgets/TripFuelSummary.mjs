@@ -201,6 +201,19 @@ function _fmtTrace(n) {
   return (Math.abs(r - Math.round(r)) < 1e-9) ? String(Math.round(r)) : String(r);
 }
 
+/** The mass the plan's picks carry: the engine's own `foodToCarryKg` (the
+ *  picked meals' dry weight) when it states one, else its requirement. */
+function foodKgInPlan() {
+  try {
+    var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+    var res = (hsc && typeof hsc.tripPlanResult === 'function') ? (hsc.tripPlanResult() || {}) : {};
+    var picked = Number((res.resupply || {}).foodToCarryKg);
+    if (isFinite(picked) && picked > 0) return picked;
+    var kg = Number(res.foodKg);
+    return (isFinite(kg) && kg > 0) ? kg : 0;
+  } catch (_) { return 0; }
+}
+
 /** "0.8 L drunk · 1.2 L in plan" — the pair that sits UNDER a remainder
  *  headline, so the total is stated as context instead of as the answer. */
 function _againstPlan(taken, plan, unit, keyTaken, wordTaken) {
@@ -317,6 +330,25 @@ export function renderTripFuelSummary(opts) {
   // WHICH SUMMARY THIS IS: on a started trip the block must not read "Before you
   // leave". It asks the same pre-departure seam the card's next-intake CTAs use.
   var preStart = _tripPreStart();
+  // WHAT THE BAG HOLDS vs WHAT THE STOPS SUPPLY (user report 2026-12-12: the
+  // tile said "4.2 L · Water to carry" while the hydration card beneath it said
+  // "3,0 / 4,2 L" and its resupply pill "1.2 L to restock"). The plan's total is
+  // what the TRIP needs; the bag can only hold the carry cap. The tile states
+  // the cap and names the rest as gathered on the way — the same split the
+  // planner card and the water orb already state.
+  var capL = 0;
+  var needL = Math.max(0, Number(s.waterL) || 0);
+  try {
+    var _rs = null;
+    var _hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+    if (_hsc && typeof _hsc.tripPlanResult === 'function') {
+      var _plan = _hsc.tripPlanResult() || {};
+      _rs = _plan.resupply || null;
+    }
+    if (_rs) capL = Math.max(0, Number(_rs.waterCarryCapacityL) || 0);
+  } catch (_) { capL = 0; }
+  var packL = (capL > 0 && needL > capL) ? capL : needL;
+  var gatherL = Math.max(0, Math.round((needL - packL) * 10) / 10);
   // CONSUMED AND LEFT, on trail only. AND THE LEFT FIGURE LEADS. The remainder
   // is the headline in the tile's own unit, the caption says "left" in words,
   // and the small line states what has been taken against the plan — the total
@@ -329,9 +361,11 @@ export function renderTripFuelSummary(opts) {
   var foodProg = '';
   var saltProg = '';
   if (logged) {
-    if (s.waterL > 0) {
-      waterLeft = Math.max(0, s.waterL - (Number(logged.waterL) || 0));
-      waterProg = _againstPlan(logged.waterL, s.waterL, 'L', 'widget.nearbyTrails.fuelDrunk', 'drunk');
+    // The remainder is measured against what the BAG holds, not the trip's whole
+    // need: the rest is picked up on the way and was never in the pack.
+    if (packL > 0) {
+      waterLeft = Math.max(0, packL - (Number(logged.waterL) || 0));
+      waterProg = _againstPlan(logged.waterL, packL, 'L', 'widget.nearbyTrails.fuelDrunk', 'drunk');
     }
     if (s.foodKg > 0) {
       foodLeft = Math.max(0, s.foodKg * 1000 - (Number(logged.foodG) || 0));
@@ -363,7 +397,7 @@ export function renderTripFuelSummary(opts) {
   }
   var waterVal = (waterLeft != null)
     ? (_fmtTrace(waterLeft) + ' L')
-    : (s.waterL > 0 ? _fmtLitres(s.waterL) : dash);
+    : (packL > 0 ? _fmtLitres(packL) : dash);
   // Water: the drinks the timeline plans, else the sources on the route (a trip
   // with no timeline yet still knows where the water is).
   var waterLabel = _t(waterLeft != null ? 'widget.nearbyTrails.fuelWaterLeft' : 'widget.nearbyTrails.fuelWater',
@@ -373,6 +407,13 @@ export function renderTripFuelSummary(opts) {
       : (waterStops > 0
         ? ' \u00b7 ' + _t('widget.nearbyTrails.waterStopsCount', '{n} water stops').replace('{n}', String(waterStops))
         : ''));
+  // …and the litres the stops supply go UNDER the figure, where the on-trail
+  // pair sits: the tile then reads exactly like the planner's own sentence
+  // ("3 L water · 3.8 L to gather on the way").
+  if (!waterProg && gatherL > 0) {
+    waterProg = _t('panel.hydrationNutrition.carrySumGather', '{n} L to gather on the way')
+      .replace('{n}', _fmtTrace(gatherL));
+  }
   var saltVal = (saltLeft != null)
     ? _fmtTrace(saltLeft)
     : (s.electrolytes > 0
@@ -383,7 +424,14 @@ export function renderTripFuelSummary(opts) {
   var foodBreaks = s.foodBreaks > 0;
   var foodCount = foodBreaks ? s.foodBreaks : (s.meals > 0 ? s.meals : foodStops);
   if (s.foodKcal > 0 && foodProg && foodProg.indexOf('kcal') === -1) foodProg += ' \u00b7 ' + String(s.foodKcal) + ' kcal';
-  if (!foodProg && s.foodKcal > 0) foodProg = String(s.foodKcal) + ' kcal' + (s.foodKg > 0 ? ' \u00b7 ' + String(Math.round(s.foodKg * 1000)) + ' g in plan' : '');
+  if (!foodProg && s.foodKcal > 0) foodProg = String(s.foodKcal) + ' kcal' + (s.foodKg > 0 ? ' \u00b7 ' + String(Math.round(foodKgInPlan() * 1000)) + ' g in plan' : '');
+  // ONE MASS ON BOTH SURFACES (user report 2026-12-12: the planner's line said
+  // "1.06 kg food" while this tile said "1130 g in plan"). `foodToCarryKg` IS
+  // the picked meals' dry weight — the figure the carry cap applies to — so the
+  // tile states that mass when the engine was told it.
+  if (foodProg && s.foodKcal > 0 && foodProg.indexOf(' g in plan') !== -1) {
+    foodProg = String(s.foodKcal) + ' kcal \u00b7 ' + String(Math.round(foodKgInPlan() * 1000)) + ' g in plan';
+  }
   var mealVal = (foodCount > 0 ? String(foodCount) : dash);
   var mealLabel = _t(foodLeft != null ? 'widget.nearbyTrails.fuelMealsLeft' : 'widget.nearbyTrails.fuelMeals',
     foodLeft != null ? 'Meals left' : 'Meals');

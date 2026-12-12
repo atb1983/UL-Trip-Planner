@@ -539,6 +539,35 @@ async function runTests() {
     t.assert(html.indexOf('.wr-fuel{') !== -1, 'the card carries the block\u2019s stylesheet');
   });
 
+  await tester.group('the trip summary states what the bag carries and what the stops supply', (t) => {
+    // User report 2026-12-12: the tile said "4.2 L · Water to carry" while the
+    // card beneath it said "3,0 / 4,2 L" and the planner's line "3 L water ·
+    // 3.8 L to gather on the way". The plan's total is the TRIP's need; the bag
+    // holds the carry cap, and the rest is picked up on the way.
+    const sb = buildSandbox({});
+    sb.sandbox.window.HydrationScenarioCalculator = {
+      tripPlanResult: () => ({
+        totalWater: 4.2, electrolytes: 6, foodKg: 1.13, totalCalories: 4525,
+        people: [{ meals: [{}, {}, {}, {}] }],
+        resupply: { waterCarryCapacityL: 3, foodToCarryKg: 1.06, legsNeedingResupply: [] }
+      })
+    };
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { waterTargetL: 3 } });
+    const html = slot._innerHTML;
+    const start = html.indexOf('class="wr-fuel-tile wr-fuel-tile--water"');
+    const waterTile = start === -1 ? '' : html.slice(start, html.indexOf('wr-fuel-tile--resupply', start));
+    t.assert(/<span class="wr-fuel-val">3 L<\/span>/.test(waterTile),
+      'the water tile states the 3 L the bag holds, not the trip\u2019s 4.2 L (got ' + waterTile + ')');
+    t.assert(/1\.2 L to gather on the way/.test(waterTile),
+      'and names the rest as gathered on the way (got ' + waterTile + ')');
+    const foodStart = html.indexOf('class="wr-fuel-tile wr-fuel-tile--food"');
+    const foodTile = foodStart === -1 ? '' : html.slice(foodStart, html.indexOf('wr-fuel-tile--salt', foodStart));
+    t.assert(/1060 g in plan/.test(foodTile),
+      'the food tile states the picks\u2019 own mass, the one the planner states (got ' + foodTile + ')');
+  });
+
   await tester.group('a card mounted before the start follows the trip when it begins', (t) => {
     // User report 2026-12-03: "the trip started, but this doesn't seem to be
     // notified". The card heard the plan's steps and the consumption log, but
