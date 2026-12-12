@@ -1064,6 +1064,16 @@ if (typeof window !== 'undefined') {
         destinationLon: (typeof d.destinationLon === 'number') ? d.destinationLon : null,
         startDate: d.startDate || null,
         durationDays: (typeof d.durationDays === 'number') ? d.durationDays : null,
+        // THE TRIP'S SHAPE, which is what the WINDOW is made of. An overnight
+        // plan ends at the next day's sunrise; without this the derived state
+        // looked like a day trip, and `tdTripEndDate` fell to its 1-day branch
+        // (sunset − 30) — so this card read "Dec 12 06:41 → Dec 12 17:24" beside
+        // the Active Trip's own "Dec 12 06:41 → Dec 13 08:37" for one trip
+        // (user report 2026-12-12: "showing the wrong trip window"). The draft
+        // stores the shape as `durationSource`; `tripType` is the spelling a
+        // boot patch and a restored record carry.
+        durationSource: d.durationSource || d.tripType || '',
+        tripType: d.tripType || '',
         // The score inputs the draft owns (user report 2026-10-18: the
         // briefing/AT Conditions card scored differently from the Score
         // widget for one trip). Without these, tdEnvScoreDraft(state) graded

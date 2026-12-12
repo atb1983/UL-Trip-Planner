@@ -8377,6 +8377,26 @@ async function runTests() {
         + JSON.stringify({ a: derived && derived.activity, i: derived && derived.intensity, d: derived && derived.distance }) + ')');
     t.assert(derived && Array.isArray(derived.destinations),
       'derive-state: destination labels are carried for a destination-<n> forecast selection');
+    // THE SHAPE travels too (user report 2026-12-12: "showing the wrong trip
+    // window"). An overnight draft ends at the next day's sunrise, and
+    // `tdTripEndDate` can only know that from `durationSource`/`tripType` —
+    // without them this derived state ended the trip at the same day's sunset
+    // ("Dec 12 06:41 → Dec 12 17:24" beside the Active Trip's "Dec 13 08:37").
+    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Sierra', originName: 'Sierra', destination: 'Bighorn',
+      startDate: '2099-08-14T06:41', durationDays: 1.08, durationSource: 'overnight',
+      activity: 'walk', intensity: 'low', distance: 18,
+    }));
+    const derivedNight = sb.sandbox.window.ConditionsPreview._deriveState();
+    t.assert(derivedNight && derivedNight.durationSource === 'overnight',
+      'derive-state: the overnight shape survives the draft→state mapping (got '
+        + (derivedNight && derivedNight.durationSource) + ')');
+    t.assert(typeof sb.sandbox.tdTripEndDate === 'function',
+      'derive-state: the canonical end rule is loaded (precondition)');
+    const nightEnd = sb.sandbox.tdTripEndDate(derivedNight || {});
+    t.assert(nightEnd instanceof Date && nightEnd.getDate() !== 14,
+      'derive-state: an overnight trip ends on the NEXT day, not at the same sunset (got '
+        + (nightEnd instanceof Date ? nightEnd.toString() : nightEnd) + ')');
 
     // (h) A COMPLETE live scratch state (origin + startDate) still wins —
     //     the briefing reflects in-progress designer edits (same trip).
