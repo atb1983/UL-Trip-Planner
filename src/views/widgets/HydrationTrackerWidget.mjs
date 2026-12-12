@@ -39,6 +39,7 @@ import { mealPlanLineHtml, wireMealPlanLine } from '/js/widgets/MealPlanDoorway.
 // dialog's ticks are one log.
 import { openOnTrailDialog, onTrailCardSummary, logOnTrailUse, undoOnTrailUse, onTrailQuickAmounts, toggleOnTrailItem } from '/js/widgets/HydrationOnTrailDialog.mjs';
 import { openResupplyDialog } from '/js/widgets/ResupplyDialog.mjs';
+import { renderTripFuelSummary } from '/js/widgets/TripFuelSummary.mjs';
 // The verdict (AUTO owns the rows / MANUAL = checklist presence) and the
 // plugin gate are owned with the keys they read: GearPackCore.
 import { gearPackPlanSyncState, gearPackPlanRowNames, _isPluginEnabled } from '/js/widgets/GearPackCore.mjs';
@@ -49,7 +50,42 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
 
   'use strict';
 
-  var CSS = ''
+  // THE TRIP SUMMARY'S OWN RULES (moved with the block, user instruction
+// 2026-12-12: "move here: class=widget hydration-tracker-widget"). The
+// classes keep their `wr-` names so the markup, the tests and the
+// tile-by-tile contract did not have to be renamed with the move.
+var FUEL_CSS = ''
+  + '.wr-fuel{display:flex;flex-direction:column;gap:8px;background:linear-gradient(160deg,rgba(6,182,212,0.10),rgba(15,23,42,0.55));border:1px solid var(--border-subtle,rgba(255,255,255,0.10));border-radius:12px;padding:12px;}'
+  + '.wr-fuel-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}'
+  + '.wr-fuel-title{font-size:9px;font-weight:850;letter-spacing:.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
+  + '.wr-fuel-sub{font-size:9.5px;color:var(--text-tertiary,#64748b);}'
+  + '.wr-fuel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}'
+  + '.wr-fuel-tile{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));}'
+  + '.wr-fuel-top{display:flex;align-items:center;gap:6px;min-width:0;}'
+  + '.wr-fuel-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:14px;height:14px;color:var(--text-secondary,#94a3b8);}'
+  + '.wr-fuel-ico svg{width:14px;height:14px;}'
+  + '.wr-fuel-val{font-family:var(--font-display,Sora,sans-serif);font-size:16px;font-weight:850;color:var(--text-primary,#f8fafc);line-height:1.15;overflow-wrap:anywhere;}'
+  + '.wr-fuel-lbl{font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.25;}'
+  + '.wr-fuel-prog{font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.25;font-variant-numeric:tabular-nums;}'
+  + '.wr-fuel-tile--water{position:relative;}'
+  + '.wr-fuel-badge{position:absolute;top:6px;right:6px;padding:1px 5px;border-radius:999px;font:850 9px/1.4 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.2px;border:1px solid transparent;pointer-events:none;}'
+  + '.wr-fuel-badge--in{color:#6ee7b7;background:rgba(16,185,129,.18);border-color:rgba(16,185,129,.45);}'
+  + '.wr-fuel-badge--out{color:#fca5a5;background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.42);}'
+  + '.wr-fuel-tile--press{appearance:none;-webkit-appearance:none;font:inherit;text-align:left;color:inherit;cursor:pointer;min-height:44px;box-sizing:border-box;}'
+  + '.wr-fuel-tile--press:hover{background:rgba(255,255,255,0.07);border-color:rgba(56,189,248,0.38);}'
+  + '.wr-fuel-tile--press:active{background:rgba(255,255,255,0.03);}'
+  + '.wr-fuel-tile--press:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
+  + '.wr-fuel-tile--water .wr-fuel-val{color:#67e8f9;}'
+  + '.wr-fuel-tile--salt .wr-fuel-val{color:#c4b5fd;}'
+  + '.wr-fuel-tile--food .wr-fuel-val{color:#fcd34d;}'
+  + '.wr-fuel-tile--resupply .wr-fuel-val{color:#7dd3fc;}'
+  + '.wr-fuel-tile--water .wr-fuel-ico{color:#67e8f9;}'
+  + '.wr-fuel-tile--salt .wr-fuel-ico{color:#c4b5fd;}'
+  + '.wr-fuel-tile--food .wr-fuel-ico{color:#fcd34d;}'
+  + '.wr-fuel-tile--resupply .wr-fuel-ico{color:#7dd3fc;}'
+  + '.wr-empty-cat{text-align:center;padding:10px;font-size:10px;color:var(--text-tertiary,#64748b);border:1px dashed var(--border-subtle,rgba(255,255,255,0.10));border-radius:8px;}';
+
+var CSS = ''
     // Demo badge in the header: push it to the right edge, flush before the
     // WAM ⋯ trigger. The shared `.widget .w-h .wam-trigger` pushes the ⋯
     // right with margin-left:auto; to keep the badge directly to its left
@@ -1922,12 +1958,19 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // the briefing's carry targets and pack/meal doorways (user request
     // 2026-11-25). The log row and the resupply warning are shared by both.
     var onTrail = _inActiveTrip() && _tripHasStarted();
+    // THE TRIP'S FUELLING SUMMARY (user instruction 2026-12-12: "move here:
+    // class=widget hydration-tracker-widget"). Read from the plan the trip
+    // holds and the day's log — never re-derived here — so this card states the
+    // same water, food and tabs the rest of the app does. A surface that cannot
+    // read the plan draws nothing rather than an empty frame.
+    var fuelHtml = '';
+    try { fuelHtml = renderTripFuelSummary() || ''; } catch (_) { fuelHtml = ''; }
     var bodyHtml = onTrail
       // On trail the CARDS are the log: the day's log row that used to sit beside
       // them repeated the press the water and food cards already offer (user
       // request 2026-12-02). The plan's own resupply warning still follows.
-      ? ('<div class="ht-body">' + _onTrailHtml(nData) + '</div>')
-      : '<div class="ht-body">'
+      ? ('<div class="ht-body">' + fuelHtml + _onTrailHtml(nData) + '</div>')
+      : '<div class="ht-body">' + fuelHtml
       // ── THE TWO NUMBERS, AS PEERS ───────────────────────────────────────
       // Water and fuel are both "what you carry", so they get equal tiles
       // instead of a big orb with a column squeezed beside it (user request
@@ -2036,7 +2079,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // miniPreview must be a DIRECT child of the .widget wrapper — the
     // registry hides every other direct child in mini mode, so wrapping it
     // inside .ht-root made the collapsed card blank.
-    slotEl.innerHTML = '<style>' + CSS + '</style>'
+    slotEl.innerHTML = '<style>' + CSS + FUEL_CSS + '</style>'
       + window.BaseWidget.container(
         h + miniPreview + '<div class="ht-root">' + bodyHtml + '</div>',
         'hydration-tracker-widget',

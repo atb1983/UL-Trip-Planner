@@ -47,6 +47,14 @@ function stripEsm(src) {
 
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'NearbyTrailsWidget.mjs'), 'utf8');
+// THE FUELLING SUMMARY MOVED (user instruction 2026-12-12): its markup and its
+// fixtures stay, its host changed. `TripFuelSummary.mjs` is evaluated in the same
+// sandbox, so every group below still states the figures the block states — from
+// the module that now owns it.
+const fuelSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripFuelSummary.mjs'), 'utf8');
+function summaryHtml(ctx) {
+  try { return String(vm.runInContext('renderTripFuelSummary({})', ctx) || ''); } catch (_) { return ''; }
+}
 
 function _mockInput(initialValue) {
   const el = createMockElement('input');
@@ -293,7 +301,8 @@ function runSandbox(customGlobals = {}) {
 
   const ctx = vm.createContext(sandbox);
   vm.runInContext(stripEsm(mjsSrc), ctx);
-  return { sandbox: sandbox.window, registered };
+  vm.runInContext(stripEsm(fuelSrc), ctx);
+  return { sandbox: sandbox.window, registered, ctx };
 }
 
 const tester = new SimpleTester();
@@ -502,14 +511,17 @@ const tester = new SimpleTester();
 
     // PRE-TRIP: the same shortfall stays visible, but as summary text — not as
     // an intake prompt, because there is nothing to log yet.
-    const { sandbox: sp } = runSandbox({ HydrationScenarioCalculator: hscResupply });
+    const { sandbox: sp, ctx: spCtx } = runSandbox({ HydrationScenarioCalculator: hscResupply });
     const slotP = createMockElement('div');
     sp.mountNearbyTrailsWidget(slotP, {});
     t.assert(slotP.innerHTML.indexOf('data-wr-cta="resupply"') === -1,
       'no resupply prompt before the trip');
-    t.assert(slotP.innerHTML.indexOf('Mountain Store') !== -1
-      && slotP.innerHTML.indexOf('1.4 L water') !== -1,
-      'the summary still states the resupply stop and its shortfall');
+    const preTripSummary = summaryHtml(spCtx);
+    t.assert(preTripSummary.indexOf('Mountain Store') !== -1
+      && preTripSummary.indexOf('1.4 L water') !== -1,
+      'the summary — its own module now — still states the resupply stop and its shortfall');
+    t.assert(slotP.innerHTML.indexOf('wr-fuel') === -1,
+      'and this card no longer draws it (the hydration card hosts it)');
     // NO TAGGED STOP IS NOT "NOT NEEDED" (user report 2026-12-05: this tile said
     // "Not needed" while the hydration card said "Resupply needed — 2.2 L water
     // · carry limit 3 L · 1.5 kg — no restock stops tagged yet"). The shortfall
@@ -527,10 +539,10 @@ const tester = new SimpleTester();
         scenario: { duration: 10 }
       })
     });
-    const { sandbox: su } = runSandbox({ HydrationScenarioCalculator: hscUntagged });
+    const { sandbox: su, ctx: suCtx } = runSandbox({ HydrationScenarioCalculator: hscUntagged });
     const slotU = createMockElement('div');
     su.mountNearbyTrailsWidget(slotU, {});
-    const fuelU = slotU.innerHTML;
+    const fuelU = summaryHtml(suCtx);
     // The tile carries extra classes now (it is a BUTTON when it states a
     // shortfall), so this locates it by its own class rather than by an exact
     // attribute string — and reads to its own closing tag, which is </button>
@@ -668,7 +680,7 @@ const tester = new SimpleTester();
         scenario: { duration: 10 }
       })
     };
-    const { sandbox } = runSandbox({ HydrationScenarioCalculator: hsc });
+    const { sandbox, ctx } = runSandbox({ HydrationScenarioCalculator: hsc });
     sandbox.RouteUiHelpers.routePoisNearby = function () {
       return [{ poi: { id: 'p1', name: 'Cedar Spring', pointType: 'water', lat: 40.01, lon: -3.01 }, name: 'Cedar Spring', km: null }];
     };
@@ -679,7 +691,12 @@ const tester = new SimpleTester();
         { lat: 40.1, lon: -3.1, name: 'Village', type: 'waypt' }
       ]
     });
-    const html = slot.innerHTML;
+    const cardHtml = slot.innerHTML;
+    // THE SUMMARY IS NOT THIS CARD'S ANY MORE (user instruction 2026-12-12:
+    // "move here: class=widget hydration-tracker-widget"): the figures below are
+    // read from `TripFuelSummary.mjs`, the module that now owns them, out of the
+    // same plan fixture. The places stay this card's subject.
+    const html = summaryHtml(ctx);
     t.assert(html.indexOf('wr-fuel') !== -1, 'pre-trip renders the fuelling summary');
     t.assert(html.indexOf('6.2 L') !== -1, 'water total comes from the plan');
     t.assert(html.indexOf('9 tabs') !== -1, 'electrolyte tabs come from the plan');
@@ -689,13 +706,20 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('2.4 kg') === -1, 'and no longer its weight');
     t.assert(html.indexOf('Meal breaks \u00b7 4') !== -1,
       'meal breaks come from the plan, as the caption (got ' + (html.match(/wr-fuel-lbl">[^<]*Meal[^<]*/) || [''])[0] + ')');
-    t.assert(html.indexOf('1 water stops') !== -1, 'and the water sources on the route are counted');
-    t.assert(html.indexOf('data-wr-cta=') === -1,
+    // No route-stop count here any more: the hydration card has no route to
+    // count (the module takes `opts.waterStops` for a caller that does), so the
+    // water tile states the timeline's drink breaks and never a place count it
+    // cannot see.
+    t.assert(html.indexOf('1 water stops') === -1,
+      'the summary states no route-stop count it cannot see');
+    t.assert(cardHtml.indexOf('data-wr-cta=') === -1,
       'no next-water / next-meal CTA before the trip');
-    t.assert(html.indexOf('Cedar Spring') !== -1, 'a saved place near the route is listed');
-    t.assert(html.indexOf('1 saved place nearby') === -1,
+    t.assert(cardHtml.indexOf('Cedar Spring') !== -1, 'a saved place near the route is listed');
+    t.assert(cardHtml.indexOf('1 saved place nearby') === -1,
       'the saved-places count note is gone \u2014 the head count and the row already state it');
-    t.assert(html.indexOf('wr-saved-chip') !== -1, 'the row still says it is a saved place');
+    t.assert(cardHtml.indexOf('wr-saved-chip') !== -1, 'the row still says it is a saved place');
+    t.assert(cardHtml.indexOf('wr-fuel') === -1,
+      'and this card draws no fuelling summary at all');
   });
 
   await tester.group('11. CTA shows next water recommendation', (t) => {
@@ -787,7 +811,7 @@ const tester = new SimpleTester();
       calculate: () => ({ humanWater: 0.4, totalWater: 0.4 }),
       deriveHydrationRows: () => ([{ name: 'Water Carry 0.4L', item: 'Water Carry', weight: 400, _hydKey: 'water' }]),
     };
-    const { sandbox } = runSandbox({
+    const { sandbox, ctx } = runSandbox({
       HydrationScenarioCalculator: hsc,
       mission_deployed_at: Date.now() - (30 * 60 * 1000),
       atTimelineNextIntake: function () { return rows; },
@@ -830,7 +854,7 @@ const tester = new SimpleTester();
       normalizeScenario: (sc) => sc,
       calculate: () => ({ totalWater: 0.2, electrolytes: 1, foodKg: 0.06, people: [] }),
     };
-    const { sandbox } = runSandbox({
+    const { sandbox, ctx } = runSandbox({
       HydrationScenarioCalculator: hsc,
       mission_deployed_at: Date.now() - (30 * 60 * 1000),
       atTimelineNextIntake: function () {
@@ -845,7 +869,7 @@ const tester = new SimpleTester();
       { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
       { lat: 40.036, lon: -3.036, name: 'Village store', type: 'waypt', pointType: 'food' },
     ] });
-    const html = slot.innerHTML;
+    const html = summaryHtml(ctx);
     // Anchor on the MARKUP (the bare class names also occur in the stylesheet).
     const start = html.indexOf('class="wr-fuel-tile wr-fuel-tile--food"');
     const end = html.indexOf('class="wr-fuel-tile wr-fuel-tile--resupply"', start);
@@ -870,7 +894,7 @@ const tester = new SimpleTester();
     };
     // Stubs ride the sandbox's own globals table, not a `window.X =` write
     // (window-namespace gate).
-    const { sandbox } = runSandbox({
+    const { sandbox, ctx } = runSandbox({
       HydrationScenarioCalculator: hsc,
       mission_deployed_at: Date.now() - (30 * 60 * 1000),
       atDeriveTripState: function () { return 'pre-deploy'; },
@@ -889,10 +913,13 @@ const tester = new SimpleTester();
     const html = slot.innerHTML;
     t.assert(html.indexOf('data-wr-cta="water"') === -1, 'no next-water CTA before departure');
     t.assert(html.indexOf('data-wr-cta="food"') === -1, 'no next-food CTA before departure');
-    t.assert(html.indexOf('wr-fuel-grid') !== -1, 'the summary itself stays (water to carry, food stops, resupply)');
-    t.assert(html.indexOf('Antes de salir') !== -1 || html.indexOf('Before you leave') !== -1
-      || html.indexOf('widget.nearbyTrails.fuelBeforeLeave') !== -1,
+    const fuel = summaryHtml(ctx);
+    t.assert(fuel.indexOf('wr-fuel-grid') !== -1, 'the summary itself stays (water to carry, food stops, resupply)');
+    t.assert(fuel.indexOf('Antes de salir') !== -1 || fuel.indexOf('Before you leave') !== -1
+      || fuel.indexOf('widget.nearbyTrails.fuelBeforeLeave') !== -1,
       '...labelled as the pre-departure summary');
+    t.assert(html.indexOf('wr-fuel') === -1,
+      'and the Nearby card no longer draws it (user instruction 2026-12-12: it moved to the hydration card)');
   });
 
   // User report 2026-12-02: on a STARTED trip the summary still said "Before you
@@ -905,7 +932,7 @@ const tester = new SimpleTester();
       normalizeScenario: (sc) => sc,
       calculate: () => ({ totalWater: 0.2, electrolytes: 1, foodKg: 0.06, people: [] }),
     };
-    const { sandbox } = runSandbox({
+    const { sandbox, ctx } = runSandbox({
       HydrationScenarioCalculator: hsc,
       mission_deployed_at: Date.now() - (30 * 60 * 1000),
       atDeriveTripState: function () { return 'active'; },
@@ -915,7 +942,7 @@ const tester = new SimpleTester();
       { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
       { lat: 40.036, lon: -3.036, name: 'Village store', type: 'waypt', pointType: 'food' },
     ] });
-    const html = slot.innerHTML;
+    const html = summaryHtml(ctx);
     t.assert(html.indexOf('class="wr-fuel-sub"') !== -1,
       'the sub is its own node beside the title');
     t.assert(/wr-fuel-sub"[^>]*>(On the trail|En ruta)</.test(html),
@@ -968,7 +995,7 @@ const tester = new SimpleTester();
       calculate: () => ({ totalWater: 0.2, electrolytes: 1, foodKg: 0.06, totalCalories: 210, people: [] }),
     };
     let asked = 0;
-    const { sandbox } = runSandbox({
+    const { sandbox, ctx } = runSandbox({
       HydrationScenarioCalculator: hsc,
       atTimelineIntakeCounts: function () {
         asked++;
@@ -980,7 +1007,7 @@ const tester = new SimpleTester();
       { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
       { lat: 40.036, lon: -3.036, name: 'Cedar Spring', type: 'waypt', pointType: 'water' },
     ] });
-    const html = slot.innerHTML;
+    const html = summaryHtml(ctx);
     t.assert(asked > 0, 'the card asks the timeline for its intake rows');
     const waterStart = html.indexOf('class="wr-fuel-tile wr-fuel-tile--water"');
     const waterTile = html.slice(waterStart, html.indexOf('wr-fuel-tile--salt', waterStart));
@@ -1002,7 +1029,7 @@ const tester = new SimpleTester();
       normalizeScenario: (sc) => sc,
       calculate: () => ({ totalWater: 1.2, electrolytes: 2, foodKg: 1.5, totalCalories: 1475, people: [] }),
     };
-    const { sandbox } = runSandbox({
+    const { sandbox, ctx } = runSandbox({
       HydrationScenarioCalculator: hsc,
       mission_deployed_at: Date.now() - (30 * 60 * 1000),
       atDeriveTripState: function () { return 'active'; },
@@ -1019,7 +1046,7 @@ const tester = new SimpleTester();
       { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
       { lat: 40.036, lon: -3.036, name: 'Cedar Spring', type: 'waypt', pointType: 'water' },
     ] });
-    const html = slot.innerHTML;
+    const html = summaryHtml(ctx);
     // Slice on the MARKUP class, not the class name: the widget's own CSS names
     // every tile, so a bare `indexOf('wr-fuel-tile--food')` lands in the styles.
     const at = (cls) => html.indexOf('class="wr-fuel-tile wr-fuel-tile--' + cls + '"');
@@ -1066,7 +1093,7 @@ const tester = new SimpleTester();
       normalizeScenario: (sc) => sc,
       calculate: () => ({ totalWater: 1.2, electrolytes: 2, foodKg: 1.5, totalCalories: 1475, people: [] }),
     };
-    const { sandbox } = runSandbox({
+    const { sandbox, ctx } = runSandbox({
       HydrationScenarioCalculator: hsc,
       mission_deployed_at: Date.now() - (30 * 60 * 1000),
       atDeriveTripState: function () { return 'active'; },
@@ -1082,7 +1109,7 @@ const tester = new SimpleTester();
     sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
       { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
     ] });
-    const html = slot.innerHTML;
+    const html = summaryHtml(ctx);
     const waterTile = html.slice(html.indexOf('class="wr-fuel-tile wr-fuel-tile--water"'),
       html.indexOf('class="wr-fuel-tile wr-fuel-tile--resupply"'));
     t.assert(/0\.8 L drunk/.test(waterTile),
@@ -1112,7 +1139,7 @@ const tester = new SimpleTester();
     gain.sandbox.mountNearbyTrailsWidget(gainSlot, { waypoints: [
       { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
     ] });
-    const gainHtml = gainSlot.innerHTML;
+    const gainHtml = summaryHtml(gain.ctx);
     const gainTile = gainHtml.slice(gainHtml.indexOf('class="wr-fuel-tile wr-fuel-tile--water"'),
       gainHtml.indexOf('class="wr-fuel-tile wr-fuel-tile--resupply"'));
     t.assert(/class="wr-fuel-badge wr-fuel-badge--in"/.test(gainTile)
@@ -1130,7 +1157,7 @@ const tester = new SimpleTester();
       normalizeScenario: (sc) => sc,
       calculate: () => ({ totalWater: 1.2, electrolytes: 2, foodKg: 1.5, totalCalories: 1475, people: [] }),
     };
-    const { sandbox } = runSandbox({
+    const { sandbox, ctx } = runSandbox({
       HydrationScenarioCalculator: hsc,
       JournalService: {
         readIntake: () => ([]),
@@ -1141,7 +1168,7 @@ const tester = new SimpleTester();
     sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
       { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
     ] });
-    const html = slot.innerHTML;
+    const html = summaryHtml(ctx);
     t.assert(html.indexOf('class="wr-fuel-prog"') === -1,
       'no consumed line before the walk begins (got '
         + (html.match(/class="wr-fuel-prog">[^<]*/) || [''])[0] + ')');
@@ -1228,7 +1255,7 @@ const tester = new SimpleTester();
       calculate: () => ({ totalWater: 1.2, electrolytes: 1, foodKg: 0.1, people: [] })
     };
     const mapCalls = [];
-    const { sandbox } = runSandbox({
+    const { sandbox, ctx } = runSandbox({
       HydrationScenarioCalculator: hsc,
       globalShowPanel: function (id, panelProps) { mapCalls.push({ id: id, props: panelProps }); return true; },
       atTimelineIntakeCounts: function () { return { water: 2, food: 1, electrolyte: 3, total: 6 }; }
@@ -1246,8 +1273,13 @@ const tester = new SimpleTester();
       'the POI row states its distance from the home base');
     t.assert(html.indexOf('near route') === -1,
       'the value-less near-route chip is replaced by that distance');
-    t.assert(/Electrolytes[^<]*\u00b7 3 doses/.test(html),
+    // THE SALT DOSES MOVED WITH THE BLOCK (user instruction 2026-12-12): the tile
+    // is `TripFuelSummary`'s now, so it is read from there — with the plane's own
+    // timeline counts, the same fixture.
+    t.assert(/Electrolytes[^<]*\u00b7 3 doses/.test(summaryHtml(ctx)),
       'the salt tile states how many electrolyte doses the route plans');
+    t.assert(html.indexOf('wr-fuel') === -1,
+      'and this card draws no fuelling tiles at all');
     t.assert(/data-wr-poi-lat="40.05"/.test(html) && /role="button"/.test(html),
       'the row is a map control (coordinates + button semantics)');
     const rows = slot.querySelectorAll('[data-wr-poi-lat]');
