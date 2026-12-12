@@ -1997,12 +1997,11 @@ var AT_HERO_TEMPLATE = `
       <button type="button" class="at-trip-more-btn" id="at-trip-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="Trip options" data-i18n-aria-label="at.hero.more.label">⋯</button>
       <div class="at-trip-more-menu" id="at-trip-more-menu" role="menu">
         <!-- Labels ride a nested [data-i18n] span so the walker's textContent
-             assignment never wipes the emoji (same pattern as the category
+             assignment never wipes the icon (same pattern as the category
              pills and the Wrap-hub cards). -->
-        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="social-share">${(window.UL_ICONS || {}).svgShare || '📲'} <span data-i18n="at.more.socialShare">Social Share Card</span></button>
-        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="add-to-calendar">${(window.UL_ICONS || {}).svgCalendar || '📅'} <span data-i18n="at.more.addToCalendar">Add to calendar</span></button>
-        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-pdf">${(window.UL_ICONS || {}).svgExport || '📄'} <span data-i18n="at.more.exportPdf">Export PDF</span></button>
-        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-gpx">${(window.UL_ICONS || {}).svgExport || '📍'} <span data-i18n="at.more.exportGpx">Export GPX (route)</span></button>
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="social-share"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.6 13.5 6.8 4"></path><path d="m15.4 6.5-6.8 4"></path></svg> <span data-i18n="at.more.socialShare">Social Share Card</span></button>
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="add-to-calendar">${(window.UL_ICONS || {}).svgCalendar || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2"></rect><path d="M3.5 10h17"></path><path d="M8 3v4"></path><path d="M16 3v4"></path></svg>'} <span data-i18n="at.more.addToCalendar">Add to calendar</span></button>
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-pdf"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 13V3"></path><path d="m7 8 5-5 5 5"></path><path d="M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"></path></svg> <span data-i18n="at.more.export">Export</span></button>
         <span class="at-more-sep" aria-hidden="true"></span>
         <button type="button" class="at-trip-more-item danger" role="menuitem" data-at-action="discard">${(window.UL_ICONS || {}).svgTrash || ''} <span data-i18n="at.more.discard">Discard Trip</span></button>
       </div>
@@ -14857,12 +14856,13 @@ function atWireHeaderMore(canvas) {
         } catch (_) {}
       } else if (action === 'export-pdf') {
         try {
-          // THE SAME document the wrap hub's PDF Report row and the Trip Details
-          // drawer produce (user request: "route the hero's ⋯ Export PDF item
-          // through the same shared trip-pack export"). This item used to fall
-          // back to the legacy summary service on its own ladder, so the hero
-          // could export a different report than the card one click away.
-          atExportTripPdf(ev, atReadTripDraft());
+          // Open the same export dialog as the wrap hub Export card (PDF / GPX / Card).
+          var exportCard = canvas.querySelector('#at-wrap-card-export') || document.getElementById('at-wrap-card-export');
+          if (exportCard && typeof exportCard.click === 'function') {
+            exportCard.click();
+          } else {
+            atExportTripPdf(ev, atReadTripDraft());
+          }
         } catch (_) {}
       } else if (action === 'email-route') {
         // Hands the route to the walker's OWN mail app — no server, no address
@@ -29007,30 +29007,34 @@ function atShowArchivedJournalReview(entry) {
 function atOpenWrapExportDialog(actions) {
   if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
   var handlers = (actions && typeof actions === 'object') ? actions : {};
-  function row(kind, ico, titleKey, titleFallback, subKey, subFallback) {
+  function row(kind, icoSvg, tintStyle, titleKey, titleFallback, subKey, subFallback) {
     var title = _atT(titleKey, titleFallback);
     return '<button type="button" class="at-wrap-export-item" data-at-wrap-export="' + kind + '"' +
       ' aria-label="' + atFinishEsc(title) + '">' +
-      '<span class="at-wrap-export-ico" aria-hidden="true">' + ico + '</span>' +
+      '<span class="at-wrap-export-ico" aria-hidden="true" style="' + tintStyle + '">' + icoSvg + '</span>' +
       '<span class="at-export-dialog-txt">' +
         '<span class="at-wrap-export-txt">' + atFinishEsc(title) + '</span>' +
         '<em class="at-wrap-export-sub">' + atFinishEsc(_atT(subKey, subFallback)) + '</em>' +
       '</span>' +
-      '<span class="at-export-dialog-go" aria-hidden="true">\u203A</span>' +
+      '<span class="at-export-dialog-go" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m9 6 6 6-6 6"></path></svg></span>' +
       '</button>';
   }
+  var svgPdf = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"></path><path d="M14 2v5h5"></path><path d="M9 13h6"></path><path d="M9 17h4"></path></svg>';
+  var svgGpx = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>';
+  var svgTrail = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 19h4l2-7 4 7 2-4h4"></path><circle cx="6" cy="7" r="1.5"></circle><circle cx="12" cy="5" r="1.5"></circle><circle cx="18" cy="8" r="1.5"></circle></svg>';
+  var svgCard = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9" r="1.2"></circle><path d="m21 15-4.5-4.5L6 21"></path></svg>';
   var rows = '' +
-    row('pdf', '\uD83D\uDCC4', 'wrapHub.export.pdf', 'PDF Report',
+    row('pdf', svgPdf, 'color:#f87171;background:rgba(248,113,113,.14);border:1px solid rgba(248,113,113,.28);', 'wrapHub.export.pdf', 'PDF Report',
       'wrapHub.export.pdfSub', 'Full summary · Print → Save as PDF') +
     (atWrapHasRoute()
-      ? row('gpx', '\uD83D\uDCCD', 'wrapHub.export.gpx', 'GPX Track',
+      ? row('gpx', svgGpx, 'color:#34d399;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.28);', 'wrapHub.export.gpx', 'GPX Track',
         'wrapHub.export.gpxSub', 'Route waypoints for GPS / navigation')
       : '') +
     (atRecordedTrailCount() > 0
-      ? row('trail', '\uD83E\uDD7E', 'wrapHub.export.trail', 'Recorded Track',
+      ? row('trail', svgTrail, 'color:#60a5fa;background:rgba(96,165,250,.14);border:1px solid rgba(96,165,250,.28);', 'wrapHub.export.trail', 'Recorded Track',
         'wrapHub.export.trailSub', 'Your recorded GPS breadcrumb as GPX')
       : '') +
-    row('card', '\uD83D\uDDBC\uFE0F', 'wrapHub.export.card', 'Social Card',
+    row('card', svgCard, 'color:#c084fc;background:rgba(192,132,252,.14);border:1px solid rgba(192,132,252,.28);', 'wrapHub.export.card', 'Social Card',
       'wrapHub.export.cardSub', 'Shareable trip summary image');
   var body = '<div class="at-export-dialog">' +
     '<p class="at-export-dialog-lead">' +
@@ -29044,7 +29048,7 @@ function atOpenWrapExportDialog(actions) {
     '</div>';
   var overlay = window.globalShowSharedModal({
     id: 'at-export-dialog',
-    icon: '\uD83D\uDCE4',
+    icon: '',
     title: _atT('wrapHub.export.dialogTitle', 'Export this trip'),
     bodyHtml: body
   });
