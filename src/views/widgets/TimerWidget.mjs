@@ -44,9 +44,13 @@
       '</div>' +
       '<div class="ov-timer-row">' +
         '<div class="ov-timer-icon" aria-hidden="true">🕒</div>' +
-        '<div>' +
+        '<div class="ov-timer-col">' +
           '<div class="ov-timer-clock" id="ov-timer" data-bind="ov-timer">--:--</div>' +
           '<div class="ov-timer-sub" id="ov-timer-sub" data-bind="ov-timer-sub">--</div>' +
+        '</div>' +
+        '<div class="ov-timer-col ov-timer-col--lap" id="ov-timer-lap-col" style="display:none;">' +
+          '<div class="ov-timer-clock ov-timer-clock--lap" data-bind="ov-timer-lap">--:--</div>' +
+          '<div class="ov-timer-sub ov-timer-sub--lap">' + _t('widget.timer.lapElapsed', 'Lap elapsed') + '</div>' +
         '</div>' +
       '</div>' +
       '<div class="ov-timer-stats" id="ov-timer-stats">' +
@@ -60,20 +64,10 @@
           '<span class="ts-k">' + _t('widget.timer.daylightLeft', 'Daylight left') + '</span>' +
           '<span class="ts-v" data-bind="ov-timer-daylight">--</span>' +
         '</div>' +
-        '<div class="ov-timer-stat" id="ov-stat-lap" style="display:none;">' +
-          '<span class="ts-ico" aria-hidden="true">🏁</span>' +
-          '<span class="ts-k">' + _t('widget.timer.lapElapsed', 'Lap elapsed') + '</span>' +
-          '<span class="ts-v" data-bind="ov-timer-lap">--</span>' +
-        '</div>' +
         '<div class="ov-timer-stat" id="ov-stat-turnaround" style="display:none;">' +
           '<span class="ts-ico" data-bind="ov-timer-turnaround-ico" aria-hidden="true" style="color:#22c55e"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l2.5 2.5"></path><path d="M16.5 7.5 19 5"></path><path d="M16 5h3v3"></path></svg></span>' +
           '<span class="ts-k" data-bind="ov-timer-turnaround-k">' + _t('widget.timer.timeLeftToReturn', 'Time left to return') + '</span>' +
           '<span class="ts-v" data-bind="ov-timer-turnaround">--</span>' +
-        '</div>' +
-        '<div class="ov-timer-stat" id="ov-stat-range" style="display:none;">' +
-          '<span class="ts-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path></svg></span>' +
-          '<span class="ts-k">' + _t('widget.timer.tripWindow', 'Trip window') + '</span>' +
-          '<span class="ts-v" data-bind="ov-timer-range">--</span>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -489,7 +483,7 @@
     setBind(slotEl, 'ov-timer-daylight', daylight);
     var lap = null;
     if (state === 'active') lap = currentLapLabel(draft);
-    setShow(slotEl, 'ov-stat-lap', !!lap);
+    setShow(slotEl, 'ov-timer-lap-col', !!lap);
     setBind(slotEl, 'ov-timer-lap', lap);
     var tl = (state === 'active') ? timeLeftTarget(draft) : null;
     setShow(slotEl, 'ov-stat-turnaround', !!tl);
@@ -566,18 +560,6 @@
     // Live stat rows (pace + daylight) — real data only.
     var live = refreshLiveRows(slotEl, draft, state);
 
-    // Planned trip window (start – return). Reuses the canonical
-    // `window.atTripRangeLabel` seam (ActiveTripView) that the hero, the
-    // briefing and Insights/Score read; hidden when the draft has no
-    // resolvable start date rather than fabricating a window.
-    var rangeLabel = null;
-    try {
-      if (typeof window !== 'undefined' && typeof window.atTripRangeLabel === 'function') {
-        rangeLabel = window.atTripRangeLabel(draft);
-      }
-    } catch (_) {}
-    setShow(slotEl, 'ov-stat-range', !!rangeLabel);
-    setBind(slotEl, 'ov-timer-range', rangeLabel);
 
     setBind(slotEl, 'ov-mp-timer', timerText);
     setBind(slotEl, 'ov-mp-meta', live.pace || (state === 'active' ? _t('widget.timer.elapsed', 'Elapsed') : subText));
