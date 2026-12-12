@@ -993,8 +993,9 @@ test('a meal picked twice is TWO units of one row, not a press that swallows bot
   const closed = onTrailBodyHtml([tabsRow], {}, {});
   assert.ok(closed.indexOf('data-htot-part="Electrolyte Tabs x7"') !== -1,
     'the count row offers its parts door');
-  assert.equal(closed.indexOf('htot-qty'), -1,
-    'without repeating the x7 the name already states');
+  // THE BADGE RIDES EVERY COUNTED ROW (user request 2026-12-12: "we need the
+  // same [×2 badge] for Electrolyte Tabs x5"). The badge is the plan's count.
+  assert.ok(closed.indexOf('htot-qty') !== -1, 'the count row wears its count badge');
   const openedTabs = onTrailBodyHtml([tabsRow], {}, { openPart: 'Electrolyte Tabs x7' });
   assert.ok(openedTabs.indexOf('data-htot-units="1"') !== -1,
     'opening it offers a unit (the door is not empty)');

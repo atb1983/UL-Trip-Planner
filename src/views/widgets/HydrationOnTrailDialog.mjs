@@ -1293,7 +1293,11 @@
           // …and never beside a name that already states the count: an
           // "Electrolyte Tabs x7" row would have read "x7 … ×7" (user report
           // 2026-12-05).
-          + (countable && unitsTotal > 1 && !(unitsDone > 0) && !onTrailUnits(it.name)
+          // THE BADGE RIDES EVERY COUNTED ROW (user request 2026-12-12: "here we
+          // have a ×2 badge in yellow; we need the same for Electrolyte Tabs
+          // x5"). The name stating "×5" is the row's name, not a second print of
+          // the badge: the badge is the plan's count, in the same yellow.
+          + (countable && unitsTotal > 1 && !(unitsDone > 0)
             ? '<span class="htot-qty" title="' + _esc(_t('widget.hydration.onTrailQtyAria', 'Picked {n} times')
               .replace('{n}', String(unitsTotal))) + '">'
               + _esc('\u00d7' + unitsTotal) + '</span>'
@@ -1307,13 +1311,6 @@
             + ' title="' + _esc(_t('widget.hydration.onTrailCook', 'Step by step')) + '">'
             + '<span class="htot-cook-ico" aria-hidden="true">' + _cookIconHtml() + '</span></button>'
           : '')
-        // The parts door stays open AFTER the row is done: half a serving or
-        // one more tab is a real second helping (user request 2026-12-03).
-        // A MEAL HAS NO PARTS DOOR (user request 2026-12-04): its row press
-        // logs the serving, so the fork button beside it was a second door to
-        // the same act. A bottle keeps its own — 400 ml out of a litre is
-        // neither its quarter nor half, so the ml chooser is the only way to
-        // say it.
         + (partsOn && partsRow
           ? '<button type="button" class="htot-part" data-htot-part="' + _esc(it.name) + '"'
             + ' aria-expanded="' + (partOpen ? 'true' : 'false') + '"'
