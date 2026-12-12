@@ -415,6 +415,36 @@
     } catch (_) { return null; }
   }
 
+  function _campTargetMs(draft, now) {
+    try {
+      if (typeof document !== 'undefined') {
+        var el = document.querySelector('.mn-next-row.pin-camp .mn-next-time');
+        if (el) {
+          var txt = String(el.textContent || '').trim();
+          var m = txt.match(/^(\d{1,2}):(\d{2})$/);
+          if (m) {
+            var d = new Date(now);
+            var ms = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Number(m[1]), Number(m[2]), 0, 0).getTime();
+            if (ms - now < -6 * 3600000) ms += 86400000;
+            return ms;
+          }
+        }
+      }
+    } catch (_) {}
+    try {
+      var d = draft || {};
+      var ct = d.campTime || d.plannedCampTime || '';
+      if (ct) {
+        var m2 = String(ct).match(/(\d{1,2}):(\d{2})/);
+        if (m2) {
+          var nd = new Date(now);
+          return new Date(nd.getFullYear(), nd.getMonth(), nd.getDate(), Number(m2[1]), Number(m2[2]), 0, 0).getTime();
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   function timeLeftTarget(draft) {
     try {
       var d = draft || {};
@@ -436,7 +466,12 @@
         }
       }
       var kind = (overnight && !lastDay) ? 'camp' : 'return';
-      var targetMs = (kind === 'camp') ? sun : (endMs || (!overnight ? sun : null));
+      var targetMs = null;
+      if (kind === 'camp') {
+        targetMs = _campTargetMs(d, now) || sun;
+      } else {
+        targetMs = endMs || (!overnight ? sun : null);
+      }
       if (!targetMs) return null;
       var diff = targetMs - now;
       var label = (kind === 'camp')
@@ -496,6 +531,11 @@
       setBind(slotEl, 'ov-timer-turnaround', tl.value);
       var tlIco = slotEl.querySelector('[data-bind="ov-timer-turnaround-ico"]');
       if (tlIco && tlIco.style) tlIco.style.color = tl.overdue ? '#ef4444' : (tl.kind === 'camp' ? '#f59e0b' : '#22c55e');
+      if (tlIco) {
+        tlIco.innerHTML = tl.kind === 'camp'
+          ? '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 20h18L12 4 3 20Z"></path><path d="M12 12l-3 8"></path><path d="M12 12l3 8"></path></svg>'
+          : '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>';
+      }
     }
     if (!opts.skipPace) {
       setShow(slotEl, 'ov-stat-pace', !!pace);
