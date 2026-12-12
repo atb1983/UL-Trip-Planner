@@ -547,10 +547,13 @@ async function runTests() {
     const sb = buildSandbox({});
     sb.sandbox.window.HydrationScenarioCalculator = {
       tripPlanResult: () => ({
-        totalWater: 4.2, electrolytes: 6, foodKg: 1.13, totalCalories: 4525,
+        totalWater: 4.2, waterToCarryL: 6.1, waterPackedL: 3, electrolytes: 6,
+        foodKg: 1.13, totalCalories: 4525,
         people: [{ meals: [{}, {}, {}, {}] }],
         resupply: { waterCarryCapacityL: 3, foodToCarryKg: 1.06, legsNeedingResupply: [] }
-      })
+      }),
+      // The engine's own split — the ONE seam both the card and the planner use.
+      waterCarrySplit: () => ({ needL: 6.1, packL: 3, gatherL: 3.1, capped: true })
     };
     loadWidget(sb.sandbox);
     const slot = buildMockSlot();
@@ -560,7 +563,7 @@ async function runTests() {
     const waterTile = start === -1 ? '' : html.slice(start, html.indexOf('wr-fuel-tile--resupply', start));
     t.assert(/<span class="wr-fuel-val">3 L<\/span>/.test(waterTile),
       'the water tile states the 3 L the bag holds, not the trip\u2019s 4.2 L (got ' + waterTile + ')');
-    t.assert(/1\.2 L to gather on the way/.test(waterTile),
+    t.assert(/3\.1 L to gather on the way/.test(waterTile),
       'and names the rest as gathered on the way (got ' + waterTile + ')');
     const foodStart = html.indexOf('class="wr-fuel-tile wr-fuel-tile--food"');
     const foodTile = foodStart === -1 ? '' : html.slice(foodStart, html.indexOf('wr-fuel-tile--salt', foodStart));

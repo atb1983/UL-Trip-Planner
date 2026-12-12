@@ -3745,7 +3745,37 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, tripWindowEnded, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, draftWindowHours, tripConditions, resetTripPlan, applyPlanAdjust, petsWaterShare, resetPlanAdjust, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, SANDBOX_ADJUST_BUCKET, CARRY_LIMITS_KEY, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
+/**
+ * THE BAG'S WATER, SPLIT ONE WAY FOR EVERY SURFACE (user report 2026-12-12: the
+ * hydration card said "4.3 L needed · 1.3 L to gather" while the planner said
+ * "3.0 / 6.1 L · gather 3.1 L" for the same trip — "we should have 1 source of
+ * truth for this"). The engine already states both halves: `waterToCarryL` is
+ * the WHOLE load (drinking + cooking + the animals' bottles) and `waterPackedL`
+ * is what the bag can hold against the carry cap. A surface that does its own
+ * subtraction reads `totalWater` (drinking only) and loses the cooking water,
+ * which is exactly what the card did.
+ *
+ * Returns `{ needL, packL, gatherL, capped }` — the load, what the bag holds,
+ * and the rest to pick up. `capped` is true when the stops must supply some.
+ */
+function waterCarrySplit(result) {
+  var r = result || {};
+  var one = function (n) { return Math.round((Number(n) || 0) * 10) / 10; };
+  // THE WHOLE LOAD: the engine's own figure, else the parts it is made of.
+  var need = Number(r.waterToCarryL);
+  if (!(need > 0)) {
+    need = (Number(r.totalWater) || 0) + (Number(r.cookWaterL) || 0);
+  }
+  need = Math.max(0, need);
+  var cap = Math.max(0, Number(r.resupply && r.resupply.waterCarryCapacityL) || 0);
+  var packed = Number(r.waterPackedL);
+  if (!(packed > 0)) packed = (cap > 0 && need > cap) ? cap : need;
+  packed = Math.min(Math.max(0, packed), need);
+  var gather = Math.max(0, Math.round((need - packed) * 100) / 100);
+  return { needL: one(need), packL: one(packed), gatherL: one(gather), capped: gather > 0 };
+}
+
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, tripWindowEnded, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, draftWindowHours, tripConditions, resetTripPlan, applyPlanAdjust, petsWaterShare, resetPlanAdjust, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, SANDBOX_ADJUST_BUCKET, CARRY_LIMITS_KEY, waterCarrySplit, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
   DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
   readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).

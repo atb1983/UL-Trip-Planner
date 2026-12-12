@@ -2112,6 +2112,23 @@ var CSS = ''
         out.waterL += Number(legs[i] && legs[i].waterShortfallL) || 0;
         out.foodKg += Number(legs[i] && legs[i].foodShortfallKg) || 0;
       }
+      /*
+       * THE PLAN'S OWN SPLIT WINS (user report 2026-12-12: this card's pill said
+       * "1.3 L to restock" while the planner said 3.1 L for the same trip, and
+       * asked for one source of truth). This card prices its own scenario — which
+       * does not carry the meals' cooking water — so summing its legs lost that
+       * water. `waterCarrySplit` reads the TRIP's plan, the same figure the
+       * planner's Water Carry row states.
+       */
+      try {
+        var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+        if (hsc && typeof hsc.waterCarrySplit === 'function' && typeof hsc.tripPlanResult === 'function') {
+          var split = hsc.waterCarrySplit(hsc.tripPlanResult() || {});
+          if (split && Number(split.needL) > 0) {
+            out.waterL = split.capped ? Number(split.gatherL) || 0 : 0;
+          }
+        }
+      } catch (_) { /* keep the scenario's own legs */ }
     } catch (_) { /* no plan → no badge */ }
     return out;
   }
