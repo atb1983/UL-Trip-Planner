@@ -715,6 +715,15 @@ function _renderCategoryTabs(activeId, populatedCats) {
 function _renderPoiList(cat, sources) {
   var list = sources || [];
   var icon = POI_CATEGORIES.reduce(function (found, c) { return c.id === cat ? c.icon : found; }, '📍');
+  var _catTint = '';
+  var _catSvg = '';
+  try {
+    var _RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    var _catId = String(cat || '');
+    if (_RH && typeof _RH.pointTypeSvgHtml === 'function') _catSvg = _RH.pointTypeSvgHtml(_catId, 14) || '';
+    if (_RH && typeof _RH.pointTypeTint === 'function') _catTint = _RH.pointTypeTint(_catId) || '';
+  } catch (_) {}
+  var _catIcon = _catSvg || _esc(icon);
   return '<div class="wr-poi-list">'
     + list.map(function (src) {
       var relClass = _poiStatusClass(src.status);
@@ -722,9 +731,9 @@ function _renderPoiList(cat, sources) {
       var kmBadge = src.km != null
         ? '<span class="wr-dist-badge">+' + _fmtKm(src.km) + '</span>'
         : '';
-      return '<div class="wr-source-card wr-source-card--poi ' + src.status + '" data-wr-poi-id="' + _esc(src.id) + '">'
+      return '<div class="wr-source-card wr-source-card--poi ' + src.status + '" data-wr-poi-id="' + _esc(src.id) + '"' + (_catTint ? ' style="border-left:3px solid ' + _esc(_catTint) + ';"' : '') + '>'
         + '  <div class="wr-src-left">'
-        + '    <div class="wr-src-name"><span>' + icon + '</span> ' + _esc(src.name) + '</div>'
+        + '    <div class="wr-src-name"><span aria-hidden="true"' + (_catTint ? ' style="color:' + _esc(_catTint) + '"' : '') + '>' + _catIcon + '</span> ' + _esc(src.name) + '</div>'
         + '    <div class="wr-src-meta">'
         + '      <span>' + _esc(src.type) + '</span>' + (src.flow ? ' · <span style="color:var(--accent,#06b6d4);">' + _esc(src.flow) + '</span>' : '') + (src.lastReport ? ' · <span>🕒 ' + _esc(src.lastReport) + '</span>' : '')
         + '    </div>'
@@ -1719,6 +1728,7 @@ function _renderNearbyPois(props, opts) {
           + ' data-wr-poi-name="' + _esc(src.name || '') + '"'
           + ' aria-label="' + _esc(_t('widget.nearbyTrails.poiOpenMapAria', 'Show {name} on the map').replace('{name}', String(src.name || ''))) + '"'
         : '')
+      + (_poiClr ? ' style="border-left:3px solid ' + _esc(_poiClr) + ';"' : '')
       + '>'
       + '<div class="wr-src-left">'
       + '<div class="wr-src-name"><span aria-hidden="true"' + (_poiClr ? ' style="color:' + _esc(_poiClr) + '"' : '') + '>' + _poiIcon + '</span> ' + _esc(src.name) + '</div>'
