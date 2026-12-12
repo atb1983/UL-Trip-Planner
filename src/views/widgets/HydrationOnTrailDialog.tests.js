@@ -934,8 +934,10 @@ test('resupply: a refill adds water, a drink takes it out, and the block states 
   assert.ok(/data-htot-supply="1"/.test(html), 'the resupply block is its own block');
   // The change is a pill on the top line, not a second sentence (user request
   // 2026-12-12 removed the "found · drunk" line).
-  assert.ok(/htot-delta--in/.test(html) && /htot-delta--out/.test(html),
-    'each change is a pill');
+  // ONE PILL states the day's net (user request 2026-12-12: the two totals had
+  // no start point). It wears the tint of the direction it went.
+  assert.ok(/data-htot-delta="net"/.test(html), 'the change is one pill');
+  assert.ok(/htot-delta--(in|out)/.test(html), 'and it is tinted');
   // THE AMOUNTS, NOT ONE SIZE (user request 2026-12-12: "fill the available
   // width with suggested amounts"): two restock sizes, and the drink sizes the
   // part rule offers.
