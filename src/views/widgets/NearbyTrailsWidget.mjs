@@ -1311,17 +1311,11 @@ function _renderFuelSummary(props) {
   // timeline's meal rows first, then the plan's per-person meals, then the food
   // places on the route — so the caption never disagrees with the plan.
   var foodCount = foodBreaks ? s.foodBreaks : (s.meals > 0 ? s.meals : foodStops);
-  var mealVal = (foodLeft != null)
-    ? (_fmtTrace(foodLeft) + ' g')
-    : (s.foodKcal > 0
-      ? (String(s.foodKcal) + ' kcal')
-      : (s.foodKg > 0
-        ? (s.foodKg + ' kg')
-        : (foodCount > 0 ? String(foodCount) : dash)));
-  var mealLabel = _t(foodLeft != null ? 'widget.nearbyTrails.fuelFoodLeft'
-    : (foodBreaks ? 'widget.nearbyTrails.fuelMealBreaks' : 'widget.nearbyTrails.fuelMeals'),
-    foodLeft != null ? 'Food left' : 'Meal breaks')
-    + (foodCount > 0 ? ' · ' + String(foodCount) : '');
+  if (s.foodKcal > 0 && foodProg && foodProg.indexOf('kcal') === -1) foodProg += ' · ' + String(s.foodKcal) + ' kcal';
+  if (!foodProg && s.foodKcal > 0) foodProg = String(s.foodKcal) + ' kcal' + (s.foodKg > 0 ? ' · ' + String(Math.round(s.foodKg * 1000)) + ' g in plan' : '');
+  var mealVal = (foodCount > 0 ? String(foodCount) : dash);
+  var mealLabel = _t(foodLeft != null ? 'widget.nearbyTrails.fuelMealsLeft' : 'widget.nearbyTrails.fuelMeals',
+    foodLeft != null ? 'Meals left' : 'Meals');
   var resupplyVal = s.resupplyNeeded
     ? (s.resupplyText || _t('widget.nearbyTrails.resupplyNeeded', 'Resupply needed'))
     : (s.hasPlan ? _t('widget.nearbyTrails.fuelNone', 'Not needed') : dash);
