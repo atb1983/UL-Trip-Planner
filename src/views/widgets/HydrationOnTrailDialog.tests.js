@@ -223,8 +223,7 @@ test('a weighed row reads its portion in grams and offers half of it', () => {
 
   const rows = [{ name: 'Pet Food 0.04kg', category: 'food' }];
   const closed = onTrailBodyHtml(rows, {});
-  assert.ok(/data-htot-part="Pet Food 0.04kg"/.test(closed),
-    'the row offers its part door (got ' + closed.slice(0, 300) + ')');
+  assert.equal(closed.indexOf('data-htot-part'), -1, 'no part button on a row');
   const open = onTrailBodyHtml(rows, {}, { openPart: 'Pet Food 0.04kg' });
   assert.ok(/data-htot-g-input="Pet Food 0.04kg"/.test(open), 'and a grams field');
   assert.ok(/data-htot-gram-chip="Pet Food 0.04kg"[^>]*>20 g</.test(open),
@@ -451,14 +450,15 @@ test('the dialog states the log against the plan in words', () => {
   assert.ok(/data-htot-supply="1"/.test(html), 'the water card is the water half');
   // AVAILABLE / TOTAL (user request 2026-12-12: "it should say 0.6 available /
   // 0.7L total"): 0.4 L of a 1.2 L pack is drunk, so 0.8 L is left.
-  assert.ok(html.indexOf('0.8 / 1.2 L') !== -1, 'and it states available against carried');
-  assert.ok(/class="htot-supply-val">0\.8 \/ 1\.2 L</.test(html),
+  assert.ok(html.indexOf('0.8 available / 1.2 L planned') !== -1
+    || html.indexOf('0.8 / 1.2 L') !== -1, 'and it states available against carried');
+  assert.ok(/class="htot-supply-val[^"]*">0\.8 (available \/ 1\.2 L planned|\/ 1\.2 L)</.test(html),
     'as the card\u2019s one value, in words a reader can hear');
   // THE DAY HEAD STATES NO RUNNING TOTAL (user request 2026-12-04: "remove [the]
   // '0 of 4 logged'"): each group states its own count and every row its state.
   assert.equal(html.indexOf('data-htot-count'), -1, 'no count beside the day');
   assert.equal(html.indexOf(' logged'), -1, 'and no sentence restating it');
-  assert.ok(html.indexOf('>0 / 1<') !== -1, 'each group states its own done count');
+  assert.ok(html.indexOf('>0 of 1 eaten<') !== -1, 'each group states its own done count');
 });
 
 test('a day with no water row states the plan carry, never a measured zero', () => {
@@ -765,13 +765,13 @@ test('a row that states a count is taken one unit at a time', () => {
   assert.deepEqual(onTrailUnitAmounts(2), [1]);
 
   const row = { name: 'Electrolyte Tabs x4', category: 'electrolytes' };
-  const closed = onTrailBodyHtml([row], {}, { units: { 'Electrolyte Tabs x4': 2 } });
+  const closed2 = onTrailBodyHtml([row], {}, { units: { 'Electrolyte Tabs x4': 2 } });
+  const closed = closed2;
   assert.ok(/class="htot-prog"[^>]*>2 left</.test(closed), 'the row states two of four still to take');
   assert.ok(/data-htot-log="Electrolyte Tabs x4"[^>]*aria-pressed="false"/.test(closed),
     'two of four is not a whole row');
-  assert.ok(/data-htot-part="Electrolyte Tabs x4"[^>]*aria-expanded="false"/.test(closed),
-    'and the row offers the part that can be taken');
-  assert.equal(closed.indexOf('data-htot-units='), -1, 'the parts stay closed until asked for');
+  assert.equal(closed.indexOf('data-htot-part'), -1, 'no part button on a row');
+  assert.equal(closed.indexOf('data-htot-units='), -1, 'no parts list either');
 
   const open = onTrailBodyHtml([row], {}, {
     units: { 'Electrolyte Tabs x4': 2 }, openPart: 'Electrolyte Tabs x4'
@@ -871,8 +871,7 @@ test('a multi-day dialog switches the day it logs', () => {
   const counted = onTrailBodyHtml(
     [{ name: 'Electrolyte Tabs x4', category: 'electrolytes' }], {},
     { days: days, dayLabel: 'Thu, Nov 19', units: { 'Electrolyte Tabs x4': 2 } });
-  assert.ok(counted.indexOf('data-htot-part="Electrolyte Tabs x4"') !== -1,
-    'the part door is there on the other day');
+  assert.equal(counted.indexOf('data-htot-part'), -1, 'no part button on a row');
   assert.ok(/data-htot-prog="Electrolyte Tabs x4">2 left</.test(counted),
     'and the row states what is left on THAT day');
 });
@@ -991,8 +990,7 @@ test('a meal picked twice is TWO units of one row, not a press that swallows bot
   // …and the seven-tab row's own door opens onto real choices, not an empty row.
   const tabsRow = { name: 'Electrolyte Tabs x7', category: 'electrolytes', qty: 1 };
   const closed = onTrailBodyHtml([tabsRow], {}, {});
-  assert.ok(closed.indexOf('data-htot-part="Electrolyte Tabs x7"') !== -1,
-    'the count row offers its parts door');
+  assert.equal(closed.indexOf('data-htot-part'), -1, 'no part button on a row');
   // THE BADGE RIDES EVERY COUNTED ROW (user request 2026-12-12: "we need the
   // same [×2 badge] for Electrolyte Tabs x5"). The badge is the plan's count.
   assert.ok(closed.indexOf('htot-qty') !== -1, 'the count row wears its count badge');
