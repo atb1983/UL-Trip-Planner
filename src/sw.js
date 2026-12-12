@@ -721,7 +721,14 @@ async function staleWhileRevalidate(request, cacheName, budgetMs) {
       if (hit) return hit;
       return new Response('', { status: 504, statusText: 'Asset timeout' });
     }
-    if (res && res.ok) putQuietly(cache, request, res.clone());
+    if (res && res.ok) {
+      putQuietly(cache, request, res.clone());
+      return res;
+    }
+    // Server outage/5xx: prefer a cached asset over an error page/body (a 503
+    // HTML page would break a JS/CSS module load). Keep the real error when no
+    // cached copy exists.
+    if (res && res.status >= 500 && hit) return hit;
     return res;
   } catch (err) {
     if (hit) return hit;
