@@ -1136,10 +1136,13 @@ var CSS = ''
 
   function _carriedWaterL(s) {
     var carry = Number(s && s.waterCarryL) || 0;
-    // THE PACK OWNS WHAT IS IN THE PACK (user report 2026-12-04: the caption
-    // said "1,0 L of 1,0 L in pack" while the pack held 1,2 L). The summary's
-    // total is the day's ROWS, which is not necessarily the bottle in the bag;
-    // the pack's own published figure is, so it wins when it is larger.
+    // THE PLAN STATES THE BAG (user report 2026-12-12: the card said "2,7 L of
+    // 2,7 L in pack" beside a plan of 0,70 L, so the pack looked twice as full
+    // as the trip needs). The pack's pet-water row is a SHARE of the carry the
+    // plan already states, not a second bottle beside it, so adding it again
+    // double counts the same litres. The summary wins; the pack's own figure
+    // answers only when the summary has none.
+    if (carry > 0) return carry;
     var packL = _packCarriedWaterL();
     if (packL > carry) carry = packL;
     if (carry > 0) return carry;

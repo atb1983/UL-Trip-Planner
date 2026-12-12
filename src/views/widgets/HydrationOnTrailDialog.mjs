@@ -274,7 +274,13 @@
     // water: they are the surface that can also mark a bottle drunk.
     var totalL = totals.waterTotalL;
     var carry = Number(planCarryL);
-    if (!(totalL > 0) && isFinite(carry) && carry > 0) totalL = round(carry);
+    // THE PLAN STATES THE BAG, and the rows are shares of it (user report
+    // 2026-12-12: the pack read "2,7 L of 2,7 L" over a plan that carries 0.7 L,
+    // because the cook-water and pet-water shares were added to the bottle
+    // again). A share is included in the carry, so summing the rows double
+    // counted the same litres. The plan wins whenever it states a figure; the
+    // rows only decide on a day with no plan.
+    if (isFinite(carry) && carry > 0) totalL = round(carry);
     return {
       totalL: totalL,
       loggedL: totals.waterLoggedL,
@@ -492,6 +498,30 @@
    * litre. Water is drunk in millilitres from here, so the water carry rows
    * no longer repeat the bottle in the list.
    */
+  /**
+   * The change the day made to the pack, as pills: what came OUT (drunk, or
+   * used for cooking) in the use tint, what went IN (a found source) in the
+   * refill tint. Nothing changed, nothing stated.
+   */
+  function _deltaBadgesHtml(supply, drunkL) {
+    var s = supply || {};
+    var out = '';
+    var useMl = Math.round((Math.max(0, Number(s.usedL) || 0) + Math.max(0, Number(drunkL) || 0)) * 1000);
+    var inMl = Math.round(Math.max(0, Number(s.refillL) || 0) * 1000);
+    var mlTxt = function (ml) {
+      return ml >= 1000 ? _fmt(ml / 1000) + ' L' : String(ml) + ' ml';
+    };
+    if (useMl > 0) {
+      out += '<span class="htot-delta htot-delta--out" data-htot-delta="out">'
+        + _esc('\u2212' + mlTxt(useMl)) + '</span>';
+    }
+    if (inMl > 0) {
+      out += '<span class="htot-delta htot-delta--in" data-htot-delta="in">'
+        + _esc('+' + mlTxt(inMl)) + '</span>';
+    }
+    return out;
+  }
+
   function onTrailSupplyHtml(supply, waterRows, waterTotalL, waterLoggedL, rowCtx) {
     var rowList = Array.isArray(waterRows) ? waterRows : [];
     if (!supply && !rowList.length) return '';
@@ -523,8 +553,14 @@
     var pct = rowsTotalL > 0
       ? clampPct(rowsLoggedL / rowsTotalL)
       : (totalL > 0 ? clampPct(leftL / totalL) : 0);
+    // WHAT IS AVAILABLE / WHAT THE PACK HOLDS (user request 2026-12-12: "it
+    // should say 0.6 available / 0.7L total"). The left figure was the DRUNK
+    // amount, so a full pack read "0 / 0,7 L" and the walker could not tell
+    // whether 0.7 L was left or 0.7 L was gone.
+    var availL = Number(supply.leftL);
+    if (!(isFinite(availL) && availL >= 0)) availL = rowsTotalL;
     var leftTxt = rowsTotalL > 0
-      ? _fmt(rowsLoggedL) + ' / ' + _fmt(rowsTotalL) + ' L'
+      ? _fmt(Math.round(availL * 100) / 100) + ' / ' + _fmt(rowsTotalL) + ' L'
       : _t('widget.hydration.onTrailLeft', '{left} L left').replace('{left}', _fmt(leftL));
     // What changed, in the order it happened: carried, refilled, drunk. The
     // amount LEFT is the headline value, never repeated in this line — and a day
@@ -574,11 +610,37 @@
     // row used to state, in the same over accent.
     if (singleName) {
       var singleDrunkL = Math.max(0, Number((ctx.progress || {})[singleName]) || 0);
-      if (singleDrunkL > 0 && rowsTotalL > 0) {
-        rowsLoggedL = singleDrunkL;
+      // A TICKED BOTTLE IS A SPENT BOTTLE. The tick states no litres, so a done
+      // bottle that recorded no drink would still read "1.2 / 1.2 L" — full —
+      // beside its own tick. Its whole volume counts as gone; a recorded drink
+      // is the more precise figure and wins.
+      var singleSpentL = singleDrunkL > 0 ? singleDrunkL : (singleDone ? rowsTotalL : 0);
+      if (singleSpentL > 0 && rowsTotalL > 0) {
+        rowsLoggedL = singleSpentL;
         pct = clampPct(rowsLoggedL / rowsTotalL);
-        leftTxt = _fmt(rowsLoggedL) + ' / ' + _fmt(rowsTotalL) + ' L';
+        leftTxt = _fmt(Math.max(0, Math.round((rowsTotalL - rowsLoggedL) * 100) / 100))
+          + ' / ' + _fmt(rowsTotalL) + ' L';
       }
+    }
+    // EVERY TICKED BOTTLE IS SPENT, also when the card states several (user
+    // request 2026-12-12: the figure must be what is AVAILABLE). A row ticked
+    // without a recorded drink still empties its own litres, and the figure a
+    // walker reads is the pack, not the log.
+    var tickedL = 0;
+    for (var tk = 0; tk < rowList.length; tk++) {
+      var tkName = String((rowList[tk] && rowList[tk].name) || '');
+      if (!tkName) continue;
+      var tkProg = Math.max(0, Number((ctx.progress || {})[tkName]) || 0);
+      if (tkProg > 0) continue;
+      if (_rowDone(rowList[tk], ctx.day || {}, ctx.progress || {}, ctx.unitsMap || {}, ctx.gramsMap || {})) {
+        tickedL += Math.max(0, onTrailLitres(tkName));
+      }
+    }
+    if (tickedL > 0 && rowsTotalL > 0) {
+      var tkLeft = Math.max(0, Math.round((availL - tickedL) * 100) / 100);
+      rowsLoggedL = Math.min(rowsTotalL, rowsTotalL - tkLeft);
+      pct = clampPct(rowsLoggedL / rowsTotalL);
+      leftTxt = _fmt(tkLeft) + ' / ' + _fmt(rowsTotalL) + ' L';
     }
     var partBtn = (singleName && ctx.partsOn && !singleDone)
       ? '<button type="button" class="htot-supply-btn htot-supply-btn--part"'
@@ -599,6 +661,10 @@
         // 2026-12-03).
         + '<span class="htot-supply-val' + (rowsTotalL > 0 && rowsLoggedL > rowsTotalL ? ' htot-supply-val--over' : '') + '">'
           + _esc(leftTxt) + '</span>'
+        // WHAT MOVED IT (user request 2026-12-12: "show some badges if we added
+        // or consume water"). The badges state the change, the figure beside
+        // them states what is available — never the same number twice.
+        + _deltaBadgesHtml(supply, rowsLoggedL)
         + checkBtn
       + '</div>'
       // The bar says the same figure in words: a bare "0.4 / 1.2 L" is not a
@@ -1562,6 +1628,9 @@
       + '.htot-ml-chip--in:hover{background:rgba(16,185,129,.2);border-color:rgba(16,185,129,.6)}'
       + '.htot-partrow-lbl{flex:0 0 auto;font:800 8.5px/1 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
       + '.htot-partrow-sep{flex:0 0 1px;align-self:stretch;margin:2px 1px;background:rgba(255,255,255,.14)}'
+      + '.htot-delta{display:inline-flex;align-items:center;margin-left:6px;padding:2px 7px;border-radius:999px;font:800 10px/1.3 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
+      + '.htot-delta--out{background:rgba(251,191,36,.14);border:1px solid rgba(251,191,36,.35);color:#fde68a}'
+      + '.htot-delta--in{background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.4);color:#6ee7b7}'
       + '.htot-ml-chip:hover{background:rgba(56,189,248,.2)}'
       + '.htot-water-rows{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,.16)}'
       + '.htot-empty{padding:14px;border:1px dashed rgba(255,255,255,.14);border-radius:12px;color:var(--text-secondary,#94a3b8);font:600 11.5px/1.5 Inter,system-ui,sans-serif}'
