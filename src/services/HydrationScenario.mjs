@@ -3341,7 +3341,7 @@ function _planPartyIsGuessed(draft) {
  * weight). Null when the meal library is not on the page, so a caller keeps its
  * own figures rather than pricing from an empty library.
  */
-function _mealPickedFigures() {
+function _mealPickedFigures(draft) {
   try {
     if (typeof window === 'undefined') return null;
     var M = window.MealLibrary || null;
@@ -3349,8 +3349,8 @@ function _mealPickedFigures() {
     if (!M || !P) return null;
     var key = null;
     try {
-      key = (typeof M.surfaceTripKey === 'function') ? M.surfaceTripKey()
-        : (typeof M.mealTripKey === 'function' ? M.mealTripKey() : null);
+      key = (typeof M.surfaceTripKey === 'function') ? M.surfaceTripKey(draft)
+        : (typeof M.mealTripKey === 'function' ? M.mealTripKey(draft) : null);
     } catch (_) { key = null; }
     var chosen = (typeof M.getSelection === 'function') ? (M.getSelection(key) || {}) : {};
     var lib = (typeof M.listLibrary === 'function') ? (M.listLibrary() || []) : [];
@@ -3394,7 +3394,7 @@ function tripPlanResult(draft, store, opts) {
     var foodStated = !!(opts && Object.prototype.hasOwnProperty.call(opts, 'foodKgCarried'))
       && Number(opts.foodKgCarried) > 0;
     if (!cookStated || !foodStated) {
-      var seam = _mealPickedFigures();
+      var seam = _mealPickedFigures(draft);
       if (seam) {
         if (!cookStated && seam.cookWaterL > 0) cook = seam.cookWaterL;
         if (!foodStated && seam.foodKgCarried > 0) foodKg = seam.foodKgCarried;

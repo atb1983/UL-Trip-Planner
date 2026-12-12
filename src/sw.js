@@ -28,8 +28,19 @@ import { strategyFor, CACHE_VERSION, TILE_CACHE, IMAGE_CACHE, isImageContentType
 // warm/check helpers can open the REAL tile cache by name (offline-map
 // proposal §0.4). A service worker has no `window`, so this is the single
 // source of truth for the version.
-const SHELL_CACHE = 'td-shell-' + CACHE_VERSION;
-const STATIC_CACHE = 'td-static-' + CACHE_VERSION;
+// EVERY BUILD GETS ITS OWN SHELL. `/js/widgets/*.mjs` and the shell document are
+// served stale-while-revalidate, so a cache name keyed only on CACHE_VERSION
+// kept answering the FIRST build of that version: a rebuilt card still drew the
+// previous water and food figures (user report 2026-12-12). The build prepends
+// `__TD_BUILD_STAMP__` (see the sw.js copy rule in vite.config.mjs); it also
+// changes this script's bytes, which is the ONLY thing that makes an installed
+// worker install again. Cache names then move with the build, and activate drops
+// the previous ones. Tiles and photos keep CACHE_VERSION on purpose: a map the
+// user has already seen must survive a rebuild.
+const BUILD_STAMP = (typeof __TD_BUILD_STAMP__ !== 'undefined') ? String(__TD_BUILD_STAMP__) : 'dev';
+const CACHE_ID = CACHE_VERSION + '-' + BUILD_STAMP;
+const SHELL_CACHE = 'td-shell-' + CACHE_ID;
+const STATIC_CACHE = 'td-static-' + CACHE_ID;
 
 /** The shell DOCUMENT: the worker's own scope root, resolved against the
  *  worker's URL so it stays correct if the app is ever served from a subpath.
