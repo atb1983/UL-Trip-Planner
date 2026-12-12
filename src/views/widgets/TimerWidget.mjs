@@ -568,6 +568,25 @@
     setBind(slotEl, 'ov-mp-timer', timerText);
     setBind(slotEl, 'ov-mp-meta', live.pace || (state === 'active' ? _t('widget.timer.elapsed', 'Elapsed') : subText));
 
+    var timerRow = slotEl.querySelector('.ov-timer-row');
+    if (timerRow) {
+      timerRow.style.cursor = 'pointer';
+      timerRow.setAttribute('role', 'button');
+      timerRow.setAttribute('tabindex', '0');
+      timerRow.setAttribute('aria-label', _t('widget.activeTrip.lap.logsTitle', 'Lap logs'));
+      var openLapLogs = function () {
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalShowLapLogs === 'function') window.globalShowLapLogs();
+        } catch (_) {}
+      };
+      timerRow.addEventListener('click', openLapLogs);
+      timerRow.addEventListener('keydown', function (ev) {
+        if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+        if (typeof ev.preventDefault === 'function') ev.preventDefault();
+        openLapLogs();
+      });
+    }
+
     // Border accent — amber while a break is running, so the card's own edge
     // carries the state too (colour is never the ONLY carrier: the badge and the
     // sub line both say "on break" in words).

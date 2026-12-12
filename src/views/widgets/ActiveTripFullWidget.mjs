@@ -7293,18 +7293,23 @@ function mountActiveTripFull(slotEl, props) {
       try { when = new Date(Number(lap.startedAt) || 0).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (_) { when = ''; }
       var ms = Number(lap.ms) || 0;
       var isCurrent = i === rows.length - 1;
-      items.push('<li class="atf-lap-row">'
-        + '<span class="atf-lap-n">' + _esc(String(i + 1)) + '</span>'
-        + '<span class="atf-lap-main"><span class="atf-lap-why">' + _esc(_atLapReasonLabel(lap)) + '</span>'
-        + '<span class="atf-lap-meta">' + _esc(when) + (isCurrent && pausedNow ? ' · ' + _esc(_t('widget.activeTrip.lap.pausedTag', 'paused')) : '') + '</span></span>'
-        + '<span class="atf-lap-time">' + _esc(_fmtClock(Math.max(0, Math.floor(ms / 1000)))) + '</span>'
+      items.push('<li class="atf-lap-row" style="display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px ' + (isCurrent ? '8px' : '0') + ';border-bottom:1px solid rgba(148,163,184,.12);' + (isCurrent ? 'background:rgba(6,182,212,.06);border-radius:10px;margin:0 -8px;' : '') + '">'
+        + '<span class="atf-lap-n" style="width:24px;height:24px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font:700 11px/1 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8);background:rgba(148,163,184,.10);">' + _esc(String(i + 1)) + '</span>'
+        + '<span class="atf-lap-main" style="min-width:0;display:flex;flex-direction:column;gap:2px;">'
+        + '<span class="atf-lap-why" style="font:700 13px/1.25 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(_atLapReasonLabel(lap)) + '</span>'
+        + '<span class="atf-lap-meta" style="font:600 11px/1.2 Inter,system-ui,sans-serif;color:var(--text-tertiary,#94a3b8);">' + _esc(when) + (isCurrent ? ' · ' + _esc(_t('widget.activeTrip.lap.current', 'Current')) : '') + (isCurrent && pausedNow ? ' · ' + _esc(_t('widget.activeTrip.lap.pausedTag', 'paused')) : '') + '</span>'
+        + '</span>'
+        + '<span class="atf-lap-time" style="font:800 14px/1 Sora,Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;white-space:nowrap;">' + _esc(_fmtClock(Math.max(0, Math.floor(ms / 1000)))) + '</span>'
         + '</li>');
     }
     var content = items.length
-      ? '<ol class="atf-lap-list">' + items.join('') + '</ol>'
-      : '<p class="atf-lap-empty">' + _esc(_t('widget.activeTrip.lap.none', 'No laps yet.')) + '</p>';
+      ? '<ol class="atf-lap-list" style="list-style:none;margin:0;padding:0;">' + items.join('') + '</ol>'
+      : '<p class="atf-lap-empty" style="margin:8px 0 0;font:500 13px/1.5 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8);">' + _esc(_t('widget.activeTrip.lap.none', 'No laps yet.')) + '</p>';
     if (snap && snap.ok) {
-      content += '<p class="atf-lap-total">' + _esc(_t('widget.activeTrip.lap.totalRunning', 'Elapsed walking time (breaks removed): {time}', { time: _fmtClock(Math.max(0, Math.floor((Number(snap.totalMs) || 0) / 1000))) })) + '</p>';
+      content += '<div class="atf-lap-total" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(148,163,184,.18);">'
+        + '<span style="font:600 12px/1.4 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8);">' + _esc(_t('widget.activeTrip.lap.totalWalking', 'Elapsed walking time (breaks removed)')) + '</span>'
+        + '<strong style="font:800 14px/1 Sora,Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;">' + _esc(_fmtClock(Math.max(0, Math.floor((Number(snap.totalMs) || 0) / 1000)))) + '</strong>'
+        + '</div>';
     }
     if (typeof window.globalShowModal === 'function') {
       window.globalShowModal({
@@ -7361,6 +7366,7 @@ function mountActiveTripFull(slotEl, props) {
         lapBtn.addEventListener('click', function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); _atShowLapLogs(); });
         statusBigEl.parentNode.insertBefore(lapBtn, statusBigEl.nextSibling);
       }
+      try { if (typeof window !== 'undefined') window.globalShowLapLogs = _atShowLapLogs; } catch (_) {}
     } catch (_) {}
     _atRenderClock();
     // THE LAP IS THE TRIP'S, SO THE TRIP KEEPS IT: a check-in resets the lap and
