@@ -19,7 +19,7 @@
 // of them are packed must be the same rules the card beside it uses (audit O4:
 // a packed name that differs from the checklist key by emoji/case read as
 // unpacked here while the checklist row showed ticked).
-import { _getGearItems, _packedKeySet, _packedKeyHas, _rowCountsAs, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey } from '/js/widgets/GearPackCore.mjs';
+import { _getGearItems, _packedKeySet, _packedKeyHas, _rowCountsAs, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey, gearPackPlanMirrorRows } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -182,6 +182,19 @@ import { _getGearItems, _packedKeySet, _packedKeyHas, _rowCountsAs, gearPackChec
     });
     var carryWt = _summary.carryWt, wornWt = _summary.wornWt, consWt = _summary.consWt;
     var baseWt = _summary.totalWt;
+    // THE PLAN'S FOOD AND WATER COUNT HERE TOO (user instruction 2026-12-12:
+    // "this is consumable stuff make sure we take into account for this"). They
+    // are read from the trip, not stored as checklist rows, so the summary never
+    // sees them — this view would have shown a lighter pack than the trip
+    // carries. They join the consumable segment and its total.
+    try {
+      var planRows = gearPackPlanMirrorRows() || [];
+      for (var pri = 0; pri < planRows.length; pri++) {
+        var planG = Math.max(0, Math.round(Number(planRows[pri] && planRows[pri].grams) || 0));
+        consWt += planG;
+        baseWt += planG;
+      }
+    } catch (_) { /* no plan stated → no extra grams */ }
     var over = _summary.over > 0;
     var delta = _summary.delta;
     var pct = _summary.pct;

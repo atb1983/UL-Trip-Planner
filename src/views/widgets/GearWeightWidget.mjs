@@ -26,7 +26,7 @@
 // mutate the SAME pack state the Gear Pack widget reads. The two actions use
 // Core's canonical mutation transition rather than rebuilding checklist maps
 // in this side-card event handler.
-import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey, _isCarryItem, _rowCountsAs, packCapacityL, gearResolvedWeight, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
+import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey, _isCarryItem, _rowCountsAs, packCapacityL, gearResolvedWeight, gearPackPlanMirrorRows, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
@@ -564,6 +564,18 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       if (countsAs === 'worn') wornWt += wt;
       else if (countsAs === 'consumable') consWt += wt;
       else carryWt += wt;
+    }
+
+    // THE PLAN'S FOOD AND WATER ARE CONSUMABLES ON THIS TRIP (user instruction
+    // 2026-12-12: "this is consumable stuff make sure we take into account for
+    // this"). The plan's rows are read from the trip, not stored as checklist
+    // rows, so the loop above never saw them: a 4.5 kg plan sat beside a
+    // "Consumables Food/Water 0 g" bar. They are carried weight that burns off on
+    // the way, so they land in the consumable segment — never in the BPW.
+    var planRows = [];
+    try { planRows = gearPackPlanMirrorRows() || []; } catch (_) { planRows = []; }
+    for (var pi = 0; pi < planRows.length; pi++) {
+      consWt += Math.max(0, Math.round(Number(planRows[pi] && planRows[pi].grams) || 0));
     }
 
     // Packing progress = the GEAR CHECKLIST, not the closet (user report: the
