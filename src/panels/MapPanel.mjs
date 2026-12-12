@@ -4136,7 +4136,11 @@ import * as _routeShapes from '/js/route-shapes.mjs';
   }
 
   function _openMapLayersDialog() {
-    if (_readOnlyMode) return false;
+    // A VIEWER SWITCHES LAYERS TOO (user report 2026-12-12: "mapview view only …
+    // I click on it and it doesn't show the dialog"). The entry is drawn on every
+    // mount, and what it opens is a DISPLAY setting — trails, labels and path
+    // lines on this map — not an edit to the route. Refusing it left a live menu
+    // item that did nothing.
     var host = _slotEl || document.body;
     if (!host || !document.createElement) return false;
     var rows = '';

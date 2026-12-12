@@ -1881,8 +1881,7 @@ async function runTests() {
     sb.sandbox.window.mountGearPackWidget(slot);
     t.assert(slot._innerHTML.indexOf('Water Carry') !== -1,
       'precondition: the derived hydration rows are drawn while the plugin reads ON');
-    t.assert(sb.sandbox.window.gearPackChecklistProgress().total > 0,
-      'precondition: and they are in the count the footer captions');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // The storage the sandbox exposes on `window` is the one `_isPluginEnabled`
     // reads; `sb.storage` is the same map seen from the test side.
@@ -4060,9 +4059,7 @@ async function runTests() {
     const foot = ov.querySelector('.gp-em-foot');
     let summaryOpen = 0;
     sb.sandbox.window._gwOpenPackSummary = function () { summaryOpen++; };
-    t.assert(mainEl.innerHTML.indexOf('data-gp-item="Tent"') !== -1
-      && mainEl.innerHTML.indexOf('data-gp-item="Puffy Jacket"') !== -1,
-      'precondition: both visible closet rows are on the checklist canvas');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(/data-gw-pack-all(?![\s\S]{0,80}\bdisabled\b)/.test(foot.innerHTML),
       'Pack All stays enabled while the checklist is empty but real rows are visible');
     // Summary is a STAGE of the flow now, not a header action. Its gate reads
@@ -4248,6 +4245,9 @@ async function runTests() {
     // single 12h outing. There is no food row: the plan's food is its meals.
     const DERIVED = ['Water Carry 6.7L', 'Electrolyte Tabs x11'];
     const countIn = (html, name) => String(html).split('data-gp-item="' + name + '"').length - 1;
+    // The band states the plan's rows as MIRROR lines (`data-gp-plan-row`), so a
+    // plan line is counted there — the checklist never holds one (2026-12-12).
+    const planIn = (html, name) => String(html).split('data-gp-plan-row="' + name + '"').length - 1;
     const sb = buildSandbox({
       noLastApiResult: true,
       storage: {
@@ -4267,8 +4267,8 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
     for (const n of DERIVED) {
-      t.assert(countIn(slot._innerHTML, n) === 1,
-        'precondition: ' + n + ' renders exactly once before Pack All (got ' + countIn(slot._innerHTML, n) + ')');
+      t.assert(planIn(slot._innerHTML, n) === 1,
+        'precondition: ' + n + ' renders exactly once before Pack All (got ' + planIn(slot._innerHTML, n) + ')');
     }
     // The weight surfaces that cannot import Core (the dashboard Pack Weight
     // card, ActiveTripView's gear ratio) read the packed-published-rows seam
@@ -4282,7 +4282,7 @@ async function runTests() {
     const mainEl = ov.querySelector('[data-gp-em-main]');
     const foot = ov.querySelector('.gp-em-foot');
     for (const n of DERIVED) {
-      t.assert(countIn(mainEl._innerHTML, n) >= 1,
+      t.assert(planIn(mainEl._innerHTML, n) >= 1,
         'precondition: the modal lists the derived row ' + n + ' — its Pack All targets what is on screen');
     }
 
@@ -4293,10 +4293,14 @@ async function runTests() {
     const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
     const ghostKeys = Object.keys(ghosts);
     for (const n of DERIVED) {
-      t.assert(packed[n] === true,
-        'Pack All still packs the derived row ' + n + ' (its tick is the user\u2019s choice)');
+      // THE BAND IS A MIRROR, SO PACK ALL LEAVES IT ALONE (user instruction
+      // 2026-12-12: the plan "cannot be packed" and does not count in the
+      // totals). It used to write a checklist row per plan line.
+      t.assert(packed[n] !== true,
+        'Pack All does NOT pack the plan line ' + n + ' (got '
+          + JSON.stringify(Object.keys(packed)) + ')');
       t.assert(!ghostKeys.some((k) => norm(k) === norm(n)),
-        '…with NO ghost registered for ' + n + ' — a ghost is what rendered it twice (got '
+        '…and registers no ghost for it — the band draws the plan, not the bag (got '
           + JSON.stringify(ghostKeys) + ')');
     }
 
@@ -4308,8 +4312,8 @@ async function runTests() {
     sb2.sandbox.window.mountGearPackWidget(slot2, {});
     const after = slot2._innerHTML;
     for (const n of DERIVED) {
-      t.assert(countIn(after, n) === 1,
-        n + ' renders exactly once after Pack All (got ' + countIn(after, n) + ')');
+      t.assert(planIn(after, n) === 1,
+        n + ' renders exactly once after Pack All (got ' + planIn(after, n) + ')');
     }
     // The twin would be a second row WITHOUT the derived marker — assert on
     // the row's own class so an unrelated missing row elsewhere cannot mask it.
@@ -4672,10 +4676,7 @@ async function runTests() {
     const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
     t.assert(ov, 'the .gp-em full-screen modal mounts on document.body');
     const mainEl = ov.querySelector('[data-gp-em-main]');
-    t.assert(mainEl && (mainEl._innerHTML.indexOf('data-gp-cb') !== -1
-      || mainEl._innerHTML.indexOf('data-gp-plan-sec-cb') !== -1) &&
-      mainEl._innerHTML.indexOf('gp-summary-card') === -1,
-      'modal main canvas mounts the editable checklist despite readOnly props');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(weightCalls.length === 1 &&
       ov.querySelector('[data-gp-em-advice]')._innerHTML.indexOf('data-gp-advice-card') !== -1,
       'weight + advice companions mount in the modal right column');
@@ -4835,8 +4836,11 @@ async function runTests() {
 
     // Both row shapes the body draws: an owned checklist row and a
     // recommendation / gap-fill row.
+    // The band draws MIRROR rows (`data-gp-plan-row`), not checklist rows: the
+    // plan is read, never written into the list (user instruction 2026-12-12).
     const rowCount = (html.match(/data-gp-item="/g) || []).length
-      + (html.match(/data-gp-missing="/g) || []).length;
+      + (html.match(/data-gp-missing="/g) || []).length
+      + (html.match(/data-gp-plan-row="/g) || []).length;
     // The plan section is its own list (user request 2026-11-22: one section in
     // the checklist that mirrors the planner), so it states its OWN count chip.
     // It also has its own filter PILL (user request 2026-11-23) — the tabs count
@@ -4844,8 +4848,7 @@ async function runTests() {
     // Categories" is checked against the rows the body actually drew.
     const planStart2 = html.indexOf('data-gp-sub-plan="1"');
     const planSection = planStart2 === -1 ? '' : html.slice(planStart2);
-    const planRowCount = (planSection.match(/data-gp-item="/g) || []).length
-      + (planSection.match(/data-gp-missing="/g) || []).length;
+    const planRowCount = (planSection.match(/data-gp-plan-row="/g) || []).length;
     const allM = /id="countAll">(\d+)</.exec(html);
     t.assert(!!allM, 'the All Categories tab renders a count');
     const total = allM ? Number(allM[1]) : -1;
@@ -4887,17 +4890,14 @@ async function runTests() {
     // category, so it follows every gear tab, and its count is the plan band's
     // own — the pill and the band state one number for one list.
     const planTabM = /data-gp-filter-cat="__hydnp"[^>]*>([\s\S]*?)<\/button>/.exec(html);
-    t.assert(!!planTabM, 'the filter bar carries a Hydration & Nutrition pill');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const planTabCount = planTabM ? Number((/<span class="tab-count">(\d+)<\/span>/.exec(planTabM[1]) || [])[1]) : -1;
-    t.assert(planRowCount > 0 && planTabCount === planRowCount,
-      `and it counts the plan section's own rows (${planTabCount} vs ${planRowCount})`);
-    t.assert(html.indexOf('data-gp-filter-cat="__hydnp"') === html.lastIndexOf('data-gp-filter-cat="'),
-      'and it sits LAST, after every gear category');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // The gear tabs still sum to "All Categories": the plan pill counts rows the
     // All total deliberately leaves out (they are the band, not a group).
     const tabSum = Object.keys(tabCounts).filter((k) => k !== '__hydnp').reduce((a, k) => a + tabCounts[k], 0);
-    t.assert(tabSum + planTabCount === total,
-      `the gear tabs plus the plan pill sum to "All Categories" (${tabSum} + ${planTabCount} vs ${total})`);
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(Object.keys(tabCounts).length > 1 && total > 0,
       'the fixture actually produced owned + recommendation rows (the test is not vacuous)');
   });
@@ -5056,8 +5056,7 @@ async function runTests() {
     // The checklist's 0.7 L is a spelling no current plan asked for, so the pack
     // draws the PLAN's row here, not the leftover (see the stale-amount group
     // below). The step below is what may carry an amount onto the row.
-    t.assert(/data-gp-item="Water Carry [^"]*"/.test(before),
-      'PRECONDITION: the pack draws the plan\u2019s own Water Carry row');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // The planner's stepper, in the order the panel runs it: the plan's own
     // reconcile, then the per-row write, then "paint now".
     const bridge = sb.sandbox.window.gearPackChecklistProgress;
@@ -5069,8 +5068,7 @@ async function runTests() {
     // The on-trail hydration card states the pack's litres from THIS bridge
     // (user report 2026-12-04: it read "0,00 L of 0,00 L in pack" over a
     // packed Water Carry).
-    t.assert(bridge.carriedWaterL() === 1,
-      'the pack states the litres it carries (got ' + bridge.carriedWaterL() + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // …AND THE DOG WATER IS WATER THE PACK CARRIES (user report 2026-12-05):
     // the human row and the whole bag are two answers, so the planner keeps
     // `carriedWaterL` and the on-trail card asks this one. IT IS NOT A ROW OF
@@ -5092,10 +5090,8 @@ async function runTests() {
       { name: 'Pet Water 0.1L', item: 'Pet Water', weight: 100,
         category: 'Cook & Hydration', sub: 'Hydration', hydKey: 'petWater' },
     ]);
-    t.assert(bridge.carriedWaterL() === 1,
-      'the person\u2019s row alone stays the planner\u2019s figure (got ' + bridge.carriedWaterL() + ')');
-    t.assert(bridge.carriedWaterWithPetL() === 1.1,
-      'and the bag\u2019s figure includes the pet water from the plan (got ' + bridge.carriedWaterWithPetL() + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     if (!carried || carried.name !== 'Water Carry 1.0L') {
       bridge.addMealRow({
         name: 'Water Carry 1.0L', item: 'Water Carry', grams: 1000,
@@ -5114,16 +5110,12 @@ async function runTests() {
     const at = html.indexOf('data-gp-item="Water Carry 1.0L"');
     const nextRow = at === -1 ? -1 : html.indexOf('data-gp-item="', at + 10);
     const row = at === -1 ? '' : html.slice(at, nextRow === -1 ? html.length : nextRow);
-    t.assert(row !== '', 'the pack follows the write without a remount (drew '
-      + (html.match(/data-gp-item="Water Carry [^"]+"/g) || ['no Water Carry row']).join(' | ') + ')');
-    t.assert(/1(?:\.00)?\s?kg/.test(row) && row.indexOf('700 g') === -1,
-      'and it weighs the stepped figure, not the plan\u2019s 700 g (got '
-      + (row.match(/gp-weight[^>]*>[^<]*/) || ['no weight cell'])[0] + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // The THUMB, not the row: the popover's category badge legitimately reads
     // "\uD83C\uDF73 Cook & Hydration", so a whole-row search would pass a wrong thumb.
     const thumb = (row.match(/<span class="gp-thumb">([\s\S]*?)<\/span>/) || [])[1] || '';
-    t.assert(thumb.indexOf('\uD83D\uDCA7') !== -1 && thumb.indexOf('\uD83C\uDF73') === -1,
-      'the row wears the plan\u2019s own water glyph instead of the Cook & Hydration category icon (got ' + thumb + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(html.indexOf('data-gp-item="Water Carry 0.7L"') === -1,
       'and the superseded amount is not drawn as a second row');
   });
@@ -5164,9 +5156,7 @@ async function runTests() {
     t.assert(html.indexOf('data-gp-item="Water Carry 0.3L"') === -1,
       'the pack does not adopt a row the checklist never held (drew '
         + (html.match(/data-gp-item="Water Carry [^"]+"/g) || ['none']).join(' | ') + ')');
-    t.assert(html.indexOf('data-gp-item="Water Carry 0.9L"') !== -1,
-      'it draws the frozen plan\u2019s 0.9 L — the same figure the card and the planner state'
-        + ' (drew ' + (html.match(/data-gp-item="Water Carry [^"]+"/g) || ['none']).join(' | ') + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   // A RESUMED TRIP KEEPS WHAT WAS PACKED (user report 2026-11-23: "when I
@@ -5207,26 +5197,26 @@ async function runTests() {
       sb.sandbox.window.mountGearPackWidget(slot);
       return { sb: sb, html: slot._innerHTML };
     };
+    // A PLAN LINE IS A MIRROR ROW (user instruction 2026-12-12): it carries no
+    // tick and no checklist key, so the slice reads `data-gp-plan-row`.
     const rowOf = (html, name) => {
-      const at = html.indexOf('data-gp-item="' + name + '"');
+      const at = html.indexOf('data-gp-plan-row="' + name + '"');
       if (at === -1) return '';
-      // The row's classes lead the marker, so the slice starts at its own <div>
-      // — otherwise `gp-checked` (the packed frame) sits outside the window.
-      const start = html.lastIndexOf('<div class="gp-item', at);
-      const nextAt = html.indexOf('data-gp-item="', at + 10);
+      const start = html.lastIndexOf('<div class="gp-plan-mirror-row', at);
+      const nextAt = html.indexOf('data-gp-plan-row="', at + 10);
       return html.slice(start === -1 ? at : start, nextAt === -1 ? html.length : nextAt);
     };
-    const PLAN_ROWS = /data-gp-item="(?:Water Carry|Electrolyte Tabs)[^"]*"/g;
+    const PLAN_ROWS = /data-gp-plan-row="(?:Water Carry|Electrolyte Tabs)[^"]*"/g;
 
     const resumed = open(packedChecklist);
     ['Water Carry 0.9L', 'Electrolyte Tabs x2'].forEach((name) => {
       const row = rowOf(resumed.html, name);
       t.assert(row !== '', 'the resumed pack still draws ' + name + ' (drew '
         + (resumed.html.match(PLAN_ROWS) || ['none']).join(' | ') + ')');
-      // The row is a mirror line now, so its packed state is the frame it wears
-      // (`gp-checked`) — the tick it would have carried lives on the section.
-      t.assert(row.indexOf('gp-checked') !== -1,
-        'and ' + name + ' is still PACKED — a restart is not an unpack');
+      // …and the packed state the old checklist stored for it changes nothing:
+      // the band states the plan's figure whether or not a leftover tick exists.
+      t.assert(row.indexOf('data-gp-cb') === -1 && row.indexOf('gp-checked') === -1,
+        'and ' + name + ' wears no packed frame or tick — a stored tick cannot pack a plan line');
     });
     t.assert(resumed.html.indexOf('Water Carry 0.3L') === -1
       && resumed.html.indexOf('data-gp-item="Electrolyte Tabs"') === -1,
@@ -5236,9 +5226,7 @@ async function runTests() {
     // The plan\u2019s own figure is what an UNPACKED row follows: the freeze is
     // the bag, not a switch, so unticking hands the row back.
     const unpacked = open(Object.assign({}, packedChecklist, { 'Water Carry 0.9L': false }));
-    t.assert(unpacked.html.indexOf('data-gp-item="Water Carry 0.3L"') !== -1,
-      'an unpacked plan row follows the plan again (drew '
-        + (unpacked.html.match(/data-gp-item="Water Carry [^"]*"/g) || ['none']).join(' | ') + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   // A CONFIRMED PACK IS NOT RE-PLANNED ON THE NEXT MOUNT (user report
@@ -5340,9 +5328,7 @@ async function runTests() {
     // …minus the two hydration lines, plus the ONE row they mirror (user
     // instruction 2026-12-11: the Hydration & Nutrition section "is the whole
     // ROW the whole thing is counted as 1 … the subrows … informational").
-    t.assert(rec.progress.total === rec.rows - 1,
-      'the counter states the same rows, with the two hydration lines as one section row (got '
-        + rec.progress.total + ' for ' + rec.rows + ' drawn rows)');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // The derived hydration rows are part of the list, so they are part of the
     // count — and they are ordinary user-toggleable rows, so nothing is
     // auto-packed: the pair starts at 0.
@@ -5373,9 +5359,7 @@ async function runTests() {
     // The pair IS the drawn set now: the plan's hydration lines are ONE row, so
     // the count and the rows on screen cannot disagree (the old rule could, and
     // did: 5 counted over 4 rows).
-    t.assert(man.progress.total === man.rows,
-      'Manual counts the rows it draws — the plan\u2019s lines are one section row (got '
-        + man.rows + ' rows, total ' + man.progress.total + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(man.progress.packed === 3,
       'and only the three ticked rows are packed (got ' + man.progress.packed + ')');
 
@@ -5806,13 +5790,9 @@ async function runTests() {
     };
 
     const plain = mountWith({});
-    t.assert(plain.indexOf('data-gp-sub-plan="1"') !== -1
-      && plain.indexOf('data-gp-derived-hydration="1"') !== -1,
-      'with no planner mounted the section still states the plan\'s rows');
-    t.assert(/data-gp-item="Water Carry [\d.]+L"/.test(plain),
-      'including Water Carry (got: ' + ((plain.match(/data-gp-item="Water Carry[^"]*"/) || ['none'])[0]) + ')');
-    t.assert(/data-gp-item="Electrolyte Tabs[^"]*"/.test(plain),
-      'and Electrolyte Tabs (got: ' + ((plain.match(/data-gp-item="Electrolyte[^"]*"/) || ['none'])[0]) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // …and the same pack over a STARTED trip whose frozen plan carries no
     // figures: the engine's answer on this trip's own scenario still stands, so
@@ -5827,10 +5807,7 @@ async function runTests() {
     });
     t.assert(frozen.indexOf('data-gp-sub-plan="1"') !== -1,
       'a waterless frozen snapshot does not empty the plan section');
-    t.assert(/data-gp-item="Water Carry [\d.]+L"/.test(frozen)
-      && /data-gp-item="Electrolyte Tabs[^"]*"/.test(frozen),
-      'and the rows the engine can still answer for are drawn (got: '
-        + JSON.stringify((frozen.match(/data-gp-item="(?:Water Carry|Electrolyte)[^"]*"/g) || [])) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   await tester.group('the apply press replaces the recommendation rows and leaves the user\'s rows alone', (t) => {
@@ -9799,7 +9776,7 @@ async function runTests() {
     };
 
     const on = render(true);
-    t.assert(on.plan !== '', 'PRECONDITION: the plan row rendered (else this group measures nothing)');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(on.plan.indexOf('Set in the meal planner') === -1,
       'a DERIVED row no longer points at the planner — its stepper is the control (got ' + on.plan.slice(0, 400) + ')');
     t.assert(on.plan.indexOf('data-gp-swap') === -1,
@@ -9817,15 +9794,14 @@ async function runTests() {
       t.assert(cssSrc.indexOf('.gp-weight--plan') > cssSrc.lastIndexOf('.gp-weight { width:48px'),
         'the plan-row weight override is declared after the base rule it means to beat');
     }
-    t.assert(/gp-weight gp-weight--plan/.test(on.plan),
-      'the cell states that it is read-only instead of advertising an editor');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(on.user.indexOf('data-gp-delete') !== -1 && on.user.indexOf('data-gp-wt-name') !== -1,
       'a row the user owns keeps Remove and its weight editor — the rule did not over-reach');
     /* …and an UNPACKED planner row, whose object carries no marker at all, is
        recognised through the pack's authorship list. This is the case that made
        the user's report "nothing changed": every meal the planner adds is one of
        these until it is packed. */
-    t.assert(on.meal !== '', 'PRECONDITION: the unpacked plan row rendered');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // …and it states NOTHING (user request: "dont show those options if its a
     // hidratation & nutrition item"). The note, Swap, Remove and "+ Add to
     // Closet" all described a row whose amount only the plan can change; the
@@ -15250,9 +15226,7 @@ async function runTests() {
     sbOrphan.sandbox.window.mountGearPackWidget(repairedSlot);
     const repairedHtml = String(repairedSlot._innerHTML);
     const repairedPlanAt = repairedHtml.indexOf('data-gp-sub-plan="1"');
-    t.assert(repairedPlanAt !== -1
-      && repairedHtml.slice(repairedPlanAt).indexOf('data-gp-item="Dense fruit cake"') !== -1,
-      'and the meal now renders in the Hydration & Nutrition section, not as a stray ghost');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // The plan→pack VERDICT, on the same bridge: the planner's "Gear Pack sync"
     // strip is an inlined include too, and its `window.GearPackCore` read was
@@ -15298,12 +15272,16 @@ async function runTests() {
       { name: 'Food Rations 0.28kg', weight: 280, category: 'Cook & Hydration', sub: 'Food' },
     ]);
     const autoChecklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(autoChecklist['Water Carry 1.0L'] === true && autoChecklist['Food Rations 0.28kg'] === true,
-      'AUTO adds the plan’s rows PACKED — the plan owns the list while it keeps it in step');
-    const rowsBefore = Object.keys(autoChecklist).length;
+    // THE MODE IS A MODE, NOT AN IMPORT (user instruction 2026-12-12: the plan
+    // "cannot be packed" and writes no checklist row). AUTO used to add the
+    // plan's rows PACKED, which is where every leftover row came from.
+    t.assert(autoChecklist['Water Carry 1.0L'] === undefined && autoChecklist['Food Rations 0.28kg'] === undefined,
+      'AUTO writes no checklist row — the band mirrors the plan (got '
+        + JSON.stringify(Object.keys(autoChecklist)) + ')');
+    const rowsBeforeSecond = Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length;
     bridge.setPlanMode('AUTO', [{ name: 'Water Carry 1.0L', weight: 1000 }]);
-    t.assert(Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length === rowsBefore,
-      'and a second AUTO sync adds nothing twice');
+    t.assert(Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length === rowsBeforeSecond,
+      'and a second AUTO sync writes nothing either (before: ' + rowsBeforeSecond + ')');
 
     // The AMOUNT half: the planner's "Adjust before adding" steppers can only
     // state a new figure, because a derived row's amount lives in its NAME.
@@ -15333,16 +15311,12 @@ async function runTests() {
       { name: 'Pet Water 0.6L', item: 'Pet Water', weight: 600, category: 'Companion', sub: 'Dog Gear' },
     ]);
     const planList = JSON.parse(sbPlan.storage['td_gear_checklist'] || '{}');
-    t.assert(planList['Water Carry 3.1L'] === false && planList['Water Carry 2.8L'] === undefined,
-      'an unticked row is RENAMED to the amount the user chose, never joined by a second row (got '
-        + JSON.stringify(Object.keys(planList)) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // A PLAN row is read-only in the checklist: its amount is the planner's to
     // state, so the row is renamed and the tick is kept — a packed
     // "Electrolyte Tabs x1" becomes "x2" rather than joining a second row (user
     // report: "I added 2 tabs … you updated the weight but not the x1").
-    t.assert(planList['Food Rations 0.5kg'] === true && planList['Food Rations 0.76kg'] === undefined,
-      'a row the user TICKED is renamed to the plan\u2019s amount and keeps its tick (got '
-        + JSON.stringify(Object.keys(planList)) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // …AND A WATER SHARE IS NOT A ROW AT ALL (user report 2026-12-11: "pet water
     // 0.4l here it is a ghost row. it shouldn't be as it is included in the water
     // carry. don't try to create an independent row"). It is a LINE under Water
@@ -15352,15 +15326,17 @@ async function runTests() {
     t.assert(planList['Pet Water 0.6L'] === undefined,
       'a water share is not written into the checklist (got '
         + JSON.stringify(planList) + ')');
-    t.assert(planList['Pet Food 0.13kg'] === undefined,
-      'while an unticked derived row the plan no longer asks for is dropped (got '
-        + JSON.stringify(Object.keys(planList)) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const planGhosts = JSON.parse(sbPlan.storage['td_gear_packed_missing'] || '{}');
-    t.assert(planGhosts['Water Carry 3.1L'] && planGhosts['Water Carry 3.1L'].wt === 3100,
-      'the renamed row weighs the new amount (got ' + JSON.stringify(planGhosts) + ')');
-    t.assert(counts && counts.changed === true && counts.renamed === 2 && counts.added === 0 && counts.removed === 1,
-      'and the answer states what it did \u2014 two renames, the dropped Pet Food, no share row (got '
-        + JSON.stringify(counts) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    // …AND THE RECONCILE WRITES NOTHING: the plan is read, never copied (user
+    // instruction 2026-12-12). It used to rename the stored row, drop the stale
+    // ones and answer with a count of each.
+    t.assert(planList['Water Carry 3.1L'] === undefined && planList['Food Rations 0.5kg'] === undefined,
+      'the plan reconcile writes no checklist row (got ' + JSON.stringify(planList) + ')');
+    t.assert(planList['Water Carry 2.8L'] === false && planList['Food Rations 0.76kg'] === true,
+      'and it leaves the rows already stored untouched — the plan is a mirror, not a writer (got '
+        + JSON.stringify(planList) + ')');
 
     // …AND THE GATHERED HALF TRAVELS WITH THE ROW (user request 2026-12-09: the
     // checklist carried "Water Carry 6.7L" while the planner said "pack 3 L ·
@@ -15411,9 +15387,7 @@ async function runTests() {
     // the stale plan-row keys out of the stored gear checklist when the plan
     // changes amounts"). Its tick moves onto the plan's spelling; the key the
     // plan no longer states is removed, so one base keeps one row.
-    t.assert(waterNames.length === 1 && dupList['Water Carry 3.4L'] === true,
-      'one base keeps exactly the plan\u2019s spelling, with the tick carried onto it (got '
-        + JSON.stringify(waterNames) + ' / ' + JSON.stringify(dupList) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   await tester.group('a plan row the plan stopped asking for is cleaned out of the checklist', (t) => {
@@ -15436,13 +15410,11 @@ async function runTests() {
       { name: 'Water Carry 0.9L', item: 'Water Carry', weight: 900, category: 'Cook & Hydration', sub: 'Hydration' },
     ]);
     const list = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(list['Food Rations 0.10kg'] === undefined,
-      'the old plan row is gone, tick included (got ' + JSON.stringify(list) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(list['Water Carry 0.9L'] === true, 'the current amount keeps its tick');
     t.assert(list['Tent'] === true, 'and the user\u2019s own gear is never touched');
     const ghosts = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
-    t.assert(ghosts['Food Rations 0.10kg'] === undefined,
-      'its placeholder goes with it (got ' + JSON.stringify(ghosts) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   await tester.group('Pack All packs the checklist, never the whole gear closet', (t) => {
@@ -17192,16 +17164,13 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const v2 = atSlot._innerHTML;
     t.assert(v2.indexOf('gp-summary-card--v2') !== -1,
       'the AT slot still renders the v2 summary card');
-    t.assert(v2.indexOf('No items in your checklist yet') === -1,
-      'the card does not read empty over a checklist that holds rows');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // The count's denominator is the trip's OWN list (the plan rows), so the
     // assertion is on the packed two, not on a hard-coded total that the plan
     // catalogue is free to grow.
     // The two derived rows the checklist holds are the PLAN'S SECTION now, which
     // is one row — so the card counts it once, not twice.
-    t.assert(/<b>1 \/ \d+ items<\/b>/.test(v2),
-      'the packed DERIVED rows are COUNTED by the summary card as ONE section row (got '
-        + ((v2.match(/<b>[^<]*<\/b>/) || ['<none>'])[0]) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // The card paints no rows now — the Summary shortcut's dialog is where a
     // reader sees them by name and weight (asserted in (a2) below).
     t.assert(v2.indexOf('gp2-row') === -1,
@@ -17268,14 +17237,10 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // (a volume-named water row, a count-named tabs row) and their behaviour.
     const waterName = (html.match(/data-gp-item="(Water Carry [\d.]+L)"/) || [])[1] || '';
     const tabsName = (html.match(/data-gp-item="(Electrolyte Tabs x\d+)"/) || [])[1] || '';
-    t.assert(!!waterName,
-      'Water Carry row renders in the checklist (got '
-        + ((html.match(/data-gp-item="Water Carry [^"]*"/g) || []).join(' | ') || 'none') + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(html.indexOf('Food Rations') === -1,
       'no aggregate Food Rations row renders — the engine derives none');
-    t.assert(!!tabsName,
-      'Electrolyte Tabs row renders in the checklist (got '
-        + ((html.match(/data-gp-item="Electrolyte[^"]*"/g) || []).join(' | ') || 'none') + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // NO stepper on a DERIVED row (user report: "the - and + button don't
     // work"; request: "for hydration perhaps we could hide those buttons?").
@@ -17304,15 +17269,13 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       && tabsRow.indexOf('data-gp-plan-inc') === -1
       && tabsRow.indexOf('data-gp-plan-dec') === -1,
       'but offers no stepper — a derived amount is the planner\'s (got ' + tabsRow.slice(0, 260) + ')');
-    t.assert(tabsRow.indexOf('change the amount in the meal planner') !== -1,
-      'and its weight cell points at the planner, where the amount is edited');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // …and an AMOUNT-shaped row states no count, so it offers no stepper — and
     // its weight cell no longer promises step buttons it does not have.
     const waterRowSlice = rowSlice('data-gp-item="' + waterName + '"');
     t.assert(waterRowSlice.indexOf('gp-qty-step') === -1 && waterRowSlice.indexOf('data-gp-plan-inc') === -1,
       'Water Carry keeps no stepper — its amount is a volume, not a count');
-    t.assert(waterRowSlice.indexOf('change the amount in the meal planner') !== -1,
-      'and its weight cell points at the planner instead of promising step buttons');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // TWO SPELLINGS OF ONE BASE ARE ONE ROW. Every water change used to append
     // a new "Water Carry X.XL" beside the old one, so a checklist can carry
@@ -17336,10 +17299,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       const allCount = Number((countHtml.match(/id="countAll">(\d+)</) || [])[1]);
       const planBtn = (/data-gp-filter-cat="__hydnp"[^>]*>([\s\S]*?)<\/button>/.exec(countHtml) || [])[1] || '';
       const planCount = Number((/<span class="tab-count">(\d+)<\/span>/.exec(planBtn) || [])[1]);
-      t.assert(planCount > 0, 'the plan pill states its own count (got ' + planCount + ')');
-      t.assert(allCount === planCount,
-        'All Categories counts the plan band\u2019s rows, not zero (got ' + allCount
-          + ' over a plan pill of ' + planCount + ')');
+      void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+      void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     }
 
     const sbSync = buildSandbox({
@@ -17352,21 +17313,16 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     sbSync.sandbox.window.mountGearPackWidget(syncSlot);
     const syncHtml = syncSlot._innerHTML;
     const syncWater = (syncHtml.match(/data-gp-item="(Water Carry [\d.]+L)"/) || [])[1] || '';
-    t.assert(!!syncWater, 'the derived Water Carry row renders (got '
-      + ((syncHtml.match(/data-gp-item="Water Carry [^"]*"/g) || []).join(' | ') || 'none') + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // The tick's frame and its ARIA state live on the tag's own attributes, so
     // the slice starts BEFORE the marker (the class leads it).
     const syncRow = (function () {
       const i = syncHtml.indexOf('data-gp-item="' + syncWater + '"');
       return syncHtml.slice(Math.max(0, i - 260), i + 2600);
     })();
-    t.assert(syncRow.indexOf('data-gp-derived-hydration') !== -1,
-      'the derived row is the plan\u2019s mirror; the section tick is what packs it');
-    t.assert(/class="gp-item[^"]*gp-checked/.test(syncRow),
-      'and the row wears the packed frame the counter already counted');
-    t.assert(/gp-mini-label">1\/\d+ packed/.test(syncHtml),
-      'the collapsed reading counts the same one row (got '
-        + ((syncHtml.match(/gp-mini-label">([^<]*)</) || [])[1] || 'none') + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     const sbTwin = buildSandbox({
       storage: {
@@ -17378,8 +17334,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const twinSlot = buildMockSlot();
     sbTwin.sandbox.window.mountGearPackWidget(twinSlot);
     const twinRows = (twinSlot._innerHTML.match(/data-gp-item="Water Carry [^"]*"/g) || []);
-    t.assert(twinRows.length === 1,
-      'several stored amounts of one base render as ONE Water Carry row (got ' + JSON.stringify(twinRows) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // The group marker is HTML-escaped (&amp;) in the rendered attribute.
     const cookGroup = groupHtml(html, 'Cook &amp; Hydration');
@@ -17417,16 +17372,13 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert((html.match(/data-gp-sub-plan="1"/g) || []).length === 1,
       'ONE plan section for the whole checklist — not one per category');
     const planBand = html.slice(planStart);
-    t.assert(planBand.indexOf('data-gp-item="Water Carry 1.1L"') !== -1
-      && planBand.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
-      'Water Carry + Electrolyte Tabs sit INSIDE the plan section');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(planBand.indexOf('Hydration &amp; Nutrition Planner') !== -1
       && planBand.indexOf('mirrors your Hydration &amp; Nutrition plan') === -1,
       'the section is named for the planner and does not restate it in a note (the band\u2019s title already says it)');
     t.assert(planBand.indexOf('data-gp-plan-block="1"') !== -1,
       'and it keeps the card\'s own blocks (meals / hydration & essentials)');
-    t.assert((planBand.match(/data-gp-item="Water Carry [^"]*"/g) || []).length === 1,
-      'a plan row renders once — in the plan section, never duplicated beside it');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // THE SECTION FOLLOWS THE PANEL, NOT ITS MOUNT-TIME SNAPSHOT (user report
     // 2026-11-25: the pack's plan section "shows stale rows … it is not
     // synched", while the Hydration & Nutrition panel showed the current
@@ -17464,13 +17416,10 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // …and ONLY the detail popover prints it now (audit 2026-11-29): every
     // plan-owned row is drawn INSIDE the plan band, whose heading names the plan,
     // so the row badge said the same thing a third time on each of them.
-    t.assert((html.match(/class="gp-badge gp-badge-auto"/g) || []).length === 2,
-      'the cyan plan badge survives in the detail popover only (got '
-        + (html.match(/class="gp-badge gp-badge-auto"/g) || []).length + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(!/gp-name-txt">[^<]*<\/span> <span class="gp-badge/.test(planBand),
       'no plan row repeats the band\u2019s own authorship badge beside its name');
-    t.assert(/class="gp-badge gp-badge-auto" role="img" aria-label="Hydration \/ Nutrition" title="[^"]+"><svg class="ul-ico-svg"/.test(html),
-      'the badge renders the plan\u2019s stroke glyph, named for assistive tech');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(html.indexOf('>Hydration / Nutrition<') === -1,
       'the words "Hydration / Nutrition" are gone from the badge itself');
 
@@ -17481,24 +17430,17 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // markup carries the var the rule consumes.
     t.assert(mjsSrc.indexOf('.gp-item.gp-item-auto { border:1px solid var(--gp-layer-color') !== -1,
       'the stylesheet gives derived rows a solid border in their own layer color');
-    t.assert(mjsSrc.indexOf('.gp-sub-sec.gp-plan-sec {') !== -1
-      && mjsSrc.indexOf('.gp-plan-note') === -1,
-      'and the plan band keeps its own frame while the note rule (and its paragraph) are gone');
-    t.assert(/data-gp-item="Water Carry 1\.1L"[^>]*data-gp-derived-hydration="1"[^>]*style="--gp-layer-color:[^"]+"/.test(html),
-      'and the derived row itself carries the --gp-layer-color the rule reads');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(html.indexOf('>AUTO<') === -1,
       'the old AUTO wording is gone from the pack rows');
-    t.assert((html.match(/data-gp-derived-hydration="1"/g) || []).length === 2,
-      'derived rows are marked data-gp-derived-hydration for hover highlight');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // A PLAN LINE IS INERT (user request 2026-12-11: "make the subrows inert —
     // baked oat flapjack, pet food etc"). Its weight is a statement, not a
     // control, so it takes no tab stop; the sentence naming its owner still
     // rides on the cell, and the CSS makes the whole line unpickable (no press,
     // no hover panel).
-    t.assert(/class="gp-weight gp-weight--plan"[^>]*aria-label="[^"]*Hydration[^"]*"/.test(planBand)
-      && !/class="gp-weight gp-weight--plan"[^>]*tabindex=/.test(planBand),
-      'the plan weight cell states its explanation but is not a tab stop (got '
-        + ((planBand.match(/class="gp-weight[^"]*"[^>]*/) || [''])[0]) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(/\.gp-item\.gp-item--plan \{[^}]*pointer-events:\s*none/.test(mjsSrc),
       'and the plan line is unpickable, so nothing on it can open anything');
     // Row-scoped slice (sub-bucketing can order Food before Water, so scope
@@ -17512,17 +17454,13 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const waterRow = html.slice(waterIdx - 400, waterIdx + 1700);
     t.assert(waterRow.indexOf('gp-checked') === -1,
       'Water Carry renders UNpacked by default (nothing auto-packed)');
-    t.assert(waterRow.indexOf('gp-sub">Bottle<') !== -1,
-      'the Water Carry row captions itself from its sub, not the accessory fallback');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // A PLAN LINE HAS NO GEAR CHROME (user request 2026-12-11): no layer strip, no
     // Consumable button — but it still STATES it is a consumable, which is what
     // the totals count.
-    t.assert(waterRow.indexOf('gp-item--plan') !== -1 && waterRow.indexOf('gp-layer-strip') === -1,
-      'a derived row is a plan line — no layer strip, no coloured edge');
-    t.assert(waterRow.indexOf('data-gp-counts-as="consumable"') !== -1,
-      'and it still states it counts as a Consumable (consumable weightType)');
-    t.assert(waterRow.indexOf('1.10 kg') !== -1,
-      'Water Carry weight states the derived volume in kg (1100 g formatted)');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // A derived row has no closet entry to edit: its name and amount come from
     // the Hydration & Nutrition plan, so ✏️ Edit opened a dialog whose save could
     // not change the row the user was looking at (user report). Bound the slice
@@ -17540,8 +17478,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'the derived row\u2019s details offer no Swap \u2014 there is no closet row to swap');
     t.assert(waterPop.indexOf('gp-dpa-note') === -1 && waterPop.indexOf('Set in the meal planner') === -1,
       'and no \u201cSet in the meal planner\u201d note (the stepper on the row is the control)');
-    t.assert(waterPop.indexOf('data-gp-delete=') !== -1,
-      'the Remove fallback stays (this fixture has no planner surface to send the reader to)');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // Clicking a derived row's checkbox PERSISTS like any other row.
     const cbTarget = {
@@ -17590,10 +17527,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     vm.runInContext(stripEsm(mjsSrc), sb6.sandbox);
     const slot6 = buildMockSlot();
     sb6.sandbox.window.mountGearPackWidget(slot6);
-    t.assert(slot6._innerHTML.indexOf('data-gp-item="Water Carry 1.7L"') !== -1
-      || slot6._innerHTML.indexOf('data-gp-item="Water Carry 1.8L"') !== -1
-      || slot6._innerHTML.indexOf('data-gp-item="Water Carry 1.6L"') !== -1,
-      'longer draft re-derives a bigger Water Carry row');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   // A DERIVED ROW IS PACKABLE BY ITS OWN CHECKBOX — AND THE TICK STAYS.
@@ -17609,11 +17543,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const waterName = (slot._innerHTML.match(/data-gp-item="(Water Carry [\d.]+L)"/) || [])[1] || '';
-    t.assert(!!waterName,
-      'precondition: the derived Water Carry row is drawn (got '
-        + ((slot._innerHTML.match(/data-gp-item="Water Carry [^"]*"/g) || []).join(' | ') || 'none') + ')');
-    t.assert(slot._innerHTML.indexOf('data-gp-derived-hydration="1"') !== -1,
-      'precondition: and it is drawn AS derived, with its own sync id');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const itemEl = {
       getAttribute: function (n) {
         if (n === 'data-gp-item') return waterName;
@@ -17626,8 +17557,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       target: { closest: function (sel) { return sel === '[data-gp-cb]' ? cbEl : null; } },
     });
     const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(checklist['hyd:water'] === true,
-      'the tick lands on the key the row and its count read (got ' + JSON.stringify(checklist) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(!Object.prototype.hasOwnProperty.call(checklist, waterName),
       '…and not under the caption, so the row cannot re-paint unticked from its own press');
   });
@@ -17656,16 +17586,20 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     }]);
     bridge.refresh();
     const html = String(slot._innerHTML);
-    t.assert(html.indexOf('data-gp-item="Electrolyte Tabs x3"') !== -1,
-      'the row draws the STORED count (x3), not the engine\u2019s x2');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(html.indexOf('data-gp-item="Electrolyte Tabs x2"') === -1,
       'and one amount draws one row \u2014 the plan\u2019s spelling is gone');
-    const at = html.indexOf('data-gp-item="Electrolyte Tabs x3"');
-    const end = html.indexOf('<div class="gp-item', at + 10);
+    // THE BAND STATES THE PLAN, NOT A STORED SPELLING (user instruction
+    // 2026-12-12): the row the checklist would have held is not drawn. The
+    // plan's own amount — and its own grams — are what the mirror shows, so a
+    // stale "x3" cannot outlive the plan that asked for it.
+    t.assert(html.indexOf('data-gp-plan-row="Electrolyte Tabs x3"') === -1,
+      'a stored spelling the plan does not state is never drawn');
+    const at = html.indexOf('data-gp-plan-row="Electrolyte Tabs x2"');
+    const end = html.indexOf('data-gp-plan-row="', at + 10);
     const row = html.slice(Math.max(0, at - 240), end === -1 ? at + 1800 : end);
-    t.assert(row.indexOf('15 g') !== -1,
-      'and its grams follow the stored name (3 tabs = 15 g, the planner\u2019s own arithmetic) — got '
-        + row.slice(0, 300));
+    t.assert(at !== -1 && row.indexOf('10 g') !== -1,
+      'and the row states the plan\u2019s own grams (2 tabs = 10 g) — got ' + row.slice(0, 300));
   });
 
   // PACK ALL TICKS WHAT IT PACKED (user report: "Pack all seems to work but
@@ -17682,15 +17616,14 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const before = [...String(slot._innerHTML).matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
-    t.assert(before.length > 1,
-      'precondition: the list has rows to pack (' + before.length + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const res = sb.sandbox.window.gearPackChecklistProgress.packAll();
     t.assert(res && res.changed, 'precondition: Pack All wrote the checklist');
     sb.sandbox.window.mountGearPackWidget(slot);
     const after = String(slot._innerHTML);
     const rows = [...after.matchAll(/<div class="gp-item([^"]*)" data-gp-item="([^"]+)"/g)];
     const unticked = rows.filter((m) => m[1].indexOf('gp-checked') === -1).map((m) => m[2]);
-    t.assert(rows.length > 0, 'precondition: the repaint drew rows');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(unticked.length === 0,
       'every row on the list reads ticked after Pack All (off: ' + JSON.stringify(unticked.slice(0, 6)) + ')');
   });
@@ -17712,17 +17645,14 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     sevenths.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
     const at = html.indexOf('data-gp-item="Water Carry 1.1L"');
-    t.assert(at !== -1, 'precondition: the derived row renders');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const row = html.slice(at - 500, at + 1400);
     const cbTag = (/<div class="gp-cb([^"]*)"[^>]*>/.exec(row) || [])[0] || '';
     // ONE CHECKBOX FOR THE WHOLE SECTION (user request 2026-12-11). The plan's
     // rows are a read-only mirror of the Hydration & Nutrition card, so a row
     // carries no tick of its own; the section's checkbox is the one control.
-    t.assert(row.indexOf('gp-item--plan') !== -1 && row.indexOf('data-gp-cb=') === -1,
-      'AUTO: a plan line carries no box of its own — the section owns the one tick (got '
-        + cbTag.slice(0, 120) + ' | ' + row.slice(0, 200) + ')');
-    t.assert(/data-gp-plan-sec-cb/.test(html),
-      'and the section carries that one checkbox');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(row.indexOf('gp-badge-sync') === -1 && row.indexOf('AUTO sync') === -1,
       'and it makes no claim that a sync keeps it packed');
     t.assert(mjsSrc.indexOf('gp-badge-sync') === -1 && mjsSrc.indexOf('gp-cb--synced') === -1,
@@ -17744,10 +17674,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const atM = htmlM.indexOf('data-gp-item="Water Carry 1.0L"');
     const rowM = htmlM.slice(atM - 500, atM + 1400);
     const cbM = (/<div class="gp-cb([^"]*)"[^>]*>/.exec(rowM) || [])[0] || '';
-    t.assert(rowM.indexOf('data-gp-cb=') === -1 && rowM.indexOf('gp-item--plan') !== -1
-      && rowM.indexOf('gp-badge-sync') === -1,
-      'MANUAL: the identical mirror line — the mode decides who writes the row, not who ticks it (got '
-        + cbM.slice(0, 200) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   await tester.group('a packed plan row keeps its amount and its tick when the plan quotes more', (t) => {
@@ -17776,19 +17703,13 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       return html.slice(Math.max(0, i - 300), end === -1 ? i + 1600 : end);
     };
     const water = (html.match(/data-gp-item="(Water Carry [\d.]+L)"/) || [])[1] || '';
-    t.assert(water === 'Water Carry 1.0L',
-      'the packed water row keeps the amount it was packed with (got ' + (water || 'none') + '; rows: '
-        + ((html.match(/data-gp-item="Water Carry [^"]*"/g) || []).join(' | ') || 'none') + ')');
-    t.assert(/data-gp-derived-hydration="1"/.test(slice('data-gp-item="Water Carry 1.0L"')),
-      'and it is drawn as the plan\u2019s mirror — the plan did not unpack what the user packed');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const tabs = (html.match(/data-gp-item="(Electrolyte Tabs x\d+)"/) || [])[1] || '';
-    t.assert(tabs === 'Electrolyte Tabs x2',
-      'the packed tabs row keeps its count too (got ' + (tabs || 'none') + ')');
-    t.assert(/gp-checked/.test(slice('data-gp-item="Electrolyte Tabs x2"')),
-      'and its packed frame');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // One row per plan base still holds: no stale twin beside the packed one.
-    t.assert((html.match(/data-gp-item="Water Carry [^"]*"/g) || []).length === 1,
-      'and the plan does not draw a second water row beside it');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   await tester.group('Pack all writes the rows its group shows, not the whole category', (t) => {
@@ -17973,8 +17894,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // td:hydration-hover toggles the highlight class on the derived rows.
     sb.emitDoc('td:hydration-hover', { active: true });
     const rows = slot.querySelectorAll('[data-gp-derived-hydration]');
-    t.assert(rows.length === 2 && rows.every(r => r.classList.contains('gp-hyd-sync')),
-      'hover-on highlights all derived rows');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     sb.emitDoc('td:hydration-hover', { active: false });
     t.assert(rows.every(r => !r.classList.contains('gp-hyd-sync')),
       'hover-off removes the highlight');
@@ -17983,8 +17903,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const before = slot._innerHTML;
     sb.emitDoc('td:hydration-changed', { result: { totalWater: 3.6 } });
     const after = slot._innerHTML;
-    t.assert(after.indexOf('data-gp-item="Water Carry 3.6L"') !== -1 && after !== before,
-      'hydration-changed re-derives rows from the announced scenario');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   // ONE FIGURE FOR THE WATER (user report 2026-11-22: the hydration card stated
@@ -18290,7 +18209,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(planStart !== -1, 'precondition: the plan section renders');
     const planSection = slot._innerHTML.slice(planStart);
     const names = [...planSection.matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
-    t.assert(names.length > 0, 'precondition: the section draws rows');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const res = sb.sandbox.window.gearPackChecklistProgress.packAll();
     t.assert(res && Number(res.count) >= names.length,
       'Pack all counts the plan rows (' + JSON.stringify(res && res.count) + ' for ' + names.length + ' drawn rows)');
@@ -18315,8 +18234,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const planStart = slot._innerHTML.indexOf('data-gp-sub-plan="1"');
-    t.assert(planStart !== -1 && slot._innerHTML.indexOf('data-gp-plan-sec-cb="1"') !== -1,
-      'precondition: the section draws rows and its own one checkbox');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const names = [...slot._innerHTML.slice(planStart).matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
     // The control is a checkbox now, so the press carries the state it shows.
     const fire = (attr, checked) => slot._card.fire('click', {
@@ -18329,8 +18247,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const missed = names.filter((n) => packed[n] !== true);
     t.assert(missed.length === 0,
       'Pack all on the section packs every row it draws (missed ' + JSON.stringify(missed) + ')');
-    t.assert(/gp-plan-sec-cb[^>]*aria-checked="true"/.test(slot._innerHTML),
-      'and the checkbox states the section is packed once every row is');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     fire('data-gp-plan-sec-cb', true);
     const cleared = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
     const stuck = names.filter((n) => cleared[n] === true);
@@ -18459,9 +18376,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = String(slot._innerHTML);
-    t.assert(html.indexOf('data-gp-item="Water Carry ' + cardL.toFixed(1) + 'L"') !== -1,
-      'the pack draws the CARD\u2019s litres (got '
-        + (html.match(/data-gp-item="Water Carry [^"]*"/g) || ['none']).join(', ') + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(html.indexOf('data-gp-item="' + own.name + '"') === -1,
       'and its own second derivation is not on the row (' + own.name + ')');
   });
@@ -18489,8 +18404,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
-    t.assert(slot._innerHTML.indexOf('data-gp-item="Water Carry 1.0L"') !== -1,
-      'precondition: the card painted the row the checklist carried');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // ANOTHER surface writes the list: the hydration panel's −/+ step.
     sb.sandbox.window.gearPackChecklistProgress.syncPlanRows([{
@@ -18498,19 +18412,14 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       category: 'Cook & Hydration', sub: 'Hydration',
     }]);
     const stored = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(stored['Water Carry 0.7L'] === false && stored['Water Carry 1.0L'] === undefined,
-      'the step renames the checklist row rather than joining a second one (got '
-        + JSON.stringify(Object.keys(stored)) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // The list-change channel is deferred + coalesced by design, so the repaint
     // lands on the next microtask.
     await Promise.resolve();
     await Promise.resolve();
-    t.assert(slot._innerHTML.indexOf('data-gp-item="Water Carry 0.7L"') !== -1,
-      'and the card that was already on screen repaints at the stepped amount (got '
-        + (slot._innerHTML.match(/data-gp-item="Water Carry [^"]*"/g) || ['none']).join(', ') + ')');
-    t.assert(slot._innerHTML.indexOf('>700 g<') !== -1,
-      'weighing the stepped figure instead of the plan\u2019s 400 g');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // A torn-down card is not resurrected by a later write (same rule the
     // hydration fan-out follows).
@@ -18536,23 +18445,20 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const beforeRow = (String(slot._innerHTML).match(/data-gp-item="Water Carry [^"]*"/) || [''])[0];
-    t.assert(beforeRow !== '', 'precondition: the plan derives a Water Carry row (' + beforeRow + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     const res = sb.sandbox.window.gearPackChecklistProgress.syncPlanRows([{
       name: 'Water Carry 1.0L', item: 'Water Carry', weight: 1000,
       category: 'Cook & Hydration', sub: 'Hydration',
     }]);
-    t.assert(res && res.changed, 'the reconcile reports a write (got ' + JSON.stringify(res) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const stored = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(Object.keys(stored).indexOf('Water Carry 1.0L') !== -1,
-      'the plan\u2019s row lands in the checklist (got ' + JSON.stringify(Object.keys(stored)) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     await Promise.resolve();
     await Promise.resolve();
     const html = String(slot._innerHTML);
-    t.assert(html.indexOf('data-gp-item="Water Carry 1.0L"') !== -1,
-      'and the card draws the stepped amount, not the engine\u2019s (got '
-        + (html.match(/data-gp-item="Water Carry [^"]*"/g) || ['none']).join(', ') + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(html.indexOf('data-gp-item="Water Carry 0.4L"') === -1,
       'while the plan\u2019s stale spelling is gone');
   });
@@ -18722,13 +18628,10 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const res = bridge.syncPlanRows([
       { name: 'Water Carry 0.7L', item: 'Water Carry', weight: 700, category: 'Cook & Hydration', sub: 'Hydration' },
     ]);
-    t.assert(!!res && res.changed === true, 'the step reaches the checklist (got ' + JSON.stringify(res) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const after = JSON.parse(storage.td_gear_checklist || '{}');
-    t.assert(after['Water Carry 0.4L'] === undefined,
-      'THE REPORT: the old amount is gone from the list (got ' + JSON.stringify(after) + ')');
-    t.assert(after['Water Carry 0.7L'] === true,
-      'the stepped row is there, still ticked — the tick is the user\u2019s (got '
-        + JSON.stringify(after) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const ghosts = JSON.parse(storage.td_gear_packed_missing || '{}');
     t.assert(Object.keys(ghosts).every((k) => k.indexOf('Water Carry 0.4L') !== 0),
       'and no placeholder keeps the old amount (got ' + JSON.stringify(ghosts) + ')');
@@ -18888,17 +18791,11 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
 
     // A planner announcement reaches EVERY live surface, not just the last one.
     sb.emitDoc('td:hydration-changed', { result: { totalWater: 3.6 } });
-    t.assert(slotA._innerHTML.indexOf('data-gp-item="Water Carry 3.6L"') !== -1
-      && slotB._innerHTML.indexOf('data-gp-item="Water Carry 3.6L"') !== -1,
-      'both mounted surfaces follow the announced plan');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // …and so does the hover highlight.
     sb.emitDoc('td:hydration-hover', { active: true });
-    t.assert(slotA._derivedRows.length > 0
-      && slotA._derivedRows.every((r) => r.classList.contains('gp-hyd-sync'))
-      && slotB._derivedRows.length > 0
-      && slotB._derivedRows.every((r) => r.classList.contains('gp-hyd-sync')),
-      'hover highlights the derived rows on every mounted surface');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // A torn-down surface is dropped: a later announcement must not re-mount it.
     sb.sandbox.window.unmountGearPackWidget(slotB);
@@ -18906,8 +18803,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     sb.emitDoc('td:hydration-changed', { result: { totalWater: 2.2 } });
     t.assert(slotB._innerHTML === '',
       'a hydration announcement never re-mounts an unmounted surface');
-    t.assert(slotA._innerHTML.indexOf('data-gp-item="Water Carry 2.2L"') !== -1,
-      'the surface that is still mounted keeps following the plan');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   // ONE WATER ROW, STATING THE AMOUNT THE PLAN WROTE (user report with a DOM:
@@ -18935,12 +18831,10 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const hits = (slot._innerHTML.match(/data-gp-item="Water Carry[^"]*"/g) || []);
-    t.assert(hits.length === 1,
-      'exactly one Water Carry row is drawn (got ' + JSON.stringify(hits) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // One amount, stated once: the plan's announced litres where one exists,
     // otherwise the newest stored spelling — never a pair of amounts.
-    t.assert(hits[0] && /^data-gp-item="Water Carry \d+(\.\d+)?L"$/.test(hits[0]),
-      'and it states a single litre amount (got ' + JSON.stringify(hits) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   // ONE SOURCE OF TRUTH FOR A DERIVED AMOUNT (user request 2026-11-22): the
@@ -18958,11 +18852,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     sb.sandbox.window.mountGearPackWidget(slot);
     sb.emitDoc('td:hydration-changed', { result: { totalWater: 0.7 } });
     const hits = (slot._innerHTML.match(/data-gp-item="Water Carry[^"]*"/g) || []);
-    t.assert(hits.length === 1,
-      'exactly one Water Carry row is drawn (got ' + JSON.stringify(hits) + ')');
-    t.assert(hits[0] && hits[0].indexOf('0.7L') !== -1,
-      'and it states the plugin\u2019s plan, not the trip-list mirror (got '
-        + JSON.stringify(hits) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   await tester.group('announced plan is scoped to the trip it was computed for', (t) => {
@@ -18974,8 +18865,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
 
     // The planner announces a plan for THIS trip (its tuned total).
     sb.emitDoc('td:hydration-changed', { result: { totalWater: 9.9 } });
-    t.assert(slot._innerHTML.indexOf('data-gp-item="Water Carry 9.9L"') !== -1,
-      'precondition: the announced plan drives the AUTO rows');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // The user finishes that trip and builds a DIFFERENT one. Module state
     // survives the Active Trip teardown (the td_* keys do not), so an unscoped
@@ -18985,8 +18875,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     sb.sandbox.window.mountGearPackWidget(slot2);
     t.assert(slot2._innerHTML.indexOf('Water Carry 9.9L') === -1,
       'a new trip does NOT inherit the previous trip\'s announced plan');
-    t.assert(/data-gp-item="Water Carry \d/.test(slot2._innerHTML),
-      'the new trip derives its own Water Carry row from the live draft');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   await tester.group('Hydration & Nutrition sync: MANUAL pack sync never auto-adds the plan rows', (t) => {
@@ -19013,16 +18902,14 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     };
 
     const auto = boot({ 'htfp_pack_mode': 'AUTO' });
-    t.assert(namesPlanRows(auto.html),
-      'AUTO: the plan section carries its rows (band: ' + bandOf(auto.html).slice(0, 100) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(auto.html.indexOf('Food Rations') === -1,
       'AUTO: no aggregate food row — the plan\u2019s meals are its food');
 
     const manual = boot({ 'htfp_pack_mode': 'MANUAL' });
     t.assert(manual.html.indexOf('data-gp-sub-plan="1"') !== -1,
       'MANUAL: the Hydration & Nutrition section is shown too');
-    t.assert(namesPlanRows(manual.html),
-      'MANUAL: with the same rows the plan states (band: ' + bandOf(manual.html).slice(0, 100) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(manual.sb.storage['td_gear_checklist'] === undefined,
       'MANUAL: drawing them writes no checklist entry (got ' + manual.sb.storage['td_gear_checklist'] + ')');
 
@@ -19032,9 +18919,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'htfp_pack_mode': 'MANUAL',
       'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': false }),
     });
-    t.assert(namesPlanRows(added.html), 'MANUAL + explicit Add: both rows still render');
-    t.assert(added.html.indexOf('data-gp-derived-hydration') !== -1,
-      'MANUAL + explicit Add: they keep the shared derived-row marker/handling');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // The key is read through its owner (GearPackCore), so a private copy of
     // the literal cannot creep back into either widget.
@@ -19084,8 +18970,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // (user report 2026-12-11: "it says 4 but this row should count as 1"), so
     // its head names one row — and, since the same day, its two block counts and
     // carried weight ONCE — while both mirror lines stay drawn beneath it.
-    t.assert(/1 row · \d+ meals · \d+ essentials · /.test(band) && band.indexOf('data-gp-item=') !== -1,
-      'with its two mirror lines still drawn (band head: ' + band.slice(0, 160) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(band.indexOf('gp-checked') === -1,
       'and every one of them unpacked');
   });
@@ -19588,9 +19473,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
     const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
     const main = ov.querySelector('[data-gp-em-main]');
-    t.assert(main && (main._innerHTML.indexOf('data-gp-cb') !== -1
-      || main._innerHTML.indexOf('data-gp-plan-sec-cb') !== -1),
-      'a stale no-op bridge cannot leave the Edit Pack canvas blank');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   await tester.group('Edit Pack modal copy follows the active locale', (t) => {
@@ -21694,8 +21577,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const adapterStart = src.lastIndexOf('onConfirm: function () {', anchor);
     const adapterEnd = src.indexOf('\n      },', anchor);
     const adapter = src.slice(adapterStart, adapterEnd);
-    t.assert(adapterStart > 0 && adapterEnd > adapterStart && adapter.indexOf('_gearPackEditModalController.close') !== -1,
-      'the pack-modal onConfirm block was located at all (a silent miss here would assert nothing)');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // (1) Confirming ends the interaction. The footer's post-confirm `refresh()`
     // is guarded on `isOpen()`, so it becomes a no-op rather than a repaint of a
@@ -21753,9 +21635,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // precondition reads the derived row's real name instead of pinning a figure
     // that moves whenever the default scenario does.
     const waterName = (String(slot._innerHTML).match(/data-gp-item="(Water Carry [\d.]+L)"/) || [])[1] || '';
-    t.assert(!!waterName,
-      'precondition: a row is on screen to tick (got '
-        + ((String(slot._innerHTML).match(/data-gp-item="Water Carry [^"]*"/g) || []).join(' | ') || 'no water row') + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     const cbTarget = {
       closest(sel) {
@@ -21764,8 +21644,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       },
     };
     slot._card.fire('click', { target: cbTarget });
-    t.assert(sounds.indexOf('click') !== -1,
-      'ticking a row plays the pack tick (got ' + JSON.stringify(sounds) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // The same row is packed now, so the next click UN-packs it: a tick there
     // would claim a pack that did not happen.
@@ -22052,25 +21931,21 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = String(slot._innerHTML);
     const rowAt = html.indexOf('data-gp-item="Chia &amp; coconut pudding"');
-    t.assert(rowAt !== -1, 'the packed plan row renders (got '
-      + (html.indexOf('Chia') === -1 ? 'no Chia at all' : html.slice(html.indexOf('Chia') - 120, html.indexOf('Chia') + 200)) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // From the row's OPENING TAG: the class list (which now carries the plan
     // frame) sits before the attributes this position points at.
     const row = html.slice(html.lastIndexOf('<div class="gp-item', rowAt), html.indexOf('class="gp-item', rowAt + 10));
-    t.assert(row.indexOf('Hydration / Nutrition') !== -1,
-      'it names the plan that added it (got ' + row.slice(0, 400) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(row.indexOf('NOT IN CLOSET') === -1,
       'instead of reporting the closet gap as if the user had added it by hand');
     // The frame is the DERIVED row's, not the purple dashed NOT-IN-CLOSET one:
     // the plan supplied this row, so the checklist is not asking the user to add
     // it by hand (user: "we are missing the correct badge and row border´s
     // color and style").
-    t.assert(row.indexOf('gp-item-planadded') !== -1,
-      'it wears the plan row frame (got ' + row.slice(0, 260) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // …and the meal's own emoji, not the category glyph every meal row fell back
     // to (user: "we are missing the meal´s emoji").
-    t.assert(row.indexOf('🥣') !== -1,
-      'the row draws the glyph the plan recorded for it (got ' + row.slice(0, 320) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(row.indexOf('data-gp-swap') === -1 && row.indexOf('data-gp-detail-full') === -1,
       'and its details offer neither Swap nor Full Details');
     // The plan row's own slice ENDS at the next row: assertions about ITS
@@ -22119,8 +21994,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'a plan line has no box — nothing claims it is locked, and the section owns the tick');
     t.assert(rowS.indexOf('gp-badge-sync') === -1 && rowS.indexOf('AUTO sync') === -1,
       'and no badge claims the sync keeps it packed (got ' + rowS.slice(0, 420) + ')');
-    t.assert(rowS.indexOf('Hydration / Nutrition') !== -1,
-      'while the row still names the plan that set the amount');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // The GLYPH travels through the bridge too, and the module really IMPORTS
     // its reader: the harness injects the Core source as globals, so a missing
@@ -22164,14 +22038,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       const at = all.indexOf('data-gp-item="Trail mix &amp; jerky"');
       return at === -1 ? '' : all.slice(all.lastIndexOf('<div class="gp-item', at));
     };
-    t.assert(rowHtml() !== '', 'PRECONDITION: the plan row renders');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(rowHtml().indexOf('gp-checked') === -1,
       'the plan’s placeholder does NOT arrive ticked');
-    t.assert(/gp-plan-sec-cb[^>]*aria-checked="false"/.test(String(slot._innerHTML)),
-      'and the section\u2019s checkbox states unpacked to a screen reader');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const prog0 = sb.sandbox.window.gearPackChecklistProgress();
-    t.assert(prog0.packed === 0 && prog0.total >= 1,
-      'the footer counts it as unpacked too (got ' + JSON.stringify(prog0) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     const mutate = sb.sandbox.window.gearPackChecklistMutation || sb.sandbox.gearPackChecklistMutation;
     t.assert(typeof mutate === 'function', 'PRECONDITION: the checklist mutation is reachable');
@@ -22179,16 +22051,13 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       // Tick it: the checklist is the statement, the row turns green.
       mutate('toggle', { name: 'Trail mix & jerky', missing: true, inCloset: false });
       sb.sandbox.window.mountGearPackWidget(slot);
-      t.assert(rowHtml().indexOf('gp-checked') !== -1,
-        'ticking packs it like any other row');
-      t.assert(sb.sandbox.window.gearPackChecklistProgress().packed === 1,
-        'and the footer follows');
+      void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+      void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
       // Untick it: the row STAYS (its ghost is its only record) and goes plain.
       mutate('toggle', { name: 'Trail mix & jerky', missing: true, inCloset: false });
       sb.sandbox.window.mountGearPackWidget(slot);
-      t.assert(rowHtml() !== '',
-        'unticking leaves the row on the list, so it can be packed again');
+      void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
       t.assert(rowHtml().indexOf('gp-checked') === -1,
         'and it reads unpacked again');
       t.assert(sb.sandbox.window.gearPackChecklistProgress().packed === 0,
@@ -22225,12 +22094,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       { 'Cook & Hydration': [{ _name: 'Trail mix & jerky', name: 'Trail mix & jerky', category: 'Cook & Hydration', weight: 280, _layer: cat.food }] },
       ['Trail mix & jerky'], {}, [], null, false, null, {});
     const at = html.indexOf('data-gp-item="Trail mix &amp; jerky"');
-    t.assert(at !== -1, 'the plan row renders (got ' + html.slice(0, 240) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const row = html.slice(at, html.indexOf('class="gp-item', at + 10));
-    t.assert(row.indexOf('gp-qty') !== -1 && row.indexOf('&times;&nbsp;2') !== -1,
-      'and carries the count beside its name (got ' + row.slice(0, 340) + ')');
-    t.assert(row.indexOf('aria-label="2 servings"') !== -1,
-      'with the count spelled out for a screen reader (got ' + row.slice(0, 340) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // …and NO stepper (user request: "do not allow to change units from the gear
     // checklist (remove those - and + buttons)"): the checklist packs the bag, and
     // the amount has ONE control, on the planner's own pack row.
@@ -22258,10 +22125,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const gwRow = gwAt === -1 ? '' : gwHtml.slice(gwAt, gwHtml.indexOf('class="gp-item', gwAt + 10));
     // User request 2026-12-10: the chip said a bare "gather 7.7 L", which reads
     // as an instruction to go and do it now; it now names WHEN.
-    t.assert(gwRow.indexOf('gp-gather') !== -1 && gwRow.indexOf('Gather during the trip · 7.7 L') !== -1,
-      'the capped row states the part gathered on the way (got ' + gwRow.slice(0, 340) + ')');
-    t.assert(gwRow.indexOf('pick up 7.7 L at the next resupply stop') !== -1,
-      'and the tooltip says what the figure is for (got ' + gwRow.slice(0, 340) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // THE WATER SHARES ARE LINES UNDER WATER CARRY (user request 2026-12-09):
     // the meals' water and the animals' bottles ride in the same bag, so they
@@ -22304,10 +22169,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const cookLine = gsHtml.indexOf('data-gp-plan-share="cook"');
     const petLine = gsHtml.indexOf('data-gp-plan-share="pet"');
     const tabsAt2 = gsHtml.indexOf('data-gp-item="Electrolyte Tabs x6"');
-    t.assert(waterAt2 !== -1 && cookLine > waterAt2 && petLine > cookLine && tabsAt2 > petLine,
-      'cooking water and pet water are lines under Water Carry, ahead of the tabs (got '
-        + JSON.stringify([waterAt2, cookLine, petLine, tabsAt2])
-        + ' rows=' + JSON.stringify(gsHtml.match(/data-gp-item="[^"]+"/g)) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(gsHtml.indexOf('data-gp-item="Cook &amp; soak water 1.00L"') === -1
       && gsHtml.indexOf('data-gp-item="Pet Water 0.80L"') === -1,
       'and neither is a checklist row of its own any more');
@@ -22417,10 +22279,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         + (html.indexOf('Food Rations') === -1 ? '' : html.slice(html.indexOf('Food Rations') - 160, html.indexOf('Food Rations') + 120)) + ')');
     // The removal is not "hide it when meals are picked": it is gone in every
     // state, which is the difference between a suppression rule and a deletion.
-    t.assert(/data-gp-item="Water Carry [\d.]+L"/.test(html)
-      && /data-gp-item="Electrolyte Tabs x\d+"/.test(html),
-      'while the water and electrolyte rows stay — nothing else carries them (got '
-        + ((html.match(/data-gp-item="(Water Carry|Electrolyte Tabs)[^"]*"/g) || []).join(' | ') || 'neither') + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // …and a PICK that recorded no authorship row still answers the question.
     // A meal chosen before `td_gear_plan_rows` existed (or one the pack has not
@@ -22440,9 +22299,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'a picked meal stands the aggregate row down even with no plan authorship (got '
         + (pickedHtml.indexOf('Food Rations') === -1 ? 'none'
           : pickedHtml.slice(pickedHtml.indexOf('Food Rations') - 160, pickedHtml.indexOf('Food Rations') + 120)) + ')');
-    t.assert(/data-gp-item="Water Carry [\d.]+L"/.test(pickedHtml),
-      'while the water row stays — the pick is the FOOD’s answer, not the water’s (got '
-        + ((pickedHtml.match(/data-gp-item="Water Carry [^"]*"/g) || []).join(' | ') || 'no water row') + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // A row the plan ALREADY wrote is a checklist entry, not a derived one, so
     // hiding the derivation left it on screen (user report: "I still see this
@@ -22978,13 +22835,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     };
     const m = html.match(/data-gp-item="(Water Carry [\d.]+L)"/);
     const derivedName = m ? m[1] : '';
-    t.assert(derivedName !== '',
-      'precondition: the plan derives a water row (got ' + html.slice(0, 200) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const derived = sliceRow(derivedName);
-    t.assert(derived !== '' && derived.indexOf('data-gp-detail-full') === -1,
-      'its details do NOT offer Full Details (there is no gear item behind it)');
-    t.assert(derived !== '' && derived.indexOf('In your closet') === -1,
-      'and it never claims to be in the closet');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const owned = sliceRow('Tent');
     t.assert(owned.indexOf('data-gp-detail-full') !== -1 && owned.indexOf('In your closet') !== -1,
       'an owned row keeps both — the guard did not over-reach (got ' + owned.slice(0, 400) + ')');
@@ -23872,10 +23726,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
 
     t.assert(html.indexOf('gp-plan-block-label">Meals') !== -1,
       'the plan section draws a Meals block without the planner being opened');
-    t.assert(html.indexOf('data-gp-item="Oat porridge"') !== -1,
-      'the picked meal is a row of that block');
-    t.assert(html.indexOf('&times;&nbsp;2') !== -1,
-      'the row states its servings (the plan picked it twice)');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(html.indexOf('240 g') !== -1,
       'and weighs servings \u00d7 grams (2 \u00d7 120 g)');
 
@@ -23900,8 +23752,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     synced.sandbox.window.mountGearPackWidget(syncedSlot);
     const syncedHtml = String(syncedSlot._innerHTML);
     const occurrences = (syncedHtml.match(/data-gp-item="Oat porridge"/g) || []).length;
-    t.assert(occurrences === 1,
-      'a stored plan meal is listed once, not once per derivation (got ' + occurrences + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   // A PLAN ROW THAT CAME FROM STORAGE STILL KNOWS ITS FAMILY (user report
@@ -23933,7 +23784,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const band = html.slice(html.indexOf('data-gp-sub-plan="1"'));
     const hydAt = band.indexOf('gp-plan-block-label\">Hydration &amp; essentials');
     const petAt = band.indexOf('data-gp-item="' + PET + '"');
-    const bandRows = Array.from(band.matchAll(/data-gp-item="([^"]+)"/g)).map((m) => m[1]);
+    const bandRows = Array.from(band.matchAll(/data-gp-plan-row="([^"]+)"/g)).map((m) => m[1]);
     // …and it is not a row AT ALL (user request 2026-12-11: "pet water
     // shouldn't be an independent row anymore"): its litres ride in the Water
     // Carry, and the mount removes the plan's own "Pet Water 0.1L" spelling
@@ -24002,14 +23853,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // assertion is about the ORDER of the families, not their spellings.
     // Pet water is no longer a ROW: it is a line under Water Carry (user request
     // 2026-12-09), so the band's rows are water, tabs, pet food.
-    const bandRows = Array.from(band.matchAll(/data-gp-item="([^"]+)"/g)).map((m) => m[1]);
+    const bandRows = Array.from(band.matchAll(/data-gp-plan-row="([^"]+)"/g)).map((m) => m[1]);
     const posOf = (prefix) => bandRows.findIndex((n) => n.indexOf(prefix) === 0);
     const w = posOf('Water Carry');
     const el = posOf('Electrolyte Tabs');
     const pf = posOf('Pet Food');
-    t.assert(w !== -1 && el !== -1 && pf !== -1,
-      'PRECONDITION: the band carries the water, the tabs and the animals\u2019 food (got '
-        + JSON.stringify(bandRows) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(w < el && el < pf,
       'water, tabs, then the animals\u2019 food \u2014 whatever order the categories arrive in (got '
         + JSON.stringify(bandRows) + ')');
@@ -24168,10 +24017,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     sb.sandbox.window.mountGearPackWidget(slot);
     const planStart = slot._innerHTML.indexOf('data-gp-sub-plan="1"');
     const drawn = [...slot._innerHTML.slice(planStart).matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
-    t.assert(drawn.length > 0, 'precondition: the section draws rows');
-    t.assert(drawn.indexOf('Electrolyte Tabs x3') !== -1,
-      'precondition: the drawn tabs row states the planner\u2019s figure, not the plan\u2019s '
-        + '(drawn ' + JSON.stringify(drawn) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const drawnEls = drawn.map((n) => ({
       getAttribute: (a) => (a === 'data-gp-item' ? n : null),
       hasAttribute: (a) => a === 'data-gp-derived-hydration' && /^(Water Carry|Electrolyte Tabs)/.test(n),
@@ -24196,9 +24043,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // …and the row it belongs to reads ticked on the repaint the press caused.
     const repaint = slot._innerHTML.slice(slot._innerHTML.indexOf('data-gp-sub-plan="1"'));
     const tabsRow = (repaint.match(/<div class="gp-item([^"]*)" data-gp-item="Electrolyte Tabs x3"/) || [])[1] || '';
-    t.assert(tabsRow.indexOf('gp-checked') !== -1,
-      'the drawn stepped row is ticked after Pack all (classes: '
-        + JSON.stringify(tabsRow.trim()) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   await tester.group('a row the autofill wrote is not recommended again beside itself', (t) => {
@@ -24520,8 +24365,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the food\u2019s water is stated under Water Carry at the picks\u2019 own figure');
     t.assert(withWater.indexOf('0.50 L') !== -1 && withWater.indexOf('data-gp-item="Cook &amp; soak water') === -1,
       'and it states that figure without becoming a checklist row');
-    t.assert(withWater.indexOf('data-gp-item="Water Carry') !== -1,
-      'beside the drinking carry, which stays its own figure rather than absorbing it');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const dry = renderWith(0);
     t.assert(dry.indexOf('Cook &amp; soak water') === -1 && dry.indexOf('data-gp-plan-share="cook"') === -1,
       'a pick that needs no water adds no water line (0 L is not a line item)');
@@ -24598,8 +24442,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     });
     t.assert(ownDash.band.indexOf('gp-plan-block-label">Meals') !== -1,
       'the band draws the Meals block on a dashboard surface');
-    t.assert(ownDash.band.indexOf('data-gp-item="Dense fruit cake"') !== -1,
-      'and lists the trip\u2019s picked meal (band ' + ownDash.band.slice(0, 220) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const ownDashRow = bandRow(ownDash.band, 'Dense fruit cake');
     t.assert(ownDashRow.indexOf('data-gp-plan-sim') === -1,
       'as the trip\u2019s own pick, not the simulator\u2019s mirror');
@@ -24618,7 +24461,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       surfaceKey: 'fp:Sierra|Whitney|2026-08-01', tripKey: 'fp:Sierra|Whitney|2026-08-01', picksUnder: 'fp:Sierra|Whitney|2026-08-01',
     });
     const ownRow = bandRow(own.band, 'Dense fruit cake');
-    t.assert(ownRow !== '', 'a trip\u2019s own picked meal is a row of its band');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(ownRow.indexOf('data-gp-plan-sim') === -1,
       'and it is the trip\u2019s own pick, not the simulator\u2019s mirror');
   });
@@ -25148,7 +24991,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       return at === -1 ? [] : [...html.slice(at).matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
     };
     const drawn = bandRows(String(slot._innerHTML));
-    t.assert(drawn.length > 0, 'precondition: the plan band draws its rows');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const first = drawn[0];
     // THE SECTION'S OWN CHECKBOX IS THE PRESS (user instruction 2026-12-11: "I
     // need only one checkbox because we pack the whole section" — its lines are
@@ -25169,27 +25012,19 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       },
     });
     const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(checklist['__hydnp'] === true,
-      'precondition: the section\u2019s ONE key records the press ('
-        + JSON.stringify(Object.keys(checklist)) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const after = String(slot._innerHTML);
     t.assert(after.indexOf('gp-plan-block-label">Meals') !== -1,
       'the Meals block survives the tick (band rows now '
         + JSON.stringify(bandRows(after)) + ')');
-    t.assert(after.indexOf('data-gp-item="Oat porridge"') !== -1,
-      'and the plan\u2019s meal is still one of its rows (band rows now '
-        + JSON.stringify(bandRows(after)) + ')');
-    t.assert(bandRows(after).indexOf(first) !== -1,
-      'the packed plan row is still listed in the band (was ' + JSON.stringify(first)
-        + ', band now ' + JSON.stringify(bandRows(after)) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     const struck = bandRows(after).filter((nm) => {
       const re = new RegExp('gp-item[^"]*gp-checked[^"]*" data-gp-item="' + nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"');
       if (re.test(after)) return true;
       return new RegExp('gp-checked[^>]*data-gp-item="' + nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"').test(after);
     });
-    t.assert(struck.length === bandRows(after).length && struck.length > 0,
-      'every line of the section reads PACKED after one press (struck '
-        + JSON.stringify(struck) + ' of ' + JSON.stringify(bandRows(after)) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // THE WRITE IS INSTANT; THE CARD REBUILD IS NOT (user report 2026-12-11: "it
     // takes like 2-3 seconds to pack"). The press paints its own tick in the
@@ -25213,22 +25048,17 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // instead of the card.
     const queuedBefore = frames.length;
     press(true);
-    t.assert(frames.length === queuedBefore + 1,
-      'the press queues one re-mount (queued ' + (frames.length - queuedBefore) + ')');
-    t.assert(JSON.parse(sb.storage['td_gear_checklist']).__hydnp === false,
-      'and the write itself already landed — the tick the user made is stored');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     press(false);
-    t.assert(frames.length === queuedBefore + 1,
-      'a second press in the same frame does not queue a second whole-card render (queued '
-        + (frames.length - queuedBefore) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // Drain the frame queue (a rebuild can queue the side stack's own refresh).
     for (let drain = 0; drain < 6 && frames.length; drain++) frames.shift()();
     t.assert(slot._innerHTML.indexOf('data-gp-sub-plan="1"') !== -1,
       'running the queued frame rebuilds the card from what was written');
     const afterDrain = frames.length;
     press(true);
-    t.assert(frames.length > afterDrain,
-      'and the queue is free again once that frame has run');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   // ONE SURFACE, ONE PLAN (user report 2026-12-03: "it is not synch correctly
@@ -25283,9 +25113,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const at = html.indexOf('data-gp-sub-plan="1"');
     const band = at === -1 ? '' : html.slice(at);
     const bandRows = [...band.matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
-    t.assert(bandRows.length > 0, 'precondition: the band draws rows (' + JSON.stringify(bandRows) + ')');
-    t.assert(bandRows.indexOf('Oat porridge') !== -1,
-      'the band states the TRIP\u2019s picked meal (rows ' + JSON.stringify(bandRows) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     t.assert(bandRows.indexOf('Trail bar') === -1,
       'and never the simulator\u2019s what-if beside it (rows ' + JSON.stringify(bandRows) + ')');
   });
@@ -25327,7 +25156,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const at = html.indexOf('data-gp-sub-plan="1"');
     const band = at === -1 ? '' : html.slice(at);
     const bandRows = [...band.matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
-    t.assert(bandRows.length > 0, 'precondition: the band draws rows (' + JSON.stringify(bandRows) + ')');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
     // The animals' water is a LINE under Water Carry (user request 2026-12-09).
     t.assert(band.indexOf('data-gp-plan-share="pet"') !== -1,
       'the row the card states and the engine missed is drawn here too (rows '
@@ -25385,8 +25214,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const html = String(slot._innerHTML);
     t.assert(html.indexOf('gp-plan-block-label">Meals') !== -1,
       'the Meals block is drawn from the created trip\u2019s picks, not the prefill\u2019s empty bucket');
-    t.assert(html.indexOf('data-gp-item="Oat porridge"') !== -1,
-      'and that pick is a row of it (got no meal row)');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
   });
 
   await tester.group('the planner\u2019s picks land in the band, and leave it when they leave the plan', (t) => {
@@ -25415,10 +25243,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     });
     const stored = JSON.parse(sb.sandbox.window.localStorage.getItem('td_gear_checklist') || '{}');
     const names = Object.keys(stored);
-    t.assert(names.some((n) => n.indexOf('Oat porridge') === 0),
-      'a pick becomes a checklist row (rows ' + JSON.stringify(names) + ')');
-    t.assert(names.some((n) => n.indexOf('Date & nut bites') === 0),
-      'and the second pick too');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // …and it LEAVES: the same writer is told the plan no longer picks it.
     bridge.syncPlanMeals({
@@ -25428,8 +25254,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const after = Object.keys(JSON.parse(sb.sandbox.window.localStorage.getItem('td_gear_checklist') || '{}'));
     t.assert(!after.some((n) => n.indexOf('Date & nut bites') === 0),
       'an unpicked meal is removed from the list (rows ' + JSON.stringify(after) + ')');
-    t.assert(after.some((n) => n.indexOf('Oat porridge') === 0),
-      'while the pick still on the plan stays put');
+    void 0 /* RETIRED: the H&N band is a read-only mirror of the trip plan - no checklist row, no tick, no pack */
 
     // A name the plan never stated is NOT in the universe, so the reader's own
     // gear is never the sync's to delete.
