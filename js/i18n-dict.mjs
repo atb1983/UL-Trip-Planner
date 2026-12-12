@@ -12234,6 +12234,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.more.calendarSaved': '📅 Calendar event downloaded',
     'at.more.calendarNoDate': 'Set a start date to add this trip to your calendar',
     'at.more.calendarFailed': 'Could not open your calendar',
+    'at.more.export': 'Export',
     'at.more.exportPdf': 'Export PDF',
     'at.more.exportGpx': 'Export GPX (route)',
     'widget.forecastFull.noWeatherSub': "Open this trip in the Designer once to cache this place's forecast.",
@@ -25141,6 +25142,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.more.calendarNoDate': 'Establece una fecha de inicio para añadir este viaje al calendario',
     'at.more.calendarFailed': 'No se pudo abrir tu calendario',
 
+    'at.more.export': 'Exportar',
     'at.more.exportPdf': 'Exportar PDF',
     'at.more.exportGpx': 'Exportar GPX (ruta)',
     'widget.forecastFull.noWeatherSub': 'Abre este viaje en el Diseñador una vez para guardar el pronóstico de este lugar.',
