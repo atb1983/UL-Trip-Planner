@@ -1440,24 +1440,47 @@ function _ghostRow(name, entry) {
     // this fraction: 34 packed out of 34 rows, never 34 of 35. This is what the
     // footer's fraction, the rail's badge, Unpack All's count and the
     // confirmation all read.
+    // THE PLAN'S OWN LIST, by normalized name, so a row the plan states is
+    // recognised whatever record happens to remember it.
+    var _planMirrorKeys = {};
+    try {
+      var _pmr = gearPackPlanMirrorRows() || [];
+      for (var _pmi = 0; _pmi < _pmr.length; _pmi++) {
+        var _pmn = _normGearName((_pmr[_pmi] && _pmr[_pmi].name) || '');
+        if (_pmn) _planMirrorKeys[_pmn] = true;
+      }
+    } catch (_) { _planMirrorKeys = {}; }
+    // A plan line is the band's sentinel or a name the plan mirror states — and
+    // it is NOT a row of this pack (user report 2026-12-12: the four meals of
+    // "34 of 38" were the plan's own rows).
+    var _isPlanLineKey = function (name) {
+      var nm = String(name || '');
+      if (!nm) return false;
+      var nk2 = _normGearName(nm);
+      if (nk2 && _planMirrorKeys[nk2] === true) return true;
+      try { return _isPlanSectionKey(nm) === true; } catch (_) { return false; }
+    };
+    // …unless it is the READER'S OWN closet row wearing that name: that is their
+    // gear, and it counts.
+    var _isOwnClosetRow = function (name) {
+      try {
+        var want = _normGearName(name);
+        if (!want) return false;
+        var own = _getAllClosetItems() || [];
+        for (var oi = 0; oi < own.length; oi++) {
+          var on = _normGearName(own[oi] && (own[oi].name || own[oi].item));
+          if (on && on === want) return true;
+        }
+      } catch (_) { /* no closet -> not the reader's */ }
+      return false;
+    };
     var _planRowsSkipped = 0;
     for (var u = 0; u < universe.length; u++) {
       var e = universe[u];
-      // The BAND's own sentinel is a state of the section, never a row of the
-      // pack: skipping it is what stops "Ham & Nutrition Planner" sitting in the
-      // list of what is left to pack (user report 2026-12-12).
-      // …but the READER'S OWN closet row wearing one of those names is still
-      // their gear: only rows the plan wrote (or derived) leave the fraction.
-      var _isOwnGear = false;
-      try {
-        var _ownItems = _getAllClosetItems() || [];
-        var _ownWant = _normGearName(e.name || e.key);
-        for (var _oi = 0; _oi < _ownItems.length; _oi++) {
-          var _ownName = _ownItems[_oi] && (_ownItems[_oi].name || _ownItems[_oi].item);
-          if (_normGearName(_ownName) === _ownWant) { _isOwnGear = true; break; }
-        }
-      } catch (_) { _isOwnGear = false; }
-      if (_isPlanSectionKey(e.name || e.key) && !_isOwnGear) { _planRowsSkipped++; continue; }
+      if (_isPlanLineKey(e.name || e.key) && !_isOwnClosetRow(e.name || e.key)) {
+        _planRowsSkipped++;
+        continue;
+      }
       if (packedKeys[e.key] === true || planPacked[e.key] === true) { packed++; continue; }
       // A ghost counts as packed — that is what the map means — UNLESS the
       // checklist says the user unticked that row. This heals the residue of
@@ -1506,7 +1529,7 @@ function _ghostRow(name, entry) {
         // the section is counted once above, from its own key.
         if (k === GEAR_PACK_PLAN_SECTION
             || _normGearName(k) === _normGearName(GEAR_PACK_PLAN_SECTION)) continue;
-        if (_isPlanSectionKey(k)) continue;
+        if (_isPlanLineKey(k) && !_isOwnClosetRow(k)) continue;
         // …and the trip-shape gate, on the same rule the LIST draws with. A
         // day trip hides Sleep and Shelter, so a leftover checklist entry for
         // either is a row no list will ever render: counting it left the badge
