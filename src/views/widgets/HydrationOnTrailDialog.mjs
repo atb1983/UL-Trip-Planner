@@ -295,6 +295,22 @@
    * The water the trip's PLAN carries, in litres — the figure the pack and this
    * plan's own rows were built from. Null when the planner is not here.
    */
+  /**
+   * The water the DAY needs, in litres — what the walk and the meals ask for,
+   * as opposed to what the bag holds (user request 2026-12-12: "it should say 3
+   * available / 4.26 L planned"). Null when the planner is not here.
+   */
+  function _plannedWaterNeedL() {
+    try {
+      var panel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
+      if (panel && typeof panel.planWaterNeedL === 'function') {
+        var n = Number(panel.planWaterNeedL());
+        if (isFinite(n) && n > 0) return n;
+      }
+    } catch (_) { /* no plan → the card states the carry alone */ }
+    return 0;
+  }
+
   function _plannedWaterL() {
     try {
       var panel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
@@ -575,8 +591,16 @@
     if (!(isFinite(availL) && availL >= 0)) availL = rowsTotalL;
     // A pack cannot hold more than the bag it states.
     if (rowsTotalL > 0 && availL > rowsTotalL) availL = rowsTotalL;
+    // AVAILABLE / PLANNED when the plan states a need: the bag holds less than
+    // the day asks for exactly when the plan expects water on the way, and that
+    // gap is the figure a walker needs.
+    var plannedNeedL = _plannedWaterNeedL();
     var leftTxt = rowsTotalL > 0
-      ? _fmt(Math.round(availL * 100) / 100) + ' / ' + _fmt(rowsTotalL) + ' L'
+      ? (plannedNeedL > 0
+        ? _t('widget.hydration.onTrailAvailOfPlanned', '{left} available / {total} L planned')
+          .replace('{left}', _fmt(Math.round(availL * 100) / 100))
+          .replace('{total}', _fmt(Math.round(plannedNeedL * 100) / 100))
+        : _fmt(Math.round(availL * 100) / 100) + ' / ' + _fmt(rowsTotalL) + ' L')
       : _t('widget.hydration.onTrailLeft', '{left} L left').replace('{left}', _fmt(leftL));
     // What changed, in the order it happened: carried, refilled, drunk. The
     // amount LEFT is the headline value, never repeated in this line — and a day
@@ -584,12 +608,10 @@
     // 0 L found · 0 L drunk" was the card saying three numbers, two of them zeros,
     // over a bar that already stated the fraction (user request 2026-12-04:
     // "remove duplicated data … reduce height").
-    var line = (totalL > 0 && (refillL > 0 || usedL > 0))
-      ? _t('widget.hydration.onTrailSupplyLeftLine', '{left} L left · {refill} L found · {used} L drunk')
-        .replace('{left}', _fmt(leftL))
-        .replace('{refill}', _fmt(refillL))
-        .replace('{used}', _fmt(usedL))
-      : '';
+    // NO SUPPLY LINE UNDER THE BAR (user request 2026-12-12: remove
+    // "4.26 L in pack · 0 L found · 0.34 L drunk"). The figure above states the
+    // pack and the pills state what moved it; this line said all three again.
+    var line = '';
     // ONE BOTTLE, ONE COMPONENT (user request 2026-12-04: "could be combine into
     // 1 condensed component"). With a single water row — the plan's own carry —
     // the row's tick becomes this card's head control and its millilitres door
@@ -614,15 +636,11 @@
         ? _t('widget.hydration.onTrailUndoAria', 'Take back {name}')
         : _t('widget.hydration.onTrailLogAria', 'Log {name} as consumed today')).replace('{name}', singleName))
       : '';
-    var checkBtn = singleName
-      ? '<button type="button" class="htot-supply-check' + (singleDone ? ' is-on' : '') + '"'
-        + ' data-htot-log="' + _esc(singleName) + '"'
-        + ' aria-pressed="' + (singleDone ? 'true' : 'false') + '"'
-        + ' title="' + _esc(checkAria) + '"'
-        + ' aria-label="' + (singleDone ? '\u2713 ' : '') + _esc(checkAria) + '">'
-        + '<span class="htot-tick" aria-hidden="true">' + (singleDone ? _checkIconHtml() : '') + '</span>'
-        + '</button>'
-      : '';
+    // NO TICK ON THE CARD (user request 2026-12-12: remove the
+    // `htot-supply-check` button). The bottle is not finished or not finished:
+    // it holds water, and the amounts below take it out or put it back in. The
+    // tick said "the whole carry is drunk", which no walker does in one press.
+    var checkBtn = '';
     // A BOTTLE DRUNK PAST ITS CARRY IS A FACT, not an error (user request
     // 2026-12-03: "a second bottle from a fountain is what a day does"). The
     // day's totals cap a row at its own litres, so the card reads the bottle's
