@@ -133,8 +133,11 @@ function nearbyTrailsFullHtml(props, type) {
     var _tint = '';
     try {
       var _RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
-      if (_RH && typeof _RH.placeIcon === 'function') _iconSvg = _RH.placeIcon(String(ty.id || ''), 14) || '';
-      if (_RH && typeof _RH.placeTint === 'function') _tint = _RH.placeTint(String(ty.id || '')) || '';
+      var _tyId = String(ty.id || '');
+      if (_RH && typeof _RH.pointTypeSvgHtml === 'function') _iconSvg = _RH.pointTypeSvgHtml(_tyId, 14) || '';
+      else if (_RH && typeof _RH.placeIcon === 'function') _iconSvg = _RH.placeIcon(_tyId, 14) || '';
+      if (_RH && typeof _RH.pointTypeTint === 'function') _tint = _RH.pointTypeTint(_tyId) || '';
+      else if (_RH && typeof _RH.placeTint === 'function') _tint = _RH.placeTint(_tyId) || '';
     } catch (_) {}
     var _iconInner = _iconSvg || (ty.icon ? _ntfEsc(ty.icon) : '');
     pills += '<button type="button" class="ntf-pill' + (on ? ' is-active' : '')

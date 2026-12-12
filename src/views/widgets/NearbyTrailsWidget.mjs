@@ -1706,8 +1706,11 @@ function _renderNearbyPois(props, opts) {
     var _poiClr = '';
     try {
       var _RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
-      if (_RH && typeof _RH.placeIcon === 'function') _poiSvg = _RH.placeIcon(String((cat && cat.id) || ''), 14) || '';
-      if (_RH && typeof _RH.placeTint === 'function') _poiClr = _RH.placeTint(String((cat && cat.id) || '')) || '';
+      var _catId = String((cat && cat.id) || '');
+      if (_RH && typeof _RH.pointTypeSvgHtml === 'function') _poiSvg = _RH.pointTypeSvgHtml(_catId, 14) || '';
+      else if (_RH && typeof _RH.placeIcon === 'function') _poiSvg = _RH.placeIcon(_catId, 14) || '';
+      if (_RH && typeof _RH.pointTypeTint === 'function') _poiClr = _RH.pointTypeTint(_catId) || '';
+      else if (_RH && typeof _RH.placeTint === 'function') _poiClr = _RH.placeTint(_catId) || '';
     } catch (_) {}
     var _poiIcon = _poiSvg || _esc((cat && cat.icon) || '📍');
     return '<div class="wr-source-card wr-source-card--poi ' + _esc(src.status) + '" data-wr-poi-id="' + _esc(src.id) + '"'
