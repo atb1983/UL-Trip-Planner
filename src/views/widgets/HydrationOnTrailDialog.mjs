@@ -467,9 +467,14 @@
     // go over the limit as well"). The quarters are the usual drink; a walker
     // who finishes the bottle — or later drinks more than it held — has one
     // press for it, and the ledger never caps at the carry.
-    var uses = onTrailPartAmounts(owedL);
+    // THREE PRESSES, NOT SIX (user request 2026-12-12: "condense it"). The
+    // quarters crowded the row and wrapped on a phone. One usual drink, the
+    // whole bottle for the walker who finished it, and one refill: the tint says
+    // out or in, and the aria label says it in words.
+    var halfMl = 500;
+    var uses = [halfMl];
     var wholeMl = Math.round(Math.max(0, Number(owedL) || 0) * 1000);
-    if (wholeMl > 0 && uses.indexOf(wholeMl) === -1) uses.push(wholeMl);
+    if (wholeMl > 0 && uses.indexOf(wholeMl) === -1 && wholeMl !== halfMl) uses.push(wholeMl);
     var useChips = '';
     for (var u = 0; u < uses.length; u++) {
       var outMl = uses[u];
@@ -486,8 +491,8 @@
           .replace('{n}', _fmt(0.25)).replace('{name}', nm)) + '">'
         + _esc('\u2212' + _fmt(0.25) + ' L') + '</button>';
     }
-    // HALF A LITRE AND A LITRE: the two a fountain usually gives.
-    var refills = [500, 1000];
+    // HALF A LITRE: the usual fountain bottle. A second press refills again.
+    var refills = [500];
     var refillChips = '';
     for (var r = 0; r < refills.length; r++) {
       var inMl = refills[r];
@@ -500,10 +505,8 @@
     return '<div class="htot-partrow" data-htot-ml-row="' + _esc(nm) + '"'
       + ' role="group" aria-label="' + _esc(_t('widget.hydration.onTrailMlGroupAria', 'Use or restock {name}')
         .replace('{name}', nm)) + '">'
-      + '<span class="htot-partrow-lbl">' + _esc(_t('widget.hydration.onTrailMlUseLbl', 'Use')) + '</span>'
       + useChips
       + '<span class="htot-partrow-sep" aria-hidden="true"></span>'
-      + '<span class="htot-partrow-lbl">' + _esc(_t('widget.hydration.onTrailMlRefillLbl', 'Refill')) + '</span>'
       + refillChips
       + '</div>';
   }
@@ -1635,6 +1638,9 @@
       // ONE GROUP CARD: its own header states how many of its rows are done.
       + '.htot-group{display:grid;gap:9px;padding:13px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015))}'
       + '.htot-group-head{display:flex;align-items:center;gap:6px;color:var(--text-secondary,#94a3b8);font:850 10.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.7px;text-transform:uppercase}'
+      // The footer's Undo: a quiet press beside Done, on the same 44 px row.
+      + '.htot-undo{margin-right:auto;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid rgba(148,163,184,.35);background:transparent;color:#cbd5e1;font:800 12.5px/1 Inter,system-ui,sans-serif;cursor:pointer}'
+      + '.htot-undo:hover,.htot-undo:focus-visible{background:rgba(148,163,184,.14);color:#f1f5f9}'
       + '.htot-group-count{margin-left:auto;color:#cbd5e1;font:800 10.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums;white-space:nowrap}'
       + '.htot-row{display:flex;align-items:stretch;gap:8px}'
       + '.htot-row.is-focus{background:rgba(56,189,248,0.1);border-radius:12px;box-shadow:inset 0 0 0 1px rgba(56,189,248,0.55)}'
@@ -2556,6 +2562,8 @@
           // `openGuide` falls back to the panel when the meal has no method, so
           // a shared name can never open an empty pane.
           if (guideName) openGuide(guideName, null);
+          // The footer's Undo acts on this press only.
+          var lastUndo = null;
           overlay.addEventListener('click', function (event) {
             var target = event && event.target;
             if (!target || typeof target.closest !== 'function') return;
@@ -2712,6 +2720,37 @@
               repaint();
               return;
             }
+            // UNDO THE LAST SERVING (user request 2026-12-12: "a toast should
+            // show … and it should allow me to undo"). One press logs one
+            // serving; Undo takes exactly that one back, and only for a plain
+            // row — a counted row's press eats one unit and a bottle's is a
+            // millilitre figure, so toggling those again would not be a mirror
+            // of the press.
+            var undoOne = function () {
+              if (!lastUndo) return;
+              var u = lastUndo;
+              lastUndo = null;
+              try {
+                var dead = overlay.querySelector('#htot-undo-btn');
+                if (dead && dead.parentNode) dead.parentNode.removeChild(dead);
+              } catch (_) {}
+              try { toggleOnTrailItem(u.name, u.day); } catch (_) {}
+              repaint();
+            };
+            var offerUndo = function (name2, day2) {
+              lastUndo = { name: name2, day: day2 };
+              try {
+                var acts = overlay.querySelector('.gconfirm-actions');
+                if (!acts || overlay.querySelector('#htot-undo-btn')) return;
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = 'htot-undo-btn';
+                btn.className = 'htot-undo';
+                btn.textContent = _t('widget.hydration.onTrailUndo', 'Undo');
+                btn.addEventListener('click', undoOne);
+                acts.insertBefore(btn, acts.firstChild);
+              } catch (_) {}
+            };
             var logBtn = target.closest('[data-htot-log]');
             if (!logBtn) return;
             var name = logBtn.getAttribute('data-htot-log');
@@ -2736,6 +2775,9 @@
             if (applied && typeof applied.then === 'function') {
               try { applied.then(repaint, repaint); } catch (_) { /* sync write */ }
             }
+            var plainRow = !wasLogged && !isWaterRow
+              && !(onTrailUnits(name) > 1) && !(_gramsFor(name) > 0);
+            if (plainRow) offerUndo(name, day);
           });
         }
       });
