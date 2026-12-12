@@ -784,7 +784,15 @@ function _sfwTripKm(rec, fallback) {
         if (quickH < 1) quickH = 1;
         durStr = quickH + 'h';
       } else {
-        durStr = duration + _t('widget.tripStats.daysUnit', ' days');
+        var wholeDays = Math.floor(duration);
+        var remHours = Math.round((duration - wholeDays) * 24);
+        if (remHours >= 24) { wholeDays += 1; remHours = 0; }
+        if (remHours <= 0) {
+          durStr = wholeDays + (wholeDays === 1 ? _t('widget.tripStats.dayUnit', ' day') : _t('widget.tripStats.daysUnit', ' days'));
+        } else {
+          var dayPart = wholeDays + (wholeDays === 1 ? _t('widget.tripStats.dayUnit', ' day') : _t('widget.tripStats.daysUnit', ' days'));
+          durStr = dayPart + ' ' + remHours + 'h';
+        }
       }
     }
     // Nights are derived from the PLANNED length, so a day trip has none and the
