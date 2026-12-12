@@ -272,14 +272,11 @@ export function globalMountMobileBar() {
   }
 }
 
+// NO GLOBAL IS PUBLISHED (the page's own TripDialed manifest requires every
+// registered symbol to carry an owner and a removal target — this bar needs
+// neither, because it mounts itself). The module is included once, so one
+// boot call is enough.
 if (typeof window !== 'undefined') {
-  if (window.globalShellRegistry && typeof window.globalShellRegistry.register === 'function') {
-    window.globalShellRegistry.register('mobilebar', function () { globalMountMobileBar(); });
-  }
-  if (typeof window.TripDialed !== 'undefined' && window.TripDialed && typeof window.TripDialed.register === 'function') {
-    window.TripDialed.register('globalMountMobileBar', globalMountMobileBar);
-  }
-  // Mount after the rail exists, and again when the shell says it is ready.
   var _tdmbBoot = function () { try { globalMountMobileBar(); } catch (_) {} };
   if (document.readyState === 'complete' || document.readyState === 'interactive') _tdmbBoot();
   else document.addEventListener('DOMContentLoaded', _tdmbBoot, { once: true });
