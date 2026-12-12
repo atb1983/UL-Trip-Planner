@@ -27,6 +27,9 @@ const TDMB_CSS_ID = 'td-mobile-bar-css';
 const TDMB_MAX_TABS = 4;
 // One retry loop at a time while the rail has not mounted yet.
 let _tdmbRetrying = false;
+// Swipe state: one listener set for the whole document, phone widths only.
+let _tdmbSwipeWired = false;
+let _tdmbFromEdge = false;
 
 function _tdmbT(key, fallback) {
   try {
@@ -267,6 +270,50 @@ function _tdmbWire() {
 }
 
 /**
+ * Swipe the drawer, the way a phone expects: in from the LEFT edge opens it,
+ * a leftward flick closes it. The gesture is bounded so it cannot eat a
+ * vertical scroll (48px) or a small hand movement (60px), and it only runs at
+ * phone width. Nothing else on the page is intercepted.
+ */
+function _tdmbWireSwipes() {
+  if (_tdmbSwipeWired || typeof document === 'undefined') return;
+  if (typeof document.addEventListener !== 'function') return;
+  _tdmbSwipeWired = true;
+  var sx = 0;
+  var sy = 0;
+  var tracking = false;
+  document.addEventListener('touchstart', function (event) {
+    if (!event.touches || event.touches.length !== 1) { tracking = false; return; }
+    var t = event.touches[0];
+    sx = t.clientX;
+    sy = t.clientY;
+    _tdmbFromEdge = t.clientX <= 24;
+    tracking = true;
+  }, { passive: true });
+  document.addEventListener('touchend', function (event) {
+    if (!tracking) return;
+    tracking = false;
+    var t = event.changedTouches && event.changedTouches[0];
+    if (!t) return;
+    var dx = t.clientX - sx;
+    var dy = t.clientY - sy;
+    if (Math.abs(dy) > 48 || Math.abs(dx) < 60) return;
+    try {
+      if (typeof window === 'undefined' || !window.matchMedia) return;
+      if (!window.matchMedia('(max-width: 640px)').matches) return;
+    } catch (_) { return; }
+    var sheet = document.getElementById(TDMB_SHEET_ID);
+    var open = !!(sheet && !sheet.hasAttribute('hidden'));
+    if (dx > 0 && _tdmbFromEdge && !open) {
+      _tdmbRenderSheet();
+      _tdmbSetSheetOpen(true);
+    } else if (dx < 0 && open) {
+      _tdmbSetSheetOpen(false);
+    }
+  }, { passive: true });
+}
+
+/**
  * Mount the phone bar. Idempotent: a second call only re-renders.
  */
 export function globalMountMobileBar() {
@@ -288,6 +335,7 @@ export function globalMountMobileBar() {
   // The bar mirrors the rail, so it follows it: a tab press anywhere moves
   // the highlight, and the rail can re-render a tab list at any time.
   _tdmbRender();
+  _tdmbWireSwipes();
   try {
     var rail = document.getElementById('shell-rail');
     if (rail && typeof MutationObserver === 'function' && !rail.getAttribute('data-tdmb-watch')) {
