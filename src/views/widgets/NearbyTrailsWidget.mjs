@@ -2009,19 +2009,13 @@ function _openPoiRow(rowEl, props) {
 }
 
 function _openAllPois() {
-  try {
-    if (typeof window !== 'undefined' && typeof window.globalOpenActiveTripMap === 'function') {
-      window.globalOpenActiveTripMap({ openTab: 'pois' });
-      return true;
-    }
-  } catch (_) {}
-  try {
-    var ri = (typeof window !== 'undefined') ? window.globalRightInspector : null;
-    if (ri && typeof ri.mountPanel === 'function') {
-      ri.mountPanel('map', { openTab: 'pois', readOnly: true }, { push: true, fullscreen: true });
-      return true;
-    }
-  } catch (_) {}
+  if (typeof window === 'undefined') return false;
+  if (typeof window.globalOpenWidgetFullPanel === 'function') {
+    try { if (window.globalOpenWidgetFullPanel('NearbyTrails')) return true; } catch (_) {}
+  }
+  if (typeof window.globalShowPanel === 'function') {
+    try { if (window.globalShowPanel('nearby-trails')) return true; } catch (_) {}
+  }
   return false;
 }
 
