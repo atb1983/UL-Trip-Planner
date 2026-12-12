@@ -2614,6 +2614,10 @@
     // paragraph still took its 18px of margin — height for a line that says
     // nothing (user request 2026-12-04: "reduce height").
     '.gconfirm-message:empty { display: none; }',
+    // SHEET: a working surface. Left-titled, no icon column.
+    '.gconfirm-card--sheet { align-items: stretch; text-align: left; }',
+    '.gconfirm-card--sheet .gconfirm-title { text-align: left; font-size: 19px; margin: 0 0 10px 0; }',
+    '.gconfirm-card--sheet .gconfirm-message { text-align: left; }',
     // Highlighted phrases inside an opt-in rich message (messageHtml) pick up
     // the dialog's theme color — e.g. "Gear Closet" in the remove confirm.
     '.gconfirm-message strong { color: var(--gconfirm-type, #fbbf24); font-weight: 800; }',
@@ -2958,11 +2962,17 @@
       // rows may use the width and the viewport height it needs. The modifier
       // is set from the SAME `itemsHtml` that decides whether the list renders,
       // so the two can never disagree about what counts as content.
-      card.className = 'gconfirm-card' + (itemsHtml ? ' gconfirm-card--rich' : '');
-      card.setAttribute('role', 'alertdialog');
+      // A SHEET IS NOT AN ALERT (user request 2026-12-12). `sheet: true` opens a
+      // working surface in the same overlay: no icon, no alertdialog, no empty
+      // message paragraph. The overlay, the focus trap, Escape and the focus
+      // restore are the ones every dialog already gets, so a caller does not
+      // rebuild them. `alertdialog` stays the default.
+      card.className = 'gconfirm-card' + (itemsHtml ? ' gconfirm-card--rich' : '')
+        + (o.sheet ? ' gconfirm-card--sheet' : '');
+      card.setAttribute('role', o.sheet ? 'dialog' : 'alertdialog');
       card.setAttribute('aria-modal', 'true');
       card.setAttribute('aria-labelledby', 'gconfirm-title');
-      card.setAttribute('aria-describedby', 'gconfirm-msg');
+      if (!o.sheet) card.setAttribute('aria-describedby', 'gconfirm-msg');
       // Drive type-themed paint via CSS variables — innerHTML stays type-agnostic.
       card.style.setProperty('--gconfirm-type', theme.typeColor);
       card.style.setProperty('--gconfirm-glow', theme.glow);
@@ -2988,12 +2998,15 @@
       card.innerHTML =
         '<button type="button" class="gconfirm-close" id="gconfirm-close-btn" aria-label="' +
           escStr(o.closeLabel || closeAria) + '" title="' + escStr(o.closeLabel || closeAria) + '">✕</button>' +
-        '<div class="gconfirm-icon" aria-hidden="true">' + effectiveIcon + '</div>' +
+        (o.sheet ? '' : '<div class="gconfirm-icon" aria-hidden="true">' + effectiveIcon + '</div>') +
         '<h3 class="gconfirm-title" id="gconfirm-title">' + escStr(o.title) + '</h3>' +
         // messageHtml is the OPT-IN rich-message path (caller-supplied trusted
         // markup, same contract as iconHtml). Plain `message` stays escaped —
         // never interpolate user-controlled values into messageHtml.
-        '<p class="gconfirm-message" id="gconfirm-msg">' + (o.messageHtml || escStr(o.message)) + '</p>' +
+        // A sheet with no copy states no paragraph: the empty <p> was a gap
+        // above the list.
+        ((o.sheet && !o.messageHtml && !o.message) ? ''
+          : '<p class="gconfirm-message" id="gconfirm-msg">' + (o.messageHtml || escStr(o.message)) + '</p>') +
         itemsHtml +
         '<div class="gconfirm-actions">' +
           (o.closeOnly ? '' : '<button type="button" class="gconfirm-cancel" id="gconfirm-cancel-btn">' + escStr(o.cancelLabel) + '</button>') +
