@@ -70,5 +70,12 @@ test('allowlist exposes only the documented permission types', () => {
   ]);
 });
 
+test('local bundled file:// is allowed only when local bundle mode is enabled', () => {
+  assert.strictEqual(decide('geolocation', 'file:///Users/alex/app/public/index.html', OPTS), false);
+  assert.strictEqual(decide('geolocation', 'file:///Users/alex/app/public/index.html', Object.assign({}, OPTS, { allowLocalBundle: true })), true);
+  assert.strictEqual(decide('notifications', 'file:///Users/alex/app/public/index.html', Object.assign({}, OPTS, { allowLocalBundle: true })), true);
+  assert.strictEqual(decide('camera', 'file:///Users/alex/app/public/index.html', Object.assign({}, OPTS, { allowLocalBundle: true })), false);
+});
+
 console.log('\n' + passed + ' passed · ' + failed + ' failed');
 process.exit(failed === 0 ? 0 : 1);
