@@ -374,8 +374,16 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
     momentsHtml = '<div class="dsc-empty">' + (((typeof window !== 'undefined' && window.globalT && window.globalT('widget.tripSummary.noWaypointsLogged', 'No specific waypoints logged.')) || 'No specific waypoints logged.')) + '</div>';
   }
 
-  var html = '<style>' + JF_PRINT_CSS + JF_CARE_CSS + '</style>' +
+  var html = '<style>' + JF_PRINT_CSS + JF_CARE_CSS
+    + '.jf-trip-summary .widget-mini-preview{display:none;align-items:center;gap:8px;padding:2px 0;min-width:0;}'
+    + '.jf-trip-summary[data-widget-state="mini"] .widget-mini-preview{display:flex!important;}'
+    + '</style>' +
     '<div class="jf-card journal-full-widget jf-trip-summary">' +
+    '<div class="widget-mini-preview">'
+      + '<span aria-hidden="true" style="display:inline-flex;align-items:center;color:var(--text-secondary,#94a3b8);">' + _tsI('svgBook', '📓') + '</span>'
+      + '<span style="font:700 12px/1.3 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(_jfT('widget.tripSummary.title', 'Trip Summary')) + '</span>'
+      + '<span style="margin-left:auto;font:600 11px/1.2 Inter,system-ui,sans-serif;color:var(--text-tertiary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%;">' + _esc(_jfHeroTripName(trip, tripName)) + '</span>'
+    + '</div>' +
     '<!-- Drawer Header -->' +
     '<div class="drawer-chrome-head">' +
       '<div class="drawer-title-group">' +
