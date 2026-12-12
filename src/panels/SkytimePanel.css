@@ -47,7 +47,7 @@
 .sky-elevation-wrap .sky-cursor{bottom:0}
 .sky-elevation-wrap .sky-cursor-tip{top:8px}
 .sky-cursor{position:absolute;top:0;bottom:0;width:1px;background:var(--accent,#06b6d4);pointer-events:none;opacity:0;transition:opacity 0.12s;box-shadow:0 0 6px rgba(6,182,212,0.5)}
-.sky-cursor-tip{position:absolute;top:6px;background:rgba(6,182,212,0.18);border:1px solid rgba(6,182,212,0.35);border-radius:6px;padding:4px 8px;font-size:9px;font-weight:700;color:var(--accent,#06b6d4);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity 0.12s;z-index:2}
+.sky-cursor-tip{position:absolute;top:6px;background:rgba(6,182,212,0.35);border:1px solid rgba(6,182,212,0.55);border-radius:6px;padding:4px 8px;font-size:9px;font-weight:700;color:var(--accent,#06b6d4);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity 0.12s;z-index:2}
 .sky-elevation-wrap:hover .sky-cursor,.sky-elevation-wrap:hover .sky-cursor-tip{opacity:1}
 
 /* ═══════════════════════════════════════════════════════════════════
