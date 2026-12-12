@@ -387,9 +387,14 @@ test('the supply bar moves for a day carried by the plan, and undos are icons', 
   // the bar sat empty beside "0.7 L left".
   const planOnly = onTrailSupplyHtml(
     { totalL: 1.2, leftL: 0.7, refillL: 0.5, usedL: 0.8, refillMl: 500 }, '', 0, 0);
-  assert.ok(/--htot-pct:58%/.test(planOnly),
-    'the bar states what is still in the pack (got ' + planOnly.slice(0, 400) + ')');
-  assert.ok(/still in the pack \(58%\)/.test(planOnly), 'and its label says which way round it is');
+  // The bar states what has GONE, and its name states what is left (the bar
+  // read the log before, which said 0% over a full pack).
+  assert.ok(/--htot-pct:4[12]/.test(planOnly),
+    'the bar states what has gone (got ' + planOnly.slice(0, 400) + ')');
+  assert.ok(/aria-label="0\.7 of 1\.2 L left/.test(planOnly),
+    'and names what is still in the pack');
+  assert.ok(/left in the water you carry \(42% gone\)/.test(planOnly),
+    'and its label says which way round it is — ' + planOnly.slice(0, 500));
   // Two full-width undo bars took more room than the presses they undo.
   // …and the card carries NO undo row at all (user request 2026-12-04:
   // "remove [the two undo buttons]").
@@ -477,7 +482,8 @@ test('a day with no water row states the plan carry, never a measured zero', () 
   assert.equal(planWins.totalL, 9.9, 'the plan states the bag, not the shares');
   const html = onTrailBodyHtml(mealOnly, {}, { supply: carried });
   assert.equal(html.indexOf('0 L left'), -1, 'no zero the dialog did not measure');
-  assert.ok(/class="htot-supply-val">1\.2 L left/.test(html), 'the pack figure is stated');
+  assert.ok(/class="htot-supply-val[^"]*">(1\.2 L left|1\.2 available)/.test(html),
+    'the pack figure is stated');
   assert.ok(/data-htot-supply="1"/.test(html), 'with its block');
   const none = onTrailSupply([], {}, {}, [], 0);
   assert.equal(onTrailSupplyHtml(none, '', 0, 0), '',
@@ -578,9 +584,13 @@ test('a bottle drunk past its carry states the figure it really drank', () => {
   // figure back to the plan (user request 2026-12-03).
   const html = onTrailBodyHtml([{ name: 'Water Carry 0.4L', category: 'water' }], {},
     { progress: { 'Water Carry 0.4L': 0.6 } });
-  assert.ok(/class="htot-supply-val htot-supply-val--over"/.test(html),
-    'the card keeps the over accent when the day went past its plan');
-  assert.ok(/class="htot-supply-val htot-supply-val--over"[^>]*>\d+([.,]\d+)? \/ \d+([.,]\d+)? L</.test(html),
+  // A bottle drunk past its carry is a fact, not an error: the bag reads empty
+  // and the pill states what went out of it (the over accent on a capped bag
+  // figure compared two different numbers).
+  assert.ok(/class="htot-supply-val[^"]*">0 \/ 0\.4 L</.test(html),
+    'the bag is stated empty — ' + html.slice(0, 500));
+  assert.ok(/data-htot-delta="net"/.test(html), 'and the pill states the drink');
+  assert.ok(/class="htot-supply-val[^"]*">\d+([.,]\d+)? \/ \d+([.,]\d+)? L</.test(html),
     'and states available against carried');
   assert.equal(html.indexOf('htot-supply-check'), -1, 'the card carries no tick');
 });

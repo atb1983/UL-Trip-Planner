@@ -593,51 +593,13 @@
     // of the carry is still in the pack. Either way it prints a real fraction.
     var clampPct = function (n) { return Math.min(100, Math.max(0, Math.round(n * 100))); };
     var barIsLeft = !(rowsTotalL > 0);
-    var pct = rowsTotalL > 0
-      ? clampPct(rowsLoggedL / rowsTotalL)
-      : (totalL > 0 ? clampPct(leftL / totalL) : 0);
-    // WHAT IS AVAILABLE / WHAT THE PACK HOLDS (user request 2026-12-12: "it
-    // should say 0.6 available / 0.7L total"). The left figure was the DRUNK
-    // amount, so a full pack read "0 / 0,7 L" and the walker could not tell
-    // whether 0.7 L was left or 0.7 L was gone.
-    var availL = Number(supply.leftL);
-    if (!(isFinite(availL) && availL >= 0)) availL = rowsTotalL;
-    // THE HEADLINE ADDS UP TO THE BADGES (user report 2026-12-12: the card said
-    // "3 / 3 L" beside −10.84 L drunk and +13.5 L refilled). A cap here printed
-    // the bag size while the log said the bag had been emptied and refilled
-    // twice, so the figure contradicted the two numbers next to it. Past the
-    // plan is a fact and wears the over accent; it is never capped back.
-    // AVAILABLE / PLANNED when the plan states a need: the bag holds less than
-    // the day asks for exactly when the plan expects water on the way, and that
-    // gap is the figure a walker needs.
-    var plannedNeedL = _plannedWaterNeedL();
-    var leftTxt = rowsTotalL > 0
-      ? (plannedNeedL > 0
-        ? _t('widget.hydration.onTrailAvailOfPlanned', '{left} available / {total} L planned')
-          .replace('{left}', _fmt(Math.round(availL * 100) / 100))
-          .replace('{total}', _fmt(Math.round(plannedNeedL * 100) / 100))
-        : _fmt(Math.round(availL * 100) / 100) + ' / ' + _fmt(rowsTotalL) + ' L')
-      : _t('widget.hydration.onTrailLeft', '{left} L left').replace('{left}', _fmt(leftL));
-    // What changed, in the order it happened: carried, refilled, drunk. The
-    // amount LEFT is the headline value, never repeated in this line — and a day
-    // where NOTHING was found or drunk states no line at all: "4.3 L in pack ·
-    // 0 L found · 0 L drunk" was the card saying three numbers, two of them zeros,
-    // over a bar that already stated the fraction (user request 2026-12-04:
-    // "remove duplicated data … reduce height").
-    // NO SUPPLY LINE UNDER THE BAR (user request 2026-12-12: remove
-    // "4.26 L in pack · 0 L found · 0.34 L drunk"). The figure above states the
-    // pack and the pills state what moved it; this line said all three again.
-    var line = '';
-    // ONE BOTTLE, ONE COMPONENT (user request 2026-12-04: "could be combine into
-    // 1 condensed component"). With a single water row — the plan's own carry —
-    // the row's tick becomes this card's head control and its millilitres door
-    // sits beside the found/drunk presses, so no second list repeats the bottle
-    // that the litres above already describe. Two or more rows keep the list:
-    // each bottle has its own amount and its own tick.
-    // THE ROW THE CARD CONTROLS IS THE CARRY (user request 2026-12-12: "we only
-    // change the water supply itself, the other rows, the cook and pet water
-    // rows are just informative"). A share is not a second bottle, so the tick
-    // and the amounts always act on the carry row.
+    // ONE AUTHORITY FOR THE BAG (user report 2026-12-12: the card read
+    // "4.16 / 3 L" beside a bar at 0% and a net pill of +1.16 L — three figures
+    // for one bottle). The bag holds what is left in it, never more than it
+    // states; the bar is what has gone; the pill is the day's net. Each states
+    // one fact and no two of them repeat each other.
+    // The row the card controls is the CARRY: a share (cooking, pets) is not a
+    // second bottle, so the amounts always act on the carry row.
     var single = (rowList.length === 1) ? rowList[0] : _carryRowOf(rowList);
     var ctx = (rowCtx && typeof rowCtx === 'object') ? rowCtx : {};
     var singleName = single ? String(single.name || '') : '';
@@ -652,34 +614,17 @@
         ? _t('widget.hydration.onTrailUndoAria', 'Take back {name}')
         : _t('widget.hydration.onTrailLogAria', 'Log {name} as consumed today')).replace('{name}', singleName))
       : '';
-    // NO TICK ON THE CARD (user request 2026-12-12: remove the
-    // `htot-supply-check` button). The bottle is not finished or not finished:
-    // it holds water, and the amounts below take it out or put it back in. The
-    // tick said "the whole carry is drunk", which no walker does in one press.
+    // No tick on the card: the bottle holds water, and the amounts take it out
+    // or put it back in.
     var checkBtn = '';
-    // A BOTTLE DRUNK PAST ITS CARRY IS A FACT, not an error (user request
-    // 2026-12-03: "a second bottle from a fountain is what a day does"). The
-    // day's totals cap a row at its own litres, so the card reads the bottle's
-    // own drunk figure when there is one bottle to read — the same figure the
-    // row used to state, in the same over accent.
-    if (singleName) {
-      var singleDrunkL = Math.max(0, Number((ctx.progress || {})[singleName]) || 0);
-      // A TICKED BOTTLE IS A SPENT BOTTLE. The tick states no litres, so a done
-      // bottle that recorded no drink would still read "1.2 / 1.2 L" — full —
-      // beside its own tick. Its whole volume counts as gone; a recorded drink
-      // is the more precise figure and wins.
-      var singleSpentL = singleDrunkL > 0 ? singleDrunkL : (singleDone ? rowsTotalL : 0);
-      if (singleSpentL > 0 && rowsTotalL > 0) {
-        rowsLoggedL = singleSpentL;
-        pct = clampPct(rowsLoggedL / rowsTotalL);
-        leftTxt = _fmt(Math.max(0, Math.round((rowsTotalL - rowsLoggedL) * 100) / 100))
-          + ' / ' + _fmt(rowsTotalL) + ' L';
-      }
-    }
-    // EVERY TICKED BOTTLE IS SPENT, also when the card states several (user
-    // request 2026-12-12: the figure must be what is AVAILABLE). A row ticked
-    // without a recorded drink still empties its own litres, and the figure a
-    // walker reads is the pack, not the log.
+    // NO SUPPLY LINE UNDER THE BAR: the figure above states the bag, the pill
+    // states what moved it, and a third sentence said all of it again.
+    var line = '';
+    var bagL = rowsTotalL > 0 ? rowsTotalL : totalL;
+    var availL = Number(supply.leftL);
+    if (!(isFinite(availL) && availL >= 0)) availL = bagL;
+    // EVERY TICKED BOTTLE IS SPENT, also when the card states several. A row
+    // ticked without a recorded drink still empties its own litres.
     var tickedL = 0;
     for (var tk = 0; tk < rowList.length; tk++) {
       var tkName = String((rowList[tk] && rowList[tk].name) || '');
@@ -690,12 +635,37 @@
         tickedL += Math.max(0, onTrailLitres(tkName));
       }
     }
-    if (tickedL > 0 && rowsTotalL > 0) {
-      var tkLeft = Math.max(0, Math.round((availL - tickedL) * 100) / 100);
-      rowsLoggedL = Math.min(rowsTotalL, rowsTotalL - tkLeft);
-      pct = clampPct(rowsLoggedL / rowsTotalL);
-      leftTxt = _fmt(tkLeft) + ' / ' + _fmt(rowsTotalL) + ' L';
+    // A recorded drink leaves the bag: when nothing else states what is left,
+    // the single bottle's own drunk figure is what came out of it.
+    if (singleName && !(isFinite(Number(supply.leftL)) && Number(supply.leftL) >= 0)) {
+      var drunkL = Math.max(0, Number((ctx.progress || {})[singleName]) || 0);
+      if (drunkL > 0) availL = Math.max(0, bagL - drunkL);
     }
+    if (tickedL > 0) availL = Math.max(0, availL - tickedL);
+    if (availL > bagL) availL = bagL;
+    var rowsLoggedL = Math.max(0, bagL - availL);
+    var pct = bagL > 0 ? clampPct(rowsLoggedL / bagL) : 0;
+    // AVAILABLE / PLANNED when the plan states a need: the bag holds less than
+    // the day asks for exactly when the plan expects water on the way, and that
+    // gap is the figure a walker needs. With no plan figure, available against
+    // the bag.
+    var plannedNeedL = _plannedWaterNeedL();
+    var availTxt = _fmt(Math.round(availL * 100) / 100);
+    // With no water row to state the bag, the figure is what is left in the
+    // pack the plan carries ("1.2 L left"), not a fraction of itself.
+    var leftTxt = rowsTotalL > 0
+      ? (plannedNeedL > 0
+        ? _t('widget.hydration.onTrailAvailOfPlanned', '{left} available / {total} L planned')
+          .replace('{left}', availTxt)
+          .replace('{total}', _fmt(Math.round(plannedNeedL * 100) / 100))
+        : availTxt + ' / ' + _fmt(bagL) + ' L')
+      : _t('widget.hydration.onTrailLeft', '{left} L left').replace('{left}', _fmt(leftL));
+    // The bar says the same figure in words, for a reader who cannot see it.
+    var barTxt = _t('widget.hydration.onTrailBarAria',
+      '{left} of {total} L left in the water you carry ({pct}% gone)')
+      .replace('{left}', availTxt)
+      .replace('{total}', _fmt(bagL))
+      .replace('{pct}', String(Math.round(pct)));
     var partBtn = (singleName && ctx.partsOn && !singleDone)
       ? '<button type="button" class="htot-supply-btn htot-supply-btn--part"'
         + ' data-htot-part="' + _esc(singleName) + '"'
@@ -724,11 +694,8 @@
       // The bar says the same figure in words: a bare "0.4 / 1.2 L" is not a
       // sentence a screen reader can finish.
       + '<div class="htot-track" role="img" aria-label="' + _esc(
-          rowsTotalL > 0
-            ? _t('widget.hydration.onTrailBarAria', '{logged} of {total} L of the water you carry ({pct}%)')
-              .replace('{logged}', _fmt(rowsLoggedL))
-              .replace('{total}', _fmt(rowsTotalL))
-              .replace('{pct}', String(pct))
+          bagL > 0
+            ? barTxt
             : (totalL > 0
               ? _t('widget.hydration.onTrailBarLeftAria', '{left} of {total} L still in the pack ({pct}%)')
                 .replace('{left}', _fmt(leftL))
