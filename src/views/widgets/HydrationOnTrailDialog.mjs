@@ -463,7 +463,13 @@
     // — did this drink come OUT of the bag or INTO it — so the negative amounts
     // sit on the left in the "use" tint, the positive on the right in the
     // "refill" tint, and the divider between them is the question.
+    // THE WHOLE BOTTLE IS AN AMOUNT TOO (user request 2026-12-12: "allow me to
+    // go over the limit as well"). The quarters are the usual drink; a walker
+    // who finishes the bottle — or later drinks more than it held — has one
+    // press for it, and the ledger never caps at the carry.
     var uses = onTrailPartAmounts(owedL);
+    var wholeMl = Math.round(Math.max(0, Number(owedL) || 0) * 1000);
+    if (wholeMl > 0 && uses.indexOf(wholeMl) === -1) uses.push(wholeMl);
     var useChips = '';
     for (var u = 0; u < uses.length; u++) {
       var outMl = uses[u];
@@ -805,7 +811,23 @@
       if (!/\bpet\b/i.test(nm)) continue;
       total += Math.max(0, onTrailLitres(nm));
     }
-    return Math.round(total * 100) / 100;
+    if (total > 0) return Math.round(total * 100) / 100;
+    // THE CARD NO LONGER LISTS THE PET ROW (user request 2026-12-12: "we need to
+    // mention the pet water"). The pack publishes the bag and the bag with the
+    // animals' bottle, so their share is the difference — the same figures the
+    // planner and the gear list use.
+    try {
+      var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+      if (bridge && typeof bridge.carriedWaterWithPetL === 'function'
+          && typeof bridge.carriedWaterL === 'function') {
+        var withPet = Number(bridge.carriedWaterWithPetL());
+        var human = Number(bridge.carriedWaterL());
+        if (isFinite(withPet) && isFinite(human) && withPet > human) {
+          return Math.round((withPet - human) * 100) / 100;
+        }
+      }
+    } catch (_) { /* no pack → no pet figure */ }
+    return 0;
   }
 
   /**
