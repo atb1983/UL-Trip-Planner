@@ -2176,7 +2176,7 @@ var AT_HERO_TEMPLATE = `
               <span class="at-wrap-card-sub" data-i18n="wrapHub.hnp.sub">Consumption review</span>
             </div>
           </div>
-          <span class="at-wrap-card-badge amber" id="at-wrap-badge-hnp" data-i18n="wrapHub.hnp.badge">⚠️ Review</span>
+          <span class="at-wrap-card-badge amber" id="at-wrap-badge-hnp"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg> TO REVIEW</span>
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
@@ -2198,7 +2198,7 @@ var AT_HERO_TEMPLATE = `
                 <span class="at-wrap-card-sub" data-i18n="wrapHub.gear.sub">Dead weight review</span>
               </div>
           </div>
-          <span class="at-wrap-card-badge amber" id="at-wrap-badge-gear" data-i18n="wrapHub.gear.badge">⚠️ Review</span>
+          <span class="at-wrap-card-badge amber" id="at-wrap-badge-gear"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg> TO REVIEW</span>
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
@@ -2223,7 +2223,7 @@ var AT_HERO_TEMPLATE = `
           <!-- A LEAF, so the i18n walk cannot flatten it: the icon is painted by
                the hydrator together with the word (it writes both), never
                shipped as a child of a [data-i18n] node. -->
-          <span class="at-wrap-card-badge amber" id="at-wrap-badge-journal" data-i18n="wrapHub.journal.open">Review</span>
+          <span class="at-wrap-card-badge amber" id="at-wrap-badge-journal"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg> TO REVIEW</span>
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
@@ -2253,7 +2253,7 @@ var AT_HERO_TEMPLATE = `
               <span class="at-wrap-card-sub" data-i18n="wrapHub.care.sub">Wash, dry &amp; maintain</span>
             </div>
           </div>
-          <span class="at-wrap-card-badge blue" id="at-wrap-badge-care" data-i18n="wrapHub.care.badge">\uD83E\uDDFC Aftercare</span>
+          <span class="at-wrap-card-badge blue" id="at-wrap-badge-care"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3c.6 4.6 3 7 7.6 7.6C15 11.2 12.6 13.6 12 18.2 11.4 13.6 9 11.2 4.4 10.6 9 10 11.4 7.6 12 3Z"></path></svg> Aftercare</span>
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
@@ -2275,7 +2275,7 @@ var AT_HERO_TEMPLATE = `
               <span class="at-wrap-card-sub" data-i18n="wrapHub.badges.sub">Badges &amp; Records</span>
             </div>
           </div>
-          <span class="at-wrap-card-badge blue" id="at-wrap-badge-badges" data-i18n="wrapHub.badges.badge">✨ Milestones</span>
+          <span class="at-wrap-card-badge blue" id="at-wrap-badge-badges"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.9 5.8H20l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8L4 8.8h6.1L12 3z"></path></svg> Milestones</span>
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
@@ -2301,7 +2301,7 @@ var AT_HERO_TEMPLATE = `
               <span class="at-wrap-card-sub" data-i18n="wrapHub.export.sub">PDF, GPX &amp; Card</span>
             </div>
           </div>
-          <span class="at-wrap-card-badge emerald" id="at-wrap-badge-export" data-i18n="wrapHub.export.badge">✓ Ready</span>
+          <span class="at-wrap-card-badge emerald" id="at-wrap-badge-export"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg> Ready</span>
         </div>
         <!-- No body line: the subtitle already names the formats (PDF, GPX & Card),
              so a second list here was the same information twice. -->
@@ -18344,9 +18344,15 @@ function atHydrateWrapHub(canvas) {
       var careBadgeEl = wrapHub.querySelector('#at-wrap-badge-care');
       if (careBadgeEl) {
         careBadgeEl.className = 'at-wrap-card-badge emerald';
-        careBadgeEl.textContent = _atT('wrapHub.care.reviewed', '✓ Reviewed');
+        careBadgeEl.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg> ' + atFinishEsc(_atT('wrapHub.care.reviewed', 'Reviewed'));
       }
       readyCount++;
+    } else {
+      var careBadgeEl0 = wrapHub.querySelector('#at-wrap-badge-care');
+      if (careBadgeEl0) {
+        careBadgeEl0.className = 'at-wrap-card-badge blue';
+        careBadgeEl0.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3c.6 4.6 3 7 7.6 7.6C15 11.2 12.6 13.6 12 18.2 11.4 13.6 9 11.2 4.4 10.6 9 10 11.4 7.6 12 3Z"></path></svg> ' + atFinishEsc(_atT('wrapHub.care.badge', 'Aftercare'));
+      }
     }
     var careItems = [];
     try { careItems = atCarePlan(); } catch (_) { careItems = []; }
@@ -18420,17 +18426,17 @@ function atHydrateWrapHub(canvas) {
     if (dwReviewed) {
       cardGear.className = 'at-wrap-card status-done';
       badgeGear.className = 'at-wrap-card-badge emerald';
-      badgeGear.textContent = _atT('wrapHub.gear.done', '✓ Audited');
+      badgeGear.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg> ' + atFinishEsc(_atT('wrapHub.gear.done', 'Audited'));
       readyCount++;
     } else {
       cardGear.className = 'at-wrap-card status-attention';
       badgeGear.className = 'at-wrap-card-badge amber';
       // STATE in the badge, COUNT in the pill (user request 2026-11: "make it
       // more consistent"): every other card's badge says what is owed or done
-      // ("⚠️ Review" / "✓ Reviewed") and only the pill carries a number. The
+      // ("TO REVIEW" / "Reviewed") and only the pill carries a number. The
       // gear badge used to read "⚠️ 0 Unused" — a warning glyph over a zero,
       // one line above a pill stating the same zero.
-      badgeGear.textContent = _atT('wrapHub.gear.badge', '⚠️ Review');
+      badgeGear.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg> ' + atFinishEsc(_atT('wrapHub.gear.badge', 'TO REVIEW'));
     }
   }
   // THE PILL STATES THE TRIP'S OWN FACT, not the card's state: the badge above
@@ -18460,12 +18466,12 @@ function atHydrateWrapHub(canvas) {
     if (journalReviewed) {
       cardJournal.className = 'at-wrap-card status-done';
       badgeJournal.className = 'at-wrap-card-badge emerald';
-      badgeJournal.textContent = _atT('wrapHub.journal.reviewed', '✓ Reviewed');
+      badgeJournal.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg> ' + atFinishEsc(_atT('wrapHub.journal.reviewed', 'Reviewed'));
       readyCount++;
     } else {
       cardJournal.className = 'at-wrap-card status-journal';
       badgeJournal.className = 'at-wrap-card-badge amber';
-      badgeJournal.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg> ' + atFinishEsc(_atT('wrapHub.journal.open', 'Review'));
+      badgeJournal.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg> ' + atFinishEsc(_atT('wrapHub.journal.open', 'TO REVIEW'));
     }
   }
   if (journalOn) atSetBind(canvas, 'at-wrap-journal-count', journalText);
@@ -18490,13 +18496,13 @@ function atHydrateWrapHub(canvas) {
         badgeBadgeEl.className = 'at-wrap-card-badge emerald';
         // The badge is the REVIEW state; the count lives in the body pill, so
         // "✓ 6 earned" beside "6 of 18 unlocked" said the same number twice.
-        badgeBadgeEl.textContent = _atT('wrapHub.badges.reviewed', '✓ Reviewed');
+        badgeBadgeEl.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg> ' + atFinishEsc(_atT('wrapHub.badges.reviewed', 'Reviewed'));
       }
     } else {
       if (cardBadges) cardBadges.className = 'at-wrap-card status-milestones';
       if (badgeBadgeEl) {
         badgeBadgeEl.className = 'at-wrap-card-badge blue';
-        badgeBadgeEl.textContent = _atT('wrapHub.badges.empty', '✨ Milestones');
+        badgeBadgeEl.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.9 5.8H20l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8L4 8.8h6.1L12 3z"></path></svg> ' + atFinishEsc(_atT('wrapHub.badges.empty', 'Milestones'));
       }
     }
   }
@@ -18574,22 +18580,27 @@ function atHydrateWrapHub(canvas) {
     if (hnpConsumed > 0) {
       cardHnp.className = 'at-wrap-card status-done';
       badgeHnp.className = 'at-wrap-card-badge emerald';
-      badgeHnp.textContent = _atT('wrapHub.hnp.done', '✓ Logged');
+      badgeHnp.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg> ' + atFinishEsc(_atT('wrapHub.hnp.done', 'Logged'));
       readyCount++;
     } else if (hnpReviewed) {
       // Opened and read, with nothing logged: the review is done, not owed.
       cardHnp.className = 'at-wrap-card status-done';
       badgeHnp.className = 'at-wrap-card-badge emerald';
-      badgeHnp.textContent = _atT('wrapHub.hnp.reviewed', '✓ Reviewed');
+      badgeHnp.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg> ' + atFinishEsc(_atT('wrapHub.hnp.reviewed', 'Reviewed'));
       readyCount++;
     } else {
       cardHnp.className = 'at-wrap-card status-hnp';
       badgeHnp.className = 'at-wrap-card-badge amber';
-      badgeHnp.textContent = _atT('wrapHub.hnp.badge', '⚠️ Review');
+      badgeHnp.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg> ' + atFinishEsc(_atT('wrapHub.hnp.badge', 'TO REVIEW'));
     }
   }
 
   readyCount++;
+  // Export is always available (capability, not a task): keep badge consistent.
+  var badgeExport = wrapHub.querySelector('#at-wrap-badge-export');
+  if (badgeExport) {
+    badgeExport.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg> ' + atFinishEsc(_atT('wrapHub.export.badge', 'Ready'));
+  }
   // "tasks done" (user request): the old "N / M Ready" didn't say WHICH
   // cards were ready — the per-card ✓ badges now answer that, and this
   // label spells out that the number counts completed wrap tasks.
