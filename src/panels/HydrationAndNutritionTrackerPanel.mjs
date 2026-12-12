@@ -9317,22 +9317,6 @@
     return html;
   }
 
-  /** The "See My Gear Pack" door — one builder, used by the SHEET HEAD (its
-   *  only home now), so every surface names the destination the same way. */
-function _packOpenHtml() {
-     if (_dashboardSurface()) return '';
-     // The door leads INTO the checklist, so a disabled Gear Manager takes the
-     // whole control with it (user report 2026-11: "hide or disable this as the
-     // gear plugin is disabled"): a button whose destination the plugin does not
-     // own is a promise the app cannot keep.
-     if (!_packAvailable()) return '';
-     return '<button type="button" class="hnp-pack-open" data-hnp-open-pack="1"'
-      + ' title="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '"'
-      + ' aria-label="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '">'
-      + _hnpUiIcon('backpack', '🎒') + ' '
-      + '<span class="hnp-pack-open-lbl">' + _esc(_t('panel.hydrationNutrition.packOpen', 'See My Gear Pack')) + '</span></button>';
-  }
-
   // ── The checklist door's home: the SHEET HEAD ──────────────────────────
   // It used to sit inside the footer strip, which scrolls with the body on a
   // narrow sheet and shares its row with the confirm CTA. The door is a way OUT
@@ -9347,49 +9331,6 @@ function _packOpenHtml() {
   // delegated `onClick`, bound to the head's `.actions` the same way it is
   // bound to the sheet footer.
   var _sheetHeadActionsEl = null;
-  var _headDoorEl = null;
-
-  function _mountPackDoorInHead(slotEl) {
-    var head = null;
-    try {
-      var panel = (slotEl && typeof slotEl.closest === 'function') ? slotEl.closest('.rail-sheet-panel') : null;
-      head = (panel && typeof panel.querySelector === 'function') ? panel.querySelector('.rail-sheet-head') : null;
-    } catch (_) { head = null; }
-    var actions = (head && typeof head.querySelector === 'function') ? head.querySelector('.actions') : null;
-    if (!actions || typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
-    _clearPackDoorInHead();
-    var html = _packOpenHtml();
-    if (!html) return actions;
-    var holder = document.createElement('span');
-    holder.className = 'hnp-head-door';
-    holder.setAttribute('data-hnp-head-door', '1');
-    holder.innerHTML = html;
-    // Anchored to the sheet's ✕: inserting BEFORE it survives the sheet adding
-    // or hiding anything else in `.actions`, and keeps the door beside the
-    // sheet's own control rather than inside the title. (The old ⛶ anchor is
-    // gone with the toggle — the head leads with ← now.)
-    var closeBtn = actions.querySelector ? actions.querySelector('[data-sheet-close]') : null;
-    var full = actions.querySelector ? actions.querySelector('[data-sheet-fullscreen]') : null;
-    if (full && full.parentNode === actions) actions.insertBefore(holder, full);
-    else if (closeBtn && closeBtn.parentNode === actions) actions.insertBefore(holder, closeBtn);
-    else actions.insertBefore(holder, actions.firstChild || null);
-    _headDoorEl = holder;
-    return actions;
-  }
-
-  function _clearPackDoorInHead() {
-    if (_headDoorEl && _headDoorEl.parentNode) {
-      try { _headDoorEl.parentNode.removeChild(_headDoorEl); } catch (_) { /* already gone */ }
-    }
-    _headDoorEl = null;
-    try {
-      var left = (_sheetHeadActionsEl && typeof _sheetHeadActionsEl.querySelectorAll === 'function')
-        ? (_sheetHeadActionsEl.querySelectorAll('[data-hnp-head-door]') || []) : [];
-      for (var i = 0; i < left.length; i++) {
-        if (left[i] && left[i].parentNode) left[i].parentNode.removeChild(left[i]);
-      }
-    } catch (_) { /* the head may already be torn down */ }
-  }
 
   /**
    * The one thing the carried rows cannot state about themselves: an amount
@@ -10480,22 +10421,6 @@ function _packOpenHtml() {
         (current ? ' aria-current="step"' : '') + '>' + inner + '</button></li>';
     };
 
-    var packMeta;
-    if (!packReady) {
-      packMeta = _t('panel.hydrationNutrition.journeyPackOff', 'Gear pack is off');
-    } else if (packTotal === 0) {
-      packMeta = _t('panel.hydrationNutrition.journeyPackEmpty', 'Nothing to pack yet');
-    } else if (packRemaining === 0) {
-      // THE SECTION IS ONE ROW ON THE GEAR CHECKLIST (user request 2026-12-11:
-      // "here it should just say if the whole hydration and nutrition is packed
-      // or not. as we only have 1 checkbox"), so the stage states that one
-      // section's own condition. Counting rows would describe a list the reader
-      // can no longer tick one by one — ten rows and one box make "0 of 10" a
-      // number with no control behind it.
-      packMeta = _t('panel.hydrationNutrition.journeyPackedAll', 'Packed');
-    } else {
-      packMeta = _t('panel.hydrationNutrition.journeyNotPacked', 'Not packed');
-    }
     // INLINE SVG, NOT THE GLYPH. `🍽` U+1F37D is Emoji_Presentation=No, so an
     // icon position that asks for it gets a TEXT glyph no ordinary font carries
     // and the platform answers with the boxed hex code (audit:emoji-presentation,
@@ -10521,15 +10446,11 @@ function _packOpenHtml() {
           : _t('panel.hydrationNutrition.journeyShopEmpty', 'List is empty'),
         { done: shopTotal > 0 && toBuy === 0 });
     }
-    // Pack and Log are trip stages: the simulator has no checklist to pack and
-    // no trail day to log against, and its two stages are the honest flow there.
+    // THE PACK STAGE IS GONE (user request 2026-12-12: "we need to remove the
+    // step 3"). The plan's rows are a mirror here and are no longer checklist
+    // rows, so a stage that graded "is this packed" would grade a list this
+    // panel no longer writes. The flow is Meals → Shop → Log → Print.
     if (opts.hasTrip) {
-      body += step('', '🎒',
-        _t('panel.hydrationNutrition.journeyPack', 'Pack'),
-        packMeta,
-        packReady && !_dashboardSurface()
-          ? { attr: ' data-hnp-open-pack="1"', done: packTotal > 0 && packRemaining === 0 }
-          : { static: true });
       body += step('consume', '✅',
         _t('panel.hydrationNutrition.journeyLog', 'Log'),
         logTotal
@@ -12622,9 +12543,9 @@ function _packOpenHtml() {
     // …and the sheet's strip, which is NOT in that markup (it is a sibling of
     // the scrollable body, so the shell owns the element and we own its content).
     _paintSheetFoot();
-    // The checklist door's home is the sheet HEAD (user request), beside the
-    // ⛶ / Exit control, so it no longer scrolls away with the body.
-    _sheetHeadActionsEl = _mountPackDoorInHead(slotEl);
+    // The panel no longer carries a door into the gear checklist (user request
+    // 2026-12-12): the pack is a separate list, and the plan is a mirror here.
+    _sheetHeadActionsEl = null;
     // Which surface this opens on is the CALLER'S decision, not the panel's
     // (AGENTS.md §4.4 — the shell owns chrome). The dashboard rail mounts it in
     // the right column, exactly like the Gear Closet (user request: "if we are
@@ -14564,7 +14485,6 @@ function _packOpenHtml() {
         _sheetHeadActionsEl.removeEventListener('click', onClick);
       }
       _sheetHeadActionsEl = null;
-      _clearPackDoorInHead();
       slotEl.removeEventListener('change', onChange);
       slotEl.removeEventListener('input', onInput);
       slotEl.removeEventListener('keydown', onKey);
@@ -14625,7 +14545,6 @@ function _packOpenHtml() {
       try { _sheetFootEl.innerHTML = ''; } catch (_) { /* the shell may own it */ }
     }
     _sheetFootEl = null;
-    _clearPackDoorInHead();
     _sheetHeadActionsEl = null;
     if (!slotEl) return;
     if (typeof slotEl.__hnpCleanup === 'function') slotEl.__hnpCleanup();

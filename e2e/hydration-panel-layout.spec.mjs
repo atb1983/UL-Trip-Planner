@@ -1712,7 +1712,9 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // The checklist door moved OUT of the strip into the sheet head, beside
     // ⛶ / Exit (user request) — the strip is the close-out only now.
     await expect(foot.locator('[data-hnp-open-pack]')).toHaveCount(0);
-    await expect(page.locator('.rail-sheet-head [data-hnp-open-pack]')).toHaveCount(1);
+    // …and the sheet head keeps none either: the door was removed with the
+    // Pack stage (user request 2026-12-12).
+    await expect(page.locator('[data-hnp-open-pack]')).toHaveCount(0);
     await expect(foot.locator('[data-hnp-gear-confirm]')).toHaveCount(1);
   });
 

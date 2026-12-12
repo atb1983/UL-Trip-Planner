@@ -542,16 +542,10 @@ function _planRowsVisible() {
   } catch (_) { return true; }
 }
 
-function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, packedN, totalG) {
+function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, totalG) {
   var t = tr || function (_k, fb) { return fb; };
   var count = (Number(foodN) || 0) + (Number(hydN) || 0);
   if (!count || (!foodRows && !hydRows)) return '';
-  // The section's OWN bulk control (user report 2026-11-22: "pack all don't
-  // pack this section"): these rows live outside every gear group, so no
-  // group's Pack all can reach them, and the section is the only place that
-  // can state "all of these are in the bag" honestly. It flips to Unpack all
-  // once the whole section is packed, like the group headers do.
-  var allPacked = count > 0 && Number(packedN || 0) >= count;
   // The band IS the plan's, so it goes with the plan's plugin — and the rows it
   // carries go with it, since the caller nests every plan-owned row inside it.
   if (!_planRowsVisible()) return '';
@@ -586,27 +580,64 @@ function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, packedN, totalG) {
         '<span class="gp-plan-block-label">' + _esc(t(labelKey, labelFallback)) + '</span>' +
       '</div>' + rowsHtml + '</div>';
   }
-  return '<div class="gp-sub-sec gp-plan-sec" data-gp-sub-plan="1">' +
-    '<div class="gp-plan-head">' +
-      '<span class="gp-plan-ico" aria-hidden="true">' + GEAR_PACK_PLAN_ICON_SVG + '</span>' +
-      '<span class="gp-plan-label">' + _esc(t('widget.gearpack.planSectionTitle', 'Hydration & Nutrition Planner')) + '</span>' +
-      '<span class="gp-plan-count" aria-label="' + _esc(countAria) + '">' + _esc(countTxt) + '</span>' +
-      // ONE CHECKBOX FOR THE WHOLE SECTION (user request 2026-12-11: "I need
-      // only one checkbox because we pack the whole section"). The plan's lines
-      // are a MIRROR of the Hydration & Nutrition card — read only — so the only
-      // control this band owns is the tick that packs every line in it. It
-      // replaces the Pack all / Unpack all button, which did the same write but
-      // never stated whether the section was packed; a checkbox shows its state
-      // and the same press undoes it.
-      '<div class="gp-cb gp-plan-sec-cb" role="checkbox" tabindex="0" data-gp-plan-sec-cb="1" aria-checked="' + (allPacked ? 'true' : 'false') + '" aria-label="' + _esc(allPacked
-        ? t('widget.gearpack.planSecUnpackAria', 'Unpack the Hydration & Nutrition plan')
-        : t('widget.gearpack.planSecPackAria', 'Pack the Hydration & Nutrition plan')) + '">' +
-        (allPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
-      '</div>' +
+  // A READ-ONLY MIRROR OF THE PLAN, not a second packing list (user request
+  // 2026-12-12: "here we just show a mirror of the hydration and nutrition on
+  // this trip's rows. but DO NOT create gear checklist rows … it doesn't count
+  // when we pack all or unpack. remove the checkbox as well").
+  //
+  // So this band owns NO control at all: no section checkbox, no per-row tick,
+  // no popover. What the plan states for this trip is printed once, in the
+  // planner card's own two blocks, and the amounts live in the planner. Nothing
+  // here is a checklist row, so nothing here is counted, filtered, packed or
+  // unpacked with the gear.
+  return '<div class="gp-plan-mirror" data-gp-sub-plan="1">' +
+    '<div class="gp-plan-mirror-h">' +
+      '<span class="gp-plan-mirror-ico" aria-hidden="true">' + GEAR_PACK_PLAN_ICON_SVG + '</span>' +
+      '<span class="gp-plan-mirror-label">' + _esc(t('widget.gearpack.planSectionTitle', 'Hydration & Nutrition Planner')) + '</span>' +
+      '<span class="gp-plan-mirror-count" aria-label="' + _esc(countAria) + '">' + _esc(countTxt) + '</span>' +
     '</div>' +
     _block('widget.gearpack.planSecMeals', 'Meals', foodRows, foodN) +
     _block('widget.gearpack.planSecPack', 'Hydration & essentials', hydRows, hydN) +
+    '<div class="gp-plan-mirror-note">'
+      + _esc(t('widget.gearpack.planMirrorNote', 'Read-only: these rows come from your Hydration & Nutrition plan. Change the amounts there.'))
+    + '</div>' +
   '</div>';
+}
+
+/**
+ * ONE line of the plan mirror: what the plan states, with no control of its own.
+ *
+ * A gear row carries a tick, a popover and pack actions because the pack owns
+ * it. These rows are the PLAN's, so the line is name, the family glyph, the
+ * amount the bag will hold, and the restock note — nothing to tick (user request
+ * 2026-12-12: "remove the checkbox as well as it is no longer needed").
+ */
+function _planMirrorRowHtml(entry) {
+  if (!entry) return '';
+  var name = String(entry.name || '').trim();
+  if (!name) return '';
+  var grams = Math.max(0, Number(entry.grams) || 0);
+  var note = entry.gather ? String(entry.gather) : '';
+  var noteUnit = String(entry.gatherUnit || 'L');
+  // THE PLAN'S OWN ICON WHEN IT HAS ONE (the meal's 🍳, the tabs' 🧂, the
+  // animals' 🦴), because that is the mark the planner card shows for the same
+  // row. Only a row the plan states without an icon falls back to the family
+  // stroke glyph — so a mirror line always carries a mark, never a blank.
+  var ownIcon = String(entry.icon || '').trim();
+  var glyph = ownIcon ? _esc(ownIcon) : (entry.glyph || PLAN_MIRROR_GLYPHS.meal);
+  return '<div class="gp-plan-mirror-row" data-gp-plan-row="' + _esc(name) + '"'
+    + (entry.hydKey ? ' data-gp-plan-hyd="' + _esc(entry.hydKey) + '"' : '') + '>'
+    + '<span class="gp-plan-mirror-row-ico" aria-hidden="true">' + glyph + '</span>'
+    + '<span class="gp-plan-mirror-row-body">'
+      + '<span class="gp-plan-mirror-row-name">' + _esc(name) + '</span>'
+      + (note
+        ? '<span class="gp-plan-mirror-row-note">'
+          + _esc(_gprT('widget.gearpack.planGatherNote', 'Gather during the trip · {n} {u}')
+            .replace('{n}', note).replace('{u}', noteUnit)) + '</span>'
+        : '')
+    + '</span>'
+    + (grams > 0 ? '<span class="gp-plan-mirror-row-wt">' + _esc(_fmtWt(grams)) + '</span>' : '')
+    + '</div>';
 }
 /** Is this row the Hydration & Nutrition plan's? Core answers
  *  (`gearPackIsPlanSectionRow`: the row's marks, the plan's own write record and
@@ -680,6 +711,13 @@ function _planRowQty(g) {
  * row (user request 2026-12-09: "they don't need to be packed or anything. it
  * is just an indication for the user to know").
  */
+// The two marks the mirror can draw. Stroke only, so the line inherits its
+// colour from the band and no platform emoji decides how a plan row looks.
+var PLAN_MIRROR_GLYPHS = {
+  meal: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 11h16"></path><path d="M6 11a6 6 0 0 0 12 0"></path><path d="M5 20h14"></path></svg>',
+  water: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5c3.2 3.6 5 6.4 5 8.9a5 5 0 0 1-10 0c0-2.5 1.8-5.3 5-8.9z"></path></svg>'
+};
+
 function _planShareLineHtml(kind, entry) {
   var isCook = kind === 'cook';
   var label = isCook
@@ -692,16 +730,17 @@ function _planShareLineHtml(kind, entry) {
   var litres = grams / 1000;
   var amount = litres > 0 ? (litres.toFixed(2) + ' L') : '';
   var shareAriaText = label + (amount ? ' ' + amount : '') + ' — ' + tip;
-  return '<div class="gp-item gp-item--share" data-gp-plan-share="' + _esc(kind)
+  // A NOTE inside the mirror, not a checklist row: no `gp-item` classes, so no
+  // tick, no pack action and no counting anywhere (user request 2026-12-12).
+  return '<div class="gp-plan-mirror-share" data-gp-plan-share="' + _esc(kind)
     + '" role="note" title="' + _esc(tip)
     + '" aria-label="' + _esc(shareAriaText) + '">'
-    // The FAMILY glyph, not a generic arrow: the pets' line wears the paw and
-    // the cooking line the water drop, so a share is still recognisable as the
-    // family it belongs to (the row itself no longer draws one).
-    + '<span class="gp-share-mark" aria-hidden="true">' + _esc(_derivedHydrationGlyph(isCook ? 'cookWater' : 'petWater')) + '</span>'
-    + '<div class="gp-info"><span class="gp-name"><span class="gp-name-txt">' + _esc(label) + '</span></span>'
-    + '<span class="gp-sub">' + _esc(_gprT('widget.gearpack.partOfWaterCarry', 'Part of Water Carry')) + '</span></div>'
-    + (amount ? '<span class="gp-weight">' + _esc(amount) + '</span>' : '')
+    + '<span class="gp-plan-mirror-row-ico" aria-hidden="true">' + PLAN_MIRROR_GLYPHS.water + '</span>'
+    + '<span class="gp-plan-mirror-row-body">'
+      + '<span class="gp-plan-mirror-row-name">' + _esc(label) + '</span>'
+      + '<span class="gp-plan-mirror-row-note">' + _esc(_gprT('widget.gearpack.partOfWaterCarry', 'Part of Water Carry')) + '</span>'
+    + '</span>'
+    + (amount ? '<span class="gp-plan-mirror-row-wt">' + _esc(amount) + '</span>' : '')
     + '</div>';
 }
 
@@ -1672,20 +1711,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       var isActive = activeFilter === cn || activeFilter === _catKey(cn);
       tabsHtml += '<button type="button" class="cat-tab' + (isActive ? ' active' : '') + '" data-gp-filter-cat="' + _esc(cn) + '">' + icon + ' ' + _esc(label) + ' <span class="tab-count">' + count + '</span></button>';
     }
-    // …AND THE PLAN'S OWN PILL, LAST (user request 2026-11-23: "include the
-    // hydratation and nutrition pill too (last)"). The plan's rows are one
-    // provenance band after every gear group, so its filter follows them for the
-    // same reason: it names WHERE the row came from, not what kind of gear it is.
-    // The count is the SECTION's own (`_lastPlanCount()`), so the pill and the
-    // band's "N from the plan" can never state two numbers for one list; zero
-    // rows renders no pill, exactly as it renders no band.
-    if (Number(planCount) > 0) {
-      var planTabActive = activeFilter === GEAR_PACK_PLAN_SECTION;
-      tabsHtml += '<button type="button" class="cat-tab' + (planTabActive ? ' active' : '') + '" data-gp-filter-cat="' + _esc(GEAR_PACK_PLAN_SECTION) + '">' +
-        GEAR_PACK_PLAN_ICON_SVG + ' ' +
-        _esc(_tR(GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL)) +
-        ' <span class="tab-count">' + Number(planCount) + '</span></button>';
-    }
+    // THE PLAN'S OWN PILL IS GONE (user request 2026-12-12: remove the
+    // "Hydration & Nutrition Planner" filter tab). The band is a read-only
+    // mirror of the planner card, not a category of the checklist, so a filter
+    // that isolated it only hid gear from the reader.
     return '<div class="gp-filter-bar"><div class="gp-category-tabs" data-gp-cat-tabs="1">' + tabsHtml + '</div></div>';
   }
 
@@ -2516,19 +2545,21 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     // plan" in three different places. They now render in ONE section AFTER the
     // gear groups, in the planner card's own two blocks (meals, then hydration &
     // essentials), and no gear group carries or counts a plan row.
+    // The plan's rows are collected as DATA, never as checklist rows: the
+    // mirror is printed after the gear groups from these records (user request
+    // 2026-12-12: "DO NOT create gear checklist rows").
+    var planFoodList = [];
+    var planHydList = [];
     var planFoodRows = '';
     var planFoodN = 0;
-    // The band's carried weight, summed from the same rows it draws — the
-    // header states it once instead of every block restating its own.
     var planFoodG = 0;
-    var planHydG = 0;
     var planHydRows = '';
+    var planHydG = 0;
     var planHydN = 0;
-    var planPackedN = 0;
-    // The hydration rows are COLLECTED with their card rank, not concatenated:
-    // the checklist walks its categories while it emits, so appending in place
-    // ordered the band by category instead of by the plan (see the sort below).
-    var planHydList = [];
+    // Both lists carry their card rank, so the sort below always reads the
+    // plan's own order rather than the checklist's category walk.
+    var _planDrawnBases = {};
+    var _planMirrorSeen = {};
 
     for (var ci = 0; ci < catNames.length; ci++) {
       var cn = catNames[ci];
@@ -3389,7 +3420,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // row below would offer "✚ Hydration" for a sub this band visibly
         // fills — the exact "populated and empty at once" contradiction the
         // earlier bucketing fix removed, reintroduced in the other direction.
+        // A ROW THE PLAN OWNS IS NOT A ROW OF THE LIST (user request
+        // 2026-12-12: "DO NOT create gear checklist rows … this section doesn't
+        // count as part of the gear checklist total … it doesn't count when we
+        // pack all or unpack"). The band is drawn from the plan mirror below,
+        // so a plan row still stored by an earlier build draws NOTHING here.
         if (planOwned || g._derivedHydration) {
+          // (unreachable for new packs: `syncPlanRows` no longer writes these)
           // Into the ONE plan section, never into this gear group. Derived rows
           // (Water Carry, tabs, the pets' rows) mirror the card's "Hydration &
           // essentials" block; every other plan row is a meal or a snack.
@@ -3402,23 +3439,36 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // over two hydration rows listed as meals). `gearPackPlanSectionOrder`
           // is the plan's OWN row order — 0 is a meal, 1..N are the hydration
           // families — which is the split the planner card itself draws.
-          var planRank = gearPackPlanSectionOrder(g);
+          // A RECORD, never a drawn row: this is the PLAN's statement for the
+          // trip, so it enters the mirror band as data and carries no tick, no
+          // weight of its own and no place in the totals (user request
+          // 2026-12-12). `syncPlanRows` no longer writes these into the
+          // checklist, but a row a planner pass derived this paint is the same
+          // statement, so both feed the band.
+          var planName = String(g._name || g.name || g.item || '');
           var planGrams = Math.round(Number(g.weight != null ? g.weight : (g.wt != null ? g.wt : g.grams)) || 0);
-          if (g._derivedHydration || planRank > 0) {
-            planHydList.push({
-              rank: planRank || 99,
-              html: gRowHtml,
-              // Named so the water shares can be turned into LINES under Water
-              // Carry below (see the note at the sort).
-              name: String(g._name || g.name || g.item || ''),
-              item: String(g.item || g.name || ''),
-              grams: planGrams,
-              packed: !!isPacked
-            });
-            planHydN++;
-            planHydG += planGrams;
-          } else { planFoodRows += gRowHtml; planFoodN++; planFoodG += planGrams; }
-          if (isPacked) planPackedN++;
+          var planGather = _planRowGather(g);
+          var planHydKey = '';
+          try { planHydKey = gearPackHydrationKeyForName(planName) || ''; } catch (_) { planHydKey = ''; }
+          var planRank = gearPackPlanSectionOrder(g);
+          var planEntry = {
+            rank: planHydKey ? (planRank || 99) : 0,
+            name: planName,
+            // The planner card's own mark for this row, so the mirror and the
+            // card show the same icon (user report 2026-12-12: the mirror rows
+            // had no icon of their own).
+            icon: _planRowIcon(g) || '',
+            grams: planGrams,
+            gather: planGather ? planGather.g : '',
+            gatherUnit: planGather ? planGather.u : 'L',
+            hydKey: planHydKey,
+            glyph: planHydKey ? PLAN_MIRROR_GLYPHS.water : PLAN_MIRROR_GLYPHS.meal
+          };
+          if (planHydKey) planHydList.push(planEntry);
+          else planFoodList.push(planEntry);
+          var planBaseSeen2 = '';
+          try { planBaseSeen2 = _planNameBase(planName) || _normGearName(planName); } catch (_) { planBaseSeen2 = _normGearName(planName); }
+          if (planBaseSeen2) _planDrawnBases[planBaseSeen2] = true;
         } else if (gSub) {
           if (!subBuckets[gSub]) subBuckets[gSub] = { rows: [], missingN: 0, itemsN: 0 };
           subBuckets[gSub].rows.push({ k: _normGearName(g._name) || _esc(g._name), html: gRowHtml, missing: false, disp: _normGearName(String(gDispName || g._name || '')) });
@@ -3604,7 +3654,74 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     // Carry and the tabs (Cook & Hydration) and the band listed a different
     // order than the card it mirrors. `gearPackPlanSectionOrder` is the plan's
     // own family order; ties keep checklist order (the sort is stable).
+    // THE BAND IS READ FROM THE PLAN (user request 2026-12-12). `td_gear_plan_rows`
+    // is what the planner writes for THIS trip, so a fresh trip states its plan
+    // with no checklist row created for it — and a stored plan row an earlier
+    // build left behind is no longer the source of what the band says.
+    (function () {
+      var mirror = [];
+      try { mirror = gearPackPlanMirrorRows() || []; } catch (_) { mirror = []; }
+      for (var mi = 0; mi < mirror.length; mi++) {
+        var mr = mirror[mi] || {};
+        var mName = String(mr.name || '').trim();
+        if (!mName) continue;
+        var mBase = '';
+        try { mBase = _planNameBase(mName) || _normGearName(mName); } catch (_) { mBase = _normGearName(mName); }
+        // One row per base: a base this paint already drew is not restated,
+        // and two spellings of one base are one row with a stale amount.
+        if (mBase && (_planDrawnBases[mBase] || _planMirrorSeen[mBase])) continue;
+        if (mBase) _planMirrorSeen[mBase] = true;
+        var mHydKey = '';
+        try { mHydKey = gearPackHydrationKeyForName(mName) || ''; } catch (_) { mHydKey = ''; }
+        var mRank = 0;
+        try { mRank = gearPackPlanSectionOrder(mName) || 0; } catch (_) { mRank = 0; }
+        var mEntry = {
+          rank: mHydKey ? (mRank || 99) : 0,
+          name: mName,
+          icon: String(mr.icon || ''),
+          grams: Math.round(Number(mr.grams) || 0),
+          gather: mr.gather ? String(mr.gather) : '',
+          gatherUnit: mr.gatherUnit || 'L',
+          hydKey: mHydKey,
+          glyph: mHydKey ? PLAN_MIRROR_GLYPHS.water : PLAN_MIRROR_GLYPHS.meal
+        };
+        if (mHydKey) planHydList.push(mEntry);
+        else planFoodList.push(mEntry);
+      }
+    })();
+    // ONE ROW PER PLAN FAMILY (user report 2026-12-12: the band listed "Water
+    // Carry 3.0L" AND "watercarry35l", "Electrolyte Tabs x6" AND
+    // "electrolytetabsx6", "Pet Food 0.13kg" AND "petfood013kg"). A derived row
+    // carries the plan's readable name; the stored mirror can also hold a slug
+    // written from a normalized key. Same family → ONE row, and the readable
+    // spelling wins, so a plan never shows twice and a slug never replaces it.
+    (function () {
+      var _readablePlanName = function (row) {
+        var n = String((row && row.name) || '');
+        if (!n || !/\s/.test(n)) return false;
+        return n !== _normGearName(n);
+      };
+      var _seenFam = {};
+      var _kept = [];
+      for (var _pi = 0; _pi < planHydList.length; _pi++) {
+        var _row = planHydList[_pi];
+        var _fam = String(_row.hydKey || '') || ('n:' + _normGearName(_row.name));
+        var _at = _seenFam[_fam];
+        if (_at == null) { _seenFam[_fam] = _kept.length; _kept.push(_row); continue; }
+        var _prev = _kept[_at];
+        // The readable twin wins; between two readable rows the first stays
+        // (a plan row derived this paint is the current statement).
+        if (!_readablePlanName(_prev) && _readablePlanName(_row)) {
+          if (!Number(_prev.grams) && Number(_row.grams)) _row.grams = Number(_row.grams);
+          _kept[_at] = _row;
+        } else if (!Number(_prev.grams) && Number(_row.grams)) {
+          _prev.grams = Number(_row.grams);
+        }
+      }
+      planHydList = _kept;
+    })();
     planHydList.sort(function (a, b) { return a.rank - b.rank; });
+    planFoodList.sort(function (a, b) { return a.rank - b.rank; });
     // THE WATER SHARES ARE LINES UNDER WATER CARRY, NOT ROWS (user request
     // 2026-12-09: "add 2 more lines, 1 if we carry water for cooking and soak
     // wet and another if we carry water for the pet — those are sub rows from
@@ -3616,47 +3733,40 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       var wAt = -1;
       var shares = { cookWater: null, petWater: null };
       for (var wi2 = 0; wi2 < planHydList.length; wi2++) {
-        var hk = '';
-        try { hk = gearPackHydrationKeyForName(planHydList[wi2].name) || ''; } catch (_) { hk = ''; }
+        var hk = String(planHydList[wi2].hydKey || '');
         if (hk === 'water' && wAt === -1) wAt = wi2;
         if (hk === 'cookWater' || hk === 'petWater') shares[hk] = planHydList[wi2];
       }
       if (wAt === -1 || (!shares.cookWater && !shares.petWater)) return;
       var lines = (shares.cookWater ? _planShareLineHtml('cook', shares.cookWater) : '')
         + (shares.petWater ? _planShareLineHtml('pet', shares.petWater) : '');
-      // Wrap the carry row + its share lines as one bordered block so the row
-      // border extends around the water total and its cooking/pet sub-lines.
-      var mainHtml = String(planHydList[wAt].html || '');
-      // The wrapper does NOT inherit the water row's category colour (user
-      // request 2026-12-11: "remove the pink border") — a plan line is not a
-      // gear row, so the group is bounded by a neutral rule and the shares still
-      // read as part of the water total.
-      // …AND THE SHARES ARE STRUCK WHEN THE CARRY IS TICKED (user report
-      // 2026-12-11: "if we packed the group the pet water should be striked out
-      // of course"). The line is a breakdown of the row above it, so it is
-      // DONE exactly when that row is done — never before, which is what made an
-      // untouched trip look like it had already deleted something.
-      var waterPacked = !!planHydList[wAt].packed;
-      planHydList[wAt].html = '<div class="gp-plan-water-group' + (waterPacked ? ' gp-plan-water-group--packed' : '') + '">' + mainHtml + lines + '</div>';
+      // The two shares are the breakdown of the carry above them, so they are
+      // printed with it and are NOT lines of the plan's own count or weight.
+      planHydList[wAt].shareLines = lines;
       var kept = [];
       for (var ki = 0; ki < planHydList.length; ki++) {
         var shareRow = (planHydList[ki] === shares.cookWater || planHydList[ki] === shares.petWater);
-        if (shareRow) {
-          // Share lines are notes under Water Carry, not real rows — don't count
-          // them in section/tab totals or packed counts.
-          planHydN = Math.max(0, planHydN - 1);
-          // A share is a line of the water total, never grams of its own.
-          planHydG = Math.max(0, planHydG - (Number(planHydList[ki].grams) || 0));
-          if (planHydList[ki].packed) planPackedN = Math.max(0, planPackedN - 1);
-          continue;
-        }
+        if (shareRow) continue;
         kept.push(planHydList[ki]);
       }
       planHydList = kept;
     })();
-    for (var phl = 0; phl < planHydList.length; phl++) planHydRows += planHydList[phl].html;
+    for (var phl = 0; phl < planHydList.length; phl++) {
+      var hydEntry = planHydList[phl];
+      planHydN++;
+      planHydG += Number(hydEntry.grams) || 0;
+      var hydRowHtml = _planMirrorRowHtml(hydEntry);
+      planHydRows += hydEntry.shareLines
+        ? ('<div class="gp-plan-mirror-group">' + hydRowHtml + hydEntry.shareLines + '</div>')
+        : hydRowHtml;
+    }
+    for (var pfl = 0; pfl < planFoodList.length; pfl++) {
+      planFoodRows += _planMirrorRowHtml(planFoodList[pfl]);
+      planFoodN++;
+      planFoodG += Number(planFoodList[pfl].grams) || 0;
+    }
     _lastPlanSectionCount = _planRowsVisible() ? (planFoodN + planHydN) : 0;
-    var planHtml = _planSectionHtml(planFoodRows, planFoodN, _tt, planHydRows, planHydN, planPackedN, planFoodG + planHydG);
+    var planHtml = _planSectionHtml(planFoodRows, planFoodN, _tt, planHydRows, planHydN, planFoodG + planHydG);
     if (activeFilter === GEAR_PACK_PLAN_SECTION) {
       return planHtml || '<div class="gp-empty">No weather-relevant gear found. Add gear in the Gear Closet.</div>';
     }

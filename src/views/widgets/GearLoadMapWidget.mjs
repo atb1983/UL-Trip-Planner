@@ -75,7 +75,7 @@
  * segment or legend entry FILTERS the panel.
  */
 
-import { _esc, _fmtWt, _getGearItems, _getPackedState, _isCarryItem, _mergeGhostRows, gearRowWeight, _layer, _hasCompanionPet, gearPackPackedExtraRows, gearPackHydrationKeyForName } from '/js/widgets/GearPackCore.mjs';
+import { _esc, _fmtWt, _getGearItems, _getPackedState, _isCarryItem, _mergeGhostRows, gearRowWeight, _layer, _hasCompanionPet, gearPackPackedExtraRows, gearPackHydrationKeyForName, gearPackPlanMirrorRows } from '/js/widgets/GearPackCore.mjs';
 import { _packSummaryModel } from '/js/widgets/GearPackRender.mjs';
 import { assignPackZone, assignPackShape, packZoneSource, isPackZone, attachmentZoneIds, derivableZoneIds, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES } from '/js/widgets/GearPackZones.mjs';
 import { resolveText } from '/js/i18n-bridge.mjs';
@@ -482,6 +482,53 @@ function buildModel(over) {
       });
     });
   }
+  /* THE PLAN'S MEALS AND WATER GO IN THE BAG TOO (user request 2026-12-12: "in
+     the backpack representation we still need to show how to pack the hydration
+     and nutrition meals and water").
+
+     The plan's rows are no longer checklist rows — the pack draws them as a
+     read-only mirror — so neither the checklist population above nor the ghost
+     merge can carry them, and this map drew an EMPTY bag for a trip whose
+     planner states four meals and three litres of water (measured: every zone
+     read 0 g).
+
+     `gearPackPlanMirrorRows` is the plan's own statement for THIS trip, so the
+     map asks that seam rather than re-deriving the plan. They are CONSUMABLES:
+     food rides low with the shelter (the zone table's deliberate answer), while
+     water is placed against the spine — the classic core of the load. The water
+     shares (cooking, the animals') arrive with their own `hydKey`, so
+     `foldWaterShares` folds them into the carry they ride in.
+
+     A row already in the bag is never added twice: an older pack still stores
+     its plan rows, and the same water must not be counted as two. */
+  (function () {
+    var planRows = [];
+    try { planRows = gearPackPlanMirrorRows() || []; } catch (_) { planRows = []; }
+    if (!planRows.length) return;
+    var seenName = {};
+    var seenHyd = {};
+    for (var ri = 0; ri < rows.length; ri++) {
+      var rn = String((rows[ri] && rows[ri].name) || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (rn) seenName[rn] = true;
+      var rh = String((rows[ri] && rows[ri].hydKey) || '');
+      if (rh) seenHyd[rh] = true;
+    }
+    for (var pi = 0; pi < planRows.length; pi++) {
+      var pr = planRows[pi] || {};
+      var pName = String(pr.name || '').trim();
+      if (!pName) continue;
+      var pHyd = '';
+      try { pHyd = gearPackHydrationKeyForName(pName) || ''; } catch (_) { pHyd = ''; }
+      var pKey = pName.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (pKey && seenName[pKey]) continue;
+      if (pHyd && seenHyd[pHyd]) continue;
+      if (pKey) seenName[pKey] = true;
+      if (pHyd) seenHyd[pHyd] = true;
+      // Water against the spine, everything else where food goes.
+      var pZone = pHyd === 'water' ? 'core' : '';
+      rows.push(_mapRow(pName, 'Cook & Hydration', 'food', Math.round(Number(pr.grams) || 0), pZone, false, pHyd));
+    }
+  })();
   packedWt = summary.packedWt;
   rows = foldWaterShares(rows);
   rows = foldFoodBag(rows);

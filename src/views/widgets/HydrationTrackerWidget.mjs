@@ -86,6 +86,14 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // and the line beside it says the pace it came from.
     + '.ht-mini-fig{display:inline-flex;align-items:baseline;gap:3px;font-family:var(--font-display,Sora,sans-serif);font-weight:850;font-size:20px;letter-spacing:-0.5px;color:var(--accent,#06b6d4);line-height:1;min-width:56px;font-variant-numeric:tabular-nums}'
     + '.ht-mini-fig-unit{font-size:11px;font-weight:800;color:var(--text-secondary,#94a3b8);letter-spacing:0}'
+    // …and the NEEDED total beside it ("3,0 L / 4,3 L"), in the same tabular
+    // figures the big number uses so the pair never shifts as it changes.
+    + '.ht-mini-need{font-size:11px;font-weight:800;color:var(--text-secondary,#94a3b8);letter-spacing:0;white-space:nowrap}'
+    // The badge is drawn only when the card is COLLAPSED: the open card states
+    // the same fact in its own resupply row, and two badges for one shortage
+    // would read as two shortages.
+    + '.ht-mini-resupply{display:none}'
+    + '[data-widget-state="mini"] .ht-mini-resupply{display:inline-flex}'
     + '.ht-mini-info{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}'
     + '.ht-mini-label{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3}'
     + '.ht-mini-sub{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;margin-top:0}'
@@ -1837,16 +1845,36 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       + buyTxt
       + ((scenTotals || scen) ? '' : ' · est. nutrition');
 
+    // THE COLLAPSED CARD STATES THE WHOLE WATER FIGURE (user request 2026-12-12:
+    // "we show 3.0L. but we also need to add the total water needed for the
+    // trip. 3.0L/4.3L in this case. and a resupply needed badge"). The big number
+    // is what the bag CARRIES; the pair beside it is what the trip NEEDS, and the
+    // badge names what has to be collected on the way. All three read the plan's
+    // own shortfall, so the mini, the orb's pair and the warning line cannot
+    // state three answers for one trip.
+    var miniNeedHtml = '';
+    var miniResupplyHtml = '';
+    if (waterShortL > 0 && Number(hData.water) > 0) {
+      var miniNeed = _volumeParts(Number(hData.water) + waterShortL);
+      miniNeedHtml = '<span class="ht-mini-need"> / ' + _esc(miniNeed.amount + ' ' + miniNeed.unit) + '</span>';
+      // The collapsed copy wears its OWN modifier, so a surface counting the
+      // two carry-tile pills cannot mistake this one for a third tile.
+      miniResupplyHtml = '<span class="ht-mini-resupply">'
+        + String(_resupplyBadgeHtml('water', scen)).replace('class="ht-resupply-badge"', 'class="ht-resupply-badge ht-mini-badge"')
+        + '</span>';
+    }
     var miniPreview = '<div class="widget-mini-preview ht-mini-preview">'
       + '<div class="ht-mini-row">'
         + '<span class="mp-ico" aria-hidden="true">' + _ico('svgDroplet') + '</span>'
         + '<span class="ht-mini-fig">'
           + '<span class="ht-mini-fig-num">' + _esc(hData.vol.amount) + '</span>'
           + '<span class="ht-mini-fig-unit">' + _esc(hData.vol.unit) + '</span>'
+          + miniNeedHtml
         + '</span>'
         + '<div class="ht-mini-info">'
           + '<span class="ht-mini-label">' + _esc(miniName) + '</span>'
           + '<span class="ht-mini-sub">' + miniSub + '</span>'
+          + miniResupplyHtml
         + '</div>'
       + '</div>'
     + '</div>';

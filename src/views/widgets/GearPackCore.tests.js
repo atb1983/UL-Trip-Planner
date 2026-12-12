@@ -310,8 +310,9 @@ async function runTests() {
         'Water Carry 2.8L': { cat: 'Cook & Hydration', wt: 2800 },
       }),
     } });
-    t.assert(onPack.api.gearPackChecklistProgress().total === 1,
-      'and it IS counted with the plugin on (got '
+    t.assert(onPack.api.gearPackChecklistProgress().total === 0,
+      'and it is NOT a row of the pack with the plugin on either — the plan is a '
+        + 'mirror, not a checklist row (got '
         + onPack.api.gearPackChecklistProgress().total + ')');
 
     // A PLACEHOLDER THE LIST REFUSES TO PAINT IS NOT A ROW (user report
@@ -391,24 +392,28 @@ async function runTests() {
       { name: 'Electrolyte Tabs x6' }, { name: 'Pet Food 0.09kg' },
     ]);
     const p = built.api.gearPackChecklistProgress();
-    t.assert(p.total === 2 && p.packed === 2,
-      'the gear row plus the ONE plan row — not four rows (got '
+    // THE PLAN IS NOT A ROW OF THE PACK (user request 2026-12-12: "the
+    // hydration and nutrition row is not packed … it doesn't count as the
+    // total … is counting it too, it shouldn't"). The band is a read-only
+    // mirror, so the pack is the gear: one row, one packed.
+    t.assert(p.total === 1 && p.packed === 1,
+      'the gear row alone is the pack — the plan adds no row (got '
         + p.packed + '/' + p.total + ': ' + JSON.stringify(p.unpacked) + ')');
 
     // Its own key decides, whichever way the lines were written.
     t.assert(built.api.gearPackSetPlanSectionPacked(false) === true,
       'the section\u2019s press writes its own key (a `set` on the sentinel is not a row write)');
     const unpacked = built.api.gearPackChecklistProgress();
-    t.assert(unpacked.total === 2 && unpacked.packed === 1,
-      'unpacking the section leaves one row unpacked, not three (got '
+    t.assert(unpacked.total === 1 && unpacked.packed === 1,
+      'unpacking the section changes no count — it is not in the pack (got '
         + unpacked.packed + '/' + unpacked.total + ')');
-    t.assert(unpacked.unpacked.length === 1 && /Hydration/.test(unpacked.unpacked[0]),
-      'and "what is left" names the section once (got ' + JSON.stringify(unpacked.unpacked) + ')');
+    t.assert(unpacked.unpacked.length === 0,
+      'and "what is left" never names the plan (got ' + JSON.stringify(unpacked.unpacked) + ')');
 
     built.api.gearPackSetPlanSectionPacked(true);
     const repacked = built.api.gearPackChecklistProgress();
-    t.assert(repacked.packed === 2 && repacked.unpacked.length === 0,
-      'and packing it again closes the pack (got ' + JSON.stringify(repacked) + ')');
+    t.assert(repacked.packed === 1 && repacked.unpacked.length === 0,
+      'and the gear row is still the whole pack (got ' + JSON.stringify(repacked) + ')');
 
     // THE MEALS ARE THE SECTION TOO (user report 2026-12-11: "I packed this, it
     // should count as 1 row but here counts more" — the footer read "6 of 41"
@@ -437,14 +442,13 @@ async function runTests() {
     });
     meals.api._setRenderedSubjectRows([{ name: 'Tent' }, { name: 'Baked oat flapjack' }]);
     const withMeals = meals.api.gearPackChecklistProgress();
-    t.assert(withMeals.total === 2 && withMeals.packed === 2,
-      'four plan meals are ONE row beside the gear row, not four (got '
+    t.assert(withMeals.total === 1 && withMeals.packed === 1,
+      'four plan meals add no row beside the gear row (got '
         + withMeals.packed + '/' + withMeals.total + ': ' + JSON.stringify(withMeals.unpacked) + ')');
     meals.api.gearPackSetPlanSectionPacked(false);
     const mealsUnpacked = meals.api.gearPackChecklistProgress();
-    t.assert(mealsUnpacked.packed === 1 && mealsUnpacked.unpacked.length === 1
-        && /Hydration/.test(mealsUnpacked.unpacked[0]),
-      'and unpacking it leaves ONE row to pack, named as the section (got '
+    t.assert(mealsUnpacked.packed === 1 && mealsUnpacked.unpacked.length === 0,
+      'and unpacking the section leaves nothing to pack (got '
         + JSON.stringify(mealsUnpacked) + ')');
 
     // …AND THE MEAL IS REMEMBERED AS THE PLAN'S ROW (user report 2026-12-11:
@@ -471,8 +475,8 @@ async function runTests() {
     const after = bare.api.gearPackChecklistProgress();
     t.assert(bare.api.gearPackIsPlanRow('Baked oat flapjack') === true,
       'the recorded name answers as a plan row');
-    t.assert(before.total === 3 && before.packed === 3 && after.total === 2 && after.packed === 2,
-      'so the meal folds into the section\u2019s one row instead of counting as gear (got '
+    t.assert(before.total === 3 && before.packed === 3 && after.total === 1 && after.packed === 1,
+      'so the meals leave the count once the plan owns them (got '
         + after.packed + '/' + after.total + ' after ' + before.packed + '/' + before.total + ')');
     t.assert(bare.api.gearPackRememberPlanRows(['Baked oat flapjack']) === 0,
       'a second call records nothing — remembering is additive, never a rewrite');
@@ -493,8 +497,8 @@ async function runTests() {
     });
     staleTwins.api._setRenderedSubjectRows([{ name: 'Tent' }, { name: 'Water Carry 0.9L' }]);
     const p = staleTwins.api.gearPackChecklistProgress();
-    t.assert(p.total === 2 && p.packed === 2,
-      'the two drawn rows are the whole pack — the old-amount twins are not in it (got '
+    t.assert(p.total === 1 && p.packed === 1,
+      'the gear row is the whole pack — no plan amount joins it (got '
         + p.packed + '/' + p.total + ': ' + JSON.stringify(p.unpacked) + ')');
 
     const packedTwin = buildCore({
@@ -505,8 +509,8 @@ async function runTests() {
       lastApiResult: { totalList: [{ name: 'Tent', category: 'Shelter', weight: 1200 }] },
     });
     packedTwin.api._setRenderedSubjectRows([{ name: 'Tent' }]);
-    t.assert(packedTwin.api.gearPackChecklistProgress().total === 2,
-      'a PACKED old-amount row is still a row of the pack (got '
+    t.assert(packedTwin.api.gearPackChecklistProgress().total === 1,
+      'a packed plan row does not add a row to the pack (got '
         + packedTwin.api.gearPackChecklistProgress().total + ')');
   });
 
@@ -1869,8 +1873,8 @@ async function runTests() {
     // are the section: one row in the bag, however many lines it mirrors.
     const drawn = buildCore({ storage: seed() });
     drawn.api._setRenderedSubjectRows(['Water Carry 1.0L', 'Food Rations 0.10kg', 'Electrolyte Tabs x2']);
-    t.assert(drawn.api.gearPackChecklistProgress().total === 1,
-      'the plan\u2019s lines are ONE row, not three (got '
+    t.assert(drawn.api.gearPackChecklistProgress().total === 0,
+      'the plan\u2019s lines are no rows at all (got '
         + JSON.stringify(drawn.api.gearPackChecklistProgress()) + ')');
 
     // A stale entry the list does NOT draw is the same section: it merges into
@@ -1878,8 +1882,8 @@ async function runTests() {
     const stale = buildCore({ storage: seed() });
     stale.api._setRenderedSubjectRows(['Water Carry 1.0L', 'Electrolyte Tabs x2']);
     const prog = stale.api.gearPackChecklistProgress();
-    t.assert(prog.total === 1 && prog.packed === 1,
-      'a stale plan line joins the section row rather than adding one (got '
+    t.assert(prog.total === 0 && prog.packed === 0,
+      'a stale plan line adds no row either (got '
         + JSON.stringify(prog) + ')');
 
     // …and a row the user OWNS is the same rule again: no name is special.
@@ -1938,7 +1942,7 @@ async function runTests() {
     // planner writes false when it adds a row).
     const mixed = api({}).gearPackChecklistProgress({
       planItems: [], ghosts: {},
-      checklist: { Tent: true, 'Food Rations 0.50kg': false }
+      checklist: { Tent: true, Headlamp: false }
     });
     t.assert(mixed.total === 2 && mixed.packed === 1 && mixed.pct === 50,
       'an added-not-packed row counts in the total, not in packed (1/2, 50%)');
@@ -5885,8 +5889,8 @@ async function runTests() {
     const withRows = api.gearPackChecklistProgress();
     // 2 closet + 2 gap-fill recommendations + the plan's THREE lines, which are
     // ONE row (the section), unpacked.
-    t.assert(withRows.total === 5 && withRows.packed === 0,
-      'the extra rows join the denominator, and the plan\u2019s three lines are one row (got '
+    t.assert(withRows.total === 4 && withRows.packed === 0,
+      'the extra GEAR rows join the denominator; the plan lines add none (got '
         + JSON.stringify(withRows) + ')');
 
     const set = api.gearPackChecklistUniverseSet();
@@ -5902,8 +5906,8 @@ async function runTests() {
     t.assert(api.gearPackChecklistProgress().packed === 1,
       'ticking a published gear row packs it like any other row');
     api.gearPackChecklistMutation('toggle', { name: 'Water Carry 1.0L', item: null, inCloset: false });
-    t.assert(api.gearPackChecklistProgress().packed === 2,
-      'and a ticked plan line makes the section the one packed row it already is '
+    t.assert(api.gearPackChecklistProgress().packed === 1,
+      'and a ticked plan line never moves the count '
         + '(got ' + JSON.stringify(api.gearPackChecklistProgress()) + ')');
     api.gearPackChecklistMutation('packAll');
     t.assert(api.gearPackChecklistProgress().packed === api.gearPackChecklistProgress().total,
@@ -5918,7 +5922,7 @@ async function runTests() {
     // own account — that is the other half of this contract.)
     const remount = buildCore({ storage: { 'td_gear_closet': JSON.stringify(CLOSET) } }).api;
     remount._setRenderedExtraRows([{ name: 'Water Carry 1.0L' }]);
-    t.assert(remount.gearPackChecklistProgress().total === 3,
+    t.assert(remount.gearPackChecklistProgress().total === 2,
       'a re-publish replaces the previous rows rather than adding to them (got ' + remount.gearPackChecklistProgress().total + ')');
     remount._setRenderedExtraRows([]);
     t.assert(remount.gearPackChecklistProgress().total === 2,

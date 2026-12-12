@@ -914,7 +914,6 @@
    fallback for a 320px sheet. */
 .hnp-sec-acts{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:4px}
 
-.hnp-sec-acts>.hnp-pack-open{margin-top:3px;margin-left:auto}
 /* A row the meals already answer: still stated (it may be in the checklist),
    but greyed so it cannot be read as a second thing to pack. */
 .hnp-pack-chip{flex-shrink:0;padding:3px 9px;border-radius:999px;font:850 8.5px/1.25 Inter,system-ui,sans-serif;letter-spacing:.6px;white-space:nowrap}
@@ -944,24 +943,9 @@
 .hnp-pack-adj-btn::before{content:'';position:absolute;inset:-6px;border-radius:10px}
 /* MANUAL's one write: the same emerald "this puts something in the pack" tone
    the full planner's Add button uses. */
-/* Same box as `.hnp-pack-open` beside it: the pair shares one baseline, one
-   height and one radius, so the row reads as two halves of one control group. */
+/* (The door into the gear checklist and all of its sheet-head / foot variants
+   were removed with the button itself: user request 2026-12-12.) */
 
-/* The way to SEE the list the strip states a verdict about: a quiet ghost
-   beside the write, never a second primary. */
-.hnp-pack-open{display:inline-flex;align-items:center;gap:5px;width:auto;max-width:100%;margin-top:6px;margin-left:6px;padding:6px 10px;min-height:32px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);color:var(--text-secondary,#94a3b8);font:750 10px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
-.hnp-pack-open:hover{background:rgba(255,255,255,.08);border-color:rgba(148,163,184,.4);color:var(--text-primary,#f8fafc)}
-.hnp-pack-open:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-/* The sheet-head door (InspectorSlot's .rail-sheet-head .actions): the head's
-   controls are one row, so the button drops its own margins and takes the SAME
-   box as `.rail-sheet-full` beside it — 44px tall, 12px side padding, 10px/800
-   uppercase type. At 30px it was 14px shorter than the fullscreen control it
-   sits next to (user: "same height as"), which read as a misaligned row, not a
-   deliberate hierarchy. The label is hidden when the sheet is narrow — the 🎒
-   and the aria-label still name it. */
-.rail-sheet-head .actions .hnp-head-door{display:inline-flex;align-items:center;flex:0 0 auto}
-.rail-sheet-head .actions .hnp-pack-open{margin:0;min-height:44px;padding:0 12px;gap:6px;font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase}
-@media (max-width:520px){.rail-sheet-head .actions .hnp-pack-open .hnp-pack-open-lbl{display:none}}
 .hnp-empty{padding:11px 12px;border-radius:9px;background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.12);color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.45;border-top:2px solid rgba(148,163,184,.45);margin-top:10px}
 /* The state box inside a card needs a step of its own above it. MEASURED in
    the served panel: the box's top sat at 291.23px and the coverage caption
@@ -1343,11 +1327,6 @@ span.hnp-row-ready.is-ready{opacity:1;color:var(--text-success)}
    under it — the rule turns back into a horizontal one so the halves stay
    separated when they stack. */
 @media (max-width:560px){.hnp-gf-acts{margin-left:0;padding-left:0;padding-top:8px;border-left:0;border-top:1px solid rgba(255,255,255,.09);width:100%}}
-/* A control that OPENS something else is not the close-out: it keeps the quiet
-   weight (transparent fill, hairline border) so the one green button on the row
-   is unmistakably the forward action. */
-.hnp-gf-line--acts .hnp-pack-open{background:transparent;border-color:rgba(148,163,184,.32);color:var(--text-secondary,#94a3b8)}
-.hnp-gf-line--acts .hnp-pack-open:hover{border-color:rgba(56,189,248,.5);color:var(--text-primary,#f8fafc)}
 /* Legacy single-line row, kept for the paint paths that still emit it (a host
    with no coverage falls back to an actions-only row). */
 .hnp-gf-line--single{flex-wrap:wrap;gap:7px;row-gap:7px}
@@ -1428,9 +1407,6 @@ span.hnp-row-ready.is-ready{opacity:1;color:var(--text-success)}
    colour of "done here" instead of switching palettes. */
 .hnp-gf-confirm.is-done{background:linear-gradient(135deg,#059669 0%,#047857 100%);border-color:rgba(52,211,153,.75);color:#fff}
 @media (prefers-reduced-motion:reduce){.hnp-gf-confirm:hover{filter:none}}
-/* The door came from the cards with a card's margins; inside the row it is one
-   more item, on the same 44px floor as the ticks beside it. */
-.hnp-gear-foot .hnp-pack-open{margin:0;min-height:44px}
 /* Inside the SHEET's footer strip the strip is the frame (Shell.html:
    .rail-sheet-foot, its own border, background and padding), so the foot drops
    its chrome and keeps only the two lines and their divider. */
