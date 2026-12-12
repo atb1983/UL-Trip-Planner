@@ -8005,6 +8005,7 @@
     // the row's own amount otherwise.
     var waterFig = _resupplyFigures(scen, 'water');
     var waterL = 0;
+    var waterNeedL = 0;
     var shareL = 0;
     var tabs = 0;
     var hadWater = false;
@@ -8016,6 +8017,8 @@
       var amount = _rowAmount(row);
       if (amount == null) amount = Number(row && row.weight) / 1000 || 0;
       if (key === 'water') {
+        var need = Math.max(0, Number(amount) || 0);
+        waterNeedL += need;
         if (waterFig && isFinite(Number(waterFig.pack))) amount = Number(waterFig.pack);
         waterL += Math.max(0, Number(amount) || 0);
         hadWater = true;
@@ -8034,7 +8037,7 @@
         hadTabs = true;
       }
     }
-    if (!hadWater && hadShare) { waterL = shareL; hadWater = true; }
+    if (!hadWater && hadShare) { waterL = shareL; waterNeedL = shareL; hadWater = true; }
     // Food is the picks' own dry weight — the same grams the rows above state.
     var foodKg = _pickedFoodKg();
     if (!(foodKg > 0)) foodKg = Number((scen.resupply || {}).foodToCarryKg) || 0;
@@ -8043,12 +8046,17 @@
     // total water i.e. 3 L carry / 4.5L total"). The row states what the bag
     // holds; the plan states what the day needs. With resupply planning on the
     // two differ, and one figure alone made the card look short of its own plan.
-    var totalWaterL = 0;
-    try {
-      totalWaterL = Number(scen && (scen.totalWater != null
-        ? scen.totalWater
-        : (scen.plan && scen.plan.totalWater))) || 0;
-    } catch (_) { totalWaterL = 0; }
+    // Prefer the row's actual need (includes cook/pet shares when present) so the
+    // summary doesn't drop pet/cook water when scen.totalWater is drinking-only.
+    var totalWaterL = waterNeedL;
+    if (!(totalWaterL > waterL + 0.05)) {
+      try {
+        totalWaterL = Number(scen && (scen.totalWater != null
+          ? scen.totalWater
+          : (scen.plan && scen.plan.totalWater))) || 0;
+      } catch (_) { totalWaterL = 0; }
+    }
+    if (hadWater && !(waterNeedL > 0) && shareL > 0) totalWaterL = Math.max(totalWaterL, waterL + shareL);
     var parts = [];
     if (hadWater && waterL > 0) {
       var waterTxt = String(Math.round(waterL * 10) / 10);
