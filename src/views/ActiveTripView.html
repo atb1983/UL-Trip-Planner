@@ -11151,4 +11151,37 @@
     }
   }
 
+
+  /* ── Phone canvas head: one row, not two (user report 2026-12-12) ────────
+     At ≤640px the head wrapped, so "← HOME" sat alone on a row above
+     "← TRIP DESIGNER · CURRENT TRIP" — about 60px of height for a navigation
+     line. The three items now share one row that scrolls sideways if the words
+     are long in a translation. */
+  @media (max-width: 640px) {
+    .at-canvas-head {
+      flex-wrap: nowrap !important;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 2px 2px 4px;
+      scrollbar-width: none;
+    }
+    .at-canvas-head::-webkit-scrollbar { display: none; }
+    .at-canvas-head .at-canvas-title-group {
+      width: auto !important;
+      flex: 0 0 auto !important;
+    }
+    .at-canvas-head .at-canvas-title {
+      font-size: 11px;
+      letter-spacing: 0.8px;
+      white-space: nowrap;
+      padding-left: 2px;
+    }
+    .at-canvas-head .at-qa-btn {
+      min-height: 40px;
+      padding: 0 10px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+  }
+
 </style>
