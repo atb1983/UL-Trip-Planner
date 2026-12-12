@@ -795,6 +795,15 @@ async function runTests() {
         + (list.match(/data-trf-poi=/g) || []).length + ')');
     t.assert(/data-trf-pois-stop="0"/.test(rowsHost.innerHTML),
       'the box names the stop whose surroundings it lists');
+    // The row's badge is the place TYPE, not a generic pin (user report
+    // 2026-12-12: every place showed 📍). The water place beside this stop draws
+    // the catalog's droplet, in the catalog's water tint.
+    t.assert(list.indexOf('\uD83D\uDCCD') === -1,
+      'no emoji pin reaches the list');
+    t.assert(/class="trf-pois-ico"[^>]*style="color:#38bdf8"/.test(list)
+      && /class="trf-pois-ico"[^>]*><svg[\s\S]*?M12 3\.5c3\.2 3\.6 5 6\.4 5 8\.9/.test(list),
+      'a typed place draws its own stroke glyph, tinted with its family colour (got '
+        + (list.match(/<span class="trf-pois-ico"[^>]*>[\s\S]{0,80}/) || [])[0] + ')');
   });
 
   // User request 2026-12-08: "we have too many POIs nearby … show just the
