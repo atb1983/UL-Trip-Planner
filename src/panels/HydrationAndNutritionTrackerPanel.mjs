@@ -9253,16 +9253,7 @@
         // whether or not the row is editable, and it is the only place the whole
         // bag is stated.
         if (hydKey === 'water' && waterShares) {
-          var totalHint = _t('panel.hydrationNutrition.waterTotalHint',
-            'The whole water load: {drink} L drinking + {cook} L cooking + {pet} L pet — the figure the carry limit measures.')
-            .split('{drink}').join(waterShares.drink.toFixed(2))
-            .split('{cook}').join(waterShares.cook.toFixed(2))
-            .split('{pet}').join(waterShares.pet.toFixed(2));
-          return '<span class="hnp-row-wt" tabindex="0" title="' + _esc(totalHint)
-            + '" aria-label="' + _esc(totalHint) + '">'
-            + _esc(waterShares.total.toFixed(2) + ' L')
-            + '<span class="hnp-row-inc">' + _esc(_t('panel.hydrationNutrition.waterTotalWord', 'total')) + '</span>'
-            + '</span>';
+          return '';
         }
         // A SHARE'S LITRES ARE STATED ONCE. Whether the row is editable or not,
         // the number lives in one slot: beside − / + when there are steps, in the
