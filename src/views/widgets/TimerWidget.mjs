@@ -60,6 +60,11 @@
           '<span class="ts-k">' + _t('widget.timer.daylightLeft', 'Daylight left') + '</span>' +
           '<span class="ts-v" data-bind="ov-timer-daylight">--</span>' +
         '</div>' +
+        '<div class="ov-timer-stat" id="ov-stat-lap" style="display:none;">' +
+          '<span class="ts-ico" aria-hidden="true">🏁</span>' +
+          '<span class="ts-k">' + _t('widget.timer.lapElapsed', 'Lap elapsed') + '</span>' +
+          '<span class="ts-v" data-bind="ov-timer-lap">--</span>' +
+        '</div>' +
         '<div class="ov-timer-stat" id="ov-stat-range" style="display:none;">' +
           '<span class="ts-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path></svg></span>' +
           '<span class="ts-k">' + _t('widget.timer.tripWindow', 'Trip window') + '</span>' +
@@ -343,6 +348,30 @@
 
   var _timerInterval = null;
 
+  function currentLapLabel(draft) {
+    try {
+      var startMs = readDeployedMs() || 0;
+      if (!(startMs > 0)) {
+        var rawCs = window.localStorage && window.localStorage.getItem('td_active_trip_confirm_state');
+        var cs = rawCs ? JSON.parse(rawCs) : null;
+        if (cs && cs.startedAt) startMs = parseStampMs(cs.startedAt) || 0;
+      }
+      if (!(startMs > 0)) return null;
+      var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      var routeKey = (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function')
+        ? window.RouteUiHelpers.activeRouteKey(draft || readTripDraft() || {})
+        : String((draft && draft.routeId) || 'default');
+      var checkins = (WC && typeof WC.list === 'function') ? (WC.list(routeKey) || []) : [];
+      var last = startMs;
+      for (var i = 0; i < checkins.length; i++) {
+        var c = checkins[i] || {};
+        var ts = parseStampMs(c.timestamp || c.checkedAt || c.at);
+        if (ts && ts > last && ts <= Date.now()) last = ts;
+      }
+      return fmtHms(Math.max(0, Math.floor((Date.now() - last) / 1000)));
+    } catch (_) { return null; }
+  }
+
   // Recompute the live rows (pace + daylight) from the current state and
   // stamp them into the slot. Returns { pace, daylight } for the mini row.
   //
@@ -375,11 +404,15 @@
     var dayShown = !!daylight;
     setShow(slotEl, 'ov-stat-daylight', dayShown);
     setBind(slotEl, 'ov-timer-daylight', daylight);
+    var lap = null;
+    if (state === 'active') lap = currentLapLabel(draft);
+    setShow(slotEl, 'ov-stat-lap', !!lap);
+    setBind(slotEl, 'ov-timer-lap', lap);
     if (!opts.skipPace) {
       setShow(slotEl, 'ov-stat-pace', !!pace);
       setBind(slotEl, 'ov-timer-pace', pace);
     }
-    return { pace: pace, daylight: daylight };
+    return { pace: pace, daylight: daylight, lap: lap };
   }
 
   function mountTimerWidget(slotEl, props) {
