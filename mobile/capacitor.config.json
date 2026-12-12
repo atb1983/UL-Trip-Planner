@@ -3,7 +3,6 @@
   "appName": "Trip Dialed",
   "webDir": "../public",
   "server": {
-    "url": "https://trip-dialed-app.onrender.com",
     "androidScheme": "https"
   },
   "ios": {
