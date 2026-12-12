@@ -1,8 +1,9 @@
 # Trip Dialed Desktop
 
-Locked-down Electron wrapper for the hosted Trip Dialed web application
-(macOS + Windows). This is an **online desktop shell** — the hosted web app
-remains the source of truth for behavior, data, authentication, and releases.
+Locked-down Electron wrapper for the Trip Dialed web application (macOS +
+Windows). It prefers the bundled local `public/index.html` (offline-from-scratch
+when the web build is bundled) and falls back to the configured hosted origin
+when no local bundle is present.
 
 See [`docs/desktop-app-plan.md`](../docs/desktop-app-plan.md) for the full
 architecture, security requirements, and phased delivery plan.
