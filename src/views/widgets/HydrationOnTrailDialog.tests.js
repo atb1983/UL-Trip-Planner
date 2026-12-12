@@ -143,12 +143,11 @@ test('every row is one press, and a state is spoken, not coloured', () => {
   // THE WATER LIVES IN ITS CARD (user request 2026-12-12: "combine them because
   // we only change the water supply itself"). The two bottles in ITEMS are not
   // listed again: the card owns the one tick, and each other row is one press.
-  assert.equal((html.match(/data-htot-log="/g) || []).length, 3,
+  assert.equal((html.match(/data-htot-log="/g) || []).length, 2,
     'one log button per listed row — the water card is not a list');
   // ONE TICK, ON THE CARRY (user request 2026-12-12): the second bottle is a
   // share of the same bag, so it owns no tick of its own.
-  assert.ok(/data-htot-log="Water Carry 0\.4L"[^>]*aria-pressed="true"/.test(html),
-    'the card ticks the carry row');
+  assert.equal(html.indexOf('htot-supply-check'), -1, 'the card carries no tick');
   assert.equal((html.match(/data-htot-cook="/g) || []).length, 1,
     'only a meal carries the step-by-step door');
   assert.ok(/data-htot-cook="Oats &amp; nuts &lt;b&gt;bold&lt;\/b&gt;"/.test(html),
@@ -202,7 +201,7 @@ test('a door can name a block instead of a single row', () => {
   // list and the card stated the same litres twice), so the card is the block
   // a drink row names — still ringed by the same `.is-focus` rule.
   const html = onTrailBodyHtml(ITEMS, {});
-  assert.ok(/data-htot-supply="1"/.test(html) && /data-htot-log="Water Carry 0\.4L"/.test(html),
+  assert.ok(/data-htot-supply="1"/.test(html),
     'the water card is the block a drink row names');
   assert.equal(html.indexOf('data-htot-group="water"'), -1,
     'and the list no longer repeats the water in a second block');
@@ -511,8 +510,7 @@ test('a water row states what it has against what it holds, and offers its parts
   const html = onTrailBodyHtml([row], {}, { progress: { 'Water Carry 0.4L': 0.2 }, openPart: 'Water Carry 0.4L' });
   assert.ok(/class="htot-supply-val[^"]*">0\.2 \/ 0\.4 L</.test(html),
     'the card states the part inside the whole');
-  assert.ok(/data-htot-log="Water Carry 0\.4L"[^>]*aria-pressed="false"/.test(html),
-    'a part does not tick the row — it is not finished');
+  assert.equal(html.indexOf('htot-supply-check'), -1, 'the card carries no tick');
   // The parts door is the AMOUNTS ROW now (user request 2026-12-12): the card
   // offers the part as a chip instead of a button that opened a field.
   assert.ok(/data-htot-use="100"/.test(html), 'the card offers the quarter as a press');
@@ -557,15 +555,16 @@ test('a finished row offers no more parts, only its take-back', () => {
   // row's own press is the take-back, and it says so.
   const html = onTrailBodyHtml([{ name: 'Water Carry 0.4L', category: 'water' }], {},
     { progress: { 'Water Carry 0.4L': 0.4 } });
-  assert.ok(/data-htot-log="Water Carry 0\.4L"[^>]*aria-pressed="true"/.test(html),
-    'the amounts add up to the row, so the card reads as done');
+  assert.equal(html.indexOf('htot-supply-check'), -1, 'the card carries no tick');
   assert.equal(html.indexOf('data-htot-part="Water Carry 0.4L"'), -1,
     'and there is no more of it to log');
-  assert.ok(/aria-label="\u2713 Take back Water Carry 0\.4L"/.test(html),
-    'the press says it is a take-back, not a second drink');
+  // The card carries no tick at all now (user request 2026-12-12), so there is
+  // no take-back to state either.
+  assert.equal(html.indexOf('Take back Water Carry'), -1,
+    'no take-back press on the card');
   // …and its face states that it is finished (user request 2026-12-04), while
   // the press stays live as the take-back.
-  assert.ok(/class="htot-supply-check is-on"/.test(html), 'the spent bottle wears the done face');
+  assert.equal(html.indexOf('htot-supply-check'), -1, 'no tick on the card at all');
   assert.ok(/\.htot-row\.is-spent \.htot-log\{opacity:\.[0-9]+\}/.test(onTrailCss()),
     'and the stylesheet dims it');
   // A plain one-serving meal has no amount to spend, so it is only ticked.
@@ -583,8 +582,7 @@ test('a bottle drunk past its carry states the figure it really drank', () => {
     'the card keeps the over accent when the day went past its plan');
   assert.ok(/class="htot-supply-val htot-supply-val--over"[^>]*>\d+([.,]\d+)? \/ \d+([.,]\d+)? L</.test(html),
     'and states available against carried');
-  assert.ok(/data-htot-log="Water Carry 0\.4L"[^>]*aria-pressed="true"/.test(html),
-    'and the row is still done');
+  assert.equal(html.indexOf('htot-supply-check'), -1, 'the card carries no tick');
 });
 
 test('another day of the trip logs in parts too', () => {
@@ -711,8 +709,8 @@ test('a note opened before the start follows the trip when it begins', () => {
     assert.equal(closes.length, 1, 'the start dismisses the note');
     assert.equal(shown.length, 2, 'and the log opens in its place');
     assert.ok(/data-htot-body/.test(shown[1].messageHtml), 'the second dialog is the log');
-    assert.ok(/data-htot-log="Water Carry 0\.4L"/.test(shown[1].messageHtml),
-      'with the plan’s own rows');
+    assert.ok(/data-htot-supply="1"/.test(shown[1].messageHtml),
+      'with the plan’s own water card');
     assert.equal((listeners['at:confirm-state-changed'] || []).length, 0,
       'and the start listener is taken back');
   } finally {
@@ -935,9 +933,10 @@ test('resupply: a refill adds water, a drink takes it out, and the block states 
 
   const html = onTrailSupplyHtml(supply);
   assert.ok(/data-htot-supply="1"/.test(html), 'the resupply block is its own block');
-  assert.ok(html.indexOf('0.25 L left') !== -1, 'it states what is left first');
-  assert.ok(html.indexOf('0.5 L found') !== -1 && html.indexOf('0.25 L drunk') !== -1,
-    'and what each press did');
+  // The change is a pill on the top line, not a second sentence (user request
+  // 2026-12-12 removed the "found · drunk" line).
+  assert.ok(/htot-delta--in/.test(html) && /htot-delta--out/.test(html),
+    'each change is a pill');
   // THE AMOUNTS, NOT ONE SIZE (user request 2026-12-12: "fill the available
   // width with suggested amounts"): two restock sizes, and the drink sizes the
   // part rule offers.

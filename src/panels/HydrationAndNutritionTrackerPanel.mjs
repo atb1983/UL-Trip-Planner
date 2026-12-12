@@ -14688,6 +14688,32 @@
     // where this panel refuses a plan states the pack's litres instead of a
     // "0 L left" nobody measured (user report 2026-12-04: "why does it say 0L
     // left? when we have 1.2L packed?").
+    /**
+     * THE DAY'S WATER NEED, in litres (user request 2026-12-12: the water card
+     * should read "3 available / 4.26 L planned"). The carry is what the bag
+     * holds; the need is what the walk and the meals ask for, and the two differ
+     * whenever the plan says the walker will find water on the way.
+     */
+    HydrationAndNutritionTrackerPanel.planWaterNeedL = function planWaterNeedL() {
+      try {
+        var calc = _scenarioBridge();
+        if (!calc) return null;
+        var splitFn = (typeof calc.waterCarrySplit === 'function')
+          ? calc.waterCarrySplit
+          : (typeof window !== 'undefined' && window.HydrationScenarioCalculator
+            && typeof window.HydrationScenarioCalculator.waterCarrySplit === 'function'
+              ? window.HydrationScenarioCalculator.waterCarrySplit : null);
+        if (!splitFn) return null;
+        var plan = (typeof calc.tripPlanResult === 'function')
+          ? calc.tripPlanResult(null, null, { cookWaterL: _cookWaterL() }) : null;
+        if (!plan && typeof calc.frozenTripResult === 'function') plan = calc.frozenTripResult();
+        var split = splitFn(plan || {});
+        var need = Number(split && split.need);
+        if (isFinite(need) && need > 0) return Math.round(need * 100) / 100;
+      } catch (_) { /* no plan → no figure */ }
+      return null;
+    };
+
     HydrationAndNutritionTrackerPanel.planWaterCarryL = function planWaterCarryL() {
       try {
         var rows = _adjustedDerivedRows() || [];
