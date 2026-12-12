@@ -687,6 +687,50 @@
     } catch (_) { return []; }
   }
 
+  function _fmtDurationMs(ms) {
+    var total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    var h = Math.floor(total / 3600);
+    var m = Math.floor((total % 3600) / 60);
+    var s = total % 60;
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    return pad(h) + ':' + pad(m) + ':' + pad(s);
+  }
+
+  function _fmtClockTime(ts) {
+    var n = Number(ts);
+    if (!isFinite(n) || n <= 0) return '';
+    try { return new Date(n).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (_) { return ''; }
+  }
+
+  function _renderTripTime(time) {
+    var t = time && typeof time === 'object' ? time : null;
+    var laps = t && Array.isArray(t.laps) ? t.laps : [];
+    if (!t || (!t.totalMs && !laps.length && !t.startedAt)) return '';
+    var rows = [];
+    if (t.startedAt) rows.push('<tr><th>' + _esc(_gt('print.time.started', 'Started')) + '</th><td>' + _esc(_fmtClockTime(t.startedAt)) + '</td></tr>');
+    if (t.totalMs) rows.push('<tr><th>' + _esc(_gt('print.time.totalWalking', 'Elapsed walking time (breaks removed)')) + '</th><td>' + _esc(_fmtDurationMs(t.totalMs)) + '</td></tr>');
+    if (t.lapMs) rows.push('<tr><th>' + _esc(_gt('print.time.currentLap', 'Current lap')) + '</th><td>' + _esc(_fmtDurationMs(t.lapMs)) + '</td></tr>');
+    var summary = rows.length ? '<table class="kv">' + rows.join('') + '</table>' : '';
+    var lapHtml = '';
+    if (laps.length) {
+      lapHtml = '<table class="gear" style="margin-top:10px;"><thead><tr>'
+        + '<th>' + _esc(_gt('print.time.lap', 'Lap')) + '</th>'
+        + '<th>' + _esc(_gt('print.time.reason', 'Reason')) + '</th>'
+        + '<th>' + _esc(_gt('print.time.when', 'When')) + '</th>'
+        + '<th>' + _esc(_gt('print.time.duration', 'Duration')) + '</th>'
+        + '</tr></thead><tbody>'
+        + laps.map(function (lap, i) {
+          var reason = (lap && lap.reason === 'start')
+            ? _gt('print.time.tripStart', 'Trip start')
+            : ((lap && lap.placeLabel) ? (_gt('print.time.checkinAt', 'Check-in: {place}').replace('{place}', String(lap.placeLabel))) : _gt('print.time.checkin', 'Check-in'));
+          var when = _fmtClockTime(lap && lap.startedAt);
+          return '<tr><td>' + _esc(String((lap && lap.index) || (i + 1))) + '</td><td>' + _esc(reason) + '</td><td>' + _esc(when) + '</td><td>' + _esc(_fmtDurationMs(lap && lap.ms)) + '</td></tr>';
+        }).join('')
+        + '</tbody></table>';
+    }
+    return summary + lapHtml;
+  }
+
   function _renderTimeline(m) {
     if (Array.isArray(m.timeline) && m.timeline.length) {
       var logRows = m.timeline.map(function (r) {
@@ -1070,9 +1114,13 @@
         + body + '</div>';
     };
     var timelineHtml = _renderTimeline(m);
+    var timeHtml = _renderTripTime((mission && mission.time) || (m && m.time) || null);
     var sections = mapHtml;
     if (timelineHtml && !pluginIds.timeline) {
       sections += pageSection('🕒', 'Timeline', timelineHtml);
+    }
+    if (timeHtml && !pluginIds.time) {
+      sections += pageSection('⏱️', _gt('print.time.title', 'Trip Time'), timeHtml);
     }
     if (weatherHtml && !pluginIds.weather) {
       sections += pageSection((window.UL_ICONS || {}).svgCloudSun || '', 'Conditions', weatherHtml);
