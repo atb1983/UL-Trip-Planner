@@ -344,9 +344,10 @@ export function createProvidersRouter({
           ? data.content_urls.desktop.page : '',
       });
     } catch (error) {
-      const mapped = providerError(error);
+      // Summary is optional enrichment: an upstream miss/outage should not
+      // surface as a 502 to the UI. Return an empty summary and log.
       console.error('[PROVIDER] Wikipedia summary failed:', error && error.code ? error.code : 'unknown');
-      return res.status(mapped.status).json(mapped.body);
+      return res.json({ summary: '', thumbnail: '', url: '' });
     }
   });
 
