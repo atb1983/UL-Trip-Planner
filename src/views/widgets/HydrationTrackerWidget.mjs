@@ -55,17 +55,21 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
 // classes keep their `wr-` names so the markup, the tests and the
 // tile-by-tile contract did not have to be renamed with the move.
 var FUEL_CSS = ''
-  + '.wr-fuel{display:flex;flex-direction:column;gap:8px;background:linear-gradient(160deg,rgba(6,182,212,0.10),rgba(15,23,42,0.55));border:1px solid var(--border-subtle,rgba(255,255,255,0.10));border-radius:12px;padding:12px;}'
+  + '.wr-fuel{display:flex;flex-direction:column;gap:6px;background:linear-gradient(160deg,rgba(6,182,212,0.10),rgba(15,23,42,0.55));border:1px solid var(--border-subtle,rgba(255,255,255,0.10));border-radius:12px;padding:10px;}'
   + '.wr-fuel-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}'
   + '.wr-fuel-title{font-size:9px;font-weight:850;letter-spacing:.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
   + '.wr-fuel-sub{font-size:9.5px;color:var(--text-tertiary,#64748b);}'
-  + '.wr-fuel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}'
-  + '.wr-fuel-tile{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));}'
+  // ONE ROW, NOT TWO (user request 2026-12-12: "condense this … so we don't use
+  // that much height"). The four facts are one line each, so they fit across a
+  // desktop card; `auto-fit` drops to two columns only when the card is too
+  // narrow to hold four, which is the same information at a smaller width.
+  + '.wr-fuel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;}'
+  + '.wr-fuel-tile{display:flex;flex-direction:column;gap:1px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));}'
   + '.wr-fuel-top{display:flex;align-items:center;gap:6px;min-width:0;}'
   + '.wr-fuel-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:14px;height:14px;color:var(--text-secondary,#94a3b8);}'
   + '.wr-fuel-ico svg{width:14px;height:14px;}'
-  + '.wr-fuel-val{font-family:var(--font-display,Sora,sans-serif);font-size:16px;font-weight:850;color:var(--text-primary,#f8fafc);line-height:1.15;overflow-wrap:anywhere;}'
-  + '.wr-fuel-lbl{font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.25;}'
+  + '.wr-fuel-val{font-family:var(--font-display,Sora,sans-serif);font-size:15px;font-weight:850;color:var(--text-primary,#f8fafc);line-height:1.2;overflow-wrap:anywhere;}'
+  + '.wr-fuel-lbl{font-size:9px;color:var(--text-secondary,#94a3b8);line-height:1.2;}'
   + '.wr-fuel-prog{font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.25;font-variant-numeric:tabular-nums;}'
   + '.wr-fuel-tile--water{position:relative;}'
   + '.wr-fuel-badge{position:absolute;top:6px;right:6px;padding:1px 5px;border-radius:999px;font:850 9px/1.4 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.2px;border:1px solid transparent;pointer-events:none;}'
@@ -172,7 +176,7 @@ var CSS = ''
     // squeezed beside a big orb, which made the calorie figure look secondary
     // to the water even though both are what you carry.
     + '.ht-visual{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch}'
-    + '.ht-stat{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:15px 10px 12px;border-radius:16px;border:1px solid rgba(96,165,250,0.26);background:radial-gradient(120% 90% at 18% 0%,rgba(125,211,252,0.16),transparent 62%),linear-gradient(170deg,rgba(56,189,248,0.13),rgba(15,23,42,0.5) 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,0.07),0 10px 24px rgba(2,8,23,0.28);min-width:0;overflow:hidden}'
+    + '.ht-stat{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:11px 9px 10px;border-radius:16px;border:1px solid rgba(96,165,250,0.26);background:radial-gradient(120% 90% at 18% 0%,rgba(125,211,252,0.16),transparent 62%),linear-gradient(170deg,rgba(56,189,248,0.13),rgba(15,23,42,0.5) 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,0.07),0 10px 24px rgba(2,8,23,0.28);min-width:0;overflow:hidden}'
     + '.ht-stat--fuel{border-color:rgba(16,185,129,0.28);background:radial-gradient(120% 90% at 18% 0%,rgba(110,231,183,0.15),transparent 62%),linear-gradient(170deg,rgba(16,185,129,0.13),rgba(15,23,42,0.5) 70%)}'
     + '.ht-stat-lbl{font-size:9px;font-weight:850;letter-spacing:0.85px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);text-align:center;line-height:1.2}'
     // The "to restock" pill under a carry label. It states a FACT about the
@@ -181,7 +185,7 @@ var CSS = ''
     + '.ht-resupply-badge{display:inline-flex;align-items:center;gap:4px;margin-top:5px;padding:2px 7px;max-width:100%;border-radius:99px;background:rgba(251,191,36,0.13);border:1px solid rgba(251,191,36,0.3);color:#fde68a;font-size:9px;font-weight:800;line-height:1.25;letter-spacing:0.2px}'
     + '.ht-resupply-badge-ico{display:inline-flex;align-items:center;font-size:10px;flex-shrink:0}'
     + '.ht-resupply-badge-txt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.ht-water-orb{--ht-water-pct:85%;position:relative;width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:default;background:radial-gradient(circle at 32% 22%,rgba(255,255,255,0.32),transparent 18%),linear-gradient(145deg,rgba(96,165,250,0.26),rgba(14,116,144,0.22));border:1px solid rgba(125,211,252,0.5);box-shadow:inset 0 0 24px rgba(14,165,233,0.2),inset 0 -12px 22px rgba(2,8,23,0.35),0 12px 28px rgba(8,47,73,0.42);isolation:isolate;transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease,border-color .35s ease}'
+    + '.ht-water-orb{--ht-water-pct:85%;position:relative;width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:default;background:radial-gradient(circle at 32% 22%,rgba(255,255,255,0.32),transparent 18%),linear-gradient(145deg,rgba(96,165,250,0.26),rgba(14,116,144,0.22));border:1px solid rgba(125,211,252,0.5);box-shadow:inset 0 0 24px rgba(14,165,233,0.2),inset 0 -12px 22px rgba(2,8,23,0.35),0 12px 28px rgba(8,47,73,0.42);isolation:isolate;transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease,border-color .35s ease}'
     + '.ht-water-orb::before{content:"";position:absolute;inset:6px;border-radius:50%;border:1px solid rgba(186,230,253,0.18);z-index:2;pointer-events:none;transition:border-color .35s ease}'
     + '.ht-water-fill{position:absolute;left:-12%;right:-12%;bottom:-22%;height:var(--ht-water-pct);border-radius:46% 54% 0 0/18% 18% 0 0;background:linear-gradient(180deg,rgba(56,189,248,0.82),rgba(14,116,144,0.94));box-shadow:0 -5px 18px rgba(56,189,248,0.25);z-index:1;animation:ht-water-rise 1.1s cubic-bezier(0.22,1,0.36,1) both;transition:height .5s cubic-bezier(.22,1,.36,1),transform .5s cubic-bezier(.22,1,.36,1)}'
     // Hover still makes the orb feel alive — gentle scale-up, the water rises,
