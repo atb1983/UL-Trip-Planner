@@ -4608,9 +4608,16 @@
       // stops classifying as a backpack).
       const countsAsGroup = topDoc.getElementById('gear-counts-as-group');
       if (countsAsGroup) countsAsGroup.hidden = isBp;
-      // Force the hidden flag + weight type to match the classification.
+      // THE FLAG IS FOR THE PACK ITSELF, NOT THE CATEGORY (user report
+      // 2026-12-13: "why this item is treated as a backpack-pack? if it's a
+      // backpack-other ??? we cannot jump subcategories!"). It was written for
+      // any row in the Backpack category, so a waist belt filed Backpack ›
+      // Other carried the trip's-pack flag and the pack drew it in Pack. The
+      // SUB decides the flag — the same narrow test the specs drawer uses — so
+      // a liner, a cover or an Other row is a carry item and nothing more.
+      // Counts As still locks to Carry for the whole category (isBp).
       if (isBp) {
-        backpackFlagInput.value = '1';
+        backpackFlagInput.value = isPack ? '1' : '';
         const hiddenWt = topDoc.getElementById('edit-gear-weight-type');
         if (hiddenWt) hiddenWt.value = '0';
         topDoc.querySelectorAll('.wt-option').forEach(o => {
