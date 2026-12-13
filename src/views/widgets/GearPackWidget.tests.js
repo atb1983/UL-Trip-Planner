@@ -7457,6 +7457,64 @@ async function runTests() {
       'the section does not claim the closet is empty');
   });
 
+  await tester.group('Clear all items: a re-derived NOT-IN-CLOSET row is not packed', (t) => {
+    // User report 2026-12-13: after Clear all items one row stayed ticked — an
+    // ✨ Essentials › Mobile placeholder. A ghost with no checklist entry used
+    // to READ as packed (the bulk write's old shape), so a row nothing had
+    // packed arrived green. The placeholder REGISTRATION (td_gear_packed_missing)
+    // is what states "a press put this in the bag".
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_checklist': '{}',
+        'td_gear_packed_missing': '{}',
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const phoneLayer = (sb.sandbox.LAYERS || {}).phone || {};
+    const ghostRow = {
+      name: 'Mobile Phone', item: 'Mobile Phone', _name: 'Mobile Phone',
+      category: 'Essentials', weight: 220, _ghost: true, _layer: phoneLayer,
+    };
+    const html = sb.sandbox._buildItems(
+      { Essentials: [ghostRow] }, [], {}, [], null, false, null, {});
+    const row = html.slice(html.indexOf('data-gp-item="Mobile Phone"'));
+    t.assert(row.indexOf('gp-checked') === -1 && row.indexOf('aria-checked="false"') !== -1,
+      'an unregistered ghost draws UNPACKED (len ' + html.length + ', got '
+        + row.slice(0, 220) + ')');
+
+    // The REGISTERED shape keeps drawing packed — a packing write records the
+    // placeholder in the ghost map AND ticks the checklist. That direction is
+    // covered by the ghost-packed fixtures above (`a ghosted row is packed under
+    // its OWN name`), which mount the real card with the map in storage.
+
+    // …AND THE PRESS ITSELF. Clear all items must leave nothing ticked and no
+    // placeholder behind, whether or not the row was registered when it was
+    // packed.
+    const sbPress = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Mobile Phone': true, 'Rain Shell': true }),
+        'td_gear_packed_missing': JSON.stringify({ 'Mobile Phone': { cat: 'Essentials', wt: 220 } }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbPress.sandbox);
+    sbPress.sandbox.window.globalShowConfirmDialogV2 = (o) => { if (o && o.onConfirm) o.onConfirm(); };
+    const pressSlot = buildMockSlot();
+    sbPress.sandbox.window.mountGearPackWidget(pressSlot);
+    pressSlot._card.fire('click', {
+      target: {
+        closest: (sel) => (sel === '[data-gp-reset-checklist]' ? {} : null),
+        getAttribute: () => null,
+      },
+    });
+    t.assert(pressSlot._innerHTML.indexOf('gp-checked') === -1,
+      'Clear all items leaves no ticked row');
+    t.assert(pressSlot._innerHTML.indexOf('data-gp-item="Mobile Phone"') === -1,
+      'and the NOT-IN-CLOSET placeholder does not stay on the emptied list');
+    const pressedChecklist = JSON.parse(sbPress.storage['td_gear_checklist'] || '{}');
+    t.assert(Object.keys(pressedChecklist).every((k) => pressedChecklist[k] === false),
+      'and no row stays packed in the checklist (got ' + JSON.stringify(pressedChecklist) + ')');
+  });
+
   await tester.group('keyboard focus survives the pack\'s own re-mount', (t) => {
     // Every pack action (tick, add, unpack, quick-add) ends by re-mounting the
     // card, and that replaces slotEl.innerHTML — so the control the user just

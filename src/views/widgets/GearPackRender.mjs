@@ -3129,6 +3129,16 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // just ticked.
         var ghostCkKey = _checklistKeyFor(packed, g._name);
         var ghostCkStated = !!ghostCkKey && Object.prototype.hasOwnProperty.call(packed, ghostCkKey);
+        // …AND THE PLACEHOLDER IS REGISTERED. `td_gear_packed_missing` is the
+        // ghost map a packing write records into (`_setGhostPacked`), so it — not
+        // the absence of a checklist key — is what says "a press put this row in
+        // the bag". Reading the absence made every re-derived recommendation
+        // ghost arrive ticked: after Clear all items the list emptied and one
+        // NOT-IN-CLOSET recommendation came back GREEN, over a list that states
+        // nothing is packed (user report 2026-12-13: "I clicked on clear all
+        // elements of the gear checklist. but this one remains").
+        var ghostRegistered = false;
+        try { ghostRegistered = _packedKeyHas(_packedKeySet(_getGhostPacked()), g._name); } catch (_) { ghostRegistered = false; }
         // A DERIVED ROW IS TICKED BY ITS SYNC ID, NOT ONLY ITS NAME (user
         // report 2026-12-03: "we have this packed and in our gear checklist
         // but however here it shows [unticked]" — the card read "6/11 packed"
@@ -3149,7 +3159,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           ? gearPackPlanSectionPacked({ checklist: packed })
           : ((!!rowSyncId && _packedKeyHas(packedKeys, rowSyncId))
             || _packedKeyHas(packedKeys, g._name)
-            || (g._ghost === true && !planOwned && !ghostCkStated));
+            || (g._ghost === true && !planOwned && !ghostCkStated && ghostRegistered));
         var wtStr = (g.weight != null) ? _fmtWt(Number(g.weight)) : '--';
         // Three-tier badges (user spec): red REQUIRED / yellow RECOMMENDED /
         // purple NOT IN CLOSET — the row tint + border matches the badge.
