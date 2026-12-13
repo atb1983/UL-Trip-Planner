@@ -6610,6 +6610,14 @@ function _scanTripTemps(dayArr, draft) {
       // came to answer only after the first tick.
       var drawnRows = [];
       try { drawnRows = gearPackDrawnSubjectRows() || []; } catch (_) { drawnRows = []; }
+      // WHAT THE LIST DREW IS ON THE LIST. A drawn row IS a checklist row — the
+      // widget publishes the rows it painted — so it counts as present for the
+      // swap-source guard below even when the stored map has not been read yet.
+      var drawnNames = {};
+      for (var drN = 0; drN < drawnRows.length; drN++) {
+        var drnName = drawnRows[drN] && (drawnRows[drN]._name || drawnRows[drN].name || drawnRows[drN].item);
+        if (drnName) drawnNames[_normGearName(drnName)] = true;
+      }
       for (var drI = 0; drI < drawnRows.length; drI++) {
         var dr = drawnRows[drI];
         if (!dr) continue;
@@ -6654,6 +6662,17 @@ function _scanTripTemps(dayArr, draft) {
         // type says: the planner owns that row and the list itself offers it no
         // Swap action.
         try { if (gearPackIsPlanRow(name)) continue; } catch (_) {}
+        // THE ROW HAS TO BE ON THE LIST (user report 2026-12-13: "if that element
+        // is not even in my gear checklist we shouldn't suggest to swap some
+        // item (a swap for B) if A wasn't even added in the gear checklist").
+        // The scan reads the ENGINE's last result, which names every row the
+        // trip asks for — added or not — so it offered to replace a Bike Multitool
+        // nobody had put on the list, and to swap a bag for a toothbrush. A swap
+        // is advice about a row the reader PUT THERE: the alternative replaces a
+        // slot, and a slot that was never on the list is not there to replace.
+        // A row the list DREW is on the list (the widget publishes what it
+        // painted), so it is a source even before the stored map is read.
+        if (!_packedKeyHas(present, name) && !drawnNames[_normGearName(name)]) continue;
         var layer = null;
         try { layer = row._layer && row._layer.cls ? row._layer : _layer(row); } catch (_) { layer = null; }
         var cls = layer && layer.cls;
