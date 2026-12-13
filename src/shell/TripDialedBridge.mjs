@@ -147,6 +147,18 @@ export const TRIP_DIALED_MANIFEST = {
     owner: 'src/shell/chrome/ChromeMounts.mjs (offline sim, dev-only)',
     removal: 'drop with the dev mock selector',
   },
+  // The GPS seam: the footer dot, the popover, the recorder and the widgets all
+  // read one snapshot from here instead of starting a second watch.
+  TripDialedGps: {
+    owner: 'src/shell/chrome/ChromeMounts.mjs',
+    removal: 'R4.x — migrate the shell module block to real ESM imports',
+  },
+  // The seam's live state (fix, mock, watchers). Runtime state, never API.
+  __tdGpsState: {
+    owner: 'src/shell/chrome/ChromeMounts.mjs',
+    removal: 'R5 — keep the state in module scope once the shell is real ESM',
+    status: 'internal-state',
+  },
   globalApplyTierClasses: {
     owner: 'src/shell/chrome/ChromeMounts.mjs',
     removal: 'R4.x — migrate to module exports',
