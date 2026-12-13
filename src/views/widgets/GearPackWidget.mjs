@@ -1518,15 +1518,23 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     }
   }
 
-  // Scroll the just-added row into view and flash it (user request: "when an
-  // item is added scroll down at the item and highlight it for a second").
+  // A ROW THE CHECKLIST JUST CHANGED SCROLLS INTO VIEW AND GLOWS (user request
+  // 2026-12-13: "highlight or glow the swapped row for a few seconds, also
+  // scroll to that item in case the element is not visible in the scroll view
+  // list"). ONE seam for the quick-add add, the group ✚ add and the swap: the
+  // row can sit anywhere in a long list, so pointing at it is part of the write,
+  // not a nicety of one caller.
+  //
   // The row is rebuilt from innerHTML on every mount, so this runs AFTER the
-  // re-mount; mock slots without rows are a no-op, exactly like the swap
-  // flash. `.gp-added` is the same one-second shape as the swap's
-  // `.gp-swapped` and is declared once beside it in this widget's own styles.
-  function _flashAddedRow(slotEl, name) {
+  // re-mount. A mock slot without rows is a no-op, so a caller can never break
+  // its write on a paint. The two classes are declared beside each other in this
+  // widget's own styles: `.gp-added` (1 s, green) and `.gp-swapped` (2.4 s, cyan
+  // glow — "for a few seconds", the swap's own reading of the same request).
+  function _flashPackRow(slotEl, name, kind) {
+    var cls = kind === 'add' ? 'gp-added' : 'gp-swapped';
+    var ms = kind === 'add' ? 1000 : 2400;
     try {
-      if (!slotEl || !slotEl.querySelectorAll) return;
+      if (!slotEl || !slotEl.querySelectorAll) return false;
       var rows = slotEl.querySelectorAll('[data-gp-item]');
       for (var i = 0; i < rows.length; i++) {
         var r = rows[i];
@@ -1535,17 +1543,24 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
           try { r.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) { r.scrollIntoView(); }
         }
         if (r.classList) {
-          // Restart cleanly when two adds land back to back.
-          r.classList.remove('gp-added');
+          // Restart cleanly when two land back to back.
+          r.classList.remove(cls);
           void r.offsetWidth;
-          r.classList.add('gp-added');
+          r.classList.add(cls);
           setTimeout(function (el) {
-            return function () { if (el && el.classList) el.classList.remove('gp-added'); };
-          }(r), 1000);
+            return function () { if (el && el.classList) el.classList.remove(cls); };
+          }(r), ms);
         }
-        break;
+        return true;
       }
-    } catch (_) { /* never let the highlight break the add */ }
+    } catch (_) { /* never let the highlight break the write */ }
+    return false;
+  }
+
+  // The ADD reading of the seam (user request: "when an item is added scroll
+  // down at the item and highlight it for a second").
+  function _flashAddedRow(slotEl, name) {
+    return _flashPackRow(slotEl, name, 'add');
   }
 
   function _getSwapAlternatives(sourceItem, packRows, wxCtx) {
@@ -3231,19 +3246,11 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // stale pack override was in play (user review: swapping should not keep
     // the old override — the packed weight should match the closet).
     _offerSwapWeightSync(slotEl, props, newName, newWt);
-    // Flash highlight the swapped row (mock-safe: no rows → no-op).
-    try {
-      var rows = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-gp-item]') : [];
-      for (var ri = 0; ri < rows.length; ri++) {
-        if (rows[ri].getAttribute && rows[ri].getAttribute('data-gp-item') === newName) {
-          (function (el) {
-            if (el.classList) el.classList.add('gp-swapped');
-            setTimeout(function () { if (el.classList) el.classList.remove('gp-swapped'); }, 900);
-          })(rows[ri]);
-          break;
-        }
-      }
-    } catch (_) {}
+    // Scroll to and glow the row that now carries the replacement (user request
+    // 2026-12-13: "also scroll to that item in case the element is not visible in
+    // the scroll view list"). Same seam as the add, so the two writes point the
+    // reader at their row the same way — mock-safe: no rows → no-op.
+    _flashPackRow(slotEl, newName, 'swap');
   }
 
   // Swap → closet weight sync (user review: "swap doesn't sync back").
@@ -14544,7 +14551,13 @@ function mountGearPackWidget(slotEl, props) {
       '.gwp-cancel:hover { background:rgba(255,255,255,0.11); color:var(--text-primary,#f8fafc); } ' +
       '.gwp-confirm { background:rgba(6,182,212,0.15); border-color:rgba(6,182,212,0.35); color:var(--accent,#06b6d4); } ' +
       '.gwp-confirm:hover { background:rgba(6,182,212,0.28); } ' +
-      '.gp-item.gp-swapped { background:rgba(6,182,212,0.16); transition:background 0.4s ease; } ' +
+      // Swap glow (user request 2026-12-13: "highlight or glow the swapped row
+      // for a few seconds"). A ring + halo, not only a background tint, so the
+      // row reads in a long list and colour is not the only signal; the class is
+      // removed after 2.4 s by `_flashPackRow`.
+      '.gp-item.gp-swapped { background:rgba(6,182,212,0.16); border-radius:10px; animation:gpSwapGlow 2.4s ease-out; transition:background 0.4s ease; } ' +
+      '@keyframes gpSwapGlow { 0% { box-shadow:0 0 0 0 rgba(6,182,212,0); } 10% { box-shadow:0 0 0 3px rgba(6,182,212,0.6), 0 0 18px rgba(6,182,212,0.5); } 100% { box-shadow:0 0 0 2px rgba(6,182,212,0.3), 0 0 8px rgba(6,182,212,0.2); } } ' +
+      '@media (prefers-reduced-motion: reduce) { .gp-item.gp-swapped { animation:none; box-shadow:0 0 0 2px rgba(6,182,212,0.55); } } ' +
       // Just-added row flash (quick-add / group ✗): one second, same shape as the
       // swap flash, so "where did it go" is answered the same way everywhere.
       '.gp-item.gp-added { background:rgba(34,197,94,0.18); transition:background 0.4s ease; } ' +

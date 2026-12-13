@@ -2243,6 +2243,59 @@ function applyGearPackAdvice(model, opts) {
  * @param {{name: string, to: string, cat?: string, toWt?: number, savesG?: number}} swap
  * @returns {boolean} true when the checklist changed.
  */
+// AFTER A SWAP, POINT AT THE ROW THAT CHANGED (user request 2026-12-13:
+// "highlight or glow the swapped row for a few seconds, also scroll to that item
+// in case the element is not visible in the scroll view list").
+//
+// The row belongs to the PACK's list — the canvas on the Active Trip or the Edit
+// Pack modal — never to this card, so it is found in the document and the
+// VISIBLE copy wins: a row inside a closed modal must not take the scroll from
+// the list on screen. The pack repaints through its own list-changed channel,
+// which lands a tick after this write, so the first lookup can still read the
+// old list — hence the short retries, and never a touch on a row not found.
+// `.gp-swapped` is the pack's own glow class, declared beside `.gp-added`.
+function _flashSwappedPackRow(name) {
+  var target = String(name || '');
+  if (!target) return false;
+  var attempt = 0;
+  var tryFind = function () {
+    attempt += 1;
+    try {
+      if (typeof document === 'undefined' || !document.querySelectorAll) return false;
+      var rows = document.querySelectorAll('[data-gp-item]');
+      var hit = null;
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        if (!r || typeof r.getAttribute !== 'function') continue;
+        if (r.getAttribute('data-gp-item') !== target) continue;
+        hit = r;
+        var visible = false;
+        try {
+          visible = r.offsetParent !== null
+            || (typeof r.getClientRects === 'function' && r.getClientRects().length > 0);
+        } catch (_) { visible = true; }
+        if (visible) break;
+      }
+      if (!hit) {
+        if (attempt < 4) setTimeout(tryFind, 120 * attempt);
+        return false;
+      }
+      if (typeof hit.scrollIntoView === 'function') {
+        try { hit.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) { hit.scrollIntoView(); }
+      }
+      if (hit.classList) {
+        // Restart cleanly when two swaps land back to back.
+        hit.classList.remove('gp-swapped');
+        void hit.offsetWidth;
+        hit.classList.add('gp-swapped');
+        setTimeout(function () { try { hit.classList.remove('gp-swapped'); } catch (_) {} }, 2400);
+      }
+      return true;
+    } catch (_) { return false; }
+  };
+  return tryFind();
+}
+
 function applyGearPackAdviceSwap(swap) {
   var s = swap || {};
   if (!s.name || !s.to) return false;
@@ -2566,6 +2619,10 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
         if (!swap) return;
         applyGearPackAdviceSwap(swap);
         repaint();
+        // Point at the row the press changed: the pack list is long and the
+        // replacement keeps the row's own slot, so the reader needs to see which
+        // row now carries the new item.
+        _flashSwappedPackRow(swap.to);
       });
     }(swapBtns[swi]));
   }
@@ -2629,6 +2686,7 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
     // No picker available: fall back to applying the suggested swap.
     applyGearPackAdviceSwap(swap);
     repaint();
+    _flashSwappedPackRow(swap.to);
   }
   var swapOpenEls = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-open-swap]') : [];
   for (var soi = 0; soi < swapOpenEls.length; soi++) {
