@@ -5144,7 +5144,113 @@ function _ghostRow(name, entry) {
 // The three named slots of a day row, beside `hourly`. They carry the day's
 // start / peak / cold readings, so a payload with no hourly rows still widens.
 var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
-function _scanTripTemps(dayArr, draft) {
+
+  // THE TRIP'S OWN HOURS, for a plan that fits inside one day.
+  //
+  // The band is sized for the air the trip is EXPECTED TO FEEL, and a walk of a
+  // few hours does not feel the dawn it never sees. This scan read whole day
+  // rows (`day.cold` is the pre-dawn low, `day.peak` the afternoon), so a
+  // 15:42 → 18:06 outing whose own hours sat at 14 °C was packed for a 4 °C
+  // dawn, and its strip announced "COLDEST REAL FEEL 6°C" while the Conditions
+  // card beside it — which has always clamped to the window's hours — stated
+  // 13 °C (user report 2026-12-13: "the trip says that the worst temp is 13 here
+  // shows a different value").
+  //
+  // The end is the shared `tdTripEndDate`, not start + durationDays, for the
+  // same reason every other surface reads it: one plan, one end. A day-long or
+  // longer plan keeps the day-band read — there the whole day IS the trip.
+  function _subDayTripWindow(draft) {
+    if (!draft) return null;
+    // The window's arithmetic is WeatherHazards' — its `tripWindowFromDraft`
+    // already owns the hours-vs-days rule (a sub-day trip is authored in
+    // `durationHours`, and a whole-day `durationDays` placeholder must not
+    // widen it). This reads that rather than carrying a second copy.
+    var wh = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
+    var canon = null;
+    if (wh && typeof wh.tripWindowFromDraft === 'function') {
+      try { canon = wh.tripWindowFromDraft(draft); } catch (_) { canon = null; }
+    }
+    var startMs = (canon && isFinite(canon.startMs)) ? canon.startMs : Date.parse(draft.startDate || draft.start || '');
+    if (!isFinite(startMs) || startMs <= 0) return null;
+    var endMs = null;
+    try {
+      if (typeof globalThis !== 'undefined' && typeof globalThis.tdTripEndDate === 'function') {
+        var end = globalThis.tdTripEndDate(draft);
+        if (end && typeof end.getTime === 'function' && isFinite(end.getTime())) endMs = end.getTime();
+      }
+    } catch (_) { endMs = null; }
+    if (endMs == null && canon && isFinite(canon.endMs)) endMs = canon.endMs;
+    if (endMs == null) {
+      var hrs = Number(draft.durationHours) || 0;
+      if (!(hrs > 0)) return null;
+      endMs = startMs + hrs * 3600e3;
+    }
+    var span = endMs - startMs;
+    if (!(span > 0) || span >= 86400000) return null;
+    return { startMs: startMs, endMs: endMs };
+  }
+
+  // The day key a slot's bare clock time resolves against. A row that dates
+  // itself is read by its own date; a row that does not is the draft's start
+  // plus its index, which is the premise an undated payload is read on.
+  function _scanDayKey(day, draft, idx) {
+    var key = null;
+    if (day && typeof day.dateKey === 'string' && day.dateKey) key = day.dateKey.slice(0, 10);
+    if (!key && day && typeof day.dt === 'number' && isFinite(day.dt)) {
+      var d = new Date(day.dt * 1000);
+      if (!isNaN(d.getTime())) {
+        key = d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1)
+          + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate();
+      }
+    }
+    if (!key) {
+      var startMs = Date.parse((draft && (draft.startDate || draft.start)) || '');
+      if (isFinite(startMs)) {
+        var s = new Date(startMs + (Number(idx) || 0) * 86400000);
+        key = s.getFullYear() + '-' + (s.getMonth() < 9 ? '0' : '') + (s.getMonth() + 1)
+          + '-' + (s.getDate() < 10 ? '0' : '') + s.getDate();
+      }
+    }
+    return key;
+  }
+
+  // Fold ONE hourly slot into a band accumulator, on the same three readings the
+  // day rows carry: air, the effective (Trip Dialer Real Feel) value, and the
+  // provider's feels-like. The union of air and effective is used exactly as
+  // `_dayEffectiveLowC`/`HighC` do it, so a slot and a day are priced alike.
+  function _scanFoldSlot(acc, slot) {
+    if (!slot || typeof slot !== 'object') return;
+    var air = _slotAirC(slot);
+    var eff = _slotEffectiveC(slot);
+    var feel = _slotProviderFeelC(slot);
+    var lowCand = null, highCand = null;
+    if (air != null && eff != null) { lowCand = Math.min(air, eff); highCand = Math.max(air, eff); }
+    else if (air != null) { lowCand = air; highCand = air; }
+    else if (eff != null) { lowCand = eff; highCand = eff; }
+    if (lowCand != null) {
+      if (acc.lo == null || lowCand < acc.lo) acc.lo = lowCand;
+      if (acc.hi == null || highCand > acc.hi) acc.hi = highCand;
+    }
+    if (air != null) {
+      if (acc.rawLo == null || air < acc.rawLo) acc.rawLo = air;
+      if (acc.rawHi == null || air > acc.rawHi) acc.rawHi = air;
+    }
+    if (eff != null) {
+      if (acc.effLo == null || eff < acc.effLo) {
+        acc.effLo = eff;
+        acc.effLoMeta = (slot.effectiveMeta && typeof slot.effectiveMeta === 'object') ? slot.effectiveMeta : null;
+        acc.effLoAir = air;
+        acc.effLoFeel = feel;
+      }
+      if (acc.effHi == null || eff > acc.effHi) acc.effHi = eff;
+    }
+    if (feel != null) {
+      if (acc.providerFeelLo == null || feel < acc.providerFeelLo) acc.providerFeelLo = feel;
+      if (acc.providerFeelHi == null || feel > acc.providerFeelHi) acc.providerFeelHi = feel;
+    }
+  }
+
+  function _scanTripTemps(dayArr, draft) {
     var lo = null, hi = null, effLo = null, effHi = null, providerFeelLo = null, providerFeelHi = null;
     var rawLo = null, rawHi = null, effLoMeta = null, effLoAir = null, effLoFeel = null;
     if (!Array.isArray(dayArr) || dayArr.length === 0) {
@@ -5153,6 +5259,36 @@ function _scanTripTemps(dayArr, draft) {
     var nDays = _tripForecastDayCount(draft);
     var limit = nDays > 0 ? Math.min(nDays, dayArr.length) : dayArr.length;
     var leadCap = _actionableLeadDays();
+    // A PLAN THAT FITS INSIDE ONE DAY IS READ FROM ITS OWN HOURS (see
+    // `_subDayTripWindow`): the day rows state what the WHOLE day did, which on
+    // a three-hour walk is mostly a trip that is not happening. Read from the
+    // hourly rows, and skipped when the payload carries none — a day row is
+    // then the only reading there is, and ignoring it would blank the band
+    // rather than widen it.
+    var win = _subDayTripWindow(draft);
+    if (win) {
+      var wh = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
+      if (wh && typeof wh.filterHourlySlotsInWindow === 'function') {
+        var acc = { lo: null, hi: null, rawLo: null, rawHi: null, effLo: null, effHi: null,
+                    providerFeelLo: null, providerFeelHi: null,
+                    effLoMeta: null, effLoAir: null, effLoFeel: null };
+        var slotsSeen = 0;
+        for (var wi = 0; wi < limit; wi++) {
+          var wLead = _leadDaysForTripDay(draft, wi);
+          if (wLead != null && wLead > leadCap) continue;
+          var wDay = dayArr[wi];
+          if (!wDay || !Array.isArray(wDay.hourly) || !wDay.hourly.length) continue;
+          var wKey = _scanDayKey(wDay, draft, wi);
+          var inWin = [];
+          try { inWin = wh.filterHourlySlotsInWindow(wDay.hourly, win, wKey) || []; } catch (_) { inWin = []; }
+          for (var si = 0; si < inWin.length; si++) {
+            _scanFoldSlot(acc, (inWin[si] && inWin[si].slot) ? inWin[si].slot : inWin[si]);
+            slotsSeen++;
+          }
+        }
+        if (slotsSeen > 0) return acc;
+      }
+    }
     for (var di = 0; di < limit; di++) {
       var lead = _leadDaysForTripDay(draft, di);
       if (lead != null && lead > leadCap) continue;

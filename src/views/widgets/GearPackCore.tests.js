@@ -31,6 +31,10 @@ const coreSrc = fs.readFileSync(path.join(__dirname, 'GearPackCore.mjs'), 'utf8'
 // Canonical weight service (same directory tree as the taxonomy/GearKit
 // modules above): injected so the packed-name key rules can be compared.
 const gearLogicSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'GearLogicCore.mjs'), 'utf8');
+// The trip-window rule owner (see "a plan of a few hours" group). Loaded only
+// into a sandbox that asks for it: it publishes `window.WeatherHazards`, and
+// that bridge is what the pack reads to know WHERE the trip's hours begin.
+const weatherHazardsSrc = fs.readFileSync(path.join(TAXONOMY_DIR, 'WeatherHazards.mjs'), 'utf8');
 
 function stripEsm(src) {
   return src
@@ -139,6 +143,9 @@ function buildCore(opts) {
   // source. The packed-name key rule must agree with the checklist's
   // (_normGearName); this harness pins the two against a shared corpus.
   try { vm.runInContext(stripEsm(gearLogicSrc), sb); } catch (_) {}
+  if (opts.weatherHazards) {
+    try { vm.runInContext(stripEsm(weatherHazardsSrc), sb); } catch (_) {}
+  }
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { throw e; }
   // The core module's functions are top-level declarations in the vm
   // context (stripEsm removes `export`), so they resolve as sandbox globals
@@ -4844,6 +4851,60 @@ async function runTests() {
       'the trigger strip now states "Rainy" on a trip that is going to rain');
     t.assert(strip.indexOf('>COLDEST') !== -1 && strip.indexOf('>WARMEST<') !== -1,
       'the temperature band beside it is unchanged');
+  });
+
+  await tester.group('_getWeather: a plan of a few hours is read from ITS OWN hours, not the day\'s dawn', (t) => {
+    // User report 2026-12-13: the Conditions card stated "Real feel 13°C" for a
+    // 15:42 → 18:06 walk while the Gear Pack strip beside it announced
+    // "COLDEST REAL FEEL 6°C" and packed 19 rows for it. The card clamps to the
+    // window's hours; this scan read whole day rows, so `cold` (04:00, 4 °C)
+    // chose the band for a trip that was never out at dawn. ONE trip, ONE
+    // temperature: the hours of the trip decide it.
+    const D0 = Date.parse('2026-12-13T00:00:00');
+    function payload(withTimes) {
+      const row = (h, temp, eff) => (withTimes
+        ? { dt: (D0 + h * 3600e3) / 1000, slot: { temp: temp, effectiveC: eff } }
+        : { slot: { temp: temp, effectiveC: eff } });
+      return {
+        current: { temp: 14, wind: 1, rain: 0, condition: 'Clear' },
+        days: [{
+          dt: D0 / 1000, dateKey: '2026-12-13',
+          actualLow: 4, actualHigh: 15,
+          cold: { temp: 4, effectiveC: 2 },
+          peak: { temp: 15, effectiveC: 15 },
+          hourly: [row(4, 4, 2), row(14, 15, 15), row(16, 14, 13), row(17, 14, 13)],
+        }],
+      };
+    }
+    function build(draft, withTimes) {
+      const a = buildCore({ weatherHazards: true });
+      a.api.window.__tdWeatherService = { getWeatherData: () => payload(withTimes !== false) };
+      return { api: a.api, ctx: a.api._getWeather(draft) };
+    }
+    const WALK = { origin: 'Ciudad Real', startDate: '2026-12-13T15:42:00', durationHours: 2.4, activity: 'hiking' };
+
+    const walk = build(WALK);
+    t.assert(walk.ctx.tempLow === 13,
+      'THE REPORT: the trip\'s coldest reading is its own window\'s 13°, not the 4° dawn (got '
+        + walk.ctx.tempLow + ')');
+    t.assert(walk.ctx.nightTemp === '13°C',
+      'and the Dawn-Low string states the same number (got ' + JSON.stringify(walk.ctx.nightTemp) + ')');
+
+    const strip = walk.api._triggerStrip(walk.ctx, WALK, true);
+    t.assert(strip.indexOf('COLDEST') !== -1 && strip.indexOf('13°C') !== -1,
+      'the trigger strip states the trip\'s own coldest reading (13°C)');
+
+    // A DAY-LONG plan keeps the day-band read: there the whole day IS the trip.
+    const dayLong = build({ origin: 'Ciudad Real', startDate: '2026-12-13T00:00:00', durationDays: 1 });
+    t.assert(dayLong.ctx.tempLow === 2,
+      'a 24-hour plan still reads the whole day\'s dawn (got ' + dayLong.ctx.tempLow + ')');
+
+    // A payload whose hourly rows cannot be dated falls back to the day rows
+    // rather than blanking the band.
+    const undated = build(WALK, false);
+    t.assert(undated.ctx.tempLow === 2,
+      'a payload with no time on its hours falls back to the day row (got '
+        + undated.ctx.tempLow + ')');
   });
 
   await tester.group('_getWeather: the trip envelope\'s route-wide hazards widen the band', (t) => {
