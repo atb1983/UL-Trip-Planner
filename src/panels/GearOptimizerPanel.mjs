@@ -682,7 +682,7 @@
       // `hygiene` layer key and column are unchanged, only the category that
       // owns them.
       'Other': { label: 'Other', icon: '📦', color: '#94a3b8',
-        subs: _taxSubs('Other', ['Electronics', 'Hygiene'], ['Other']) }
+        subs: _taxSubs('Other', ['Any', 'Electronics', 'Hygiene'], ['Other']) }
     }
   };
 

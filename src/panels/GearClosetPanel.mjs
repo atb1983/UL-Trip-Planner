@@ -661,6 +661,9 @@
   }
 
   var _SUB_LABEL_KEYS = {
+    // Other's catch-all filing (user request 2026-12-13: "others › any … it
+    // should be canonical"). Its label is a WORD, so it needs both locales.
+    'Any': 'panel.gearCloset.sub.any',
     'Accessories': 'panel.gearCloset.sub.accessories',
     'Active Layer': 'panel.gearCloset.sub.activeLayer',
     'Bag': 'panel.gearCloset.sub.bag',
