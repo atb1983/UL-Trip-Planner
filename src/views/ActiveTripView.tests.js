@@ -16149,6 +16149,17 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     tester.assert(/at\.timeline\.checkInStartCta/.test(atViewSrc)
       && /at\.timeline\.checkInStartHint/.test(atViewSrc),
       'and the pill\u2019s words are its own (a departure is not an arrival)');
+    // …AND IT SAYS WHICH END OF THE WALK (user report 2026-12-13: the card said
+    // "Final destination" for a place the log stated as the start, because one
+    // place can be both ends). The pill's words name the end and the place, so a
+    // press is never ambiguous between departing and arriving.
+    tester.assert(/at\.timeline\.checkInStartAria/.test(atViewSrc)
+      && /at\.timeline\.checkInFinalAria/.test(atViewSrc),
+      'the start and the finish each name their end of the trip');
+    tester.assert(/aria-label="Check in \u00b7 Start destination \u00b7 /.test(spSlot),
+      'and the start row\u2019s press says \u201cStart destination\u201d (got ' + spSlot.slice(0, 260) + ')');
+    tester.assert(spSlot.indexOf('Final destination') === -1,
+      'while no start row is ever called the final destination');
     tester.assert(placeHost.innerHTML.indexOf('data-at-tl-kind="startPoint"') === -1,
       'while before departure the start stays a plan row, not an action');
     // PRESSING THAT PILL RECORDS THE CHECK-IN (user report 2026-12-02: the log's

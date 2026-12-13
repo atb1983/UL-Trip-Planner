@@ -1468,11 +1468,19 @@ function _renderOnTrailCard(params, phase) {
     var _nextName = String(progress.name || '');
     var _isFinalStop = false;
     var _isReturnStop = false;
+    // A PLACE CAN BE BOTH ENDS OF THE WALK (user report 2026-12-13: the card said
+    // "Check in · Final destination · Ciudad Real" for a stop the log beside it
+    // stated as "Start · Ciudad Real", on a trip that had not left yet). A
+    // one-stop trip, or an out-and-back whose return is the trailhead, has one
+    // place that is both the first and the last — and the last-wins reading named
+    // the destination for an act that is the DEPARTURE. The departure is the
+    // first stop with nothing logged, the same rule the route pane uses.
+    var _isDepartureStop = (progress.nextIndex === 0 && Number(progress.done || 0) === 0);
     try {
       if (typeof window !== 'undefined' && typeof window.atCurrentLocation === 'function') {
         var _loc2 = window.atCurrentLocation(draft || {});
         var _wps2 = (_loc2 && Array.isArray(_loc2.waypoints)) ? _loc2.waypoints : [];
-        _isFinalStop = (_wps2.length > 0 && progress.nextIndex === _wps2.length - 1);
+        _isFinalStop = (!_isDepartureStop && _wps2.length > 0 && progress.nextIndex === _wps2.length - 1);
         var _nw = (progress.nextIndex >= 0 && _wps2[progress.nextIndex]) ? _wps2[progress.nextIndex] : null;
         _isReturnStop = !!(_nw && (_nw._derivedReturn === true || _nw.role === 'return' || String(_nw.id) === 'wp-return'));
       }
@@ -1480,7 +1488,13 @@ function _renderOnTrailCard(params, phase) {
     var _checkinFullLbl = _checkinLbl;
     var _checkinText = _checkinLbl;
     if (_checkinLbl) {
-      if (_isFinalStop) {
+      if (_isDepartureStop) {
+        // SAY WHICH END THIS IS. The label names the start for the same reason it
+        // names the final destination at the far end: the reader has to know what
+        // the press records, and "Check in · Ciudad Real" said neither.
+        _checkinFullLbl = _tdccT('widget.tripRoute.checkInStartDest', 'Check in \u00b7 Start destination \u00b7 {name}', { name: _nextName });
+        _checkinText = _checkinFullLbl;
+      } else if (_isFinalStop) {
         var _retName = _nextName;
         if (_isReturnStop && _retName && !/^return to\s/i.test(_retName) && !/^volver a\s/i.test(_retName)) {
           _retName = _tdccT('widget.activeTrip.status.returnTo', 'Return to') + ' ' + _retName;
