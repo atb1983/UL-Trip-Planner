@@ -1318,24 +1318,30 @@ async function runTests() {
       'and the caption states the same litre')
     sb.sandbox.window.HydrationAndNutritionTrackerPanel.planWaterCarryL = function () { return 0; };
 
-    // THE PACK'S OWN LITRE WINS (user report 2026-12-04: the caption said
-    // "1,0 L of 1,0 L in pack" while the pack held 1,2 L). The day's rows are
-    // not the bottle in the bag; the pack's published figure is.
-    sb.sandbox.window.HydrationAndNutritionTrackerPanel.planWaterCarryL = function () { return 1; };
-    sb.sandbox.window.gearPackChecklistProgress = { carriedWaterL: function () { return 1.2; } };
+    // THE PLAN STATES THE BAG (user report 2026-12-13: this card said "1,4 L of
+    // 1,4 L in pack" while the fuel tile beside it said 1.1 L for the same
+    // trip). The pack's rows are the carry's SHARES — the meals' water and the
+    // animals' bottle are lines inside Water Carry — so summing them states a bag
+    // the trip does not carry. The plan's own figure wins; the pack's rows answer
+    // only when the plan states none. (This replaces the earlier "the pack's own
+    // litre wins" rule: a row sum is not a bottle either.)
+    sb.sandbox.window.HydrationAndNutritionTrackerPanel.planWaterCarryL = function () { return 1.1; };
+    sb.sandbox.window.gearPackChecklistProgress = {
+      carriedWaterL: function () { return 1; },
+      carriedWaterWithPetL: function () { return 1.4; }
+    };
     const slotPack2 = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slotPack2, { draft: { activity: 'hike', durationDays: 1 } });
     const pack2Html = slotPack2._innerHTML;
-    t.assert(/data-ht-meter data-ht-left="1\.2" data-ht-total="1\.2"/.test(pack2Html),
-      'the pack\u2019s litres draw the bar (got '
-        + (pack2Html.match(/data-ht-meter[^>]*/) || ['no meter'])[0] + ')');
-    t.assert(/of 1[.,]2 L in pack/.test(pack2Html),
-      'and the caption states the same bottle, not the day\u2019s rows');
+    t.assert(/data-ht-meter data-ht-left="1\.1" data-ht-total="1\.1"/.test(pack2Html),
+      'THE REPORT: the bar states the PLAN carry (1.1 L), not the pack rows sum (1.4 L) — got '
+        + (pack2Html.match(/data-ht-meter[^>]*/) || ['no meter'])[0]);
+    t.assert(/of 1[.,]1 L in pack/.test(pack2Html),
+      'and the caption states the same bag');
 
-    // …AND THE DOG'S BOTTLE IS IN THAT BAG (user report 2026-12-05: "we need to
-    // count the dog water too here"): the card read "4,3 L of 4,3 L in pack"
-    // while the pack also carried a Pet Water row. The bridge answers the whole
-    // bag, and the caption + bar state it.
+    // …AND WITH NO PLAN FIGURE THE PACK'S WHOLE BAG ANSWERS, dog included
+    // (user report 2026-12-05: "we need to count the dog water too here").
+    sb.sandbox.window.HydrationAndNutritionTrackerPanel.planWaterCarryL = function () { return 0; };
     sb.sandbox.window.gearPackChecklistProgress = {
       carriedWaterL: function () { return 4.3; },
       carriedWaterWithPetL: function () { return 4.4; }
@@ -1344,11 +1350,10 @@ async function runTests() {
     sb.sandbox.window.mountHydrationTrackerWidget(slotPet, { draft: { activity: 'hike', durationDays: 1 } });
     const petHtml = slotPet._innerHTML;
     t.assert(/data-ht-meter data-ht-left="4\.4" data-ht-total="4\.4"/.test(petHtml),
-      'the card counts the pet water in the bag (got '
+      'a trip with no plan figure still counts the pet water in the bag (got '
         + (petHtml.match(/data-ht-meter[^>]*/) || ['no meter'])[0] + ')');
     t.assert(/of 4[.,]4 L in pack/.test(petHtml),
       'and the caption states the same bottle, dog water included');
-    delete sb.sandbox.window.gearPackChecklistProgress;
     delete sb.sandbox.window.gearPackChecklistProgress;
     sb.sandbox.window.HydrationAndNutritionTrackerPanel.planWaterCarryL = function () { return 0; };
 

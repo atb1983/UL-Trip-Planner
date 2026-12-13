@@ -1150,17 +1150,23 @@ var CSS = ''
     // double counts the same litres. The summary wins; the pack's own figure
     // answers only when the summary has none.
     if (carry > 0) return carry;
+    // THE PLAN'S CARRY NEXT — the panel's door, which answers the ONE split
+    // (`waterCarrySplit().packL`) the fuel tile beside this card states.
+    //
+    // The pack's rows are that carry's SHARES: the meals' water and the animals'
+    // bottle are lines inside Water Carry, so summing the rows states a bag
+    // bigger than the trip carries. Measured 2026-12-13: this card said "1,4 L
+    // of 1,4 L in pack" beside the fuel tile's 1.1 L for the same trip.
+    try {
+      var panelPlan = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
+      if (panelPlan && typeof panelPlan.planWaterCarryL === 'function') {
+        var planN = Number(panelPlan.planWaterCarryL());
+        if (isFinite(planN) && planN > 0) return planN;
+      }
+    } catch (_) { /* no plan → the pack's own figure answers */ }
     var packL = _packCarriedWaterL();
     if (packL > carry) carry = packL;
     if (carry > 0) return carry;
-    if (s) return 0; // the summary states none — a pack figure is not ours to invent
-    try {
-      var panel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
-      if (panel && typeof panel.planWaterCarryL === 'function') {
-        var n = Number(panel.planWaterCarryL());
-        if (isFinite(n) && n > 0) return n;
-      }
-    } catch (_) { /* no seam → no figure */ }
     return 0;
   }
 

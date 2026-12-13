@@ -357,6 +357,31 @@ tester.group('the bridges are resolved at call time (the include-order trap)', (
   t.assert(api.getContent().indexOf('Meal plan<') !== -1, 'a second render still resolves the bridges');
 });
 
+// ── 1b. The carry this door states is the ONE split, not the sum of its shares
+ tester.group('the plan carry is the split, not the sum of its water shares', (t) => {
+  // User report 2026-12-13: the hydration card said "1,4 L of 1,4 L in pack"
+  // while the fuel tile beside it said 1.1 L for the same trip. The tile reads
+  // `waterCarrySplit().packL`; this door summed Water Carry + the meals' water +
+  // the animals' bottle, and the last two are SHARES of the first.
+  let seenOpts = null;
+  let splitArg = null;
+  const bridge = Object.assign(scenarioBridge(), {
+    tripPlanResult(_a, _b, opts) { seenOpts = opts || null; return { totalWater: 1, cookWaterL: 0.3 }; },
+    waterCarrySplit(result) { splitArg = result; return { needL: 1.4, packL: 1.1, gatherL: 0.3, capped: true }; },
+  });
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: bridge },
+  });
+  const carry = api.planWaterCarryL();
+  t.assert(carry === 1.1,
+    'the door states the split\u2019s packL (1.1 L), not the row sum (got ' + carry + ')');
+  t.assert(!!splitArg && Number(splitArg.totalWater) === 1,
+    'and it asks the split about the trip\u2019s own plan');
+  t.assert(!!seenOpts && Number(seenOpts.cookWaterL) >= 0,
+    'with the picked meals\u2019 cook water, so the plan prices what the card shows');
+});
+
 // ── 2. No trip: one statement, no invented targets, no second empty box ─────
 tester.group('the dashboard is the simulator; the Active Trip keeps the trip it is running', (t) => {
   // User decision 2026-10: opened from the dashboard the planner treats the app
