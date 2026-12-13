@@ -9928,7 +9928,7 @@ function mountGearPackWidget(slotEl, props) {
       // "try to make it more concise"). The old heading repeated "options" over
       // a list of options; every word in this pop now costs a line of Spanish
       // in the narrow card popover.
-      + '<h2 class="gp-strat-pop-h" id="gp-strat-pop-h">' + _esc(_tGp('widget.gearpack.strategy.which', 'Autofill')) + '</h2>'
+      + '<h2 class="gp-strat-pop-h" id="gp-strat-pop-h">' + _esc(_tGp('widget.gearpack.autofill.autoCreate', 'Fill new trips')) + '</h2>'
       // THREE OPTIONS, NOT A FORM (user request 2026-12-01: "we just need to have
       // a segmented control with off, recommendations and ultralight options.
       // the show pack advice card toggle and the remove all items. we only needs
@@ -9939,10 +9939,7 @@ function mountGearPackWidget(slotEl, props) {
       // is not a choice in this menu — it is what the segmented control's OFF
       // says about the NEXT trip.
       + '<div class="gp-strat-row">'
-      + '<span class="gp-strat-row-lbl" id="gp-strat-seg-lbl">'
-      + _esc(_tGp('widget.gearpack.autofill.autoCreate', 'Fill new trips'))
-      + '</span>'
-      + '<div class="gp-strat-seg" role="group" aria-labelledby="gp-strat-seg-lbl">'
+      + '<div class="gp-strat-seg" role="group" aria-label="' + _esc(_tGp('widget.gearpack.autofill.autoCreate', 'Fill new trips')) + '">'
       + afSeg('off', _tGp('widget.gearpack.autofill.segOff', 'Off'))
       + afSeg('recommended', _tGp('widget.gearpack.autofill.segRecommended', 'Recommendations'))
       + afSeg('ultralight', _tGp('widget.gearpack.autofill.segUltralight', 'Ultralight'))
@@ -13486,7 +13483,7 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-strat-seg-btn:hover { color:var(--gp-strat-fg,#f8fafc); background:rgba(255,255,255,0.07); } ' +
       '.gp-strat-seg-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       '.gp-strat-seg-btn.is-active { background:linear-gradient(120deg,rgba(6,182,212,0.30),rgba(6,182,212,0.10)); color:#e0f7ff; box-shadow:inset 0 0 0 1px rgba(6,182,212,0.5); } ' +
-      '.gp-strat-switch { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:44px; margin:0; padding:2px 4px; border:0; background:transparent; color:var(--text-primary,#f8fafc); font:650 11px/1.3 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
+      '.gp-strat-switch { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:44px; margin:4px 0; padding:8px 4px; border:0; border-top:1px solid rgba(148,163,184,0.18); border-bottom:1px solid rgba(148,163,184,0.18); background:transparent; color:var(--text-primary,#f8fafc); font:650 11px/1.3 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
       '.gp-strat-switch:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; border-radius:8px; } ' +
       '.gp-strat-switch-lbl { flex:1 1 auto; min-width:0; } ' +
       '.gp-strat-switch-track { position:relative; flex:0 0 auto; width:34px; height:20px; border-radius:999px; background:rgba(148,163,184,0.35); border:1px solid rgba(255,255,255,0.18); transition:background 0.15s ease, border-color 0.15s ease; } ' +
@@ -13494,7 +13491,7 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-strat-switch.is-on .gp-strat-switch-track { background:rgba(168,85,247,0.75); border-color:rgba(192,132,252,0.9); } ' +
       '.gp-strat-switch.is-on .gp-strat-switch-knob { transform:translateX(16px); } ' +
       '@media (prefers-reduced-motion: reduce) { .gp-strat-switch-track, .gp-strat-switch-knob { transition:none; } } ' +
-      '.gp-strat-reset { display:flex; align-items:center; width:100%; min-height:44px; margin:0; padding:2px 4px; border:0; border-radius:8px; background:transparent; color:var(--critical,#f87171); font:650 11px/1.3 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
+      '.gp-strat-reset { display:flex; align-items:center; justify-content:flex-end; width:100%; min-height:44px; margin:0; padding:2px 4px; border:0; border-radius:8px; background:transparent; color:var(--critical,#f87171); font:650 11px/1.3 Inter,system-ui,sans-serif; text-align:right; cursor:pointer; } ' +
       '.gp-strat-reset:hover { background:rgba(248,113,113,0.08); } ' +
       '.gp-strat-reset:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       '.gp-autofill-btn-go { margin-left:2px; font-size:13px; line-height:1; opacity:0.8; } ' +
@@ -14070,8 +14067,7 @@ function mountGearPackWidget(slotEl, props) {
       // too"), so strip, caption and detail badge read one colour. Rows with
       // no stored subcategory set --gp-sub-color to their layer colour, so
       // they keep the role tint rather than going plain.
-      '.gp-layer-strip { width:3px; height:22px; border-radius:99px; flex-shrink:0; opacity:0.75; align-self:center; background:var(--gp-sub-color, var(--gp-layer-color, currentColor)); } ' +
-      '.gp-layer-strip[data-gp-layer="active"] { display:none; } ' +
+      '.gp-layer-strip { display:none !important; width:3px; height:22px; border-radius:99px; flex-shrink:0; opacity:0.75; align-self:center; background:var(--gp-sub-color, var(--gp-layer-color, currentColor)); } ' +
       '.gp-thumb { width:28px; height:28px; border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); overflow:hidden; box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); } ' +
       '.gp-thumb img { display:block; width:100%; height:100%; object-fit:cover; border-radius:7px; } ' +
       // The edge here is the control's ONLY affordance when it is unchecked
