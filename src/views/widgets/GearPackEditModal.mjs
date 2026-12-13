@@ -2056,14 +2056,13 @@ var FOOT_GLYPHS = {
   // Put everything in / take everything out: the arrow moves, the tray stays.
   pack: '<path d="M12 3v10"></path><path d="m8 9.5 4 4 4-4"></path><path d="M4 15.5V20h16v-4.5"></path>',
   unpack: '<path d="M12 14V4"></path><path d="m8 7.5 4-4 4 4"></path><path d="M4 15.5V20h16v-4.5"></path>',
-  check: '<path d="m4 12.5 5 5 11-11"></path>',
   lock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"></rect><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"></path>',
   search: '<circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.5 4.5"></path>'
 };
 // The tint per glyph family. '' means "inherit the control's own colour", which
 // is what the confirm CTA needs: its glyph sits on green and must stay white,
 // not be painted a family colour over it.
-var FOOT_TINTS = { bag: '#7dd3fc', pack: '#38bdf8', unpack: '#fbbf24', search: '#c4b5fd', check: '', lock: '' };
+var FOOT_TINTS = { bag: '#7dd3fc', pack: '#38bdf8', unpack: '#fbbf24', search: '#c4b5fd', lock: '' };
 var footSvg = function (name) {
   var body = FOOT_GLYPHS[name];
   if (!body) return '';
