@@ -255,7 +255,13 @@ const CATEGORIES = Object.freeze({
     // essentails->hygiene subcategory to Others->hygiene"): it is personal
     // care, not a trip-critical essentials role, and Other is the category for
     // exactly that.
-    subs: Object.freeze(['Electronics', 'Hygiene']),
+    // 'Any' is the third filing target (user request 2026-12-13: "add a new
+    // subcategory for others — others › any … it should be canonical"). It is
+    // for a row no named sub answers — a catch-all is honest where guessing a
+    // sub is not — and it lives in the taxonomy so every surface that draws
+    // Other's subs (closet chips, editor picker, pack groups, optimizer
+    // columns) states the same three without a private copy.
+    subs: Object.freeze(['Any', 'Electronics', 'Hygiene']),
   },
 });
 

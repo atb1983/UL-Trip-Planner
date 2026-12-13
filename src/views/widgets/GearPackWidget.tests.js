@@ -7397,6 +7397,66 @@ async function runTests() {
       'the existing checkbox state is not rewritten by the add');
   });
 
+  await tester.group('Clothing \u203A Static search lists a garment filed elsewhere (role-first bucket)', (t) => {
+    // User report 2026-12-13: the sub-chip search for Clothing \u203A Static said
+    // "nothing to add from the closet yet" while the pack drew a fleece under
+    // Static. The pack buckets a row by its ROLE first (a fleece filed
+    // `Clothing \u203A Active Layer` is drawn under Static), but the quick-add
+    // filter only read the STORED filing, so the section's own search found
+    // nothing. The role's sub now counts as a match.
+    const sb = buildSandbox({
+      // The quick-add reads the CLOSET (`_getAllClosetItems` → td_gear_closet),
+      // not the checklist, so the fixture files the fleece where a real closet
+      // does: a Clothing row whose stored sub is 'Active Layer'.
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_gear_closet': JSON.stringify([{
+          name: 'Regatta Polar Fleece',
+          category: 'Clothing',
+          subcategory: 'Clothing \uD83E\uDDA5>Active Layer',
+          weight: 380,
+        }]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const qaInput = {
+      value: '', focused: false, addEventListener() {},
+      focus() { this.focused = true; },
+      scrollIntoView() {},
+      getBoundingClientRect() { return { bottom: 100 }; },
+    };
+    const qaResults = { hidden: true, innerHTML: '', style: {} };
+    slot._els['.gp-qa-input'] = qaInput;
+    slot._els['.gp-qa-results'] = qaResults;
+    slot._els['.gp-qa-clear'] = { hidden: true };
+    slot._els['.gp-qa-pill'] = { hidden: true, innerHTML: '', title: '', setAttribute() {} };
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const group = { getAttribute: (a) => (a === 'data-gp-cat' ? 'Clothing' : null) };
+    const subBtn = {
+      getAttribute: (a) => {
+        if (a === 'data-gp-add-cat') return null;
+        if (a === 'data-gp-add-sub') return 'Static';
+        return null;
+      },
+      closest: (sel) => (sel === '.gp-group' ? group : null),
+    };
+    slot._card.fire('click', {
+      target: {
+        closest: (sel) => {
+          if (sel === '[data-gp-add-sub],[data-gp-add-cat]') return subBtn;
+          if (sel === '.gp-group') return group;
+          return null;
+        },
+      },
+    });
+    t.assert(qaResults.innerHTML.indexOf('Regatta Polar Fleece') !== -1,
+      'Clothing \u203A Static lists the fleece the pack would draw there (got '
+        + String(qaResults.innerHTML).slice(0, 160) + ')');
+    t.assert(qaResults.innerHTML.indexOf('gp-qa-empty') === -1,
+      'the section does not claim the closet is empty');
+  });
+
   await tester.group('keyboard focus survives the pack\'s own re-mount', (t) => {
     // Every pack action (tick, add, unpack, quick-add) ends by re-mounting the
     // card, and that replaces slotEl.innerHTML — so the control the user just

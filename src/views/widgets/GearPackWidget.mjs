@@ -113,7 +113,7 @@ function _gpRoleKey(row, cls) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _accessorySubForName, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackChecklistBatch, gearPackDropClosetItem, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackHydrationKeyForName, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackSetPlanSectionPacked, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackRememberPlanRows, gearPackSetPlanMirror, gearPackPlanMirrorRows, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackPickTier, _getPackPicks, strategyPickRows, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackStripWaterShareRows, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights, gearPackPurgePlanChecklistRows } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _accessorySubForName, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackChecklistBatch, gearPackDropClosetItem, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackHydrationKeyForName, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackSetPlanSectionPacked, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackRememberPlanRows, gearPackSetPlanMirror, gearPackPlanMirrorRows, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackPickTier, _getPackPicks, strategyPickRows, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, LAYER_CLS_SUB, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackStripWaterShareRows, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights, gearPackPurgePlanChecklistRows } from '/js/widgets/GearPackCore.mjs';
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _lastPlanCount, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA, _locSuggestName } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -12447,7 +12447,21 @@ function mountGearPackWidget(slotEl, props) {
           var capSub = _foldSearch(_subCaption(it) || '');
           var rawSub = String(it.subcategory == null ? '' : it.subcategory);
           var tailSub = _foldSearch(rawSub.indexOf('>') !== -1 ? rawSub.split('>').pop() : rawSub);
-          if (capSub !== wantSub && tailSub !== wantSub) return false;
+          // …AND THE SECTION THE PACK DRAWS IT IN ANSWERS TOO (user report
+          // 2026-12-13: "I'm sure we got some clothing->static gear, but it is
+          // not shown here in the search"). The pack buckets a row by its ROLE
+          // first — a fleece filed `Clothing>Active Layer` is drawn under Static
+          // (`_rowSub`'s role-first rule) — while this filter only read the
+          // STORED filing, so the section the search was opened from listed
+          // nothing. The role's own sub (`LAYER_CLS_SUB`: a fleece's
+          // `insulation` class IS 'Static') and the name split the two Clothing
+          // accessory subs share now count too, so opening Clothing › Static
+          // lists what that section holds — which is what the reader asked.
+          var roleSub = '';
+          try { roleSub = _foldSearch(LAYER_CLS_SUB[(_layer(it) || {}).cls] || ''); } catch (_) { roleSub = ''; }
+          var accSub = '';
+          try { accSub = _foldSearch(_accessorySubForName(it) || ''); } catch (_) { accSub = ''; }
+          if (capSub !== wantSub && tailSub !== wantSub && roleSub !== wantSub && accSub !== wantSub) return false;
         }
         // Trip-fit filter (user request): when the permanent toggle is ON
         // (default), only items GearKit rates for this trip are offered —
@@ -12525,7 +12539,11 @@ function mountGearPackWidget(slotEl, props) {
         var rawSub = String(it.subcategory == null ? '' : it.subcategory);
         var tailF = _foldSearch(rawSub.indexOf('>') !== -1 ? rawSub.split('>').pop() : rawSub);
         var capF = _foldSearch(_subCaption(it) || '');
-        if (qaWantSub && (capF === qaWantSub || tailF === qaWantSub)) score += 8;
+        var roleF = '';
+        try { roleF = _foldSearch(LAYER_CLS_SUB[(_layer(it) || {}).cls] || ''); } catch (_) { roleF = ''; }
+        var accF = '';
+        try { accF = _foldSearch(_accessorySubForName(it) || ''); } catch (_) { accF = ''; }
+        if (qaWantSub && (capF === qaWantSub || tailF === qaWantSub || roleF === qaWantSub || accF === qaWantSub)) score += 8;
         if (_qaRecSet[_normGearName(it.name || it.item || '')] === true) score += 4;
         if (qaFitBand && qaFitGk && typeof qaFitGk.matchForBandActivity === 'function'
           && qaFitGk.matchForBandActivity(it, qaFitBand, qaFitAct)) score += 2;
@@ -14460,6 +14478,14 @@ function mountGearPackWidget(slotEl, props) {
       // `!important` and out-specifies the global [hidden] baseline.
       '.gp-item.popover-open .gp-detail-pop[hidden], .gp-item.popover-open .detail-hover[hidden], .gp-item.popover-open .gid-pop[hidden] { display:none !important; } ' +
       '.gp-qa-actions-multi { display:flex; gap:4px; align-items:center; } ' +
+      // THE RISK PILL IS TINTED, not plain text (user report 2026-12-13:
+      // "it should be tinted yellow when it is risk"). The markup already
+      // marked the row (`.gp-temp-warn` + a warning triangle), but only the
+      // shared swap drawer styled it, so the pack card drew the same warning in
+      // body colour and it read as a fact, not a caution. Amber, the same token
+      // every other risk statement on the card uses.
+      '.gp-temp-warn { display:inline-flex; align-items:center; gap:3px; font-size:9px; font-weight:800; color:var(--warning,#fbbf24); background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.35); padding:1px 5px; border-radius:5px; margin-left:4px; white-space:nowrap; vertical-align:-0.0625em; } ' +
+      '.gp-temp-warn .ul-ico-svg { width:1em; height:1em; flex:none; } ' +
       '.gp-qa-btn-swap { background:rgba(245,158,11,0.14); border-color:rgba(245,158,11,0.35); color:var(--warning,#fbbf24); } ' +
       '.gp-qa-btn-swap:hover { background:rgba(245,158,11,0.28); color:#fff; } ' +
       '.gp-qa-btn-second { background:rgba(16,185,129,0.14); border-color:rgba(16,185,129,0.35); color:#34d399; } ' +
