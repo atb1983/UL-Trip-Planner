@@ -8821,11 +8821,29 @@ function _scanTripTemps(dayArr, draft) {
    *  those words. GearKit absent (early boot, a bare harness) degrades to the
    *  layer table rather than answering wrongly. */
   function _isWornLayer(layerCls, name) {
+    if (_isStaticClothingLayer(layerCls)) return false;
     var gk = _gk();
     if (gk && typeof gk.wornRoleByName === 'function') {
       try { if (gk.wornRoleByName(name)) return true; } catch (_) {}
     }
     return WORN_LAYER_CLS[layerCls] === 1;
+  }
+
+  /** Is this row Clothing's STATIC layer (insulation)?
+   *
+   *  STATIC CLOTHING IS CARRY (user request 2026-12-13: "the row is WORN but the
+   *  static subcategory when added to the gear checklist should force an
+   *  override and be CARRY, the user can change it afterwards if he wants").
+   *  The layer table already left `insulation` out for that reason — but the
+   *  NAME role ran FIRST, so a row whose name says "Vest / Windbreaker / Jacket"
+   *  was worn by its words no matter which layer it was filed under. A
+   *  Clothing › Static vest therefore read Worn while the same row filed under
+   *  no name role read Carry: the layer states where the garment lives in the
+   *  plan, and the words no longer overrule it. The reader's own stored choice
+   *  and the item's explicit `weightType` are both read BEFORE this, so the pill
+   *  still changes it and keeps it changed. */
+  function _isStaticClothingLayer(layerCls) {
+    return String(layerCls || '') === 'insulation';
   }
 
   /** Is this row a CONSUMED one — food you eat rather than gear you carry?
@@ -8911,6 +8929,11 @@ function _scanTripTemps(dayArr, draft) {
     var t = '';
     try { t = _wtType(item); } catch (_) { t = ''; }
     if (t) return 'carry';
+    // STATIC CLOTHING IS CARRY, whatever its name says (see
+    // `_isStaticClothingLayer`). Stated here as well as inside `_isWornLayer`
+    // because this path asks the PAINT-TIME layer, which a row can carry before
+    // the name is ever read.
+    if (_isStaticClothingLayer(opts.layerCls)) return 'carry';
     if (opts.layerCls && _isWornLayer(opts.layerCls, name)) return 'worn';
     return 'carry';
   }
@@ -8997,6 +9020,11 @@ function _scanTripTemps(dayArr, draft) {
         subcategory: probeSub,
         category: item.category || item.categoryType || ''
       }).cls;
+      // STATIC CLOTHING IS CARRY (user request 2026-12-13): the row's LAYER says
+      // where it lives in the plan, so a Clothing › Static vest is carried while
+      // the same vest filed as Shell is worn. Read before the name role below,
+      // and after the stored choice + `weightType` above, so the pill still wins.
+      if (_isStaticClothingLayer(layerCls)) return 'carry';
       // A GENERAL ACCESSORY IS CARRIED; only one the filing puts ON THE BODY
       // (Clothing › Head / Neck) is worn (user report pin 2026-11-25, and the
       // Gear Optimizer's summary makes the same call). `accessory` is the

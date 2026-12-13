@@ -5322,6 +5322,43 @@ async function runTests() {
 
   });
 
+  await tester.group('STATIC clothing counts as CARRY even when its name says Worn', (t) => {
+    // User report 2026-12-13: "the row is WORN but the static subcategory when
+    // added to the gear checklist should force an override and be CARRY, the user
+    // can change it afterwards if he wants" — a Clothing › Static vest read Worn
+    // because its NAME ("Vest … Windbreaker jacket") is a worn role, and the name
+    // role ran before the layer. The layer is where the garment lives in the
+    // plan, so it answers first; the pill still changes it afterwards.
+    const a = buildCore();
+    const VEST = 'Vest Blue Orange Trail Running Kalenji Windbreaker jacket foldable sleeveless';
+    const vest = { name: VEST, category: 'Clothing', subcategory: 'Clothing \uD83E\uDDE5>Static', weight: 130 };
+    t.assert(a.api._countsAs(VEST, vest) === 'carry',
+      'THE REPORT: a Clothing › Static vest with no stored choice counts as Carry (got "'
+        + a.api._countsAs(VEST, vest) + '")');
+    t.assert(a.api._rowCountsAs(VEST, vest, { hasClosetMatch: true, layerCls: 'insulation' }) === 'carry',
+      "and the renderer's own resolver agrees, paint-time layer included (got "
+        + a.api._rowCountsAs(VEST, vest, { hasClosetMatch: true, layerCls: 'insulation' }) + '")');
+    t.assert(a.api._isWornLayer('insulation', VEST) === false,
+      'the layer answers before the name role: a "Windbreaker" filed Static is not worn by its words');
+    // The name role is not switched off: the SAME name in a non-static layer is
+    // still worn by its words, which is the whole point of asking the layer
+    // first — the Static default is a layer rule, not a vocabulary ban.
+    t.assert(a.api._isWornLayer('shell', VEST) === true,
+      'the same vest name in a SHELL layer still answers worn (the name role survives)');
+    t.assert(a.api._countsAs('Full Technical Shell', { name: 'Full Technical Shell', category: 'Clothing', subcategory: 'Clothing \uD83E\uDDE5>Shell' }) === 'worn',
+      'and a Shell garment still counts as Worn');
+    // The reader can change it afterwards, and the choice sticks — Static is a
+    // default, not a lock.
+    const chosenWorn = buildCore({ storage: { td_gear_worn_state: JSON.stringify({ [VEST]: true }) } });
+    t.assert(chosenWorn.api._countsAs(VEST, vest) === 'worn'
+      && chosenWorn.api._rowCountsAs(VEST, vest, { layerCls: 'insulation' }) === 'worn',
+      'a stored Worn on that row wins over the Static default');
+    const chosenCons = buildCore({ storage: { td_gear_worn_state: JSON.stringify({ [VEST]: 'consumable' }) } });
+    t.assert(chosenCons.api._countsAs(VEST, vest) === 'consumable'
+      && chosenCons.api._rowCountsAs(VEST, vest, { layerCls: 'insulation' }) === 'consumable',
+      'and so does a stored Consumable');
+  });
+
   await tester.group("'Other' is a category, not the absence of one (ghost cat/sub agreement)", (t) => {
     // 'Other' is BOTH a canonical category (SUGGEST['Other'] — the multi-tool,
     // the pack liner) and `_catOfItem`'s "could not classify" answer. Two
