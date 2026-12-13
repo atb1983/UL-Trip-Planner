@@ -779,7 +779,10 @@
   .footer-gps-v {
     font-size: 16px !important;
     font-weight: 800 !important;
-    font-family: 'Sora', 'Inter', sans-serif !important;
+    /* The emoji families are named LAST in every chrome stack: this element
+       sets its own family, so it cannot inherit the body's, and a missing
+       system emoji face draws a boxed hex where an icon belongs. */
+    font-family: 'Sora', 'Inter', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif !important;
     font-variant-numeric: tabular-nums !important;
     color: var(--accent, #06b6d4) !important;
     white-space: nowrap !important;
