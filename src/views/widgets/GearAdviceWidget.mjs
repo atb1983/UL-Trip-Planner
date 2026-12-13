@@ -779,27 +779,53 @@ function _deltaBlockHtml(m, delta) {
  * already brings in is not offered again. What survives is genuinely extra —
  * rows the engine's layer picker has no opinion about.
  */
+/** The pairs the reader has ALREADY decided: "from>to", normalized.
+ *
+ *  A swap the reader applied must not be offered again (user report
+ *  2026-12-13: "if the user swap the item, the packadvice suggestion row about
+ *  the swapping should be removed"). The scan `gearPackLighterSwaps` is a
+ *  question about the pack the user HOLDS, and it answers it again on every
+ *  paint — so after the \u21C4 press the card kept drawing the row it had just
+ *  acted on, which reads as a press that did nothing. The decision is recorded
+ *  here at the press and filtered out of every later paint of this session. */
+var _appliedSwapPairs = Object.create(null);
+
+function _swapPairKey(s) {
+  var a = _normGearName((s && s.name) || '');
+  var b = _normGearName((s && s.to) || '');
+  return a && b ? (a + '>' + b) : '';
+}
+
+/** Record a pair as decided, so no later paint offers it again. */
+function _markSwapApplied(s) {
+  var k = _swapPairKey(s);
+  if (k) _appliedSwapPairs[k] = true;
+}
+
 function _liveSwaps(m) {
   var list = (m && Array.isArray(m.swaps)) ? m.swaps : [];
-  var delta = m && m.delta;
-  if (!delta) return list;
-  var trade = (delta.swap && typeof delta.swap === 'object') ? delta.swap : delta;
-  var drops = Array.isArray(trade.dropped) ? trade.dropped : [];
-  var adds = Array.isArray(trade.added) ? trade.added : [];
-  function key(n) { return String(n || '').trim().toLowerCase(); }
   var dropped = {}, added = {};
-  for (var i = 0; i < drops.length; i++) if (drops[i] && drops[i].name) dropped[key(drops[i].name)] = true;
-  for (var j = 0; j < adds.length; j++) if (adds[j] && adds[j].name) added[key(adds[j].name)] = true;
+  var delta = m && m.delta;
+  if (delta) {
+    var trade = (delta.swap && typeof delta.swap === 'object') ? delta.swap : delta;
+    var drops = Array.isArray(trade.dropped) ? trade.dropped : [];
+    var adds = Array.isArray(trade.added) ? trade.added : [];
+    for (var i = 0; i < drops.length; i++) if (drops[i] && drops[i].name) dropped[_pairNorm(drops[i].name)] = true;
+    for (var j = 0; j < adds.length; j++) if (adds[j] && adds[j].name) added[_pairNorm(adds[j].name)] = true;
+  }
   var out = [];
   for (var k = 0; k < list.length; k++) {
     var s = list[k] || {};
     if (!s.name || !s.to) continue;
-    if (dropped[key(s.name)]) continue;
-    if (added[key(s.to)]) continue;
+    if (dropped[_pairNorm(s.name)]) continue;
+    if (added[_pairNorm(s.to)]) continue;
+    if (_appliedSwapPairs[_swapPairKey(s)]) continue;
     out.push(s);
   }
   return out;
 }
+
+function _pairNorm(n) { return String(n || '').trim().toLowerCase(); }
 
 /**
  * WHY one swap may not suit the trip, in the user's own terms.
@@ -1135,6 +1161,17 @@ function _swapsHtml(m) {
       + (risk
         ? ' data-gpa-swap-why="' + i + '" tabindex="0" aria-haspopup="dialog" title="' + _esc(whyLabel) + '"'
         : '') + '>'
+      // THE TINT GETS A MARK (user request 2026-12-13: "add a little small top
+      // left corner warning stroke svg … as this item is flagged with a yellow
+      // tint because it is risky"). A tint alone is colour-only communication;
+      // the corner stroke says WHAT the tint means. Decorative for screen
+      // readers — the row's own title and the dialog carry the words.
+      + (risk
+        ? '<span class="gpa-warn-corner" aria-hidden="true">'
+          + '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
+          + '<path d="M8 1.9 15 14.1H1z"/><path d="M8 6.3v3.3"/><path d="M8 12.1v.05"/>'
+          + '</svg></span>'
+        : '')
       // ON A RISKY ROW THE LINES ARE NOT A PICKER PRESS. The row is the dialog
       // trigger, and its lines cover the name and the replacement — the text a
       // reader actually taps — so a nested picker press swallowed every one of
@@ -2225,6 +2262,10 @@ function applyGearPackAdvice(model, opts) {
 function applyGearPackAdviceSwap(swap) {
   var s = swap || {};
   if (!s.name || !s.to) return false;
+  // The press IS the decision: this pair is answered, whatever the write
+  // reports. Marked before the write so a paint that lands mid-write cannot
+  // draw the row the reader just acted on.
+  _markSwapApplied(s);
   try { _setPackPreApply(); } catch (_) {}
   // ONE WRITE, and it is the pack's own REPLACE. This was remove-then-add, and
   // the two halves did not act on the same list: `remove` splices

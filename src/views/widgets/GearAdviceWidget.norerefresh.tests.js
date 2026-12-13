@@ -1019,6 +1019,14 @@ async function runTests() {
     // below), so the rendered row only states that there is a reason.
     t.assert(one.indexOf('title="Why this swap may not suit this trip"') !== -1,
       'the row says it carries a reason');
+    // THE TINT CARRIES A MARK (user request 2026-12-13: "add a little small top
+    // left corner warning stroke svg … flagged with a yellow tint because it is
+    // risky"), so the warning is not colour-only.
+    t.assert(/gpa-warn-corner[\s\S]{0,200}<svg/.test(one),
+      'the risky row draws a stroke warning at its top-left corner');
+    t.assert((one.match(/gpa-warn-corner/g) || []).length === 1,
+      'and only the risky row draws it (got '
+        + (one.match(/gpa-warn-corner/g) || []).length + ')');
     t.assert(one.indexOf('class="gpa-swap-why"') === -1,
       'the explanation no longer sits inline under the row');
     t.assert(one.indexOf('data-gpa-swap-why="1"') === -1,
@@ -1105,6 +1113,17 @@ async function runTests() {
     t.assert(/data-action="close-modal"/.test(String(pairModals[0].footerHtml || ''))
       && /data-gpa-swap-detail-pick/.test(String(pairModals[0].footerHtml || '')),
       'the dialog closes with OK and still offers the picker');
+
+    // AN APPLIED SWAP IS NOT OFFERED AGAIN (user report 2026-12-13: "if the user
+    // swap the item, the packadvice suggestion row about the swapping should be
+    // removed"). The row scan re-reads the pack on every paint, so the press has
+    // to record the decision the card filters by.
+    const goneModel = model([{ name: 'Sleeping Quilt', wt: 700, to: 'Summer Quilt', toWt: 380, savesG: 320, cat: 'Sleep', present: true, packed: false, risk: null }]);
+    t.assert(sandbox.sb.buildGearPackAdviceHtml(goneModel).indexOf('Summer Quilt') !== -1,
+      'the pair is offered before the press');
+    sandbox.sb.applyGearPackAdviceSwap({ name: 'Sleeping Quilt', to: 'Summer Quilt', cat: 'Sleep', toWt: 380, savesG: 320 });
+    t.assert(sandbox.sb.buildGearPackAdviceHtml(goneModel).indexOf('Summer Quilt') === -1,
+      'and the repaint after the press no longer offers the pair it just applied');
 
     // The engine stores a BAND LIST, not one range (user report 2026-11-20:
     // "its range is 12–14°C · 15–17°C · 21°C+" made the reader do the
