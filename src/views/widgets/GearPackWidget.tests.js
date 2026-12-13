@@ -6581,8 +6581,8 @@ async function runTests() {
         && advSlice.indexOf('not in closet') === -1
         && advSlice.indexOf('items auto-flagged') === -1,
       'manual advisory has no recommendation counts');
-    t.assert(advSlice.indexOf('Mode switches live in Strategy above') !== -1,
-      'advisory points at the Strategy segment instead of local mode buttons');
+    t.assert(advSlice.indexOf('Mode switches live in Strategy above') === -1,
+      'manual advisory no longer shows the redundant strategy pointer');
 
     // The four trail-weather trigger chips. Each reading carries its OWN unit
     // (the context values are '18°C' / '26°C' / '7 km/h' / '0%'), so a chip

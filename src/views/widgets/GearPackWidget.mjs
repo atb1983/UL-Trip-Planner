@@ -10282,6 +10282,27 @@ function mountGearPackWidget(slotEl, props) {
         return;
       }
 
+      // Plan mirror expand/collapse (UI-only). The mirror is read-only; collapsing
+      // only hides its rows/note and persists the preference locally.
+      var planToggle = e.target.closest && e.target.closest('[data-gp-plan-toggle]');
+      if (planToggle) {
+        if (e.stopPropagation) e.stopPropagation();
+        if (e.preventDefault) e.preventDefault();
+        var planMirror = planToggle.closest && planToggle.closest('.gp-plan-mirror');
+        if (!planMirror) return;
+        var planCollapsed = planMirror.getAttribute('data-gp-collapsed') === '1';
+        var nextCollapsed = !planCollapsed;
+        planMirror.setAttribute('data-gp-collapsed', nextCollapsed ? '1' : '0');
+        planToggle.setAttribute('aria-expanded', nextCollapsed ? 'false' : 'true');
+        var planBody = planMirror.querySelector && planMirror.querySelector('.gp-plan-mirror-body');
+        if (planBody) {
+          if (nextCollapsed) planBody.setAttribute('hidden', '');
+          else planBody.removeAttribute('hidden');
+        }
+        try { if (window.localStorage) window.localStorage.setItem('td_gp_plan_mirror_collapsed', nextCollapsed ? '1' : '0'); } catch (_) {}
+        return;
+      }
+
       var feelPill = e.target.closest && e.target.closest('.gp-fc-pill-feel[data-feel-kind="active"][data-feel-explain]');
       if (feelPill) {
         if (e.stopPropagation) e.stopPropagation();
@@ -14163,11 +14184,18 @@ function mountGearPackWidget(slotEl, props) {
       // NOT a section of the checklist — no ticks, no pack actions, no counting
       // by Pack All / Unpack All — so it is drawn as an inset panel rather than
       // a dashed gear frame, and its rows are statements, not rows of the list.
+      // Collapsible (UI-only): the header is a real button and the open/closed
+      // state persists locally so the mirror can stay out of the way.
       '.gp-plan-mirror { margin:4px 0 10px; padding:9px 10px 8px; border:1px solid rgba(56,189,248,0.22); border-radius:12px; background:rgba(56,189,248,0.05); } ' +
       '.gp-plan-mirror-h { display:flex; align-items:center; gap:6px; } ' +
+      '.gp-plan-mirror-toggle { width:100%; margin:0; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; } ' +
+      '.gp-plan-mirror-toggle:focus-visible { outline:2px solid rgba(56,189,248,0.7); outline-offset:3px; border-radius:6px; } ' +
       '.gp-plan-mirror-ico { display:inline-flex; align-items:center; color:#7dd3fc; } ' +
       '.gp-plan-mirror-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#7dd3fc; font:850 9.5px/1.2 Inter,system-ui,sans-serif; letter-spacing:.6px; text-transform:uppercase; } ' +
       '.gp-plan-mirror-count { flex:0 0 auto; padding:0 6px; border-radius:6px; background:rgba(56,189,248,0.14); color:#7dd3fc; font:800 9px/1.5 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; } ' +
+      '.gp-plan-mirror-chev { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; color:#7dd3fc; opacity:.85; transition:transform 160ms ease; } ' +
+      '.gp-plan-mirror[data-gp-collapsed="1"] .gp-plan-mirror-chev { transform:rotate(-90deg); } ' +
+      '.gp-plan-mirror-body[hidden] { display:none !important; } ' +
       '.gp-plan-block { margin:7px 0 0; } ' +
       '.gp-plan-block-h { display:flex; align-items:center; gap:6px; margin:2px 0 4px; } ' +
       '.gp-plan-block-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-secondary,#94a3b8); font:800 9px/1.2 Inter,system-ui,sans-serif; letter-spacing:.5px; text-transform:uppercase; } ' +

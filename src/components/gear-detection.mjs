@@ -196,6 +196,13 @@
       regex: /pack cover|rain cover|backpack cover|waterproof cover/i
     },
     {
+      // Running/waist belt bags are pack accessories (not a load-bearing
+      // backpack, no capacity spec). Classify as Backpack › Other.
+      category: 'Backpack 🎒', subCategory: 'Other', weightType: 0,
+      tags: ['backpack', 'accessory'],
+      regex: /\b(?:running belt|waist belt|waist pack|belt bag|running pouch|flipbelt)\b/i
+    },
+    {
       // Backpack-as-gear (docs/backpack-gear-feature.md): a real backpack
       // resolves to the dialog's dedicated 'Backpack 🎒' main category (no
       // subs) so the Backpack Specs drawer opens with the category AND the
@@ -378,6 +385,12 @@
       category: 'Other 📦', subCategory: 'Hygiene', weightType: 0,
       tags: ['other', 'hygiene'],
       regex: /toothbrush|tooth paste|toothpaste|dental floss|\bfloss\b|mouthwash|mouth wash|tongue scraper|tooth powder|toothpaste tablets|soap|body wash|shampoo|deodorant|razor|comb|hairbrush|\bwipes\b|wet wipes|sanitizer|hand gel|\bbidet\b|culoclean|toilet paper|\btrowel\b|cathole|\btoilet\b|tick card|tick remover|tick twister|wag bag/i
+    },
+    {
+      // A whistle is a safety/signal item, not medical first aid.
+      category: 'Other 📦', subCategory: 'Other', weightType: 0,
+      tags: ['other', 'safety'],
+      regex: /\b(?:safety whistle|emergency whistle|whistle)\b/i
     },
     {
       category: 'Essentials 🧭', subCategory: 'First Aid', weightType: 0,
