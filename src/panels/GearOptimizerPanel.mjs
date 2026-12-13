@@ -5258,7 +5258,10 @@
   // paints it in Head. A catalog suggestion has no stored filing, so its NAME
   // answers through the taxonomy's own accessory split.
   function _accWornOnBody(it) {
-    var raw = (it && it.raw) || it || {};
+    // An item with no filing at all is a possibility the caller may hand over:
+    // state it, rather than masking it behind an empty-object default.
+    var raw = (it && it.raw) || it;
+    if (raw == null) raw = {};
     var sub = raw.subcategory;
     var tokens = Array.isArray(sub) ? sub : String(sub == null ? '' : sub).split(';');
     for (var t = 0; t < tokens.length; t++) {
