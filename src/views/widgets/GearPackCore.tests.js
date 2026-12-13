@@ -7062,6 +7062,32 @@ async function runTests() {
       'the lighter item of the SAME role is still offered (got ' + JSON.stringify(swaps) + ')');
   });
 
+  // NO SWAP FOR A ROW THAT IS NOT ON THE LIST (user report 2026-12-13: "if that
+  // element is not even in my gear checklist we shouldn't suggest to swap some
+  // item (a swap for B) if A wasn't even added in the gear checklist"). The plan
+  // names rows the trip ASKS FOR; a row nobody added is not a slot to replace.
+  await tester.group('gearPackLighterSwaps only sources rows that are on the list', function (t) {
+    const storage = {
+      td_gear_closet: JSON.stringify([
+        { name: 'Bike Seat Bag 13L', category: 'Backpack', subcategory: 'Backpack>Pack', weight: 800 },
+        { name: 'UL Toothbrush', category: 'Other', subcategory: 'Other>Hygiene', weight: 3 },
+        { name: 'Bike Multitools', category: 'Essentials', subcategory: 'Essentials>Repair', weight: 204 },
+        { name: 'Tiny Tool', category: 'Essentials', subcategory: 'Essentials>Repair', weight: 40 },
+      ]),
+      td_gear_checklist: JSON.stringify({ 'Bike Multitools': true }),
+    };
+    const api = buildCore({
+      storage,
+      // The ENGINE names the bag; the checklist holds only the multitool.
+      lastApiResult: { totalList: [{ name: 'Bike Seat Bag 13L', category: 'Backpack', weight: 800 }] },
+    }).api;
+    const swaps = api.gearPackLighterSwaps();
+    t.assert(!swaps.some(function (s) { return s.name === 'Bike Seat Bag 13L'; }),
+      'a plan row the user never added is not offered a swap (got ' + JSON.stringify(swaps) + ')');
+    t.assert(swaps.some(function (s) { return s.name === 'Bike Multitools' && s.to === 'Tiny Tool'; }),
+      'a row that IS on the checklist still gets its lighter alternative (got ' + JSON.stringify(swaps) + ')');
+  });
+
   // A DIFFERENT SUBCATEGORY IS A DIFFERENT JOB (user report 2026-12-13: "why it
   // is suggesting me to swap an item from a clothing->active layer with a
   // clothing->gloves subcategory? this is wrong for sure"). The role's
