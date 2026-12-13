@@ -3387,7 +3387,11 @@ async function runTests() {
     // a pro-only fallback with no config-panel pref (the original bug: the
     // seam was wired but non-pro users were silently filtered and the
     // toggle did nothing).
-    t.assert(/_send\('severeWeather', id, '⛈️ Severe Weather: ' \+ alert\.title/.test(ncSrc)
+    // The title is TRANSLATED at send time (`notif.severeWeather.title` has an
+    // en and an es line), so the call-site shape is the guard, not the English
+    // string: the catalogue type, with the alert's own title placed in it.
+    t.assert(/_send\('severeWeather', id, swTitle\.replace\('\{title\}', String\(alert\.title \|\| ''\)\), body\)/.test(ncSrc)
+      && /'notif\.severeWeather\.title'/.test(ncSrc)
       && !/return _send\('weather',/.test(ncSrc),
       'weatherAdvisory producer sends the catalog severeWeather type (basic tier, notif_severeWeather pref), not a legacy weather bridge');
     t.assert(/severeWeather:\s*\{ type: 'severeWeather',\s*pluginId: 'weather',[\s\S]*?tier: 'basic'/.test(ncSrc),
@@ -5449,11 +5453,15 @@ async function runTests() {
     t.assert(/sidebar-labels #shell-rail \.rail-tablist-scroll > \.rail-section-label[\s\S]*margin-top: 8px[\s\S]*margin-bottom: 4px/.test(railHtml)
       && /sidebar-labels #shell-rail \.rail-tablist-scroll > li\.rail-section-label \+ li\s*\{\s*margin-top: 0/.test(railHtml),
       'labels mode avoids negative heading margins that collide with plugin subtext');
-    t.assert(/sidebar-labels #shell-rail \.rail-tab\s*\{[\s\S]*min-height: 44px[\s\S]*padding: 3px 12px/.test(railHtml)
+    t.assert(/sidebar-labels #shell-rail \.rail-tab\s*\{[\s\S]*min-height: 44px[\s\S]*padding: 4px 12px/.test(railHtml)
       && /rail-tab:not\(\[data-tab="overview"\]\)[\s\S]*height: 52px !important[\s\S]*flex: 0 0 52px !important[\s\S]*align-items: center !important/.test(railHtml)
-      && /rail-tablist-scroll > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*max-height: 52px !important/.test(railHtml)
+      // The SCROLL rows are the fixed 50px track (label plus subtext, no gap).
+      && /rail-tablist-scroll > li:not\(\.rail-section-label\):not\(\.rail-separator\)[\s\S]*max-height: 50px !important/.test(railHtml)
       && /rail-bottom-pinned \.rail-tablist\s*\{[\s\S]*flex: 0 0 auto !important[\s\S]*height: auto !important/.test(railHtml)
-      && /sidebar-labels #shell-rail \.rail-bottom-pinned \.rail-tablist > li:not\(\.rail-separator\):not\(\.rail-section-label\)[\s\S]*max-height: 52px !important/.test(railHtml)
+      // The FOOTER rows are NOT capped: its items keep a 52px floor and may grow
+      // for the translated subtext the footer tool tab now carries, so a long
+      // Spanish line is drawn instead of clipped.
+      && /sidebar-labels #shell-rail \.rail-bottom-pinned \.rail-tablist > li:not\(\.rail-separator\):not\(\.rail-section-label\)[\s\S]*min-height: 52px !important[\s\S]*max-height: none !important/.test(railHtml)
       && /#shell-rail \.rail-tab\s*\{[\s\S]*height: 100% !important/.test(railHtml)
       && /#shell-rail \.rail-tab\s*\{[\s\S]*margin: 0 !important/.test(railHtml),
       'labels mode keeps normal two-line rows at a centered 52px track while compact mode retains its original sizing contract');
@@ -5487,7 +5495,9 @@ async function runTests() {
       && railMountsSrc.includes('rail-tab-subtext')
       && railMountsSrc.includes('_railSubtext(tab.id')
       && railMountsSrc.includes('data-i18n="sidebar.tab.')
-      && railMountsSrc.includes('data-i18n-aria-label="sidebar.cat.'),
+      // Category headings are decorative rows (the tablist's own group label
+      // carries the grouping), so their localized hook sits on the visible text.
+      && railMountsSrc.includes('data-i18n="sidebar.cat.'),
       'labels mode renders localized labels and subtexts for every rail row');
     // The shell's own doors (Preferences, Active, Map, Journal, …) are not
     // plugin surfaces, so they have no catalogue description to borrow — they
