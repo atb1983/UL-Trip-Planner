@@ -839,7 +839,7 @@ function _applyTopbarTempGrade(tempEl, tempValue) {
 // a real key's temperature.
 function _fetchTopbarCurrentTemp(weatherPill, opts) {
   if (!weatherPill || typeof window === 'undefined') return;
-  opts = opts || {};
+  if (opts == null) opts = {};
   try {
     if (typeof window.cachedRpc !== 'function') return;
     var home = _resolveHomeCoords();
@@ -878,7 +878,7 @@ function _fetchTopbarCurrentTemp(weatherPill, opts) {
 }
 
 function globalRefreshTopbarWeather(opts) {
-  opts = opts || {};
+  if (opts == null) opts = {};
   try {
     var container = document.getElementById('shell-topbar');
     if (!container) return;
@@ -3774,7 +3774,7 @@ function globalMountFooter(container) {
   const _gpsMockStep = function () {
     try {
       const st = _gpsGet();
-      const m = st.mock || {};
+      const m = st.mock == null ? {} : st.mock;
       if (!m.enabled) return;
       const mode = m.movement || 'none';
       const speedMps = mode === 'walk' ? 1.4 : mode === 'run' ? 3 : mode === 'cycle' ? 6 : 0;
@@ -3799,7 +3799,7 @@ function globalMountFooter(container) {
   const _gpsEnsureMockMove = function () {
     try {
       const st = _gpsGet();
-      const m = st.mock || {};
+      const m = st.mock == null ? {} : st.mock;
       const shouldRun = !!m.enabled && m.movement && m.movement !== 'none' && Number.isFinite(m.lat) && Number.isFinite(m.lon);
       if (shouldRun) {
         if (!_gpsMockMoveTimer) _gpsMockMoveTimer = setInterval(_gpsMockStep, 1000);
@@ -3826,7 +3826,7 @@ function globalMountFooter(container) {
       if (typeof _isDevUser === 'function' && !_isDevUser()) return;
       const saved = _gpsMockPref();
       if (!saved) return;
-      const cur = st.mock || {};
+      const cur = st.mock == null ? {} : st.mock;
       const blank = !cur.enabled && cur.lat == null && cur.lon == null
         && (!cur.movement || cur.movement === 'none');
       if (!blank) return;
@@ -3836,7 +3836,7 @@ function globalMountFooter(container) {
     } catch (_) { /* a preference that cannot be read is a preference unset */ }
   };
   const _gpsSet = function (patch, opts) {
-    const st = Object.assign(_gpsGet(), patch || {});
+    const st = Object.assign(_gpsGet(), patch == null ? {} : patch);
     try { if (typeof window !== 'undefined') window.__tdGpsState = st; } catch (_) {}
     // The simulator's settings survive the reload; a MOVING fix does not need
     // to — writing the store every simulated second is a quota gamble for no
@@ -4064,7 +4064,8 @@ function globalMountFooter(container) {
       try {
         const fixes = (GT && typeof GT.getFixes === 'function') ? (GT.getFixes() || []) : [];
         if (fixes.length >= 2 && GT && typeof GT.trailStats === 'function') {
-          const m = Number((GT.trailStats(fixes) || {}).distanceM);
+          const stats = GT.trailStats(fixes);
+          const m = Number(stats && stats.distanceM);
           if (isFinite(m) && m > 0) {
             // Metres under a kilometre, one decimal above it — the same wording
             // the on-route HUD uses for a distance.
@@ -4273,7 +4274,7 @@ function globalMountFooter(container) {
         start: _gpsStart,
         stop: _gpsStop,
         isTripRecordingAllowed: _gpsTripRecordingAllowed,
-        setMock: function (patch) { const st = _gpsGet(); _gpsSet({ mock: Object.assign({}, st.mock, patch || {}) }); },
+        setMock: function (patch) { const st = _gpsGet(); _gpsSet({ mock: Object.assign({}, st.mock, patch == null ? {} : patch) }); },
         getFix: function (opts) {
           const timeoutMs = Math.max(1000, Number(opts && opts.timeout) || 12000);
           return new Promise(function (resolve, reject) {

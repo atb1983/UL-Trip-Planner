@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "83fa423866ffd224",
+      "dest": "3cd236f2f394d7fe",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -115,7 +115,7 @@
         "src/panels/GearClosetPanel.css": "f35593cc769faf33",
         "src/panels/GearClosetPanel.mjs": "1d792cb3e302e8ec",
         "src/panels/GearOptimizerPanel.css": "5e34802ce9cb551d",
-        "src/panels/GearOptimizerPanel.mjs": "3a9f9e4aa6728db2",
+        "src/panels/GearOptimizerPanel.mjs": "6a3dcea835cd4b2b",
         "src/panels/HistoryPanel.css": "313a107d153d97dc",
         "src/panels/HistoryPanel.mjs": "ea89a2aeb45b6fd6",
         "src/panels/HydrationAndNutritionTrackerPanel.css": "a0f60f66bbeed168",
@@ -168,7 +168,7 @@
         "src/shell/AppEventBus.mjs": "81d5b2718527c5f0",
         "src/shell/InspectorSlot.mjs": "c3df2a489f754399",
         "src/shell/TripDialedBridge.mjs": "a965d19688145770",
-        "src/shell/chrome/ChromeMounts.mjs": "d63c561e3fb09034",
+        "src/shell/chrome/ChromeMounts.mjs": "72fdc56c69036324",
         "src/shell/chrome/CommandPalette.mjs": "8c7a2be1ccbc703a",
         "src/shell/chrome/Footer.html": "b6a4ded03588a77a",
         "src/shell/chrome/MobileBar.mjs": "8e4836ded921079c",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "a77ae6fe9dc52e26",
+        "src/utils/ver.html": "58ec38b4fd2652af",
         "src/views/ActiveTripView.html": "f4848a9ffd8024a5",
         "src/views/ActiveTripView.mjs": "b38024d8f7d9a4ca",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "a46c310025e456b7",
+      "dest": "8021429c4ff8780e",
       "inputs": {
         "src/views/Landing.html": "645011295865cd9d"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "0138172e42243307",
+      "dest": "7743b96252103925",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"
