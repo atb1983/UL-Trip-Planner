@@ -1111,68 +1111,18 @@
   function _activityCounts() {
     if (_mode === 'manual') return _closetActivityCounts();
     var catKey = _activeCat;
-    var cat = CATS[catKey] || NO_ENTRY;
-    var pool = _searchFiltered(cat.items || []);
-    var owned = _ownedNames(catKey);
-    var names = {};
-    var chipActs = [];
-    function mark(name, acts) {
-      if (!name) return;
-      var rec = names[name] || (names[name] = {});
-      // AN ANY-ACTIVITY ROW IS DRAWN FOR EVERY CHIP, so it is counted for every
-      // chip: `_itemFitsAct` and `matchForBandActivity` both admit `any` under a
-      // specific activity, and a badge that read 0 above a list of six rows would
-      // be the same "the filter looks inert" report the recommendations fix.
-      var list = acts;
-      var anyAct = false;
-      for (var a0 = 0; a0 < acts.length; a0++) if (_normActivityId(acts[a0]) === 'any') anyAct = true;
-      if (anyAct && chipActs.length) list = chipActs;
-      for (var i = 0; i < list.length; i++) {
-        var key = _normActivityId(list[i]);
-        if (!key || key === 'any' || rec[key]) continue;
-        rec[key] = true;
-      }
-    }
-    // A mapped closet row carries its activities already normalized on `act`
-    // (see `_mapCloset`), so the badge and the matrix read one vocabulary.
-    for (var i = 0; i < pool.length; i++) {
-      mark(pool[i].name, (pool[i].act && pool[i].act.length) ? pool[i].act : ['any']);
-    }
-    if (GK && typeof GK.suggestFor === 'function') {
-      var order = (Array.isArray(GK.ACT_DISPLAY_ORDER) && GK.ACT_DISPLAY_ORDER.length)
-        ? GK.ACT_DISPLAY_ORDER
-        : ['walk', 'hiking', 'cycling', 'running'];
-      for (var oi = 0; oi < order.length; oi++) {
-        var ok = _normActivityId(order[oi]);
-        if (ok && ok !== 'any' && chipActs.indexOf(ok) === -1) chipActs.push(ok);
-      }
-      var everyShape = !_simActive() && typeof GK.suggestForComplete === 'function';
-      var liveBand = _bandForTemp(_simTemp);
-      for (var a = 0; a < order.length; a++) {
-        var actKey = _normActivityId(order[a]);
-        if (!actKey || actKey === 'any') continue;
-        var rows = everyShape
-          ? GK.suggestForComplete(catKey, actKey, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts())
-          : GK.suggestFor(catKey, liveBand, actKey, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts());
-        for (var r = 0; r < rows.length; r++) {
-          var row = rows[r];
-          if (!row || !row.name) continue;
-          if (owned[_nameKey(row.name)] === true) continue;
-          if (!_searchOk(row)) continue;
-          mark(row.name, (row.act && row.act.length) ? row.act : ['any']);
-        }
-      }
-    }
     var buckets = {};
-    var total = 0;
-    for (var nm in names) {
-      if (!Object.prototype.hasOwnProperty.call(names, nm)) continue;
-      total++;
-      for (var b in names[nm]) {
-        if (!Object.prototype.hasOwnProperty.call(names[nm], b)) continue;
-        buckets[b] = (buckets[b] || 0) + 1;
-      }
+    var order = (GK && Array.isArray(GK.ACT_DISPLAY_ORDER) && GK.ACT_DISPLAY_ORDER.length)
+      ? GK.ACT_DISPLAY_ORDER
+      : ['walk', 'hiking', 'cycling', 'running'];
+    for (var i = 0; i < order.length; i++) {
+      var key = _normActivityId(order[i]);
+      if (!key || key === 'any') continue;
+      buckets[key] = _railViewItems(catKey, [{ key: key }], { ignoreActiveAct: true }).length;
     }
+    // "All Activities" is no narrowing at all: the union over the axis the
+    // category's matrix draws, which is the same set its rail tab states.
+    var total = _railViewItems(catKey, _activityAxis(catKey), { ignoreActiveAct: true }).length;
     return { total: total, buckets: buckets };
   }
 
@@ -3688,12 +3638,16 @@
   // shows every band, so the union is unchanged there.
   // `acts` is the activity axis to project over (the rail computes it
   // once — it is category-independent once a category HAS activities).
-  function _railViewItems(catKey, acts) {
+  function _railViewItems(catKey, acts, opts) {
     var cat = CATS[catKey] || NO_ENTRY;
     var pool = _searchFiltered(cat.items);
+    // `ignoreActiveAct` asks the question WITHOUT the chip's own narrowing — the
+    // per-chip badges count "what would this chip draw", and a projection that
+    // first dropped every other activity's rows could not answer that.
+    var respectAct = !(opts && opts.ignoreActiveAct);
     // The unit of filtering is the ITEM, not the category's axis: a kit list
     // answers the activity chip the same way a matrix column does.
-    if (_activeAct !== 'all') pool = pool.filter(function (it) { return _itemFitsAct(it, _activeAct); });
+    if (respectAct && _activeAct !== 'all') pool = pool.filter(function (it) { return _itemFitsAct(it, _activeAct); });
     var seen = {};
     var out = [];
     function add(it) { if (it && !seen[it.name]) { seen[it.name] = true; out.push(it); } }
@@ -3712,7 +3666,7 @@
     // The Activity chip narrows the rows the same way it narrows this badge.
     // A category with no activity axis of its own is projected on its single
     // 'any' pseudo-row, which is what its cells render.
-    if (_activeAct !== 'all' && (_catHasActivityAxis(catKey) || _isKit(catKey))) {
+    if (respectAct && _activeAct !== 'all' && (_catHasActivityAxis(catKey) || _isKit(catKey))) {
       // Even a kit category with no axis of its own is projected on the chosen
       // activity when the user picked one, so the badge narrows with the list.
       axis = [{ key: _activeAct }];
@@ -4380,17 +4334,17 @@
   // different count/weight; when both say the same thing, the rail is enough.
   function _railActsFor(key) {
     if (!_activitiesPluginEnabled()) return [{ key: 'any' }];
-    // A category with no axis of its own is projected on ONE row — the chosen
-    // activity when there is one — so the rail weight describes the filtered
-    // list rather than the unfiltered one.
-    if (!_catHasActivityAxis(key) && !_isKit(key)) return [{ key: 'any' }];
-    if (!_catHasActivityAxis(key)) {
-      // No single activity chosen → the kit list's own pseudo-row, so nothing is
-      // narrowed (the same projection those categories carried before).
-      var kitAct = _activeAct;
-      if (kitAct === 'all') kitAct = 'any';
-      return [{ key: kitAct }];
-    }
+    // THE MATRIX'S OWN AXIS. Each tab is projected on exactly the axis its cells
+    // would be drawn on — `_activityAxis` is the one function that builds it
+    // (the active category's copy is `_ACTS`), so the count and the weight can
+    // no longer describe a different set of rows than the table below them.
+    //
+    // This used to fall back to a single 'any' pseudo-row for every category
+    // whose ENGINE PROFILE has no activity axis, while the matrix still drew a
+    // row per activity: the rail then dropped every band-rated row the table
+    // showed (user report 2026-12-13: "the pills badge counters and weight are
+    // wrong, don't match the table info or data" — Pack read 150 g over 4 items
+    // above a matrix carrying eight).
     return _activityAxis(key);
   }
 
