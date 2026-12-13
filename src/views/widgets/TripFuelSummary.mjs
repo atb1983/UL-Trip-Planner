@@ -392,6 +392,21 @@ export function renderTripFuelSummary(opts) {
         gatherL = _split.capped ? Number(_split.gatherL) : 0;
       }
     }
+    // THE TILE STATES THE PLAN THE PLANNER STEPPED (user report 2026-12-13: this
+    // tile said "1.1 L · Water left" while the on-trail dialog beside it said
+    // "5.2 / 5.2 L" for one trip). `waterCarrySplit(_plan)` prices the plan the
+    // DRAFT holds; the litres the person stepped to live in the plan adjust, and
+    // the planner's own seam reads them. It is the same owner, not a second
+    // model — the tile asks it, so both surfaces state one bottle.
+    var _hnpPanel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
+    if (_hnpPanel && typeof _hnpPanel.planWaterCarryL === 'function') {
+      var _steppedPack = Number(_hnpPanel.planWaterCarryL());
+      if (isFinite(_steppedPack) && _steppedPack > 0) {
+        if (_steppedPack > needL) needL = _steppedPack;
+        packL = _steppedPack;
+        gatherL = Math.max(0, Math.round((needL - packL) * 10) / 10);
+      }
+    }
   } catch (_) { /* no plan: state what the rows state */ }
   // CONSUMED AND LEFT, on trail only. AND THE LEFT FIGURE LEADS. The remainder
   // is the headline in the tile's own unit, the caption says "left" in words,

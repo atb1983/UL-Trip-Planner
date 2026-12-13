@@ -2398,7 +2398,31 @@ function splitConsumables(result) {
     if (petsStatedL > 0) statedPetWaterL = Math.round(petsStatedL * 100) / 100;
   }
   humanWaterL = clamp(humanWaterL, 0, Math.max(0, totalWater));
-  humanFoodKg = clamp(humanFoodKg, 0, Math.max(0, totalFoodKg));
+  // THE ANIMALS' FOOD SURVIVES A HUMAN FIGURE THAT COVERS THE BAG (user report
+  // 2026-12-13: the on-trail dialog listed no Pet Food row while the plan fed a
+  // pet). The split below is `foodKg − humanFoodKg`, so a human figure that
+  // reached the whole bag (a stepped human mass, a snapshot that published only
+  // the people's picks) left the pet at ZERO and the row vanished — while the
+  // pet's kcal still produced a "Feed your pet" advice row. The pets' own priced
+  // energy states their share, at the same `kcal → kg` rate the bag was priced
+  // at, and it is the FLOOR: a remainder larger than it still wins, and the
+  // people keep the rest of the same bag (the two parts never sum past it).
+  var statedPetFoodKg = 0;
+  try {
+    if (typeof result.petFoodKg === 'number' && isFinite(result.petFoodKg) && result.petFoodKg > 0) {
+      statedPetFoodKg = result.petFoodKg;
+    } else if (Array.isArray(result.pets) && totalFoodKg > 0 && totalKcal > 0) {
+      var petsKcalStated = 0;
+      for (var pfi = 0; pfi < result.pets.length; pfi++) {
+        var petFoodMember = result.pets[pfi];
+        var petKcal = Number(petFoodMember && petFoodMember.calories);
+        if (isFinite(petKcal) && petKcal > 0) petsKcalStated += petKcal;
+      }
+      if (petsKcalStated > 0) statedPetFoodKg = totalFoodKg * (petsKcalStated / totalKcal);
+    }
+  } catch (_) { statedPetFoodKg = 0; }
+  var petFoodKgStated = Math.round(Math.max(0, Math.max(0, totalFoodKg) - humanFoodKg, statedPetFoodKg) * 100) / 100;
+  humanFoodKg = clamp(humanFoodKg, 0, Math.max(0, totalFoodKg - petFoodKgStated));
   return {
     humanWaterL: Math.round(humanWaterL * 10) / 10,
     // 0.01 L granularity: tens of millilitres are a real amount on a short
@@ -2412,7 +2436,7 @@ function splitConsumables(result) {
       ? Math.max(statedPetWaterL, Math.max(0, Math.max(0, totalWater) - humanWaterL))
       : Math.max(0, Math.max(0, totalWater) - humanWaterL)) * 100) / 100,
     humanFoodKg: Math.round(humanFoodKg * 100) / 100,
-    petFoodKg: Math.round((Math.max(0, totalFoodKg) - humanFoodKg) * 100) / 100
+    petFoodKg: petFoodKgStated
   };
 }
 
