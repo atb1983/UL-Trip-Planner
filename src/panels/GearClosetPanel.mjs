@@ -670,11 +670,23 @@
     'Bivy': 'panel.gearCloset.sub.bivy',
     'Bottle': 'panel.gearCloset.sub.bottle',
     'Bottoms': 'panel.gearCloset.sub.bottoms',
+    // The companion's own kit filings and the two new Other catch-alls (user
+    // request 2026-12-13: "add more subcategories for the companion category …
+    // also for essentials and … others"). Every one is a WORD, so it needs both
+    // locales.
+    'Comfort': 'panel.gearCloset.sub.comfort',
     'Cookware': 'panel.gearCloset.sub.cookware',
+    'Documents': 'panel.gearCloset.sub.documents',
+    'Dog Clothing': 'panel.gearCloset.sub.dogClothing',
+    'Dog First Aid': 'panel.gearCloset.sub.dogFirstAid',
+    'Dog Food': 'panel.gearCloset.sub.dogFood',
     'Dog Gear': 'panel.gearCloset.sub.dogGear',
+    'Dog Hydration': 'panel.gearCloset.sub.dogHydration',
     'Dog Sleep': 'panel.gearCloset.sub.dogSleep',
+    'Emergency': 'panel.gearCloset.sub.emergency',
     'Electronics': 'panel.gearCloset.sub.electronics',
     'Filter': 'panel.gearCloset.sub.filter',
+    'Fire': 'panel.gearCloset.sub.fire',
     'First Aid': 'panel.gearCloset.sub.firstAid',
     'Food': 'panel.gearCloset.sub.food',
     'Gloves': 'panel.gearCloset.sub.gloves',
@@ -693,6 +705,8 @@
     'Pad': 'panel.gearCloset.sub.pad',
     'Repair': 'panel.gearCloset.sub.repair',
     'Shell': 'panel.gearCloset.sub.shell',
+    'Tools': 'panel.gearCloset.sub.tools',
+    'Waste': 'panel.gearCloset.sub.waste',
     'Shoes': 'panel.gearCloset.sub.shoes',
     'Socks': 'panel.gearCloset.sub.socks',
     'Poles': 'panel.gearCloset.sub.poles',

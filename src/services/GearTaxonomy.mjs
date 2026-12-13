@@ -156,7 +156,15 @@ const CATEGORIES = Object.freeze({
   },
   'Companion': {
     label: 'Companion', icon: '🐕', color: '#52d399',
-    subs: Object.freeze(['Dog Gear', 'Dog Sleep']),
+    // A DOG'S KIT IS NOT ONE BUCKET (user request 2026-12-13: "add more
+    // subcategories for the companion category"). Two filings held the whole
+    // companion's gear, so a dog's food, water, first-aid kit and coat all sat
+    // under 'Dog Gear' and no list could show what the dog carries. Each filing
+    // is its own answer a trip can pack, and every one is a FILING target only
+    // — the engine still classifies the role from the name.
+    subs: Object.freeze([
+      'Dog Clothing', 'Dog First Aid', 'Dog Food', 'Dog Gear', 'Dog Hydration', 'Dog Sleep',
+    ]),
   },
   'Sleep': {
     label: 'Sleep', icon: '🛌', color: '#a78bfa',
@@ -211,6 +219,11 @@ const CATEGORIES = Object.freeze({
   },
   'Essentials': {
     label: 'Essentials', icon: '🧭', color: '#f59e0b',
+    // FOUR MORE FILINGS (user request 2026-12-13: "also for essentials"). A
+    // knife, a fire source, a rescue beacon and the trip papers had no home but
+    // 'Repair' or 'First Aid', so the list could not show them apart. They are
+    // filing targets: no role claims them, and the engine still reads each row's
+    // job from its name.
     // NO 'Pack' sub: a backpack is its own CATEGORY (`BACKPACK` above), not an
     // Essentials subcategory (user request: "Backpack has its own category
     // called Backpack … remove the Essentials > Backpack subcategory"). Items
@@ -240,7 +253,10 @@ const CATEGORIES = Object.freeze({
     // longer one of this category's own subs, so `resolveCategory`'s unique-owner
     // rule relocates them to Other on read, and the one-pass heal rewrites the
     // stored category.
-    subs: Object.freeze(['First Aid', 'Headlamp', 'Mobile', 'Navigation', 'Poles', 'Repair', 'Sun Protection']),
+    subs: Object.freeze([
+      'Documents', 'Emergency', 'Fire', 'First Aid', 'Headlamp', 'Mobile',
+      'Navigation', 'Poles', 'Repair', 'Sun Protection', 'Tools',
+    ]),
   },
   'Other': {
     label: 'Other', icon: '📦', color: '#94a3b8',
@@ -261,7 +277,11 @@ const CATEGORIES = Object.freeze({
     // sub is not — and it lives in the taxonomy so every surface that draws
     // Other's subs (closet chips, editor picker, pack groups, optimizer
     // columns) states the same three without a private copy.
-    subs: Object.freeze(['Any', 'Electronics', 'Hygiene']),
+    // …and two more catch-alls beside them (user request 2026-12-13: "also for
+    // … others"): 'Comfort' for a camp chair, a pillow or a book, and 'Waste' for
+    // the trash bag and the used-fuel canister — things a trip packs and counts
+    // but no named filing answers.
+    subs: Object.freeze(['Any', 'Comfort', 'Electronics', 'Hygiene', 'Waste']),
   },
 });
 
