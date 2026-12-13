@@ -1782,19 +1782,24 @@ function _tierWord(which) {
    *
    * @param {object} categorized  category → the OWNED rows (decides which tabs
    *   exist and their order — GearTaxonomy rank, Backpack first)
-   * @param {object} rowCounts    category → how many rows the BODY renders for
+      * @param {object} rowCounts    category → how many rows the BODY renders for
    *   it. Deliberately a different collection from `categorized`: the body also
    *   draws the gap-fill/recommendation rows and the derived hydration rows, so
    *   counting `categorized` made every tab read low next to its own group
    *   header ("All Categories 18" over 24 rows; Clothing 5 vs "6 left").
-   * @param {number} totalRows    the same rows, summed * @param {string} activeFilter
- * @param {number} [planCount]  how many rows the plan's own section carries
- *   (`_lastPlanCount()`, set by the builder that emits the band). The plan's
- *   rows are not gear categories — they are one provenance band after the
- *   groups — so their pill is written here as a last, optional tab.
+   * @param {string} activeFilter
+ *
+ * "ALL CATEGORIES" IS THE SUM OF THE TABS BESIDE IT (user report 2026-12-13:
+ * "all categories got the wrong badge counter number — I think it is taking into
+ * account hydration and nutrition rows"). It was handed the list's total, which
+ * added the H&N plan band (six mirror rows of the planner card): the strip then
+ * read "All 25" over tabs that summed to 19, and the six rows behind the gap had
+ * no pill to explain them since the band's own pill was removed (2026-12-12) —
+ * they are the planner's plan, not a gear category. The band states its rows in
+ * its own header; the strip counts gear.
  */
 
-function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCount) {
+function _buildFilterBar(categorized, rowCounts, activeFilter) {
     activeFilter = activeFilter || 'all';
     var barOrder = _catOrder();
     var catNames = Object.keys(categorized || {}).sort(function (a, b) {
@@ -1802,11 +1807,19 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       var bk = _catKey(b);
       return (barOrder[ak] != null ? barOrder[ak] : 99) - (barOrder[bk] != null ? barOrder[bk] : 99);
     });
-    var totalCount = typeof totalRows === 'number' ? totalRows : 0;
     var countFor = function (cat) {
       if (rowCounts && Object.prototype.hasOwnProperty.call(rowCounts, cat)) return rowCounts[cat];
       return (categorized[cat] || []).length;
     };
+    // The per-category counts FIRST, because the All tab is their sum: one
+    // number, one collection — the tabs the reader can press.
+    var totalCount = 0;
+    var tabCounts = [];
+    for (var t = 0; t < catNames.length; t++) {
+      var tc = Number(countFor(catNames[t])) || 0;
+      tabCounts.push(tc);
+      totalCount += tc;
+    }
     // "All Categories" is COPY, not a category key (user report 2026-11-27:
     // on a Spanish screen it was the only English word left in the strip — the
     // category tabs had already been translated around it).
@@ -1815,7 +1828,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       + ' <span class="tab-count" id="countAll">' + totalCount + '</span></button>';
     for (var i = 0; i < catNames.length; i++) {
       var cn = catNames[i];
-      var count = countFor(cn);
+      var count = tabCounts[i];
       var icon = _catIcon(cn);
       var label = _catLabel(cn);
       var isActive = activeFilter === cn || activeFilter === _catKey(cn);
