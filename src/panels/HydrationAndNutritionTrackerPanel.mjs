@@ -6592,6 +6592,27 @@
           // ONE builder for the row and the details pane (`_cookChipHtml`), so
           // "Hot" is the same word, icon and tint on both surfaces.
           var cookChip = _cookChipHtml(meal.kind);
+          // HOW MUCH WATER THIS SERVING TAKES (user request 2026-12-13:
+          // "mention how much water we need"). A row that only said "Hot" left
+          // the reader to guess whether the meal wanted a splash or half a
+          // litre — and the trip's water plan already prices exactly this
+          // figure. It is asked from its ONE owner (`MealPlanner.mealWaterMl`:
+          // the meal's own amount when it has one, else the kind's default), so
+          // the row and the plan cannot disagree. A no-cook meal needs none and
+          // draws no chip.
+          var waterMl = 0;
+          try {
+            var _mpWater = _planner();
+            if (_mpWater && typeof _mpWater.mealWaterMl === 'function') {
+              waterMl = Math.max(0, Math.round(Number(_mpWater.mealWaterMl(meal)) || 0));
+            }
+          } catch (_) { waterMl = 0; }
+          var waterChip = waterMl > 0
+            ? '<span class="hnp-idea-water" title="' + _esc(_t('panel.hydrationNutrition.rowWaterTitle',
+              'Water this one serving takes to make')) + '"><span aria-hidden="true">💧</span> ' +
+              _esc(_t('panel.hydrationNutrition.rowWater', '{ml} ml water').replace('{ml}', String(waterMl))) +
+              '</span>'
+            : '';
           // Built first, escaped ONCE: an attribute is text, so the pieces are
           // joined as plain strings and the whole label goes through `_esc`.
           var detailAria = _t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name) +
@@ -6738,6 +6759,7 @@
                   ? '<span class="hnp-idea-picked">' + _esc(_t('panel.hydrationNutrition.inTrip', '{n} in trip').replace('{n}', String(picked))) + '</span>'
                   : '') +
                 cookChip +
+                waterChip +
                 '<span class="hnp-fit ' + _fitClass(rowFitCls) + '">' + _esc(rowFitTxt) + '</span>' +
               '</div>' +
             '</div>' +

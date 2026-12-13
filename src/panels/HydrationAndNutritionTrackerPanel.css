@@ -384,6 +384,10 @@
 .hnp-idea-band{border-color:rgba(167,139,250,.4);background:rgba(167,139,250,.14);color:#ddd6fe}
 .hnp-details-meta[data-hnp-detail-traits]{color:#cbd5e1}
 .hnp-idea-cook.is-hot{border-color:rgba(251,146,60,.34);background:rgba(251,146,60,.12);color:#fed7aa}
+/* The water a serving takes to make — a FACT pill beside the cooking mode, in
+   the water family's blue. Text, never colour alone (user request 2026-12-13:
+   "mention how much water we need"). */
+.hnp-idea-water{flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;border:1px solid rgba(56,189,248,.32);background:rgba(56,189,248,.12);color:#bae6fd;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap}
 
 /* The row's ⋯ sits at the same weight as the ＋ beside it, and a touch
    narrower: the row is name + meta + fit + two 40px controls, and at 320px every
