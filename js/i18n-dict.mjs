@@ -2777,6 +2777,18 @@ const TD_ATTR_BRIDGE_DICT = {
     // confirmBare) all read the checklist-progress seam.
     'widget.gearpack.badgeEmpty': 'No items yet',
     'widget.gearpack.packedLabel': 'Packed',
+    // Pack notes and the demo-data dialog. Each was read through the dictionary
+    // with an English fallback and had no entry, so a Spanish reader got the
+    // English sentence and the English paywall copy.
+    'widget.gearpack.gear': 'Gear',
+    'widget.gearpack.planMirrorNote': 'Read-only: these rows come from your Hydration & Nutrition plan. Change the amounts there.',
+    'widget.gearpack.modal.deadweight.pct': ' ({pct}% of pack)',
+    'widget.gearpack.modal.deadweight.nextTripTip': 'These {n} items saved {wt}. Consider leaving them behind for similar conditions.',
+    'widget.gearpack.modal.deadweight.noneUnused': 'Nothing marked unused — turn the filter off to see the whole pack.',
+    'widget.gearpack.demo.dialog.title': 'Demo gear recommendations',
+    'widget.gearpack.demo.dialog.body': 'Gear picks are estimated from typical trip profiles, not live conditions, because an OpenWeather API key is not connected yet. Add your free key to match layers and pack weight to real weather at your destination.',
+    'widget.gearpack.demo.dialog.dismiss': 'Got it',
+    'widget.gearpack.demo.action.apiKey': 'Add API key',
     'widget.gearpack.mobileBar.up': 'Up',
     // The COLLAPSED Gear Pack card's one reading (GearPackRender
     // .gpMiniReading, shared by the interactive card and the read-only
@@ -17137,6 +17149,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.manualEmptyAction': 'Buscar en tu armario',
     'widget.gearpack.badgeEmpty': 'Aún no hay nada',
     'widget.gearpack.packedLabel': 'Empacado',
+    'widget.gearpack.gear': 'Equipo',
+    'widget.gearpack.planMirrorNote': 'Solo lectura: estas filas vienen de tu plan de hidratación y nutrición. Cambia las cantidades allí.',
+    'widget.gearpack.modal.deadweight.pct': ' ({pct}% del macuto)',
+    'widget.gearpack.modal.deadweight.nextTripTip': 'Estos {n} objetos sumaron {wt}. Plantéate dejarlos en casa en condiciones parecidas.',
+    'widget.gearpack.modal.deadweight.noneUnused': 'Nada marcado como no usado: desactiva el filtro para ver el macuto completo.',
+    'widget.gearpack.demo.dialog.title': 'Recomendaciones de equipo de demostración',
+    'widget.gearpack.demo.dialog.body': 'Las propuestas de equipo se calculan con perfiles típicos de viaje, no con el clima real, porque aún no hay una clave de OpenWeather conectada. Añade tu clave gratuita para ajustar capas y peso del macuto al clima real de tu destino.',
+    'widget.gearpack.demo.dialog.dismiss': 'Entendido',
+    'widget.gearpack.demo.action.apiKey': 'Añadir clave API',
     'widget.gearpack.mobileBar.up': 'Arriba',
     'widget.gearpack.miniNonePacked': 'Aún no has preparado nada',
     'widget.gearpack.miniUnconfirmed': 'Equipo sin confirmar',
