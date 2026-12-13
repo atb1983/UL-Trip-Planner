@@ -611,11 +611,29 @@ function _buildBodyHtml() {
     bodyHtml = items.join('');
   }
 
+  // THE ONE DESTRUCTIVE ACTION, IN THE FOOTER (2026-12-13). The header carries
+  // mark-all and settings, the rows carry dismiss — and `clearAll()` had NO
+  // control at all: the panel said "Clear-all lives in the footer only" while the
+  // footer had been dropped, so the only way to empty the feed was one press per
+  // row and `NotificationFeed.clearAll` was dead code. The footer is back, drawn
+  // only when there is something to clear.
+  var footerHtml = total > 0
+    ? '<div class="notif-feed-footer">'
+      + '<button type="button" class="notif-feed-btn notif-feed-clear-all notif-feed-footer-clear"'
+      + ' title="' + _nfEscHtml(_nfT('notif.feed.clearAll', 'Clear all')) + '"'
+      + ' aria-label="' + _nfEscHtml(_nfT('notif.feed.clearAll', 'Clear all')) + '">'
+      + _nfSvg('x')
+      + '<span class="notif-feed-btn-lbl">' + _nfEscHtml(_nfT('notif.feed.clearAll', 'Clear all')) + '</span>'
+      + '</button>'
+      + '</div>'
+    : '';
+
   return ''
     + '<div class="notif-feed" tabindex="-1">'
     +   headerHtml
     +   upcomingHtml
     +   '<div class="notif-feed-list">' + bodyHtml + '</div>'
+    +   footerHtml
     // Bulk actions change other rows, so the result is announced from here
     // rather than by moving focus into the list.
     +   '<div class="notif-feed-status" role="status" aria-live="polite"></div>'
@@ -886,6 +904,38 @@ function _wireEvents(slotEl) {
   }
 
 
+
+  // Clear all: destructive and plural, so it asks first — the same shared
+  // confirmation the cancel-all press above uses.
+  var clearAllBtn = slotEl.querySelector('.notif-feed-clear-all');
+  if (clearAllBtn) {
+    clearAllBtn.addEventListener('click', function () {
+      var n = _undismissedEntries().length;
+      if (n < 1) return;
+      var run = function () {
+        _clearAll();
+        notificationFeedPanelMount(slotEl);
+        _nfAnnounce(slotEl, _nfT('notif.feed.clearAllDone', 'All notifications cleared'));
+      };
+      var confirm = (typeof window !== 'undefined') ? window.globalShowConfirmDialogV2 : null;
+      if (typeof confirm === 'function') {
+        try {
+          confirm({
+            title: _nfT('notif.feed.clearAllTitle', 'Clear all notifications?'),
+            message: n === 1
+              ? _nfT('notif.feed.clearAllBodyOne', 'This notification will be removed. This cannot be undone.')
+              : _nfT('notif.feed.clearAllBody', 'All {n} notifications will be removed. This cannot be undone.', { n: n }),
+            confirmLabel: _nfT('notif.feed.clearAllConfirm', 'Clear all'),
+            cancelLabel: _nfT('notif.feed.clearAllKeep', 'Keep'),
+            type: 'warning',
+            onConfirm: run
+          });
+          return;
+        } catch (_) { /* fall through to the direct clear */ }
+      }
+      run();
+    });
+  }
 
   // Mark all as read. The press is the user declaring themselves DONE with the
   // list, so it also takes every entry off the feed (user request 2026-11-27:
