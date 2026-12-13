@@ -454,7 +454,9 @@
       trash: '<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path>',
       copy: '<rect x="9" y="9" width="11" height="11" rx="2"></rect><rect x="4" y="4" width="11" height="11" rx="2"></rect>',
       export: '<path d="M12 3v12"></path><path d="m7 8 5-5 5 5"></path><path d="M5 21h14"></path>',
-      list: '<path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M3 6h.01"></path><path d="M3 12h.01"></path><path d="M3 18h.01"></path>'
+      list: '<path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M3 6h.01"></path><path d="M3 12h.01"></path><path d="M3 18h.01"></path>',
+      // The brand caption's mark (the Gear Pack's popover draws the same tag).
+      tag: '<path d="M20.6 13.4 12 22l-9-9V4h9l8.6 8.6a1.4 1.4 0 0 1 0 2z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle>'
     };
     var ul = icons['svg' + name.charAt(0).toUpperCase() + name.slice(1)];
     if (name === 'box' && icons.svgBox) ul = icons.svgBox;
@@ -8539,7 +8541,18 @@
     // seem to be shown to the left, leaving a lot of empty space to the
     // right — maybe the weight could be on the right and in a bigger text
     // font"), then the closet status badge.
-    var metaHtml = taxHtml;
+    //
+    // THE BRAND IS PART OF WHAT THE ITEM IS (user request 2026-12-13: "include
+    // the brand"). It reads as the quiet caption row the Gear Pack's popover
+    // already draws (same `.gid-meta-row--plain` + tag mark), directly under
+    // the taxonomy badges — so one closet item describes itself the same way on
+    // both surfaces. A suggestion has no brand of its own yet, so it is drawn
+    // only for a closet row, and an item with no brand draws nothing.
+    var brandHtml = (cur.raw && cur.raw.brand)
+      ? '<div class="gid-meta-row gid-meta-row--plain gid-brand"><span class="gid-meta-left">'
+        + _gopSvg('tag', '&#127991;') + ' ' + _esc(String(cur.raw.brand)) + '</span></div>'
+      : '';
+    var metaHtml = taxHtml + brandHtml;
     if (isSug) {
       // Purple NOT-IN-CLOSET marker — same signal the pack's missing rows
       // carry, so the popover's missing status reads at a glance.
