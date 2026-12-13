@@ -2131,6 +2131,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // FM-1: the phone bar's overflow sheet (five tabs + More).
     'sidebar.more': 'More',
     'sidebar.moreTitle': 'All sections',
+    'sidebar.notifications': 'Notifications',
     // The phone bar and its drawer (src/shell/chrome/MobileBar.mjs). Missing
     // here, so a Spanish surface showed the English fallback.
     'sidebar.mobileNav': 'Sections',
@@ -16319,6 +16320,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.tab.preferences': 'Preferencias',
     'sidebar.more': 'Más',
     'sidebar.moreTitle': 'Todas las secciones',
+    'sidebar.notifications': 'Notificaciones',
     'sidebar.mobileNav': 'Secciones',
     'sidebar.moreLabel': 'Menú',
     'sidebar.openSections': 'Abrir secciones',

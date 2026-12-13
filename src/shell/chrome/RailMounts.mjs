@@ -815,6 +815,20 @@ function _wireRailMoreSheet(container) {
     var t = e && e.target;
     if (!t || typeof t.closest !== 'function') return;
     if (t.closest('[data-rail-more-close]')) { setOpen(false); return; }
+    if (t.closest('[data-rail-more-notif]')) {
+      setOpen(false);
+      // The shell's own bell owns the opening (and its read state), so press it
+      // rather than growing a second copy of that logic here.
+      var bell = (typeof document !== 'undefined') ? document.getElementById('topbar-notifications') : null;
+      if (bell && typeof bell.click === 'function') { bell.click(); return; }
+      try {
+        if (typeof window !== 'undefined' && window.globalRightInspector
+            && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('notification-feed');
+        }
+      } catch (_) { /* no inspector yet: the bell is the only door */ }
+      return;
+    }
     var row = t.closest('[data-rail-more-tab]');
     if (!row) return;
     var id = row.getAttribute('data-rail-more-tab');
@@ -1441,6 +1455,15 @@ function globalMountRail(container) {
                 + '<span class="rail-more-label">' + escapeRailText(_railTabLabel(tab)) + '</span>'
                 + '</button></li>';
             }).join('')}
+            ${/* THE BELL LIVES IN THE TOPBAR, and at 640px and below the topbar is
+                 hidden: a phone had no way to reach the notification feed at all.
+                 The sheet is the phone's one menu, so the door belongs here — it
+                 presses the shell's own bell, and the feed panel is the fallback
+                 for the window before that bell is wired. */''}
+            <li><button type="button" class="rail-more-item" data-rail-more-notif="1">
+              <span class="rail-more-ico" aria-hidden="true">\uD83D\uDD14</span>
+              <span class="rail-more-label" data-i18n="sidebar.notifications">${escapeRailText(_railT('sidebar.notifications', 'Notifications'))}</span>
+            </button></li>
           </ul>
         </div>
       </div>` : '';
