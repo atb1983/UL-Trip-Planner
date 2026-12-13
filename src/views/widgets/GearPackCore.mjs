@@ -8125,8 +8125,38 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     return _isDeviceAccessoryName(it.name || it.item || it._name);
   }
 
+  /** Does this row STATE a subcategory that is not the pack itself?
+   *
+   * ONE rule for "is this row the pack" — the edit dialog's Pack Specs drawer,
+   * the pack's carry requirement and the category routing all read it: a row
+   * that states a subcategory and it is not `Pack` (or the legacy `Backpack`)
+   * is gear that RIDES IN the pack. User report 2026-12-13: "don't treat this as
+   * a backpack, as it is just an 'other' subcategory — the real backpack is the
+   * one that has the pack subcategory". A row that states no subcategory (a
+   * catalogue suggestion, a legacy row) keeps the flag/name path.
+   */
+  function _statedSubIsNotPack(it) {
+    var sub = Array.isArray(it && it.subcategory)
+      ? it.subcategory.join(' ')
+      : String((it && it.subcategory) || '');
+    if (!sub.trim()) return false;
+    var tx = _tax();
+    if (tx && typeof tx.isBackpackSubcategory === 'function') {
+      try { return !tx.isBackpackSubcategory(it.subcategory); } catch (_) { /* the regex answers */ }
+    }
+    return !/(^|>|;)\s*pack\s*$/i.test(sub);
+  }
+
   function _isCarryItem(it) {
     if (!it) return false;
+    // THE SUB DECIDES THE PACK (user report 2026-12-13: "why a PACK is not
+    // recommended here? fix it"). The flag is checked below, and the user's
+    // waist belt still carries `isBackpack: true` from an old derive — so the
+    // belt answered the CARRY requirement before the waist-belt test below could
+    // refuse it, and the Backpack group showed the belt with ✨ and an empty
+    // "✚ Pack" slot. The stated sub beats the flag, exactly as it does in the
+    // dialog that writes the flag.
+    if (_statedSubIsNotPack(it)) return false;
     // A PRODUCT THAT NAMES THE PACK IS NOT THE PACK (user report 2026-12-10:
     // "this is an other → electronics … why it was added in gear checklist as a
     // recommendation as a PACK subcategory"): a 70 g "Backpack Camera Holder
@@ -9232,16 +9262,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     // one that has the pack subcategory"). The Backpack CATEGORY also holds the
     // liner, the cover and Other accessories, so category membership and even a
     // stale flag cannot make a 26 g waist belt the trip's pack.
-    var subStated = Array.isArray(item && item.subcategory)
-      ? item.subcategory.join(' ').trim()
-      : String((item && item.subcategory) || '').trim();
-    if (subStated) {
-      var tx0 = _tax();
-      var saysPack = (tx0 && typeof tx0.isBackpackSubcategory === 'function')
-        ? !!tx0.isBackpackSubcategory(item.subcategory)
-        : /(^|>|;)\s*pack\s*$/i.test(subStated);
-      if (!saysPack) return false;
-    }
+    if (_statedSubIsNotPack(item)) return false;
     // The FLAG is not evidence when the name says the row is a mount for a
     // device (see `_isDeviceAccessoryName`): the flag is what the edit dialog
     // derives from the name, so a "Backpack Camera Holder Clip" carried
