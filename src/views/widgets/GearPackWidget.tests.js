@@ -4896,12 +4896,15 @@ async function runTests() {
     const allM = /id="countAll">(\d+)</.exec(html);
     t.assert(!!allM, 'the All Categories tab renders a count');
     const total = allM ? Number(allM[1]) : -1;
-    // "All Categories" IS the list's own total, the plan band included (user
-    // report 2026-12-03: the tab read 0 beside a card holding six plan rows).
-    // The band is part of the list, so the number the filter names is the
-    // number under it — the plan pill still states the band on its own.
-    t.assert(total === rowCount,
-      `"All Categories" (${total}) equals the rows the body renders (${rowCount})`);
+    // "All Categories" IS THE SUM OF THE GEAR TABS (user report 2026-12-13:
+    // "all categories got the wrong badge counter number — I think it is taking
+    // into account hydration and nutrition rows"). It used to be the list's own
+    // total, the H&N band included (2026-12-03 report), which read "All 25" over
+    // tabs summing to 19 once the band's pill was removed on 2026-12-12: the six
+    // mirror rows of the planner card were counted in a strip that cannot show
+    // them. The band states its rows in its own header.
+    t.assert(total === rowCount - planRowCount,
+      `"All Categories" (${total}) equals the GEAR rows the body renders (${rowCount - planRowCount} of ${rowCount})`);
 
     // Per category: the tab and the group's own "N packed · M left" are two
     // statements of the same list, so they must agree.
@@ -4913,6 +4916,11 @@ async function runTests() {
       const count = /<span class="tab-count">(\d+)<\/span>/.exec(m[2]);
       if (count) tabCounts[m[1]] = Number(count[1]);
     }
+    // …AND IT EQUALS THE TABS BESIDE IT, which is the number the reader can
+    // add up without arithmetic that the strip does not state.
+    const sumOfTabs = Object.keys(tabCounts).reduce((a, k) => a + tabCounts[k], 0);
+    t.assert(total === sumOfTabs,
+      `"All Categories" (${total}) equals the sum of the category tabs (${sumOfTabs})`);
     for (const cat of Object.keys(tabCounts)) {
       // The plan pill names a PROVENANCE, not a category: there is no
       // `data-gp-cat="__hydnp"` group to compare it against, and its own
