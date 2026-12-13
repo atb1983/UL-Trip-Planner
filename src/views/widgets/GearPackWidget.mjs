@@ -14368,11 +14368,12 @@ function mountGearPackWidget(slotEl, props) {
       // both surfaces render the identical dialog (user request).
       // The item detail must be 100% OPAQUE (user request). Solid background
       // + full opacity + NO backdrop-filter on the popover itself.
-      // 288px, not 260: the shared dialog's action row is three labelled
-      // buttons (Swap · Add · Remove) and at 260 the last one was clipped by the
-      // panel's own edge (user report 2026-11-29 — see GearItemDetail.css(),
-      // which now also wraps the row when a label needs more than its column).
-      '.gp-detail-pop, .detail-hover, .gid-pop { display:none; position:absolute; right:4px; top:calc(100% - 6px); width:288px; max-width:min(288px,calc(100vw - 24px)); background:#131d2f !important; opacity:1 !important; border:1px solid #2a3a5c; border-radius:var(--radius,12px); padding:12px; box-shadow:0 20px 48px rgba(0,0,0,0.9); z-index:1000; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; } ' +
+      // 344px: the shared dialog carries a name, a photo + chip band and three
+      // labelled actions, and 288 left the middle of the card empty while the
+      // rows above and below it were full (user request 2026-12-13: "be free to
+      // make it a bit wider"). It still gives way to the viewport on a narrow
+      // screen, where the chip band and the action row wrap instead.
+      '.gp-detail-pop, .detail-hover, .gid-pop { display:none; position:absolute; right:4px; top:calc(100% - 6px); width:344px; max-width:min(344px,calc(100vw - 24px)); background:#131d2f !important; opacity:1 !important; border:1px solid #2a3a5c; border-radius:var(--radius,12px); padding:12px; box-shadow:0 20px 48px rgba(0,0,0,0.9); z-index:1000; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; } ' +
       '.gp-item.popover-open .gp-detail-pop, .gp-item.popover-open .detail-hover, .gp-item.popover-open .gid-pop { display:block !important; background:#131d2f !important; opacity:1 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; } ' +
       // `hidden` must win over the open state (user request: acting on a row
       // makes its details disappear). Every hide site also drops
