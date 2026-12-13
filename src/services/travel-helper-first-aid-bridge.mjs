@@ -145,18 +145,35 @@ function kitRecord(plan) {
  *  procedure. The totals sentence that used to open this list is gone with the
  *  change: the card's summary and the hero button already quote "236 g, 12
  *  lines", and a third copy of a number is a third chance for it to disagree. */
+/** The Spanish side of one kit sentence.
+ *
+ *  Each line the kit states carries its dictionary `key`. Both locales used to
+ *  get `en` filled with the English sentence, so a Spanish reader met English
+ *  advice — including the safety line, the one sentence no surface may drop.
+ *  The key is the owner's word; the English sentence stays the fallback for the
+ *  window before the dictionary bridge is published. */
+function _esText(key, fallback) {
+  try {
+    if (key && typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var v = window.globalT(key);
+      if (v && v !== key) return v;
+    }
+  } catch (_) { /* pre-boot: the plain sentence reads in English, never blank */ }
+  return fallback;
+}
+
 function buildKitSteps(plan) {
   var steps = [];
   if (plan && plan.urgencyNote && plan.urgencyNote.text) {
     steps.push({
       en: plan.urgencyNote.text,
-      es: plan.urgencyNote.text
+      es: _esText(plan.urgencyNote.key, plan.urgencyNote.text)
     });
   }
   if (plan && plan.notes) {
     for (var i = 0; i < plan.notes.length; i++) {
       var n = plan.notes[i];
-      if (n && n.text) steps.push({ en: n.text, es: n.text });
+      if (n && n.text) steps.push({ en: n.text, es: _esText(n.key, n.text) });
     }
   }
   return steps;
