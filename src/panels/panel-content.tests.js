@@ -11336,7 +11336,9 @@ async function runTests() {
         'emoji/image item icons use a fixed centered box instead of font-dependent line metrics');
     }
     const CLOSET_ITEMS = [        { name: 'T-Shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any' },
-      { name: 'Puffy Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
+      // A brand is part of the item (user request 2026-12-13: "include the
+      // brand") — the popover's test reads it from this fixture.
+      { name: 'Puffy Jacket', brand: 'Decathlon', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range0_2', bestForActivity: 'hiking' },
       { name: 'Long Sleeve', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range_gt18;range15_18', bestForActivity: 'hiking;running' },
       { name: 'Quilt', category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
       { name: 'Down Vest', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range2_5', bestForActivity: 'cycling' },
@@ -12068,7 +12070,12 @@ async function runTests() {
       }));
       const slot = createMockElement('div');
       win.GearOptimizerPanel.mount(slot, {});
-      const chip = slot.querySelector('[data-chip-id="2"]');
+      // The BRAND assertion below needs a closet row that HAS one, so the chip
+      // is chosen by the item it names rather than by its id.
+      let chip = null;
+      for (const c of slot.querySelectorAll('[data-chip-id]')) {
+        if (String(c.getAttribute('title') || '').indexOf('Puffy Jacket') !== -1) { chip = c; break; }
+      }
       t.assert(chip !== null, 'chips render with data-chip-id');
       chip.dispatchEvent(evt('click', { target: chip }));
       const pop = slot.querySelector('.gop-chip-pop');
@@ -12097,6 +12104,17 @@ async function runTests() {
         && pop.querySelector('[data-pop-action="full"]') !== null
         && pop.querySelector('[data-pop-action="close"]') !== null,
         'closet-item popover renders the shared dialog (photo + Full Details + close)');
+      // The BRAND is part of the item (user request 2026-12-13: "include the
+      // brand") — the same quiet caption row the Gear Pack's popover shows.
+      {
+        const brandRow = pop.querySelector('.gid-brand');
+        // The mock keeps a parsed node's text on the node that HOLDS it, so
+        // the caption is read from the row's inner span.
+        const brandCell = brandRow && brandRow.children && brandRow.children[0];
+        const brandText = brandCell ? String(brandCell.textContent || '') : '';
+        t.assert(brandRow !== null && brandText.indexOf('Decathlon') !== -1,
+          'the item popover states the item’s BRAND (got: "' + brandText + '")');
+      }
       const edit = pop.querySelector('[data-pop-action="edit"]');
       t.assert(edit !== null, 'popover ships the Edit action');
       edit.dispatchEvent(evt('click', { target: edit }));
