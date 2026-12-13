@@ -4812,6 +4812,19 @@
             try { if (typeof window.refreshGearData === 'function') window.refreshGearData(); } catch (_) {}
             try { if (typeof window.loadAllGearManager === 'function') window.loadAllGearManager(); } catch (_) {}
             try { if (typeof window.loadAllGear === 'function') window.loadAllGear(); } catch (_) {}
+            // THE CALLER REPAINTS, exactly as it does after a save (user
+            // report 2026-12-13: an item removed with this dialog's Remove
+            // button stayed in its Gear Optimizer cell — the modal closed, the
+            // server row was gone, and the matrix still drew the chip). This
+            // dialog is the WRITER of the closet, and `handleSuccess` already
+            // hands the caller's refresh callback the saved item; a delete is
+            // the same kind of change, so it runs the same callback. The
+            // closet store is re-read first, so a callback that re-renders
+            // from the store sees the new list.
+            try { window.gearClosetStore?.refresh?.(); } catch (_) {}
+            if (typeof _onEditGearSaveCallback === 'function') {
+              try { _onEditGearSaveCallback({ removed: true, name: originalName }); } catch (_) {}
+            }
           }).catch(function (err) {
             deleteBtnEl.disabled = false;
             if (typeof window.globalShowToast === 'function') {
