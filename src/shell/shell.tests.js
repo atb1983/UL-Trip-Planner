@@ -3179,8 +3179,14 @@ async function runTests() {
       ],
     };
     sb.refreshAllBadges();
-    t.assert(badge.textContent === '2' && badge.style.display === '',
-      'badge counts the trips that have not started yet, got "' + badge.textContent + '"');
+    // A trip that is UNDER WAY is still the calendar's live subject: the count is
+    // "trips still ahead or running", so the row that starts today counts and
+    // only the one that ended yesterday drops (user request 2026-11: "as in this
+    // case there is an active trip"). Counting `startDate > today` left the badge
+    // at 0 while the user was on a trip.
+    t.assert(badge.textContent === '3' && badge.style.display === '',
+      'badge counts the trips still ahead or running — far, tomorrow and today (got "'
+        + badge.textContent + '")');
 
     // A trip the user added offline a second ago is on the device copy, so it is
     // in the list the badge reads — no server round-trip is needed to see it.
@@ -5345,9 +5351,16 @@ async function runTests() {
     const categoryContainer = buildMockContainer('shell-rail');
     categorySb.globalMountRail(categoryContainer);
     const categoryHtml = categoryContainer._innerHTML;
-    t.assert(categoryHtml.indexOf('aria-label="Alpha Group"') !== -1
-      && categoryHtml.indexOf('aria-label="Beta Group"') !== -1,
+    // The heading is DECORATIVE for assistive tech: the tablist's own group
+    // label conveys the grouping, so the row is `role="presentation"` +
+    // aria-hidden and carries its slug for the collapse toggle. What has to be
+    // there is the visible heading and the group it belongs to.
+    t.assert(/rail-section-label[\s\S]{0,200}Alpha Group/.test(categoryHtml)
+      && /rail-section-label[\s\S]{0,200}Beta Group/.test(categoryHtml),
       'sidebar sections are enabled: category headings are rendered');
+    t.assert(/data-rail-group="[^"]*alpha/.test(categoryHtml)
+      && /data-rail-group="[^"]*beta/.test(categoryHtml),
+      'and each heading names the group its rows belong to');
     t.assert(categoryHtml.indexOf('data-tab="beta-tab"') !== -1
       && categoryHtml.indexOf('data-tab="alpha-tab"') !== -1
       && categoryHtml.indexOf('data-tab="beta-tab"') < categoryHtml.indexOf('data-tab="alpha-tab"'),
