@@ -1982,8 +1982,7 @@ function _gpaBodyHtml(m) {
   // scan yields no block there is nothing to contradict, and the completion is
   // the card's only remaining sentence.
   var allAdded = _allAddedHtml(m, { primary: !deltaApplies, haveSwaps: !!swaps });
-  // Set by the empty-pack branch below when it deliberately has nothing to say.
-  var silentEmpty = false;
+
   if (packed <= 0) {
     // The empty state is its OWN copy, not the hero's count restated: the card
     // must never repeat "1/16 packed" (plan §5). With starter chips the copy has
@@ -2012,7 +2011,6 @@ function _gpaBodyHtml(m) {
     // (see `buildGearPackAdviceHtml`). A GATED pack still names the missing
     // forecast, because that IS something the reader can act on.
     body = m.needsForecast ? _forecastNeededHtml() : (starters || '');
-    if (!body) silentEmpty = true;
     // …and the SWAPS. This branch rendered the starters and stopped, so a pack
     // whose rows are all still UNTICKED showed no swap at all — the advice
     // appeared only after the first tick (user report: "it should detect that I
@@ -2109,14 +2107,18 @@ function _gpaBodyHtml(m) {
   // The dark window's lamp is a STARTER row now (see `_withDarkLampRow`), so this
   // body paints no block of its own for it.
   var out = body + _mealsNudgeHtml(m);
-  // A CARD BODY IS NEVER BLANK. Several branches are deliberately quiet —
-  // `covered` (nothing left to say once the list is complete), a manual pack
-  // whose starters were never published, and a delta block with no rows this
-  // pack can act on (`_deltaBlockHtml` returns ''). In every one of those the
-  // head still painted "Pack advice", so the card rendered as a title over an
-  // empty box (user report: "we need an empty state here"). The quiet state
-  // says the one true thing instead: there is nothing to advise right now.
-  if (!out && !silentEmpty) {
+  // A CARD BODY IS NEVER BLANK — NOT EVEN THE SILENT ONE (user report
+  // 2026-12-13: "I cannot expand this, or at least it should show an empty
+  // state"). Several branches are deliberately quiet: `covered` (nothing left
+  // to say once the list is complete), a manual pack whose starters were never
+  // published, a delta block with no rows this pack can act on, and the
+  // empty-pack branch that used to paint NOTHING at all (user request
+  // 2026-11-30, so the card did not restate "nothing packed yet"). That last one
+  // left the card as its head alone, and the head still carried the
+  // collapse/expand switch — a control with nothing to open, which reads as a
+  // broken card. The quiet state says the one true thing instead, which is also
+  // what makes the switch do something.
+  if (!out) {
     out = '<div class="gpa-empty">'
       + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.quietTitle',
         'Nothing to advise right now')) + '</div>'
@@ -2129,9 +2131,10 @@ function _gpaBodyHtml(m) {
 
 function buildGearPackAdviceHtml(model) {
   var m = model || gearPackAdviceModel();
-  // No body markup when there is no body: the empty-pack branch deliberately
-  // says nothing, and an empty `.gpa-body` would only reintroduce the box the
-  // copy was removed from (user request 2026-11-30).
+  // A CARD ALWAYS HAS A BODY. It used to be omitted for the one branch that
+  // deliberately said nothing, which left a head with a collapse switch and
+  // nothing to open (user report 2026-12-13). `_gpaBodyHtml` now answers with
+  // the quiet empty state instead, so the card can always be expanded.
   var body = _gpaBodyHtml(m);
   return '<div class="gc-card gpa-card" data-gp-advice-card>' + _gpaHeadHtml(m)
     + (body ? '<div class="gpa-body">' + body + '</div>' : '') + '</div>';
