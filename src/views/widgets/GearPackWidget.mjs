@@ -14065,6 +14065,7 @@ function mountGearPackWidget(slotEl, props) {
       // no stored subcategory set --gp-sub-color to their layer colour, so
       // they keep the role tint rather than going plain.
       '.gp-layer-strip { width:3px; height:22px; border-radius:99px; flex-shrink:0; opacity:0.75; align-self:center; background:var(--gp-sub-color, var(--gp-layer-color, currentColor)); } ' +
+      '.gp-layer-strip[data-gp-layer="active"] { display:none; } ' +
       '.gp-thumb { width:28px; height:28px; border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); overflow:hidden; box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); } ' +
       '.gp-thumb img { display:block; width:100%; height:100%; object-fit:cover; border-radius:7px; } ' +
       // The edge here is the control's ONLY affordance when it is unchecked
