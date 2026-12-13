@@ -3182,6 +3182,23 @@ async function runTests() {
       'eyewear sections under Head — the general bucket is retired');
     t.assert(win._rowSub({ name: 'Sunglasses', _layer: { cls: 'accessory' } }, true, ['Accessories', 'Bag']) === 'Accessories',
       'the same role still answers Sleep › Accessories, which declares it');
+    // THE TRIP'S PACK SITS IN THE Pack SECTION, not in whatever sub it happens
+    // to be filed under (user report 2026-12-13: "why the pack subcategory is
+    // empty? why it is not recommending me any item?"). A waist belt filed
+    // Backpack › Other classifies as an accessory by name and fell through to
+    // 'Other', so Pack showed nothing while the engine's own list named the row
+    // 'Backpack › Pack'.
+    const BACKPACK_SUBS = ['Pack', 'Pack Liner', 'Waterproof Cover', 'Other'];
+    t.assert(win._rowSub({
+      name: 'Invisible Travel Waist Belt', category: 'Backpack 🎒',
+      subcategory: 'Backpack 🎒>Other', isBackpack: true,
+    }, false, BACKPACK_SUBS) === 'Pack',
+    'the pack itself sections under Pack whatever sub it is filed in');
+    t.assert(win._rowSub({
+      name: 'Pack Liner', category: 'Backpack 🎒',
+      subcategory: 'Backpack 🎒>Pack Liner',
+    }, false, BACKPACK_SUBS) === 'Pack Liner',
+    'while a liner keeps its own section \u2014 the rule is the BAG, not the category');
     // ROLE FIRST: a garment filed in another sub still sections by the role the
     // trip asked for, so a fleece filed Active Layer is the Static row.
     t.assert(win._rowSub({ name: 'Polar Fleece', subcategory: 'Clothing \uD83E\uDDE5>Active Layer', _layer: { cls: 'insulation' } }, false, CLOTHING_SUBS) === 'Static',
