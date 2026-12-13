@@ -4238,6 +4238,62 @@ async function runTests() {
       'ghost map entry removed immediately once the item is in the closet');
   });
 
+  await tester.group('a closet item deleted with its ROW on the list leaves no row behind (user report 2026-12-13)', (t) => {
+    // The row was on the list but NOT packed: the purge skipped every unticked
+    // row, so deleting the item from the closet left an orphan row in the gear
+    // checklist ("if I remove this item the gear checklist needs to be updated
+    // and remove it as well").
+    const storage = {
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': false, 'Rain Shell': false }),
+      'td_gear_closet': JSON.stringify([
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      ]),
+    };
+    const { api: win } = buildCore({ storage: storage });
+    win._capturePackSnapshot();
+    // Delete one item from the closet, exactly as the closet writes it.
+    storage['td_gear_closet'] = JSON.stringify([{ name: 'Rain Shell', category: 'Clothing', weight: 320 }]);
+    const removed = win.gearPackPurgeRemovedClosetItems();
+    t.assert(removed.indexOf('Puffy Jacket') !== -1,
+      'the unticked row of a deleted closet item is purged (got ' + JSON.stringify(removed) + ')');
+    const left = JSON.parse(storage['td_gear_checklist']);
+    t.assert(!Object.prototype.hasOwnProperty.call(left, 'Puffy Jacket'),
+      'and it is gone from the checklist');
+    t.assert(Object.prototype.hasOwnProperty.call(left, 'Rain Shell'),
+      'while the row whose item still exists stays');
+
+    // The delete handler's own path: it NAMES the item, so it needs no closet
+    // read and no baseline — it works in the same frame as the deletion.
+    const direct = {
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket 🧥': false, 'Rain Shell': true }),
+      'td_gear_closet': JSON.stringify([{ name: 'Rain Shell', category: 'Clothing', weight: 320 }]),
+    };
+    const { api: win2 } = buildCore({ storage: direct });
+    const dropped = win2.gearPackDropClosetItem('Puffy Jacket');
+    t.assert(dropped.length === 1 && dropped[0] === 'Puffy Jacket 🧥',
+      'a decorated checklist key still matches the closet spelling (got ' + JSON.stringify(dropped) + ')');
+    const after = JSON.parse(direct['td_gear_checklist']);
+    t.assert(!('Puffy Jacket 🧥' in after) && after['Rain Shell'] === true,
+      'the named row goes and its siblings stay, ticked or not');
+    t.assert(win2.gearPackDropClosetItem('Not On The List').length === 0,
+      'a name the list does not hold reports nothing dropped');
+
+    // NO OWNERSHIP EVIDENCE, NO DELETION: a row the baseline never saw in the
+    // closet is the user's own entry (a typed placeholder), and it is never a
+    // casualty of a closet deletion.
+    const typed = {
+      'td_gear_checklist': JSON.stringify({ 'Typed Placeholder': false }),
+      'td_gear_closet': JSON.stringify([{ name: 'Rain Shell', category: 'Clothing', weight: 320 }]),
+    };
+    const { api: win3 } = buildCore({ storage: typed });
+    win3._capturePackSnapshot();
+    t.assert(win3.gearPackPurgeRemovedClosetItems().length === 0,
+      'a row with no closet record is never purged');
+    t.assert(Object.prototype.hasOwnProperty.call(JSON.parse(typed['td_gear_checklist']), 'Typed Placeholder'),
+      'and the user\u2019s own row survives the purge');
+  });
+
   await tester.group('closet matching prefers real gear over seeded samples (array order cannot decide)', (t) => {
     // A seeded starter row and the user's real item can share a NAME. Both
     // orders are exercised, because "last wins" / "first wins" made the

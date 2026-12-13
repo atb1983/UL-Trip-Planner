@@ -4752,6 +4752,18 @@
             } catch (_) {}
             try { if (typeof window._gpClearGearLibraryCache === 'function') window._gpClearGearLibraryCache(); } catch (_) {}
             try { if (window.API && typeof window.API.clearCache === 'function') window.API.clearCache('getGearList'); } catch (_) {}
+            // THE DELETED ITEM LEAVES THE GEAR CHECKLIST TOO (user request
+            // 2026-12-13: "if I remove this item the gear checklist needs to be
+            // updated and remove it as well"). The pack owns its rows, so this
+            // states the deletion to it by name — the bridge drops the row from
+            // this trip's (or the dashboard's) list and repaints every mounted
+            // pack, instead of leaving a row whose item no longer exists.
+            try {
+              var _packBridge = window.gearPackChecklistProgress;
+              if (_packBridge && typeof _packBridge.closetItemRemoved === 'function') {
+                _packBridge.closetItemRemoved(originalName);
+              }
+            } catch (_) {}
             globalCloseEditGearModal();
             if (typeof window.globalShowToast === 'function') {
               window.globalShowToast(_geT('gear.edit.toastRemoved', '🗑️ "{name}" removed from your Gear Closet.').replace('{name}', originalName));
