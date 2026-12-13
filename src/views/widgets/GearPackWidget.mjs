@@ -1460,6 +1460,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     } catch (_) {}
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
+    // …AND THE EDIT PACK MODAL'S DOCK. Re-mounting THIS slot repaints the list,
+    // but the Pack advice card and the backpack advisory are painted by the
+    // modal's controller into `[data-gp-em-advice]` / `[data-gp-em-advisory]`,
+    // so both kept stating the pack from before the row existed (user report
+    // 2026-12-13: "if I added manually a backpack or any other item the
+    // data-gp-em-advisory / data-gp-advice-card should be updated").
+    try { _refreshEditModalForSlot(slotEl); } catch (_) {}
     _flashAddedRow(slotEl, name);
     if (window.globalShowToast) {
       window.globalShowToast(asUnpacked ? '\u2713 Added to checklist' : '\u2713 Added to Pack',
@@ -1489,6 +1496,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     } catch (_) {}
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
+    // …and the modal's dock, exactly as the closet add above does: the advice
+    // card and the backpack advisory are painted by the controller, not by this
+    // slot, so a placeholder row left them describing the old pack.
+    try { _refreshEditModalForSlot(slotEl); } catch (_) {}
     // Point the user at the row they just created: it is inserted at the top
     // of its category, which can be far from the search field they typed in.
     _flashAddedRow(slotEl, name);

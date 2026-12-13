@@ -916,6 +916,18 @@ async function runTests() {
       'Edit Pack modal side paints the advisory into [data-gp-em-advisory], and only when its markup moved');
     t.assert(/<div data-gp-em-advisory><\/div>/.test(editModalSrc),
       'modal side ships the bare advisory slot between weight + category');
+    // A MANUAL ADD REPAINTS THE MODAL'S DOCK (user report 2026-12-13: "if I
+    // added manually a backpack or any other item the data-gp-em-advisory /
+    // data-gp-advice-card should be updated"). Re-mounting the add's own slot
+    // repaints the list, but both cards are painted by the modal controller —
+    // so both kept stating the pack from before the row existed.
+    const addRegion = mjsSrc.slice(mjsSrc.indexOf('function _addItemToPack'),
+      mjsSrc.indexOf('function _addGhostItemToPack'));
+    const ghostStart = mjsSrc.indexOf('function _addGhostItemToPack');
+    const ghostRegion = mjsSrc.slice(ghostStart, ghostStart + 1200);
+    t.assert(/_refreshEditModalForSlot\(slotEl\)/.test(addRegion)
+      && /_refreshEditModalForSlot\(slotEl\)/.test(ghostRegion),
+      'both add paths (closet item and not-in-closet placeholder) repaint the advisory cards');
     t.assert(/class="gc-card gp-bp-advisory"/.test(renderSrc),
       'advisory root is an own gc-card (side-panel chrome)');
     t.assert(/function _buildBackpackAdvisory/.test(renderSrc),
