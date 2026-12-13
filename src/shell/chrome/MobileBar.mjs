@@ -41,6 +41,19 @@ function _tdmbT(key, fallback) {
   return fallback;
 }
 
+// An output boundary is an output boundary: the rail's labels reach this file as
+// DOM text and the bar writes them back as markup, so a label holding `&`, `<`
+// or a quote breaks the row it sits in (or the attribute beside it). One escaper
+// for both positions, so "text" and "attribute" cannot drift apart.
+function _tdmbEsc(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function _tdmbRailTabs() {
   var rail = (typeof document !== 'undefined') ? document.getElementById('shell-rail') : null;
   if (!rail) return [];
@@ -134,19 +147,19 @@ function _tdmbRender() {
   var tabs = _tdmbRailTabs();
   var shown = tabs.filter(function (t) { return !t.overflow; }).slice(0, TDMB_MAX_TABS);
   var html = '<button type="button" class="tdmb-btn" id="tdmb-menu" aria-haspopup="dialog" aria-expanded="false" '
-    + 'aria-controls="' + TDMB_SHEET_ID + '" title="' + _tdmbT('sidebar.more', 'All sections') + '">'
+    + 'aria-controls="' + TDMB_SHEET_ID + '" title="' + _tdmbEsc(_tdmbT('sidebar.more', 'All sections')) + '">'
     + '<span class="tdmb-ico" aria-hidden="true">\u2630</span>'
-    + '<span class="tdmb-label">' + _tdmbT('sidebar.moreLabel', 'Menu') + '</span></button>';
+    + '<span class="tdmb-label">' + _tdmbEsc(_tdmbT('sidebar.moreLabel', 'Menu')) + '</span></button>';
   for (var i = 0; i < shown.length; i++) {
-    html += '<button type="button" class="tdmb-btn" data-tdmb-tab="' + shown[i].id + '"'
+    html += '<button type="button" class="tdmb-btn" data-tdmb-tab="' + _tdmbEsc(shown[i].id) + '"'
       + (shown[i].active ? ' aria-current="page"' : '')
-      + ' aria-label="' + String(shown[i].label).replace(/"/g, '&quot;') + '">'
+      + ' aria-label="' + _tdmbEsc(shown[i].label) + '">'
       + '<span class="tdmb-ico" aria-hidden="true">' + shown[i].icon + '</span>'
-      + '<span class="tdmb-label">' + shown[i].label + '</span></button>';
+      + '<span class="tdmb-label">' + _tdmbEsc(shown[i].label) + '</span></button>';
   }
-  html += '<button type="button" class="tdmb-btn" id="tdmb-panel" title="' + _tdmbT('sidebar.panel', 'Panel') + '">'
+  html += '<button type="button" class="tdmb-btn" id="tdmb-panel" title="' + _tdmbEsc(_tdmbT('sidebar.panel', 'Panel')) + '">'
     + '<span class="tdmb-ico" aria-hidden="true">\u25A4</span>'
-    + '<span class="tdmb-label">' + _tdmbT('sidebar.panelLabel', 'Panel') + '</span></button>';
+    + '<span class="tdmb-label">' + _tdmbEsc(_tdmbT('sidebar.panelLabel', 'Panel')) + '</span></button>';
   if (bar.getAttribute('data-tdmb-sig') === html) return;
   bar.setAttribute('data-tdmb-sig', html);
   bar.innerHTML = html;
@@ -175,17 +188,17 @@ function _tdmbRenderSheet() {
   var tabs = _tdmbRailTabs();
   var items = '';
   for (var i = 0; i < tabs.length; i++) {
-    items += '<li><button type="button" class="tdms-item" data-tdms-tab="' + tabs[i].id + '"'
+    items += '<li><button type="button" class="tdms-item" data-tdms-tab="' + _tdmbEsc(tabs[i].id) + '"'
       + (tabs[i].active ? ' aria-current="page"' : '') + '>'
       + '<span class="tdms-ico" aria-hidden="true">' + tabs[i].icon + '</span>'
-      + '<span>' + tabs[i].label + '</span></button></li>';
+      + '<span>' + _tdmbEsc(tabs[i].label) + '</span></button></li>';
   }
   sheet.innerHTML = '<div class="tdms-backdrop" data-tdms-close></div>'
     + '<div class="tdms-panel" role="dialog" aria-modal="true" aria-labelledby="tdms-title">'
     + '<div class="tdms-head"><span class="tdms-title" id="tdms-title">'
-    + _tdmbT('sidebar.moreTitle', 'All sections') + '</span>'
+    + _tdmbEsc(_tdmbT('sidebar.moreTitle', 'All sections')) + '</span>'
     + '<button type="button" class="tdms-close" data-tdms-close aria-label="'
-    + _tdmbT('sidebar.moreClose', 'Close menu') + '"><span aria-hidden="true">\u2715</span></button></div>'
+    + _tdmbEsc(_tdmbT('sidebar.moreClose', 'Close menu')) + '"><span aria-hidden="true">\u2715</span></button></div>'
     + '<ul style="list-style:none;margin:0;padding:0">' + items + '</ul></div>';
 }
 
