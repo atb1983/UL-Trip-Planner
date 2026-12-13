@@ -1187,6 +1187,43 @@ const tester = new SimpleTester();
   // the deployed-draft key through window.__tdDesignerDraftKey / AT_DRAFT_KEY;
   // this card read the legacy literal, so any session whose key differed left it
   // with no waypoints at all.
+  // THE TILE STATES THE PLAN THE PLANNER STEPPED (user report 2026-12-13: this
+  // tile said "1.1 L · Water left · 2 drink breaks" while the on-trail dialog
+  // beside it said "5.2 / 5.2 L" for one trip). `waterCarrySplit` prices the
+  // DRAFT; the litres the person stepped to live in the plan adjust, and the
+  // planner's own seam reads them. The tile now asks it, so one bottle is
+  // stated twice, not two bottles.
+  await tester.group('17e. The water tile states the carry the planner stepped', (t) => {
+    const hsc = {
+      tripDraftScenario: () => ({}),
+      readTripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      tripPlanResult: () => ({ totalWater: 1.1, humanWater: 1.1, electrolytes: 0, foodKg: 0, totalCalories: 0 }),
+      calculate: () => ({ totalWater: 1.1, electrolytes: 0, foodKg: 0, totalCalories: 0, people: [] }),
+      waterCarrySplit: () => ({ needL: 1.1, packL: 1.1, gatherL: 0, capped: false }),
+    };
+    const { sandbox, ctx } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      mission_deployed_at: Date.now() - (30 * 60 * 1000),
+      atDeriveTripState: function () { return 'active'; },
+      JournalService: { readIntake: () => [], readIntakeFoodGrams: () => 0 },
+      // The planner steps the bag to 5.2 L: the split above still prices the
+      // draft's 1.1 L, which is the disagreement the tile reported.
+      HydrationAndNutritionTrackerPanel: { planWaterCarryL: () => 5.2 },
+    });
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+    ] });
+    const html = summaryHtml(ctx);
+    const start = html.indexOf('class="wr-fuel-tile wr-fuel-tile--water"');
+    const waterTile = start === -1 ? '' : html.slice(start, html.indexOf('wr-fuel-tile--resupply', start));
+    t.assert(/<span class="wr-fuel-val">5\.2 L<\/span>/.test(waterTile),
+      'the tile leads with the stepped carry, not the draft estimate (got ' + waterTile + ')');
+    t.assert(!/1\.1 L/.test(waterTile),
+      'and never the figure the step replaced');
+  });
+
   await tester.group('18. Reads the deployed draft through the draft-key seam', (t) => {
     const { sandbox } = runSandbox({ __tdDesignerDraftKey: 'td_designer_draft_v2' });
     sandbox.localStorage.setItem('td_designer_draft_v2', JSON.stringify({

@@ -3626,5 +3626,34 @@ function loadDashboardSandbox(store, extraWindow) {
     'measured against the default food cap');
 })();
 
+(function petFoodSurvivesAHumanFigureThatCoversTheBag() {
+  // User report 2026-12-13: the on-trail dialog listed no Pet Food row while the
+  // plan fed a pet. `petFoodKg` was the remainder `foodKg − humanFoodKg`, so a
+  // human figure that reached the whole bag left the animals at zero and their
+  // row vanished — although their kcal still produced a "Feed your pet" row.
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const plan = {
+    foodKg: 1, totalCalories: 4000, humanCalories: 3600, humanFoodKg: 1,
+    pets: [{ calories: 400, waterL: 0.4 }]
+  };
+  const split = sandbox.splitConsumables(plan);
+  assert(split.petFoodKg === 0.1,
+    'the animals keep their share of the bag (got ' + split.petFoodKg + ' of ' + plan.foodKg + ')');
+  assert(split.humanFoodKg <= Math.round((plan.foodKg - split.petFoodKg) * 100) / 100,
+    'and the people keep the rest, never more than the bag (got ' + split.humanFoodKg + ')');
+  const rows = sandbox.deriveHydrationRows(plan, null);
+  assert(rows.some((r) => r._hydKey === 'petFood'),
+    'so the plan lists a Pet Food row (got ' + JSON.stringify(rows.map((r) => r._hydKey)) + ')');
+  const petRow = rows.filter((r) => r._hydKey === 'petFood')[0];
+  assert(petRow && petRow.weight === 100, 'at the animals\u2019 own mass (got ' + (petRow && petRow.weight) + ' g)');
+  // A plan whose remainder still states the share is unchanged: the floor only
+  // speaks when the remainder lost it.
+  const plain = sandbox.splitConsumables({ foodKg: 0.6, humanFoodKg: 0.5, totalCalories: 2400, humanCalories: 2000 });
+  assert(plain.petFoodKg === 0.1, 'a stated remainder still wins (got ' + plain.petFoodKg + ')');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
