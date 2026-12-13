@@ -3257,6 +3257,41 @@
     return GK && typeof GK.pickLayerItem === 'function' ? GK.pickLayerItem(list, 'recommended') : null;
   }
 
+  // ONE ANSWER PER CELL. A cell asks one question ("what answers this layer
+  // here?"), so it names ONE catalogue pick — not every row that survived the
+  // resolver's one-pick-per-ROLE collapse. The carry cell drew three at once
+  // (user report 2026-12-13: "it is recommending me 3 backpack->pack items at
+  // the same time": Running Belt 1 L + Backpack 45–65 L + Daypack 20–25 L), a
+  // trio the LEGAL role split produced: with the simulator off the resolver
+  // walks every SHAPE, and one pack per shape is one role each — three
+  // different trips' answers, side by side in one trip-less cell.
+  //
+  // WHICH one is the answer follows two rules, in order:
+  //  1. The FORECAST's own row wins. A row that declares the weather token
+  //     (Rain Shell for rain, Full Technical Shell for a downpour) IS that
+  //     forecast's answer and the plain row beside it is only its stand-in —
+  //     so the promoted shell survives the collapse instead of being hidden
+  //     behind a Softshell.
+  //  2. Otherwise the engine's own consumer projection (`pickLayerItem`: the
+  //     flagged row, else the row that names this activity, else the lighter
+  //     pick) names it — the running cell keeps the belt, hiking keeps the
+  //     daypack.
+  // No candidate is lost: the chip's dialog is the picker that still lists
+  // every row for the layer.
+  function _sugPick(list) {
+    if (!list || !list.length) return null;
+    if (list.length === 1) return list[0];
+    var wx = [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && Array.isArray(list[i].weather) && list[i].weather.length) wx.push(list[i]);
+    }
+    if (wx.length) {
+      for (var j = 0; j < wx.length; j++) if (wx[j].severeOnly) return wx[j];
+      return _bestItem(wx) || wx[0];
+    }
+    return _bestItem(list) || list[0];
+  }
+
   // Which axis is the wildcard? "any temp" vs "any act" have very different
   // coverage implications, so the pill names the axis instead of a bare "any".
   function _anyLabel(item) {
@@ -3580,8 +3615,12 @@
     // that.
     var blockingReuse = reuse.length && !reuseRisky;
     if (!hits.length && !reuse.length && !xReuse.length && (_mode !== 'recommended' || !sugArr.length)) return empty();
-    var totalChips = hits.length + reuse.length + xReuse.length
-      + (_mode === 'recommended' && !hits.length && !blockingReuse && !xReuse.length ? sugArr.length : 0);
+    // The cell names ONE purchase per layer (`_sugPick` explains which); the
+    // rest stay in the picker behind the chip.
+    var sugPick = (_mode === 'recommended' && !hits.length && !blockingReuse && !xReuse.length)
+      ? _sugPick(sugArr) : null;
+    var sugShown = sugPick ? [sugPick] : [];
+    var totalChips = hits.length + reuse.length + xReuse.length + sugShown.length;
     // Cap at 3 chips + a "+N more" pill (expand on click) instead of scrolling
     // horizontally inside the already-scrolling table.
     var moreKey = layer + '|' + (anyOnly ? 'any' : tempKey) + '|' + actKey + _colKeySuffix(col);
@@ -3618,7 +3657,7 @@
       for (var x2 = 0; x2 < xReuse.length; x2++) pushChip(_reuseChipHtml(xReuse[x2], cat.icon, true, _sleepLayerLabel(layer)));
       // Purchase suggestions only when there's nothing to match, and a risky
       // reuse does not count as "something" here (see `blockingReuse`).
-      if (!hits.length && !blockingReuse && !xReuse.length) for (var s2 = 0; s2 < sugArr.length; s2++) pushChip(_sugChipHtml(sugArr[s2], cat.icon));
+      for (var s2 = 0; s2 < sugShown.length; s2++) pushChip(_sugChipHtml(sugShown[s2], cat.icon));
     }
     if (!expanded && totalChips > 3) {
       html += '<button type="button" class="gop-cell-more" data-m-more="' + _escAttr(moreKey) + '" title="' + _t('panel.gearOptimizer.showAll', 'Show all') + ' ' + totalChips + ' ' + _t('panel.gearOptimizer.items', 'items') + '">+' + (totalChips - cap) + '</button>';

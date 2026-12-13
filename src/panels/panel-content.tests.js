@@ -21483,6 +21483,45 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
         'and the row that names this ACTIVITY is the one picked (got: ' + carry[0] + ')');
     }
 
+    // User report (pasted matrix, 2026-12-13): "it is recommending me 3
+    // backpack->pack items at the same time" — with the Simulator OFF and
+    // Running chosen, every band's carry cell drew Running Belt 1 L + Backpack
+    // 45–65 L + Daypack 20–25 L side by side. The day case above only ever had
+    // ONE catalog candidate under the shape gate, so it could not see this.
+    {
+      const multi = mountPanel('Backpack', {
+        td_gop_sim: '0', td_gop_mode: 'recommended', td_gop_act: 'running',
+        td_gop_temp: '2', td_gop_weather: 'clear', td_gop_style: 'overnight',
+      }, [{
+        // A band-rated item in this category is what makes the panel draw the
+        // MATRIX instead of the flat kit list (see `_kitUsesTempAxis`) — that
+        // is the view the report was pasted from. The cover answers no carry.
+        name: 'Rain Cover Ultralight',
+        category: 'Backpack 🎒',
+        subcategory: 'Backpack 🎒>Waterproof Cover',
+        bestForTemp: 'range_lt0',
+        bestForActivity: 'any',
+        weight: 60,
+      }]);
+      const perRow = [];
+      const names = [];
+      for (const row of multi.slot.querySelectorAll('.gop-rule-row')) {
+        let n = 0;
+        for (const el of row.querySelectorAll('[data-chip-sug]')) {
+          if (el.getAttribute('data-chip-layer') !== 'carry') continue;
+          n++;
+          if (names.indexOf(el.getAttribute('data-chip-sug')) === -1) names.push(el.getAttribute('data-chip-sug'));
+        }
+        perRow.push(n);
+      }
+      t.assert(names.length > 0,
+        'with the Simulator OFF the carry column still names a purchase suggestion');
+      t.assert(Math.max.apply(null, perRow.concat(0)) === 1,
+        'no carry cell draws more than ONE purchase for the same layer (per-row counts: ' + perRow.join(',') + ')');
+      t.assert(names.length === 1,
+        'and every band answers the same single pick (got: ' + names.join(', ') + ')');
+    }
+
     // The OTHER half of the same report (user: "if I have [the] Aonijie Running
     // 18L Fastpacking ... we could reuse it"): a pack the user OWNS answers the
     // carry layer even when its rated bands stop short of this one, because a
