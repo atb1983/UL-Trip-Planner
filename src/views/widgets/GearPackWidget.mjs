@@ -7356,7 +7356,31 @@ function _gpRunPackAll(names, opts) {
     if (!t || !t.closest) return false;
     return !!(t.closest('.gp-detail-pop') || t.closest('.popover-open') ||
       t.closest('[data-gp-item]') || t.closest('.gp-qa-result') ||
-      t.closest('.gp-em-dw-row') || t.closest('.gp-strat-pop'));
+      t.closest('.gp-em-dw-row') || t.closest('.gp-strat-pop') ||
+      // The two MENUS and their triggers: a press on the chip toggles its own
+      // menu (the card's handler owns that), so the document sweep must not
+      // close it first and let the toggle reopen it.
+      t.closest('#gp-strat-trigger') || t.closest('#gp-af-pop') ||
+      t.closest('[data-gp-autofill]'));
+  }
+  // Close the pack-context menus on EVERY live mount. Called by the document's
+  // outside-click owner: a press outside the card never reaches the card's own
+  // handler, and the sweep that removed `gp-pop-open` left an open menu clipped
+  // by `.gp-pack-context { overflow:hidden }` — the user saw a sliver of it
+  // instead of nothing (report 2026-12-13: "tapping somewhere else … but I
+  // still see a bit of it").
+  function _gpCloseEveryMenu() {
+    var live = _gpLiveMounts();
+    for (var i = 0; i < live.length; i++) {
+      try { _closeStrategyPop(live[i].slot, false); } catch (_) {}
+      try { _closeAfPop(live[i].slot, false); } catch (_) {}
+    }
+    // …and the slot the detail owner remembered, which may no longer be a live
+    // mount (a closed Edit Pack modal leaves its popover in the detached tree).
+    if (_gpDetailDocSlot) {
+      try { _closeStrategyPop(_gpDetailDocSlot, false); } catch (_) {}
+      try { _closeAfPop(_gpDetailDocSlot, false); } catch (_) {}
+    }
   }
   function _gpCloseEveryDetailPop() {
     if (typeof document === 'undefined' || !document.querySelectorAll) return;
@@ -7379,6 +7403,10 @@ function _gpRunPackAll(names, opts) {
     var t = e && e.target;
     if (!t) return;
     if (_gpOutsideDetailTarget(t)) return;
+    // The menus FIRST: `_gpCloseEveryDetailPop` strips `gp-pop-open` from every
+    // shell, and a menu still open at that point loses its lift and is clipped
+    // down to a sliver (see `_gpCloseEveryMenu`).
+    _gpCloseEveryMenu();
     _gpCloseEveryDetailPop();
   }
 
@@ -10621,6 +10649,13 @@ function mountGearPackWidget(slotEl, props) {
         for (var afi = 0; afi < afDocks.length; afi++) {
           if (afDocks[afi]) afDocks[afi].hidden = !afShow.advice;
         }
+        // …and the modal's dock is painted by the CONTROLLER, not by this slot,
+        // so the class above finds nothing there. Asking it to repaint is what
+        // makes the card appear (or go) on the press itself instead of on the
+        // next time the popover is closed (user request 2026-12-13: "apply the
+        // Pack advice card changes directly, do not wait until we close the
+        // popover").
+        try { _refreshEditModalForSlot(slotEl); } catch (_) {}
         return;
       }
 

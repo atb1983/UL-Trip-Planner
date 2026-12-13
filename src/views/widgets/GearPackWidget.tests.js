@@ -928,6 +928,24 @@ async function runTests() {
     t.assert(/_refreshEditModalForSlot\(slotEl\)/.test(addRegion)
       && /_refreshEditModalForSlot\(slotEl\)/.test(ghostRegion),
       'both add paths (closet item and not-in-closet placeholder) repaint the advisory cards');
+    // TAPPING SOMEWHERE ELSE DISMISSES THE STRATEGY MENU (user report 2026-12-13:
+    // "tapping somewhere else it should dismiss this popover … but I still see a
+    // bit of it"). The document sweep closed the row popovers and dropped EVERY
+    // `gp-pop-open` lift, so an open menu was left clipped to a sliver; and a
+    // press outside the card never reaches the card's own handler.
+    t.assert(/function _gpCloseEveryMenu\(\)/.test(mjsSrc)
+      && /_gpCloseEveryMenu\(\);\s*\n\s*_gpCloseEveryDetailPop\(\);/.test(mjsSrc),
+      'the document outside-click owner closes the pack menus before it drops the popover lift');
+    t.assert(/t\.closest\('#gp-strat-trigger'\)/.test(mjsSrc) && /t\.closest\('#gp-af-pop'\)/.test(mjsSrc),
+      'a press on a menu trigger is not an outside click (its own toggle owns it)');
+    // THE ADVICE SWITCH APPLIES ON THE PRESS (user request 2026-12-13: "apply the
+    // Pack advice card changes directly, do not wait until we close the
+    // popover"). Its dock belongs to the modal's controller, so the class sweep
+    // alone finds nothing there.
+    const switchRegion = mjsSrc.slice(mjsSrc.indexOf('var afAdviceSw'),
+      mjsSrc.indexOf('var stratTrigger'));
+    t.assert(/_refreshEditModalForSlot\(slotEl\)/.test(switchRegion),
+      'the Pack advice switch repaints the modal dock on the press, not on close');
     t.assert(/class="gc-card gp-bp-advisory"/.test(renderSrc),
       'advisory root is an own gc-card (side-panel chrome)');
     t.assert(/function _buildBackpackAdvisory/.test(renderSrc),
