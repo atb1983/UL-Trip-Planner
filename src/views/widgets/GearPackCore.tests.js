@@ -1424,12 +1424,33 @@ async function runTests() {
     });
     t.assert(api.gearPackIsPlanRow('water carry 2.8 l') === true,
       'an UNPACKED plan row is remembered — the ghost map deliberately does not store it');
-    t.assert(sb.storage['td_gear_plan_rows'] === JSON.stringify(['watercarry28l']),
-      'in the owned key, normalized (got ' + sb.storage['td_gear_plan_rows'] + ')');
+    // The KEY is normalized and the readable spelling travels beside it (`d`), so
+    // a surface that has only this record still prints "Water Carry 2.8L" rather
+    // than the key (user report 2026-12-13: the meals read as their key when the
+    // gear checklist opened before the planner).
+    t.assert(sb.storage['td_gear_plan_rows'] === JSON.stringify([{ n: 'watercarry28l', d: 'Water Carry 2.8L' }]),
+      'in the owned key, normalized, with its readable spelling beside it (got ' + sb.storage['td_gear_plan_rows'] + ')');
 
     api.gearPackChecklistMutation('add', { name: 'Rain Shell', unpacked: true, weight: 320 });
     t.assert(api.gearPackIsPlanRow('Rain Shell') === false,
       'a row the user added is never claimed by the plan');
+
+    // THE READABLE SPELLING REACHES THE READER (user report 2026-12-13: with the
+    // gear checklist opened before the planner, the band printed the meal's key —
+    // "noodlesoupmisostyle" — because the record kept only that key).
+    const rowsBeforeMirrorProbe = sb.storage['td_gear_plan_rows'];
+    sb.storage['td_gear_plan_rows'] = JSON.stringify([
+      { n: 'noodlesoupmisostyle', d: 'Noodle soup, miso style', i: '\uD83C\uDF5C' }
+    ]);
+    const mirror = api.gearPackPlanMirrorRows();
+    // The probe is a read of ONE list; the rest of this group asserts what the
+    // writes above left behind, so the record goes back exactly as it was.
+    sb.storage['td_gear_plan_rows'] = rowsBeforeMirrorProbe;
+    t.assert(mirror.length === 1 && mirror[0].name === 'Noodle soup, miso style',
+      'a mirror row states its readable name, never its normalized key (got '
+        + (mirror[0] && mirror[0].name) + ')');
+    t.assert(mirror[0].icon === '\uD83C\uDF5C',
+      'and the plan\u2019s own glyph travels with it');
 
     // The planner renames a derived row when its amount changes — the author
     // has to move with the spelling, or the row loses its read-only state the

@@ -3176,6 +3176,33 @@ function _ghostRow(name, entry) {
     return out;
   }
 
+  /** name → the READABLE spelling the plan wrote, read from the same list (never
+   *  a second key).
+   *
+   *  The list is keyed by the normalized name on purpose (every writer and
+   *  reader matches on it), so the display spelling has to travel beside it: a
+   *  reader that falls back to this record — the gear checklist opened before
+   *  the planner has published its plan section — printed the KEY, and four
+   *  meals read "noodlesoupmisostyle" (user report 2026-12-13: "the meals got
+   *  the wrong… name if I open the gear checklist before the hydratation
+   *  planner"). `n` stays the key; `d` is what a surface prints. */
+  function _readPlanRowDisps() {
+    var out = {};
+    try {
+      var raw = _gearGet('td_gear_plan_rows');
+      if (raw == null) return out;
+      var arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return out;
+      for (var i = 0; i < arr.length; i++) {
+        var e = arr[i];
+        if (!e || typeof e !== 'object' || !e.d) continue;
+        var n = _planRowEntryName(e);
+        if (n) out[n] = String(e.d);
+      }
+    } catch (_) { /* unreadable list → no display names */ }
+    return out;
+  }
+
   /** name → servings the plan stated, read from the same list (never a key).
    *  A meal picked three times is ONE checklist row whose weight is three
    *  servings; the count is what tells the reader that, so it lives beside the
@@ -3227,18 +3254,29 @@ function _ghostRow(name, entry) {
     try {
       var list = [];
       var icons = _readPlanRowIcons();
+      var disps = _readPlanRowDisps();
       var qtys = _readPlanRowQtys();
       var gathers = _readPlanRowGathers();
       for (var i = 0; i < (names || []).length; i++) {
-        var n = _normGearName(names[i]);
+        var raw = String(names[i] == null ? '' : names[i]).trim();
+        var n = _normGearName(raw);
         if (!n || list.indexOf(n) !== -1) continue;
         list.push(n);
+        // A readable name passed in IS the row's name: keep the spelling beside
+        // the key, or the next reader prints the key.
+        if (raw && raw !== n) disps[n] = raw;
       }
       // Icons and counts travel with the names they belong to, and a name that
       // left the list takes both with it — the map is never a second, wider
       // list.
       var payload = list.map(function (n) {
-        var e = icons[n] ? { n: n, i: icons[n] } : n;
+        var e = (icons[n] || disps[n]) ? { n: n } : n;
+        if (typeof e === 'object') {
+          if (icons[n]) e.i = icons[n];
+          // The readable spelling survives every rewrite of this list, so a
+          // surface that has only this record still states a NAME.
+          if (disps[n]) e.d = disps[n];
+        }
         if (qtys[n] > 1) {
           if (typeof e === 'string') e = { n: n };
           e.q = qtys[n];
@@ -3266,12 +3304,18 @@ function _ghostRow(name, entry) {
         if (!Object.prototype.hasOwnProperty.call(ghosts, key)) continue;
         var gd = ghosts[key] || {};
         if (gd.src !== 'plan') continue;
+        // THE GHOST'S OWN SPELLING, not its key: `_setPlanRows` normalizes the
+        // name for the key and keeps the readable form beside it, so a seeded
+        // record still prints "Noodle soup, miso style" rather than
+        // "noodlesoupmisostyle" — the report that opening the gear checklist
+        // before the planner left the band showing keys (2026-12-13).
         var n = _normGearName(key);
-        if (n) seeded.push(n);
+        if (n) seeded.push(String(key));
       }
     } catch (_) { seeded = []; }
     _setPlanRows(seeded);
-    return seeded;
+    // The list reads back normalized; a caller matches on those keys.
+    return _readPlanRowsRaw() || seeded.map(_normGearName).filter(Boolean);
   }
 
   /**
@@ -3962,9 +4006,15 @@ function _ghostRow(name, entry) {
     var wantIcon = icon ? String(icon) : '';
     var wantQty = Math.round(Number(qty) || 0);
     var icons = _readPlanRowIcons();
+    var disps = _readPlanRowDisps();
     var qtys = _readPlanRowQtys();
     var gathers = _readPlanRowGathers();
     var iconChanged = !!wantIcon && icons[n] !== wantIcon;
+    // The spelling the caller wrote IS the name a reader prints; `n` is only the
+    // key that matches it. Recorded whenever the two differ.
+    var wantDisp = String(name || '').trim();
+    var dispChanged = !!wantDisp && wantDisp !== n && disps[n] !== wantDisp;
+    if (dispChanged) disps[n] = wantDisp;
     var qtyChanged = wantQty > 1 ? qtys[n] !== wantQty : !!qtys[n];
     // `gather === undefined` says "this writer has nothing to say about the
     // gathered part" (a ghost write, a bulk ping) and leaves what is recorded;
@@ -3980,11 +4030,15 @@ function _ghostRow(name, entry) {
     else if (qtys[n]) delete qtys[n];
     if (wantGather) gathers[n] = { g: wantGather, u: wantUnit };
     else if (gatherStated && gathers[n]) delete gathers[n];
-    if (iconChanged || qtyChanged || gatherChanged) {
+    if (iconChanged || qtyChanged || gatherChanged || dispChanged) {
       // Written BEFORE the list so `_setPlanRows`' merge picks it up; the two
       // writes are one list, never a separate icon/count key.
       var payload = list.map(function (k) {
-        var e = icons[k] ? { n: k, i: icons[k] } : k;
+        var e = (icons[k] || disps[k]) ? { n: k } : k;
+        if (typeof e === 'object') {
+          if (icons[k]) e.i = icons[k];
+          if (disps[k]) e.d = disps[k];
+        }
         if (qtys[k] > 1) {
           if (typeof e === 'string') e = { n: k };
           e.q = qtys[k];
