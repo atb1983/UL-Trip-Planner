@@ -1572,8 +1572,12 @@ async function runTests() {
     const after = JSON.parse(storage.td_gear_checklist || '{}');
     t.assert(!Object.prototype.hasOwnProperty.call(after, 'Fleece / Grid Jacket'),
       'the heavier row leaves the checklist (got ' + JSON.stringify(after) + ')');
-    t.assert(after['Light Fleece / Grid Layer'] === true,
-      'and the lighter one takes its SLOT \u2014 still ticked, because the source was');
+    // …AND IT LANDS UNTICKED (user request 2026-12-13: "when swapping items do
+    // not pack them automatically, just add them to the gear checklist"). The
+    // slot is the source's; the tick is the reader's.
+    t.assert(after['Light Fleece / Grid Layer'] === false,
+      'and the lighter one takes its SLOT unpacked, ready to pack (got '
+        + JSON.stringify(after) + ')');
   });
 
   return tester.report();

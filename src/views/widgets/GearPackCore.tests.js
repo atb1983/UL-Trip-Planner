@@ -7379,6 +7379,29 @@ async function runTests() {
     t.assert(stored2['UL Softshell'] === true && !('UL Windbreaker' in stored2),
       'a packed row still swaps packed (got ' + JSON.stringify(stored2) + ')');
 
+    // …UNLESS THE CALLER SAYS THE SWAP IS NOT A PACK DECISION (user request
+    // 2026-12-13: "when swapping items do not pack them automatically, just add
+    // them to the gear checklist"). The advice card's ⇄ states which item the
+    // trip carries; the tick stays the reader's.
+    const storage4 = {
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({ 'UL Windbreaker': true }),
+    };
+    const { api: api4 } = buildCore({
+      storage: storage4,
+      lastApiResult: { totalList: [{ name: 'UL Windbreaker', category: 'Clothing', weight: 85 }] },
+    });
+    api4.gearPackChecklistMutation('swap', {
+      sourceName: 'UL Windbreaker', targetName: 'UL Softshell', category: 'Clothing', weight: 320,
+      unpacked: true,
+    });
+    const stored4 = JSON.parse(storage4.td_gear_checklist);
+    t.assert(stored4['UL Softshell'] === false,
+      'an unpacked swap adds the row to the checklist and leaves it unticked (got '
+        + JSON.stringify(stored4) + ')');
+    t.assert(!('UL Windbreaker' in stored4),
+      'and the row it replaced is gone (got ' + JSON.stringify(stored4) + ')');
+
     // Replacing a row with ITSELF must not delete the row it keeps.
     const storage3 = {
       'td_gear_pack_strategy': 'manual',

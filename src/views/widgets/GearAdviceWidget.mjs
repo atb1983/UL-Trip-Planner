@@ -2283,11 +2283,12 @@ function applyGearPackAdviceSwap(swap) {
       targetName: s.to,
       category: s.cat,
       weight: s.toWt,
-      // The replacement takes the SOURCE's slot: a row the user had ticked comes
-      // back ticked, and one they had only listed — or that the pack had merely
-      // recommended — comes back unticked. The card advises BEFORE packing
-      // precisely so nothing has to come out of the bag again.
-      wasPacked: s.packed === true
+      // THE REPLACEMENT IS NOT PACKED FOR THE READER (user request 2026-12-13:
+      // "when swapping items do not pack them automatically, just add them to
+      // the gear checklist"). It takes the source's SLOT — one row leaves, one
+      // arrives — and the tick stays the reader's statement, so the new row is
+      // drawn unticked and ready to pack.
+      unpacked: true
     });
   } catch (_) { res = null; }
   var changed = !!(res && res.changed);
