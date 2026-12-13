@@ -717,7 +717,7 @@ function injectGearPackEditModalStyles(doc) {
     // makes a stale `hidden` shell reappear, and a hidden shell that stays
     // hidden is how a row once toggled a class and painted nothing.
     '.gp-em-dw-row.' + GP_ROW_OPEN_CLS + '{border-color:rgba(6,182,212,0.45);background:rgba(6,182,212,0.07);} ' +
-    '.gp-em-dw-row .gp-detail-pop{position:absolute;right:4px;top:calc(100% - 6px);width:260px;max-width:min(260px,calc(100vw - 24px));z-index:1000;} ' +
+    '.gp-em-dw-row .gp-detail-pop{position:absolute;right:4px;top:calc(100% - 6px);width:320px;max-width:min(320px,calc(100vw - 24px));z-index:1000;} ' +
     '.gp-em-dw-row.' + GP_ROW_OPEN_CLS + ' .gp-detail-pop{display:block;} ' +
     '.gp-em-dw-row.' + GP_ROW_OPEN_CLS + ' .gp-detail-pop[hidden]{display:none;} ' +
 

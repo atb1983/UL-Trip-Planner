@@ -855,7 +855,7 @@ async function runTests() {
       'an action label shrinks and breaks inside its own button');
     t.assert(/\.gid-pop \.dh-badges \.gp-badge \{[^}]*display:inline-flex[^}]*gap:5px/.test(gidSrc),
       'a badge\u2019s drawn mark owns a column beside its label');
-    t.assert(/width:288px; max-width:min\(288px,calc\(100vw - 24px\)\)/.test(mjsSrc),
+    t.assert(/width:344px; max-width:min\(344px,calc\(100vw - 24px\)\)/.test(mjsSrc),
       'the pack\u2019s detail panel is wide enough for its three actions');
     // Pack summary close button — canonical close treatment (bordered
     // centered ✕ like .gp-close/.dh-close) + margin:0/padding:0 to defeat
@@ -13151,15 +13151,16 @@ async function runTests() {
       'and never a second, contradicting REQUIRED badge');
     t.assert(popRegion.indexOf('class="dh-reason"') !== -1 && popRegion.indexOf('Required for') !== -1,
       'popover explains WHY the item is a REQUIRED (dh-reason line)');
-    // Badges live in their own row BELOW the photo (user request) — NOT next
-    // to the title: the .dh-badges row exists after the .dh-photo, and the
-    // .dt title region contains no badge markup.
+    // Badges live in the band beside the photo (user request 2026-12-13 moved
+    // them from a row UNDER a full-width well to a column beside a square
+    // thumbnail) — and NOT next to the title: the .dh-badges row comes after
+    // the .dh-photo, and the .dt title region contains no badge markup.
     const photoIdx = popRegion.indexOf('dh-photo');
     const badgesIdx = popRegion.indexOf('class="dh-badges"');
     const dtIdx = popRegion.indexOf('class="dt"');
     const dtEnd = popRegion.indexOf('</div>', dtIdx);
     t.assert(photoIdx !== -1 && badgesIdx > photoIdx,
-      'badge row renders BELOW the item photo');
+      'badge row renders after the item photo (beside its thumbnail)');
     t.assert(popRegion.slice(dtIdx, dtEnd).indexOf('gp-badge') === -1,
       'title (.dt) no longer contains the badges (name only)');
     t.assert(popRegion.indexOf('Insulation required') !== -1,

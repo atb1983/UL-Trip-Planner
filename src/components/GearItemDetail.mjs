@@ -89,15 +89,28 @@
     // title keeps just the name, and the badges sit directly under the item
     // thumbnail instead of crowding the header next to it.
     var badges = badge ? '<div class="dh-badges">' + badge + '</div>' : '';
+    var tagsRow = tags ? '<div class="dh-tags">' + tags + '</div>' : '';
+    // PHOTO + CHIPS ARE ONE BAND (user request 2026-12-13: "improve and reorder
+    // the layout a bit, make better use of the space"). The photo used to be a
+    // full-width 82px well with one 34px glyph floating in it — a quarter of
+    // the panel spent on empty gradient — and every chip below it then took a
+    // row of its own. The thumbnail is a 68px square now and the badges, the
+    // product link and the tags sit in the column beside it, so the same facts
+    // read in about half the height. A caller that passes no photo (a plan
+    // line) keeps the column at full width.
+    var topInfo = badges + link + tagsRow;
+    var top = (photo || topInfo)
+      ? '<div class="dh-top">' +
+          (photo ? '<div class="dh-photo" aria-hidden="true">' + photo + '</div>' : '') +
+          (topInfo ? '<div class="dh-top-info">' + topInfo + '</div>' : '') +
+        '</div>'
+      : '';
     var html =
       '<div class="dh-head">' +
         '<div class="dt">' + name + '</div>' +
         close +
       '</div>' +
-      (photo ? '<div class="dh-photo" aria-hidden="true">' + photo + '</div>' : '') +
-      badges +
-      link +
-      (tags ? '<div class="dh-tags">' + tags + '</div>' : '') +
+      top +
       // Temperature range chip (user request: "item details, show the
       // temperature range for that item") — its own row under the tags so
       // the canonical gradient strip + label read at a glance.
@@ -117,7 +130,15 @@
   function css() {
     return '' +
       '.gid-pop .dh-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:8px; } ' +
-      '.gid-pop .dt { font-family:Sora,sans-serif; font-weight:800; font-size:13.5px; color:var(--text-primary,#f8fafc); line-height:1.25; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; } ' +
+      // TWO LINES OF NAME, THEN AN ELLIPSIS. The title was clamped to one line,
+      // so a real product name ("Grey Nike Dri-FIT ADV TechKnit Ultra
+      // short-sleeve running shirt performance") was cut at the first few words
+      // of a card that had the room for it.
+      '.gid-pop .dt { font-family:Sora,sans-serif; font-weight:800; font-size:13.5px; color:var(--text-primary,#f8fafc); line-height:1.25; flex:1; min-width:0; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; } ' +
+      // The photo + chips band (see render()): a square thumbnail beside a
+      // column of chips, so neither the well nor the rows waste height.
+      '.gid-pop .dh-top { display:flex; align-items:flex-start; gap:10px; margin-bottom:8px; } ' +
+      '.gid-pop .dh-top-info { display:flex; flex-direction:column; align-items:flex-start; gap:6px; flex:1 1 auto; min-width:0; } ' +
       // `--text-tertiary` here measured 3.00:1 on the popover surface against
       // this ✕'s size — below WCAG 1.4.3's 4.5:1 for text. The
       // `--text-secondary` token is the one this stylesheet already uses a line
@@ -126,7 +147,7 @@
       '.gid-pop .dh-close { margin:0; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); color:var(--text-secondary,#cbd5e1); width:28px; height:28px; border-radius:7px; cursor:pointer; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; padding:0; line-height:1; font-family:inherit; } ' +
       // Tier badges row below the photo (user request): wraps so MUST + NOT
       // IN CLOSET + any stay on one line when they fit.
-      '.gid-pop .dh-badges { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px; } ' +
+      '.gid-pop .dh-badges { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:0; } ' +
       // A badge that carries a CSS-DRAWN mark (NOT IN CLOSET's wardrobe + ✕)
       // owns a box the text must clear. Left inline, the 7px mark and the label
       // collided "⊠FUERA DEL ARMARIO" (user report 2026-11-29: the popover's
@@ -134,14 +155,14 @@
       // its own column and centres it on the label's line.
       '.gid-pop .dh-badges .gp-badge { display:inline-flex; align-items:center; gap:5px; line-height:1.3; } ' +
       '.gid-pop .dh-close:hover { background:rgba(239,68,68,0.25); border-color:rgba(239,68,68,0.45); color:#ff7675; } ' +
-      '.gid-pop .dh-photo { width:100%; height:82px; border-radius:10px; background:linear-gradient(145deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%); border:1px solid rgba(255,255,255,0.08); margin-bottom:8px; display:flex; align-items:center; justify-content:center; font-size:32px; color:var(--text-tertiary,#64748b); box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); overflow:hidden; } ' +
+      '.gid-pop .dh-photo { width:68px; height:68px; flex:0 0 auto; border-radius:10px; background:linear-gradient(145deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%); border:1px solid rgba(255,255,255,0.08); margin-bottom:0; display:flex; align-items:center; justify-content:center; font-size:32px; color:var(--text-tertiary,#64748b); box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); overflow:hidden; } ' +
       // A real photo (the item's saved image) fills the well; the caller's
       // chip class carries only chip-sized dimensions, so the well sizes it
       // here — one rule for every surface that passes an <img> as photoHtml.
       '.gid-pop .dh-photo img { display:block; width:100%; height:100%; object-fit:cover; } ' +
-      '.gid-pop .dh-link { display:inline-flex; align-items:center; gap:4px; font-size:10px; font-weight:700; color:var(--accent,#06b6d4); text-decoration:none; margin-bottom:6px; } ' +
+      '.gid-pop .dh-link { display:inline-flex; align-items:center; gap:4px; font-size:10px; font-weight:700; color:var(--accent,#06b6d4); text-decoration:none; margin-bottom:0; } ' +
       '.gid-pop .dh-link:hover { text-decoration:underline; } ' +
-      '.gid-pop .dh-tags { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px; } ' +
+      '.gid-pop .dh-tags { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:0; } ' +
       '.gid-pop .dh-tag { font-size:8px; font-weight:800; padding:2px 7px; border-radius:4px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:var(--text-secondary,#94a3b8); } ' +
       // Temperature range chip — the strip uses the canonical GearKit
       // gradient (the same palette as the matrix chips), label right of it.
@@ -185,6 +206,14 @@
       '.gid-pop .gid-spec-lbl .ul-ico-svg { width:9px; height:9px; } ' +
       '.gid-pop .gid-spec-val { font-family:Sora,sans-serif; font-weight:800; font-size:13px; color:var(--text-primary,#f8fafc); line-height:1.15; white-space:nowrap; } ' +
       '.gid-pop .gid-spec-unit { font-family:inherit; font-size:9.5px; font-weight:700; color:var(--text-secondary,#94a3b8); margin-left:1px; } ' +
+      // CLOSING LINE: closet state + the reason an item is required, side by
+      // side on one row instead of a stack broken by a <br>. The reason keeps
+      // its own red line when the two wrap.
+      '.gid-pop .gp-dp-foot { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin-top:2px; margin-bottom:2px; } ' +
+      '.gid-pop .gp-dp-foot .dh-reason { margin-top:0; } ' +
+      // A caption line (the brand) carries no box of its own: it sits under the
+      // weight row quietly instead of repeating that row's chrome.
+      '.gid-pop .gid-meta-row--plain { padding:0; border:0; background:none; margin-bottom:6px; } ' +
       // In-your-closet badge — green with a CSS-drawn wardrobe + ✓ (the
       // purple NOT-IN-CLOSET badge draws its wardrobe + ✕; emoji glyphs
       // ignore CSS color, so the icon is drawn like its sibling).

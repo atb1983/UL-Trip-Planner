@@ -1748,11 +1748,10 @@ function _tierWord(which) {
           '<div class="gid-tax">' +
             '<span class="gid-badge gid-badge-counts-as' + mCountsAsPill.cls + '">' + mCountsAsPill.label + '</span>' +
           '</div>' +
-          '<div class="gid-meta-row"><span class="gid-meta-left">' + _activityChipHtml(it) + '</span></div>' +
-          '<div class="gid-meta-row">' +
-            (it.brand ? '<span class="gid-meta-left">' + _giIco('tag') + ' ' + _esc(it.brand) + '</span>' : '<span class="gid-meta-left"></span>') +
+          '<div class="gid-meta-row"><span class="gid-meta-left">' + _activityChipHtml(it) + '</span>' +
             '<span class="gid-wt">' + wtStr + '</span>' +
           '</div>' +
+          (it.brand ? '<div class="gid-meta-row gid-meta-row--plain"><span class="gid-meta-left">' + _giIco('tag') + ' ' + _esc(it.brand) + '</span></div>' : '') +
           // OWNED rows only, for the same reason as the pack-row popover: a
           // ghost IS a packed NOT-IN-CLOSET placeholder, so a row that says NOT
           // IN CLOSET would have contradicted itself one tap later — "NOT IN
@@ -1764,7 +1763,7 @@ function _tierWord(which) {
           // "Calculated from your Hydration & Nutrition plan" contradicted
           // itself one line later — and it is the exact row the closet tagger
           // cannot tag.
-          ((it._ghost || it._derivedHydration) ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> ' + _esc(_gprT('panel.gearOptimizer.inYourCloset', 'In your closet')) + '</span>'),
+          '<div class="gp-dp-foot">' + ((it._ghost || it._derivedHydration) ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> ' + _esc(_gprT('panel.gearOptimizer.inYourCloset', 'In your closet')) + '</span>') + '</div>',
         fullHtml: readOnly
           ? ''
           : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(mName) + '">' + _giIco('list') + ' ' + _esc(_gprT('panel.gearOptimizer.fullDetails', 'Full Details')) + '</button>',
@@ -3031,15 +3030,16 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                   // the shared popover stylesheet.
                   '<span class="gid-badge gid-badge-counts-as' + mPill.cls + '" title="' + _esc(mPill.tip) + '">' + mPill.label + '</span>' +
                 '</div>' +
-                '<div class="gid-meta-row"><span class="gid-meta-left">' + _activityChipHtml(match || m) + '</span></div>' +
-                '<div class="gid-meta-row">' +
-                  '<span class="gid-meta-left">&#9888;&#65039; ' + _esc(m._reason || _gprT('widget.gearpack.autoFlagged', 'Auto-flagged')) + '</span>' +
+                '<div class="gid-meta-row"><span class="gid-meta-left">' + _activityChipHtml(match || m) + '</span>' +
                   (mWt ? '<span class="gid-wt">' + (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) + '</span>' : '') +
                 '</div>' +
+                '<div class="gid-meta-row gid-meta-row--plain"><span class="gid-meta-left">&#9888;&#65039; ' + _esc(m._reason || _gprT('widget.gearpack.autoFlagged', 'Auto-flagged')) + '</span></div>' +
                 // A recommendation the user already OWNS (closet match) gets
                 // the same green in-your-closet badge as owned rows; truly
                 // unowned rows keep the purple NOT-IN-CLOSET badge instead.
-                (match ? '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> ' + _esc(_gprT('panel.gearOptimizer.inYourCloset', 'In your closet')) + '</span>' : ''),
+                '<div class="gp-dp-foot">' +
+                  (match ? '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> ' + _esc(_gprT('panel.gearOptimizer.inYourCloset', 'In your closet')) + '</span>' : '') +
+                '</div>',
               actionsHtml:
                 // The swap opens the item THIS row shows. A recommendation the
                 // closet answers is displayed as the owned item (`match`), so
@@ -3449,11 +3449,16 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                   // and `countsAsPill` is the single owner of the three words.
                   '<span class="gid-badge gid-badge-counts-as' + countsAsP.cls + '" title="' + _esc(countsAsP.tip) + '">' + countsAsP.label + '</span>' +
                 '</div>' +
-                '<div class="gid-meta-row"><span class="gid-meta-left">' + _activityChipHtml(g) + '</span></div>' +
-                '<div class="gid-meta-row">' +
-                  (g.brand ? '<span class="gid-meta-left">' + _giIco('tag') + ' ' + _esc(g.brand) + '</span>' : '<span class="gid-meta-left"></span>') +
+                // THE FACTS BAND USES THE PANEL'S WIDTH (user request 2026-12-13:
+                // "improve and reorder the layout a bit, make better use of the
+                // space"). Three boxed rows stacked the weight at the bottom of
+                // a tall card; the weight is the number the reader came for, so
+                // it rides the activity row, and the brand is one quiet caption
+                // under it instead of a box of its own.
+                '<div class="gid-meta-row"><span class="gid-meta-left">' + _activityChipHtml(g) + '</span>' +
                   '<span class="gid-wt">' + wtStr + '</span>' +
                 '</div>' +
+                (g.brand ? '<div class="gid-meta-row gid-meta-row--plain"><span class="gid-meta-left">' + _giIco('tag') + ' ' + _esc(g.brand) + '</span></div>' : '') +
                 // OWNED rows only. A ghost IS a packed NOT-IN-CLOSET
                 // placeholder, so this line contradicted the NOT IN CLOSET badge
                 // printed directly above it in the same popover — measured on
@@ -3465,11 +3470,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                 // A DERIVED Hydration & Nutrition row comes from the plan, not
                 // from the closet, so it has no closet record to claim (user
                 // request: hide "In your closet" on a plan-derived row).
+                '<div class="gp-dp-foot">' +
                 ((g._ghost || g._derivedHydration) ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> ' + _esc(_gprT('panel.gearOptimizer.inYourCloset', 'In your closet')) + '</span>') +
                 // MUST items explain WHY (user: "if an item is a must we need
                 // to add to the item details the reason"). Ghost-packed
                 // essentials carry _must; owned rows carry the rules badge.
-                ((g._badge === _tierWord('RECOMMENDED') || g._must === true) ? '<br><span class="dh-reason">' + _giIco('alert') + ' ' + _esc(_mustReason(g, wxCtx)) + '</span>' : ''),
+                ((g._badge === _tierWord('RECOMMENDED') || g._must === true) ? '<span class="dh-reason">' + _giIco('alert') + ' ' + _esc(_mustReason(g, wxCtx)) + '</span>' : '') +
+                '</div>',
               // A PLAN-added row has no closet record behind it to swap and
               // nothing this pack owns to show in Full Details: both buttons
               // opened surfaces about an item that does not exist yet (user
