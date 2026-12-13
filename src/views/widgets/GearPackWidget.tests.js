@@ -2976,6 +2976,38 @@ async function runTests() {
       'the card persists nothing of its own — its state is the pack\'s');
   });
 
+  await tester.group('the advice chip\u2019s Ultralight CTA is pressable in a started trip (2026-12-13)', (t) => {
+    // User report 2026-12-13: the button "doesnt work". Its own name promised
+    // "Switch to Ultralight mode and save 454 g" while the markup carried
+    // `disabled aria-disabled="true"`, because the chip was phase-locked: a
+    // started trip disabled the switch AND the compare door. The pack's phase
+    // freezes AUTOMATIC re-plans, not a press the reader makes — the autofill
+    // menu stopped phase-locking for the same reason on 2026-11-30.
+    const switchAt = renderSrc.indexOf('data-gp-switch-mode="ultralight"');
+    t.assert(switchAt !== -1, 'precondition: the render still draws the switch CTA');
+    const switchBlock = renderSrc.slice(switchAt, switchAt + 400);
+    t.assert(switchBlock.indexOf('disabled') === -1,
+      'the CTA carries no disabled binding (got '
+        + JSON.stringify(switchBlock.slice(0, 160)) + ')');
+    // The whole chip — the compare door AND the switch CTA — carries no disabled
+    // binding: neither act needs the trip's phase.
+    const chipAt = renderSrc.indexOf('data-gp-switch-ultralight-chip');
+    t.assert(chipAt !== -1, 'precondition: the switch chip is drawn');
+    const chipBlock = renderSrc.slice(chipAt, chipAt + 2200);
+    t.assert(chipBlock.indexOf('disabled') === -1,
+      'neither the compare door nor the switch CTA is disabled (got '
+        + JSON.stringify(chipBlock.match(/.{0,60}disabled.{0,60}/) || '') + ')');
+    // …and the host must not refuse the press either: a disabled binding was only
+    // half of it — the click handler returned early on `tripStarted`, so an
+    // enabled button would still have done nothing.
+    const wiringAt = mjsSrc.indexOf('data-gp-switch-mode="ultralight"]');
+    t.assert(wiringAt !== -1, 'precondition: the host wires the CTA');
+    const wiring = mjsSrc.slice(wiringAt, wiringAt + 900);
+    t.assert(wiring.indexOf('tripStarted') === -1,
+      'the press path holds no trip-phase refusal (got '
+        + JSON.stringify(wiring.slice(0, 200)) + ')');
+  });
+
   await tester.group('Edit Pack modal: the caption names the mode as a NOUN, in both locales', (t) => {
     // User request: the caption read "Showing Show Recommendations". The card
     // held ONE label per mode \u2014 the strategy popover's CHOICE \u2014 and dropped it
