@@ -5830,6 +5830,21 @@ async function runTests() {
     // showed only an empty "✚ Pack" slot (user report 2026-11-23).
     t.assert(a.api._isCarryItem({ name: 'Invisible Travel Waist Belt', category: 'Backpack', subcategory: 'Backpack>Other' }) === false,
       'a waist belt is a pack accessory, not the pack the trip carries');
+    // …AND THE STALE FLAG DOES NOT OUTRANK THE FILING (user report 2026-12-13:
+    // "why a PACK is not recommended here? fix it"). The belt in the closet still
+    // carries `isBackpack: true` from an old derive, so the flag's early answer
+    // beat the waist-belt test: the belt satisfied the carry requirement, wore
+    // ✨ in the Backpack group and no pack was ever recommended.
+    t.assert(a.api._isCarryItem({
+      name: 'Invisible Travel Waist Belt', category: 'Backpack 🎒',
+      subcategory: 'Backpack 🎒>Other', isBackpack: true,
+    }) === false,
+    'a Backpack › Other accessory is not the pack even when a stale flag says it is');
+    t.assert(a.api._isCarryItem({
+      name: 'Osprey Exos 58', category: 'Backpack 🎒',
+      subcategory: 'Backpack 🎒>Pack', isBackpack: true,
+    }) === true,
+    'while the row whose sub IS the pack still answers the carry role');
     t.assert(a.api._isCarryItem({ name: 'Osprey Exos 48', category: 'Backpack', subcategory: 'Backpack>Pack' }) === true,
       'a real pack still answers the carry role');
     t.assert(a.api._isCarryItem({ name: 'Any Pack', category: 'Backpack', isBackpack: true }) === true,
