@@ -140,6 +140,25 @@
 
   var _GROUP_ORDER = ['water', 'meals', 'food', 'electrolytes'];
 
+  /**
+   * Is this row the ANIMALS' food?
+   *
+   * The pet's meals are filed in the planner's `food` group and named
+   * "Pet Food …", while the walker's own meals are `meals`. The on-trail card
+   * counted both together, so a "Feed your pet" row stated the WALKER's 3 meals
+   * and 2,090 kcal as the pet's supply (user report 2026-12-13: "it should show
+   * the info about the pet food, not the generic food").
+   */
+  function onTrailIsPetRow(item) {
+    if (!item) return false;
+    if (String(item.pet || item.forPet || '') === 'true') return true;
+    var cat = String(item.category || '').toLowerCase();
+    var name = String(item.name || '').toLowerCase();
+    if (/(^|\W)pet(s)?(\W|$)|\bdog\b|\bcat\b|\bperr?o\b|\bgato\b/.test(name)) return true;
+    // A row the planner filed in the animals' own group, whatever its name.
+    return cat === 'pet' || cat === 'petfood' || cat === 'pet food';
+  }
+
   /** The category the planner filed a row under, with a name fallback. */
   function onTrailCategory(item) {
     var cat = String((item && item.category) || '').toLowerCase();
@@ -183,6 +202,12 @@
       // still in the pack, not only how many rows are unticked (user request
       // 2026-12-02). Only meals carry a figure (a pack row does not).
       kcalLogged: 0, kcalTotal: 0,
+      // THE ANIMALS' OWN SUPPLY, counted apart from the walker's (user report
+      // 2026-12-13). Pet rows are still part of `logged`/`total` — the day's
+      // progress is one figure — but their meals and energy are never folded
+      // into the human pair the food card states.
+      petMealsLogged: 0, petMealsTotal: 0,
+      petKcalLogged: 0, petKcalTotal: 0,
       logged: 0, total: list.length
     };
     for (var i = 0; i < list.length; i++) {
@@ -196,6 +221,15 @@
       if (cat === 'water') {
         totals.waterTotalL += litres;
         totals.waterLoggedL += done ? litres : Math.min(partly, litres);
+      } else if (onTrailIsPetRow(it)) {
+        var petQty = Number(it.qty) > 0 ? Number(it.qty) : 1;
+        var petKcal = Math.round(Number(it.kcal) || 0);
+        totals.petMealsTotal += petQty;
+        if (petKcal > 0) {
+          totals.petKcalTotal += petKcal * petQty;
+          if (done) totals.petKcalLogged += petKcal * petQty;
+        }
+        if (done) totals.petMealsLogged += petQty;
       } else if (cat === 'meals') {
         totals.mealsTotal++;
         var qty = Number(it.qty) > 0 ? Number(it.qty) : 1;
@@ -436,6 +470,12 @@
       // total, so a logged meal moves the figure it states.
       kcalLogged: totals.kcalLogged,
       kcalTotal: totals.kcalTotal,
+      // The animals' own supply, so a "Feed your pet" card states the pet's
+      // meals and energy instead of the walker's (user report 2026-12-13).
+      petMealsLeft: Math.max(0, totals.petMealsTotal - totals.petMealsLogged),
+      petMealsTotal: totals.petMealsTotal,
+      petKcalLogged: totals.petKcalLogged,
+      petKcalTotal: totals.petKcalTotal,
       logged: totals.logged,
       total: totals.total
     };

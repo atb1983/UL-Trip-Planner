@@ -118,6 +118,26 @@ test('the bars count only what is stated and only what is logged', () => {
   assert.equal(none.logged, 0);
 });
 
+// THE PET'S SUPPLY IS ITS OWN (user report 2026-12-13: a "Feed your pet" row
+// stated the walker's "3 of 3 meals left · 2,090 kcal left"). Pet rows are
+// counted apart, and they are never folded into the human pair.
+test('the animals\u2019 food is counted apart from the walker\u2019s', () => {
+  const items = [
+    { name: 'Porridge', category: 'meals', isMeal: true, kcal: 300, qty: 1 },
+    { name: 'Trail mix', category: 'meals', isMeal: true, kcal: 500, qty: 1 },
+    { name: 'Pet Food 0.02kg', category: 'food', kcal: 90, qty: 3 },
+  ];
+  const plan = onTrailTotals(items, {});
+  assert.equal(plan.mealsTotal, 2, 'the walker\u2019s own meals are the human pair');
+  assert.equal(plan.kcalTotal, 800, 'and their energy is the human figure');
+  assert.equal(plan.petMealsTotal, 3, 'the pet\u2019s servings are counted on their own');
+  assert.equal(plan.petKcalTotal, 270, 'and its energy too');
+  const eaten = onTrailTotals(items, { 'Pet Food 0.02kg': true });
+  assert.equal(eaten.petMealsLogged, 3, 'a ticked pet row spends the pet\u2019s servings');
+  assert.equal(eaten.petKcalLogged, 270, 'and its energy');
+  assert.equal(eaten.mealsLogged, 0, 'while the walker\u2019s meals stay untouched');
+});
+
 // User request 2026-12-02: on trail the card states the kcals still available,
 // and that figure moves when a meal is logged. The energy rides the row's own
 // serving kcal × its unit count, so two servings eaten cost two servings.

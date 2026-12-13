@@ -1317,20 +1317,35 @@ var CSS = ''
       // menu previews the drop instead (user request 2026-12-04).
       capRight = '';
     } else {
-      var mealsTotal = Number(s && s.mealsTotal) || 0;
-      var mealsLeft = Number(s && s.mealsLeft) || 0;
+      // THE ANIMALS' SUPPLY IS NOT THE WALKER'S (user report 2026-12-13: a
+      // "Feed your pet" card stated "3 of 3 meals left · 2,090 kcal left" — the
+      // HUMAN plan's figures, because the else-branch read one pair of counters
+      // for every food row). The summary carries the pet's own pair
+      // (`petMeals…` / `petKcal…`); a pet row reads that, and when the summary
+      // has no pet figures yet it states NONE of its own rather than borrowing
+      // numbers about the walker's meals.
+      var petRow = kind === 'petFood';
+      var mealsTotal = Number(s && (petRow ? s.petMealsTotal : s.mealsTotal)) || 0;
+      var mealsLeft = Number(s && (petRow ? s.petMealsLeft : s.mealsLeft)) || 0;
       low = mealsTotal > 0 && mealsLeft === 0;
       // NO BAR for meals: a 3→0 count is not a tank, and the bar was a second
       // shape for the same two numbers (user request 2026-12-04).
       meter = '';
-      capLeft = _t('widget.hydration.meterMeals', '{n} of {total} meals left')
-        .replace('{n}', String(mealsLeft)).replace('{total}', String(mealsTotal));
+      if (mealsTotal > 0) {
+        capLeft = (petRow
+          ? _t('widget.hydration.meterPetMeals', '{n} of {total} pet meals left')
+          : _t('widget.hydration.meterMeals', '{n} of {total} meals left'))
+          .replace('{n}', String(mealsLeft)).replace('{total}', String(mealsTotal));
+      }
       // The energy the old left-hand line stated ("1.300 kcal left") rides here
       // now: it is the food card's own figure, so it belongs in its caption.
-      var kcalTotal = Number(s && s.kcalTotal) || 0;
+      var kcalTotal = Number(s && (petRow ? s.petKcalTotal : s.kcalTotal)) || 0;
+      var kcalLogged = Number(s && (petRow ? s.petKcalLogged : s.kcalLogged)) || 0;
       if (kcalTotal > 0) {
-        var kcalLeft = Math.max(0, Math.round(kcalTotal - (Number(s && s.kcalLogged) || 0)));
-        capRight = _t('widget.hydration.meterKcal', '{n} kcal left')
+        var kcalLeft = Math.max(0, Math.round(kcalTotal - kcalLogged));
+        capRight = (petRow
+          ? _t('widget.hydration.meterPetKcal', '{n} kcal left for the pet')
+          : _t('widget.hydration.meterKcal', '{n} kcal left'))
           .replace('{n}', kcalLeft.toLocaleString());
       }
     }

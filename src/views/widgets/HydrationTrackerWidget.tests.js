@@ -1219,6 +1219,50 @@ async function runTests() {
   // User request 2026-11-25: a started trip needs a different layout from the
   // briefing. What is NEXT and when, what is LEFT, how to restock — and the
   // meal's steps when the next recommendation is a meal that has them.
+  await tester.group('a pet row states the PET\u2019s supply, not the walker\u2019s (2026-12-13)', (t) => {
+    // User report 2026-12-13: the "Feed your pet" row read "3 of 3 meals left"
+    // and "2,090 kcal left" — the HUMAN plan's figures, because one pair of
+    // counters served every food row. The summary carries the pet's own pair, and
+    // the pet row reads that.
+    const sb = buildSandbox({ storage: {
+      'td_shell_mode': 'deployed',
+      'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' })
+    } });
+    const now = Date.now();
+    sb.sandbox.window.atTimelineNextIntake = function () {
+      return [{ at: now + 21 * 60000, kind: 'petFood', amountMl: 0, label: 'Recommended \u00b7 Feed your pet', key: 'advice-petfood-1-0' }];
+    };
+    sb.sandbox.window.HydrationAndNutritionTrackerPanel = {
+      itemsFor: function () { return []; },
+      mealStepsFor: function () { return 0; },
+      openMealGuide: function () { return true; }
+    };
+    // The summary the dialog module owns, stubbed with BOTH pairs: the pet\u2019s and
+    // the walker\u2019s. The card must read the first for a pet row.
+    sb.sandbox.onTrailCardSummary = function () {
+      return {
+        hasPlan: true,
+        waterLeftL: 1, waterCarryL: 1, waterLoggedL: 0,
+        mealsLeft: 3, mealsTotal: 3, mealsLogged: 0,
+        kcalLogged: 0, kcalTotal: 2090,
+        petMealsLeft: 1, petMealsTotal: 3, petKcalLogged: 90, petKcalTotal: 270,
+        logged: 0, total: 4
+      };
+    };
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { activity: 'hike', durationDays: 1 } });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('data-ht-next="petFood"') !== -1,
+      'precondition: the pet row leads the card (got ' + html.slice(0, 120) + ')');
+    t.assert(html.indexOf('1 of 3 pet meals left') !== -1,
+      'the pet row states the PET\u2019s meals (got ' + JSON.stringify((html.match(/ht-meter-cap[\s\S]{0,180}/) || [])[0] || '') + ')');
+    t.assert(html.indexOf('180 kcal left for the pet') !== -1,
+      'and the PET\u2019s energy (270 \u2212 90 already logged)');
+    t.assert(html.indexOf('2,090 kcal') === -1 && html.indexOf('3 of 3 meals left') === -1,
+      'never the walker\u2019s figures on a pet row');
+  });
+
   await tester.group('on trail the card leads with the next advice, not the pack', (t) => {
     const sb = buildSandbox({ storage: {
       'td_shell_mode': 'deployed',
@@ -1301,8 +1345,11 @@ async function runTests() {
     // dialog's import, so the runtime line is asserted by its source seam.)
     t.assert(mjsSrc.indexOf("_t('widget.hydration.meterKcal', '{n} kcal left')") !== -1,
       'the food card states the kcals left in its caption');
-    t.assert(/kcalTotal - \(Number\(s && s\.kcalLogged\) \|\| 0\)/.test(mjsSrc),
-      'subtracting what the consumption store records as eaten');
+    // The eaten energy is the summary's own pair, read for the row's OWNER: a
+    // walker's meal spends `kcalLogged`, the pet's row spends `petKcalLogged`.
+    t.assert(/kcalTotal - kcalLogged/.test(mjsSrc)
+      && /petRow \? s\.petKcalLogged : s\.kcalLogged/.test(mjsSrc),
+      'subtracting what the consumption store records as eaten, per owner');
     t.assert(mjsSrc.indexOf('_onTrailHtml(nData)') !== -1
       && mjsSrc.indexOf('_supplyMeterHtml(leftL, carry, ask, low)') !== -1,
       'from the scenario figure the card already shows (one kcal reading)');
