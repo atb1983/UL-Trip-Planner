@@ -11223,9 +11223,7 @@ function _scanTripTemps(dayArr, draft) {
       // The manual advisory: the sentence, then the four chips built above. It
       // recommends NOTHING (optimizer parity) — the readings are the guidance.
       return '<div class="gp-wx-ctx gp-wx-ctx--manual">' +
-        '<div class="gp-wx-txt"><strong>Packing Advisory</strong> &middot; Trail weather triggers' +
-          ' <span class="gp-txt-missing">Mode switches live in Strategy above.</span>' +
-        '</div>' +
+        '<div class="gp-wx-txt"><strong>Packing Advisory</strong> &middot; Trail weather triggers</div>' +
         '</div>' +
         _tripRulesSection(draft, ctx) +
         '<section class="gp-wx-section"><h4>'

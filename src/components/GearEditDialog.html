@@ -1234,6 +1234,16 @@
     gap: 12px;
     flex: 0 0 auto;
   }
+  .edit-modal-card .emc-footer .emc-delete-btn {
+    color: var(--danger, #f87171);
+    border-color: rgba(248, 113, 113, 0.35);
+    background: rgba(248, 113, 113, 0.08);
+  }
+  .edit-modal-card .emc-footer .emc-delete-btn:hover:not(:disabled) {
+    background: rgba(248, 113, 113, 0.16);
+    border-color: rgba(248, 113, 113, 0.55);
+    color: #fca5a5;
+  }
 
   /* Explicit Cancel (audit #3) — visual parity with the Save/Create
      primary: same 44px height, radius, weight and transition so the footer
@@ -3752,6 +3762,7 @@
         <div class="emc-footer">
           <p class="emc-form-legend"><span class="emc-req" aria-hidden="true">*</span> ${_uiText('gear.edit.legendRequired', 'Required field · everything else is optional')}</p>
           <div class="emc-footer-actions">
+            ${((itemData.name || itemData.item) && !_forceCreate) ? `<button type="button" id="edit-gear-delete-btn" class="btn-ghost emc-delete-btn">${_uiText('gear.edit.removeItem', 'Remove item')}</button>` : ''}
             <button type="button" id="edit-gear-cancel-btn" class="btn-ghost" data-i18n="common.cancel">Cancel</button>
             <button type="button" id="edit-gear-save-btn" class="btn-primary">
               <span id="edit-gear-save-label">${((itemData.name || itemData.item) && !_forceCreate) ? _uiText('gear.edit.saveChanges', 'Save Changes') : _uiText('gear.edit.createItem', 'Create Item')}</span>
@@ -4716,6 +4727,56 @@
           });
         } else {
           globalCloseEditGearModal();
+        }
+      });
+    }
+
+    // Remove item (edit mode only): confirm, delete from closet, close, refresh.
+    const deleteBtnEl = topDoc.getElementById('edit-gear-delete-btn');
+    if (deleteBtnEl) {
+      deleteBtnEl.addEventListener('click', () => {
+        const originalName = String((itemData && (itemData.name || itemData.item || itemData.displayName)) || '').trim();
+        if (!originalName) return;
+        const _geT = (k, fb) => _gearEditT(k, fb);
+        const doDelete = () => {
+          if (!window.API || typeof window.API.rpc !== 'function') return;
+          deleteBtnEl.disabled = true;
+          window.API.rpc('deleteGearItemServer', originalName).then(function () {
+            try {
+              if (Array.isArray(window.cachedGearItems)) {
+                window.cachedGearItems = window.cachedGearItems.filter(function (it) {
+                  return String((it && (it.name || it.item || it.displayName)) || '').trim() !== originalName;
+                });
+              }
+            } catch (_) {}
+            try { if (typeof window._gpClearGearLibraryCache === 'function') window._gpClearGearLibraryCache(); } catch (_) {}
+            try { if (window.API && typeof window.API.clearCache === 'function') window.API.clearCache('getGearList'); } catch (_) {}
+            globalCloseEditGearModal();
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast(_geT('gear.edit.toastRemoved', '🗑️ "{name}" removed from your Gear Closet.').replace('{name}', originalName));
+            }
+            try { if (typeof window.refreshGearData === 'function') window.refreshGearData(); } catch (_) {}
+            try { if (typeof window.loadAllGearManager === 'function') window.loadAllGearManager(); } catch (_) {}
+            try { if (typeof window.loadAllGear === 'function') window.loadAllGear(); } catch (_) {}
+          }).catch(function (err) {
+            deleteBtnEl.disabled = false;
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast(_geT('gear.edit.toastRemoveFailed', 'Could not remove item:') + ' ' + ((err && err.message) || err), 'error');
+            }
+          });
+        };
+        if (typeof window.globalShowConfirmDialogV2 === 'function') {
+          window.globalShowConfirmDialogV2({
+            title: _geT('gear.edit.confirmRemoveTitle', 'Remove "{name}"?').replace('{name}', originalName),
+            message: _geT('gear.edit.confirmRemoveMsg', 'This deletes the item from your Gear Closet. It will no longer appear in the pack list or the optimizer.'),
+            confirmLabel: _geT('gear.edit.remove', 'Remove'),
+            cancelLabel: _geT('gear.edit.keepEditingBtn', 'Keep editing'),
+            iconHtml: '🗑️',
+            type: 'warning',
+            onConfirm: doDelete
+          });
+        } else {
+          doDelete();
         }
       });
     }

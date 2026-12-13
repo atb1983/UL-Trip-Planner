@@ -585,22 +585,30 @@ function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, totalG) {
   // this trip's rows. but DO NOT create gear checklist rows … it doesn't count
   // when we pack all or unpack. remove the checkbox as well").
   //
-  // So this band owns NO control at all: no section checkbox, no per-row tick,
+  // So this band owns NO checklist control: no section checkbox, no per-row tick,
   // no popover. What the plan states for this trip is printed once, in the
   // planner card's own two blocks, and the amounts live in the planner. Nothing
   // here is a checklist row, so nothing here is counted, filtered, packed or
-  // unpacked with the gear.
-  return '<div class="gp-plan-mirror" data-gp-sub-plan="1">' +
-    '<div class="gp-plan-mirror-h">' +
+  // unpacked with the gear. The band itself is collapsible (UI-only) and its
+  // open/closed state is persisted locally.
+  var collapseKey = 'td_gp_plan_mirror_collapsed';
+  var collapsed = false;
+  try { collapsed = !!(window && window.localStorage && window.localStorage.getItem(collapseKey) === '1'); } catch (_) {}
+  var bodyId = 'gp-plan-mirror-body';
+  return '<div class="gp-plan-mirror" data-gp-sub-plan="1"' + (collapsed ? ' data-gp-collapsed="1"' : '') + '>' +
+    '<button type="button" class="gp-plan-mirror-h gp-plan-mirror-toggle" data-gp-plan-toggle="1" aria-expanded="' + (collapsed ? 'false' : 'true') + '" aria-controls="' + bodyId + '" aria-label="' + _esc(t('widget.gearpack.planSectionTitle', 'Hydration & Nutrition Planner')) + '">' +
       '<span class="gp-plan-mirror-ico" aria-hidden="true">' + GEAR_PACK_PLAN_ICON_SVG + '</span>' +
       '<span class="gp-plan-mirror-label">' + _esc(t('widget.gearpack.planSectionTitle', 'Hydration & Nutrition Planner')) + '</span>' +
       '<span class="gp-plan-mirror-count" aria-label="' + _esc(countAria) + '">' + _esc(countTxt) + '</span>' +
+      '<span class="gp-plan-mirror-chev" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><polyline points="6 9 12 15 18 9"></polyline></svg></span>' +
+    '</button>' +
+    '<div class="gp-plan-mirror-body" id="' + bodyId + '"' + (collapsed ? ' hidden' : '') + '>' +
+      _block('widget.gearpack.planSecMeals', 'Meals', foodRows, foodN) +
+      _block('widget.gearpack.planSecPack', 'Hydration & essentials', hydRows, hydN) +
+      '<div class="gp-plan-mirror-note">'
+        + _esc(t('widget.gearpack.planMirrorNote', 'Read-only: these rows come from your Hydration & Nutrition plan. Change the amounts there.'))
+      + '</div>' +
     '</div>' +
-    _block('widget.gearpack.planSecMeals', 'Meals', foodRows, foodN) +
-    _block('widget.gearpack.planSecPack', 'Hydration & essentials', hydRows, hydN) +
-    '<div class="gp-plan-mirror-note">'
-      + _esc(t('widget.gearpack.planMirrorNote', 'Read-only: these rows come from your Hydration & Nutrition plan. Change the amounts there.'))
-    + '</div>' +
   '</div>';
 }
 
@@ -3445,7 +3453,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               // same case: its amount and name are owned by the meal planner, so
               // the gear item dialog has nothing to open (user request: hide Full
               // Details on a Hydration & Nutrition row).
-              fullHtml: (planLineRow || planOwned || g._derivedHydration) ? '' : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">' + _giIco('list') + ' ' + _esc(_gprT('panel.gearOptimizer.fullDetails', 'Full Details')) + '</button>',
+              // Checklist popover: no "Full Details" CTA here (user request 2026-12-13)
+              // — the popover already shows the details and the row actions; the
+              // extra jump is noise in the gear checklist context.
+              fullHtml: '',
               actionsHtml:
                 // ONE rule for a Hydration & Nutrition row: NO actions. Every
                 // button here was wrong for one — Swap asked the closet for a
