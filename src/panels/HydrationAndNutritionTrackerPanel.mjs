@@ -8164,6 +8164,19 @@
       totalWaterL = Number(waterSplit.needL) || waterL;
       hadWater = hadWater || waterL > 0;
     }
+    // THE STEPPED BOTTLE WINS OVER A STALE SPLIT (user report 2026-12-13: this
+    // line read "Carrying 1 / 1.1 L water" while the coverage stat two rows
+    // above read "1.4 L of 1.4 L planned"). The coverage asks `_packAdjust`;
+    // the split prices whatever the scenario says, and a scenario priced before
+    // the step still holds the old bag. One card may not state two bottles, so
+    // the person's own amount — the same seam the stepper and the coverage read
+    // — restates the load here as well.
+    var _stepWaterL = Number(_packAdjust && _packAdjust.water);
+    if (isFinite(_stepWaterL) && _stepWaterL > 0) {
+      waterL = Math.round(_stepWaterL * 10) / 10;
+      totalWaterL = Math.max(totalWaterL, waterL);
+      hadWater = true;
+    }
     var gatherL = Number(waterSplit ? (waterSplit.capped ? waterSplit.gatherL : 0)
       : (waterFig && waterFig.gather)) || 0;
     if (hadWater && waterL > 0) {

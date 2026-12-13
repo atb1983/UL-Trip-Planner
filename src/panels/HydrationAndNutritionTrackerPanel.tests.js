@@ -11232,6 +11232,45 @@ tester.group('the carried total is the sum of the rows it sits above', (t) => {
     'and no third water figure beside the pack and the gather');
 });
 
+tester.group('the carry line and the coverage stat state one bottle (2026-12-13)', (t) => {
+  // User report 2026-12-13: "Carrying 1 / 1.1 L water" sat above a coverage stat
+  // reading "1.4 L of 1.4 L planned" — one card, two bottles. The coverage asks
+  // the person's own step; the carry line priced the split, and a scenario priced
+  // before the step still held the old bag. The step wins on both.
+  const ROWS = [
+    { name: 'Water Carry 1.1L', item: 'Water Carry', weight: 1100, _hydKey: 'water' },
+    { name: 'Electrolyte Tabs x2', item: 'Electrolyte Tabs', weight: 10, _hydKey: 'electrolytes' },
+  ];
+  const result = Object.assign(scenarioBridge().calculate(), {
+    totalWater: 1.4, humanWater: 1.4, petWater: 0, totalCalories: 2000, humanCalories: 2000,
+    petCalories: 0, electrolytes: 2, foodKg: 0.75, humanFoodKg: 0.75, tripDays: 1,
+    waterToCarryL: 1.1, waterPackedL: 1.1,
+  });
+  const { api } = loadPanel({
+    storage: withTrip({ 'td_hnp_plan_adjust': JSON.stringify({ 'trip:1': { water: 1.4 } }) }),
+    bridges: {
+      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: Object.assign(scenarioBridge(result), {
+        deriveHydrationRows() { return ROWS.slice(); },
+        // The split still prices the pre-step bag: the stale seam the line read.
+        waterCarrySplit() { return { needL: 1.1, packL: 1.1, gatherL: 0, capped: false }; },
+      }),
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  const html = slot._html;
+  const carryLine = (html.match(/hnp-carry-sum-text[^>]*>([^<]*)/) || [])[1] || null;
+  t.assert(/Carrying 1\.4 L water/.test(html),
+    'the carry line states the stepped 1.4 L, not the stale split (got ' + JSON.stringify(carryLine) + ')');
+  t.assert(!/Carrying 1(?: \/ 1\.1)? L water/.test(html),
+    'and never the pre-step 1 / 1.1 L beside it');
+  const coverageVal = (html.match(/hnp-coverage-water-val">([^<]*)/) || [])[1] || null;
+  t.assert(!coverageVal || coverageVal.indexOf('1.4') !== -1,
+    'while the coverage stat states the same bottle (got ' + JSON.stringify(coverageVal) + ')');
+});
+
 tester.group('a heavy meal is measured against the food carry limit', (t) => {
   // User report 2026-12-07: a 5 kg meal was picked and nothing said the bag was
   // over the food cap. The meals bar states the gather line, and the meal's own
