@@ -1081,6 +1081,31 @@ async function runTests() {
       'and it carries an OK button that closes it (got '
         + JSON.stringify(modals[0].footerHtml || null).slice(0, 120) + ')');
 
+    // THE SAFE ROW'S PRESS opens the PAIR in its own dialog (user request
+    // 2026-12-13: tapping the swap row "should be a similar dialog … including
+    // their images or emojis or stroke svg and … info of both items … add an OK
+    // CTA"), and the picker it used to be stays as the secondary press.
+    const pairDom = createDom();
+    const pairMounted = buildSandbox(pairDom, EMPTY_PACK);
+    pairMounted.sb.gearPackLighterSwaps = function () { return [safe]; };
+    const pairHost = pairDom.mkEl('div');
+    pairMounted.sb.mountGearPackAdvice(pairHost, { starters: [] });
+    const pairModals = [];
+    pairMounted.sb.window.globalShowSharedModal = function (o) { pairModals.push(o); return null; };
+    pairHost.querySelectorAll('[data-gpa-open-swap]')[0].dispatch('click');
+    t.assert(pairModals.length === 1 && /Swap in detail/.test(String(pairModals[0].title)),
+      'pressing a swap row opens the pair in a dialog (got '
+        + JSON.stringify(pairModals[0] || null).slice(0, 160) + ')');
+    t.assert(pairModals[0].bodyHtml.indexOf('Beanie') !== -1
+      && pairModals[0].bodyHtml.indexOf('UL Beanie') !== -1,
+      'and it names both halves of the swap');
+    t.assert((pairModals[0].bodyHtml.match(/class="gpa-sd-vis"/g) || []).length === 2,
+      'each half carries its own picture or glyph (got '
+        + (pairModals[0].bodyHtml.match(/class="gpa-sd-vis"/g) || []).length + ')');
+    t.assert(/data-action="close-modal"/.test(String(pairModals[0].footerHtml || ''))
+      && /data-gpa-swap-detail-pick/.test(String(pairModals[0].footerHtml || '')),
+      'the dialog closes with OK and still offers the picker');
+
     // The engine stores a BAND LIST, not one range (user report 2026-11-20:
     // "its range is 12–14°C · 15–17°C · 21°C+" made the reader do the
     // comparison themselves). The dialog now quotes the number that decides it

@@ -886,8 +886,8 @@ function _swapRiskOf(s) {
  *  lookup is a READ of the one closet list every surface reads; a name the
  *  closet does not hold (a catalogue pick) answers null and the dialog falls
  *  back to the name's own glyph. */
-function _swapToItem(swap) {
-  var nm = String((swap && swap.to) || '').trim();
+function _closetItemByName(name) {
+  var nm = String(name || '').trim();
   if (!nm) return null;
   try {
     var list = _getAllClosetItems() || [];
@@ -900,6 +900,126 @@ function _swapToItem(swap) {
   return null;
 }
 
+/** One item's facts, as the dialog states them: category, subcategory, weight,
+ *  brand — the few things that make a name checkable against the closet, and
+ *  nothing more (user request 2026-12-13: "some more info about the swapping
+ *  items … but not too much"). */
+function _swapFacts(item, fallbackWt) {
+  var wt = Number(fallbackWt) || 0;
+  if (!(wt > 0) && item) wt = Number(item.weight) || 0;
+  var facts = [];
+  var catKey = '';
+  try { catKey = _catKey((item && (item.category || item.cat)) || '') || ''; } catch (_) { catKey = ''; }
+  if (catKey) {
+    var catLbl = '';
+    try { catLbl = _catLabel(catKey) || ''; } catch (_) { catLbl = ''; }
+    if (catLbl) facts.push(catLbl);
+  }
+  var sub = '';
+  try { sub = _subCaption(item) || ''; } catch (_) { sub = ''; }
+  if (sub) facts.push(sub);
+  if (wt > 0) facts.push(_fmtWt(wt));
+  if (item && item.brand) facts.push(String(item.brand));
+  return { wt: wt, text: facts.join(' \u00B7 ') };
+}
+
+/** The item's own visual: its photo when it has one, else its emoji/glyph. */
+function _swapVisual(item, name, catKey) {
+  var it = item || { name: name, category: catKey || '' };
+  try {
+    return _itemVisual(it, catKey || '', { cls: 'gpa-sd-vis-img' });
+  } catch (_) {
+    return _thumb(it);
+  }
+}
+
+/** The pair, in one dialog: what the row trades for what, each with its own
+ *  picture and facts, and one OK (user request 2026-12-13: tapping the swap row
+ *  "should be a similar dialog … including their images or emojis … add an OK
+ *  CTA"). The picker press this row used to be is kept as a secondary action, so
+ *  "choose an alternative" does not disappear behind an explanation. */
+function _openSwapDetailDialog(swap, risk, onPick) {
+  if (!swap || !swap.to) return false;
+  var title = _t('widget.gearPack.advice.swapDetailTitle', 'Swap in detail');
+  var fromItem = _closetItemByName(swap.name);
+  var toItem = _closetItemByName(swap.to);
+  var fromFacts = _swapFacts(fromItem, swap.wt);
+  var toFacts = _swapFacts(toItem, swap.toWt);
+  var fromCat = '';
+  try { fromCat = _catKey((fromItem && (fromItem.category || fromItem.cat)) || '') || ''; } catch (_) { fromCat = ''; }
+  var toCat = '';
+  try { toCat = _catKey((toItem && (toItem.category || toItem.cat)) || swap.cat || '') || ''; } catch (_) { toCat = ''; }
+  var saved = (fromFacts.wt > 0 && toFacts.wt > 0) ? (fromFacts.wt - toFacts.wt) : Number(swap.savesG) || 0;
+  var saveTxt = saved > 0
+    ? _t('widget.gearPack.advice.swapWhySave', 'Saves {wt}', { wt: _fmtWt(saved) })
+    : (saved < 0 ? _t('widget.gearPack.advice.swapDetailHeavier', 'Adds {wt}', { wt: _fmtWt(Math.abs(saved)) }) : '');
+  var body = '<div class="gpa-sd">'
+    + '<style>'
+    + '.gpa-sd{display:flex;flex-direction:column;gap:10px;padding:4px 2px;}'
+    + '.gpa-sd-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);}'
+    + '.gpa-sd-item--to{background:rgba(16,185,129,0.07);border-color:rgba(16,185,129,0.28);}'
+    + '.gpa-sd-vis{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:10px;overflow:hidden;background:rgba(255,255,255,0.06);font-size:24px;line-height:1;}'
+    + '.gpa-sd-vis-img{width:100%;height:100%;object-fit:cover;display:block;}'
+    + '.gpa-sd-id{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px;}'
+    + '.gpa-sd-k{font-size:10px;font-weight:800;letter-spacing:0.07em;text-transform:uppercase;color:var(--text-tertiary,#94a3b8);}'
+    + '.gpa-sd-name{font-size:13px;font-weight:700;line-height:1.3;color:var(--text-primary,#f8fafc);}'
+    + '.gpa-sd-facts{font-size:11.5px;line-height:1.35;color:var(--text-secondary,#cbd5e1);}'
+    + '.gpa-sd-arrow{align-self:center;color:var(--text-tertiary,#94a3b8);font-size:14px;line-height:1;}'
+    + '.gpa-sd-save{align-self:flex-start;display:inline-flex;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.14);color:var(--success,#34d399);font-size:11px;font-weight:700;}'
+    + '.gpa-sd-why{margin:0;padding:12px 14px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.22);color:var(--text-primary,#f8fafc);font-size:13px;line-height:1.5;font-weight:500;}'
+    + '@media (max-width:380px){.gpa-sd-item{flex-wrap:wrap;}}'
+    + '</style>'
+    + '<div class="gpa-sd-item">'
+    + '<span class="gpa-sd-vis" aria-hidden="true">' + _swapVisual(fromItem, swap.name, fromCat) + '</span>'
+    + '<div class="gpa-sd-id">'
+    + '<span class="gpa-sd-k">' + _esc(_t('widget.gearPack.advice.swapDetailNow', 'In your pack now')) + '</span>'
+    + '<span class="gpa-sd-name">' + _esc(swap.name) + '</span>'
+    + (fromFacts.text ? '<span class="gpa-sd-facts">' + _esc(fromFacts.text) + '</span>' : '')
+    + '</div></div>'
+    + '<span class="gpa-sd-arrow" aria-hidden="true">\u2193</span>'
+    + '<div class="gpa-sd-item gpa-sd-item--to">'
+    + '<span class="gpa-sd-vis" aria-hidden="true">' + _swapVisual(toItem, swap.to, toCat) + '</span>'
+    + '<div class="gpa-sd-id">'
+    + '<span class="gpa-sd-k">' + _esc(_t('widget.gearPack.advice.swapDetailNext', 'Takes its place')) + '</span>'
+    + '<span class="gpa-sd-name">' + _esc(swap.to) + '</span>'
+    + (toFacts.text ? '<span class="gpa-sd-facts">' + _esc(toFacts.text) + '</span>' : '')
+    + '</div></div>'
+    + (saveTxt ? '<span class="gpa-sd-save">' + _esc(saveTxt) + '</span>' : '')
+    + (risk ? '<p class="gpa-sd-why">' + _esc(_swapWhyText(risk)) + '</p>' : '')
+    + '</div>';
+  var okLabel = _t('widget.gearPack.advice.swapWhyOk', 'OK');
+  var pickLabel = _t('widget.gearPack.advice.swapDetailPick', 'Choose another');
+  var footerHtml = '<div class="smc-actions" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">'
+    + '<button type="button" class="btn-cancel smc-btn" data-gpa-swap-detail-pick="1">' + _esc(pickLabel) + '</button>'
+    + '<button type="button" class="btn-ok smc-btn smc-btn-primary" data-action="close-modal">' + _esc(okLabel) + '</button></div>';
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
+      var overlay = window.globalShowSharedModal({
+        id: 'gpa-swap-detail',
+        icon: '\u21C4',
+        title: title,
+        bodyHtml: body,
+        footerHtml: footerHtml,
+        hideDefaultFooter: true
+      });
+      // The secondary press closes this dialog and opens the picker the row used
+      // to open directly — bound here because the shared modal's delegated
+      // actions cover close/fullscreen only.
+      if (overlay && overlay.querySelector && typeof onPick === 'function') {
+        var pickBtn = overlay.querySelector('[data-gpa-swap-detail-pick]');
+        if (pickBtn && pickBtn.addEventListener) {
+          pickBtn.addEventListener('click', function () {
+            try { window.globalCloseSharedModal('gpa-swap-detail'); } catch (_) {}
+            try { onPick(); } catch (_) {}
+          });
+        }
+      }
+      return true;
+    }
+  } catch (_) { /* no modal seam — the caller falls back to the picker */ }
+  return false;
+}
+
 function _openSwapWhyDialog(swap, risk) {
   if (!swap || !risk) return false;
   var title = _t('widget.gearPack.advice.swapWhyAria', 'Why this swap may not suit this trip');
@@ -910,7 +1030,7 @@ function _openSwapWhyDialog(swap, risk) {
   // checkable (user request 2026-12-13: "add the stroke svg or image of the item
   // and a little bit of info"). Read from the closet when the item is owned; a
   // catalogue pick answers the name's own glyph and the swap's own fields.
-  var toItem = _swapToItem(swap);
+  var toItem = _closetItemByName(swap.to);
   var toWt = Number(swap.toWt);
   if (!(toWt > 0) && toItem) toWt = Number(toItem.weight) || 0;
   var catKey = '';
@@ -1023,7 +1143,7 @@ function _swapsHtml(m) {
       // press: the row itself, plus the \u21C4 apply button. A safe row keeps the
       // picker press, which is its only way into the picker.
       + '<span class="gpa-swap-lines"' + (risk ? ''
-        : ' data-gpa-open-swap="' + i + '" role="button" tabindex="0" title="' + _esc(_t('widget.gearPack.advice.openSwapPicker', 'Open swap picker')) + '" aria-label="' + _esc(_t('widget.gearPack.advice.openSwapPickerAria', 'Open swap picker for {from}', { from: s.name })) + '"') + '>'
+        : ' data-gpa-open-swap="' + i + '" role="button" tabindex="0" title="' + _esc(_t('widget.gearPack.advice.openSwapDetail', 'Open swap details')) + '" aria-label="' + _esc(_t('widget.gearPack.advice.openSwapDetailAria', 'Open swap details for {from}', { from: s.name })) + '"') + '>'
       + '<span class="gpa-swap-line gpa-swap-old">'
       + '<span class="gpa-name">' + _esc(s.name) + '</span>'
       + (Number(s.wt) > 0 ? '<span class="gpa-wt gpa-wt--before">' + _esc(_fmtWt(s.wt)) + '</span>' : '')
@@ -2466,8 +2586,11 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
       });
     }(whyRows[wri]));
   }
-  // Tapping the swap suggestion (the before/after lines) opens the swap picker
-  // for the item being replaced, so the user can choose an alternative. This is
+  // Tapping the swap suggestion (the before/after lines) opens the PAIR in a
+  // dialog — both items with their own picture and facts — and the dialog's
+  // "choose another" press opens the swap picker for the item being replaced
+  // (user request 2026-12-13: the row "should be a similar dialog" to the why
+  // one, with "some more info about the swapping items", plus an OK). This is
   // distinct from the explicit swap/apply button, which applies the suggested
   // replacement directly.
   function _openSwapSuggestion(swap, ev) {
@@ -2487,6 +2610,16 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
       var fire = function (ev) {
         var idx = parseInt(el.getAttribute('data-gpa-open-swap') || '', 10);
         var live = _liveSwaps(model);
+        var row = (idx >= 0 && live[idx]) ? live[idx] : null;
+        // The dialog first; the picker is its secondary press, and the fallback
+        // when no modal seam is present.
+        if (row && _openSwapDetailDialog(row, _swapRiskOf(row), function () {
+          _openSwapSuggestion(row, null);
+        })) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          if (ev && ev.preventDefault) ev.preventDefault();
+          return;
+        }
         var swap = (idx >= 0 && live[idx]) ? live[idx] : null;
         _openSwapSuggestion(swap, ev);
       };
