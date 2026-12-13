@@ -1110,9 +1110,11 @@ async function runTests() {
     t.assert((pairModals[0].bodyHtml.match(/class="gpa-sd-vis"/g) || []).length === 2,
       'each half carries its own picture or glyph (got '
         + (pairModals[0].bodyHtml.match(/class="gpa-sd-vis"/g) || []).length + ')');
-    t.assert(/data-action="close-modal"/.test(String(pairModals[0].footerHtml || ''))
-      && /data-gpa-swap-detail-pick/.test(String(pairModals[0].footerHtml || '')),
-      'the dialog closes with OK and still offers the picker');
+    // NO FOOTER (user request 2026-12-13: "remove" the footer bar) — the ✕,
+    // Escape and a backdrop press are the way out of a read-only panel.
+    t.assert(!pairModals[0].footerHtml,
+      'the pair dialog carries no footer bar (got '
+        + JSON.stringify(pairModals[0].footerHtml || null).slice(0, 120) + ')');
 
     // AN APPLIED SWAP IS NOT OFFERED AGAIN (user report 2026-12-13: "if the user
     // swap the item, the packadvice suggestion row about the swapping should be

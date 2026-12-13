@@ -259,19 +259,31 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // 2.31 kg pack because it happened to sit first in the checklist (user
     // report 2026-11-20). An item that states no capacity never displaces one
     // that does.
-    var best = null;
-    var bestCap = null;
+    //
+    // THE PACK ON THE LIST COUNTS EVEN UNTICKED (user request 2026-12-13: "even
+    // if we don't pack this, we need to load the info of this pack in the weight
+    // breakdown"). The hero states which pack this trip carries and what it
+    // holds — that is a fact about the LIST, not about the tick — so a packed
+    // carry item wins, and the best one on the list answers when nothing is
+    // packed yet. Without the fallback the hero lost the pack's picture, its
+    // litres and the target derived from them the moment the reader unticked
+    // the bag they had just chosen.
+    var bestPacked = null, bestPackedCap = null;
+    var bestAny = null, bestAnyCap = null;
     for (var i = 0; i < (items || []).length; i++) {
       var it = items[i];
       if (!it) continue;
       var nm = it.name || it.item || '';
-      if (!nm || !_packedKeyHas(packedKeys, nm)) continue;
+      if (!nm) continue;
       if (!_isCarryItem(it)) continue;
       var cap = packCapacityL(it);
-      if (best === null) { best = it; bestCap = cap; continue; }
-      if (cap != null && (bestCap == null || Number(cap) > Number(bestCap))) { best = it; bestCap = cap; }
+      if (bestAny === null) { bestAny = it; bestAnyCap = cap; }
+      else if (cap != null && (bestAnyCap == null || Number(cap) > Number(bestAnyCap))) { bestAny = it; bestAnyCap = cap; }
+      if (!_packedKeyHas(packedKeys, nm)) continue;
+      if (bestPacked === null) { bestPacked = it; bestPackedCap = cap; continue; }
+      if (cap != null && (bestPackedCap == null || Number(cap) > Number(bestPackedCap))) { bestPacked = it; bestPackedCap = cap; }
     }
-    return best;
+    return bestPacked || bestAny;
   }
 
   // Avatar: a real http(s) product image when the closet row has one,

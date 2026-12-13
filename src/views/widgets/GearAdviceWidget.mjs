@@ -964,7 +964,7 @@ function _swapVisual(item, name, catKey) {
  *  "should be a similar dialog … including their images or emojis … add an OK
  *  CTA"). The picker press this row used to be is kept as a secondary action, so
  *  "choose an alternative" does not disappear behind an explanation. */
-function _openSwapDetailDialog(swap, risk, onPick) {
+function _openSwapDetailDialog(swap, risk) {
   if (!swap || !swap.to) return false;
   var title = _t('widget.gearPack.advice.swapDetailTitle', 'Swap in detail');
   var fromItem = _closetItemByName(swap.name);
@@ -1013,33 +1013,17 @@ function _openSwapDetailDialog(swap, risk, onPick) {
     + (saveTxt ? '<span class="gpa-sd-save">' + _esc(saveTxt) + '</span>' : '')
     + (risk ? '<p class="gpa-sd-why">' + _esc(_swapWhyText(risk)) + '</p>' : '')
     + '</div>';
-  var okLabel = _t('widget.gearPack.advice.swapWhyOk', 'OK');
-  var pickLabel = _t('widget.gearPack.advice.swapDetailPick', 'Choose another');
-  var footerHtml = '<div class="smc-actions" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">'
-    + '<button type="button" class="btn-cancel smc-btn" data-gpa-swap-detail-pick="1">' + _esc(pickLabel) + '</button>'
-    + '<button type="button" class="btn-ok smc-btn smc-btn-primary" data-action="close-modal">' + _esc(okLabel) + '</button></div>';
+  // NO FOOTER (user request 2026-12-13: "remove" the footer bar). The dialog
+  // only states the pair, so the header's ✕, Escape and a backdrop press are its
+  // way out — a bar of buttons under two rows was chrome on a read-only panel.
   try {
     if (typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
-      var overlay = window.globalShowSharedModal({
+      window.globalShowSharedModal({
         id: 'gpa-swap-detail',
         icon: '\u21C4',
         title: title,
-        bodyHtml: body,
-        footerHtml: footerHtml,
-        hideDefaultFooter: true
+        bodyHtml: body
       });
-      // The secondary press closes this dialog and opens the picker the row used
-      // to open directly — bound here because the shared modal's delegated
-      // actions cover close/fullscreen only.
-      if (overlay && overlay.querySelector && typeof onPick === 'function') {
-        var pickBtn = overlay.querySelector('[data-gpa-swap-detail-pick]');
-        if (pickBtn && pickBtn.addEventListener) {
-          pickBtn.addEventListener('click', function () {
-            try { window.globalCloseSharedModal('gpa-swap-detail'); } catch (_) {}
-            try { onPick(); } catch (_) {}
-          });
-        }
-      }
       return true;
     }
   } catch (_) { /* no modal seam — the caller falls back to the picker */ }
@@ -2655,9 +2639,7 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
         var row = (idx >= 0 && live[idx]) ? live[idx] : null;
         // The dialog first; the picker is its secondary press, and the fallback
         // when no modal seam is present.
-        if (row && _openSwapDetailDialog(row, _swapRiskOf(row), function () {
-          _openSwapSuggestion(row, null);
-        })) {
+        if (row && _openSwapDetailDialog(row, _swapRiskOf(row))) {
           if (ev && ev.stopPropagation) ev.stopPropagation();
           if (ev && ev.preventDefault) ev.preventDefault();
           return;
