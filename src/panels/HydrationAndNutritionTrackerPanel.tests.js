@@ -151,6 +151,15 @@ function mkMealPlanner(derive) {
       if (kind === 'steps') return ['Mix', 'Eat'];
       return [];
     },
+    // The ONE owner of a serving's water (`MealPlanner.mealWaterMl`): the meal's
+    // own amount when it has one, else the kind's default. Mirrored here so a
+    // row that states it is measured against the same rule the plan prices.
+    mealWaterMl(meal) {
+      const stated = meal ? meal.waterMl : null;
+      if (stated != null && stated !== '' && isFinite(Number(stated)) && Number(stated) >= 0) return Number(stated);
+      const kind = String((meal && meal.kind) || '').toLowerCase();
+      return kind === 'hot' ? 300 : (kind === 'cold' ? 200 : 0);
+    },
   };
 }
 
@@ -7493,6 +7502,35 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'in words either \u2014 the row is silent about both, not just unlabelled');
     t.assert(lightRow.indexOf('hnp-idea-amt') !== -1 && lightRow.indexOf('hnp-fit') !== -1,
       'while the facts a chooser reads at a glance stay on the row');
+    // HOW MUCH WATER A SERVING TAKES (user request 2026-12-13: "mention how
+    // much water we need") — one text pill beside the cooking mode, asked from
+    // the same owner the trip's water plan prices (`MealPlanner.mealWaterMl`),
+    // so a hot row says 300 ml and a cold-soak row says 200 ml.
+    t.assert(heavyRow.indexOf('hnp-idea-water') !== -1 && heavyRow.indexOf('300 ml water') !== -1,
+      'a hot meal row states the water its serving takes');
+    t.assert(lightRow.indexOf('200 ml water') !== -1,
+      'a cold-soak row states its own amount');
+    // …and a no-cook meal needs none, so it draws no pill at all.
+    {
+      const dryMeal = { id: 'm_none', name: 'Nuts mix', slot: 'breakfast', kind: 'nocook', kcal: 300, grams: 60 };
+      const dryPlan = { kcalPerDay: 2350, slots: [{ key: 'breakfast', kcalTarget: 700, ideas: [
+        { meal: dryMeal, fit: 'spot', servings: 1, kcalTotal: 300, needsFuel: false },
+      ] }] };
+      const dryPanel = loadPanel({
+        storage: withTrip(),
+        bridges: {
+          MealLibrary: mkMealLibrary({ listLibrary() { return [dryMeal]; }, getSelection() { return {}; } }),
+          MealPlanner: mkMealPlanner(() => dryPlan),
+          HydrationScenarioCalculator: scenarioBridge(),
+          globalIsPluginEnabled() { return true; },
+          globalRightInspector: mkInspector(),
+        },
+      });
+      dryPanel.api.mount(mkFilterSlot());
+      const dryRow = rowFor(dryPanel.api.getContent(), 'm_none');
+      t.assert(dryRow.indexOf('hnp-idea-water') === -1,
+        'a no-cook meal needs no water and draws no pill');
+    }
 
     // …and the kcal/servings line is actually STYLED (user report: "the kcal
     // labels don't have style"). The facts line stacks TWO classes on one div:
