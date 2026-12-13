@@ -9704,7 +9704,14 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
             if ((Number(planAdv && planAdv.petCalories) || 0) > 0) {
               var petFoodAt = atFraction(0.5);
               if (petFoodAt < advEnd) {
-                add(petFoodAt, 'intakeAdvice', { kind: 'petFood' });
+                // HOW MUCH THE ANIMAL EATS (user report 2026-12-13: "how much?
+                // we need to include that info as well. how many grams"). The row
+                // said "Feed your pet" and never how much food that is, while the
+                // plan already holds the animals' share of the carry as
+                // `petFoodKg`. The grams ride the row the same way the water's
+                // millilitres do.
+                var petFoodG = Math.round((Number(planAdv && planAdv.petFoodKg) || 0) * 1000);
+                add(petFoodAt, 'intakeAdvice', { kind: 'petFood', grams: petFoodG > 0 ? petFoodG : 0 });
               }
             }
             // RESUPPLY (user request: "we need to show when we need to
@@ -12076,6 +12083,15 @@ function atTimelineAdviceLabel(vars, opts) {
       { amount: atTimelineIntakeAmountLabel(vars.amountMl) });
   }
   if (_advKind === 'petFood') {
+    // HOW MANY GRAMS (user report 2026-12-13): a feed row that names no amount
+    // leaves the reader guessing between a handful and a day's ration. The plan's
+    // own share for the animals is the figure; a row built before it was carried
+    // (or a plan without pets' food) keeps the plain sentence.
+    var _petFoodG = Math.round(Number(vars.grams) || 0);
+    if (_petFoodG > 0) {
+      return _atT('at.timeline.advicePetFoodGrams', 'Recommended · Feed your pet {grams} g',
+        { grams: _petFoodG.toLocaleString() });
+    }
     return _atT('at.timeline.advicePetFood', 'Recommended · Feed your pet');
   }
   if (_advKind === 'resupply') {

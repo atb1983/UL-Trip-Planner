@@ -16379,6 +16379,9 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
             electrolytes: 3,
             petWater: 1.2,
             petCalories: 480,
+            // The animals' share of the food carry: the feed row states it in
+            // grams (user report 2026-12-13: "how much? … how many grams").
+            petFoodKg: 0.02,
             resupply: { legsNeedingResupply: [{ index: 0 }, { index: 1 }] }
           };
         }
@@ -16408,6 +16411,12 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
         'the pet\u2019s 1.2 L is offered as two 600 ml stops (got '
           + JSON.stringify(kindRows('petWater').map(function (r) { return r.vars.amountMl; })) + ')');
       tester.assert(kindRows('petFood').length === 1, 'and the pet gets its own feed row');
+      // HOW MANY GRAMS (user report 2026-12-13): the row named the act and not
+      // its size, while the plan held the animals' share of the carry.
+      tester.assert(kindRows('petFood')[0].vars.grams === 20,
+        'the feed row carries the animals\u2019 share in grams (got '
+          + JSON.stringify(kindRows('petFood')[0].vars) + ')');
+
       tester.assert(kindRows('resupply').length === 2,
         'each leg the carry cannot cover is announced as a resupply (got '
           + kindRows('resupply').length + ' for 2 legs)');
@@ -16452,6 +16461,13 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
           + JSON.stringify(spoken.slice(0, 240)) + ')');
       tester.assert(fullHost.innerHTML.indexOf('Feed your pet') !== -1,
         'and the pet\u2019s feed has its own row on the rendered log');
+      // …AND THE ROW SAYS HOW MANY GRAMS (user report 2026-12-13: "how much? we
+      // need to include that info as well. how many grams"). The figure is the
+      // plan's own share for the animals, stated on the row itself.
+      tester.assert(tlText.indexOf('Feed your pet 20 g') !== -1,
+        'the feed row states the animals\u2019 share in grams (got ' + tlText.slice(0, 400) + ')');
+      tester.assert(tlText.indexOf('Feed your pet 0 g') === -1,
+        'and never a zero when the plan holds no pet food figure');
     } finally {
       w.HydrationScenarioCalculator = prevFullPlan;
       w.MealLibrary = prevFullMeals;

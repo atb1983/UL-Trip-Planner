@@ -990,6 +990,7 @@ Verified against `ActiveTripView.tests.js`, `ActiveTripView.3phase.tests.js`,
 | `bestStart` / `bestCamp` / `bestReturn` | advice | `TripTimeAdvisor.recommendedDepart` / `recommendedCamp` / `recommendedReturn` | dropped once started and in the past | 2–3 |
 | `pitchCamp` / `pitchBreak` | pitch | `TripTimeAdvisor` per night | pending, past | ≤6/night set |
 | `intakeAdvice` | intake | `HydrationScenarioCalculator` + `MealLibrary` picks, spread over the awake window | pending | ≤8 drinks, ≤4 meals |
+| ↳ its `vars` | | the plan's own amount per row: `amountMl` (drink, the animals' water), `grams` (the animals' food share, `petFoodKg` × 1000), `n`/`left`/`total` (tabs), `waterL`/`foodKg` (resupply) | — | — |
 | `intake` | intake | journal day `intake[]` entries (timed only) | past | ≤60/day |
 | `checkin` | live | `WaypointCheckins.loadCheckins` since trip start | past | uncapped |
 | `break` | live | `WaypointCheckins.loadBreaks` | past | uncapped |
