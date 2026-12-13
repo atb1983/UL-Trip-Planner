@@ -10009,7 +10009,7 @@ function mountGearPackWidget(slotEl, props) {
       // asks. The preference itself stays readable (`afPrefs.outside`) because a
       // record stored before this change still narrows the list it narrowed.
       + '<button type="button" class="gp-strat-reset" data-gp-reset-checklist="1">'
-      + _esc(_tGp('widget.gearpack.resetChecklist', 'Remove all items'))
+      + _esc(_tGp('widget.gearpack.resetChecklist', 'Clear all items from your gear checklist'))
       + '</button>'
       + '</div>'
       + '</div>'
@@ -10743,7 +10743,7 @@ function mountGearPackWidget(slotEl, props) {
         var clearTitle = _tGp('widget.gearpack.clearAllTitle', 'Remove every item?');
         var clearMsg = _tGp('widget.gearpack.clearAllMsg',
           'Every gear row leaves this checklist. Your Hydration & Nutrition plan rows stay \u2014 they sync with the plan, and this only unpacks them.');
-        var clearConfirm = _tGp('widget.gearpack.clearAllConfirm', 'Remove all items');
+        var clearConfirm = _tGp('widget.gearpack.clearAllConfirm', 'Clear all items');
         var clearCancel = _tGp('widget.gearpack.clearAllCancel', 'Keep my list');
         try {
           if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {

@@ -5729,8 +5729,10 @@ async function runTests() {
     sb.sandbox.window.globalShowConfirmDialogV2 = (opts) => { asked = opts; };
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
-    t.assert(/data-gp-reset-checklist="1">Remove all items</.test(String(slot._innerHTML)),
-      'the control says what it does — Remove all items, not Reset (got: '
+    // …and the label states the whole consequence (user request 2026-12-13:
+    // "it should say Clear all items from your gear checklist").
+    t.assert(/data-gp-reset-checklist="1">Clear all items from your gear checklist</.test(String(slot._innerHTML)),
+      'the control says what it does — clears the gear checklist, not "Reset" (got: '
         + (String(slot._innerHTML).match(/data-gp-reset-checklist="1">[^<]*/) || ['none'])[0] + ')');
     slot._card.fire('click', {
       stopPropagation() {},
