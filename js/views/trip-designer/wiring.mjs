@@ -471,7 +471,10 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         || (typeof window !== 'undefined' && window.AT_DRAFT_KEY)
         || 'td_shell_designer_draft');
     if (typeof window !== 'undefined' && window.localStorage && !tdEditModeActive) {
-      var _resetSilent = ['gear.pack', 'hnp.planAdjust', 'hnp.consumption', 'camp.checklist', 'at.keys'];
+      // The gate's OWN order, including `hnp.tripPlan`: the plan a previous trip
+      // started with is not the next trip's, so a create that the gate cannot
+      // answer must still clear it here (tripGate.js 'hnp.tripPlan').
+      var _resetSilent = ['gear.pack', 'hnp.tripPlan', 'hnp.planAdjust', 'hnp.consumption', 'camp.checklist', 'at.keys'];
       try {
         var _tdGate = (typeof window.TripGate !== 'undefined') ? window.TripGate : null;
         if (_tdGate && typeof _tdGate.runCreateResets === 'function') {
@@ -493,6 +496,12 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
               window.gearPackChecklistProgress.clearTripScoped();
             }
           } catch (_) {}
+        }
+        if (_resetSilent.indexOf('hnp.tripPlan') !== -1) {
+          try {
+            var _tdHscPlan = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+            if (_tdHscPlan && typeof _tdHscPlan.resetTripPlan === 'function') _tdHscPlan.resetTripPlan();
+          } catch (_) { /* pre-boot: the first trip step writes a fresh snapshot */ }
         }
         if (_resetSilent.indexOf('hnp.planAdjust') !== -1) {
           try {
