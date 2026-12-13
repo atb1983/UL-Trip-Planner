@@ -13058,7 +13058,12 @@ function mountGearPackWidget(slotEl, props) {
       // The warn row is the dialog trigger now (user request 2026-11-20), so it
       // reads as pressable and keeps a visible focus ring — the ⚠ button and the
       // inline reason are gone.
-      '.gpa-row.gpa-row--warn { flex-wrap:wrap; border-left:2px solid rgba(251,191,36,0.55); background:rgba(251,191,36,0.06); cursor:pointer; padding-left:8px; } ' +
+      '.gpa-row.gpa-row--warn { position:relative; flex-wrap:wrap; border-left:2px solid rgba(251,191,36,0.55); background:rgba(251,191,36,0.06); cursor:pointer; padding-left:8px; } ' +
+      // The corner mark: a stroke triangle pinned to the row's top-left, on
+      // the tinted edge itself. It states WHY the row is tinted, so the warning
+      // is not carried by colour alone (user request 2026-12-13).
+      '.gpa-row--warn .gpa-warn-corner { position:absolute; top:0; left:-2px; display:inline-flex; align-items:center; justify-content:center; width:14px; height:14px; border-bottom-right-radius:5px; background:rgba(251,191,36,0.95); color:#1c1917; pointer-events:none; } ' +
+      '.gpa-row--warn .gpa-warn-corner svg { display:block; } ' +
       '.gpa-row--warn:hover { background:rgba(251,191,36,0.11); } ' +
       '.gpa-row--warn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
       '.gpa-note { margin:0; font-size:11px; line-height:1.45; color:var(--text-tertiary,#94a3b8); } ' +
