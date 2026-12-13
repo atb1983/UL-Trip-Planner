@@ -12687,6 +12687,12 @@ function _scanTripTemps(dayArr, draft) {
       // honest test that the row was a slot on the checklist at all.
       var sourceOnChecklist = !!source && Object.prototype.hasOwnProperty.call(state, sourceKey);
       var packedSource = state[sourceKey] === true || opts.wasPacked === true;
+      // `unpacked: true` — the target joins the CHECKLIST and stays unticked
+      // (user request 2026-12-13: "when swapping items do not pack them
+      // automatically, just add them to the gear checklist"). A swap changes
+      // which item the trip carries; it does not decide the bag is packed, so
+      // the row lands where the reader can tick it.
+      if (opts.unpacked === true) packedSource = false;
       var swapped = false;
       for (var si = 0; si < plan.length; si++) {
         var sItem = plan[si] || {};
@@ -12700,13 +12706,14 @@ function _scanTripTemps(dayArr, draft) {
         }
       }
       if (!swapped) {
-        plan.push({ name: target, item: target, category: opts.category || 'Essentials', weight: Number(opts.weight) || 0, packed: true });
-        packedSource = true;
+        plan.push({ name: target, item: target, category: opts.category || 'Essentials', weight: Number(opts.weight) || 0, packed: packedSource });
+        if (opts.unpacked !== true) packedSource = true;
         result.changed = true;
       }
       var sourceMissing = !swapped;
       var targetKey = _checklistKeyFor(state, target);
-      if (packedSource) state[targetKey] = true;
+      if (opts.unpacked === true && (sourceOnChecklist || !swapped)) state[targetKey] = false;
+      else if (packedSource) state[targetKey] = true;
       // A REPLACEMENT KEEPS THE SLOT (user report: "the replace item doesn't
       // seem to work — I don't see it swapped out in my gear checklist"). The
       // tick used to be written ONLY when the source was packed, so replacing a
