@@ -1676,8 +1676,12 @@ async function runTests() {
     // The brand-hosted version of the same control: green online, amber
     // degraded, red offline, and "Online" is not printed — the dot says it.
     const topbarCssSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Topbar.html'), 'utf8');
-    t.assert(/#shell-topbar \.topbar-brand \.topbar-status-dot\[data-status="online"\] \.topbar-status-dot-label\s*\{\s*display:\s*none/.test(topbarCssSrc),
+    // The GPS pill is the exception on purpose: its label names the GPS state, so
+    // the online rule suppresses the word for the NETWORK dot only.
+    t.assert(/#shell-topbar \.topbar-brand \.topbar-status-dot\[data-status="online"\]:not\(\.topbar-gps-pill\) \.topbar-status-dot-label\s*\{\s*display:\s*none/.test(topbarCssSrc),
       'Online is carried by the brand LED alone — the word is not printed');
+    t.assert(/:not\(\.topbar-gps-pill\)/.test(topbarCssSrc),
+      'while the GPS pill keeps its label (it names a different state)');
     t.assert(/\.topbar-status-dot\[data-status="offline"\] \.topbar-status-dot-led\s*\{[^}]*--palette-critical/.test(topbarCssSrc),
       'offline paints the brand LED red');
     t.assert(/\.topbar-status-dot\[data-status="degraded"\] \.topbar-status-dot-led\s*\{[^}]*--palette-warning/.test(topbarCssSrc),
@@ -1861,8 +1865,13 @@ async function runTests() {
     // window so embedded/iframe contexts leave the app too.
     t.assert(modalSrc.includes("topWin.location.href = '/'"),
       'globalLogout navigates the top-most window to the landing page');
-    t.assert(modalSrc.includes('.then(goLanding)') && modalSrc.includes('goLanding();'),
-      'globalLogout lands on the landing page on both success and failure');
+    // Landing WAITS for the outbox wipe (an IndexedDB transaction): navigating
+    // first aborts it and leaves the queue to replay under the next account.
+    t.assert(modalSrc.includes('.then(goLanding, goLanding)')
+      && /const goLandingAfterWipe = \(\) => \{[\s\S]{0,160}outboxWipe/.test(modalSrc),
+      'globalLogout lands on the landing page on both success and failure, after the outbox wipe');
+    t.assert(modalSrc.includes('goLandingAfterWipe();'),
+      'and a failed or rate-limited logout still lands there');
     // The branded sign-out modal must survive a cross-origin parent.
     t.assert(modalSrc.includes('topDoc = document;'),
       'sign-out modal falls back to the frame document when the parent is cross-origin');
@@ -3756,7 +3765,9 @@ async function runTests() {
     t.assert(/getScheduledEvents !== 'function'/.test(panelSrc)
       && /Upcoming Reminders/.test(panelSrc),
       'feed panel reads NotificationCenter.getScheduledEvents for an Upcoming Reminders section');
-    t.assert(/_fireTimeLabel\(ev\.atMs\)/.test(panelSrc),
+    // Grouped recurrences carry the EARLIEST fire time under `firstAtMs`, so the
+    // row states when the series next fires.
+    t.assert(/_fireTimeLabel\(row\.firstAtMs\)/.test(panelSrc),
       'upcoming rows show the reminder fire time');
     t.assert(/data-cancel-event/.test(panelSrc)
       && /_cancelReminderSchedule\(eventId\)/.test(panelSrc),

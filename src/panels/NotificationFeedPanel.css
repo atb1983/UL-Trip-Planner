@@ -116,6 +116,29 @@
   font-size: 15px;
 }
 
+/* ── Footer ───────────────────────────────────────────────────────────
+   The panel's ONE destructive action. It sits below the list, away from the
+   bulk-read controls, so emptying the feed is never a neighbour of the press
+   people hit every day. */
+.notif-feed-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.18));
+}
+.notif-feed-footer-clear {
+  min-height: 32px;
+  color: var(--critical, var(--palette-critical, #f87171));
+}
+.notif-feed-footer-clear:hover {
+  color: var(--critical, var(--palette-critical, #f87171));
+  border-color: color-mix(in srgb, var(--critical, #f87171) 42%, transparent);
+  background: color-mix(in srgb, var(--critical, #f87171) 14%, transparent);
+}
+
 /* ── List ─────────────────────────────────────────────────────────── */
 .notif-feed-list {
   display: flex;
