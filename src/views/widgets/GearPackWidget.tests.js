@@ -21565,6 +21565,17 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(prefs.auto === false,
       'and disarms the new-trip autofill (got ' + JSON.stringify(prefs) + ')');
 
+    // THE MENU SAYS WHAT THE CHOICE DOES TO A NEW TRIP (user request 2026-12-13:
+    // "add some subtext mentioning how the fill new trips works"). The three
+    // names said nothing about a trip the user has not made yet.
+    t.assert(/data-gp-strat-hint="1"[^>]*>Off \u2014 a new trip starts with an empty gear list\./.test(slot._innerHTML),
+      'the strategy menu states what the selected fill does to a new trip');
+    const hintEl = { textContent: '' };
+    slot._els['[data-gp-strat-hint]'] = hintEl;
+    click(node('gp-strat-seg-btn', { 'data-gp-autofill-seg': 'recommended' }, pop));
+    t.assert(/own gear already picked/.test(String(hintEl.textContent)),
+      'and the line follows the pressed cell (got "' + hintEl.textContent + '")');
+
     // 4. …and the outside-click dismissal still works, which is what the
     //    reordering must NOT have broken.
     pop.hidden = false;
