@@ -9804,6 +9804,19 @@ function mountGearPackWidget(slotEl, props) {
         + ' data-gp-autofill-seg="' + value + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
         + _esc(label) + '</button>';
     };
+    // WHAT THE CHOICE DOES, in one line (user request 2026-12-13: "add some
+    // subtext mentioning how the fill new trips works"). "Recommendations" is a
+    // name, not an explanation: nothing else in this menu says that the list
+    // fills a trip you have not made yet, or where its rows come from. The line
+    // follows the pressed segment, so the answer is always the selected one.
+    var afSegHint = function (value) {
+      if (value === 'off') return _tGp('widget.gearpack.autofill.hintOff',
+        'Off \u2014 a new trip starts with an empty gear list.');
+      if (value === 'ultralight') return _tGp('widget.gearpack.autofill.hintUltralight',
+        'A new trip starts with the lightest gear from your closet that fits it.');
+      return _tGp('widget.gearpack.autofill.hintRecommended',
+        'A new trip starts with your own gear already picked from your closet for its weather and activity.');
+    };
     var afCtaLbl = _tGp('widget.gearpack.autofill.cta', 'Auto Add Gear');
     var afCtaAria = _tGp('widget.gearpack.autofill.ctaMenuHint', 'Auto Add Gear \u2014 opens the pack list menu');
     // THE APPLY SHEET: two CTAs and a cancel, nothing else (user request
@@ -9945,6 +9958,10 @@ function mountGearPackWidget(slotEl, props) {
       + afSeg('ultralight', _tGp('widget.gearpack.autofill.segUltralight', 'Ultralight'))
       + '</div>'
       + '</div>'
+      // …and the line that says what the pressed cell DOES (see afSegHint).
+      // Polite, because pressing a segment announces the new answer.
+      + '<p class="gp-strat-hint" data-gp-strat-hint="1" aria-live="polite">'
+      + _esc(afSegHint(afSegValue)) + '</p>'
       + switchHtml('data-gp-advice-show="1"', afPrefs.advice,
         _tGp('widget.gearpack.autofill.advice', 'Pack advice card'))
       // NO CLOSET-LIMIT SWITCH (user request 2026-12-11: "remove Gear outside my
@@ -10555,6 +10572,13 @@ function mountGearPackWidget(slotEl, props) {
             else afSegEl.classList.remove('is-active');
           }
         }
+        // The hint follows the pressed cell, so it always describes what a NEW
+        // trip will do (the toast is about this press; the line is the standing
+        // answer).
+        try {
+          var afHintEl = slotEl.querySelector ? slotEl.querySelector('[data-gp-strat-hint]') : null;
+          if (afHintEl) afHintEl.textContent = afSegHint(afSegVal);
+        } catch (_) { /* no live popover to update */ }
         if (window.globalShowToast) {
           window.globalShowToast(
             afSegPrefs.auto
@@ -13483,6 +13507,9 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-strat-seg-btn:hover { color:var(--gp-strat-fg,#f8fafc); background:rgba(255,255,255,0.07); } ' +
       '.gp-strat-seg-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       '.gp-strat-seg-btn.is-active { background:linear-gradient(120deg,rgba(6,182,212,0.30),rgba(6,182,212,0.10)); color:#e0f7ff; box-shadow:inset 0 0 0 1px rgba(6,182,212,0.5); } ' +
+      // The line under the segmented control: the answer to "what does this
+      // do?". Dimmer than the labels, wrapping, and never wider than the pop.
+      '.gp-strat-hint { margin:2px 4px 6px; padding:0; color:var(--gp-strat-fg-dim,#a3b2c6); font:500 10.5px/1.4 Inter,system-ui,sans-serif; } ' +
       '.gp-strat-switch { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:44px; margin:4px 0; padding:8px 4px; border:0; border-top:1px solid rgba(148,163,184,0.18); border-bottom:1px solid rgba(148,163,184,0.18); background:transparent; color:var(--text-primary,#f8fafc); font:650 11px/1.3 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
       '.gp-strat-switch:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; border-radius:8px; } ' +
       '.gp-strat-switch-lbl { flex:1 1 auto; min-width:0; } ' +
