@@ -394,25 +394,28 @@ async function runTests() {
     // should open directly this" — the On-trail dialog. The menu listed sizes
     // the dialog already states, so the door now opens the surface that owns
     // the choice.
-    t.assert(/data-ht-quick="water"/.test(mjsSrc), 'the water card carries the door');
-    t.assert(mjsSrc.indexOf('data-ht-quick-menu="water"') === -1,
-      'the water door carries no menu of its own');
+    // User request 2026-12-13: with ONE next element there is ONE door, and it
+    // opens the whole log — log an item or restock a bottle by hand, whichever
+    // kind the timeline names next.
+    t.assert(/data-ht-quick="log"/.test(mjsSrc), 'the next element carries the door');
+    t.assert(mjsSrc.indexOf('data-ht-quick-menu=') === -1,
+      'the door carries no menu of its own');
     t.assert(mjsSrc.indexOf('data-ht-quick-ml=') === -1,
       'and no second list of sizes');
     t.assert(/aria-haspopup="dialog"/.test(mjsSrc),
       'the door says it opens a dialog');
-    t.assert(/if \(!menuEl\) \{[\s\S]*?openOnTrailDialog\(\{ group: doorGroup \}\)/.test(mjsSrc),
+    t.assert(/if \(!menuEl\) \{[\s\S]*?openOnTrailDialog\(doorOpts\)/.test(mjsSrc),
       'its press opens the log, not a menu');
     t.assert(/\.ht-quick-btn\{[^}]*min-height:44px/.test(mjsSrc),
       'the door keeps a 44px target');
     t.assert(/\.ht-quick-btn:focus-visible/.test(mjsSrc),
       'keyboard focus is visible on the door');
-    // Two doors, one per kind: the water door opens the log, the food door
-    // keeps the meal actions menu.
-    t.assert((mjsSrc.match(/data-ht-quick=/g) || []).length === 2,
-      'each card owns exactly one door');
-    t.assert(/data-ht-quick="food"[^>]*aria-haspopup="dialog"/.test(mjsSrc),
-      'the food door opens the log too');
+    // One door, not one per kind: the second card is gone.
+    t.assert((mjsSrc.match(/data-ht-quick=/g) || []).length === 1,
+      'the next element owns exactly one door');
+    t.assert(mjsSrc.indexOf("data-ht-quick=\"water\"") === -1
+      && mjsSrc.indexOf("data-ht-quick=\"food\"") === -1,
+      'and nothing else opens the log behind a second door');
   });
 
   await tester.group('the row is the log, and an amount previews its own drop', (t) => {
@@ -1219,8 +1222,8 @@ async function runTests() {
     const now = Date.now();
     sb.sandbox.window.atTimelineNextIntake = function () {
       return [
-        { at: now + 47 * 60000, kind: 'water', amountMl: 400, label: 'Recommended · Drink 400 ml and take a 10 min break', key: 'advice-water-1-400' },
-        { at: now + 44 * 60000, kind: 'food', amountMl: 0, label: 'Recommended · Eat Muesli, cold-soak and take a 10 min break', key: 'advice-food-2-0' }
+        { at: now + 44 * 60000, kind: 'water', amountMl: 400, label: 'Recommended · Drink 400 ml and take a 10 min break', key: 'advice-water-1-400' },
+        { at: now + 47 * 60000, kind: 'food', amountMl: 0, label: 'Recommended · Eat Muesli, cold-soak and take a 10 min break', key: 'advice-food-2-0' }
       ];
     };
     sb.sandbox.window.HydrationAndNutritionTrackerPanel = {
@@ -1235,14 +1238,25 @@ async function runTests() {
     t.assert(html.indexOf('class="ht-trail"') !== -1, 'a started trip gets the on-trail layout');
     t.assert(html.indexOf('class="ht-visual"') === -1 && html.indexOf('data-ht-pack-link') === -1,
       'the packing tiles and the gear-pack doorway are gone (they answer the briefing)');
-    t.assert(html.indexOf('data-ht-next="water"') !== -1 && html.indexOf('data-ht-next="food"') !== -1,
-      'the next water and food recommendations lead the card');
+    // ONE NEXT ELEMENT (user request 2026-12-13: "instead of having next water and
+    // next food at the same time, let's have just a NEXT element … based on the
+    // timeline"). The water row is 44 min out, the meal 47 — so the water card is
+    // the one on screen, and the meal is not a second card beside it.
+    t.assert(html.indexOf('data-ht-next="water"') !== -1,
+      'the timeline’s earliest recommendation leads the card');
+    t.assert(html.indexOf('data-ht-next="food"') === -1,
+      'and only ONE next element renders (the meal is not a second card)');
     t.assert(html.indexOf('Drink 400 ml and take a 10 min break') !== -1
-      && html.indexOf('Eat Muesli, cold-soak and take a 10 min break') !== -1,
-      'with the timeline’s own wording (got ' + html.slice(0, 120) + ')');
-    t.assert(/in \d+ min · /.test(html), 'and when each is due');
-    t.assert(/data-ht-steps="Muesli, cold-soak"/.test(html),
-      'a meal recommendation with a guide offers Steps');
+      && html.indexOf('Eat Muesli, cold-soak') === -1,
+      'with the timeline’s own wording for the EARLIEST row (got ' + html.slice(0, 120) + ')');
+    t.assert(/in \d+ min · /.test(html), 'and when it is due');
+    // The shortcut the request adds beside it: the on-trail log, where the walker
+    // logs or restocks anything by hand.
+    t.assert(html.indexOf('data-ht-quick="log"') !== -1,
+      'a shortcut beside it opens the on-trail log for a manual log or restock');
+    t.assert(/var doorKind = String\(quickBtn\.getAttribute\('data-ht-quick'\)/.test(mjsSrc)
+      && /doorKind === 'log' \? \{\}/.test(mjsSrc),
+      'and the press opens the log unfiltered, so every group is reachable');
     // User request 2026-12-02: the advice cards carry the supply, so the loose
     // "what is left" line, the "Plan & portions" pill and the day's log row are
     // gone from this layout. The planner is still the widget's own expand
@@ -1254,8 +1268,8 @@ async function runTests() {
       'while the full planner stays one press away on the widget chrome');
     t.assert(html.indexOf('data-ht-on-trail') === -1
       && html.indexOf('data-ht-next-group="water"') !== -1
-      && html.indexOf('data-ht-next-group="meals"') !== -1,
-      'the log door is the advice card itself, not a second row');
+      && html.indexOf('data-ht-next-group="meals"') === -1,
+      'the log door is the advice card itself, on the group the row belongs to');
     // Nothing has been drunk yet, so the water card offers no take-back.
     t.assert(html.indexOf('data-ht-next-undo') === -1,
       'an unlogged day shows no undo beside the Log chip');
@@ -1363,6 +1377,72 @@ async function runTests() {
     sb.sandbox.window.mountHydrationTrackerWidget(slot2, { draft: { activity: 'hike', durationDays: 1 } });
     t.assert(slot2._innerHTML.indexOf('data-ht-steps') === -1,
       'no Steps button when the meal has no step-by-step');
+  });
+
+  // User request 2026-12-13: ONE next element, of any kind, in the timeline's own
+  // order — with one shortcut to the log, and the trip summary UNDER it.
+  await tester.group('the next element is whatever the timeline states, and the summary follows it', (t) => {
+    const render = (rows, panel) => {
+      const sb = buildSandbox({ storage: {
+        'td_shell_mode': 'deployed',
+        'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' })
+      } });
+      sb.sandbox.window.atTimelineNextIntake = function () { return rows(); };
+      sb.sandbox.window.HydrationAndNutritionTrackerPanel = panel || { itemsFor: function () { return []; } };
+      loadWidget(sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { activity: 'hike', durationDays: 1 } });
+      return slot._innerHTML;
+    };
+    const now = Date.now();
+
+    // A MEAL first: the card is the meal, with its Steps door.
+    const foodHtml = render(() => [
+      { at: now + 12 * 60000, kind: 'food', amountMl: 0, label: 'Recommended \u00B7 Eat Muesli, cold-soak and take a 10 min break', key: 'a-food' },
+      { at: now + 20 * 60000, kind: 'water', amountMl: 400, label: 'Recommended \u00B7 Drink 400 ml', key: 'a-water' }
+    ], {
+      itemsFor: function () { return [{ name: 'Muesli, cold-soak', isMeal: true }]; },
+      mealStepsFor: function () { return 3; },
+      openMealGuide: function () { return true; }
+    });
+    t.assert(foodHtml.indexOf('data-ht-next="food"') !== -1
+      && foodHtml.indexOf('data-ht-next="water"') === -1,
+      'the meal is the ONE next element when the timeline puts it first');
+    t.assert(/data-ht-steps="Muesli, cold-soak"/.test(foodHtml),
+      'and it keeps the Steps door the meal has a guide for');
+    t.assert(foodHtml.indexOf('data-ht-quick="log"') !== -1,
+      'with the one log shortcut beside it');
+
+    // ELECTROLYTES next: the same element, the tabs' own mark and group.
+    const tabsHtml = render(() => [
+      { at: now + 5 * 60000, kind: 'electrolyte', amountMl: 0, label: 'Recommended \u00B7 Take an electrolyte tab \u00B7 1 of 2 left', key: 'a-tabs' }
+    ]);
+    t.assert(tabsHtml.indexOf('data-ht-next="electrolyte"') !== -1
+      && tabsHtml.indexOf('data-ht-next-group="electrolytes"') !== -1,
+      'an electrolyte tab is a next element too, filed under its own group');
+    t.assert(tabsHtml.indexOf('Take an electrolyte tab') !== -1,
+      'and it states the timeline\u2019s own wording for it');
+    t.assert(tabsHtml.indexOf('>Next<') !== -1,
+      'under the plain "Next" kicker, not "Next water"');
+    t.assert(tabsHtml.indexOf('data-ht-meter=""') === -1,
+      'no water meter on a row that carries no water');
+
+    // PET WATER: the animal's bottle is a next element as well.
+    const petHtml = render(() => [
+      { at: now + 3 * 60000, kind: 'petWater', amountMl: 50, label: 'Recommended \u00B7 Give your pet 50 ml of water', key: 'a-pet' }
+    ]);
+    t.assert(petHtml.indexOf('data-ht-next="petWater"') !== -1,
+      'the animals\u2019 water is a next element too');
+
+    // THE SUMMARY MOVED UNDER IT (user request 2026-12-13).
+    t.assert(/\+ _onTrailHtml\(nData\) \+ fuelHtml \+/.test(mjsSrc),
+      'the on-trail body places ht-trail BEFORE wr-fuel');
+    const at = (html, cls) => html.indexOf('class="' + cls + '"');
+    if (at(foodHtml, 'wr-fuel') !== -1) {
+      t.assert(at(foodHtml, 'ht-trail') < at(foodHtml, 'wr-fuel'),
+        'and the rendered markup follows that order (got '
+          + at(foodHtml, 'ht-trail') + ' vs ' + at(foodHtml, 'wr-fuel') + ')');
+    }
   });
 
   await tester.group('the drink cell itself previews the water it spends', (t) => {

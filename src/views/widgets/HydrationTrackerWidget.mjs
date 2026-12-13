@@ -1033,16 +1033,42 @@ var CSS = ''
   // the planner owns whether a meal HAS a step-by-step. This block composes
   // them; it never derives a second plan (user request 2026-11-25).
 
-  function _nextAdvice(kind) {
+  /**
+   * THE TRIP'S NEXT INTAKE, WHATEVER IT IS (user request 2026-12-13: "instead of
+   * having next water and next food at the same time, let's have just a NEXT
+   * element that could be water, food, electrolytes, pet water etc. based on the
+   * timeline").
+   *
+   * The TIMELINE owns the order: this reads the earliest row it states and never
+   * re-ranks the kinds itself, so the card and the trip's own timeline cannot
+   * point at two different moments. The kinds are the timeline's own names
+   * (`intakeAdvice` rows carry `water` / `food` / `electrolyte` / `petWater` /
+   * `petFood`).
+   */
+  var _NEXT_ADVICE_KINDS = {
+    water: 'water',
+    food: 'food',
+    electrolyte: 'electrolyte',
+    electrolytes: 'electrolyte',
+    petwater: 'petWater',
+    petfood: 'petFood'
+  };
+  function _adviceKind(row) {
+    return _NEXT_ADVICE_KINDS[String((row && row.kind) || '').toLowerCase()] || '';
+  }
+  function _nextAdviceAny() {
+    var best = null;
     try {
       if (typeof window === 'undefined' || typeof window.atTimelineNextIntake !== 'function') return null;
-      var rows = window.atTimelineNextIntake(Date.now(), 8) || [];
+      var rows = window.atTimelineNextIntake(Date.now(), 12) || [];
       for (var i = 0; i < rows.length; i++) {
         var r = rows[i];
-        if (r && String(r.kind || '') === kind && Number(r.at) > 0) return r;
+        if (!r || !(Number(r.at) > 0)) continue;
+        if (!_adviceKind(r)) continue;
+        if (!best || Number(r.at) < Number(best.at)) best = r;
       }
     } catch (_) { /* no timeline on this page — no invented advice */ }
-    return null;
+    return best;
   }
 
   /** The advice row's clock, worded for a card line ("in 47 min · 17:45"). */
@@ -1229,16 +1255,32 @@ var CSS = ''
 
   function _nextAdviceCardHtml(kind, row, s, resupplyName) {
     var isWater = kind === 'water';
+    var isFood = kind === 'food';
+    var isTabs = kind === 'electrolyte';
+    var isPet = kind === 'petWater' || kind === 'petFood';
     var title = _adviceTitle(row);
     var when = _adviceWhen(row);
-    var stepsMeal = isWater ? '' : _mealForAdvice(row);
+    // A meal is the one kind with a recipe to open.
+    var stepsMeal = isFood ? _mealForAdvice(row) : '';
     // The meal this advice names, whether or not it carries steps: the row press
     // LOGS it, and a press that logs nothing is the "unknown CTA" it fixes.
-    var mealName = isWater ? '' : _mealNameForAdvice(row, false);
-    var kicker = _t(isWater ? 'widget.hydration.onTrailNextWater' : 'widget.hydration.onTrailNextFood',
-      isWater ? 'Next water' : 'Next food');
-    var aria = _t(isWater ? 'widget.hydration.onTrailNextWaterAria' : 'widget.hydration.onTrailNextFoodAria',
-      'Log {what} as taken').replace('{what}', title);
+    var mealName = isFood ? _mealNameForAdvice(row, false) : '';
+    // The log GROUP this kind lives in, so a press that cannot log on the card's
+    // face opens the sheet ON the item's own list. The animals' food is Food,
+    // their bottle is the water card.
+    var group = isWater ? 'water'
+      : isFood ? 'meals'
+      : isTabs ? 'electrolytes'
+      : (kind === 'petFood' ? 'food' : 'water');
+    var kicker = isWater ? _t('widget.hydration.onTrailNextWater', 'Next water')
+      : isFood ? _t('widget.hydration.onTrailNextFood', 'Next food')
+      : _t('widget.hydration.onTrailNext', 'Next');
+    var aria = _t('widget.hydration.onTrailNextWaterAria', 'Log {what} as taken').replace('{what}', title);
+    // The mark is the item's own family, so the ONE next element states what the
+    // press will log before its words are read.
+    var nextIco = isWater ? '\uD83D\uDCA7'
+      : isFood ? '\uD83C\uDF7D\uFE0F'
+      : isTabs ? '\u26A1' : '\uD83D\uDC3E';
     // ── The supply, in the card that asks for it ───────────────────────
     var meter = '';
     var capLeft = '';
@@ -1299,11 +1341,11 @@ var CSS = ''
     if (capLeft) aria += ' \u00b7 ' + capLeft;
     var out = '<div class="ht-next ht-next--' + kind + '">'
       + '<button type="button" class="ht-next-main" data-ht-next="' + kind + '"'
-        + ' data-ht-next-group="' + (isWater ? 'water' : 'meals') + '"'
+        + ' data-ht-next-group="' + _esc(group) + '"'
         + (isWater && recMl > 0 ? ' data-ht-next-ml="' + recMl + '"' : '')
-        + (!isWater && mealName ? ' data-ht-next-meal="' + _esc(mealName) + '"' : '')
+        + (isFood && mealName ? ' data-ht-next-meal="' + _esc(mealName) + '"' : '')
         + ' aria-label="' + _esc(aria) + '">'
-        + '<span class="ht-next-ico" aria-hidden="true">' + (isWater ? '💧' : '🍽️') + '</span>'
+        + '<span class="ht-next-ico" aria-hidden="true">' + nextIco + '</span>'
         + '<span class="ht-next-body">'
           + '<span class="ht-next-head">'
             + '<span class="ht-next-kicker">' + _esc(kicker) + '</span>'
@@ -1322,8 +1364,8 @@ var CSS = ''
       // 2026-12-12: "for meals add to the right of Log another cta saying
       // steps"). It is a sibling of the row's press, never a button inside a
       // button.
-      + ((!isWater && stepsMeal) ? _nextStepsHtml(stepsMeal) : '')
-      + (isWater ? _quickLogHtml(row, s) : _foodDoorHtml())
+      + ((isFood && stepsMeal) ? _nextStepsHtml(stepsMeal) : '')
+      + _logDoorHtml(kind)
       + '</div>';
     return out;
   }
@@ -1345,37 +1387,23 @@ var CSS = ''
   }
 
   /**
-   * THE QUICK DOOR OPENS THE LOG (user request 2026-12-12: "remove [the menu of
-   * amounts] … the 💧 cta should open directly this" — the On-trail dialog). The
-   * menu repeated the choice the dialog already states in full: the suggested
-   * drink, the parts of the bottle, use and restock. One door, one surface.
+   * THE ONE SHORTCUT BESIDE THE NEXT ELEMENT: the on-trail log.
+   *
+   * User request 2026-12-13: "add a shortcut to the [log] so the user can
+   * manually consume or resupply elements". The card's face logs the one item the
+   * trip asks for next; this door opens the whole sheet, where every group is
+   * listed — log a drink or a meal, take a tab, or restock a bottle by hand. It
+   * used to be a door per card (💧 / 🍽) while two cards sat side by side; with ONE
+   * next element there is ONE door, wearing that element's own mark.
    */
-  function _quickLogHtml(row, s) {
-    var rec = Math.round(Number(row && row.amountMl) || 0);
-    if (!(rec > 0)) return '';
-    return '<button type="button" class="ht-quick-btn" data-ht-quick="water"'
-      + ' aria-haspopup="dialog"'
-      + ' aria-label="' + _esc(_t('widget.hydration.openLogAria', 'Open the on-trail log')) + '">'
-      + '<span aria-hidden="true">\uD83D\uDCA7</span></button>';
-  }
-
-  /**
-   * THE FOOD CARD'S SECOND DOOR: the meal list and the step-by-step, which used
-   * to be a 44px button on the card's face. The row press logs the meal; another
-   * meal or the recipe lives one press behind this caret, so the card's face is
-   * ONE decision (user request 2026-12-04).
-   */
-  /**
-   * THE FOOD DOOR OPENS THE LOG (user request 2026-12-12: "remove this [menu] …
-   * the 🍽️ cta should open directly the logging dialog"). The menu held two
-   * rows: another meal, and the steps — the dialog lists every meal, and the
-   * row's own Steps press opens the recipe.
-   */
-  function _foodDoorHtml() {
+  function _logDoorHtml(kind) {
+    var glyph = kind === 'water' ? '\uD83D\uDCA7'
+      : kind === 'electrolyte' ? '\u26A1'
+      : (kind === 'petWater' || kind === 'petFood') ? '\uD83D\uDC3E' : '\uD83C\uDF7D\uFE0F';
     var label = _t('widget.hydration.openLogAria', 'Open the on-trail log');
-    return '<button type="button" class="ht-quick-btn ht-quick-btn--food" data-ht-quick="food"'
-      + ' aria-haspopup="dialog" aria-label="' + _esc(label) + '">'
-      + '<span aria-hidden="true">\uD83C\uDF7D</span></button>';
+    return '<button type="button" class="ht-quick-btn" data-ht-quick="log"'
+      + ' aria-haspopup="dialog" aria-label="' + _esc(label) + '" title="' + _esc(label) + '">'
+      + '<span aria-hidden="true">' + glyph + '</span></button>';
   }
 
   /**
@@ -1458,21 +1486,23 @@ var CSS = ''
   }
 
   function _onTrailHtml(nData) {
-    var water = _nextAdvice('water');
-    var food = _nextAdvice('food');
+    // ONE NEXT ELEMENT (user request 2026-12-13): the trip's earliest intake, of
+    // whatever kind. Two cards answered "what do I do now" twice with two
+    // different times, and the reader had to work out which was sooner — the
+    // timeline already knows.
+    var next = _nextAdviceAny();
     var s = null;
     try { s = (typeof onTrailCardSummary === 'function') ? onTrailCardSummary() : null; } catch (_) { s = null; }
-    // One resupply answer for both cards: it is one route and one next stop.
-    var resupplyName = (water || food) ? _nextResupplyLabel() : '';
+    // One resupply answer: it is one route and one next stop.
+    var resupplyName = next ? _nextResupplyLabel() : '';
     // The cards ARE the log and the supply now, so the standalone "what is left"
     // line, the "Plan & portions" pill and the day's log row are gone from this
     // layout (user request 2026-12-02). The planner is still one press away on
     // the widget's own expand control, and the full view still prints it.
     return '<div class="ht-trail">'
-      + ((water || food)
+      + (next
         ? '<div class="ht-next-stack">'
-            + (water ? _nextAdviceCardHtml('water', water, s, resupplyName) : '')
-            + (food ? _nextAdviceCardHtml('food', food, s, resupplyName) : '')
+            + _nextAdviceCardHtml(_adviceKind(next), next, s, resupplyName)
           + '</div>'
         : '')
       + '</div>';
@@ -1560,12 +1590,15 @@ var CSS = ''
           ? wrapEl.querySelector('[data-ht-quick-menu]') : null;
         if (e.preventDefault) e.preventDefault();
         if (e.stopPropagation) e.stopPropagation();
-        // A DOOR WITH NO MENU IS A DOOR TO THE LOG (the water 💧): the dialog
-        // owns every amount, so this press opens it instead of a list.
+        // A DOOR WITH NO MENU IS A DOOR TO THE LOG: the dialog owns every
+        // amount AND every group, so `log` opens it unfiltered — the shortcut
+        // for logging anything or restocking a bottle by hand (user request
+        // 2026-12-13).
         if (!menuEl) {
-          var doorGroup = String(quickBtn.getAttribute('data-ht-quick') || 'water') === 'food'
-            ? 'meals' : 'water';
-          try { openOnTrailDialog({ group: doorGroup }); } catch (_) { /* no dialog seam */ }
+          var doorKind = String(quickBtn.getAttribute('data-ht-quick') || 'log');
+          var doorOpts = doorKind === 'log' ? {}
+            : { group: doorKind === 'food' ? 'meals' : (doorKind === 'water' ? 'water' : doorKind) };
+          try { openOnTrailDialog(doorOpts); } catch (_) { /* no dialog seam */ }
           return;
         }
         if (menuEl) {
@@ -1976,7 +2009,11 @@ var CSS = ''
       // On trail the CARDS are the log: the day's log row that used to sit beside
       // them repeated the press the water and food cards already offer (user
       // request 2026-12-02). The plan's own resupply warning still follows.
-      ? ('<div class="ht-body">' + fuelHtml + _onTrailHtml(nData) + '</div>')
+      // THE NEXT ELEMENT LEADS, THE TRIP SUMMARY FOLLOWS (user request
+      // 2026-12-13: "move the class=\"wr-fuel\" to be below class=\"ht-trail\"").
+      // On trail the question is "what do I do now"; what the day holds is the
+      // context under it.
+      ? ('<div class="ht-body">' + _onTrailHtml(nData) + fuelHtml + '</div>')
       : '<div class="ht-body">' + fuelHtml
       // ── THE TWO NUMBERS, AS PEERS ───────────────────────────────────────
       // Water and fuel are both "what you carry", so they get equal tiles
