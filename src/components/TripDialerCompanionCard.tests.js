@@ -69,6 +69,56 @@ test('TripDialerCompanionCard: collect gathers the canonical inputs for every su
   assert.match(html, /Trip Dialer/);
 });
 
+test('TripDialerCompanionCard: a place that is both ends reads as the START first', () => {
+  // User report 2026-12-13: the card said "Check in · Final destination ·
+  // Ciudad Real" for a stop the log beside it stated as "Start · Ciudad Real",
+  // on a trip that had not left yet. A one-stop walk (or an out-and-back whose
+  // return is the trailhead) has one place that is both the first and the last,
+  // and the last-wins reading named a finish for a departure.
+  const params = {
+    draft: { origin: 'Ciudad Real', startDate: '2026-12-13T15:42', routeId: 'r1', activity: 'hike', distance: 12, durationDays: 1 },
+    phase: 'active',
+    gear: { packed: 0, total: 0 },
+    env: { isPluginEnabled: () => true },
+    onTrail: { clock: '⏱ 01:00:00', checkinLabel: 'Check in' },
+  };
+  const both = withWindow({
+    localStorage: mkLocalStorage({}),
+    atDeriveTripState: () => 'active',
+    // ONE place, nothing logged: it is the start and the final destination.
+    atCurrentLocation: () => ({
+      waypoints: [{ name: 'Ciudad Real', distKm: 0 }],
+      visitedIds: [],
+      current: null,
+      total: 1,
+    }),
+    RouteUiHelpers: { baseKphForActivity: () => 4.5 },
+  }, () => renderCompanionCardHtml(params));
+  assert.match(both, /aria-label="Check in \u00b7 Start destination \u00b7 Ciudad Real"/,
+    'a stop that is both ends names the START while nothing is logged (got '
+      + JSON.stringify((both.match(/br-ot-checkin[^>]*aria-label="([^"]*)"/) || [])[1] || null) + ')');
+  assert.doesNotMatch(both, /Final destination/,
+    'and never the destination for an act that is the departure');
+  assert.match(both, /aria-label="Check in \u00b7 Start destination \u00b7 Ciudad Real">Check in \u00b7 Start destination \u00b7 Ciudad Real<\/button>/,
+    'the button states it too, so the reader sees which end it is');
+
+  // Once the walk has logged that stop, the SAME place is the finish it names.
+  const finished = withWindow({
+    localStorage: mkLocalStorage({}),
+    atDeriveTripState: () => 'active',
+    atCurrentLocation: () => ({
+      waypoints: [{ name: 'Ciudad Real', distKm: 0 }, { name: 'Valdepeñas', distKm: 8 }],
+      visitedIds: ['wp-0'],
+      current: null,
+      total: 2,
+    }),
+    RouteUiHelpers: { baseKphForActivity: () => 4.5 },
+  }, () => renderCompanionCardHtml(params));
+  assert.match(finished, /aria-label="Check in \u00b7 Final destination \u00b7 Valdepe\u00f1as"/,
+    'and a real last stop still names the final destination (got '
+      + JSON.stringify((finished.match(/br-ot-checkin[^>]*aria-label="([^"]*)"/) || [])[1] || null) + ')');
+});
+
 test('TripDialerCompanionCard: the on-trail card owns the clock, next stop and check-in', () => {
   // 2026-11 rebuild: the host's band is gone. Its live facts arrive as DATA and
   // the card lays them out itself, so an active trip has ONE status surface —

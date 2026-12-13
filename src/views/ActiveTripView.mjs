@@ -13341,10 +13341,14 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         var prPlace = String((row.vars && row.vars.name) || '').trim();
         ctaAttr = ' data-at-tl-checkin="' + escapeHtml(prPlace) + '"';
         ctaLabel = _atT('at.timeline.checkInCta', 'Check in');
-        ctaHint = _atT('at.timeline.checkInHint', 'Check in here');
-        ctaAria = prPlace
-          ? _atT('at.timeline.checkInCtaAria', 'Check in at {name}', { name: prPlace })
-          : ctaHint;
+        // WHICH END OF THE WALK (user report 2026-12-13: the card called a stop
+        // "Final destination" that the log beside it stated as "Start", because
+        // one place can be both ends). Naming the end makes the press say what it
+        // records, at either end of the route.
+        ctaHint = prPlace
+          ? _atT('at.timeline.checkInFinalAria', 'Check in \u00b7 Final destination \u00b7 {name}', { name: prPlace })
+          : _atT('at.timeline.checkInHint', 'Check in here');
+        ctaAria = ctaHint;
         ctaWide = true;
       } else if (row.kind === 'startPoint') {
         // THE DEPARTURE POINT'S OWN CHECK-IN (user request 2026-11-29: "allow me
@@ -13357,9 +13361,14 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         // surface and never writes a record itself. It is not the row's own
         // door: the sentence stays a record of the start, and the action sits
         // in the hover slot every other context CTA uses.
-        ctaAttr = ' data-at-tl-checkin="' + escapeHtml(String((row.vars && row.vars.name) || '')) + '"';
+        var spPlace = String((row.vars && row.vars.name) || '').trim();
+        ctaAttr = ' data-at-tl-checkin="' + escapeHtml(spPlace) + '"';
         ctaLabel = _atT('at.timeline.checkInStartCta', 'Check in');
-        ctaHint = _atT('at.timeline.checkInStartHint', 'Check in at your departure point');
+        // …AND THE DEPARTURE NAMES ITS END TOO, so a place that is both the start
+        // and the finish reads as the start while nothing is logged.
+        ctaHint = spPlace
+          ? _atT('at.timeline.checkInStartAria', 'Check in \u00b7 Start destination \u00b7 {name}', { name: spPlace })
+          : _atT('at.timeline.checkInStartHint', 'Check in at your departure point');
         ctaAria = ctaHint;
         ctaWide = true;
       } else if ((row.kind === 'pitchCamp' || row.kind === 'camp') && tripHasStarted) {
