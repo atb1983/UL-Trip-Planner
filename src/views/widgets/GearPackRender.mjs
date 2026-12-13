@@ -1990,9 +1990,13 @@ function _buildFilterBar(categorized, rowCounts, activeFilter) {
     var compareAria = _tR('widget.gearPack.delta.compareAria',
       'Compare both plans item by item — Ultralight is {wt} versus Recommended.')
       .replace('{wt}', netPlain);
-    var locked = !!tripStarted;
+    // NO PHASE LOCK ON THE DOOR (user report 2026-12-13: the CTA said "Switch to
+    // Ultralight mode and save 454 g" and could not be pressed — it carried
+    // `disabled` because the trip had started). Reading a comparison is never a
+    // write, so the door stays open; `tripStarted` is kept in the signature
+    // because the caller still passes it.
     return '<button type="button" class="gp-bp-chip gp-bp-chip--ok gp-bp-chip--btn" data-gp-compare' +
-      (locked ? ' disabled aria-disabled="true"' : ' aria-haspopup="dialog"') +
+      ' aria-haspopup="dialog"' +
       ' aria-label="' + _esc(compareAria) + '"' +
       ' title="' + _esc(compareAria) + '">' +
       '<span class="ic" aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg>' + '</span>' +
@@ -2030,15 +2034,20 @@ function _buildFilterBar(categorized, rowCounts, activeFilter) {
       .replace('{wt}', '−' + savePlain);
     var switchAria = _tR('widget.gearPack.delta.switchAria',
       'Switch to Ultralight mode and save {wt}.').replace('{wt}', savePlain);
-    var locked = !!tripStarted;
+    // THE CTA IS NOT LOCKED BY THE TRIP'S PHASE (user report 2026-12-13: this
+    // button "doesnt work" — it was `disabled` with `aria-disabled="true"` while
+    // its own name promised to save 454 g). A started trip freezes the pack
+    // against AUTOMATIC re-plans; an explicit press by the reader is the same act
+    // the autofill menu already allows during a trip (2026-11-30, "dont lock
+    // this anymore"), and a control that advertises an action must not refuse it.
     return '<div class="gp-bp-chip gp-bp-chip--ok gp-bp-chip--switch" data-gp-switch-ultralight-chip="1">' +
       '<span class="ic" aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg>' + '</span>' +
       '<span class="gp-bp-chip-content">' +
       '<span class="gp-bp-chip-text"><b>' + _esc(_tR('widget.gearPack.delta.title', 'Ultralight vs Recommended')) + '</b> — ' + _esc(msg) + '</span>' +
       '<span class="gp-bp-chip-actions">' +
-      '<button type="button" class="gpa-btn gpa-btn--ghost gpa-btn--mini" data-gp-compare' + (locked ? ' disabled aria-disabled="true"' : ' aria-haspopup="dialog"') + ' aria-label="' + _esc(compareAria) + '" title="' + _esc(compareAria) + '">' +
+      '<button type="button" class="gpa-btn gpa-btn--ghost gpa-btn--mini" data-gp-compare aria-haspopup="dialog" aria-label="' + _esc(compareAria) + '" title="' + _esc(compareAria) + '">' +
       _esc(_tR('widget.gearPack.delta.compareCta', 'Compare')) + '</button>' +
-      '<button type="button" class="gpa-btn gpa-btn--primary gpa-btn--mini" data-gp-switch-mode="ultralight"' + (locked ? ' disabled aria-disabled="true"' : '') + ' aria-label="' + _esc(switchAria) + '" title="' + _esc(switchAria) + '">' +
+      '<button type="button" class="gpa-btn gpa-btn--primary gpa-btn--mini" data-gp-switch-mode="ultralight" aria-label="' + _esc(switchAria) + '" title="' + _esc(switchAria) + '">' +
       _esc(cta) + '</button></span></span></div>';
   }
 

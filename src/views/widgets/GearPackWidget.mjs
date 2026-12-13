@@ -5137,11 +5137,15 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
           // to switch to Ultralight (same comparison, actionable). Re-bound with
           // the markup because this card is rebuilt whenever its numbers move.
           try {
-            var tripStarted = _gpTripPhase() !== 'pre-deploy';
+            // NO PHASE REFUSAL (user report 2026-12-13: the switch CTA on this
+            // chip "doesnt work", and it was `disabled` in a started trip). The
+            // phase freezes the pack against AUTOMATIC re-plans, not against a
+            // press the reader makes: the autofill menu stopped phase-locking on
+            // 2026-11-30 for the same reason, and both controls perform the same
+            // act. Reading a comparison was never a write at all.
             var compareChip = bpEl.querySelector ? bpEl.querySelector('[data-gp-compare]') : null;
             if (compareChip && compareChip.addEventListener) {
-              compareChip.addEventListener('click', function (ev) {
-                if (tripStarted) { try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (_) {} return; }
+              compareChip.addEventListener('click', function () {
                 _openStrategyCompare();
               });
             }
@@ -5149,7 +5153,6 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
             if (switchBtn && switchBtn.addEventListener) {
               switchBtn.addEventListener('click', function (ev) {
                 try { if (ev && ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
-                if (tripStarted) { try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (_) {} return; }
                 try {
                   if (!_gpApplyStrategyFromAdvice('ultralight')) {
                     // No modal session to re-render through (a stale or stub
