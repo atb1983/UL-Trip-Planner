@@ -24,7 +24,7 @@
 // up disagreeing with the pack about what you actually carried. Real ESM —
 // index-shell.html loads this widget with the same `import` block that loads
 // GearCategoryFullWidget (which already imports Core).
-import { _catIcon, _catKey, _catRank, _checklistSubRank, _countsAs, _getUsedState, _usedKeyMap, _usedKeyValue, _itemVisual, _mergeGhostRows, _rowCountsAs, gearPackPublishedExtraRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, gearResolvedWeight, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
+import { _catIcon, _catKey, _catRank, _checklistSubRank, _countsAs, _getUsedState, _usedKeyMap, _usedKeyValue, _itemVisual, _mergeGhostRows, _rowCountsAs, _rememberBrokenPhoto, gearPackPublishedExtraRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, gearResolvedWeight, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
 // The shared wording for a member's stated optional inputs and whether their own
 // resting rate produced the figure (see the service) — the Trip Stats card
@@ -6999,6 +6999,11 @@ function mountActiveTripFull(slotEl, props) {
       var img = ev && ev.target;
       if (!img || !img.getAttribute || img.getAttribute('data-visual-fallback') == null) return;
       var fallback = img.getAttribute('data-visual-fallback') || '📦';
+      // Remember the URL for this page load: a shop CDN that refuses a
+      // hotlink answers every repaint the same way, and each try logged an
+      // OpaqueResponseBlocking error (user report 2026-12-13). `_itemVisual`
+      // draws the glyph at once for a remembered URL.
+      try { _rememberBrokenPhoto(img.getAttribute && img.getAttribute('src')); } catch (_) {}
       var host = img.parentNode;
       if (!host) return;
       if (typeof img.remove === 'function') img.remove();

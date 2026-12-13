@@ -4160,6 +4160,20 @@ async function runTests() {
       t.assert(out.indexOf('<img') === -1 && !echo,
         `a ${hostile.trim() || 'blank'} photo is refused, not rendered as an image source`);
     }
+    // A PHOTO THAT FAILED IS NOT REQUESTED AGAIN (user report 2026-12-13: the
+    // console filled with OpaqueResponseBlocking for the same Vinted photo on
+    // every repaint). The row draws its glyph instead, and a page-load memo
+    // keeps the answer without touching storage.
+    const blocked = 'https://images1.vinted.net/t/02.jpg';
+    t.assert(/^<img /.test(V({ name: 'Belt', category: 'Backpack \u{1F392}', photo: blocked }, cat)),
+      'precondition: the photo is requested before it has failed');
+    api._rememberBrokenPhoto(blocked);
+    const afterFail = V({ name: 'Belt', category: 'Backpack \u{1F392}', photo: blocked }, cat);
+    t.assert(afterFail.indexOf('<img') === -1 && afterFail.indexOf('\u{1F392}') !== -1,
+      'a photo this page already failed to load draws the glyph, not another request');
+    t.assert(/^<img /.test(V({ name: 'Belt', category: 'Backpack \u{1F392}', photo: 'https://cdn.test/ok.jpg' }, cat)),
+      'and only that URL is remembered — other photos still load');
+
     // The row and the popover read the SAME resolver — one owner, so a row can
     // never show a different picture from the popover it opens.
     const renderSrc = fs.readFileSync(path.join(__dirname, 'GearPackRender.mjs'), 'utf8');
