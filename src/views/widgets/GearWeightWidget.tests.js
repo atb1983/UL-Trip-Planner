@@ -480,6 +480,84 @@ async function runTests() {
         + (m2 ? m2[1] : 'no value') + ' g)');
   });
 
+  await tester.group('the WHOLE plan counts once — its water in, its two water shares out', (t) => {
+    // User report 2026-12-13: "in the weight breakdown the water is not counted
+    // perhaps, make sure we count the whole hydration and nutrition group
+    // (don't count twice the pet water or water for cooking as it is already
+    // added to the water carry)". The card read the plan MIRROR alone, so a
+    // trip whose plan lived in the checklist counted its meals and none of its
+    // water.
+    // The bar states grams under a kilo and kilos above it (`_fmtWt`), so the
+    // test reads the bar's own value span rather than a fixed unit.
+    const barOf = (html, label) => {
+      const at = html.indexOf(label);
+      if (at === -1) return '';
+      const seg = html.slice(at, at + 400);
+      const m = seg.match(/gw-wbar-val">([^<]+)</);
+      return m ? m[1].trim() : '';
+    };
+    const mountWith = (storage, extra, list) => {
+      const sb = buildSandbox({ storage: storage, lastApiResult: list ? { totalList: list } : null });
+      if (extra) extra(sb);
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearWeightWidget(slot);
+      return slot._innerHTML;
+    };
+    const TENT = { name: 'Tent', weight: 1200, weightType: 'carry' };
+
+    // The plan as the trip states it: three meals, the water carry, the tabs,
+    // the animals' food — plus the two SHARES the plan prints under Water Carry.
+    const html = mountWith({
+      'td_gear_checklist': JSON.stringify({}),
+      'td_gear_packed_missing': JSON.stringify({}),
+      'td_gear_plan_rows': JSON.stringify([
+        { d: 'Porridge in a cup', w: 90 },
+        { d: 'Trail mix & jerky', w: 280 },
+        { d: 'Chocolate milk & dried banana', w: 220 },
+        { d: 'Water Carry 1.0L', w: 1000 },
+        { d: 'Cook & soak water 0.3L', w: 300 },
+        { d: 'Pet Water 0.1L', w: 100 },
+        { d: 'Electrolyte Tabs x2', w: 10 },
+        { d: 'Pet Food 0.02kg', w: 20 },
+      ]),
+    });
+    t.assert(barOf(html, 'Consumables Food/Water') === '1.62 kg',
+      'THE REPORT: meals 590 + water 1,000 + tabs 10 + pet food 20 = 1.62 kg (got '
+        + (barOf(html, 'Consumables Food/Water') || 'no value') + ')');
+    t.assert(barOf(html, 'Consumables Food/Water') !== '2.02 kg',
+      'and the two water shares are NOT added on top of the water carry');
+
+    // The same plan held by the CHECKLIST's own rows (an older build wrote
+    // them): this surface counted none of its water before.
+    const inChecklist = mountWith({
+      'td_gear_checklist': JSON.stringify({}),
+      'td_gear_packed_missing': JSON.stringify({}),
+    }, null, [
+      TENT,
+      { name: 'Water Carry 1.0L', weight: 1000, weightType: 'consumable' },
+      { name: 'Cook & soak water 0.3L', weight: 300, weightType: 'consumable' },
+      { name: 'Electrolyte Tabs x2', weight: 10, weightType: 'consumable' },
+      { name: 'Pet Food 0.02kg', weight: 20, weightType: 'consumable' },
+    ]);
+    t.assert(barOf(inChecklist, 'Consumables Food/Water') === '1.03 kg',
+      'a plan held by the list counts its water once, and never its cook-water share (got '
+        + (barOf(inChecklist, 'Consumables Food/Water') || 'no value') + ')');
+
+    // …and a PACKED plan row is not counted twice: once in the checklist loop,
+    // once in the plan block.
+    const packed = mountWith({
+      'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': true }),
+      'td_gear_packed_missing': JSON.stringify({}),
+      'td_gear_plan_rows': JSON.stringify([{ d: 'Water Carry 1.0L', w: 1000 }]),
+    }, (sb) => sb.sandbox._setRenderedExtraRows([
+      { name: 'Water Carry 1.0L', weight: 1000, weightType: 'consumable', _derivedHydration: true },
+    ]), [TENT, { name: 'Water Carry 1.0L', weight: 1000, weightType: 'consumable' }]);
+    t.assert(barOf(packed, 'Consumables Food/Water') === '1.00 kg',
+      'a PACKED water row is counted once, not once per source (got '
+        + (barOf(packed, 'Consumables Food/Water') || 'no value') + ')');
+  });
+
   await tester.group('mount renders the mockup v2 anatomy (BPW hero + bars + progress + CTA)', (t) => {
     const sb = buildSandbox({
       lastApiResult: {

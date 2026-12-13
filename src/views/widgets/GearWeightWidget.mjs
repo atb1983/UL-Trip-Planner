@@ -26,7 +26,7 @@
 // mutate the SAME pack state the Gear Pack widget reads. The two actions use
 // Core's canonical mutation transition rather than rebuilding checklist maps
 // in this side-card event handler.
-import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, _checklistPresentSet, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey, _isCarryItem, _rowCountsAs, packCapacityL, gearResolvedWeight, gearPackPlanMirrorRows, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
+import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, _checklistPresentSet, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey, _isCarryItem, _rowCountsAs, packCapacityL, gearResolvedWeight, gearPackPlanMirrorRows, gearPackIsPlanRow, gearPackIsHydrationPlanName, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
@@ -247,6 +247,45 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
   // Live packed-items summary modal ref (teleported to <body>). The
   // NOT-IN-CLOSET summary that sat beside it moved to the pack advisory.
   var _gwSummaryOv = null;
+
+  /**
+   * The PLAN FAMILY a row name belongs to ("Water Carry 1.0L" → "watercarry",
+   * "Electrolyte Tabs x2" → "electrolytetabs"), normalized.
+   *
+   * The amount the plan bakes into the name is not part of the row's identity: a
+   * re-plan RENAMES the row, it does not add one ("Water Carry 2.8L" beside
+   * "Water Carry 0.7L" used to read as two rows — the same collapse the plan
+   * band does). `_normGearName` already drops the case, spaces and punctuation
+   * the two spellings differ by.
+   */
+  function _planRowKey(name) {
+    var n = String(name || '').trim();
+    if (!n) return '';
+    var m = /^(.*?)\s(?:x\d+|\d+(?:[.,]\d+)?\s?(?:L|kg))$/i.exec(n);
+    if (m && m[1]) n = m[1];
+    return _normGearName(n);
+  }
+
+  /**
+   * Is this row one of the plan's two WATER SHARES — the meals' water or the
+   * animals' water?
+   *
+   * They are LINES INSIDE Water Carry (the plan states them as what makes up
+   * the carry above them), so their litres are already in that row's figure.
+   * Counting them again would add water the walker never packs twice (user
+   * instruction 2026-12-13: "don't count twice the pet water or water for
+   * cooking as it is already added to the water carry").
+   */
+  function _planShareRow(name) {
+    var k = _planRowKey(name);
+    if (!k) return false;
+    // The planner's own labels: "Cook & soak water" (the family the pack
+    // recognizes) and the mirror's longer "Cooking & soaking water", in English
+    // and in the Spanish a row is stored under.
+    if (k.indexOf('cooksoakwater') === 0 || k.indexOf('cookingsoakingwater') === 0) return true;
+    if (k.indexOf('aguaparacocinar') === 0) return true;
+    return k === 'petwater' || k === 'aguaparalamascota';
+  }
 
   // a backpack, the hero shows that pack's avatar/image plus its capacity and
   // the UL-specific weight calculated for the item (gear-detection's
@@ -561,6 +600,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // progress numbers come from the checklist itself (below) — two subjects,
     // so the loop counts nothing.
     var carryWt = 0, wornWt = 0, consWt = 0;
+    // Plan families this loop already counted: the plan block below must not add
+    // the same water or tabs a second time (see "THE WHOLE PLAN, COUNTED ONCE").
+    var _packedPlanKeys = {};
 
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
@@ -588,6 +630,13 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       if (countsAs === 'worn') wornWt += wt;
       else if (countsAs === 'consumable') consWt += wt;
       else carryWt += wt;
+      var _loopPlanKey = '';
+      try {
+        if (item._derivedHydration || gearPackIsPlanRow(name) || gearPackIsHydrationPlanName(name)) {
+          _loopPlanKey = _planRowKey(name);
+        }
+      } catch (_) { _loopPlanKey = ''; }
+      if (_loopPlanKey) _packedPlanKeys[_loopPlanKey] = true;
     }
 
     // THE PLAN'S FOOD AND WATER ARE CONSUMABLES ON THIS TRIP (user instruction
@@ -596,11 +645,48 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // rows, so the loop above never saw them: a 4.5 kg plan sat beside a
     // "Consumables Food/Water 0 g" bar. They are carried weight that burns off on
     // the way, so they land in the consumable segment — never in the BPW.
+    //
+    // …AND THE WHOLE PLAN IS COUNTED, ONCE (user instruction 2026-12-13: "in the
+    // weight breakdown the water is not counted … make sure we count the whole
+    // hydration and nutrition group (don't count twice the pet water or water
+    // for cooking as it is already added to the water carry)").
+    //
+    // The plan's rows reach this card from TWO places, and either may be the
+    // only one that has them: the trip's plan mirror (the seam the checklist's
+    // plan band draws from) and the plan-owned rows an older build left in the
+    // checklist. This read the mirror alone, so a trip whose plan lived in the
+    // checklist counted its meals and none of its water. Both are read now, and
+    // keyed by the plan's FAMILY, so the same row counted twice is one row. The
+    // two water shares are skipped by name: they are lines of Water Carry, so
+    // their litres are already in that figure.
+    var planGrams = 0;
+    var _planSeen = {};
+    var _addPlanRow = function (rawName, grams) {
+      var pName = String(rawName || '').trim();
+      if (!pName) return;
+      if (_planShareRow(pName)) return;
+      var pKey = _planRowKey(pName);
+      if (!pKey || _planSeen[pKey] || _packedPlanKeys[pKey]) return;
+      _planSeen[pKey] = true;
+      planGrams += Math.max(0, Math.round(Number(grams) || 0));
+    };
     var planRows = [];
     try { planRows = gearPackPlanMirrorRows() || []; } catch (_) { planRows = []; }
     for (var pi = 0; pi < planRows.length; pi++) {
-      consWt += Math.max(0, Math.round(Number(planRows[pi] && planRows[pi].grams) || 0));
+      if (!planRows[pi]) continue;
+      _addPlanRow(planRows[pi].name, planRows[pi].grams);
     }
+    for (var qi = 0; qi < items.length; qi++) {
+      var qItem = items[qi];
+      if (!qItem) continue;
+      var qName = qItem.name || qItem.item || '';
+      if (!qName) continue;
+      var qPlan = false;
+      try { qPlan = gearPackIsPlanRow(qName) || gearPackIsHydrationPlanName(qName); } catch (_) { qPlan = false; }
+      if (!qPlan && !qItem._derivedHydration) continue;
+      _addPlanRow(qName, gearResolvedWeight(qItem));
+    }
+    consWt += planGrams;
 
     // Packing progress = the GEAR CHECKLIST, not the closet (user report: the
     // button read "Confirm gear packed (1/67)" — 67 being every item the user
