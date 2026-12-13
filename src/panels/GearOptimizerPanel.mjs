@@ -1132,6 +1132,22 @@
   // flag, a legacy standalone 'Backpack 🎒' category, a carry name, or the
   // canonical Essentials>Pack subcategory token.
   function _isBackpackItem(item) {
+    // THE SUB DECIDES THE PACK (user report 2026-12-13: "don't treat this as a
+    // backpack, as it is just an 'other' subcategory — the real backpack is the
+    // one that has the pack subcategory"). A row that states a subcategory and
+    // it is not the pack token is a carry item, so a Backpack › Other accessory
+    // never answers the pack's figure or its projection.
+    var subStated = Array.isArray(item && item.subcategory)
+      ? item.subcategory.join(' ').trim()
+      : String((item && item.subcategory) || '').trim();
+    if (subStated) {
+      var tax = null;
+      try { tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { tax = null; }
+      var saysPack = (tax && typeof tax.isBackpackSubcategory === 'function')
+        ? !!tax.isBackpackSubcategory(item.subcategory)
+        : /(^|>|;)\s*pack\s*$/i.test(subStated);
+      if (!saysPack) return false;
+    }
     if (item && item.isBackpack === true) return true;
     var cat = String(item && item.category || '').toLowerCase();
     if (cat.indexOf('🎒') !== -1 || cat.indexOf('backpack') !== -1

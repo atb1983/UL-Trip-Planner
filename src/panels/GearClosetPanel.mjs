@@ -770,6 +770,22 @@
   // explicit isBackpack flag is checked at the call site.
   function _isCarryName(item) {
     if (!item) return false;
+    // THE SUB DECIDES THE PACK (user report 2026-12-13: "don't treat this as a
+    // backpack, as it is just an 'other' subcategory — the real backpack is the
+    // one that has the pack subcategory"). A row that states a subcategory and
+    // it is not the pack token states no pack spec, whatever its category or a
+    // stale flag says.
+    var subStated0 = Array.isArray(item.subcategory)
+      ? item.subcategory.join(' ').trim()
+      : String(item.subcategory || '').trim();
+    if (subStated0) {
+      var tax0 = null;
+      try { tax0 = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { tax0 = null; }
+      var saysPack0 = (tax0 && typeof tax0.isBackpackSubcategory === 'function')
+        ? !!tax0.isBackpackSubcategory(item.subcategory)
+        : /(^|>|;)\s*pack\s*$/i.test(subStated0);
+      if (!saysPack0) return false;
+    }
     if (/\b(backpack|daypack|rucksack|fastpack|framepack|haul pack|hiking pack|day pack|trekking pack|overnight pack)\b/.test(String(item.name || item.item || '').toLowerCase())
       && !/(pack liner|packable|packing|pack cover|rain cover)/.test(String(item.name || item.item || '').toLowerCase())) {
       return true;
