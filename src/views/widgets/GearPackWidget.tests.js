@@ -25525,6 +25525,32 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(qaResults.innerHTML.indexOf('Down jacket') === -1, 'nor any other category');
   });
 
+  await tester.group('a swap scrolls to its row and glows it (one seam with the add flash)', (t) => {
+    // User request 2026-12-13: "highlight or glow the swapped row for a few
+    // seconds, also scroll to that item in case the element is not visible in
+    // the scroll view list". The pack's own swap used to tint the row for 900 ms
+    // and never SCROLL, so the row could be anywhere in a long list.
+    t.assert(/function _flashPackRow\(slotEl, name, kind\)/.test(mjsSrc),
+      'one row-announcement helper exists (add + swap)');
+    t.assert(/_flashPackRow\(slotEl, newName, 'swap'\)/.test(mjsSrc),
+      "the pack's own swap goes through the shared seam as a 'swap'");
+    t.assert(/function _flashAddedRow\(slotEl, name\) \{\s*return _flashPackRow\(slotEl, name, 'add'\);/.test(mjsSrc),
+      'the add keeps its own reading of the same seam (no second copy)');
+    t.assert(/var ms = kind === 'add' \? 1000 : 2400;/.test(mjsSrc),
+      'the swap glow lasts a few seconds; an add keeps its one second');
+    // SCROLL is inside the helper, so both kinds point at their row.
+    const helper = /function _flashPackRow\([\s\S]*?\n  \}/.exec(mjsSrc);
+    t.assert(!!helper && /scrollIntoView\(\{ behavior: 'smooth', block: 'center' \}\)/.test(helper[0]),
+      'the helper scrolls the row into view before it glows it');
+    // The glow is a ring + halo, and it is not the only signal a reduced-motion
+    // reader gets.
+    t.assert(/\.gp-item\.gp-swapped[^']*animation:gpSwapGlow/.test(mjsSrc)
+      && /@keyframes gpSwapGlow[^']*box-shadow/.test(mjsSrc),
+      'the swapped row pulses a box-shadow glow (declared beside .gp-added)');
+    t.assert(/prefers-reduced-motion: reduce\) \{ \.gp-item\.gp-swapped \{ animation:none; box-shadow:0 0 0 2px/.test(mjsSrc),
+      'reduced motion keeps a static ring instead of the pulse');
+  });
+
   return tester.report();
 }
 

@@ -1144,6 +1144,50 @@ async function runTests() {
     t.assert(!!row && row.getAttribute('tabindex') === '0', 'the row is reachable by keyboard');
   });
 
+  await tester.group('a swap press scrolls to and glows the row it changed', async (t) => {
+    // User request 2026-12-13: "highlight or glow the swapped row for a few
+    // seconds, also scroll to that item in case the element is not visible in
+    // the scroll view list". The row is drawn by the PACK's list, not by this
+    // card, so the card looks it up in the document and points at it.
+    const dom = createDom();
+    const sb = buildSandbox(dom, EMPTY_PACK);
+    const swap = {
+      name: 'Beanie', wt: 60, to: 'UL Beanie', toWt: 30, savesG: 30,
+      cat: 'Accessories', layer: 'acc', present: true, packed: true, risk: null,
+    };
+    sb.sb.gearPackLighterSwaps = function () { return [swap]; };
+    const classes = new Set();
+    const row = {
+      _scrolled: 0,
+      offsetWidth: 0,
+      offsetParent: {},
+      getAttribute(a) { return a === 'data-gp-item' ? 'UL Beanie' : null; },
+      classList: {
+        add(c) { classes.add(c); },
+        remove(c) { classes.delete(c); },
+        contains(c) { return classes.has(c); },
+      },
+      scrollIntoView() { this._scrolled += 1; },
+    };
+    const asked = [];
+    dom.document.querySelectorAll = function (sel) {
+      asked.push(sel);
+      return sel === '[data-gp-item]' ? [row] : [];
+    };
+    const host = dom.mkEl('div');
+    t.assert(sb.sb.mountGearPackAdvice(host, { starters: [] }) === true, 'the card mounts');
+    host.querySelectorAll('[data-gpa-swap]')[0].dispatch('click');
+    t.assert(asked.indexOf('[data-gp-item]') !== -1,
+      'the press looks up the checklist row it changed');
+    t.assert(row._scrolled === 1,
+      'the swapped row is scrolled into view (got ' + row._scrolled + ')');
+    t.assert(classes.has('gp-swapped'),
+      'and it carries the pack glow class right after the swap');
+    // …and the glow clears itself: a permanently lit row is worse than none.
+    await new Promise((res) => setTimeout(res, 2500));
+    t.assert(!classes.has('gp-swapped'), 'the glow clears itself after a few seconds');
+  });
+
   await tester.group('the empty pack ready block is not shown', (t) => {
     // User request: remove the "Your checklist is ready to pack / Pack them all"
     // empty-ready block. With no starters and nothing ticked, the card falls
