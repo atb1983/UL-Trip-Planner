@@ -1232,12 +1232,15 @@ function globalMountRail(container) {
       return '<span aria-hidden="true">' + escapeRailText(tab.icon) + '</span>';
     };
 
-    // `opts.footerSlot` can suppress subtext for fixed-height footer items.
-    // Preferences now carries a concise subtext like other footer tabs.
+    // FOOTER TABS KEEP THEIR SUBTEXT (2026-12-13). They used to be blanked here
+    // for a fixed-height footer, which is what the user report named: "some
+    // elements of the sidebars are missing the rail-tab-subtext" — Travel Helper
+    // sat as a bare label under two-line neighbours. The footer's height is a CSS
+    // question (compact mode hides the whole copy block), so one slot rule decides
+    // it and this renderer draws every tab the same way.
     const tabHtmlFor = (tab, opts) => {
-      const footerSlot = !!(opts && opts.footerSlot);
       const groupSlug = opts && opts.groupSlug ? String(opts.groupSlug) : '';
-      const subtext = (footerSlot && tab.id !== 'preferences') ? '' : _railSubtext(tab.id, tab.subtext || railSubtextByTab.get(tab.id) || '');
+      const subtext = _railSubtext(tab.id, tab.subtext || railSubtextByTab.get(tab.id) || '');
       const labelHtml = escapeRailText(_railTabLabel(tab));
       const subtextHtml = escapeRailText(subtext);
       // Visual divider rendered BEFORE tabs marked with separator:true.
@@ -1386,12 +1389,14 @@ function globalMountRail(container) {
         // pinned TOOL tabs (Travel Helper) ahead of them — the footer reads
         // "… map · 🆘 Travel Helper · ⚙ Preferences" from the top.
         //
-        // These paint WITHOUT their subtext: the footer's items are a fixed
-        // 48px (compact) / 52px (labels) tall so the chrome never grows, and a
-        // two-line copy would be clipped by that height rather than fit it. The
-        // label plus the icon is what a footer slot can carry.
+        // THE FOOTER TOOL TABS KEEP THEIR SUBTEXT (2026-12-13), exactly as the
+        // dashboard rail already draws them: the same tab answered with two lines
+        // on the dashboard and a bare label on the trip, which is the user report
+        // "some elements of the sidebars are missing the rail-tab-subtext". The
+        // footer height is a CSS question (compact mode hides the copy block
+        // entirely); the renderer draws one shape for both rails.
         bottomHtml = sepMarker
-          + footerToolTabs.map(function (tab) { return deployedTabHtml(tab, { footerSlot: true }); }).join('')
+          + footerToolTabs.map(function (tab) { return deployedTabHtml(tab); }).join('')
           + DEPLOYED_PINNED_BOTTOM.map(function (tab) {
           return `<li${_overflowAttr(tab.id)}>
             <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" aria-label="${escapeRailText(_railTabLabel(tab))}" data-i18n-aria-label="sidebar.tab.${escapeRailText(tab.id)}">
