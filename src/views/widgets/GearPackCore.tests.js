@@ -7062,6 +7062,53 @@ async function runTests() {
       'the lighter item of the SAME role is still offered (got ' + JSON.stringify(swaps) + ')');
   });
 
+  // A DIFFERENT SUBCATEGORY IS A DIFFERENT JOB (user report 2026-12-13: "why it
+  // is suggesting me to swap an item from a clothing->active layer with a
+  // clothing->gloves subcategory? this is wrong for sure"). The role's
+  // subcategory is compared through `_swapRoleSub`, so a closet row that states
+  // its sub as a BARE token (or none) can no longer compare as equal to a row
+  // that states a different one.
+  await tester.group('gearPackLighterSwaps never pairs two subcategories', function (t) {
+    const storage = {
+      td_gear_closet: JSON.stringify([
+        { name: 'Running Top Therma', category: 'Clothing', subcategory: 'Clothing>Active Layer', weight: 240 },
+        { name: 'Black Thin Half finger gloves [>7\u00BA]', category: 'Clothing', subcategory: 'Gloves', weight: 21 },
+        { name: 'UL Running Top', category: 'Clothing', subcategory: 'Clothing>Active Layer', weight: 120 },
+      ]),
+      td_gear_checklist: JSON.stringify({ 'Running Top Therma': true }),
+    };
+    const swaps = buildCore({ storage }).api.gearPackLighterSwaps();
+    t.assert(!swaps.some(function (s) { return /glove/i.test(String(s.to || '')); }),
+      'a pair of gloves is never the lighter version of a running top (got ' + JSON.stringify(swaps) + ')');
+    t.assert(swaps.some(function (s) { return s.name === 'Running Top Therma' && s.to === 'UL Running Top'; }),
+      'the lighter item of the SAME subcategory is still offered (got ' + JSON.stringify(swaps) + ')');
+    // …and when BOTH sides state a caption, a different one is refused exactly
+    // as before — the fallback only closes the "one side says nothing" hole.
+    const both = buildCore({
+      storage: {
+        td_gear_closet: JSON.stringify([
+          { name: 'Running Top Therma', category: 'Clothing', subcategory: 'Clothing>Active Layer', weight: 240 },
+          { name: 'Thin Gloves', category: 'Clothing', subcategory: 'Clothing>Gloves', weight: 21 },
+        ]),
+        td_gear_checklist: JSON.stringify({ 'Running Top Therma': true }),
+      },
+    }).api.gearPackLighterSwaps();
+    t.assert(both.length === 0, 'two stated subcategories still never pair (got ' + JSON.stringify(both) + ')');
+    // …and the rule is a role match, not a ban on gloves: one pair of thin
+    // gloves for another is still offered.
+    const glovePair = buildCore({
+      storage: {
+        td_gear_closet: JSON.stringify([
+          { name: 'Warm Winter Gloves', category: 'Clothing', subcategory: 'Clothing>Gloves', weight: 120 },
+          { name: 'Thin Gloves', category: 'Clothing', subcategory: 'Clothing>Gloves', weight: 21 },
+        ]),
+        td_gear_checklist: JSON.stringify({ 'Warm Winter Gloves': true }),
+      },
+    }).api.gearPackLighterSwaps();
+    t.assert(glovePair.some(function (s) { return s.name === 'Warm Winter Gloves' && s.to === 'Thin Gloves'; }),
+      'a lighter pair of gloves is still offered for a pair of gloves (got ' + JSON.stringify(glovePair) + ')');
+  });
+
   // A CONSUMABLE IS NOT A SWAP (user report: "very bad gear item swap … trying
   // to change water for a dog collapsible bowl"). A plan row states an AMOUNT
   // the planner owns, and a bowl is not a lighter version of water — the pair

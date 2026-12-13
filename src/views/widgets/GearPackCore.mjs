@@ -6679,11 +6679,35 @@ function _scanTripTemps(dayArr, draft) {
         var altLayer = null;
         try { altLayer = _layer(altRow); } catch (_) { altLayer = null; }
         if (!altLayer || altLayer.cls !== cls) continue;
+        // …and the two items' OWN FIELDS have to agree as well. `cls` above is
+        // read from the ROW, and a row may carry a preset `_layer` that came
+        // with the plan or a packet — a preset is a claim, not the item's
+        // statement. Recomputing both sides from the fields a reader can see
+        // (name, category, subcategory) is what makes "this is wrong for sure"
+        // impossible: a Clothing>Active Layer top and a Clothing>Gloves pick
+        // can never pass, whatever the preset said (user report 2026-12-13).
+        try {
+          var freshRowLayer = _layer({
+            name: name,
+            category: row._displayCategory || row.category || '',
+            subcategory: row.subcategory || row.subCategory || row.sub_category || ''
+          });
+          var freshAltLayer = _layer({
+            name: altRow.name || altRow.item || '',
+            category: altRow.category || altRow._displayCategory || '',
+            subcategory: altRow.subcategory || altRow.subCategory || altRow.sub_category || ''
+          });
+          if (freshRowLayer && freshAltLayer && freshRowLayer.cls && freshAltLayer.cls
+            && freshRowLayer.cls !== freshAltLayer.cls) continue;
+        } catch (_) { /* unclassifiable fields never invent a pair */ }
         var rowCat = _catKey(row._displayCategory || row.category || '');
         var altCat = _catKey(altRow.category || altRow._displayCategory || altRow.categoryType || '');
         if (String(rowCat) !== String(altCat)) continue;
-        var rowSubKey = _normGearName(_subCaption(row) || '');
-        var altSubKey = _normGearName(_subCaption(altRow) || '');
+        // …and the ROLE's subcategory, read through the fallback above so a
+        // bare or missing sub can no longer make two different roles compare
+        // as equal (see `_swapRoleSub`).
+        var rowSubKey = _swapRoleSub(row, cls);
+        var altSubKey = _swapRoleSub(altRow, altLayer.cls);
         if (rowSubKey && altSubKey && rowSubKey !== altSubKey) continue;
         // Nothing in common justifies the pair: both sitting in the same
         // "Other" fallback is not a shared job.
@@ -9321,6 +9345,35 @@ function _scanTripTemps(dayArr, draft) {
     }
     if (!subs.length) return '';
     return subs.join(' · ');
+  }
+
+  /** The SUBCATEGORY a swap must keep, even when a side states it loosely.
+   *
+   *  A swap keeps the item's ROLE, and the role's subcategory is half of it.
+   *  `_subCaption` answers only the stored `Category>Sub` pair, so a closet row
+   *  that stores a BARE token ('Gloves') or none at all answered '' — and the
+   *  pair guard then compared nothing, which is how a Clothing>Active Layer top
+   *  was offered a pair of thin gloves (user report 2026-12-13: "why it is
+   *  suggesting me to swap an item from a clothing->active layer with a
+   *  clothing->gloves subcategory? this is wrong for sure"). This reads the
+   *  caption first, then the bare token, then the layer class's own sub, so two
+   *  different roles can no longer pass as equal by both stating nothing.
+   *
+   *  The generic buckets ('Other', 'Accessories') state nothing a reader would
+   *  call a role, so they are returned empty and the caller keeps its existing
+   *  weaker rules for those rows.
+   */
+  function _swapRoleSub(item, cls) {
+    var cap = '';
+    try { cap = _normGearName(_subCaption(item) || ''); } catch (_) { cap = ''; }
+    if (cap) return cap;
+    var bare = '';
+    try {
+      bare = _normGearName(_subBare((item && (item.subcategory || item.subCategory || item.sub_category || item.layer)) || '') || '');
+    } catch (_) { bare = ''; }
+    if (!bare) bare = _normGearName((cls && LAYER_CLS_SUB[cls]) || '');
+    if (bare === 'other' || bare === 'accessory' || bare === 'accessories' || bare === 'misc') return '';
+    return bare;
   }
 
   /** A subcategory's DISPLAY label, in the UI's language.
