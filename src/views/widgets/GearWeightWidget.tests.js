@@ -679,7 +679,10 @@ async function runTests() {
     t.assert(packedHtml.indexOf('gw-bpw-pack-sep') === -1,
       'separators are CSS gap, not dotted spans');
 
-    // Unpacked backpack: the strip disappears with the checklist toggle.
+    // UNPACKED BACKPACK STILL STATES ITSELF (user request 2026-12-13: "even if
+    // we don't pack this, we need to load the info of this pack in the weight
+    // breakdown"). The hero names the pack the LIST carries; the tick is a
+    // separate fact, so the avatar, the litres and the pack weight stay.
     const clearSb = buildSandbox({
       lastApiResult: {
         totalList: [{
@@ -696,11 +699,13 @@ async function runTests() {
     const clearSlot = buildMockSlot();
     clearSb.sandbox.window.mountGearWeightWidget(clearSlot);
     const clearHtml = clearSlot._innerHTML;
-    t.assert(clearHtml.indexOf('gw-bpw-hero has-pack') === -1,
-      'unpacked backpack → no has-pack on the hero');
-    t.assert(clearHtml.indexOf('data-gw-bpw-pack') === -1
-      && clearHtml.indexOf('gw-bpw-pack-av') === -1,
-      'unpacked backpack → no avatar / meta strip');
+    t.assert(clearHtml.indexOf('gw-bpw-hero has-pack') !== -1,
+      'an unpacked pack on the list still states the pack on the hero');
+    t.assert(clearHtml.indexOf('data-gw-bpw-pack') !== -1
+      && clearHtml.indexOf('gw-bpw-pack-av') !== -1
+      && clearHtml.indexOf('Osprey Exos 58') !== -1
+      && clearHtml.indexOf('58 L') !== -1,
+      'unpacked pack → avatar and meta strip (name + capacity) stay');
 
     // Name-only pack (no capacity, no photo): emoji avatar + weight only —
     // never invent a litre figure.
