@@ -110,6 +110,16 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b0f19">
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png">
+  <!-- THE MANIFEST WAS SHIPPED BUT NEVER LINKED, so no browser read it: Android
+       offered no "Install app" entry and the install ran without the standalone
+       display or the app icons. `theme_color` in the file matches the meta below.
+       iOS ignores the manifest for the home-screen icon, so it names the apple
+       icon itself — without it the icon was a screenshot of the page. -->
+  <link rel="manifest" href="/assets/site.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Trip Dialed">
   <!-- Phase 46 9.3.D: preload critical fonts. Inter is primary UI font; Sora is for accent typography. Pre-parallel with src/styles/Styles.html so first-paint blocks aren't gated on font fetch. The `crossorigin` attr is required even for same-origin because the `as="font"` MIME type only matches when CORS is enabled. -->
   <link rel="preload" href="/assets/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
   <link rel="preload" href="/assets/fonts/Sora-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
