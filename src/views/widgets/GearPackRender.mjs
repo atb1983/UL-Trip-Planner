@@ -1626,6 +1626,32 @@ function _tierWord(which) {
     return html;
   }
 
+  function _activityChipHtml(item) {
+    var raw = item && (item.bestForActivity != null ? item.bestForActivity : (item.bestForActivities != null ? item.bestForActivities : item.activities));
+    var arr = Array.isArray(raw) ? raw : (raw ? String(raw).split(',') : []);
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var v = String(arr[i] || '').trim().toLowerCase();
+      if (v && out.indexOf(v) === -1) out.push(v);
+    }
+    if (!out.length || (out.length === 1 && out[0] === 'any')) {
+      return '<span class="dh-act">🌟 ' + _esc(_gprT('widget.gearpack.activity.any', 'Any activity')) + '</span>';
+    }
+    var labels = {
+      walk: '🚶 ' + _gprT('widget.gearpack.activity.walk', 'Walking'),
+      hiking: '🏔️ ' + _gprT('widget.gearpack.activity.hiking', 'Hiking'),
+      cycling: '🚴 ' + _gprT('widget.gearpack.activity.cycling', 'Cycling'),
+      running: '🏃 ' + _gprT('widget.gearpack.activity.running', 'Running')
+    };
+    var parts = [];
+    for (var j = 0; j < out.length; j++) {
+      if (out[j] === 'any') continue;
+      parts.push(labels[out[j]] || _esc(out[j]));
+    }
+    if (!parts.length) parts.push('🌟 ' + _esc(_gprT('widget.gearpack.activity.any', 'Any activity')));
+    return '<span class="dh-act">' + parts.join(' · ') + '</span>';
+  }
+
   // Temperature range chip for the item-details popover (user request:
   // "item details, show the temperature range for that item") — a compact
   // gradient strip (canonical GearKit palette, same as the optimizer's chip
@@ -1722,6 +1748,7 @@ function _tierWord(which) {
           '<div class="gid-tax">' +
             '<span class="gid-badge gid-badge-counts-as' + mCountsAsPill.cls + '">' + mCountsAsPill.label + '</span>' +
           '</div>' +
+          '<div class="gid-meta-row"><span class="gid-meta-left">' + _activityChipHtml(it) + '</span></div>' +
           '<div class="gid-meta-row">' +
             (it.brand ? '<span class="gid-meta-left">' + _giIco('tag') + ' ' + _esc(it.brand) + '</span>' : '<span class="gid-meta-left"></span>') +
             '<span class="gid-wt">' + wtStr + '</span>' +
@@ -3004,6 +3031,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                   // the shared popover stylesheet.
                   '<span class="gid-badge gid-badge-counts-as' + mPill.cls + '" title="' + _esc(mPill.tip) + '">' + mPill.label + '</span>' +
                 '</div>' +
+                '<div class="gid-meta-row"><span class="gid-meta-left">' + _activityChipHtml(match || m) + '</span></div>' +
                 '<div class="gid-meta-row">' +
                   '<span class="gid-meta-left">&#9888;&#65039; ' + _esc(m._reason || _gprT('widget.gearpack.autoFlagged', 'Auto-flagged')) + '</span>' +
                   (mWt ? '<span class="gid-wt">' + (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) + '</span>' : '') +
@@ -3421,6 +3449,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                   // and `countsAsPill` is the single owner of the three words.
                   '<span class="gid-badge gid-badge-counts-as' + countsAsP.cls + '" title="' + _esc(countsAsP.tip) + '">' + countsAsP.label + '</span>' +
                 '</div>' +
+                '<div class="gid-meta-row"><span class="gid-meta-left">' + _activityChipHtml(g) + '</span></div>' +
                 '<div class="gid-meta-row">' +
                   (g.brand ? '<span class="gid-meta-left">' + _giIco('tag') + ' ' + _esc(g.brand) + '</span>' : '<span class="gid-meta-left"></span>') +
                   '<span class="gid-wt">' + wtStr + '</span>' +
@@ -3474,7 +3503,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                 ((planLineRow || planOwned || _isPlanOwnedRow(g))
                   ? (_planRowsEditableElsewhere()
                     ? ''
-                    : '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">' + _giIco('trash') + ' ' + _esc(_gprT('widget.gearpack.remove', 'Remove')) + '</button>')
+                    : '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">' + _giIco('trash') + ' ' + _esc(_gprT('widget.gearpack.removeFromList', 'Remove from list')) + '</button>')
                   // A row the USER packs: Swap asks the closet for a
                   // substitute; a ghost (packed NOT-IN-CLOSET placeholder) has
                   // no closet record, so it is promoted instead of edited
@@ -3488,7 +3517,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                         ? ''
                         : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">' + _esc(_tt('widget.gearpack.addToCloset', '+ Add to Closet')) + '</button>')
                       : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="' + _esc(g._name) + '">' + _giIco('edit') + ' ' + _esc(_gprT('common.edit', 'Edit')) + '</button>') +
-                    '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">' + _giIco('trash') + ' ' + _esc(_gprT('widget.gearpack.remove', 'Remove')) + '</button>')
+                    '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">' + _giIco('trash') + ' ' + _esc(_gprT('widget.gearpack.removeFromList', 'Remove from list')) + '</button>')
             }) +
           '</div>' +
         '</div>';
@@ -3572,26 +3601,8 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         }
       }
 
-      // A section whose ONLY answer is a row this trip removed is not an empty
-      // section: state the decision where the row would have been. Only where
-      // nothing else answers the subcategory — a user who packed their own
-      // sleep bottom does not need a note about the catalogue's.
-      if (canonSubs.length && _removedRecs.length) {
-        for (var rri = 0; rri < _removedRecs.length; rri++) {
-          var rrow = _removedRecs[rri];
-          if (!rrow || _catOfItem(rrow) !== cn) continue;
-          var rsub = _rowSub(rrow, true, canonSubs);
-          if (!rsub) continue;
-          if (subBuckets[rsub] && subBuckets[rsub].rows && subBuckets[rsub].rows.length) continue;
-          if (!subBuckets[rsub]) subBuckets[rsub] = { rows: [], missingN: 0, itemsN: 0 };
-          subBuckets[rsub].rows.push({
-            k: _normGearName(rrow._name) || _esc(rrow._name),
-            html: _removedRecRowHtml(rrow, rsub),
-            missing: false,
-            disp: ''
-          });
-        }
-      }
+      // Removed-recommendation placeholder rows intentionally not rendered
+      // (toast undo already provides recovery; user request 2026-12-13).
 
       // Render the canonical subcategory sections in taxonomy order. Rows
       // inside a section are ordered by NAME (see the emit below), not by
