@@ -2651,6 +2651,23 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * trip — the sheet disables the rows without a forecast, so this is the
    * no-engine path, not a silent failure).
    */
+  /**
+   * THE CARD'S OWN RECOMMENDED ROWS THAT NO PICK NAMES, published by the render.
+   *
+   * The sheet promised 18 rows while the card drew 19 ✨ rows (user report
+   * 2026-12-13: "we got 19 items added by the autofill → recommendations but
+   * here it is supposedly adding only 18"). The extra row was the user's OWN
+   * gear that fits the trip — "Blue Sunglasses", Clothing › Head — which the
+   * card recommends on screen but no engine pick names, because the engine only
+   * proposes the layers the closet cannot answer. So the press never touched it
+   * and the count left it out. User direction: "we should say 19 as we will add
+   * that element in the gear checklist right?" — the row is part of the list.
+   *
+   * The render fills this before the sheet reads `_gpStrategyRows`, so the
+   * count, the preview and the press all name one collection.
+   */
+  var _gpOfferExtraRows = [];
+
   function _gpStrategyRows(mode) {
     var rows = null;
     try { rows = strategyPickRows(mode); } catch (_) { rows = null; }
@@ -2751,6 +2768,29 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         // non-closet row (including an existing ghost) should still be treated
         // as not in closet so autofill does not convert it into a fake owned row.
         owned: inCloset
+      };
+    }
+    // …AND THE ROWS THE CARD RECOMMENDS WITHOUT A PICK (`_gpOfferExtraRows`).
+    // They are the user's own gear that fits this trip, so they are already in
+    // the list the card draws — the press writes their checklist entry (an
+    // unpacked row, like every other row of the list) and the count states them
+    // instead of promising one row fewer than the card shows.
+    for (var x = 0; x < _gpOfferExtraRows.length; x++) {
+      var ex = _gpOfferExtraRows[x];
+      if (!ex || !ex.name) continue;
+      if (!_isCategoryAllowed(ex.cat, gpDraft)) continue;
+      if (/pet\s*food/i.test(String(ex.name))) continue;
+      var exKey = _normGearName(ex.name);
+      if (!exKey || seenRow[exKey]) continue;
+      seenRow[exKey] = true;
+      names.push(ex.name);
+      ghostMeta[ex.name] = {
+        category: ex.cat,
+        weight: ex.wt,
+        layer: ex.layerCls,
+        must: !!ex.must,
+        tier: ex.tier || 'recommended',
+        owned: true
       };
     }
     if (!names.length) return null;
@@ -9765,6 +9805,35 @@ function mountGearPackWidget(slotEl, props) {
     // `_strategyModeWeights`). Only computed when a forecast is live — without
     // one the engine rows are disabled, and a disabled row must not quote a
     // saving the mode cannot deliver.
+    // THE ROWS THE CARD RECOMMENDS BUT NO PICK NAMES, FOR THE SHEET TO COUNT
+    // (user direction 2026-12-13: we should say 19, we will add that element in
+    // the gear checklist). The card draws the user's own gear that fits the
+    // trip with the ✨ mark, and the engine's pick list only names the layers the
+    // closet cannot answer — so a row like Blue Sunglasses (Clothing › Head) was
+    // recommended on screen while the sheet promised one row fewer and the
+    // press never wrote it. Published here, before the sheet reads
+    // `_gpStrategyRows`, so the count, the preview and the press name ONE list.
+    _gpOfferExtraRows = [];
+    try {
+      var _oeRec = _tierWord('RECOMMENDED');
+      var _oeOpt = _tierWord('OPTIONAL');
+      for (var _oe = 0; _oe < filtered.length; _oe++) {
+        var _oeRow = filtered[_oe];
+        if (!_oeRow || _oeRow._ghost || _oeRow._derivedHydration || _oeRow._planSource) continue;
+        var _oeTier = _oeRow._badge;
+        if (_oeTier !== _oeRec && _oeTier !== _oeOpt) continue;
+        var _oeName = _oeRow._name || _oeRow.name || _oeRow.item;
+        if (!_oeName) continue;
+        _gpOfferExtraRows.push({
+          name: _oeName,
+          cat: _oeRow._displayCategory || _catOfItem(_oeRow),
+          wt: Number(_oeRow.weight) || 0,
+          layerCls: _layer(_oeRow).cls,
+          must: false,
+          tier: _oeTier
+        });
+      }
+    } catch (_) { _gpOfferExtraRows = []; }
     var stratWts = null;
     if (!pcNoWx) {
       try { stratWts = _strategyModeWeights(); } catch (_) { stratWts = null; }

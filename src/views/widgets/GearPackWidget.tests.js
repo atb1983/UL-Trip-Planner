@@ -24993,6 +24993,68 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the second press hides it again');
   });
 
+  await tester.group('every recommended row on the card is a row of the list (2026-12-13)', (t) => {
+    // User report 2026-12-13: "we got 19 items added by the autofill ->
+    // recommendations but here it is supposedly adding only 18". The extra row
+    // was the user's OWN gear that fits the trip (Blue Sunglasses, Clothing ›
+    // Head): the card recommends it with the ✨ mark, but no engine PICK names
+    // it — the engine only proposes the layers the closet cannot answer — so the
+    // sheet left it out of its count, its preview and its press.
+    // The list now names every row the card draws as recommended, so the number
+    // on the button is the number of recommended rows the pack holds.
+    const CLOSET = [
+      { name: 'Invisible Travel Waist Belt', category: 'Backpack', subcategory: 'Backpack>Other', weight: 26, bestForTemp: 'any' },
+      { name: 'Grey Nike Dri-FIT ADV TechKnit Ultra short-sleeve running shirt performance', category: 'Clothing', subcategory: 'Clothing>Active Layer', weight: 113, bestForTemp: '9-12', bestForActivity: 'running' },
+      { name: 'Black Green ASICS Stripe Knee Tight (3/4-length running tights) in black with neon/lime green tights', category: 'Clothing', subcategory: 'Clothing>Bottoms', weight: 100, bestForTemp: '5-8' },
+      { name: 'Flip-Flops - Homemade red shoes', category: 'Clothing', subcategory: 'Clothing>Shoes', weight: 60, bestForTemp: 'any' },
+      { name: 'Back and Yellow  Running Socks', category: 'Clothing', subcategory: 'Clothing>Socks', weight: 33, bestForTemp: '9-12' },
+      { name: 'Dark Blue Kiprun Wind 900 UL Windbreaker running  jacket foldable Decathlon', category: 'Clothing', subcategory: 'Clothing>Shell', weight: 120, bestForTemp: '5-8' },
+      { name: 'Vest Blue Orange Trail Running Kalenji Windbreaker jacket foldable sleeveless', category: 'Clothing', subcategory: 'Clothing>Static', weight: 130, bestForTemp: '13-16' },
+      { name: 'Black Thin Half finger gloves [>7º]', category: 'Clothing', subcategory: 'Clothing>Gloves', weight: 21, bestForTemp: '9-12' },
+      { name: 'Blue Neck Warmer Merino', category: 'Clothing', subcategory: 'Clothing>Neck', weight: 54, bestForTemp: '1-4' },
+      { name: 'Blue Sunglasses', category: 'Clothing', subcategory: 'Clothing>Head', weight: 21, bestForTemp: '9-12' },
+      { name: 'Dog - Yellow windbreaker 3-layer', category: 'Companion', subcategory: 'Companion>Dog Gear', weight: 37, bestForTemp: '1-4' },
+      { name: 'Water Filter System', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Filter', weight: 81, bestForTemp: 'any' },
+      { name: 'Water Pouch 250ml', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Bottle', weight: 16, bestForTemp: 'any' },
+      { name: 'Watch Garmin 255', category: 'Essentials', subcategory: 'Essentials>Navigation', weight: 49, bestForTemp: 'any' },
+      { name: 'Emergency Whistle Black', category: 'Essentials', subcategory: 'Essentials>First Aid', weight: 19, bestForTemp: 'any' },
+      { name: 'Suction tool', category: 'Essentials', subcategory: 'Essentials>Repair', weight: 12, bestForTemp: 'any' },
+      { name: 'Lips sunprotection bar', category: 'Essentials', subcategory: 'Essentials>Sun Protection', weight: 14, bestForTemp: 'any' },
+      { name: 'Titanium Shovel Spade Toilet', category: 'Other', subcategory: 'Other>Hygiene', weight: 17, bestForTemp: '1-4' },
+    ];
+    const sb = buildSandbox({
+      gear: CLOSET.map((c) => Object.assign({}, c)),
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 13, tempHigh: 15, activity: 'running', nights: 0 }),
+        'td_weather_current': JSON.stringify({ temp: 14, feels_like: 13, weather: [{ main: 'Clear' }], wind: { speed: 2 }, rain: { '1h': 0 } }),
+        'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 13, max: 15 } }], hourly: [] }),
+      },
+    });
+    sb.sandbox.window.__userIdentity = { isDeveloper: true };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    const decode = (s) => String(s).replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    const recDrawn = [...html.matchAll(/class="gp-item gp-item-rec[^"]*" data-gp-item="([^"]*)"/g)]
+      .map((m) => decode(m[1]));
+    const listAt2 = html.indexOf('id="gp-af-dev-list-recommended"');
+    const listedBlock = listAt2 === -1 ? '' : html.slice(listAt2, html.indexOf('</ol>', listAt2));
+    const listed2 = [...listedBlock.matchAll(/class="gp-af-dev-name">([^<]*)</g)].map((m) => decode(m[1]));
+    const promised2 = Number((html.match(/Add (\d+) recommended gear rows/) || [])[1]);
+    t.assert(recDrawn.length > 0 && listed2.length > 0,
+      'precondition: the card draws recommended rows and the sheet names a list (drew '
+        + recDrawn.length + ', listed ' + listed2.length + ')');
+    const missingFromList = recDrawn.filter((n) => listed2.indexOf(n) === -1);
+    t.assert(missingFromList.length === 0,
+      'every recommended row on the card is a row of the autofill list (missing: '
+        + JSON.stringify(missingFromList) + ')');
+    t.assert(promised2 === listed2.length,
+      'and the count is that list\u2019s own (promised ' + promised2 + ', listed ' + listed2.length + ')');
+  });
+
   await tester.group('an autofill press writes rows the card can draw (2026-12-02)', (t) => {
     // User report 2026-12-02: the sheet promised 19 rows, the preview named
     // them, the press wrote 19 checklist entries — and the card still drew its
