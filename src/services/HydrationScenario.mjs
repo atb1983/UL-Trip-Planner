@@ -3275,6 +3275,19 @@ function applyPlanAdjust(result, adj) {
     out.humanWater = human;
     out.petWater = pet;
     out.totalWater = Math.round((human + pet) * 100) / 100;
+    // THE STEPPED BOTTLE IS THE LOAD (user report 2026-12-13: the hydration card
+    // read "Carrying 1 / 1.1 L water" beside its own coverage stat "1.4 L of
+    // 1.4 L planned"). The step restated the totals and left `waterToCarryL` /
+    // `waterPackedL` at the figures they held BEFORE it — the frozen snapshot's,
+    // or the un-stepped engine's — so `waterCarrySplit` kept pricing the old bag
+    // while every surface that read the step stated the new one. The load is now
+    // the stepped total plus the cooking water, held inside the cap when one is
+    // stated; the split then states one bottle, with or without resupply.
+    var cookStepped = Math.max(0, toNumber(result.cookWaterL, 0));
+    var loadStepped = Math.round((out.totalWater + cookStepped) * 100) / 100;
+    var capStepped = toNumber(result.resupply && result.resupply.waterCarryCapacityL, 0);
+    out.waterToCarryL = loadStepped;
+    out.waterPackedL = capStepped > 0 ? Math.min(loadStepped, capStepped) : loadStepped;
   }
   if (hasTabs) out.electrolytes = Math.round(Number(adj.tabs));
   if (hasPetFood) {

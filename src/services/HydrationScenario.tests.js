@@ -3626,6 +3626,37 @@ function loadDashboardSandbox(store, extraWindow) {
     'measured against the default food cap');
 })();
 
+(function aSteppedBottleRestatesTheLoad() {
+  // User report 2026-12-13: the hydration card read "Carrying 1 / 1.1 L water"
+  // beside its own coverage stat "1.4 L of 1.4 L planned". The step restated the
+  // totals and left the LOAD at the figures it held before it.
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const base = {
+    totalWater: 1.1, humanWater: 1.1, petWater: 0, cookWaterL: 0,
+    waterToCarryL: 1.1, waterPackedL: 1.1,
+    resupply: { waterCarryCapacityL: 0 }
+  };
+  const stepped = sandbox.applyPlanAdjust(base, { water: 1.4 });
+  assert(stepped.waterToCarryL === 1.4 && stepped.waterPackedL === 1.4,
+    'a stepped bottle restates the load (got ' + stepped.waterPackedL + ' / ' + stepped.waterToCarryL + ')');
+  const split = sandbox.waterCarrySplit(stepped);
+  assert(split.needL === 1.4 && split.packL === 1.4,
+    'so the one split states the stepped bottle (got ' + JSON.stringify(split) + ')');
+  // A stated cap still holds the bag back: the rest is gathered on the way.
+  const capped = sandbox.applyPlanAdjust(Object.assign({}, base,
+    { resupply: { waterCarryCapacityL: 1.2 } }), { water: 1.4 });
+  const cappedSplit = sandbox.waterCarrySplit(capped);
+  assert(cappedSplit.packL === 1.2 && cappedSplit.needL === 1.4 && cappedSplit.capped === true,
+    'and a cap still leaves the rest to the stops (got ' + JSON.stringify(cappedSplit) + ')');
+  // The cooking water rides the same bag.
+  const withCook = sandbox.waterCarrySplit(sandbox.applyPlanAdjust(
+    Object.assign({}, base, { cookWaterL: 0.3 }), { water: 1.4 }));
+  assert(withCook.needL === 1.7, 'cook water is inside the stepped load (got ' + withCook.needL + ')');
+})();
+
 (function petFoodSurvivesAHumanFigureThatCoversTheBag() {
   // User report 2026-12-13: the on-trail dialog listed no Pet Food row while the
   // plan fed a pet. `petFoodKg` was the remainder `foodKg − humanFoodKg`, so a
