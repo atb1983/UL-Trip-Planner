@@ -775,6 +775,57 @@ async function runTests() {
       'no backpack on the checklist → hero unchanged');
   });
 
+  await tester.group('the hero names a pack that is ON this trip\'s checklist (never a closet-only one)', (t) => {
+    // User report 2026-12-13: the hero stated "Waist Black Sport Belt · 48 L ·
+    // 86 g" while the gear checklist held only a different belt. The card's
+    // item list is the gear UNIVERSE (plan ∪ the whole owned closet), so the
+    // unticked-pack fallback answered with any carry item the user owns — a bag
+    // that appears on no checklist row stated its litres as the trip's pack.
+    // The pack must be a row of THIS trip's list: ticked OR added-but-unticked.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([
+          { name: 'Waist Black Sport Belt', weight: 86, category: 'Backpack \uD83C\uDF92', isBackpack: true, capacityL: 48, imageUrl: 'https://cdn.example.com/belt.jpg' },
+          { name: 'Invisible Travel Waist Belt', weight: 26, category: 'Backpack \uD83C\uDF92' },
+          { name: 'Tent', weight: 1200, weightType: 'carry' },
+        ]),
+        'td_gear_checklist': JSON.stringify({ 'Invisible Travel Waist Belt': false, Tent: false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearWeightWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Waist Black Sport Belt') === -1,
+      'a closet pack that is on NO checklist row never headlines the hero');
+    t.assert(html.indexOf('gw-bpw-hero has-pack') === -1 && html.indexOf('data-gw-bpw-pack') === -1,
+      'no pack on the checklist → the hero states no pack');
+    t.assert(html.indexOf('gw-bpw-pack-cap') === -1 && html.indexOf('48 L') === -1,
+      'no capacity is borrowed from the off-list pack');
+
+    // The pack the LIST does state still answers while it is unticked, and it
+    // beats the off-list bag even though that bag states more litres.
+    const sbOn = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([
+          { name: 'Waist Black Sport Belt', weight: 86, category: 'Backpack \uD83C\uDF92', isBackpack: true, capacityL: 48 },
+          { name: 'Kestrel 28', weight: 1200, isBackpack: true, capacityL: 28 },
+        ]),
+        'td_gear_checklist': JSON.stringify({ 'Kestrel 28': false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbOn.sandbox);
+    const slotOn = buildMockSlot();
+    sbOn.sandbox.window.mountGearWeightWidget(slotOn);
+    const htmlOn = slotOn._innerHTML;
+    t.assert(htmlOn.indexOf('gw-bpw-hero has-pack') !== -1
+      && htmlOn.indexOf('Kestrel 28') !== -1
+      && htmlOn.indexOf('28 L') !== -1,
+      'an added-but-unticked pack on the list still states itself');
+    t.assert(htmlOn.indexOf('Waist Black Sport Belt') === -1,
+      'the off-list 48 L belt does not out-rank the pack this trip carries');
+  });
+
   await tester.group('closet fallback: packed closet items count on the Active Trip view (no lastApiResult)', (t) => {
     // User report: "Pack is empty" always showed even with items packed.
     // window.lastApiResult.totalList is a Plan-Trip dashboard global — on the
