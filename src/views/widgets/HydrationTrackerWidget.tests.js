@@ -483,8 +483,13 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('ht-visual') !== -1, 'renders visual summary');
     t.assert(/class="w-emoji"[^>]*><svg/.test(slot._innerHTML),
       'the title mark is a stroke SVG');
-    t.assert(!/[💧🍎🍱🧂🚶🎒📊📋⚠]/.test(slot._innerHTML),
+    t.assert(!/[💧🍎🍱🧂🚶🎒📊📋⚠🐾🍽]/.test(slot._innerHTML),
       'the card uses stroke icons, not emoji glyphs');
+    // ONE MARK FOR ONE ACT (user report 2026-12-13: the next element's mark and
+    // the log door beside it "use different icon and they must be stroke svgs and
+    // white"). Both are the log's clipboard, drawn by the same helper.
+    t.assert(/\.ht-quick-btn\{[^}]*color:#fff/.test(mjsSrc) && /\.ht-next-ico\{[^}]*color:#fff/.test(mjsSrc),
+      'both marks are painted white');
     t.assert(slot._innerHTML.indexOf('% of a 4,000 kcal day') === -1,
       'no percentage-of-a-4,000-kcal-day scale (the bar it described is gone)');
     // RE-LAID OUT 2026-11-20: the word that places the figure moved OUT of the
@@ -1254,6 +1259,15 @@ async function runTests() {
     // logs or restocks anything by hand.
     t.assert(html.indexOf('data-ht-quick="log"') !== -1,
       'a shortcut beside it opens the on-trail log for a manual log or restock');
+    // ONE MARK FOR ONE ACT (user report 2026-12-13: the next element's mark and
+    // the log door beside it "use different icon and they must be stroke svgs and
+    // white"). Both are the log's clipboard, drawn by `_htLogIconSvg`.
+    const nextIco2 = (/class="ht-next-ico"[^>]*>([\s\S]*?)<\/span>/.exec(html) || [])[1] || '';
+    const logDoor2 = (/class="ht-quick-btn"[^>]*>([\s\S]*?)<\/button>/.exec(html) || [])[1] || '';
+    t.assert(/^<svg/.test(nextIco2) && nextIco2.indexOf('stroke="currentColor"') !== -1,
+      'the next element\u2019s mark is a stroke SVG (got ' + JSON.stringify(nextIco2.slice(0, 70)) + ')');
+    t.assert(logDoor2 !== '' && logDoor2 === nextIco2,
+      'and the log door wears the SAME stroke mark (door ' + JSON.stringify(logDoor2.slice(0, 70)) + ')');
     t.assert(/var doorKind = String\(quickBtn\.getAttribute\('data-ht-quick'\)/.test(mjsSrc)
       && /doorKind === 'log' \? \{\}/.test(mjsSrc),
       'and the press opens the log unfiltered, so every group is reachable');

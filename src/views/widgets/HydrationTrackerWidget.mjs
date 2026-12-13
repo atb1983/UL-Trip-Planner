@@ -294,7 +294,7 @@ var CSS = ''
     + '.ht-next-main{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0;min-height:56px;padding:9px 11px;margin:0;border:0;background:none;color:var(--text-primary,#f8fafc);font-family:inherit;text-align:left;cursor:pointer}'
     + '.ht-next-main:hover{background:rgba(255,255,255,.05)}'
     + '.ht-next-main:focus-visible,.ht-quick-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}'
-    + '.ht-next-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border-radius:9px;background:rgba(6,182,212,.18);font-size:15px;line-height:1}'
+    + '.ht-next-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border-radius:9px;background:rgba(6,182,212,.18);color:#fff;font-size:15px;line-height:1}'
     + '.ht-next--food .ht-next-ico{background:rgba(245,158,11,.18)}'
     + '.ht-next-body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}'
     + '.ht-next-kicker{font-size:8.5px;font-weight:850;letter-spacing:.55px;text-transform:uppercase;color:var(--text-secondary,#94a3b8)}'
@@ -334,8 +334,9 @@ var CSS = ''
     // `display:contents` makes the caret and its menu flex items of the card, so
     // the menu spans the full width in flow (the card clips its own overflow).
     + '.ht-quick-wrap{display:contents}'
-    + '.ht-quick-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;min-width:44px;min-height:44px;margin:0 8px 0 0;align-self:center;padding:0 8px;border-radius:10px;border:1px dashed rgba(6,182,212,.45);background:rgba(6,182,212,.08);color:#a5f3fc;font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
-    + '.ht-quick-btn--food{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.10);color:#fde68a}'
+    + '.ht-quick-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;min-width:44px;min-height:44px;margin:0 8px 0 0;align-self:center;padding:0 8px;border-radius:10px;border:1px dashed rgba(6,182,212,.45);background:rgba(6,182,212,.08);color:#fff;font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
+    + '.ht-quick-btn svg{width:16px;height:16px}'
+    + '.ht-quick-btn--food{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.10);color:#fff}'
     + '.ht-quick-btn:hover{background:rgba(6,182,212,.16);border-color:rgba(6,182,212,.7)}'
     + '.ht-quick-btn[aria-expanded="true"]{border-style:solid;background:rgba(6,182,212,.18)}'
     + '.ht-quick-caret{font-size:10px;opacity:.8}'
@@ -1276,11 +1277,13 @@ var CSS = ''
       : isFood ? _t('widget.hydration.onTrailNextFood', 'Next food')
       : _t('widget.hydration.onTrailNext', 'Next');
     var aria = _t('widget.hydration.onTrailNextWaterAria', 'Log {what} as taken').replace('{what}', title);
-    // The mark is the item's own family, so the ONE next element states what the
-    // press will log before its words are read.
-    var nextIco = isWater ? '\uD83D\uDCA7'
-      : isFood ? '\uD83C\uDF7D\uFE0F'
-      : isTabs ? '\u26A1' : '\uD83D\uDC3E';
+    // THE MARK IS THE LOG'S, NOT THE ITEM'S (user report 2026-12-13: the next
+    // element's mark and the log door beside it "use different icon and they must
+    // be stroke svgs and white"). Two emoji glyphs sat one above the other — a
+    // paw on the press and a plate on the door — for one act: logging. One
+    // stroke mark, drawn by `_htLogIconSvg`, in white, so the card has one icon
+    // vocabulary and the two controls read as the same action.
+    var nextIco = _htLogIconSvg();
     // ── The supply, in the card that asks for it ───────────────────────
     var meter = '';
     var capLeft = '';
@@ -1396,14 +1399,26 @@ var CSS = ''
    * used to be a door per card (💧 / 🍽) while two cards sat side by side; with ONE
    * next element there is ONE door, wearing that element's own mark.
    */
-  function _logDoorHtml(kind) {
-    var glyph = kind === 'water' ? '\uD83D\uDCA7'
-      : kind === 'electrolyte' ? '\u26A1'
-      : (kind === 'petWater' || kind === 'petFood') ? '\uD83D\uDC3E' : '\uD83C\uDF7D\uFE0F';
+  function _logDoorHtml() {
     var label = _t('widget.hydration.openLogAria', 'Open the on-trail log');
     return '<button type="button" class="ht-quick-btn" data-ht-quick="log"'
       + ' aria-haspopup="dialog" aria-label="' + _esc(label) + '" title="' + _esc(label) + '">'
-      + '<span aria-hidden="true">' + glyph + '</span></button>';
+      + _htLogIconSvg() + '</button>';
+  }
+
+  /**
+   * THE LOG'S OWN MARK — one stroke SVG, white, for the two controls that log.
+   *
+   * Both the next element's press and the log door beside it call THIS, so the
+   * pair can never again wear two glyphs for one act (user report 2026-12-13).
+   * A clipboard with a tick: the sheet it opens records what the trip took.
+   */
+  function _htLogIconSvg() {
+    return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M9 3h6v3H9z"></path>'
+      + '<path d="M15 4.5h2.5A1.5 1.5 0 0 1 19 6v14.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20.5V6a1.5 1.5 0 0 1 1.5-1.5H9"></path>'
+      + '<path d="m8.5 13.5 2.2 2.2 4.3-4.6"></path>'
+      + '</svg>';
   }
 
   /**
