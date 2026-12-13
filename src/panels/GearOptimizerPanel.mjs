@@ -282,8 +282,13 @@
         if (t === 'sleep') _activeCat = 'Sleep';
         else if (t === 'clothing') _activeCat = 'Clothing';
       }
+      // THE STORE OWNS THE FILTER, MEMORY DOES NOT. A mount that finds no
+      // stored activity starts at All Activities instead of inheriting whatever
+      // the last mount left in module state: one surface's filter used to follow
+      // the reader into the next mount (and into every later one in a test run),
+      // which reads as a category that quietly hides rows.
       var a = ls.getItem(STORAGE_PREFIX + 'act');
-      if (a) _activeAct = a;
+      _activeAct = a || 'all';
       var m = ls.getItem(STORAGE_PREFIX + 'mode');
       if (m === 'manual' || m === 'recommended' || m === 'ultralight') _mode = m;
       // The simulator defaults ON (collapsed) — see the state declarations.
@@ -7720,8 +7725,16 @@
     // showed "All Activities" alone, which is the reported bug (2026-11-23). A
     // matrix category (Sleep) keeps the axis gate: its rows ARE the axis, so a
     // filter that adds none would be a control that changes nothing.
-    var actAxisTrivial = !_activitiesPluginEnabled()
-      || (!_isKit(_activeAct) && !_catHasActivityAxis(_activeAct));
+    // THE RIBBON IS THE USER'S FILTER, SO IT IS OFFERED WHENEVER THE PLUGIN IS
+    // ON (user report 2026-12-13: "I cannot select the running pill anymore, if
+    // I'm in the sleep category … it happens with other categories too"). This
+    // used to answer with `_activeAct` where it meant the CATEGORY, and the
+    // rebuild in `_buildHtml` forced `_activeAct` back to 'all' for every
+    // category whose engine axis does not vary by activity (Sleep, Other, …).
+    // A click set Running and the next paint took it away, so the pill read as
+    // dead. The engine axis still decides the MATRIX geometry; it no longer
+    // decides whether the reader may filter the rows by activity.
+    var actAxisTrivial = !_activitiesPluginEnabled();
     // ONLY CANONICAL ACTIVITIES GET A CHIP. The engine's vocabulary recognises
     // more words than the app OFFERS as activities (it maps 'mountaineering' →
     // climbing and 'wild-camping' → camping for its own axis), and the ribbon
@@ -8033,8 +8046,11 @@
     // No activity axis (plugin off or activity-independent category) → a
     // stale saved activity must not filter the collapsed 'any' matrix down
     // to nothing.
-    if (!_activitiesPluginEnabled()
-      || (!_isKit(_activeCat) && !_catHasActivityAxis(_activeCat))) _activeAct = 'all';
+    // Only the PLUGIN being off clears the choice: the chips are not offered
+    // then, so a stored filter would be a control nobody can see or clear. A
+    // category whose own axis does not vary by activity keeps the filter the
+    // reader chose — the chips are still drawn there (see `actAxisTrivial`).
+    if (!_activitiesPluginEnabled()) _activeAct = 'all';
     return '<div class="gop-root">' +
       '<div class="sheet-condensed">' + _condensedHtml() + '</div>' +
       '<div class="sheet-full-only">' + _fullHtml() + '</div>' +

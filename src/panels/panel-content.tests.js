@@ -18538,6 +18538,38 @@ async function runTests() {
       const hasPerActBadge = Array.from(actBadges).some(b => /Hiking|Walk|Running|Cycling/.test(allText(b)));
       t.assert(hasPerActBadge, 'Clothing: per-activity rows still render (control)');
     }
+
+    // A CHOSEN ACTIVITY STICKS, even in a category the engine rates the same
+    // for every activity (user report 2026-12-13: "I cannot select the running
+    // pill anymore, if I'm in the sleep category … it happens with other
+    // categories too"). The rebuild forced `_activeAct` back to 'all' for those
+    // categories, so the click was undone by the paint it caused.
+    for (const cat of ['Sleep', 'Essentials', 'Other']) {
+      const store = { 'td_gop_view': 'table', 'td_gop_cat': cat, 'td_gop_sim': '0' };
+      const win = loadPanel('GearOptimizerPanel.mjs', base({
+        localStorage: {
+          getItem: (k) => (k in store ? store[k] : null),
+          setItem: (k, v) => { store[k] = v; },
+          removeItem() {},
+        },
+      }));
+      const slot = mount(win);
+      const run = slot.querySelector('[data-gop-act="running"]');
+      t.assert(run !== null, cat + ': the Running chip is offered');
+      if (!run) continue;
+      run.dispatchEvent(evt('click', { target: run }));
+      const after = slot.querySelector('[data-gop-act="running"]');
+      t.assert(after !== null && /\bactive\b/.test(after.className || ''),
+        cat + ': Running stays the active chip after the repaint (got '
+          + (after ? after.className : 'no chip') + ')');
+      t.assert(store['td_gop_act'] === 'running',
+        cat + ': and the choice is the stored filter (got ' + store['td_gop_act'] + ')');
+      // Hand the module state back to All Activities: `_activeAct` lives at
+      // MODULE scope, so a group that leaves Running behind filters every later
+      // mount in this file down to running-rated rows.
+      const all = slot.querySelector('[data-gop-act="all"]');
+      if (all) all.dispatchEvent(evt('click', { target: all }));
+    }
   });
 
   // ── Cross-category reuse: Clothing → Sleep (user request) ─────────────
@@ -21501,8 +21533,14 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
     // verdict, reached through `_catalogOpts()`/`suggestFor` and NOT a local
     // `if` in this panel.
     {
-      const day = mountPanel('Sleep', { td_gop_sim: '1', td_gop_style: 'day', td_gop_temp: '5', td_gop_mode: 'recommended' });
-      const night = mountPanel('Sleep', { td_gop_sim: '1', td_gop_style: 'overnight', td_gop_temp: '5', td_gop_mode: 'recommended' });
+      // `td_gop_act: 'all'` — this group pins the SHAPE gate (day vs overnight),
+      // and the helper's default 'hiking' filter used to be discarded by a
+      // rebuild that reset a category without an activity axis. The filter is
+      // now the reader's, so the fixture states it instead of relying on a
+      // reset that no longer happens (user report 2026-12-13: a chosen Running
+      // pill in Sleep was taken away by the paint it caused).
+      const day = mountPanel('Sleep', { td_gop_sim: '1', td_gop_style: 'day', td_gop_temp: '5', td_gop_mode: 'recommended', td_gop_act: 'all' });
+      const night = mountPanel('Sleep', { td_gop_sim: '1', td_gop_style: 'overnight', td_gop_temp: '5', td_gop_mode: 'recommended', td_gop_act: 'all' });
       const daySugs = sugNames(day.slot);
       const nightSugs = sugNames(night.slot);
       // A day trip does not merely show an EMPTY Sleep card — the panel refuses
