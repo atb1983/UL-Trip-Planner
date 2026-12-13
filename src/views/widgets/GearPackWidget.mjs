@@ -14850,6 +14850,36 @@ function mountGearPackWidget(slotEl, props) {
         return dropped;
       };
     } catch (_) {}
+    // THE ROW'S COUNT-AS OVERRIDE, read and written by the closet's edit dialog
+    // (user report 2026-12-13: "this item is a base weight carry type, but here
+    // it is flagged as consumible, which is wrong"). The pack stores the
+    // reader's own per-row choice in `td_gear_worn_state`, and `_countsAs`
+    // honours it above the item's declared type — so an override left over from
+    // an earlier press outlived the item being set to Base Weight, and the two
+    // surfaces disagreed. `countsAsOverride` answers ONLY the stored entry
+    // ('' when the row states nothing), so the dialog can open on the answer the
+    // checklist is showing without inheriting the name/layer heuristic.
+    try {
+      gearPackChecklistProgress.countsAsOverride = function (name) {
+        try {
+          var map = _getWornState() || {};
+          var key = name ? _checklistKeyFor(map, name) : '';
+          if (!key || !Object.prototype.hasOwnProperty.call(map, key)) return '';
+          var v = map[key];
+          if (v === true || v === 'worn') return 'worn';
+          if (v === 'consumable') return 'consumable';
+          return 'carry';
+        } catch (_) { return ''; }
+      };
+    } catch (_) {}
+    // …and the write: the edit dialog is where an item's type is decided, so a
+    // save states the same answer to the row and every live pack repaints.
+    try {
+      gearPackChecklistProgress.setCountsAs = function (name, type) {
+        try { _setCountsAs(name, type); } catch (_) {}
+        try { _gpOnDraftSaved(); } catch (_) { /* no live mount, nothing to repaint */ }
+      };
+    } catch (_) {}
     // The pack's own signature rides here too: ActiveTripView's
     // globalFinishPacking stamps it on the confirmation, so a restart can tell
     // the same pack from an edited one (user report 2026-11). No new window

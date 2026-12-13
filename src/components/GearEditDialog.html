@@ -2893,7 +2893,27 @@
       String(z.label).replace(/</g, '&lt;') + '</option>').join('');
     const currentCapacityL = (itemData.capacityL != null && !isNaN(Number(itemData.capacityL))) ? Number(itemData.capacityL) : '';
     const currentComfortWeightG = (itemData.comfortWeightG != null && !isNaN(Number(itemData.comfortWeightG))) ? Number(itemData.comfortWeightG) : '';
-    const currentWeightType = currentIsBackpack ? 0 : parseInt(itemData.weightType ?? itemData.markedAsWeightType ?? '0', 10);
+    // THE ROW'S OWN ANSWER COMES FIRST (user report 2026-12-13: "this item is a
+    // base weight carry type, but here it is flagged as consumible, which is
+    // wrong"). The pack keeps a per-row Counts-As override — the pill beside the
+    // checklist row — and it used to be invisible here: the dialog opened on the
+    // ITEM's stored type, so a row the list showed as Consumable opened as Base
+    // Weight and the save left both answers in place. Reading the override makes
+    // the dialog open on what the checklist shows; the save writes the choice
+    // back, so the two can never stay apart.
+    const _packCountsAsOverride = (() => {
+      try {
+        const _bridge = window.gearPackChecklistProgress;
+        const _nm = String(itemData.name || itemData.item || '').trim();
+        return (_bridge && typeof _bridge.countsAsOverride === 'function' && _nm)
+          ? String(_bridge.countsAsOverride(_nm) || '')
+          : '';
+      } catch (_) { return ''; }
+    })();
+    const _overrideCode = { carry: 0, worn: 1, consumable: 2 }[_packCountsAsOverride];
+    const currentWeightType = currentIsBackpack
+      ? 0
+      : (_overrideCode != null ? _overrideCode : parseInt(itemData.weightType ?? itemData.markedAsWeightType ?? '0', 10));
 
     // ── Backpack Specs pickers (user request) ──────────────────────────
     // Capacity presets are common pack sizes (L); comfort-weight presets are
@@ -5155,6 +5175,20 @@
         window.gearClosetStore?.clearTombstones?.([itemLabel]);
         window.gearClosetStore?.refresh?.();
       } catch (_) { /* the store is optional on pre-boot hosts */ }
+      // …AND THE ROW'S COUNT-AS FOLLOWS THE ITEM (user report 2026-12-13: "this
+      // item is a base weight carry type, but here it is flagged as consumible,
+      // which is wrong"). The pack's per-row override is honoured above the
+      // item's declared type, so a choice left over from an earlier press kept
+      // the checklist saying Consumable after this dialog saved Base Weight.
+      // This dialog is where the type is decided, so the row is told the same
+      // answer — and only for an item that exists on a list.
+      try {
+        const _packBridge = window.gearPackChecklistProgress;
+        if (_packBridge && typeof _packBridge.setCountsAs === 'function') {
+          _packBridge.setCountsAs(itemLabel,
+            effectiveWeightType === 1 ? 'worn' : (effectiveWeightType === 2 ? 'consumable' : 'carry'));
+        }
+      } catch (_) { /* the pack is optional on pre-boot hosts */ }
       if (typeof _onEditGearSaveCallback === 'function') {
         try {
           _onEditGearSaveCallback(updatedItem);

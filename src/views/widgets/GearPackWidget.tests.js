@@ -3794,6 +3794,20 @@ async function runTests() {
     t.assert(bridge.isPlanSectionRow({ name: 'Water Carry 1.0L', _derivedHydration: true }) === true
       && bridge.isPlanSectionRow({ name: 'Quilt' }) === false,
       'and its predicate is the one the surfaces ask: a plan row yes, a gear row no');
+    // A ROW'S COUNT-AS IS EDITABLE FROM THE CLOSET DIALOG (user report
+    // 2026-12-13: the item was Base Weight but its row said Consumable). The
+    // dialog reads the stored override and writes the choice back, so the two
+    // surfaces cannot keep different answers.
+    t.assert(typeof bridge.countsAsOverride === 'function' && typeof bridge.setCountsAs === 'function',
+      'the bridge exposes the row Counts-As override (read + write) for the edit dialog');
+    t.assert(bridge.countsAsOverride('Blue Hat') === '',
+      'a row nobody has decided answers an empty override (so the item’s own type stands)');
+    bridge.setCountsAs('Blue Hat', 'consumable');
+    t.assert(bridge.countsAsOverride('Blue Hat') === 'consumable',
+      'a Consumable choice is readable back');
+    bridge.setCountsAs('Blue Hat', 'carry');
+    t.assert(bridge.countsAsOverride('Blue Hat') === 'carry',
+      'and a later Carry choice replaces it — the report’s stale Consumable cannot survive the save');
     t.assert(/data-gp-dw-toggle="1"[^>]*aria-pressed="false"/.test(live.mainEl._innerHTML)
       && live.mainEl._innerHTML.indexOf('gp-em-dw-state-ico') !== -1
       && live.mainEl._innerHTML.indexOf('Unused') !== -1,
