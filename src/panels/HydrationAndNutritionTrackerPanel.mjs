@@ -14737,6 +14737,28 @@
     };
 
     HydrationAndNutritionTrackerPanel.planWaterCarryL = function planWaterCarryL() {
+      // THE PLAN'S OWN CARRY, from the ONE split that states it (user report
+      // 2026-12-13: the hydration card said "1,4 L of 1,4 L in pack" while the
+      // fuel tile said 1.1 L for the same trip). `waterCarrySplit().packL` is
+      // what the tile and the planner read; SUMMING every water row counted the
+      // meals' water and the animals' bottle again, because those are shares of
+      // the carry, not bottles beside it.
+      try {
+        var calc0 = _scenarioBridge();
+        var splitFn0 = (calc0 && typeof calc0.waterCarrySplit === 'function')
+          ? calc0.waterCarrySplit
+          : ((typeof window !== 'undefined' && window.HydrationScenarioCalculator
+              && typeof window.HydrationScenarioCalculator.waterCarrySplit === 'function')
+            ? window.HydrationScenarioCalculator.waterCarrySplit : null);
+        if (splitFn0) {
+          var plan0 = (calc0 && typeof calc0.tripPlanResult === 'function')
+            ? calc0.tripPlanResult(null, null, { cookWaterL: _cookWaterL() }) : null;
+          if (!plan0 && calc0 && typeof calc0.frozenTripResult === 'function') plan0 = calc0.frozenTripResult();
+          var split0 = splitFn0(plan0 || {});
+          var bagL0 = Number(split0 && split0.packL);
+          if (isFinite(bagL0) && bagL0 > 0) return Math.round(bagL0 * 100) / 100;
+        }
+      } catch (_) { /* no plan → the rows answer */ }
       try {
         var rows = _adjustedDerivedRows() || [];
         var sum = 0;
