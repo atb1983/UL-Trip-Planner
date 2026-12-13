@@ -890,6 +890,20 @@
     display: flex !important;
   }
 
+  /* A LITTLE ROOM ABOVE AND BELOW (user request 2026-12-13: "add some top and
+     bottom gap here"). The Product Page Link popover stacked its header, its
+     field and its two actions right against the box edge, so the card read as
+     cropped. Its own top/bottom padding is deeper than the other pickers', and
+     the action row keeps a hair of space from the edge it sits on. */
+  .edit-modal-card #url-popover {
+    padding-top: 18px;
+    padding-bottom: 18px;
+  }
+  .edit-modal-card #url-popover .emc-url-visit,
+  .edit-modal-card #url-popover .popover-done-btn {
+    margin-top: 2px;
+  }
+
   /* Live photo preview inside the Item Photo URL popover: renders the image
      as soon as the URL looks like a direct image, with error / search-page
      hints. The [hidden] guards keep the `hidden` attribute authoritative
