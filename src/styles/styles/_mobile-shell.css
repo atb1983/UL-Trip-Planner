@@ -43,6 +43,20 @@
 
   /* Avoid crowding tap targets on narrow rails. */
   .rail, .sidebar, [data-slot="rail"] { gap: 8px; }
+
+  /* iOS ZOOMS THE PAGE when a field takes focus under 16px — the layout then
+     jumps and the user must pinch back out to reach the next field. The app's
+     own fields are 13-15px in places (a log condition select, the setup
+     search), so on a phone they are raised to the threshold. Scoped to the
+     shell and to the shared dialog, so no other surface inherits the size. */
+  #shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  #shell select,
+  #shell textarea,
+  .shared-modal-overlay input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .shared-modal-overlay select,
+  .shared-modal-overlay textarea {
+    font-size: 16px;
+  }
 }
 
 /* Phone widths: tighten the shell so content isn't clipped at 320/375px. */

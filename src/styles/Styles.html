@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-12-12T20:56:10.625Z
+  Generated: 2026-12-13T16:49:53.578Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -8089,7 +8089,12 @@ input.location-input {
       box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.3);
       width: 100%;
       max-width: 760px;
+      /* 90vh is TALLER than the visible page on a phone once the browser's URL
+         bar is on screen: the card's last row (a Save or a Done) sat under it.
+         `dvh` measures the bar the browser is actually showing; the vh line
+         stays first so an older browser keeps its old behaviour. */
       max-height: 90vh;
+      max-height: 90dvh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -8114,11 +8119,17 @@ input.location-input {
     .shared-modal-overlay.fullscreen {
       padding: 0;
     }
+    /* Full width comes from the overlay's own 100%, not `100vw`: a viewport
+       unit counts the scrollbar, and on a desktop the card then ran a few
+       pixels past the right edge. Height is `dvh` so the fullscreen sheet ends
+       where the visible page ends on a phone (URL bar included in the maths). */
     .shared-modal-overlay.fullscreen .shared-modal-card {
-      max-width: 100vw;
+      max-width: 100%;
       max-height: 100vh;
-      width: 100vw;
+      max-height: 100dvh;
+      width: 100%;
       height: 100vh;
+      height: 100dvh;
       border-radius: 0;
     }
     /* Header row — flex layout: leading (icon + title + save badge)
@@ -12025,6 +12036,20 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 
   /* Avoid crowding tap targets on narrow rails. */
   .rail, .sidebar, [data-slot="rail"] { gap: 8px; }
+
+  /* iOS ZOOMS THE PAGE when a field takes focus under 16px — the layout then
+     jumps and the user must pinch back out to reach the next field. The app's
+     own fields are 13-15px in places (a log condition select, the setup
+     search), so on a phone they are raised to the threshold. Scoped to the
+     shell and to the shared dialog, so no other surface inherits the size. */
+  #shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  #shell select,
+  #shell textarea,
+  .shared-modal-overlay input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .shared-modal-overlay select,
+  .shared-modal-overlay textarea {
+    font-size: 16px;
+  }
 }
 
 /* Phone widths: tighten the shell so content isn't clipped at 320/375px. */
