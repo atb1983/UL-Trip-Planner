@@ -1211,12 +1211,15 @@ async function runTests() {
       'the ready-to-pack headline is gone');
     t.assert(html.indexOf('data-gpa-pack-all') === -1 || html.indexOf('gpa-done') === -1,
       'the ready-to-pack bulk-write block is not rendered');
-    // User request 2026-11-30: that block is gone too — with nothing packed
-    // and nothing to add the card is its head alone, not a dead-end sentence.
-    t.assert(html.indexOf('gpa-empty') === -1,
-      'no dead-end empty state is painted');
-    t.assert(html.indexOf('gpa-body') === -1,
-      'and no empty body box is rendered around it');
+    // NOT A HEAD ALONE (user report 2026-12-13: "I cannot expand this, or at
+    // least it should show an empty state"). The card used to paint its head.
+    // and nothing else in this state (user request 2026-11-30), so the collapse
+    // switch on that head had nothing to open. The quiet state is back, and it is
+    // what makes the card expandable.
+    t.assert(html.indexOf('gpa-empty') !== -1 && html.indexOf('Nothing to advise right now') !== -1,
+      'the quiet empty state is painted instead of a bare head');
+    t.assert(html.indexOf('gpa-body') !== -1,
+      'and the card carries a body for its collapse switch to open');
 
     // No bridge member: the model still reports what it knows without guessing.
     delete sandbox.sb.window.gearPackChecklistProgress;
