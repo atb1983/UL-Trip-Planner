@@ -10867,8 +10867,11 @@ function mountGearPackWidget(slotEl, props) {
       // Quick-add CLOSE (the right-justified ✕): end the search. The embedded
       // clear empties the field but keeps focus in it, so the dropdown is one
       // click away from returning; this one hides the results, drops the query
-      // and blurs, which also releases the CSS that shows the button.
+      // and blurs, which also releases the CSS that shows the button. Also clear
+      // any active category pill so the search resets fully.
       if (e.target.closest('[data-gp-qa-close]')) {
+        _qaPill = null;
+        _renderQaPill();
         _dismissGearSearch(
           slotEl.querySelector('.gp-qa-input'),
           slotEl.querySelector('.gp-qa-results'),
