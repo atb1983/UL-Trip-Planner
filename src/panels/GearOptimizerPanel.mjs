@@ -653,7 +653,7 @@
         subs: _taxSubs('Clothing', ['Active Layer', 'Bottoms', 'Gloves', 'Head', 'Neck', 'Shell', 'Shoes', 'Socks', 'Static'])
           .filter(function (s) { return s !== 'Others'; }) },
       'Companion': { label: 'Companion', icon: '🐕', color: '#52d399',
-        subs: _taxSubs('Companion', ['Dog Gear', 'Dog Sleep']) },
+        subs: _taxSubs('Companion', ['Dog Clothing', 'Dog First Aid', 'Dog Food', 'Dog Gear', 'Dog Hydration', 'Dog Sleep']) },
       'Sleep': { label: 'Sleep', icon: '🛌', color: '#a78bfa',
         // The canonical ladder, not A–Z: see GearTaxonomy's Sleep entry (pad →
         // bag → top → bottoms → accessories). The fallback states the same
@@ -673,7 +673,7 @@
         // second column on an existing key would list every water item twice.
         subs: _taxSubs('Cook & Hydration', ['Bottle', 'Cookware', 'Filter', 'Food', 'Stove', 'Winter Fuel']) },
       'Essentials': { label: 'Essentials', icon: '🧭', color: '#f59e0b',
-        subs: _taxSubs('Essentials', ['First Aid', 'Headlamp', 'Mobile', 'Navigation', 'Poles', 'Repair', 'Sun Protection']) },
+        subs: _taxSubs('Essentials', ['Documents', 'Emergency', 'Fire', 'First Aid', 'Headlamp', 'Mobile', 'Navigation', 'Poles', 'Repair', 'Sun Protection', 'Tools']) },
       // 'Electronics' is the personal-electronics filing (speaker, earbuds,
       // e-reader) and 'Other' the catch-all bucket — both are subcategories a
       // row can actually be saved under, so both need a column or those chips
@@ -682,7 +682,7 @@
       // `hygiene` layer key and column are unchanged, only the category that
       // owns them.
       'Other': { label: 'Other', icon: '📦', color: '#94a3b8',
-        subs: _taxSubs('Other', ['Any', 'Electronics', 'Hygiene'], ['Other']) }
+        subs: _taxSubs('Other', ['Any', 'Comfort', 'Electronics', 'Hygiene', 'Waste'], ['Other']) }
     }
   };
 

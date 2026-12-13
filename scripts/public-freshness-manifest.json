@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "d39c21e490c7075d",
+      "dest": "ae1b5b5a8960b23b",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -113,9 +113,9 @@
         "src/panels/FontSizePanel.css": "a9f6becaed6b5ca8",
         "src/panels/FontSizePanel.mjs": "a26dace2957a8b17",
         "src/panels/GearClosetPanel.css": "f35593cc769faf33",
-        "src/panels/GearClosetPanel.mjs": "7ca329722f6e2f72",
+        "src/panels/GearClosetPanel.mjs": "51247989023e9504",
         "src/panels/GearOptimizerPanel.css": "5e34802ce9cb551d",
-        "src/panels/GearOptimizerPanel.mjs": "04f4bedafea75dc4",
+        "src/panels/GearOptimizerPanel.mjs": "d6ef476d9ec6461a",
         "src/panels/HistoryPanel.css": "313a107d153d97dc",
         "src/panels/HistoryPanel.mjs": "ea89a2aeb45b6fd6",
         "src/panels/HydrationAndNutritionTrackerPanel.css": "b36ae44e7a6f2527",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "57ed7a873f04b4c9",
+        "src/utils/ver.html": "94a71e7274b0b995",
         "src/views/ActiveTripView.html": "f4848a9ffd8024a5",
         "src/views/ActiveTripView.mjs": "c7b4452e2a82c3be",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "3dbfdcd483924921",
+      "dest": "ab61f9157977c433",
       "inputs": {
         "src/views/Landing.html": "645011295865cd9d"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "d717c7ea6d1bf6a7",
+      "dest": "3e5749ace6033413",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"
