@@ -4450,14 +4450,20 @@ function _ghostRow(name, entry) {
     // then deleted it from the closet" apart from "the user packed a
     // placeholder that was never in the closet" — and only the first is a
     // deletion casualty (see `gearPackPurgeRemovedClosetItems`).
+    // OWNERSHIP IS RECORDED FOR EVERY CHECKLIST ROW, ticked or not: the purge
+    // drops an owned row when its closet item goes, and a row the user added but
+    // has not packed yet is deleted just as often as a packed one.
     var ownedNames = {};
+    var allKeys = Object.keys(packed);
+    for (var ai = 0; ai < allKeys.length; ai++) {
+      if (_closetItemFor(byName, byKey, allKeys[ai])) ownedNames[allKeys[ai]] = true;
+    }
     for (var pn in packed) {
       if (!Object.prototype.hasOwnProperty.call(packed, pn) || !packed[pn]) continue;
       var ow = _closetItemFor(byName, byKey, pn);
       var lyr = ow ? (_layer(ow).cls || '') : '';
       items[pn] = ow ? Number(ow.weight || 0) : 0;
       layers[pn] = lyr;
-      if (ow) ownedNames[pn] = true;
       if (lyr && !layerSeen[lyr]) {
         layerSeen[lyr] = true;
         var alt = _bestAltForLayer(owned, lyr, exclude);
@@ -4577,7 +4583,13 @@ function _ghostRow(name, entry) {
       var snapLayers = snap.layers || {};
       for (var pn in packed) {
         if (!Object.prototype.hasOwnProperty.call(packed, pn)) continue;
-        if (packed[pn] !== true) continue;
+        // TICKED OR NOT — a deletion does not care whether the row was in the
+        // bag. The old rule skipped every unticked row, so deleting a closet
+        // item the user had put on the list but had not packed yet left its row
+        // in the checklist forever (user report 2026-12-13: "if I remove this
+        // item the gear checklist needs to be updated and remove it as well").
+        // `snap.owned` is what keeps that safe: only a row the baseline recorded
+        // AS a closet item can be a casualty of a closet deletion.
         // A snapshot written before `owned` existed answers from the evidence
         // it does carry: a closet item always recorded a layer, and a
         // placeholder never did.
@@ -4591,6 +4603,39 @@ function _ghostRow(name, entry) {
       if (removed.length) _dropPackedRows(removed);
     } catch (_) { return []; }
     return removed;
+  }
+
+  /**
+   * The closet item `name` was DELETED — take its checklist row with it.
+   *
+   * The purge above compares the closet against a baseline, so it needs a
+   * closet it can trust. A delete handler cannot wait for that: it has just
+   * removed one item and knows exactly which name. This drops the rows for THAT
+   * name and nothing else, through the same one writer the purge uses, so a
+   * surface that deletes an item never leaves its row behind (user report
+   * 2026-12-13: "if I remove this item the gear checklist needs to be updated
+   * and remove it as well").
+   *
+   * Matching is by normalised name, like every other row comparison here, so a
+   * decorated checklist key ('Puffy Jacket 🧥') still resolves to the item the
+   * closet called 'Puffy Jacket'.
+   *
+   * @returns {string[]} the checklist keys it dropped (empty when the item was
+   *   not on the list, which is the normal case for an unlisted closet item)
+   */
+  function gearPackDropClosetItem(name) {
+    var dropped = [];
+    try {
+      var want = _normGearName(name);
+      if (!want) return dropped;
+      var state = _getPackedState() || {};
+      var keys = Object.keys(state);
+      for (var i = 0; i < keys.length; i++) {
+        if (_normGearName(keys[i]) === want) dropped.push(keys[i]);
+      }
+      if (dropped.length) _dropPackedRows(dropped);
+    } catch (_) { return []; }
+    return dropped;
   }
 
   // One writer for "forget these packed rows": the checklist, the ghost map
@@ -13024,4 +13069,4 @@ try {
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
 export { packCapacityL, gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, gearPackListGeneration, _itemVisual, _derivedHydrationGlyph, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode,    gearPackPlanSyncState,
-    gearPackVisibleRecommendations, gearPackOnePerSub, _accessorySubForName, gearPackChecklistProgress, gearPackStripWaterShareRows, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackChecklistBatch, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, gearPackDropOutOfShapePlanRows, gearPackPurgePlanChecklistRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackHydrationKeyForName, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackSetPlanSectionPacked, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackRememberPlanRows, gearPackSetPlanMirror, gearPackPlanMirrorRows, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackRowFit, gearPackPickTier, _getPackPicks, strategyPickRows, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _subDisplayLabel, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };
+    gearPackVisibleRecommendations, gearPackOnePerSub, _accessorySubForName, gearPackChecklistProgress, gearPackStripWaterShareRows, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackDropClosetItem, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackChecklistBatch, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, gearPackDropOutOfShapePlanRows, gearPackPurgePlanChecklistRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackHydrationKeyForName, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackSetPlanSectionPacked, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackRememberPlanRows, gearPackSetPlanMirror, gearPackPlanMirrorRows, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackRowFit, gearPackPickTier, _getPackPicks, strategyPickRows, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _subDisplayLabel, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };
