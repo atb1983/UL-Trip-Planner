@@ -36,7 +36,8 @@ import { _esc, _fmtWt, _gearMode, _strategyModeDelta, gearPackChecklistProgress,
   gearPackChecklistMutation, _setPackPreApply,
   _catOrder, _catKey, _catLabel, _isPluginEnabled,
   gearPackPlanRowNames, _readDraft, _getAllClosetItems, _getPackedState, _gk, gearPackLighterSwaps,
-  _normGearName, _subCaption, _checklistPresentSet, gearPackDrawnSubjectSet, LAYER_CLS_SUB, _thumb } from '/js/widgets/GearPackCore.mjs';
+  _normGearName, _subCaption, _checklistPresentSet, gearPackDrawnSubjectSet, LAYER_CLS_SUB, _thumb,
+  _itemVisual } from '/js/widgets/GearPackCore.mjs';
 import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
 // The day's dark window, from the ONE owner of the rule (GearKit), reached
 // through GearPackCore's `_gk` seam — the same bridge every weight read in this
@@ -878,32 +879,102 @@ function _swapRiskOf(s) {
 // The reason opens in a DIALOG (user request 2026-11-20: "remove [the warning
 // button] and show the info in a dialog tapping on [the warn row]"). The shell
 // owns the modal; this card only states what goes in it.
+/** The closet record for the item a swap brings IN, or null.
+ *
+ *  The dialog states the pick's own picture and facts, so it has to find the
+ *  item the row names — the swap carries names and grams, not a record. The
+ *  lookup is a READ of the one closet list every surface reads; a name the
+ *  closet does not hold (a catalogue pick) answers null and the dialog falls
+ *  back to the name's own glyph. */
+function _swapToItem(swap) {
+  var nm = String((swap && swap.to) || '').trim();
+  if (!nm) return null;
+  try {
+    var list = _getAllClosetItems() || [];
+    var want = _normGearName(nm);
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i] || {};
+      if (_normGearName(it.name || it.item) === want) return it;
+    }
+  } catch (_) { /* no closet seam — the glyph fallback still draws the row */ }
+  return null;
+}
+
 function _openSwapWhyDialog(swap, risk) {
   if (!swap || !risk) return false;
   var title = _t('widget.gearPack.advice.swapWhyAria', 'Why this swap may not suit this trip');
-  var swapLine = _t('widget.gearPack.advice.swapWhySwap', 'Swap {from} for {to}',
-    { from: swap.name, to: swap.to });
   var save = Number(swap.savesG) > 0
     ? _t('widget.gearPack.advice.swapWhySave', 'Saves {wt}', { wt: _fmtWt(swap.savesG) })
     : '';
+  // THE PICK ITSELF: its picture and the few facts that make the warning
+  // checkable (user request 2026-12-13: "add the stroke svg or image of the item
+  // and a little bit of info"). Read from the closet when the item is owned; a
+  // catalogue pick answers the name's own glyph and the swap's own fields.
+  var toItem = _swapToItem(swap);
+  var toWt = Number(swap.toWt);
+  if (!(toWt > 0) && toItem) toWt = Number(toItem.weight) || 0;
+  var catKey = '';
+  try { catKey = _catKey((toItem && toItem.category) || swap.cat || '') || ''; } catch (_) { catKey = ''; }
+  var facts = [];
+  if (catKey) {
+    var catLbl = '';
+    try { catLbl = _catLabel(catKey) || ''; } catch (_) { catLbl = ''; }
+    if (catLbl) facts.push(catLbl);
+  }
+  var sub = '';
+  try { sub = _subCaption(toItem) || ''; } catch (_) { sub = ''; }
+  if (sub) facts.push(sub);
+  if (toWt > 0) facts.push(_fmtWt(toWt));
+  if (toItem && toItem.brand) facts.push(String(toItem.brand));
+  var vis = '';
+  try {
+    vis = _itemVisual(toItem || { name: swap.to, category: catKey }, catKey, { cls: 'gpa-why-vis-img' });
+  } catch (_) {
+    vis = _thumb(toItem || { name: swap.to, category: catKey });
+  }
+  var replaces = _t('widget.gearPack.advice.swapWhyReplaces', 'Replaces {from}', { from: swap.name });
   var body = '<div class="gpa-why">'
     + '<style>'
     + '.gpa-why{display:flex;flex-direction:column;gap:12px;padding:4px 2px;}'
-    + '.gpa-why-lead{margin:0;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);font-size:13px;line-height:1.45;color:var(--text-secondary,#cbd5e1);}'
-    + '.gpa-why-save{display:inline-flex;align-items:center;margin-left:6px;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.14);color:var(--success,#34d399);font-size:11px;font-weight:700;white-space:nowrap;}'
+    + '.gpa-why-card{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);}'
+    + '.gpa-why-vis{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:10px;overflow:hidden;background:rgba(255,255,255,0.06);font-size:24px;line-height:1;}'
+    + '.gpa-why-vis-img{width:100%;height:100%;object-fit:cover;display:block;}'
+    + '.gpa-why-id{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px;}'
+    + '.gpa-why-name{font-size:13px;font-weight:700;line-height:1.3;color:var(--text-primary,#f8fafc);}'
+    + '.gpa-why-facts{font-size:11.5px;line-height:1.35;color:var(--text-secondary,#cbd5e1);}'
+    + '.gpa-why-save{flex:0 0 auto;display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.14);color:var(--success,#34d399);font-size:11px;font-weight:700;white-space:nowrap;}'
     + '.gpa-why-body{margin:0;padding:12px 14px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.22);color:var(--text-primary,#f8fafc);font-size:14px;line-height:1.55;font-weight:500;}'
     + '.gpa-why-body::before{content:"";display:block;width:28px;height:3px;border-radius:999px;background:rgba(245,158,11,0.7);margin-bottom:10px;}'
+    + '.gpa-why-from{margin:0;font-size:11.5px;line-height:1.4;color:var(--text-tertiary,#94a3b8);}'
+    + '@media (max-width:380px){.gpa-why-card{flex-wrap:wrap;}.gpa-why-save{margin-left:60px;}}'
     + '</style>'
-    + '<p class="gpa-why-lead">' + _esc(swapLine) + (save ? ' <span class="gpa-why-save">' + _esc(save) + '</span>' : '') + '</p>'
+    + '<div class="gpa-why-card">'
+    + '<span class="gpa-why-vis" aria-hidden="true">' + vis + '</span>'
+    + '<div class="gpa-why-id">'
+    + '<span class="gpa-why-name">' + _esc(swap.to) + '</span>'
+    + (facts.length ? '<span class="gpa-why-facts">' + _esc(facts.join(' \u00B7 ')) + '</span>' : '')
+    + '</div>'
+    + (save ? '<span class="gpa-why-save">' + _esc(save) + '</span>' : '')
+    + '</div>'
     + '<p class="gpa-why-body">' + _esc(_swapWhyText(risk)) + '</p>'
+    + '<p class="gpa-why-from">' + _esc(replaces) + '</p>'
     + '</div>';
+  // ONE WAY OUT, NAMED (user request 2026-12-13: "add an OK cta or
+  // something"). The dialog only EXPLAINS, so its foot is the close itself —
+  // the same `close-modal` action the header ✕ and Escape already use.
+  var okLabel = _t('widget.gearPack.advice.swapWhyOk', 'OK');
+  var footerHtml = '<div class="smc-actions" style="display:flex;gap:8px;justify-content:flex-end;">'
+    + '<button type="button" class="btn-ok smc-btn smc-btn-primary" data-action="close-modal">'
+    + _esc(okLabel) + '</button></div>';
   try {
     if (typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
       window.globalShowSharedModal({
         id: 'gpa-swap-why',
         icon: '\u26A0\uFE0F',
         title: title,
-        bodyHtml: body
+        bodyHtml: body,
+        footerHtml: footerHtml,
+        hideDefaultFooter: true
       });
       return true;
     }

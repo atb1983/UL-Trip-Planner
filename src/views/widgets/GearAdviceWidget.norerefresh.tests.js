@@ -1072,6 +1072,14 @@ async function runTests() {
       && modals[0].bodyHtml.indexOf('2–4°C') !== -1
       && modals[0].bodyHtml.indexOf('Winter Static Layer') !== -1,
       'and it names the swap, the °C the pick actually covers, and the band the trip needs');
+    // THE PICK ITSELF, AND ONE WAY OUT (user request 2026-12-13: "add the stroke
+    // svg or image of the item and a little bit of info … add an OK cta").
+    t.assert(/class="gpa-why-vis"/.test(modals[0].bodyHtml)
+      && /class="gpa-why-name"/.test(modals[0].bodyHtml),
+      'the dialog draws the incoming item’s own visual beside its name');
+    t.assert(/data-action="close-modal"/.test(String(modals[0].footerHtml || '')),
+      'and it carries an OK button that closes it (got '
+        + JSON.stringify(modals[0].footerHtml || null).slice(0, 120) + ')');
 
     // The engine stores a BAND LIST, not one range (user report 2026-11-20:
     // "its range is 12–14°C · 15–17°C · 21°C+" made the reader do the
