@@ -25551,6 +25551,47 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'reduced motion keeps a static ring instead of the pulse');
   });
 
+  await tester.group('a Clothing › Static row on the checklist reads CARRY, and the pill still changes it', (t) => {
+    // User report 2026-12-13: a "Vest … Windbreaker jacket" filed Clothing ›
+    // Static sat on the gear checklist reading "Worn" and pressing its pill
+    // always landed on Carried in pack. Static clothing defaults to CARRY (the
+    // row's own layer decides); the reader can change it afterwards.
+    const VEST = 'Vest Blue Orange Trail Running Kalenji Windbreaker jacket foldable sleeveless';
+    const gear = [
+      { name: VEST, category: 'Clothing', subcategory: 'Clothing \uD83E\uDDE5>Static', weight: 130 },
+      { name: 'Tent', category: 'Sleep', weight: 1200, weightType: 'carry' },
+    ];
+    const sb = buildSandbox({ gear, storage: {
+      'td_gear_pack_strategy': 'recommended',
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', nights: 1, tripType: 'overnight' }),
+      'td_gear_checklist': JSON.stringify({ [VEST]: false }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const pillCls = (html) => {
+      const m = new RegExp('<button type="button" class="gp-worn-toggle([^"]*)" data-gp-worn="Vest Blue Orange').exec(String(html));
+      return m ? m[1] : '<no pill>';
+    };
+    t.assert(pillCls(slot._innerHTML).indexOf('--carry') !== -1,
+      'THE REPORT: a Static clothing row on the checklist reads Carry, not Worn (got "'
+        + pillCls(slot._innerHTML) + '")');
+    t.assert(/Counts As: Carried in pack/.test(String(slot._innerHTML)),
+      'the pill states the Carry bucket its weight lands in');
+
+    // ONE press moves it one step from what the row DRAWS — Carry → Worn — and
+    // the choice is stored, so the row is not stuck.
+    slot._card.fire('click', {
+      stopPropagation() {},
+      target: { closest: (sel) => sel === '[data-gp-worn]' ? { getAttribute: () => VEST } : null },
+    });
+    const stored = JSON.parse(sb.storage['td_gear_worn_state'] || '{}');
+    t.assert(stored[VEST] === true,
+      'the press stores Worn for that row (got ' + JSON.stringify(stored[VEST]) + ')');
+    t.assert(pillCls(slot._innerHTML).indexOf('is-worn') !== -1,
+      'and the row re-renders as Worn (got "' + pillCls(slot._innerHTML) + '")');
+  });
+
   return tester.report();
 }
 
