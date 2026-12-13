@@ -95,6 +95,14 @@ function _tdmbEnsureCss() {
     '#td-mobile-bar{display:none}',
     '#td-mobile-sheet{display:none}',
     '#td-mobile-edge{display:none}',
+    /* THE RAIL IS THE PHONE'S BAR. It mounts its own bottom bar at 640px and
+       below (Rail.html, "the bar is the navigation"), so this older mirror must
+       step aside: two fixed bars sat on the same bottom edge and this one, at a
+       higher z-index, covered the rail — including its More sheet. The class is
+       set only while the rail is on screen, so a shell with no rail still gets
+       this bar. */
+    'body.tdmb-yield #td-mobile-bar{display:none !important}',
+    'body.tdmb-yield #td-mobile-edge{display:none !important}',
     '@media (max-width:640px){',
     /* THE HANDLE. A gesture cannot be discovered, so the drawer keeps a visible
        door: a slim tab on the left edge, at any scroll position, that opens the
@@ -346,6 +354,30 @@ function _tdmbWireSwipes() {
   }, { passive: true });
 }
 
+/** True while the shell rail is on screen — it is the phone's navigation then,
+ *  and this bar must not paint a second one over it. A rail the user hid
+ *  (`display:none`) does not count: its own edge tab is the way back. */
+function _tdmbRailOwnsThePhone() {
+  try {
+    if (typeof document === 'undefined') return false;
+    var rail = document.getElementById('shell-rail');
+    if (!rail) return false;
+    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+      var display = window.getComputedStyle(rail).display;
+      if (display === 'none') return false;
+    }
+    return true;
+  } catch (_) { return false; }
+}
+
+/** Yield this bar to the rail (or take the phone back when the rail is gone). */
+function _tdmbSyncOwnership() {
+  try {
+    if (typeof document === 'undefined' || !document.body || !document.body.classList) return;
+    document.body.classList.toggle('tdmb-yield', _tdmbRailOwnsThePhone());
+  } catch (_) { /* styling is an enhancement */ }
+}
+
 /**
  * Mount the phone bar. Idempotent: a second call only re-renders.
  */
@@ -380,6 +412,9 @@ export function globalMountMobileBar() {
     sheet.setAttribute('hidden', '');
     document.body.appendChild(sheet);
   }
+  // Whether this bar paints at all is settled before the first render, then
+  // re-checked while the rail mounts (it can arrive after this module).
+  _tdmbSyncOwnership();
   // The bar mirrors the rail, so it follows it: a tab press anywhere moves
   // the highlight, and the rail can re-render a tab list at any time.
   _tdmbRender();
@@ -392,8 +427,8 @@ export function globalMountMobileBar() {
       new MutationObserver(function () {
         if (pending) return;
         pending = true;
-        setTimeout(function () { pending = false; _tdmbRender(); }, 80);
-      }).observe(rail, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected'] });
+        setTimeout(function () { pending = false; _tdmbSyncOwnership(); _tdmbRender(); }, 80);
+      }).observe(rail, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected', 'style', 'class'] });
     }
   } catch (_) { /* observation is an enhancement */ }
   // The rail can mount after this one (the shell registry mounts slots in its
@@ -404,6 +439,7 @@ export function globalMountMobileBar() {
     var tries = 0;
     var timer = setInterval(function () {
       tries++;
+      _tdmbSyncOwnership();
       _tdmbRender();
       if (document.getElementById('shell-rail') || tries > 12) {
         clearInterval(timer);
