@@ -9227,6 +9227,21 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   // backpack filter should be shown first"). The RULE is the optimizer's rule,
   // mirrored rather than imported because that one is private to its panel.
   function _isBackpackItem(item) {
+    // THE SUB DECIDES THE PACK (user report 2026-12-13: "don't treat this as a
+    // backpack, as it is just an 'other' subcategory — the real backpack is the
+    // one that has the pack subcategory"). The Backpack CATEGORY also holds the
+    // liner, the cover and Other accessories, so category membership and even a
+    // stale flag cannot make a 26 g waist belt the trip's pack.
+    var subStated = Array.isArray(item && item.subcategory)
+      ? item.subcategory.join(' ').trim()
+      : String((item && item.subcategory) || '').trim();
+    if (subStated) {
+      var tx0 = _tax();
+      var saysPack = (tx0 && typeof tx0.isBackpackSubcategory === 'function')
+        ? !!tx0.isBackpackSubcategory(item.subcategory)
+        : /(^|>|;)\s*pack\s*$/i.test(subStated);
+      if (!saysPack) return false;
+    }
     // The FLAG is not evidence when the name says the row is a mount for a
     // device (see `_isDeviceAccessoryName`): the flag is what the edit dialog
     // derives from the name, so a "Backpack Camera Holder Clip" carried

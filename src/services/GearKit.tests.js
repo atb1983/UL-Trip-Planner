@@ -3357,5 +3357,27 @@ run();
   assert.equal(kit.packSpecFor('Sunscreen'), null,
     'a non-pack recommends no pack spec — nothing is invented for it');
   assert.equal(kit.packSpecFor(null), null, 'an absent row is safe');
+  // THE SUB DECIDES THE PACK (user report 2026-12-13: "don't treat this as a
+  // backpack, as it is just an 'other' subcategory — the real backpack is the
+  // one that has the pack subcategory"). The Backpack CATEGORY holds liners,
+  // covers and Other accessories, and a stale `isBackpack` flag on one of them
+  // must not make the pack state a capacity or a comfort load.
+  assert.equal(kit.packSpecFor({
+    name: 'Invisible Travel Waist Belt', category: 'Backpack 🎒',
+    subcategory: 'Backpack 🎒>Other', isBackpack: true, comfortWeightG: 12000,
+  }), null, 'a Backpack › Other accessory states no pack spec, flag or not');
+  assert.equal(kit.packSpecFor({
+    name: 'Trash Bag Liner', category: 'Backpack 🎒',
+    subcategory: 'Backpack 🎒>Pack Liner', isBackpack: true, capacityL: 30,
+  }), null, 'and neither does the pack liner filed beside it');
+  assert.equal(JSON.stringify(kit.packSpecFor({
+    name: 'Osprey Exos 58', category: 'Backpack 🎒',
+    subcategory: 'Backpack 🎒>Pack', isBackpack: true, capacityL: 58, comfortWeightG: 14000,
+  })), JSON.stringify({ isBackpack: true, capacityL: 58, comfortWeightG: 14000 }),
+  'while the row whose sub IS the pack states both figures');
+  assert.equal(JSON.stringify(kit.packSpecFor({
+    name: 'Legacy Pack', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack', capacityL: 45,
+  })), JSON.stringify({ isBackpack: true, capacityL: 45 }),
+  'the legacy Essentials › Pack home answers too');
   console.log('GearKit.tests.js → every recommended pack states its capacity and comfort load');
 })();

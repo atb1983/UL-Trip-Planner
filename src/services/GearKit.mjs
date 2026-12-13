@@ -4099,6 +4099,36 @@ function catalogEntryForName(name, opts) {
 // row was rebuilt from a ghost). Returns a prefill fragment — `null` when the
 // row is not a pack, so a caller merges it unconditionally and nothing is
 // invented for a non-pack.
+// Does a stored SUBCATEGORY name the pack ITSELF?
+//
+// True only when the token's TAIL is 'Pack' (or the legacy 'Backpack') exactly:
+// `Essentials 🧭>Pack` and `Backpack 🎒>Pack` are the pack, while `>Pack Liner`,
+// `>Pack Cover` and a Backpack-category row filed `>Other` are not. Returns null
+// when the row states no subcategory at all, so a catalogue row (which has none)
+// still answers from its own pack flag.
+//
+// This is the rule the closet's edit dialog already applies to its Pack Specs
+// drawer; it lives here too because the pack's own figures are READ from this
+// module (user report 2026-12-13: "don't treat this as a backpack, as it is just
+// an 'other' subcategory — the real backpack is the one that has the pack
+// subcategory. And here it should only show 'pack' items, for knowing the
+// capacity": a 26 g waist belt filed Backpack › Other stated a 12 kg comfort
+// load).
+function _subSaysPack(sub) {
+  if (sub == null || sub === '') return null;
+  var tokens = Array.isArray(sub) ? sub : String(sub).split(';');
+  var stated = false;
+  for (var i = 0; i < tokens.length; i++) {
+    var raw = String(tokens[i] == null ? '' : tokens[i]).trim();
+    if (!raw) continue;
+    stated = true;
+    var parts = raw.split('>');
+    var last = String(parts[parts.length - 1] || '').replace(/[^A-Za-z]/g, '').toLowerCase();
+    if (last === 'pack' || last === 'backpack') return true;
+  }
+  return stated ? false : null;
+}
+
 function packSpecFor(rowOrName) {
   var row = rowOrName;
   if (typeof row === 'string') {
@@ -4112,6 +4142,10 @@ function packSpecFor(rowOrName) {
     if (named && named.entry) row = named.entry;
   }
   if (!row) return null;
+  // A row that STATES a subcategory and it is not the pack is a carry item: the
+  // Backpack CATEGORY also carries liners, covers and Other accessories, and
+  // none of them has a capacity or a comfort load to state.
+  if (_subSaysPack(row.subcategory) === false) return null;
   var cap = row.capacityL != null && row.capacityL !== '' && !isNaN(Number(row.capacityL)) ? Number(row.capacityL) : null;
   var comfort = row.comfortWeightG != null && row.comfortWeightG !== '' && !isNaN(Number(row.comfortWeightG)) ? Number(row.comfortWeightG) : null;
   if (row.isBackpack !== true && cap == null && comfort == null) return null;
