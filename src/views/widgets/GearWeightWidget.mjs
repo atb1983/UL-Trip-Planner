@@ -26,7 +26,7 @@
 // mutate the SAME pack state the Gear Pack widget reads. The two actions use
 // Core's canonical mutation transition rather than rebuilding checklist maps
 // in this side-card event handler.
-import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey, _isCarryItem, _rowCountsAs, packCapacityL, gearResolvedWeight, gearPackPlanMirrorRows, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
+import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, _checklistPresentSet, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey, _isCarryItem, _rowCountsAs, packCapacityL, gearResolvedWeight, gearPackPlanMirrorRows, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
@@ -252,7 +252,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
   // the UL-specific weight calculated for the item (gear-detection's
   // capacity-scaled grams). Detection shares GearPackCore._isCarryItem with
   // the Edit Pack capacity advisory so the two surfaces name the same pack.
-  function _packedBackpack(items, packedKeys) {
+  function _packedBackpack(items, packedKeys, presentKeys) {
     // The PACK is the carry item that can hold the most, not the first one in
     // list order. A hip belt and the trip's pack are both carry items, and the
     // hero names the trip's pack: a 150 g "Running Belt 1 L" used to headline a
@@ -268,6 +268,15 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // packed yet. Without the fallback the hero lost the pack's picture, its
     // litres and the target derived from them the moment the reader unticked
     // the bag they had just chosen.
+    //
+    // …AND "THE LIST" MEANS THIS TRIP'S LIST (user report 2026-12-13: the hero
+    // named a "Waist Black Sport Belt · 48 L · 86 g" that is on NO checklist
+    // row). `items` is the gear UNIVERSE — the plan's list ∪ the whole owned
+    // closet — so the unticked fallback answered with any carry item the user
+    // owns, and a bag they never added to this trip stated its litres and its
+    // weight as the trip's pack. `presentKeys` is the checklist's own presence
+    // set (`_checklistPresentSet`: ticked AND added-but-unticked), so a pack the
+    // user put on the list still answers while a closet-only pack is silent.
     var bestPacked = null, bestPackedCap = null;
     var bestAny = null, bestAnyCap = null;
     for (var i = 0; i < (items || []).length; i++) {
@@ -277,8 +286,11 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       if (!nm) continue;
       if (!_isCarryItem(it)) continue;
       var cap = packCapacityL(it);
-      if (bestAny === null) { bestAny = it; bestAnyCap = cap; }
-      else if (cap != null && (bestAnyCap == null || Number(cap) > Number(bestAnyCap))) { bestAny = it; bestAnyCap = cap; }
+      var onList = presentKeys ? _packedKeyHas(presentKeys, nm) : true;
+      if (onList) {
+        if (bestAny === null) { bestAny = it; bestAnyCap = cap; }
+        else if (cap != null && (bestAnyCap == null || Number(cap) > Number(bestAnyCap))) { bestAny = it; bestAnyCap = cap; }
+      }
       if (!_packedKeyHas(packedKeys, nm)) continue;
       if (bestPacked === null) { bestPacked = it; bestPackedCap = cap; continue; }
       if (cap != null && (bestPackedCap == null || Number(cap) > Number(bestPackedCap))) { bestPacked = it; bestPackedCap = cap; }
@@ -649,7 +661,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // measures TOTAL packed weight (carry + worn + consumables), so the two are
     // deliberately different quantities (audit O2 — each surface must name the
     // one it measures).
-    var packedBp = _packedBackpack(items, packedKeys);
+    var packedBp = _packedBackpack(items, packedKeys, _checklistPresentSet(packed));
     var targetUl = _bpTargetG(packedBp);
     var over = carryWt > targetUl;
     var delta = carryWt - targetUl;
