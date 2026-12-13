@@ -3182,18 +3182,23 @@ async function runTests() {
       'eyewear sections under Head — the general bucket is retired');
     t.assert(win._rowSub({ name: 'Sunglasses', _layer: { cls: 'accessory' } }, true, ['Accessories', 'Bag']) === 'Accessories',
       'the same role still answers Sleep › Accessories, which declares it');
-    // THE TRIP'S PACK SITS IN THE Pack SECTION, not in whatever sub it happens
-    // to be filed under (user report 2026-12-13: "why the pack subcategory is
-    // empty? why it is not recommending me any item?"). A waist belt filed
-    // Backpack › Other classifies as an accessory by name and fell through to
-    // 'Other', so Pack showed nothing while the engine's own list named the row
-    // 'Backpack › Pack'.
+    // A ROW'S SECTION IS THE SUB IT IS FILED IN — never a jump (user report
+    // 2026-12-13: "why this item is treated as a backpack-pack? if it's a
+    // backpack-other ??? we cannot jump subcategories!"). The `isBackpack` flag
+    // is derived from the CATEGORY by the edit dialog, so it said nothing about
+    // the filing: the same waist belt filed Backpack › Other was pulled into
+    // Pack and showed a section the closet does not state.
     const BACKPACK_SUBS = ['Pack', 'Pack Liner', 'Waterproof Cover', 'Other'];
     t.assert(win._rowSub({
       name: 'Invisible Travel Waist Belt', category: 'Backpack 🎒',
       subcategory: 'Backpack 🎒>Other', isBackpack: true,
+    }, false, BACKPACK_SUBS) === 'Other',
+    'a belt filed Backpack › Other stays in Other \u2014 no subcategory jump');
+    t.assert(win._rowSub({
+      name: 'Osprey Exos 58', category: 'Backpack 🎒',
+      subcategory: 'Backpack 🎒>Pack', isBackpack: true,
     }, false, BACKPACK_SUBS) === 'Pack',
-    'the pack itself sections under Pack whatever sub it is filed in');
+    'a bag filed Pack sections under Pack \u2014 the filing is the answer');
     t.assert(win._rowSub({
       name: 'Pack Liner', category: 'Backpack 🎒',
       subcategory: 'Backpack 🎒>Pack Liner',

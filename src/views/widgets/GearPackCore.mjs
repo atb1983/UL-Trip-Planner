@@ -8466,22 +8466,15 @@ function _scanTripTemps(dayArr, draft) {
     // multiple items for the same subcategory"). The stored filing is still
     // the FALLBACK when the role names no section of its category.
     var cls = (row._layer && row._layer.cls) || (isMissing ? '' : (_layer(row).cls || ''));
-    // THE TRIP'S PACK IS THE 'Pack' SECTION (user report 2026-12-13: "why the
-    // pack subcategory is empty? why it is not recommending me any item?").
-    // `_isBackpackItem` is the ONE owner of "this row is the bag" — the same
-    // test `_catOfItem` uses to file the row under Backpack — and that category
-    // declares 'Pack'. Without this the row fell through to its stored filing:
-    // a waist belt filed Backpack › Other was drawn under Other (its name
-    // classifies as an accessory, and Backpack declares no accessory sub) while
-    // the engine's own list named the very same row 'Backpack › Pack'. The Pack
-    // section then held no answer at all and read as "nothing recommended".
-    // It is the BAG the row declares, not the category it sits in:
-    // `_isBackpackItem` also answers true for ANY row filed under Backpack (the
-    // taxonomy has no other home for a liner, and the catalogue's own pack row
-    // inherits the category), so the explicit flag decides here — the same flag
-    // the closet dialog writes and `_catOfItem` trusts for the group.
-    if (match('Pack') && row && row.isBackpack === true
-      && !/pack liner|waterproof cover/i.test(String(_subCaption(row) || ''))) return match('Pack');
+    // NO SUBCATEGORY JUMP (user report 2026-12-13: "why this item is treated as
+    // a backpack-pack? if it's a backpack-other ??? we cannot jump
+    // subcategories!"). This block used to pull every row carrying
+    // `isBackpack: true` into Pack, to fill an empty Pack section. The flag is
+    // not the filing: the edit dialog derived it from the CATEGORY, so a waist
+    // belt filed Backpack › Other carried it and moved itself into Pack on
+    // screen — a different section from the one the closet shows. The stored
+    // filing (and, failing that, the role below) decides the section; an
+    // un-filed bag still lands in Pack through the `carry` role.
     // The two accessory filing targets share one role, so the NAME decides
     // between Head and Neck.
     if (cls === 'acc' || cls === 'accessory') {
