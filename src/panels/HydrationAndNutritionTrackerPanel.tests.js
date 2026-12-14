@@ -6661,6 +6661,48 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + ((html.match(/hnp-card-meta">([^<]*)</) || ['none'])[0]) + ')');
   });
 
+  // THE ROW STATES THE BAG (user request 2026-12-14: "we show 1.0L but we need to
+  // show there the total. in this case 1.7L"). The step is the person's DRINKING
+  // share; the meals' water and the animals' bottles ride the same litres and
+  // are listed under the row as shares of it, so the figure beside − / + is the
+  // sum of all three — the same bag the coverage bar measures.
+  await tester.group('the Water Carry row states the whole bag (2026-12-14)', (t) => {
+    const ROWS = [
+      { name: 'Water Carry 1.0L', item: 'Water Carry', weight: 1000, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
+      { name: 'Cook & soak water 0.6L', item: 'Cook & soak water', weight: 600, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'cookWater' },
+      { name: 'Pet Water 0.1L', item: 'Pet Water', weight: 100, category: 'Companion', sub: 'Water', _derivedHydration: true, _hydKey: 'petWater' },
+    ];
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}),
+        MealPlanner: mkMealPlanner(() => ({ slots: [], days: 1, kcalPerDay: 0, chosen: { kcalPerDay: 0 } })),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge({
+          totalWater: 1.7, humanWater: 1.0, petWater: 0.1, foodKg: 0.3, humanFoodKg: 0.3, tripDays: 1,
+        }), {
+          deriveHydrationRows() { return ROWS.slice(); },
+        }),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow() { return { changed: true }; },
+          hasRow() { return true; },
+          planSyncState() { return { mode: 'AUTO', total: 3, present: 3, packed: 0, added: false }; },
+          syncPlanRows() { return { changed: false }; },
+          carriedRowFor() { return null; },
+        },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    const html = api.getContent();
+    t.assert(html.indexOf('hnp-pack-adj-val" aria-live="polite"') !== -1
+      && /hnp-pack-adj-val"[^>]*>1\.7 L</.test(html),
+      'the water row states the whole bag — 1.0 drinking + 0.6 cooking + 0.1 pet (got '
+        + ((html.match(/hnp-pack-adj-val"[^>]*>[^<]*/g) || ['none']).join(' | ')) + ')');
+    t.assert(!/hnp-pack-adj-val"[^>]*>1\.0 L</.test(html),
+      'and not the drinking share on its own');
+  });
+
   // ONE ENGINE PASS PER PAINT (user report 2026-11-22: "the full planner takes a
   // while to load"). Every figure on the card reads the plan, and each reader
   // used to re-derive it — the hero, the pack rows, the coverage bar, the water
@@ -11225,11 +11267,16 @@ tester.group('the carried total is the sum of the rows it sits above', (t) => {
      stated "3.0 / 6.8 L" and "gather 3.8 L" — a third figure that matched
      neither the bag nor the stop plan). With stops planned, the bag holds the
      pack and the stops supply the rest, which is exactly what the row says. */
-  t.assert(/Carrying 3 L water · 3\.7 L to gather on the way/.test(html),
-    'the summary states the pack and the litres the stops supply, in that order (got '
+  // THE PAIR AND THE RESTOCK, IN ONE SENTENCE (user request 2026-12-14: "3 L
+  // water / 4.2L total, restock 1.2L later in the trip"). This replaces the
+  // older split form ("3 L water · 3.7 L to gather on the way"): the bag, the
+  // trip's total, then where the difference comes from — three figures that add
+  // up instead of three figures a reader has to reconcile.
+  t.assert(/Carrying 3 L water \/ 6\.7 L total · restock 3\.7 L later in the trip/.test(html),
+    'the summary states the pack, the trip total and the restock, in that order (got '
       + JSON.stringify((html.match(/hnp-carry-sum-text[^>]*>([^<]*)/) || [])[1] || null) + ')');
-  t.assert(!/3 \/ 6\.7 L water/.test(html) && !/3 \/ 3\.4 L water/.test(html),
-    'and no third water figure beside the pack and the gather');
+  t.assert(!/3 \/ 3\.4 L water/.test(html),
+    'and no third water figure beside the pack and the total');
 });
 
 tester.group('the carry line and the coverage stat state one bottle (2026-12-13)', (t) => {
