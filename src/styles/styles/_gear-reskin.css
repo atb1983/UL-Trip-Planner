@@ -647,6 +647,11 @@
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55) !important;
 }
 
+/* Gear pack strategy popover: prevent horizontal scroll, wrap segmented controls. */
+.gp-strat-pop { overflow-x: hidden; max-width: min(320px, calc(100vw - 32px)); }
+.gp-strat-pop .gp-strat-seg { flex-wrap: wrap; }
+.gp-strat-pop .gp-strat-seg-btn { min-width: 0; }
+
 @media (prefers-reduced-motion: reduce) {
   .logic-row,
   .agm-gear-row,

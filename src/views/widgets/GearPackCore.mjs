@@ -27,7 +27,11 @@
   // Only allow http/https product URLs (no javascript: / data: schemes).
   function _safeUrl(value) {
     var url = String(value || '').trim();
-    return /^https?:\/\//i.test(url) ? url : '';
+    if (/^https?:\/\//i.test(url)) return url;
+    // Allow stored photo data URLs (common for gear item images) but never
+    // non-image data payloads or scriptable schemes.
+    if (/^data:image\/[a-z0-9.+-]+;base64,/i.test(url)) return url;
+    return '';
   }
 
   // Render real gear tags as dh-tag chips, falling back to the subcategory
