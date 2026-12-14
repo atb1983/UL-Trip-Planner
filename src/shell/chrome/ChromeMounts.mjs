@@ -1963,6 +1963,19 @@ function globalMountTopbar(container) {
           ${_netSurfaceHtml()}
         </span>
       </div>
+      <!--
+        Navigation slot. The mounted surface PARKS its own way out here
+        instead of spending a second row under the chrome on it: the Active
+        Trip moves its whole .at-canvas-head (two back badges + "Current
+        Trip") in, and the Trip Designer moves its #td-btn-back in. The
+        topbar owns the slot — its place, height and gap — and the view owns
+        the content, so a repaint of this template (weather, network, avatar)
+        never deletes a view's wiring: the view MOVES its live node, it does
+        not ask the topbar to re-create it. Empty and hidden until a view
+        fills it; the view also clears it when it leaves. Styles live in
+        Topbar.html (.topbar-crumbs).
+      -->
+      <div class="topbar-crumbs" id="topbar-crumbs" hidden></div>
       <div class="topbar-right">
         <button type="button" class="topbar-notif-badge" id="topbar-notifications" title="${_topbarT('shell.topbar.notifications', 'Notifications')}" aria-label="${_topbarT('shell.topbar.notifications', 'Notifications')}" style="display:none">
           <span class="topbar-notif-bell" aria-hidden="true"><svg class="topbar-notif-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"></path><path d="M10.3 21a2 2 0 0 0 3.4 0"></path></svg></span>

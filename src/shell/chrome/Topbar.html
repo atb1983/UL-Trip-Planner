@@ -1026,6 +1026,92 @@
     }
   }
 
+  /* ── Navigation slot (#topbar-crumbs) ────────────────────────────────
+     One row of chrome instead of two: the mounted surface parks its way out
+     here (Active Trip: ← Home, ← Trip Designer, "Current Trip"; Trip
+     Designer: ← Home). The views own the CONTENT and move their live nodes
+     in, so their click handlers survive; this file owns the SLOT only.
+     Empty by default, so nothing shifts when no surface has a way out. */
+  #shell-topbar .topbar-crumbs {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    overflow: hidden !important;
+  }
+  #shell-topbar .topbar-crumbs[hidden] { display: none !important; }
+
+  /* A hoisted head keeps the classes its own view styles, so its box is
+     neutralized here: this strip is 34px and the canvas head's dashed divider
+     + 4px padding would draw a second chrome edge inside it. Its children
+     still sit in their own order (the ways out, then the surface name). */
+  #shell-topbar .topbar-crumbs .at-canvas-head,
+  #shell-topbar .topbar-crumbs .canvas-head {
+    display: flex !important;
+    flex: 0 1 auto !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 6px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: none !important;
+  }
+  #shell-topbar .topbar-crumbs .at-canvas-head::-webkit-scrollbar { display: none !important; }
+  #shell-topbar .topbar-crumbs .at-canvas-title-group {
+    flex: 0 0 auto !important;
+    width: auto !important;
+  }
+  #shell-topbar .topbar-crumbs .at-canvas-title {
+    white-space: nowrap !important;
+    padding-left: 4px !important;
+  }
+
+  /* Compact back badges. 34px of chrome cannot hold a 44px box, so the pill
+     keeps a small VISUAL height and the 44px hit area is carried by a
+     pseudo-element (WCAG 2.5.5 is about the target, not the paint). The
+     topbar already had to make this trade for its own pills. */
+  #shell-topbar .topbar-crumbs .at-qa-btn,
+  #shell-topbar .topbar-crumbs .td-qa-btn-back {
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    min-height: 24px !important;
+    height: 24px !important;
+    min-width: auto !important;
+    padding: 0 9px !important;
+    margin: 0 !important;
+    font-size: 10px !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    flex: 0 0 auto !important;
+  }
+  #shell-topbar .topbar-crumbs .at-qa-btn::after,
+  #shell-topbar .topbar-crumbs .td-qa-btn-back::after {
+    content: '' !important;
+    position: absolute !important;
+    top: -8px !important;
+    bottom: -8px !important;
+    left: 0 !important;
+    right: 0 !important;
+  }
+
+  /* Phone: the surface name is not worth a line of chrome — the bar already
+     says TRIP DIALED — and the ways out get the taller row a thumb needs. */
+  @media (max-width: 640px) {
+    #shell-topbar .topbar-crumbs .at-canvas-title-group { display: none !important; }
+    #shell-topbar .topbar-crumbs .at-qa-btn,
+    #shell-topbar .topbar-crumbs .td-qa-btn-back {
+      min-height: 32px !important;
+      height: 32px !important;
+      font-size: 11px !important;
+    }
+  }
+
   /* Reduced motion respect — kill animations for users who
      prefer reduced motion (AGENTS.md §6 checklist item). */
   @media (prefers-reduced-motion: reduce) {

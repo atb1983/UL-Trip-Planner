@@ -2883,6 +2883,50 @@ async function runTests() {
   });
 
   // ─── 19. D.2 PR-N: Topbar user pill uses real identity + Pro/Dev badges ──
+  await tester.group('globalMountTopbar: the navigation slot the mounted surface parks its way out in', (t) => {
+    const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
+    const topbarCssSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Topbar.html'), 'utf8');
+    // ONE row of chrome, not two (user request). A mounted surface moves its
+    // own back control into this slot — the Active Trip its whole canvas head
+    // (two back badges + "Current Trip"), the Trip Designer its #td-btn-back —
+    // instead of drawing a navigation row under the topbar. The shell owns the
+    // SLOT, the view owns the CONTENT and moves its LIVE node, so the topbar's
+    // own repaints (weather, network, identity) cannot delete a view's wiring.
+    t.assert(chromeSrc.indexOf('class="topbar-crumbs" id="topbar-crumbs" hidden') !== -1,
+      'the topbar template carries the #topbar-crumbs slot, hidden until a surface fills it');
+    t.assert(/<div class="topbar-crumbs" id="topbar-crumbs" hidden><\/div>\s*<div class="topbar-right">/.test(chromeSrc),
+      'the slot sits between the brand and the right cluster (the row reads brand · where you are · status)');
+    t.assert(/#shell-topbar \.topbar-crumbs \{[^}]*?flex: 1 1 auto !important;/.test(topbarCssSrc),
+      'Topbar.html owns the slot, and it takes the free space so the crumbs never push the status pills off the row');
+    t.assert(/#shell-topbar \.topbar-crumbs\[hidden\] \{ display: none !important; \}/.test(topbarCssSrc),
+      'an empty slot really collapses — the template carries `hidden`');
+    // The hoisted head keeps the classes its own view styles, but not its own
+    // chrome edge: a dashed divider inside a 34px strip is a second border.
+    t.assert(/#shell-topbar \.topbar-crumbs \.at-canvas-head,[\s\S]{0,500}?border: 0 !important;/.test(topbarCssSrc),
+      'a hoisted canvas head drops its dashed divider inside the topbar');
+    // 34px of chrome cannot hold a 44px box: the pill stays small and the HIT
+    // AREA is carried by a pseudo-element (WCAG 2.5.5 is about the target).
+    t.assert(/#shell-topbar \.topbar-crumbs \.at-qa-btn::after,[\s\S]{0,300}?position: absolute !important;/.test(topbarCssSrc),
+      'the parked back badges keep a taller hit area than their visible height');
+    // Phone: the surface name is not worth a line of a bar that already says
+    // TRIP DIALED, and the ways out get the taller row a thumb needs.
+    t.assert(/@media \(max-width: 640px\) \{[\s\S]{0,200}?\.topbar-crumbs \.at-canvas-title-group \{ display: none !important; \}/.test(topbarCssSrc),
+      'on a phone the parked surface name is dropped and the badges grow');
+
+    // …the OTHER surface parks its way out in the same slot: the Trip
+    // Designer's single ← Home. Same contract — move the live node AFTER its
+    // handler is wired, and give the slot back on the way out, only while the
+    // slot is still the designer's.
+    const wiringSrc = fs.readFileSync(path.join(SHELL_DIR, '..', '..', 'js', 'views', 'trip-designer', 'wiring.mjs'), 'utf8');
+    const designerMountSrc = fs.readFileSync(path.join(SHELL_DIR, '..', '..', 'js', 'views', 'trip-designer', 'mount.mjs'), 'utf8');
+    t.assert(/tdHoistCrumbs\(backBtn\)/.test(wiringSrc),
+      'the Trip Designer parks its ← Home in the same slot');
+    t.assert(/addEventListener\('click'[\s\S]{0,600}?tdHoistCrumbs\(backBtn\)/.test(wiringSrc),
+      'and hoists it AFTER wiring it, so the click handler travels with the button');
+    t.assert(/getAttribute\('data-crumb-owner'\) === 'trip-designer'/.test(designerMountSrc),
+      'leaving the designer hands the slot back — only while it is the designer\'s to hand back');
+  });
+
   await tester.group('globalMountTopbar: D.2 PR-N — real identity resolver + avatar img + Pro/Dev pills', (t) => {
     const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
     const topbarCssSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Topbar.html'), 'utf8');

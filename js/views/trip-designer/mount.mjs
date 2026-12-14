@@ -1407,6 +1407,19 @@ function _wireDesignerModeMount() {
       // dashboard (Back) and deployed (Create Trip) both leave the designer.
       var railEl = (typeof document !== 'undefined') ? document.getElementById('shell-rail') : null;
       if (railEl && railEl.style) railEl.style.display = '';
+      // …and give the topbar's navigation slot back. The designer parked its
+      // ← Home there (wiring.mjs#tdWireHeader); leaving it behind would leave
+      // a dead way out on the dashboard. Only cleared while the slot is still
+      // OURS — the Active Trip's own crumbs are not this view's to remove.
+      try {
+        var crumbSlot = (typeof document !== 'undefined') ? document.getElementById('topbar-crumbs') : null;
+        if (crumbSlot && crumbSlot.getAttribute &&
+            crumbSlot.getAttribute('data-crumb-owner') === 'trip-designer') {
+          while (crumbSlot.firstChild) crumbSlot.removeChild(crumbSlot.firstChild);
+          crumbSlot.removeAttribute('data-crumb-owner');
+          crumbSlot.hidden = true;
+        }
+      } catch (_) { /* presentation only */ }
       // Fresh-entry guarantee (user request): leaving the designer
       // resets the in-memory form state so the next visit starts
       // blank — the previous trip's values must not reappear like a
