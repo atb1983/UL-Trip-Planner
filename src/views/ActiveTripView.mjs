@@ -7883,6 +7883,9 @@ function atWireCanvasHead(canvas) {
       }
     });
   }
+  // Park the head in the topbar's navigation slot. Done AFTER the wiring so
+  // the handlers travel with the moved node.
+  try { atHoistCanvasHead(canvas); } catch (_) { /* layout only */ }
   // Sync the designer badge's locked state (label + aria-disabled) against
   // the CURRENT trip state — called at mount AND from globalUpdateTripUI so
   // a mid-session deploy (pre-deploy → active) locks the badge without a
@@ -7914,9 +7917,80 @@ atSyncCanvasHeadLock(canvas);
 // becomes disabled (aria-disabled, .at-qa-btn--locked, 🔒 label + tooltip)
 // so the edit path is visibly closed; otherwise it returns to the normal
 // edit badge. Idempotent — safe to call on every UI sync.
+// ── The topbar's navigation slot ─────────────────────────────────────────
+// The surface's way out belongs in the chrome, not on a second row under it
+// (user request). The shell owns the slot (#topbar-crumbs — Topbar.html), and
+// this view owns the CONTENT: the head element is MOVED, never re-created, so
+// the click handlers wired just above travel with it and the topbar's own
+// repaints (weather, network, identity) cannot delete the view's navigation.
+// The slot names its current owner, so the two surfaces that park a way out
+// there (this one and the Trip Designer) can never take the other's away.
+// No slot (standalone page, test sandbox) = the head stays in the canvas,
+// which is why this degrades instead of throwing.
+var AT_CRUMB_OWNER = 'active-trip';
+
+function atCrumbsSlot() {
+  try {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return null;
+    return document.getElementById('topbar-crumbs');
+  } catch (_) { return null; }
+}
+
+function atHoistCanvasHead(canvas) {
+  var slot = atCrumbsSlot();
+  if (!slot || !canvas || typeof canvas.querySelector !== 'function') return;
+  var head = canvas.querySelector('.at-canvas-head');
+  if (!head || head.parentNode === slot) return;
+  try {
+    if (slot.getAttribute('data-crumb-owner') !== AT_CRUMB_OWNER) {
+      while (slot.firstChild) slot.removeChild(slot.firstChild);
+      slot.setAttribute('data-crumb-owner', AT_CRUMB_OWNER);
+    }
+    slot.appendChild(head);
+    slot.hidden = false;
+    // The template's [data-i18n] labels were translated while they sat in the
+    // canvas; the shell's walk ran at boot, so re-walk for this new position.
+    atReapplyI18n();
+  } catch (_) { /* presentation only — never break navigation */ }
+}
+
+// Leaving the surface: give the slot back only if it is still OURS. A designer
+// mounted first owns it, and its back button must survive this view's exit.
+function atClearCanvasHeadCrumbs() {
+  var slot = atCrumbsSlot();
+  if (!slot) return;
+  try {
+    if (slot.getAttribute('data-crumb-owner') !== AT_CRUMB_OWNER) return;
+    var stale = slot.querySelector('.at-canvas-head');
+    if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+    slot.removeAttribute('data-crumb-owner');
+    if (!slot.children || slot.children.length === 0) slot.hidden = true;
+  } catch (_) { /* presentation only */ }
+}
+
+// The head's badges can live in the canvas (no slot, or a test stub) or in the
+// topbar (hoisted). Every reader resolves through here, so where the row
+// happens to sit is not a fact the badge logic has to know.
+function atHeadEl(canvas, id) {
+  try {
+    if (canvas && typeof canvas.querySelector === 'function') {
+      var local = canvas.querySelector('#' + id);
+      if (local) return local;
+    }
+  } catch (_) {}
+  try {
+    var slot = atCrumbsSlot();
+    if (slot && typeof slot.querySelector === 'function') {
+      var hoisted = slot.querySelector('#' + id);
+      if (hoisted) return hoisted;
+    }
+  } catch (_) {}
+  return null;
+}
+
 function atSyncCanvasHeadLock(canvas) {
   if (!canvas) return;
-  var designerBtn = canvas.querySelector('#at-btn-back-designer');
+  var designerBtn = atHeadEl(canvas, 'at-btn-back-designer');
   if (!designerBtn) return;
   var cs = tdTripConfirmState || atLoadConfirmState();
   var state = cs && cs.tripState ? cs.tripState : '';
@@ -20504,6 +20578,9 @@ function globalActiveTripOnModeChange(mode) {
   // Idempotent: no-op when state already matches the target mode.
   atSyncMissionLockState(mode);
   if (mode !== 'deployed') {
+    // The canvas is about to go; the head hoisted into the topbar is NOT in
+    // it, so it would otherwise stay behind as a dead way out on the dashboard.
+    try { atClearCanvasHeadCrumbs(); } catch (_) { /* presentation only */ }
     const canvasClear = document.getElementById('shell-canvas');
     if (canvasClear) canvasClear.innerHTML = '';
     if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {

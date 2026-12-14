@@ -4514,6 +4514,74 @@ tester.group('Group 14-B — canvas-head nav badges wire shellMode (← Dashboar
     '← Trip Designer sets __tdEditActivePending before flipping (edit flow)');
 });
 
+// Group 14-B1 — the canvas head is PARKED IN THE TOPBAR (user request: one row
+// of chrome, not two). The head is the surface's way out; on the Active Trip it
+// was a second navigation row under the topbar. The view MOVES the live head
+// element into the shell's slot, so the handlers wired a moment earlier travel
+// with it, and it gives the slot back when it leaves — but only while the slot
+// is still its own (a Trip Designer mounted first keeps its button).
+tester.group('Group 14-B1 — the canvas head is parked in the topbar navigation slot', function () {
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.globalShellMode = {
+    currentMode: 'dashboard', set: function () {}, onChange: function () { return function () {}; },
+    check: function () { return 'dashboard'; },
+  };
+  const doc = makeDefaultDocumentStub();
+
+  // Minimal slot: the real one is a DOM element, but what this group measures
+  // is the OWNERSHIP rule + the move, which are plain property writes.
+  const slot = {
+    _kids: [], _owner: null, hidden: true,
+    getAttribute: function (n) { return n === 'data-crumb-owner' ? this._owner : null; },
+    setAttribute: function (n, v) { if (n === 'data-crumb-owner') this._owner = v; },
+    removeAttribute: function (n) { if (n === 'data-crumb-owner') this._owner = null; },
+    appendChild: function (el) { this._kids.push(el); el.parentNode = this; return el; },
+    removeChild: function (el) {
+      this._kids = this._kids.filter(function (c) { return c !== el; });
+      el.parentNode = null;
+      return el;
+    },
+    get firstChild() { return this._kids[0] || null; },
+    get children() { return this._kids; },
+    querySelector: function (sel) {
+      for (var i = 0; i < this._kids.length; i++) if (this._kids[i]._sel === sel) return this._kids[i];
+      return null;
+    },
+  };
+  const origById = doc.getElementById;
+  doc.getElementById = function (id) {
+    if (id === 'topbar-crumbs') return slot;
+    return typeof origById === 'function' ? origById.call(doc, id) : null;
+  };
+  sandboxWindow.__document__ = doc;
+
+  const head = { _sel: '.at-canvas-head', parentNode: null, id: 'at-canvas-head' };
+  const canvas = {
+    querySelector: function (sel) {
+      return sel === '.at-canvas-head' ? head : null;
+    },
+  };
+  head.parentNode = canvas;
+
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.atWireCanvasHead(canvas);
+  tester.assert(slot._kids.length === 1 && slot._kids[0] === head,
+    'the canvas head really moves into the topbar slot (same node, so its click handlers travel)');
+  tester.assert(slot.hidden === false, 'the slot unhides itself when a surface fills it');
+  tester.assert(slot._owner === 'active-trip', 'the slot names the surface that filled it');
+
+  // Leaving: the head must not stay behind as a dead way out on the dashboard.
+  tester.assert(/if \(mode !== 'deployed'\) \{[\s\S]{0,400}?atClearCanvasHeadCrumbs\(\)/.test(src),
+    'leaving the surface clears the head it parked in the topbar');
+  tester.assert(/function atClearCanvasHeadCrumbs[\s\S]{0,500}?getAttribute\('data-crumb-owner'\) !== AT_CRUMB_OWNER\) return;/.test(src),
+    'and clears it only while the slot is still OURS — a designer mounted first keeps its button');
+  // The badge lock looks the designer badge up through atHeadEl, so the lock
+  // keeps working after the head leaves the canvas.
+  tester.assert(/function atSyncCanvasHeadLock[\s\S]{0,200}?atHeadEl\(canvas, 'at-btn-back-designer'\)/.test(src),
+    'the designer badge lock resolves the hoisted button, not only the canvas copy');
+});
+
 // ─── Group 14-B2: ⚙️ Customize on the Active Trip retitles the shared
 // popover (user request: it must not say "Customize dashboard" in the trip
 // canvas). The click passes activeTrip.customize.title to
