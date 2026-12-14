@@ -569,9 +569,22 @@ function _planResupplyLinesHtml(t) {
   };
   var water = null;
   try { if (typeof hsc.waterStatement === 'function') water = hsc.waterStatement(res); } catch (_) { water = null; }
-  if (water && Number(water.gatherL) > 0) {
+  // THE GATHER IS THE RESUPPLY BLOCK'S FIGURE (user report 2026-12-14: this line
+  // said "gather 4.1 L" while the resupply block said 8.9 L for the same trip).
+  // `waterStatement` prices the bag and the remainder from the plan record, and
+  // a record stepped on an earlier trip can leave the remainder short of what
+  // the stops must actually supply. `resupplySummary` is the engine's answer to
+  // "what has to be picked up between stops" and is the one the block prints,
+  // so the two surfaces state one figure. The bag's own ceiling still comes
+  // from `waterStatement` (it is the split that knows the cap).
+  var rsWater = null;
+  try { if (typeof hsc.resupplySummary === 'function') rsWater = hsc.resupplySummary(res); } catch (_) { rsWater = null; }
+  var waterGather = (rsWater && Number(rsWater.waterToGatherL) > 0)
+    ? Number(rsWater.waterToGatherL)
+    : (water ? Number(water.gatherL) : 0);
+  if (water && waterGather > 0) {
     var packL = Math.round((Number(water.packL) || 0) * 100) / 100;
-    var gatherL = Math.round((Number(water.gatherL) || 0) * 100) / 100;
+    var gatherL = Math.round(waterGather * 100) / 100;
     out += '<div class="gp-plan-mirror-resupply" data-gp-plan-resupply="water" role="note">'
       + _esc(fill('widget.gearpack.planResupplyWater',
         'Resupply: pack {pack} L of water · gather {gather} L on the way', packL, gatherL))

@@ -3727,5 +3727,35 @@ function loadDashboardSandbox(store, extraWindow) {
   assert(plain.petFoodKg === 0.1, 'a stated remainder still wins (got ' + plain.petFoodKg + ')');
 })();
 
+(function aStoredStepCannotOutgrowTheBag() {
+  // User report 2026-12-14: the pack's plan band read "gather 4.1 L" beside the
+  // resupply block's 8.9 L for the same trip. The band asks `waterStatement`,
+  // which asks `waterCarrySplit`, which read the top-level `waterPackedL` a
+  // stepped bottle left behind — 7.8 L of water in a 3 L bag — so the gather
+  // came out 4.1 L what the trip really has to pick up is 8.9 L.
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const stale = {
+    totalWater: 11.9, waterToCarryL: 11.9, waterPackedL: 7.8,
+    resupply: { waterCarryCapacityL: 3, waterPackedL: 3 }
+  };
+  const split = sandbox.waterCarrySplit(stale);
+  assert(split.packL === 3, 'the bag holds its cap, not the stored step (got ' + split.packL + ')');
+  assert(split.gatherL === 8.9, 'so the trip gathers the rest (got ' + split.gatherL + ')');
+  // A stored step with no engine figure beside it is still held to the cap.
+  const bare = sandbox.waterCarrySplit({ waterToCarryL: 11.9, waterPackedL: 7.8, resupply: { waterCarryCapacityL: 3 } });
+  assert(bare.packL === 3 && bare.gatherL === 8.9,
+    'a cap alone holds the step back too (got ' + JSON.stringify(bare) + ')');
+  // And inside the cap the stored step still wins: it is the amount the user set.
+  const ok = sandbox.waterCarrySplit({ waterToCarryL: 3.4, waterPackedL: 2.8, resupply: { waterCarryCapacityL: 3 } });
+  assert(ok.packL === 2.8 && ok.gatherL === 0.6,
+    'a step inside the cap is kept (got ' + JSON.stringify(ok) + ')');
+  // The band's own sentence then states the same gather as the resupply block.
+  const said = sandbox.waterStatement(stale);
+  assert(said.gatherL === 8.9, 'the statement states it once (got ' + said.gatherL + ')');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
