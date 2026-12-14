@@ -8206,17 +8206,32 @@
       : (waterFig && waterFig.gather)) || 0;
     if (hadWater && waterL > 0) {
       var waterTxt = String(Math.round(waterL * 10) / 10);
-      if (!(gatherL > 0) && totalWaterL > waterL + 0.05) {
-        waterTxt += ' / ' + String(Math.round(totalWaterL * 10) / 10);
+      var totalTxt = String(Math.round(totalWaterL * 10) / 10);
+      if (gatherL > 0) {
+        // OVER THE CARRY LIMIT the sentence states the pair the reader plans
+        // around, in the words they asked for (user request 2026-12-14):
+        // "3 L water / 4.2 L total", then where the rest comes from.
+        parts.push(_t('panel.hydrationNutrition.carrySumWaterTotal',
+          '{pack} L water / {total} L total')
+          .split('{pack}').join(waterTxt)
+          .split('{total}').join(totalTxt));
+      } else if (totalWaterL > waterL + 0.05) {
+        waterTxt += ' / ' + totalTxt;
+        parts.push(_t('panel.hydrationNutrition.carrySumWater', '{n} L water')
+          .split('{n}').join(waterTxt));
+      } else {
+        // NO FRACTION WHEN THERE IS NOTHING TO FRACTION: the bag and the plan
+        // agree, so one figure says it ("Carrying 1.7 L water").
+        parts.push(_t('panel.hydrationNutrition.carrySumWater', '{n} L water')
+          .split('{n}').join(waterTxt));
       }
-      parts.push(_t('panel.hydrationNutrition.carrySumWater', '{n} L water')
-        .split('{n}').join(waterTxt));
     }
-    // …AND WHAT IS COLLECTED ALONG THE WAY (user request 2026-12-12). "3 L"
-    // states what the bag holds; naming the litres the stops supply answers the
-    // next question the reader has — where the rest comes from.
+    // …AND WHAT IS COLLECTED ALONG THE WAY (user request 2026-12-12), in one
+    // sentence with the pair above rather than as a second water figure
+    // (user request 2026-12-14: "restock 1.2L later in the trip").
     if (gatherL > 0) {
-      parts.push(_t('panel.hydrationNutrition.carrySumGather', '{n} L to gather on the way')
+      parts.push(_t('panel.hydrationNutrition.carrySumRestock',
+        'restock {n} L later in the trip')
         .split('{n}').join(String(Math.round(gatherL * 10) / 10)));
     }
     if (foodKg > 0) {
@@ -9358,9 +9373,15 @@
           // THE WHOLE LOAD is the trip's requirement, which on an overflowing
           // leg is the pack plus the part gathered on the way — not the capped
           // figure on the row beside it.
+          // THE BAG IS THE DRINKING STEP PLUS ITS SHARES. `_rowAmount` answers
+          // through the adjust keys, so it is the person's DRINKING figure — the
+          // shares are not inside it. Treating it as the total made
+          // `waterShares.total` the drinking number again, so the row kept
+          // reading "1.0 L" over a bag of 1.7 L (user report 2026-12-14: "we show
+          // 1.0L but we need to show there the total, in this case 1.7L").
           var wholeL = (overPack != null)
             ? Number(overPack) + Math.max(0, Number(figs && figs.gather) || 0)
-            : Math.max(0, Number(_rowAmount(row)) || 0);
+            : Math.max(0, Number(_rowAmount(row)) || 0) + cookShareL + petShareL;
           if (!(wholeL > 0)) wholeL = cookShareL + petShareL;
           var drinkShareL = Math.max(0, wholeL - cookShareL - petShareL);
           waterShares = {
