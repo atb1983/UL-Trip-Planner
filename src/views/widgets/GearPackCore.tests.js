@@ -1763,6 +1763,46 @@ async function runTests() {
       'and its placeholder states the same pair (got ' + JSON.stringify(ghost) + ')');
   });
 
+  // A PLAN ROW IS NOT THE ITEM (user report 2026-12-13: "I updated the image
+  // but it is not saved or is not updated", and the pack advisory called a
+  // 17 kg load "Nearly full — 96% of capacity used"). `_getGearItems()` keeps
+  // the PLAN row when both lists hold the name, and that row states the trip —
+  // weight, category, place in the list — but carries none of the user's own
+  // fields: no photo, no brand, no capacity, no comfort load. Every surface
+  // drew the plan row, so the picture the user had just saved was replaced by
+  // the category glyph and the pack's own 5 kg comfort load never reached the
+  // verdict.
+  await tester.group('a plan row borrows the closet record it names', (t) => {
+    const name = 'Backpack Black/Blue Aonijie Running 18L Fastpacking';
+    const closet = [{
+      name: name, item: name, category: 'Backpack 🎒',
+      subcategory: 'Backpack 🎒>Pack', weight: 325,
+      imageUrl: 'https://images.example.com/pack.jpg',
+      isBackpack: true, capacityL: 18, comfortWeightG: 5000,
+      brand: 'Aonijie', tags: ['ultralight'],
+    }];
+    const planRow = { name: name, category: 'Backpack 🎒', weight: 325, packed: true };
+    const sb = buildCore({
+      storage: { td_gear_closet: JSON.stringify(closet) },
+      lastApiResult: { totalList: [planRow] },
+    });
+    const row = sb.api._getGearItems().find(function (r) {
+      return String(r && (r.name || r.item)) === name;
+    }) || {};
+    t.assert(row.imgUrl === 'https://images.example.com/pack.jpg',
+      'the photo the user saved reaches the row the checklist draws (got '
+        + JSON.stringify(row.imgUrl) + ')');
+    t.assert(row.capacityL === 18 && row.comfortWeightG === 5000,
+      'and the pack\u2019s own capacity + comfort load with it, so the advisory can judge it (got '
+        + JSON.stringify([row.capacityL, row.comfortWeightG]) + ')');
+    t.assert(row.brand === 'Aonijie' && Array.isArray(row.tags) && row.tags[0] === 'ultralight',
+      'and the rest of the closet\u2019s own fields');
+    t.assert(row.weight === 325 && row.category === 'Backpack 🎒',
+      'while the plan\u2019s own statement of the trip still wins');
+    t.assert(planRow.imageUrl === undefined && planRow.comfortWeightG === undefined,
+      'the plan array itself is not written to (a gap is filled on a copy of the row)');
+  });
+
   await tester.group('a mode switch unpacks the pack but keeps the meal plan rows', (t) => {
     // User report 2026-11: "I have the cheese meal … but if I switch to
     // ultralight mode, that meal disappears." The switch unpacks the pack (its

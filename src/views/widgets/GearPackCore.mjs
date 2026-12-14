@@ -2968,6 +2968,50 @@ function _ghostRow(name, entry) {
     return removed;
   }
 
+  /* A PLAN ROW STATES THE TRIP; THE CLOSET ROW IS THE ITEM.
+   *
+   * `_getGearItems()` unions the trip plan with the closet and keeps the PLAN
+   * row when both hold the same name — the plan row is the one the trip is
+   * shaped around, so its weight and its place in the list must win. But the
+   * plan only states what the trip needs; it stores none of the things the
+   * USER decided about the item, because those live in the closet: the photo,
+   * the brand, the notes, and a backpack's own capacity and comfort load.
+   *
+   * So every surface that drew such a row showed the category glyph instead of
+   * the photo the user had just saved (user report 2026-12-13: "I updated the
+   * image but it is not saved or is not updated"), and the pack advisory could
+   * not see the pack's stated 5 kg comfort load, so a 17 kg load was called
+   * "Nearly full — 96% of capacity used" instead of "over comfort load".
+   *
+   * The two lists are merged HERE, at the one place that builds the union, so
+   * the checklist row, the advisory, the detail popover and the export all read
+   * the same item. The row's own answer always wins — only a field the plan
+   * row does not state is filled from the closet — and the plan's array is
+   * never mutated: a gap is copied onto a shallow clone of the row.
+   */
+  var GP_ROW_FILL_FROM_OWNED = ['brand', 'description', 'url', 'tags', 'emoji', 'icon',
+    'isBackpack', 'capacityL', 'comfortWeightG', 'packZone',
+    'category', 'subcategory', 'markedAsWeightType', 'weightType', 'unit'];
+  function _mergeOwnedGearFields(row, owned) {
+    if (!row || !owned) return row;
+    var out = row;
+    var copy = null;
+    function fill(key, val) {
+      if (val == null || val === '') return;
+      if (out[key] != null && out[key] !== '') return;
+      if (!copy) { copy = {}; for (var k in row) copy[k] = row[k]; out = copy; }
+      out[key] = val;
+    }
+    // The photo is the closet's own field, and the visual resolvers read any of
+    // the four spellings — so one spelling filled here is enough.
+    var photo = owned.imgUrl || owned.imageUrl || owned.photo || owned.image || '';
+    if (photo && !(row.imgUrl || row.imageUrl || row.photo || row.image)) fill('imgUrl', photo);
+    for (var i = 0; i < GP_ROW_FILL_FROM_OWNED.length; i++) {
+      fill(GP_ROW_FILL_FROM_OWNED[i], owned[GP_ROW_FILL_FROM_OWNED[i]]);
+    }
+    return out;
+  }
+
   function _getGearItems() {
     if (typeof window === 'undefined') return [];
     var tripItems = [];
@@ -2985,6 +3029,14 @@ function _ghostRow(name, entry) {
     } catch (_) {}
 
     var closet = _getOwnedClosetItems();
+    // The owned record for each name, resolved once: a plan row states the
+    // trip, and every field the trip does not state is the user's own (see
+    // `_mergeOwnedGearFields`).
+    var ownedByKey = {};
+    for (var oi = 0; oi < closet.length; oi++) {
+      var ownKey = _normGearName(closet[oi] && (closet[oi].name || closet[oi].item));
+      if (ownKey && !ownedByKey[ownKey]) ownedByKey[ownKey] = closet[oi];
+    }
     var out = [];
     var seen = {};
     for (var i = 0; i < tripItems.length; i++) {
@@ -2993,7 +3045,7 @@ function _ghostRow(name, entry) {
       var itemKey = _normGearName(itemName);
       if (!itemKey || seen[itemKey]) continue;
       seen[itemKey] = true;
-      out.push(item);
+      out.push(ownedByKey[itemKey] ? _mergeOwnedGearFields(item, ownedByKey[itemKey]) : item);
     }
     for (var ci = 0; ci < closet.length; ci++) {
       var key = _normGearName(closet[ci].name || closet[ci].item);
