@@ -1601,6 +1601,28 @@ async function runTests() {
     // NO "Log" WORD ON THE CARD (user request 2026-12-14: "remove").
     t.assert(petWaterHtml.indexOf('ht-next-act') === -1,
       'the card carries no second label for the same press');
+    // …AND THE BAR DRAWS EVEN WHEN THE PLAN'S ROW IS NOT FOUND (user report
+    // 2026-12-14, twice: the card still showed no bar). The row's own sentence
+    // states the drink and what stays, so the bottle is both together.
+    const noPetRow = buildSandbox({ storage: {
+      'td_shell_mode': 'deployed',
+      'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' })
+    } });
+    noPetRow.sandbox.window.atTimelineNextIntake = function () {
+      return [{ at: Date.now() + 3 * 60000, kind: 'petWater', amountMl: 200, label: 'Recommended \u00B7 Give your pet 200 ml of water \u00B7 200 ml left', key: 'a-pet3' }];
+    };
+    noPetRow.sandbox.onTrailCardSummary = function () {
+      return { hasPlan: true, waterLeftL: 3, waterCarryL: 3, waterLoggedL: 0, logged: 0, total: 1 };
+    };
+    loadWidget(noPetRow.sandbox);
+    const noPetSlot = buildMockSlot();
+    noPetRow.sandbox.window.mountHydrationTrackerWidget(noPetSlot, { draft: { activity: 'hike', durationDays: 1 } });
+    const noPetHtml = noPetSlot._innerHTML;
+    t.assert(/data-ht-meter data-ht-left="0\.4" data-ht-total="0\.4"/.test(noPetHtml),
+      'the pet water bar draws from the row itself (got '
+        + ((noPetHtml.match(/data-ht-meter[^>]*/) || ['no meter'])[0]) + ')');
+    t.assert(noPetHtml.indexOf('0.4 of 0.4 L for the pet') !== -1,
+      'with the bottle it comes from');
 
     // THE SUMMARY MOVED UNDER IT (user request 2026-12-13).
     t.assert(/\+ _onTrailHtml\(nData\) \+ fuelHtml \+/.test(mjsSrc),
