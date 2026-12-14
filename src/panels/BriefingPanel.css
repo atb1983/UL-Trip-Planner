@@ -629,13 +629,19 @@
   letter-spacing: 0.5px;
   color: var(--text-tertiary, #64748b);
 }
-.br-ot-pois-list { display: flex; flex-direction: column; gap: 4px; }
+/* ONE LINE: the nearest place and the door to the rest (user request
+   2026-12-14: "only show the nearest POI and the see all … all in 1 line").
+   The nearest row takes the width, the door keeps its own, and the name
+   ellipses on a phone. */
+.br-ot-pois-list { display: flex; flex-direction: row; align-items: stretch; gap: 4px; }
 .br-ot-pois-row {
   position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
   min-height: 36px;
   padding: 2px 8px;
   border: 1px solid rgba(167, 139, 250, 0.22);
@@ -654,7 +660,10 @@
 .br-ot-pois-km { font-size: 10px; font-weight: 600; color: var(--text-secondary, #94a3b8); white-space: nowrap; }
 .br-ot-pois-go { color: var(--text-tertiary, #64748b); }
 .br-ot-pois-more {
+  flex: 0 0 auto;
+  width: auto;
   justify-content: center;
+  white-space: nowrap;
   border-style: dashed;
   color: var(--text-secondary, #94a3b8);
 }
