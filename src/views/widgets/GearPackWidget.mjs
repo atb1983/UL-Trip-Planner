@@ -14495,6 +14495,7 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-plan-mirror-share { opacity:.85; } ' +
       '.gp-plan-mirror-share .gp-plan-mirror-row-name { font-weight:500; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-plan-mirror-note { margin-top:7px; color:var(--text-tertiary,#8a94a6); font:500 10px/1.4 Inter,system-ui,sans-serif; } ' +
+      '.gp-plan-mirror-resupply { margin-top:6px; color:#fbbf24; font:600 10px/1.4 Inter,system-ui,sans-serif; } ' +
       // The SECOND fact about a plan row on an AUTO pack: the sync keeps it
       // packed (user request: "this row … should have a sync auto badge"). Green,
       // because it states a kept state rather than the plan's authorship (cyan).

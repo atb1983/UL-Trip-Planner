@@ -2785,6 +2785,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // English sentence and the English paywall copy.
     'widget.gearpack.gear': 'Gear',
     'widget.gearpack.planMirrorNote': 'Read-only: these rows come from your Hydration & Nutrition plan. Change the amounts there.',
+    'widget.gearpack.planResupplyWater': 'Resupply: pack {pack} L of water \u00b7 gather {gather} L on the way',
+    'widget.gearpack.planResupplyFood': 'Resupply: pack {pack} kg of food \u00b7 gather {gather} kg on the way',
     'widget.gearpack.modal.deadweight.pct': ' ({pct}% of pack)',
     'widget.gearpack.modal.deadweight.nextTripTip': 'These {n} items saved {wt}. Consider leaving them behind for similar conditions.',
     'widget.gearpack.modal.deadweight.noneUnused': 'Nothing marked unused — turn the filter off to see the whole pack.',
@@ -17175,6 +17177,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.packedLabel': 'Empacado',
     'widget.gearpack.gear': 'Equipo',
     'widget.gearpack.planMirrorNote': 'Solo lectura: estas filas vienen de tu plan de hidratación y nutrición. Cambia las cantidades allí.',
+    'widget.gearpack.planResupplyWater': 'Repostaje: lleva {pack} L de agua \u00b7 recoge {gather} L por el camino',
+    'widget.gearpack.planResupplyFood': 'Repostaje: lleva {pack} kg de comida \u00b7 recoge {gather} kg por el camino',
     'widget.gearpack.modal.deadweight.pct': ' ({pct}% del macuto)',
     'widget.gearpack.modal.deadweight.nextTripTip': 'Estos {n} objetos sumaron {wt}. Plantéate dejarlos en casa en condiciones parecidas.',
     'widget.gearpack.modal.deadweight.noneUnused': 'Nada marcado como no usado: desactiva el filtro para ver el macuto completo.',
