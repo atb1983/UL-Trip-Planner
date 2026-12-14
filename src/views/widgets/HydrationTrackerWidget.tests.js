@@ -2046,6 +2046,37 @@ async function runTests() {
     t.assert(slot._innerHTML === '', 'slot cleared');
   });
 
+  // User request 2026-12-14: "add a progressbar or similar as we did with water.
+  // in this case it would be 2 steps progressbar" — the food card counted "2 of
+  // 2 meals left" in words and drew no bar at all.
+  await tester.group('the food card counts its meals as marks (2026-12-14)', (t) => {
+    const sb = buildSandbox({ storage: {
+      'td_shell_mode': 'deployed',
+      'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' })
+    } });
+    sb.sandbox.window.atTimelineNextIntake = function () {
+      return [{ at: Date.now() + 20 * 60000, kind: 'food', amountMl: 0,
+        label: 'Recommended \u00B7 Eat Oat porridge, honey & nuts and take a 10 min break',
+        key: 'advice-food-2' }];
+    };
+    sb.sandbox.window.HydrationAndNutritionTrackerPanel = { itemsFor: function () { return []; } };
+    sb.sandbox.onTrailCardSummary = function () {
+      return { hasPlan: true, mealsLeft: 2, mealsTotal: 2, mealsLogged: 0,
+        kcalTotal: 3200, kcalLogged: 0, logged: 0, total: 4 };
+    };
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { activity: 'hike', durationDays: 1 } });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('data-ht-next="food"') !== -1,
+      'precondition: the food advice card renders (got ' + html.slice(0, 160) + ')');
+    t.assert(/data-ht-pips="2:2"/.test(html),
+      '2 of 2 meals left draws two marks (got '
+        + ((html.match(/data-ht-pips="[^"]*"/) || ['none'])[0]) + ')');
+    t.assert((html.match(/class="ht-pip is-on"/g) || []).length === 2,
+      'both lit while both are still to eat');
+  });
+
   return tester.report();
 }
 
