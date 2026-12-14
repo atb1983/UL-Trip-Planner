@@ -3882,6 +3882,84 @@ function waterCarrySplit(result) {
 }
 
 /**
+ * THE BAG'S WATER, ONE STATEMENT (user request 2026-12-14: "audit the whole
+ * thing … so it is not too complex").
+ *
+ * Four surfaces stated the trip's water and each picked its own definition of
+ * it: the drinking step (`planAdjust.water`), the engine's Water Carry row, the
+ * bag total (the rows added up) and the carry split (pack / need / gather).
+ * They agreed only because every one of them was corrected by hand, and each
+ * correction moved the next surface out of line.
+ *
+ * This is the one answer: the three shares, the whole bag, and what one stretch
+ * can carry. `opts` may state any figure the caller already owns (a stepped
+ * amount, a capped pack, the trip's total) — a stated figure wins over the
+ * engine's, so a caller never has to re-do the arithmetic it is asking for.
+ *
+ * Returns `{ drinkingL, cookL, petL, totalL, packL, gatherL, capped }`, in
+ * litres at two decimals. `waterPhrase()` turns it into the sentence a surface
+ * prints, so the WORDS are owned here too and no two surfaces word it
+ * differently.
+ */
+function waterStatement(result, opts) {
+  var r = result || {};
+  var o = opts || {};
+  var two = function (n) { return Math.round((Number(n) || 0) * 100) / 100; };
+  var stated = function (v) {
+    if (v == null) return null;
+    var n = Number(v);
+    return (isFinite(n) && n >= 0) ? n : null;
+  };
+  var split = splitConsumables(r);
+  var drinking = stated(o.drinkingL);
+  if (drinking == null) drinking = stated(split && split.humanWaterL);
+  if (drinking == null) drinking = Math.max(0, Number(r.humanWater != null ? r.humanWater : r.totalWater) || 0);
+  var cook = stated(o.cookL);
+  if (cook == null) cook = Math.max(0, Number(r.cookWaterL) || 0);
+  var pet = stated(o.petL);
+  // A zero from the split is not a statement that there are no animals — it is
+  // the split saying it does not know. Only a positive share answers here.
+  if (pet == null) {
+    var splitPet = stated(split && split.petWaterL);
+    if (splitPet > 0) pet = splitPet;
+  }
+  // A caller that states the animals' litres without the splits speaks it
+  // either way round: `petWater` is the engine's own field, `petWaterL` is how
+  // a plan's rows spell the same thing.
+  if (pet == null) pet = stated(r.petWater != null ? r.petWater : r.petWaterL);
+  if (pet == null) pet = Math.max(0, (Number(r.totalWater) || 0) - drinking);
+  // THE WHOLE BAG: the caller's total if it states one, else the three shares.
+  // Never below the part the bag holds, or a capped plan would read short.
+  var total = stated(o.totalL);
+  var sum = drinking + cook + pet;
+  if (total == null) total = sum;
+  if (total < sum) total = sum;
+  var carry = waterCarrySplit(r);
+  var pack = stated(o.packL);
+  if (pack == null) pack = carry.packL;
+  var gather = stated(o.gatherL);
+  if (gather == null) gather = carry.gatherL;
+  if (pack > total) pack = total;
+  // A BAG WITH NOTHING TO GATHER IS CARRIED WHOLE. `waterCarrySplit` prices the
+  // load from the drinking figure and the cooking water, and it does not add the
+  // animals' bottle — so its pack can sit a litre below this statement's total
+  // and read as a stop that does not exist. Only a stated cap may hold the bag
+  // back; otherwise the rest is carried, and what the plan needs beyond it is
+  // gathered by whatever the split says.
+  if (gather <= 0) pack = total;
+  else if (total - pack > gather) gather = Math.round((total - pack) * 100) / 100;
+  return {
+    drinkingL: two(drinking),
+    cookL: two(cook),
+    petL: two(pet),
+    totalL: two(total),
+    packL: two(pack),
+    gatherL: two(gather),
+    capped: gather > 0
+  };
+}
+
+/**
  * The bag's FOOD mass, stated once — the same seam as `waterCarrySplit`.
  *
  * `pickedKg` is the people's picks (their own dry weight, the grams the
@@ -3910,7 +3988,7 @@ function foodCarrySplit(result, pickedKg) {
   return { packedKg: two(packed), humanKg: two(human), petKg: two(pet), pickedKg: two(picks) };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, tripWindowEnded, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, draftWindowHours, tripConditions, resetTripPlan, applyPlanAdjust, petsWaterShare, resetPlanAdjust, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, SANDBOX_ADJUST_BUCKET, CARRY_LIMITS_KEY, waterCarrySplit, foodCarrySplit, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, tripWindowEnded, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, draftWindowHours, tripConditions, resetTripPlan, applyPlanAdjust, petsWaterShare, resetPlanAdjust, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, SANDBOX_ADJUST_BUCKET, CARRY_LIMITS_KEY, waterCarrySplit, waterStatement, foodCarrySplit, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
   DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
   readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).

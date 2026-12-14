@@ -3657,6 +3657,47 @@ function loadDashboardSandbox(store, extraWindow) {
   assert(withCook.needL === 1.7, 'cook water is inside the stepped load (got ' + withCook.needL + ')');
 })();
 
+(function theBagIsOneStatement() {
+  // User request 2026-12-14: "audit the whole thing … so it is not too complex".
+  // Four surfaces stated the trip's water and each added the shares its own
+  // way, so they agreed only after every one was corrected by hand.
+  // `waterStatement` is the one answer: the three shares, the whole bag, and
+  // what one stretch can carry.
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const bag = sandbox.waterStatement({
+    totalWater: 1.0, humanWater: 1.0, cookWaterL: 0.6, petWater: 0.1,
+    resupply: { waterCarryCapacityL: 0 }
+  });
+  assert(bag.totalL === 1.7,
+    'the bag is drinking + cooking + the animals, not the drinking bottle (got ' + bag.totalL + ')');
+  assert(bag.drinkingL === 1.0 && bag.cookL === 0.6 && bag.petL === 0.1,
+    'and it states the three shares it is made of (got ' + JSON.stringify(bag) + ')');
+  assert(bag.capped === false && bag.packL === 1.7 && bag.gatherL === 0,
+    'a bag the plan can carry is gathered nowhere (got ' + JSON.stringify(bag) + ')');
+  // A surface that already owns a figure states it and gets the rest back:
+  // the panel's stepped bottle is exactly this case.
+  const stepped = sandbox.waterStatement({ cookWaterL: 0.6, petWaterL: 0.1 }, { drinkingL: 1.4 });
+  assert(stepped.totalL === 2.1,
+    'a stated drinking step still adds the shares (got ' + stepped.totalL + ')');
+  // Over the cap the statement holds the pair: what the bag takes, what it all
+  // comes to, and the rest to pick up.
+  const capped = sandbox.waterStatement({
+    totalWater: 1.0, humanWater: 1.0, cookWaterL: 0.6, petWaterL: 0.1,
+    resupply: { waterCarryCapacityL: 1.2 }
+  });
+  assert(capped.packL === 1.2 && capped.totalL === 1.7 && capped.capped === true,
+    'a capped bag states the pair (got ' + JSON.stringify(capped) + ')');
+  // A total the caller states wins, and the parts can never exceed it.
+  const stated = sandbox.waterStatement({ cookWaterL: 0.6 }, { drinkingL: 1.0, totalL: 1.7 });
+  assert(stated.totalL === 1.7, 'a stated total is kept (got ' + stated.totalL + ')');
+  const short = sandbox.waterStatement({ cookWaterL: 0.6 }, { drinkingL: 1.0, totalL: 1.0 });
+  assert(short.totalL === 1.6,
+    'but a total below its own shares is raised to them (got ' + short.totalL + ')');
+})();
+
 (function petFoodSurvivesAHumanFigureThatCoversTheBag() {
   // User report 2026-12-13: the on-trail dialog listed no Pet Food row while the
   // plan fed a pet. `petFoodKg` was the remainder `foodKg − humanFoodKg`, so a

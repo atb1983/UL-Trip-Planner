@@ -8032,7 +8032,7 @@
       h += '<div class="hnp-note">' + _esc(_t('panel.hydrationNutrition.gapNote', 'Still short of the day — add another meal to cover the rest.')) + '</div>';
     }
     return _cardHtml('chosen', _chosenTitle(), '',
-      planBar + _carriedSummaryHtml(scen, ids.length) + _mealsSectionHtml(h, ids.length, (function () {
+      planBar + _mealsSectionHtml(h, ids.length, (function () {
         var units = 0;
         for (var ui = 0; ui < ids.length; ui++) units += Math.max(0, Math.round(Number(chosen[ids[ui]]) || 0));
         return units;
@@ -8055,201 +8055,6 @@
       : _t('panel.hydrationNutrition.chosenTitle', 'On this trip');
   }
 
-  /**
-   * ONE line for the bag: the water (person + pets + cook), the food and the
-   * tabs the trip carries, added up where the reader is already looking.
-   *
-   * The same facts exist as rows below and as pills in the hero, and the rows
-   * are the breakdown — but a reader who has just picked meals should not have
-   * to add three rows in their head to answer "how heavy is this?". The food
-   * figure is the bag's own (the picks' dry weight) when the plan states one.
-   */
-  function _carriedSummaryHtml(scen, pickedCount) {
-    if (!scen || !(Number(pickedCount) > 0)) return '';
-    // THE BAG'S WATER COMES FROM THE ENGINE'S OWN SPLIT (user report 2026-12-12:
-    // the hydration card and this line disagreed about the same trip — "we
-    // should have 1 source of truth for this", and the card was losing the
-    // cooking water). `waterCarrySplit` reads `waterToCarryL` (the whole load)
-    // and `waterPackedL` (what the cap allows); the leg-derived figures below
-    // stay as the fallback for a result that does not state them.
-    var waterSplit = null;
-    try {
-      var _hscSplit = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
-      if (_hscSplit && typeof _hscSplit.waterCarrySplit === 'function'
-          && (Number(scen && scen.waterToCarryL) > 0 || Number(scen && scen.waterPackedL) > 0)) {
-        waterSplit = _hscSplit.waterCarrySplit(scen);
-      }
-    } catch (_) { waterSplit = null; }
-    // THE ROWS ARE THE ANSWER, summed as they RENDER — not the scenario's own
-    // requirement figures. A trip over its cap shows the packed litres on the
-    // Water Carry row (3 L) while the scenario still needs 4.3 L; summing the
-    // requirement gave a summary that disagreed with the three rows directly
-    // beneath it (8.8 L beside 3.0 + 3.6 + 0.9 = 7.5 L, audited 2026-12-07).
-    var rows = _derivedPackRows() || [];
-    // The water figure the row displays: the packed cap when a leg overflows,
-    // the row's own amount otherwise.
-    var waterFig = _resupplyFigures(scen, 'water');
-    var waterL = 0;
-    var waterNeedL = 0;
-    var shareL = 0;
-    var tabs = 0;
-    var hadWater = false;
-    var hadShare = false;
-    var hadTabs = false;
-    for (var i = 0; i < rows.length; i++) {
-      var row = rows[i];
-      var key = _adjustKeyForRow(row) || String((row && row._hydKey) || '');
-      var amount = _rowAmount(row);
-      if (amount == null) amount = Number(row && row.weight) / 1000 || 0;
-      if (key === 'water') {
-        var need = Math.max(0, Number(amount) || 0);
-        waterNeedL += need;
-        if (waterFig && isFinite(Number(waterFig.pack))) amount = Number(waterFig.pack);
-        waterL += Math.max(0, Number(amount) || 0);
-        hadWater = true;
-      } else if (key === 'cookWater' || key === 'petWater') {
-        /* A SHARE OF THE WATER ABOVE, NOT A BOTTLE OF ITS OWN (user report
-           2026-12-11: "we are not carrying 4 L. we carry 3 L and gather later
-           the rest 0.7 L"). The Water Carry row states the WHOLE load —
-           drinking + cooking + pet — so the shares were already inside the
-           figure this loop read from that row, and adding them again turned a
-           3 L pack into "Carrying 4 L water". They are counted only for a
-           surface that draws a share without the row it belongs to. */
-        shareL += Math.max(0, Number(amount) || 0);
-        hadShare = true;
-      } else if (key === 'tabs') {
-        tabs += Math.max(0, Number(amount) || 0);
-        hadTabs = true;
-      }
-    }
-    if (!hadWater && hadShare) { waterL = shareL; waterNeedL = shareL; hadWater = true; }
-    // Food is the picks' own dry weight — the same grams the rows above state —
-    // PLUS the animals' share, which the picks do not contain (user question
-    // 2026-12-12: "it is not counting the pet food perhaps"). The engine states
-    // that share, so the bag's mass is the two added, never the larger of them.
-    var foodKg = _pickedFoodKg();
-    if (foodKg > 0) {
-      try {
-        var _calcFood = _scenarioBridge();
-        foodKg = (_calcFood && typeof _calcFood.foodCarrySplit === 'function')
-          ? Number(_calcFood.foodCarrySplit(scen, foodKg).packedKg) || foodKg
-          : Math.round((foodKg + Math.max(0, Number(scen && scen.petFoodKg) || 0)) * 100) / 100;
-      } catch (_) { /* keep the picks */ }
-    }
-    if (!(foodKg > 0)) foodKg = Number((scen.resupply || {}).foodToCarryKg) || 0;
-    if (!(foodKg > 0)) foodKg = Number(scen.foodKg) || 0;
-    // THE WHOLE LOAD, NOT ONLY THE BOTTLE (user request 2026-12-12: "missing the
-    // total water i.e. 3 L carry / 4.5L total"). The row states what the bag
-    // holds; the plan states what the day needs. With resupply planning on the
-    // two differ, and one figure alone made the card look short of its own plan.
-    // Prefer the row's actual need (includes cook/pet shares when present) so the
-    // summary doesn't drop pet/cook water when scen.totalWater is drinking-only.
-    var totalWaterL = waterNeedL;
-    if (!(totalWaterL > waterL + 0.05)) {
-      try {
-        totalWaterL = Number(scen && (scen.totalWater != null
-          ? scen.totalWater
-          : (scen.plan && scen.plan.totalWater))) || 0;
-      } catch (_) { totalWaterL = 0; }
-    }
-    if (hadWater && !(waterNeedL > 0) && shareL > 0) totalWaterL = Math.max(totalWaterL, waterL + shareL);
-    var parts = [];
-    // What the stops supply (user request 2026-12-12: "3 L carry / gather later
-    // the rest"). Read before the water part, because a gather plan REPLACES the
-    // "/ total" figure: the row already states pack + gather ("3.0 / 6.8 L"), so
-    // a third number here (the drinking need, 3.4) matched neither the bag nor
-    // its own row and contradicted both (user report 2026-12-12).
-    if (waterSplit) {
-      waterL = Number(waterSplit.packL) || 0;
-      totalWaterL = Number(waterSplit.needL) || waterL;
-      hadWater = hadWater || waterL > 0;
-    }
-    // THE STEPPED BOTTLE WINS OVER A STALE SPLIT (user report 2026-12-13: this
-    // line read "Carrying 1 / 1.1 L water" while the coverage stat two rows
-    // above read "1.4 L of 1.4 L planned"). The coverage asks `_packAdjust`;
-    // the split prices whatever the scenario says, and a scenario priced before
-    // the step still holds the old bag. One card may not state two bottles, so
-    // the person's own amount — the same seam the stepper and the coverage read
-    // — restates the load here as well.
-    var _stepWaterL = Number(_packAdjust && _packAdjust.water);
-    if (isFinite(_stepWaterL) && _stepWaterL > 0) {
-      waterL = Math.round(_stepWaterL * 10) / 10;
-      totalWaterL = Math.max(totalWaterL, waterL);
-      hadWater = true;
-    }
-    // …AND THE WHOLE BAG, not the drinking bottle (user report 2026-12-14: this
-    // line read "1 / 1.1 L water" while the Water Carry row said 1.0 L and the
-    // coverage stat said "1.7 L of 1.7 L planned" — three figures for one bag).
-    // The coverage bar and the Water Carry row state the bag: drinking + the
-    // meals' water + the animals' bottles. So does this sentence now, through
-    // the SAME sum the bar measures (`_coverageSum`), which is the only way the
-    // two can never drift apart again.
-    try {
-      var _bagSum = _coverageSum(_derivedPackRows() || [], ['water', 'petWater', 'cookWater']);
-      var _bagCarried = Math.round((Number(_bagSum && _bagSum.carried) || 0) * 10) / 10;
-      var _bagTarget = Math.round((Number(_bagSum && _bagSum.target) || 0) * 10) / 10;
-      // …BUT NOT ON A GATHER PLAN. Where the stops supply part of the water, this
-      // sentence states the packed figure and then what is collected ("3 L water ·
-      // 5.8 L to gather"), which is the pair the reader acts on — the bag total
-      // there is the requirement, and naming it twice read as an overflow that
-      // nobody had (user report 2026-12-12). The bag sum is for the case with no
-      // stops to supply anything.
-      var _hasGather = !!(waterSplit && Number(waterSplit.gatherL) > 0)
-        || !!(waterFig && Number(waterFig.gather) > 0);
-      if (_bagCarried > 0 && !_hasGather) {
-        waterL = Math.max(waterL, _bagCarried);
-        totalWaterL = Math.max(totalWaterL, _bagTarget, waterL);
-        hadWater = true;
-      }
-    } catch (_) { /* no rows → the figures above stand */ }
-    var gatherL = Number(waterSplit ? (waterSplit.capped ? waterSplit.gatherL : 0)
-      : (waterFig && waterFig.gather)) || 0;
-    if (hadWater && waterL > 0) {
-      var waterTxt = String(Math.round(waterL * 10) / 10);
-      var totalTxt = String(Math.round(totalWaterL * 10) / 10);
-      if (gatherL > 0) {
-        // OVER THE CARRY LIMIT the sentence states the pair the reader plans
-        // around, in the words they asked for (user request 2026-12-14):
-        // "3 L water / 4.2 L total", then where the rest comes from.
-        parts.push(_t('panel.hydrationNutrition.carrySumWaterTotal',
-          '{pack} L water / {total} L total')
-          .split('{pack}').join(waterTxt)
-          .split('{total}').join(totalTxt));
-      } else if (totalWaterL > waterL + 0.05) {
-        waterTxt += ' / ' + totalTxt;
-        parts.push(_t('panel.hydrationNutrition.carrySumWater', '{n} L water')
-          .split('{n}').join(waterTxt));
-      } else {
-        // NO FRACTION WHEN THERE IS NOTHING TO FRACTION: the bag and the plan
-        // agree, so one figure says it ("Carrying 1.7 L water").
-        parts.push(_t('panel.hydrationNutrition.carrySumWater', '{n} L water')
-          .split('{n}').join(waterTxt));
-      }
-    }
-    // …AND WHAT IS COLLECTED ALONG THE WAY (user request 2026-12-12), in one
-    // sentence with the pair above rather than as a second water figure
-    // (user request 2026-12-14: "restock 1.2L later in the trip").
-    if (gatherL > 0) {
-      parts.push(_t('panel.hydrationNutrition.carrySumRestock',
-        'restock {n} L later in the trip')
-        .split('{n}').join(String(Math.round(gatherL * 10) / 10)));
-    }
-    if (foodKg > 0) {
-      parts.push(_t('panel.hydrationNutrition.carrySumFood', '{n} kg food')
-        .split('{n}').join(foodKg.toFixed(2)));
-    }
-    if (hadTabs && tabs > 0) {
-      parts.push(_t('panel.hydrationNutrition.carrySumTabs', '{n} electrolyte tabs')
-        .split('{n}').join(String(Math.round(tabs))));
-    }
-    if (!parts.length) return '';
-    var sentence = _t('panel.hydrationNutrition.carrySummary', 'Carrying {items}')
-      .split('{items}').join(parts.join(' · '));
-    return '<div class="hnp-carry-sum">' +
-      '<span class="hnp-carry-sum-ico" aria-hidden="true">' + _hnpUiIcon('backpack', '🎒') + '</span>' +
-      '<span class="hnp-carry-sum-text">' + _esc(sentence) + '</span>' +
-    '</div>';
-  }
 
   /**
    * The rows the plan derives (Water Carry / Electrolyte Tabs, plus the
@@ -9379,9 +9184,32 @@
           // `waterShares.total` the drinking number again, so the row kept
           // reading "1.0 L" over a bag of 1.7 L (user report 2026-12-14: "we show
           // 1.0L but we need to show there the total, in this case 1.7L").
-          var wholeL = (overPack != null)
-            ? Number(overPack) + Math.max(0, Number(figs && figs.gather) || 0)
-            : Math.max(0, Number(_rowAmount(row)) || 0) + cookShareL + petShareL;
+          // ONE STATEMENT (user request 2026-12-14: "audit the whole thing … so
+          // it is not too complex"). The bag is the drinking step plus the two
+          // shares, and the engine states that sum once
+          // (`HydrationScenario.waterStatement`) — so this row, the coverage bar
+          // and every other surface read one number instead of each adding the
+          // same three figures its own way.
+          var _stmt = (typeof window !== 'undefined' && window.HydrationScenarioCalculator
+            && typeof window.HydrationScenarioCalculator.waterStatement === 'function')
+            ? window.HydrationScenarioCalculator.waterStatement : null;
+          var _drinkStep = Math.max(0, Number(_rowAmount(row)) || 0);
+          var wholeL = 0;
+          if (_stmt) {
+            try {
+              wholeL = Number(_stmt(
+                { cookWaterL: cookShareL, petWaterL: petShareL },
+                (overPack != null)
+                  ? { drinkingL: _drinkStep, totalL: Number(overPack) + Math.max(0, Number(figs && figs.gather) || 0) }
+                  : { drinkingL: _drinkStep }
+              ).totalL) || 0;
+            } catch (_) { wholeL = 0; }
+          }
+          if (!(wholeL > 0)) {
+            wholeL = (overPack != null)
+              ? Number(overPack) + Math.max(0, Number(figs && figs.gather) || 0)
+              : _drinkStep + cookShareL + petShareL;
+          }
           if (!(wholeL > 0)) wholeL = cookShareL + petShareL;
           var drinkShareL = Math.max(0, wholeL - cookShareL - petShareL);
           waterShares = {
