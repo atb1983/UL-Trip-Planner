@@ -6777,6 +6777,22 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(/class="hnp-hero-basis is-edited"/.test(html)
       && /hnp-hero-basis is-edited"[^>]*>Edited</.test(html),
       'and the hero wears the Edited badge, not Recommended');
+    // THE BADGE CLEARS TOO (user request 2026-12-14: the indicator has to say
+    // which figures are shown, so it must go back to Recommended when the step
+    // does). The card's own door — "put the plan's amounts back" — drops the
+    // four steps (`_usePlanFigures`) and repaints.
+    slot.clickHandler({
+      target: {
+        closest: (sel) => (sel === '[data-hnp-plan-figures]' ? {} : null),
+      },
+    });
+    const back = api.getContent();
+    t.assert(/class="hnp-hero-basis"[^>]*>Recommended</.test(back),
+      'pressing the plan-figures door puts the badge back to Recommended (got '
+        + JSON.stringify((back.match(/class="hnp-hero-basis[^"]*"/) || [])[0]) + ')');
+    t.assert(/hnp-hero-stat-val">2\.0 L</.test(back),
+      'and the hero states the plan\u2019s own bottle again (got '
+        + JSON.stringify((back.match(/hnp-hero-stat-val">[^<]*/g) || []).join(' | ')) + ')');
   });
 
   // ONE ENGINE PASS PER PAINT (user report 2026-11-22: "the full planner takes a
