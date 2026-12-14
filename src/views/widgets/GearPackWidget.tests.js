@@ -12622,6 +12622,55 @@ async function runTests() {
       'precondition: the no-picture candidate is listed');
   });
 
+  await tester.group('the Same Trip Activity chip narrows the swap list (user report)', (t) => {
+    // User report 2026-12-14: the "Same Trip Activity" chip "doesn't work".
+    // The list filters on each candidate's `bestForActivity`, and the candidate
+    // row did not carry that field — so every row read as 'any', passed the
+    // filter, and toggling the chip changed nothing but its own colour.
+    const sb = buildSandbox({
+      packedItems: { 'Puffy Jacket': true },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_shell_designer_draft': JSON.stringify({ activity: 'hiking', origin: 'Sierra' }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'Down jacket', category: 'Clothing', weight: 280, bestForActivity: 'hiking' },
+          { name: 'Fleece Pullover', category: 'Clothing', weight: 320, bestForActivity: 'cycling' },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const { overlay, tbody } = buildSwapOverlayMock();
+    slot._els['.gp-swap-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    slot._card.fire('click', {
+      target: {
+        closest: function (sel) {
+          return sel === '[data-gp-swap]'
+            ? { getAttribute: function () { return 'Puffy Jacket'; } }
+            : null;
+        },
+      },
+    });
+    t.assert(tbody.innerHTML.indexOf('Down jacket') !== -1
+      && tbody.innerHTML.indexOf('Fleece Pullover') !== -1,
+      'precondition: both candidates are listed before the chip is pressed');
+    const chip = { className: 'gp-chip', setAttribute() {} };
+    slot._card.fire('click', {
+      target: {
+        closest: function (sel) { return sel === '[data-gp-chip-activity]' ? chip : null; },
+        stopPropagation() {},
+      },
+    });
+    t.assert(chip.className.indexOf(' on') !== -1,
+      'the chip shows it is on (got ' + JSON.stringify(chip.className) + ')');
+    t.assert(tbody.innerHTML.indexOf('Down jacket') !== -1,
+      'the candidate rated for this trip\u2019s activity stays');
+    t.assert(tbody.innerHTML.indexOf('Fleece Pullover') === -1,
+      'and the one rated for another activity is gone (got '
+        + JSON.stringify((tbody.innerHTML.match(/class="name">[^<]*/g) || []).join(' | ')) + ')');
+  });
+
   await tester.group('Detail popover: Swap → in-widget drawer, Edit/Full Details → item modal', async (t) => {
     // Markup: owned-item popover buttons carry dedicated hooks instead of the
     // open-gear-closet fallthrough (which only opened the gear panel).
