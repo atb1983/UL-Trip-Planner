@@ -7282,7 +7282,12 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'while the meal that fits the open gap stays');
   });
 
-  tester.group('an all-over meal time offers the tap back from the fit switch', (t) => {
+  tester.group('a gap smaller than every meal still offers the lightest one', (t) => {
+    // User report 2026-12-14: "it is not able to recommend a meal" — every meal
+    // time said "Nothing here fits what this meal time still needs". A gap
+    // smaller than the lightest meal makes every candidate 'close', the fit
+    // switch keeps only a 'spot', and the slot was left with nothing to press.
+    // The lightest meal the mode admits now stays, saying what it overshoots.
     const OVER = { id: 'over1', name: 'Over dinner', slot: 'dinner', kind: 'nocook', kcal: 950, grams: 300, icon: '🍰' };
     const plan = () => ({
       days: 1, kcalPerDay: 2000,
@@ -7300,15 +7305,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       },
     });
     api.mount(slot);
-    t.assert(slot._html.indexOf('data-hnp-fit-reset="1"') !== -1,
-      'the empty meal time offers a way out instead of naming a switch above the list');
-    t.assert(slot._html.indexOf('Nothing here fits what this meal time still needs') !== -1,
-      'and says why it is empty');
-    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-fit-reset]' ? {} : null) } });
-    t.assert(win.localStorage.getItem('td_hnp_plan_fit_only') === 'off',
-      'one tap turns the switch off');
-    t.assert(slot.body.innerHTML.indexOf('Over dinner') !== -1,
-      'and the list comes back');
+    t.assert(slot._html.indexOf('Nothing here fits what this meal time still needs') === -1,
+      'the meal time is never left with nothing to pick');
+    t.assert(slot._html.indexOf('Over dinner') !== -1,
+      'the lightest meal the mode admits stays listed');
+    t.assert(slot._html.indexOf('+250 over') !== -1,
+      'and its row states the overshoot it carries');
+    // The switch is still a switch: its state does not change by rendering.
+    t.assert(win.localStorage.getItem('td_hnp_plan_fit_only') === 'on',
+      'and the switch itself was left alone');
   });
 
   tester.group('a run leads with food it can eat, and Stove is not argued with', (t) => {
