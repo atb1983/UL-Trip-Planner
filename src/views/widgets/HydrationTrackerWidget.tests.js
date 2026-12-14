@@ -1684,6 +1684,39 @@ async function runTests() {
     preview({ target: cell, relatedTarget: null }, false);
     t.assert(!meter.cls.has('is-preview') && cap.textContent === '1,0 L of 1,0 L in pack',
       'leaving the cell puts the full bottle back');
+
+    // A COUNTED CARD PREVIEWS ONE MARK SHORT (user request 2026-12-14: hovering
+    // the tab card should show "4 bars full and 1 empty", the state the press
+    // would leave).
+    const mkMark = (on) => {
+      const cls = new Set(on ? ['ht-pip', 'is-on'] : ['ht-pip']);
+      return { cls, classList: {
+        add(c) { cls.add(c); }, remove(c) { cls.delete(c); }, contains(c) { return cls.has(c); },
+      } };
+    };
+    const marks = [mkMark(true), mkMark(true), mkMark(true), mkMark(true), mkMark(true)];
+    const pips = { querySelectorAll() { return marks; } };
+    const tabCard = {
+      querySelector(sel) { return sel === '[data-ht-pips]' ? pips : null; },
+    };
+    const tabBtn = {
+      getAttribute(k) { return k === 'data-ht-next' ? 'electrolyte' : null; },
+      contains() { return false; },
+      closest(sel) {
+        if (sel === '[data-ht-quick-ml]' || sel === '[data-ht-next-ml]') return null;
+        if (sel === '[data-ht-next]') return tabBtn;
+        if (sel === '.ht-next') return tabCard;
+        return null;
+      },
+    };
+    preview({ target: tabBtn }, true);
+    const litNow = marks.filter((mk) => mk.cls.has('is-on') && !mk.cls.has('is-preview-off')).length;
+    t.assert(litNow === 4,
+      'hovering the tab card leaves 4 marks lit and 1 dim (got ' + litNow + ')');
+    t.assert(marks[4].cls.has('is-preview-off'), 'and it is the last one the press would take');
+    preview({ target: tabBtn, relatedTarget: null }, false);
+    t.assert(marks.every((mk) => !mk.cls.has('is-preview-off')),
+      'leaving lights all five again');
   });
 
   await tester.group('reduced-motion CSS disables decorative animation', (t) => {
