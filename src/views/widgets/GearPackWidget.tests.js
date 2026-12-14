@@ -25967,6 +25967,35 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       + (html.match(/data-gp-(?:item|missing)="Buff[^"]*"/g) || []).join(', ') + ')');
   });
 
+  await tester.group('the Recommendations list carries a Neck row beside the Head one', (t) => {
+    // User report 2026-12-14: "still having issues, the NECK item is not added"
+    // — the 32-row list for a running 0–8 °C trip had two hats and no buff, so
+    // the press could never put neckwear in the bag. Head and Neck are two
+    // answers (`_planPickGroups` splits them); a list that names only one of
+    // them cannot state the trip.
+    const sb = buildSandbox({ gear: [], storage: {
+      'td_gear_pack_strategy': 'recommended',
+      'td_shell_designer_draft': JSON.stringify({
+        origin: 'Sierra', tempLow: 0, tempHigh: 8, activity: 'running', nights: 1,
+        createdAt: '2026-12-14T07:00',
+      }),
+      'td_gear_closet': JSON.stringify([
+        { name: 'Merino Base Layer', category: 'Clothing', weight: 150 },
+        { name: 'Running Shoes', category: 'Clothing', weight: 612 },
+        { name: 'Blue Hat Bennie - Merino', category: 'Clothing', weight: 38 },
+        { name: 'Blue Green Kiprun Running Warm+ v2 Hat', category: 'Clothing', weight: 18 },
+      ]),
+    }});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.mountGearPackWidget(buildMockSlot());
+    const rows = sb.sandbox._gpStrategyRows('recommended');
+    const names = (rows && rows.names) || [];
+    t.assert(names.some(function (n) { return /buff|neck gaiter/i.test(n); }),
+      'the list names the trip\u2019s neck item (got ' + JSON.stringify(names) + ')');
+    t.assert(names.some(function (n) { return /hat|beanie/i.test(n); }),
+      'and the head item beside it (got ' + JSON.stringify(names) + ')');
+  });
+
   return tester.report();
 }
 

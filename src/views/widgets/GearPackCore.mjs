@@ -6735,6 +6735,53 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
         owned: !!ownedIt
       });
     }
+    // EVERY ACCESSORY SECTION THE CATALOGUE NAMES FOR THIS TRIP GETS ITS ROW
+    // (user report 2026-12-14: "still having issues, the NECK item is not
+    // added" — a running 0–8 °C trip's list carried two hats and no buff).
+    // `_planPickGroups` splits the accessory layer by filing section and
+    // `_ownedRowForSlot` narrows an owned answer to the section it belongs to,
+    // but the slot dedupe above answers a slot ONCE: when the head row lands
+    // first, the neck section's row can go with it and nothing puts it back.
+    // This pass reads the sections the catalogue names and restores any that
+    // has no row, so a Head row never stands in for a Neck answer.
+    var accWanted = [];
+    for (var wi = 0; wi < layerOrder.length; wi++) {
+      var wGroup = byLayer[layerOrder[wi]] || [];
+      for (var wj = 0; wj < wGroup.length; wj++) {
+        var wSug = wGroup[wj];
+        if (!wSug || wSug.layer !== 'acc') continue;
+        var wSec = _accessorySubForName(wSug);
+        if (!wSec) continue;
+        var wKnown = false;
+        for (var wk = 0; wk < accWanted.length; wk++) {
+          if (accWanted[wk].sec === wSec) { wKnown = true; break; }
+        }
+        if (!wKnown) accWanted.push({ sec: wSec, sug: wSug, cat: layerCat[layerOrder[wi]] || '' });
+      }
+    }
+    for (var wa = 0; wa < accWanted.length; wa++) {
+      var want = accWanted[wa];
+      var wAnswered = false;
+      for (var wr = 0; wr < rows.length; wr++) {
+        if (!rows[wr] || rows[wr].layerCls !== 'accessory') continue;
+        if (_accessorySubForName({ name: rows[wr].name }) === want.sec) { wAnswered = true; break; }
+      }
+      if (wAnswered) continue;
+      if (seen[want.sug.name]) continue;
+      var wPick = pickFor([want.sug]) || want.sug;
+      seen[want.sug.name] = true;
+      rows.push({
+        name: wPick.name,
+        cat: want.cat,
+        layer: wPick.layer || 'acc',
+        layerCls: 'accessory',
+        wt: _parseGrams(wPick.wt),
+        must: wPick.must === true || wPick.required === true,
+        tier: wPick.recommended === true ? 'recommended' : 'optional',
+        reuse: false,
+        owned: false
+      });
+    }
     return rows;
   }
 
