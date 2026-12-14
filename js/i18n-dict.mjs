@@ -2578,7 +2578,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.onTrailFound': 'Found 0.5 L',
     'widget.hydration.onTrailDrank': 'Drank 0.5 L',
     'widget.hydration.onTrailSupplyLeftLine': '{left} L in pack · {refill} L found · {used} L drunk',
-    'widget.hydration.onTrailBarAria': '{logged} of {total} L of the water you carry ({pct}%)',
+    // `{left}`, not `{logged}`: the renderer substitutes the litres still in the
+    // bag, and the placeholder it never replaced shipped as literal text
+    // ("{logged} of 3 L …"). The wording also says which way `{pct}` went:
+    // `{left}` is what remains, `{pct}` is what is gone.
+    'widget.hydration.onTrailBarAria': '{left} of {total} L left in the water you carry \u2014 {pct}% drunk',
+    'widget.hydration.onTrailGatherLine': 'Gather {n} L on the way',
+    'widget.hydration.onTrailSharesParentPlanned': '{n} L planned',
+    'widget.hydration.onTrailIncludesLineOf': 'Includes {list} \u2014 inside {of} above',
     'widget.hydration.onTrailMlChipAria': 'Log {n} L of {name}',
     'widget.hydration.onTrailMlUseLbl': 'Use',
     'widget.hydration.onTrailMlRefillLbl': 'Refill',
@@ -16881,7 +16888,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.onTrailFound': 'Encontré 0,5 L',
     'widget.hydration.onTrailDrank': 'Bebí 0,5 L',
     'widget.hydration.onTrailSupplyLeftLine': 'quedan {left} L en la mochila · {refill} L encontrados · {used} L bebidos',
-    'widget.hydration.onTrailBarAria': '{logged} de {total} L del agua que llevas ({pct}%)',
+    'widget.hydration.onTrailBarAria': 'quedan {left} de {total} L del agua que llevas \u2014 {pct}% bebido',
+    'widget.hydration.onTrailGatherLine': 'Recoge {n} L por el camino',
+    'widget.hydration.onTrailSharesParentPlanned': '{n} L planificados',
+    'widget.hydration.onTrailIncludesLineOf': 'Incluye {list} \u2014 dentro de {of} de arriba',
     'widget.hydration.onTrailMlChipAria': 'Registrar {n} L de {name}',
     'widget.hydration.onTrailMlUseLbl': 'Usar',
     'widget.hydration.onTrailMlRefillLbl': 'Rellenar',
