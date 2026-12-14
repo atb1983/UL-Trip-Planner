@@ -6067,24 +6067,36 @@ function mountTripDialerWidget(slotEl, props) {
     // logged of the plan's own picks (what the user actually carries).
     var hnpLive = readHnpLive(draft, readCarriedWaterAdjust(draft));
     var _wL = function (v) { return String(Math.round((Number(v) || 0) * 10) / 10); };
+    // WHAT IS LEFT, NOT WHAT WAS EATEN (user request 2026-12-14: "instead of
+    // saying what we consumed, say we have"). A ratio that only climbs towards
+    // the plan answers "how much have I drunk", which is the log's question; the
+    // reader in the trail is asking "what have I got". The litres still in the
+    // bag are the packed plan minus the intake log.
+    var waterLeftL = Math.max(0, (Number(hnpLive.waterPackedL) || 0) - (Number(hnpLive.waterLoggedL) || 0));
     waterTxt = hnpLive.waterPackedL > 0
-      ? _wL(hnpLive.waterLoggedL) + '/' + _wL(hnpLive.waterPackedL) + 'L'
-      : (hnpLive.waterLoggedL > 0 ? _wL(hnpLive.waterLoggedL) + 'L' : '—');
+      ? _t(locale, 'dashboard.widget.tripDialer.waterLeftTxt', '{n}L left').replace('{n}', _wL(waterLeftL))
+      : '—';
     var waterResupplyTxt = hnpLive.waterResupply > 0
       ? _t(locale, 'dashboard.widget.tripDialer.waterResupplyAria', '{n} resupply stops on the way')
         .replace('{n}', String(hnpLive.waterResupply))
       : '';
     var waterAria = hnpLive.waterPackedL > 0
-      ? _t(locale, 'dashboard.widget.tripDialer.waterLogAria', 'Water · {logged} of {packed} L logged')
-        .replace('{logged}', _wL(hnpLive.waterLoggedL)).replace('{packed}', _wL(hnpLive.waterPackedL))
+      ? _t(locale, 'dashboard.widget.tripDialer.waterLeftAria', 'Water · {left} of {packed} L left')
+        .replace('{left}', _wL(waterLeftL)).replace('{packed}', _wL(hnpLive.waterPackedL))
       : _t(locale, 'dashboard.widget.tripDialer.waterLogOnlyAria', 'Water · {logged} L logged')
         .replace('{logged}', _wL(hnpLive.waterLoggedL));
     if (waterResupplyTxt) waterAria += ' · ' + waterResupplyTxt;
-    var mealsTxt = hnpLive.mealsTotal > 0 ? (hnpLive.mealsLogged + '/' + hnpLive.mealsTotal) : '—';
-    var mealsGramsTxt = hnpLive.foodLoggedG > 0 ? (Math.round(hnpLive.foodLoggedG) + ' g') : '';
-    var mealsAria = _t(locale, 'dashboard.widget.tripDialer.mealsBadgeAria', 'Meals · {n} of {t} logged')
-      .replace('{n}', String(hnpLive.mealsLogged)).replace('{t}', String(hnpLive.mealsTotal));
-    if (mealsGramsTxt) mealsAria += ' · ' + mealsGramsTxt;
+    // …and the meals the same way: how many the day still has.
+    var mealsLeft = Math.max(0, (Number(hnpLive.mealsTotal) || 0) - (Number(hnpLive.mealsLogged) || 0));
+    var mealsTxt = hnpLive.mealsTotal > 0
+      ? _t(locale, 'dashboard.widget.tripDialer.mealsLeftTxt', '{n} left').replace('{n}', String(mealsLeft))
+      : '—';
+    // NO GRAMS BESIDE IT: that span was the food already EATEN, which is the
+    // half of the story this cell no longer tells. The remaining mass is not in
+    // the engine's live read, and a second number about the other half would
+    // read as the one the cell states.
+    var mealsAria = _t(locale, 'dashboard.widget.tripDialer.mealsLeftAria', 'Meals · {n} of {t} left')
+      .replace('{n}', String(mealsLeft)).replace('{t}', String(hnpLive.mealsTotal));
     // The engine's figure is a SUGGESTION: a stepped Water Carry wins over it,
     // because that is what the reader is actually carrying.
     var waterTitle = _t(locale, 'dashboard.widget.tripDialer.liveWaterTitle', 'Water to carry for the day');
@@ -6179,7 +6191,7 @@ function mountTripDialerWidget(slotEl, props) {
       // Gated with water on the same plugin — a counter for a feature that is
       // switched off would be a fact about nothing.
       + (isPluginEnabled('hydrationNutrition') ? '<button type="button" class="tp-metric-item" id="tp-metric-meals" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.mealsBadgeTitle', 'Meals logged today')) + '" aria-label="' + _esc(mealsAria) + '"><span aria-hidden="true">🍽️</span> <strong class="tp-metric-badge" data-bind="tp-meals">' + mealsTxt + '</strong>'
-        + (mealsGramsTxt ? '<span class="tp-metric-g" data-bind="tp-meals-g">' + mealsGramsTxt + '</span>' : '') + '</button>' : '')
+        + '</button>' : '')
       // The water figure is the HYDRATION plugin's number, so the cell goes
       // with the plugin: a user who switched Hydration & Nutrition off must not
       // be shown a bare "0.7L" for a feature they do not have (same rule the
@@ -6429,7 +6441,8 @@ function mountTripDialerWidget(slotEl, props) {
   if (isPluginEnabled('weather')) setBind(slotEl, 'tp-sun', (phase === 'active') ? sunTxt : '—');
   if (isPluginEnabled('hydrationNutrition')) setBind(slotEl, 'tp-water', (phase === 'active') ? waterTxt : '—');
   if (isPluginEnabled('hydrationNutrition')) setBind(slotEl, 'tp-meals', (phase === 'active') ? mealsTxt : '—');
-  if (isPluginEnabled('hydrationNutrition')) setBind(slotEl, 'tp-meals-g', (phase === 'active') ? mealsGramsTxt : '');
+  // NO `tp-meals-g` BIND: the eaten-grams span is gone with the logged ratio it
+  // sat beside (user request 2026-12-14), so there is no element to repaint.
   setBind(slotEl, 'tp-elapsed', (phase === 'active') ? elapsedTxt : '—');
   setBind(slotEl, 'tp-base', _t(locale, 'dashboard.widget.tripDialer.base', 'Base: {name}', { name: baseName || '—' }));
   setBind(slotEl, 'tp-day', phase === 'active'
