@@ -2758,8 +2758,10 @@ async function runTests() {
     t.assert(mjsSrc.indexOf("TDC.runTrailAction('trail-water')") !== -1,
       'and it delegates to the Trip Dialer card\u2019s own water action');
     const waterNoBridge = slot.querySelector('[data-bind="tp-water"]');
-    t.assert(waterNoBridge && waterNoBridge.textContent === '0.5L',
-      'no plan to pack against: the cell still states what the log holds (got ' + (waterNoBridge && waterNoBridge.textContent) + ')');
+    // NO PLAN, NO COUNTDOWN: the cell states what is LEFT, and with nothing
+    // packed there is nothing to count down from (user request 2026-12-14).
+    t.assert(waterNoBridge && waterNoBridge.textContent === '—',
+      'no plan to pack against: the cell states no figure rather than the intake (got ' + (waterNoBridge && waterNoBridge.textContent) + ')');
     const elapsed = slot.querySelector('[data-bind="tp-elapsed"]');
     t.assert(elapsed && /^\d{2}:\d{2}:\d{2}$/.test(elapsed.textContent),
       'elapsed timer renders HH:MM:SS from mission_deployed_at (got ' + (elapsed && elapsed.textContent) + ')');
@@ -2770,17 +2772,16 @@ async function runTests() {
     t.assert(mealsIdx !== -1 && waterIdx !== -1 && mealsIdx < waterIdx,
       'the meals badge sits to the LEFT of the water cell (got ' + mealsIdx + ' vs ' + waterIdx + ')');
     const meals = slot.querySelector('[data-bind="tp-meals"]');
-    t.assert(meals && meals.textContent === '1/2',
-      'and states the plan\u2019s own picks, logged of planned (got ' + (meals && meals.textContent) + ')');
-    t.assert(/<button[^>]*id="tp-metric-meals"[^>]*aria-label="Meals · 1 of 2 logged · 250 g"/.test(slot._innerHTML),
-      'with an accessible name that states the ratio and the logged grams in words');
-    const mealsG = slot.querySelector('[data-bind="tp-meals-g"]');
-    t.assert(mealsG && mealsG.textContent === '250 g',
-      'and the logged food mass rides beside the ratio (got ' + (mealsG && mealsG.textContent) + ')');
+    t.assert(meals && meals.textContent === '1 left',
+      'and states the meals the day still HAS, not how many were eaten (got ' + (meals && meals.textContent) + ')');
+    t.assert(/<button[^>]*id="tp-metric-meals"[^>]*aria-label="Meals · 1 of 2 left"/.test(slot._innerHTML),
+      'with an accessible name that states the remainder in words');
+    t.assert(!slot.querySelector('[data-bind="tp-meals-g"]'),
+      'and no eaten-grams span beside it — that was the other half of the story');
     // WATER is logged of PACKED, from the same intake log the panel reads.
     const waterLive = slot.querySelector('[data-bind="tp-water"]');
-    t.assert(waterLive && waterLive.textContent === '0.5L',
-      'the water cell states what the intake log holds (got ' + (waterLive && waterLive.textContent) + ')');
+    t.assert(waterLive && waterLive.textContent === '—',
+      'the water cell states what is left, and this sandbox packs nothing (got ' + (waterLive && waterLive.textContent) + ')');
     // A LOGGED DRINK REPAINTS THE CELL (user report 2026-12-04: "0.8/1.2L but
     // this is not updated after I logged water"). The cell reads the intake log
     // at mount, and logging water announces `td:hnp-consumption-changed` — which
@@ -2801,13 +2802,13 @@ async function runTests() {
       draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2,
     });
     const before = slotLog.querySelector('[data-bind="tp-water"]');
-    t.assert(before && before.textContent === '0.8/1.2L',
-      'the water cell states what the log holds (got ' + (before && before.textContent) + ')');
+    t.assert(before && before.textContent === '0.4L left',
+      'the water cell states what the bag has left (got ' + (before && before.textContent) + ')');
     log.push({ kind: 'water', amountMl: 200 });
     sbLog.sandbox.window.dispatchEvent({ type: 'td:hnp-consumption-changed' });
     const after = slotLog.querySelector('[data-bind="tp-water"]');
-    t.assert(after && after.textContent === '1/1.2L',
-      'a logged drink repaints the ratio instead of keeping the old one (got '
+    t.assert(after && after.textContent === '0.2L left',
+      'a logged drink repaints the remainder instead of keeping the old one (got '
         + (after && after.textContent) + ')');
 
     // THE WEATHER CELL IS A DOOR TOO (user request 2026-11-21): the same
@@ -2861,7 +2862,7 @@ async function runTests() {
     const slot3 = buildMockSlot('slot-trip-dialer-at');
     sb3.sandbox.window.mountTripDialerWidget(slot3, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
     const water3 = slot3.querySelector('[data-bind="tp-water"]');
-    t.assert(water3 && water3.textContent === '0/3.4L',
+    t.assert(water3 && water3.textContent === '3.4L left',
       'hydration bridge: water cell states logged of the canonical packed total (got ' + (water3 && water3.textContent) + ')');
 
     // …and the cell belongs to the PLUGIN: Hydration & Nutrition off means no
