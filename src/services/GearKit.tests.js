@@ -245,18 +245,26 @@ function run() {
     .filter((s) => s.layer === 'shell').map((s) => s.name);
   assert.ok(heavyShells.indexOf('Full Technical Shell') !== -1 && heavyShells.indexOf('Rain Shell') === -1,
     `heavy rain promotes the shell answer (got ${heavyShells.join(', ') || 'none'})`);
-  // The pack liner is HIKING kit (user request): offered on every hike, and on
-  // a walk only when the forecast is wet — so it is no longer a critical-
-  // weather promo. The liner lives in the category that owns the pack, so the
-  // wet-weather requirement and its catalog row share one home.
-  const liner = (act, w) => k.suggestFor('Backpack', 'range8_12', act, 'recommended', 'day', w)
-    .filter((s) => /liner/i.test(s.name)).length;
+  // The pack's waterproofing is WET-WEATHER kit (user question 2026-12-14: "if it
+  // is not raining during the trip this item shouldn't be recommended, right?" —
+  // a clear hike was offered a rain cover). Both rows are offered only when the
+  // forecast is rain or snow, on any activity that can be handed one; the
+  // requirement line beside them is unchanged (a liner is REQUIRED at critical
+  // precipitation).
+  const wetKit = (re, act, w) => k.suggestFor('Backpack', 'range8_12', act, 'recommended', 'day', w)
+    .filter((s) => re.test(s.name)).length;
+  const liner = (act, w) => wetKit(/liner/i, act, w);
+  const cover = (act, w) => wetKit(/cover/i, act, w);
   assert.equal(liner('hiking', heavy), 1, 'heavy rain offers the waterproof pack liner');
-  assert.equal(liner('hiking', { precipMm: 0.4, rainPercent: 25 }), 1,
-    'a hike is offered it whatever the forecast');
-  assert.equal(liner('hiking', 'clear'), 1, '…including a clear day');
+  assert.equal(cover('hiking', heavy), 1, 'and the cover beside it');
+  assert.equal(liner('hiking', { precipMm: 0.4, rainPercent: 25 }), 1, 'a wet hike is offered both');
+  assert.equal(cover('hiking', { precipMm: 0.4, rainPercent: 25 }), 1, '…liner and cover');
+  assert.equal(liner('hiking', 'snow'), 1, 'snow counts as wet too');
+  assert.equal(liner('hiking', 'clear'), 0, 'a dry hike is not offered a liner');
+  assert.equal(cover('hiking', 'clear'), 0, '…and never a rain cover');
   assert.equal(liner('walk', 'clear'), 0, 'a dry walk is not');
   assert.equal(liner('walk', { precipMm: 0.4, rainPercent: 25 }), 1, 'a wet walk is');
+  assert.equal(liner('running', heavy), 0, 'a ride or a run is never handed pack waterproofing');
 
   // ── requiredLayersForBand: the weather-adjusted spec both surfaces use ──
   const base5 = k.requiredLayersForBand('Clothing', 'range5_8', 'clear');
@@ -3131,11 +3139,15 @@ function run() {
   const packKit = (activity, mode, weather) => k
     .suggestFor('Backpack', 'range8_12', activity, mode, 'overnight', weather)
     .map((row) => row.name);
+  // A DRY HIKE IS NOT OFFERED A RAIN COVER (user question 2026-12-14). The rows
+  // are wet-weather kit for every activity that can be handed one.
   const dryHike = packKit('hiking', 'recommended', null);
-  assert.ok(dryHike.indexOf('Waterproof Pack Liner') !== -1,
-    'a hike is offered the waterproof pack liner (dry forecast included)');
-  assert.ok(dryHike.indexOf('Waterproof Pack Cover') !== -1,
-    '…and the waterproof pack cover');
+  assert.equal(dryHike.indexOf('Waterproof Pack Liner'), -1,
+    'a dry hike is not offered the waterproof pack liner');
+  assert.equal(dryHike.indexOf('Waterproof Pack Cover'), -1,
+    '…and never the rain cover');
+  assert.ok(packKit('hiking', 'recommended', 'rain').indexOf('Waterproof Pack Cover') !== -1,
+    'a wet hike is offered the cover');
   assert.equal(packKit('walk', 'recommended', null).indexOf('Waterproof Pack Liner'), -1,
     'a dry walk is not offered pack waterproofing');
   const wetWalk = packKit('walk', 'recommended', 'rain');

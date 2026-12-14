@@ -185,10 +185,18 @@ test('with the simulator off Ultralight lists all its own recommendations', () =
   assert.ok(sleep.indexOf('UL Sleeping Bag') !== -1 && sleep.indexOf('UL Sleeping Pad') !== -1,
     'the ultralight rows are listed beside the ordinary ones (got ' + JSON.stringify(sleep) + ')');
   const carry = chipNames('Backpack', { td_gop_mode: 'ultralight' });
-  ['Running Belt 1 L', 'Trash Bag Liner', 'Daypack 20–25 L', 'Backpack 45–65 L'].forEach((name) => {
+  ['Running Belt 1 L', 'Daypack 20–25 L', 'Backpack 45–65 L'].forEach((name) => {
     assert.ok(carry.indexOf(name) !== -1,
       name + ' is in the ultralight catalogue (got ' + JSON.stringify(carry) + ')');
   });
+  // THE TRASH BAG IS WET-WEATHER KIT (user question 2026-12-14: a dry trip is
+  // not offered pack waterproofing), so a dry column does not list it — and the
+  // same gate is why a wet column does.
+  assert.ok(carry.indexOf('Trash Bag Liner') === -1,
+    'a dry column offers no pack waterproofing (got ' + JSON.stringify(carry) + ')');
+  const wetCarry = chipNames('Backpack', { td_gop_mode: 'ultralight', td_gop_weather: 'rain' });
+  assert.ok(wetCarry.indexOf('Trash Bag Liner') !== -1,
+    'a wet one offers the trash bag liner (got ' + JSON.stringify(wetCarry) + ')');
   assert.ok(carry.indexOf('Waterproof Pack Cover') === -1,
     'and the mode\u2019s own policy still decides the answers — no cover in Ultralight');
 });
