@@ -3522,7 +3522,17 @@
       tabs: scen ? Number(scen.electrolytes || 0) : 0,
       foodKg: scen ? Number(scen.foodKg || 0) : 0,
       petWater: scen ? Number(scen.petWater || 0) : 0,
-      petKcal: scen ? Math.round(Number(scen.petCalories || 0)) : 0
+      petKcal: scen ? Math.round(Number(scen.petCalories || 0)) : 0,
+      // THE ANIMALS' FOOD WEIGHS SOMETHING TOO (user request 2026-12-14:
+      // "include the pet food's weight too"). The hero stated the pet's kcal
+      // alone, so the bag's own mass had a line with no weight in it beside
+      // lines that all carry one. Derived from the same density the plan prices
+      // food with, so the two can never disagree.
+      petFoodKg: scen
+        ? (Number(scen.petFoodKg) > 0
+          ? Number(scen.petFoodKg)
+          : (Math.max(0, Number(scen.petCalories) || 0) / _kcalPerKg()))
+        : 0
     };
     try {
       var rows = _derivedPackRows();
@@ -3609,6 +3619,13 @@
     var food = scen ? Number(perDay(fig.foodKg)).toFixed(2) + ' kg' : '—';
     var petWater = scen && fig.petWater ? Number(perDay(fig.petWater)).toFixed(1) + ' L' : null;
     var petFood = scen && fig.petKcal ? Math.round(perDay(fig.petKcal)).toLocaleString() + ' kcal' : null;
+    // …AND ITS WEIGHT (user request 2026-12-14: "include the pet food's weight
+    // too"). The pet's line is the only hero figure that carried no mass; the
+    // grams ride beside the energy, at the day's share like the kcal above it.
+    if (petFood && fig.petFoodKg > 0) {
+      var petFoodKgDay = perDay(fig.petFoodKg);
+      if (petFoodKgDay > 0) petFood += ' \u00b7 ' + Number(petFoodKgDay).toFixed(2) + ' kg';
+    }
     var hasPets = scen && Array.isArray(scen.pets) && scen.pets.length > 0;
     // The TRIP totals, under each pill — the same figures the pills used to
     // carry alone, stated once the day's share leads.
@@ -3618,7 +3635,8 @@
     var waterTotal = scen ? tripLine(Number(fig.water).toFixed(1) + ' L') : '';
     var petWaterTotal = (scen && fig.petWater) ? tripLine(Number(fig.petWater).toFixed(1) + ' L') : '';
     var petFoodTotal = (scen && fig.petKcal)
-      ? tripLine(Math.round(Number(fig.petKcal)).toLocaleString() + ' kcal') : '';
+      ? tripLine(Math.round(Number(fig.petKcal)).toLocaleString() + ' kcal'
+        + (Number(fig.petFoodKg) > 0 ? ' \u00b7 ' + Number(fig.petFoodKg).toFixed(2) + ' kg' : '')) : '';
     var label = function (dayKey, dayText, totalKey, totalText) {
       return multi ? _t(dayKey, dayText) : _t(totalKey, totalText);
     };
@@ -8250,7 +8268,12 @@
   // re-handed the same rows, a second reconcile and a second repaint for one
   // paint (pinned by "the mount hands the plan rows over once").
   var _planRowsHanded = false;
-  var _ADJUST_STEPS = { water: 0.25, tabs: 1, petWater: 0.1, petFood: 0.01 };
+  // A GRADUAL WATER STEP (user request 2026-12-14: "allow me to change the water
+  // more gradually"). 0.25 L a press asked the person to overshoot the figure
+  // they wanted and step back. A litre is stored and shown to one decimal, so
+  // 0.1 L is the smallest step the row can state — every press moves the number
+  // on screen, and no press can land on an amount the row cannot spell.
+  var _ADJUST_STEPS = { water: 0.1, tabs: 1, petWater: 0.1, petFood: 0.01 };
 
   // ── The plan's stepped amounts, PERSISTED ─────────────────────────────────
   //
@@ -9034,14 +9057,19 @@
   }
 
   /** The over-the-limit chip a Water Carry / Food Rations row wears, or ''. */
-  /** Energy a packed weight buys, from the same density the plan uses. */
-  function _foodKcal(kg) {
+  /** The plan's own food density (kcal per kg), stated once. */
+  function _kcalPerKg() {
     var perKg = 4000;
     try {
       var cfg = (typeof window !== 'undefined') ? window.NUTRITION_CONFIG : null;
       perKg = Number(cfg && cfg.consumables && cfg.consumables.kcalPerKg) || perKg;
     } catch (_) { /* the config's default is the fallback */ }
-    return Math.round(Math.max(0, Number(kg) || 0) * perKg);
+    return perKg;
+  }
+
+  /** Energy a packed weight buys, from the same density the plan uses. */
+  function _foodKcal(kg) {
+    return Math.round(Math.max(0, Number(kg) || 0) * _kcalPerKg());
   }
 
   /** The plan's food carry cap in kg, or NaN when this trip states none. */
