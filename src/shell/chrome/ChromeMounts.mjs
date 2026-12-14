@@ -1953,6 +1953,49 @@ function _humanizeEffectiveType(et) {
 // calls (defensive re-mounts, tests) never stack duplicate bus listeners.
 var _notifBadgeBusWired = false;
 
+// ── The navigation slot's observer ────────────────────────────────────────
+// The slot is the SHELL's; its content belongs to the mounted surface, which
+// moves a live node in and takes it away again. What the shell must know is
+// only "is the slot in use", because that decides whether the app mark keeps
+// its width (Topbar.html: `#shell-topbar.has-crumbs`). A read on `hidden` +
+// child count covers every way it changes — a view filling it, a view clearing
+// it, a view replacing another's control — without either side calling the
+// other. `:has()` would say this in one CSS line, but the project floors at
+// Chrome 90 and `:has()` lands in 105.
+var _topbarCrumbObs = null;
+var _topbarCrumbRoot = null;
+
+function _syncTopbarCrumbState() {
+  try {
+    var bar = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('shell-topbar') : null;
+    if (!bar || !bar.classList) return;
+    var slot = document.getElementById('topbar-crumbs');
+    var filled = !!(slot && slot.hidden === false && slot.children && slot.children.length > 0);
+    if (filled) bar.classList.add('has-crumbs');
+    else bar.classList.remove('has-crumbs');
+  } catch (_) { /* presentation only */ }
+}
+
+function _observeTopbarCrumbs(container) {
+  var slot = container && typeof container.querySelector === 'function'
+    ? container.querySelector('#topbar-crumbs') : null;
+  if (!slot) return;
+  if (_topbarCrumbRoot !== slot) {
+    // One observer per slot NODE: a defensive re-mount replaces the markup, and
+    // an observer bound to the old slot would watch a detached element forever.
+    try { if (_topbarCrumbObs && typeof _topbarCrumbObs.disconnect === 'function') _topbarCrumbObs.disconnect(); } catch (_) {}
+    _topbarCrumbObs = null;
+    if (typeof MutationObserver === 'function') {
+      try {
+        _topbarCrumbObs = new MutationObserver(function () { _syncTopbarCrumbState(); });
+        _topbarCrumbObs.observe(slot, { childList: true, attributes: true, attributeFilter: ['hidden'] });
+      } catch (_) { _topbarCrumbObs = null; }
+    }
+    _topbarCrumbRoot = slot;
+  }
+  _syncTopbarCrumbState();
+}
+
 function globalMountTopbar(container) {
   if (!container) return;
   container.innerHTML = `
@@ -1972,8 +2015,10 @@ function globalMountTopbar(container) {
         the content, so a repaint of this template (weather, network, avatar)
         never deletes a view's wiring: the view MOVES its live node, it does
         not ask the topbar to re-create it. Empty and hidden until a view
-        fills it; the view also clears it when it leaves. Styles live in
-        Topbar.html (.topbar-crumbs).
+        fills it; the view also clears it when it leaves. Both surfaces move
+        their WHOLE head in (the Trip Designer its .canvas-head, journey band
+        included). Styles live in Topbar.html (.topbar-crumbs), and while the
+        slot is in use, the has-crumbs class drops the app mark.
       -->
       <div class="topbar-crumbs" id="topbar-crumbs" hidden></div>
       <div class="topbar-right">
@@ -2004,6 +2049,12 @@ function globalMountTopbar(container) {
       </div>
     </div>
   `;
+
+  // The brand steps aside while a surface fills the navigation slot (one row
+  // of chrome, and the app mark stops earning its width next to a strip that
+  // names the surface itself). Observed here, in the slot's OWNER, so no view
+  // has to know the topbar's classes.
+  try { _observeTopbarCrumbs(container); } catch (_) { /* presentation only */ }
 
   // The markup starts hidden to avoid a flash before plugin state is known.
   // Resolve it immediately after mount so an enabled plugin is not left

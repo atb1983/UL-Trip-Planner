@@ -1042,6 +1042,23 @@
   }
   #shell-topbar .topbar-crumbs[hidden] { display: none !important; }
 
+  /* ── The brand steps aside for a surface's own strip ─────────────────
+     While a surface parks its way out in the slot, the app mark (logo +
+     "TRIP DIALED") stops earning its width: the strip already says where the
+     reader is, and its own ← Home is the way back to the dashboard (user
+     request 2026-12-14: "shall we hide the trip dialer icon and text if we are
+     in the active trip? so the topbar is simpler ?"). The status dot STAYS —
+     the network control lives in it, and its LED + state word are how an
+     offline app says so without colour alone. The class is set by the topbar's
+     own observer (`_observeTopbarCrumbs` in ChromeMounts.mjs), never by a view. */
+  #shell-topbar.has-crumbs .topbar-brand-icon,
+  #shell-topbar.has-crumbs .topbar-brand-text {
+    display: none !important;
+  }
+  /* With the mark gone the status dot becomes the row's first item, so it
+     keeps the gap the brand used to supply. */
+  #shell-topbar.has-crumbs .topbar-left { gap: 0 !important; }
+
   /* A hoisted head keeps the classes its own view styles, so its box is
      neutralized here: this strip is 34px and the canvas head's dashed divider
      + 4px padding would draw a second chrome edge inside it. Its children
