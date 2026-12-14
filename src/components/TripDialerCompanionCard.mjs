@@ -1491,9 +1491,11 @@ function _renderOnTrailCard(params, phase) {
       if (_isDepartureStop) {
         // SAY WHICH END THIS IS. The label names the start for the same reason it
         // names the final destination at the far end: the reader has to know what
-        // the press records, and "Check in · Ciudad Real" said neither.
-        _checkinFullLbl = _tdccT('widget.tripRoute.checkInStartDest', 'Check in \u00b7 Start destination \u00b7 {name}', { name: _nextName });
-        _checkinText = _tdccT('widget.tripRoute.checkInStartDestShort', 'Check in \u00b7 Start destination');
+        // the press records, and "Check in · Ciudad Real" said neither. The word
+        // is START, not "Start destination" (user direction 2026-12-14): a
+        // departure is where the walk begins, so it is not a destination at all.
+        _checkinFullLbl = _tdccT('widget.tripRoute.checkInStartDest', 'Check in \u00b7 Start \u00b7 {name}', { name: _nextName });
+        _checkinText = _tdccT('widget.tripRoute.checkInStartDestShort', 'Check in \u00b7 Start');
       } else if (_isFinalStop) {
         var _retName = _nextName;
         if (_isReturnStop && _retName && !/^return to\s/i.test(_retName) && !/^volver a\s/i.test(_retName)) {

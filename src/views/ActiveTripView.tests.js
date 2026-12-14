@@ -16224,8 +16224,10 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     tester.assert(/at\.timeline\.checkInStartAria/.test(atViewSrc)
       && /at\.timeline\.checkInFinalAria/.test(atViewSrc),
       'the start and the finish each name their end of the trip');
-    tester.assert(/aria-label="Check in \u00b7 Start destination \u00b7 /.test(spSlot),
-      'and the start row\u2019s press says \u201cStart destination\u201d (got ' + spSlot.slice(0, 260) + ')');
+    // "START", NOT "START DESTINATION" (user direction 2026-12-14): a departure
+    // is the start of the walk, and the word names that end.
+    tester.assert(/aria-label="Check in \u00b7 Start \u00b7 /.test(spSlot),
+      'and the start row\u2019s press says \u201cStart\u201d (got ' + spSlot.slice(0, 260) + ')');
     tester.assert(spSlot.indexOf('Final destination') === -1,
       'while no start row is ever called the final destination');
     tester.assert(placeHost.innerHTML.indexOf('data-at-tl-kind="startPoint"') === -1,

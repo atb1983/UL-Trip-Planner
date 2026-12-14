@@ -13447,7 +13447,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         // …AND THE DEPARTURE NAMES ITS END TOO, so a place that is both the start
         // and the finish reads as the start while nothing is logged.
         ctaHint = spPlace
-          ? _atT('at.timeline.checkInStartAria', 'Check in \u00b7 Start destination \u00b7 {name}', { name: spPlace })
+          ? _atT('at.timeline.checkInStartAria', 'Check in \u00b7 Start \u00b7 {name}', { name: spPlace })
           : _atT('at.timeline.checkInStartHint', 'Check in at your departure point');
         ctaAria = ctaHint;
         ctaWide = true;
