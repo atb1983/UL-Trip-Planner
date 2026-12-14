@@ -752,6 +752,41 @@ function persistActiveTab(tabId) {
 }
 
 /**
+ * AUTO-HIDE: PICKING A TAB PUTS THE RAIL AWAY.
+ *
+ * The auto-hide rail is revealed by `#shell-rail:hover` / `:focus-within`
+ * (Shell.html). A press focuses the tab button it pressed, so the rail stayed
+ * revealed after the user had already chosen — the panel opened behind a rail
+ * that would not go away until they clicked somewhere else (user report
+ * 2026-12-14: "if autohide (the sidebar) and tapping on any of the options,
+ * i.e. hydration … we need to hide the sidebar").
+ *
+ * The press RELEASES focus, it does not change the behavior: the rail is still
+ * auto-hide, and the pointer still holds it open while it rests on it (hover is
+ * what the mode promises). Only a POINTER press releases — a button activated
+ * from the keyboard fires a click too, with `detail === 0`, and those users
+ * must keep focus on the tab they are on.
+ */
+function _wireAutoHideRelease(container) {
+  if (!container || container.__tdAutoHideReleaseWired) return;
+  if (typeof container.addEventListener !== 'function') return;
+  container.__tdAutoHideReleaseWired = true;
+  container.addEventListener('click', function (event) {
+    if (!event || event.detail === 0) return;
+    var target = event.target;
+    var tab = target && typeof target.closest === 'function' ? target.closest('.rail-tab') : null;
+    if (!tab) return;
+    try {
+      var shell = document.getElementById('shell');
+      if (!shell || !shell.classList || !shell.classList.contains('sidebar-auto-hide')) return;
+      var active = document.activeElement;
+      if (active && active !== tab && container.contains && !container.contains(active)) return;
+      if (active && typeof active.blur === 'function') active.blur();
+    } catch (_) { /* a host without focus APIs keeps the rail as it was */ }
+  }, true);
+}
+
+/**
  * Activate a tab — sets aria-selected="true" on the chosen button +
  * "false" on the others. Pure DOM mutation; no bus event for P1.3
  * (canvas re-mount lands in P2/P3/P4).
@@ -1045,6 +1080,9 @@ function globalMountRail(container) {
       return;
     }
     container.style.display = '';
+    // Auto-hide: a press on a tab releases the reveal that the press itself
+    // created (`:focus-within`). Wired once per container, whatever mode draws.
+    _wireAutoHideRelease(container);
 
     const isDashboard = mode === 'dashboard';
     const isDeployed = mode === 'deployed';
