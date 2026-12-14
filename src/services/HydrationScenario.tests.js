@@ -103,7 +103,7 @@ function assert(condition, message) {
       // A hand-written fixture must carry the CURRENT shape version, or it is
       // not a plan to quote at all (see FROZEN_PLAN_VERSION): this block is
       // about the stepped overlay, not about version handling.
-      v: 6, deployStamp: 1700000000000, at: 1700000000000,
+      v: 7, deployStamp: 1700000000000, at: 1700000000000,
       result: { humanWater: 4.4, totalWater: 4.4, electrolytes: 6, foodKg: 0.8, cookWaterL: 0 },
     }),
     'td_hnp_plan_adjust': JSON.stringify({ 'trip:1': { water: 1.1 } }),
@@ -1183,8 +1183,8 @@ function assert(condition, message) {
 
     // …and the snapshot that could not state them is retired, so the trip
     // re-derives instead of quoting the loss forever.
-    assert(sb.FROZEN_PLAN_VERSION === 6,
-      'the frozen plan version moved to 6 (got ' + sb.FROZEN_PLAN_VERSION + ')');
+    assert(sb.FROZEN_PLAN_VERSION === 7,
+      'the frozen plan version moved to 7 (got ' + sb.FROZEN_PLAN_VERSION + ')');
   })();
 
   // A RE-STATEMENT MUST NOT DELETE AN ANIMAL THE PLAN RECORDS (user report
@@ -3338,7 +3338,7 @@ function loadDashboardSandbox(store, extraWindow) {
 (function resetTripPlanRemovesTheSnapshotAndOnlyThat() {
   const memory = new Map([
     ['mission_deployed_at', String(Date.now())],
-    ['td_hnp_frozen_plan', JSON.stringify({ v: 6, deployStamp: 1, at: 1, result: { totalWater: 9 } })],
+    ['td_hnp_frozen_plan', JSON.stringify({ v: 7, deployStamp: 1, at: 1, result: { totalWater: 9 } })],
     ['td_hnp_plan_adjust', JSON.stringify({ 'id:trip-1': { water: 2 } })],
   ]);
   const window = {
@@ -3755,6 +3755,40 @@ function loadDashboardSandbox(store, extraWindow) {
   // The band's own sentence then states the same gather as the resupply block.
   const said = sandbox.waterStatement(stale);
   assert(said.gatherL === 8.9, 'the statement states it once (got ' + said.gatherL + ')');
+})();
+
+(function aLegPricesTheCookingWaterToo() {
+  // User report 2026-12-14: the resupply block said "gather 1.9 L" while its own
+  // tile and the pack's band said 0.1 L for one trip. The legs were priced from
+  // `waterPerDay` — the DRINKING figure — so the cooking & soaking water a day
+  // needs was never restocked: a 4.9 L bag under a 3 L cap has 1.9 L to find.
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const res = sandbox.calculateScenario(Object.assign(
+    sandbox.tripDraftScenario({
+      origin: 'Sierra', activity: 'hike', intensity: 'high', durationDays: 1,
+      durationHours: 6, distance: 25, waterCarryCapacityL: 1.2
+    }), { cookWaterL: 1.8 }));
+  assert(res.cookWaterL === 1.8, 'precondition: the plan carries cooking water (got ' + res.cookWaterL + ')');
+  const legs = res.resupply.legsNeedingResupply;
+  assert(legs.length > 0, 'precondition: the day overflows its carry cap');
+  const cap = Number(res.resupply.waterCarryCapacityL);
+  const short = legs.reduce((a, l) => a + (Number(l.waterShortfallL) || 0), 0);
+  // The DRINKING figure fits the bag on its own, so any shortfall at all is the
+  // cooking water the old leg math left out.
+  const cookFree = Math.max(0, res.totalWater - cap);
+  assert(short > 0 && short > cookFree,
+    'the leg restocks the cooking water, not the drinking figure alone (got ' + short
+      + ' L against a drinking-only ' + Math.round(cookFree * 10) / 10 + ' L)');
+  const expected = Math.round((res.resupply.waterToCarryL - cap) * 10) / 10;
+  assert(Math.abs(short - expected) < 0.05,
+    'and it is the bag minus the cap (got ' + short + ' L, expected ' + expected + ' L)');
+  // The tile, the block and the pack's band all read this one answer.
+  const summary = sandbox.resupplySummary(res);
+  assert(summary && Math.abs(summary.waterToGatherL - expected) < 0.05,
+    'so `resupplySummary` states the same figure (got ' + (summary && summary.waterToGatherL) + ')');
 })();
 
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
