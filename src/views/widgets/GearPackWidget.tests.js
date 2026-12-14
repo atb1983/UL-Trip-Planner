@@ -12572,6 +12572,56 @@ async function runTests() {
     t.assert(checklist['Puffy Jacket'] === undefined, 'old packed flag removed');
   });
 
+  await tester.group("swap rows draw each item's own mark, not one box for all (user report)", (t) => {
+    // User report 2026-12-14: "it is missing the stroke svgs or images of the
+    // items". With no photo, every candidate had its glyph REPLACED by the
+    // CATEGORY's stroke mark — and a pack's category mark is a box — so a
+    // running belt and four different backpacks drew the same tile. The photo
+    // still wins, and the category mark answers only a row that states nothing
+    // more specific (the generic 📦).
+    const sb = buildSandbox({
+      packedItems: { 'Puffy Jacket': true },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'Down jacket', category: 'Clothing', weight: 280,
+            imageUrl: 'https://example.test/pack.jpg' },
+          { name: 'Fleece Pullover', category: 'Clothing', weight: 320 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const { overlay, tbody } = buildSwapOverlayMock();
+    slot._els['.gp-swap-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    // A taxonomy that DOES answer a category mark, so the old code would have
+    // drawn it. The stub is what the regression looked like on screen.
+    sb.sandbox.window.GearTaxonomy = {
+      iconSvg() { return '<svg class="gp-box-fallback"></svg>'; },
+      subIconSvg() { return ''; },
+    };
+    slot._card.fire('click', {
+      target: {
+        closest: function (sel) {
+          return sel === '[data-gp-swap]'
+            ? { getAttribute: function () { return 'Puffy Jacket'; } }
+            : null;
+        },
+      },
+    });
+    t.assert(overlay.hidden === false && tbody.innerHTML.indexOf('gp-row') !== -1,
+      'precondition: the picker drew its candidate rows');
+    t.assert(tbody.innerHTML.indexOf('https://example.test/pack.jpg') !== -1,
+      'a candidate with a picture draws the picture (got '
+        + JSON.stringify((tbody.innerHTML.match(/<img[^>]*src="[^"]*"/g) || []).join(' | ')) + ')');
+    t.assert(tbody.innerHTML.indexOf('gp-box-fallback') === -1,
+      'a candidate with no picture keeps its own mark instead of the category\u2019s mark (got '
+        + JSON.stringify((tbody.innerHTML.match(/gp-box-fallback/g) || []).length) + ')');
+    t.assert(tbody.innerHTML.indexOf('Fleece Pullover') !== -1,
+      'precondition: the no-picture candidate is listed');
+  });
+
   await tester.group('Detail popover: Swap → in-widget drawer, Edit/Full Details → item modal', async (t) => {
     // Markup: owned-item popover buttons carry dedicated hooks instead of the
     // open-gear-closet fallthrough (which only opened the gear panel).

@@ -1640,6 +1640,14 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         subcategory: cSub,
         weight: grams,
         icon: _thumb(c),
+        // THE ITEM'S OWN PICTURE COMES WITH IT (user report 2026-12-14: "it is
+        // missing the stroke svgs or images of the items"). This entry kept
+        // the name, category and weight but dropped the picture, so the
+        // drawer could only ever draw a glyph — and the glyph fallback below
+        // then replaced that with the category's mark. `_itemVisual` reads
+        // these fields first, so the row shows what the closet shows.
+        photo: String(c.imageUrl || c.imgUrl || c.photoUrl || c.image || c.photo || '').trim(),
+        emoji: String(c.emoji || c.icon || '').trim(),
         delta: grams - srcGrams,
         // Cold warning: the SAME rule the row paints and the apply path reads
         // (`_gpTempWarn` — GearKit band vs the trip low). The drawer used to
@@ -2204,8 +2212,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         _catCell = '<td class="gp-cell-cat"><span class="gp-cell-cat-main">' + (_cCatIco ? _cCatIco + ' ' : '') + _esc(_cCatLbl) + '</span>' +
           (_cSubLbl ? '<span class="gp-cell-cat-sub"> \u00B7 ' + (_cSubIco ? _cSubIco + ' ' : '') + _esc(_cSubLbl) + '</span>' : '') + '</td>';
       }
+      // THE ITEM'S OWN MARK SURVIVES (user report 2026-12-14: "it is missing
+      // the stroke svgs or images of the items"). With no photo this replaced
+      // whatever glyph the item had with the CATEGORY's stroke mark — and a
+      // pack's category mark is a box, so a running belt and four different
+      // backpacks all drew one identical tile. The item's own mark is the
+      // answer; the category's stroke mark answers only a row that states
+      // nothing more specific, which is the generic 📦.
       var _swapVisual = _itemVisual(it, _catOfItem(it), { cls: 'gp-swap-thumb-img' });
-      if (_swapVisual && _swapVisual.charAt(0) !== '<') {
+      var _swapGeneric = (!_swapVisual || _swapVisual === '\uD83D\uDCE6');
+      if (_swapGeneric) {
         var _swapSvg = '';
         try {
           var _txSvg = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
