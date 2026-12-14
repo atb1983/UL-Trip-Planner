@@ -457,7 +457,24 @@
     var state = _dayState(todayISO());
     var progress = _progress(items, _dayKey(todayISO()));
     var totals = onTrailTotals(items, state, progress);
-    var supply = onTrailSupply(items, state, progress, _readIntake(_dayKey(todayISO())), _plannedWaterL());
+    var entries = _readIntake(_dayKey(todayISO()));
+    var supply = onTrailSupply(items, state, progress, entries, _plannedWaterL());
+    // THE TABS THE PACK HOLDS AND THE ONES THE DAY TOOK (user request 2026-12-14:
+    // the card's pips "should be full … until we start logging items"). A pip is
+    // a tablet in the pack, so it is lit until the LOG takes it — the plan's own
+    // countdown ("4/5 left") states what the row is asking about, not what was
+    // measured, and a bar drawn from it lit a tablet nobody had taken.
+    var tabsTotal = 0;
+    var tabsLogged = 0;
+    var tabsRowName = '';
+    for (var ti = 0; ti < items.length; ti++) {
+      var itT = items[ti];
+      if (!itT || !itT.name) continue;
+      if (onTrailCategory(itT) !== 'electrolytes') continue;
+      tabsTotal += Math.max(1, Math.round(Number(onTrailUnits(itT.name)) || 0));
+      tabsLogged += Math.max(0, Math.round(Number(sumRowUnits(entries, itT.name)) || 0));
+      if (!tabsRowName) tabsRowName = String(itT.name);
+    }
     return {
       hasPlan: items.length > 0,
       waterLeftL: supply.leftL,
@@ -476,6 +493,11 @@
       petMealsTotal: totals.petMealsTotal,
       petKcalLogged: totals.petKcalLogged,
       petKcalTotal: totals.petKcalTotal,
+      // The electrolyte row's own count, its logged units and the row the card
+      // presses when the walker takes a tab.
+      tabsTotal: tabsTotal,
+      tabsLogged: tabsLogged,
+      tabsRowName: tabsRowName,
       logged: totals.logged,
       total: totals.total
     };

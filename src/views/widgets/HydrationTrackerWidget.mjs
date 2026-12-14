@@ -37,7 +37,7 @@ import { mealPlanLineHtml, wireMealPlanLine } from '/js/widgets/MealPlanDoorway.
 // meals (and hands a meal to the planner's step-by-step). It reads the
 // planner's own row list and the consumption store, so the card's count and the
 // dialog's ticks are one log.
-import { openOnTrailDialog, onTrailCardSummary, logOnTrailUse, undoOnTrailUse, onTrailQuickAmounts, toggleOnTrailItem } from '/js/widgets/HydrationOnTrailDialog.mjs';
+import { openOnTrailDialog, onTrailCardSummary, logOnTrailUse, undoOnTrailUse, onTrailQuickAmounts, toggleOnTrailItem, logOnTrailUnits } from '/js/widgets/HydrationOnTrailDialog.mjs';
 import { openResupplyDialog } from '/js/widgets/ResupplyDialog.mjs';
 import { renderTripFuelSummary } from '/js/widgets/TripFuelSummary.mjs';
 // The verdict (AUTO owns the rows / MANUAL = checklist presence) and the
@@ -1114,12 +1114,21 @@ var CSS = ''
     var t = String(text || '');
     var m = /(\d+)\s*\/\s*(\d+)/.exec(t);
     if (!m) m = /(\d+)\s+of\s+(\d+)/i.exec(t);
+    if (m) {
+      var left = Number(m[1]);
+      var total = Number(m[2]);
+      if (!isFinite(left) || !isFinite(total) || !(total > 0)) return null;
+      if (left > total) left = total;
+      return { left: Math.max(0, left), total: total };
+    }
+    // "Take 1 electrolyte tab · 4 left" (the row's wording since 2026-12-14):
+    // it states what stays in the pack and no total, so the pack's own count
+    // comes from the summary and this only says how many the plan leaves.
+    m = /(\d+)\s+left\b/i.exec(t);
     if (!m) return null;
-    var left = Number(m[1]);
-    var total = Number(m[2]);
-    if (!isFinite(left) || !isFinite(total) || !(total > 0)) return null;
-    if (left > total) left = total;
-    return { left: Math.max(0, left), total: total };
+    var only = Number(m[1]);
+    if (!isFinite(only) || only < 0) return null;
+    return { left: Math.max(0, only), total: 0 };
   }
 
   /** The meal a food recommendation names, ONLY when its guide has steps. */
@@ -1346,24 +1355,29 @@ var CSS = ''
       capRight = '';
     } else if (isTabs) {
       // FIVE TABS, FIVE MARKS (user request 2026-12-14: "we need the progress bar
-      // in this case with 5 elements"). "4/5" is a count the reader has to hold
-      // in their head; the same statement as marks shows at a glance how much of
-      // the pack is used. The fraction is the row's own wording — the title is
-      // what the card prints — and a row that states no total draws no bar.
+      // in this case with 5 elements"). A pip is a tablet STILL IN THE PACK, so
+      // the bar is full until the day's log takes one (user request 2026-12-14:
+      // "the progress bar should be full … until we start logging items"). Drawn
+      // from the row's own countdown it lit a tablet nobody had taken, and a card
+      // that said "4/5" over a full pack read as a bar that did not move.
       var tabsFrac = _tabsFraction(title);
-      if (tabsFrac && tabsFrac.total > 0 && tabsFrac.total <= 20) {
-        var taken = Math.max(0, Math.min(tabsFrac.total, tabsFrac.total - tabsFrac.left));
+      var tabsTotal = Math.round(Number(s && s.tabsTotal) || 0) || (tabsFrac ? tabsFrac.total : 0);
+      if (tabsTotal > 0 && tabsTotal <= 20) {
+        var tabsLogged = Math.max(0, Math.round(Number(s && s.tabsLogged) || 0));
+        var tabsInPack = (Number(s && s.tabsTotal) > 0)
+          ? Math.max(0, tabsTotal - tabsLogged)
+          : (tabsFrac ? tabsFrac.left : tabsTotal);
         var pips = '';
-        for (var tp = 0; tp < tabsFrac.total; tp++) {
-          pips += '<i class="ht-pip' + (tp < taken ? ' is-on' : '') + '"></i>';
+        for (var tp = 0; tp < tabsTotal; tp++) {
+          pips += '<i class="ht-pip' + (tp < tabsInPack ? ' is-on' : '') + '"></i>';
         }
-        var pipsAria = _t('widget.hydration.pipsTabsAria', '{taken} of {total} electrolyte tabs used')
-          .replace('{taken}', String(taken)).replace('{total}', String(tabsFrac.total));
+        var pipsAria = _t('widget.hydration.pipsTabsAria', '{left} of {total} electrolyte tabs left')
+          .replace('{left}', String(tabsInPack)).replace('{total}', String(tabsTotal));
         // A bar is not read aloud: the marks are PICTURES, so the sentence rides
         // the group's own name and the class carries the state for CSS only.
-        meter = '<span class="ht-pips" data-ht-pips="' + taken + ':' + tabsFrac.total + '" role="img"'
+        meter = '<span class="ht-pips" data-ht-pips="' + tabsInPack + ':' + tabsTotal + '" role="img"'
           + ' aria-label="' + _esc(pipsAria) + '">' + pips + '</span>';
-        low = tabsFrac.left <= 0;
+        low = tabsInPack <= 0;
       }
     } else {
       // THE ANIMALS' SUPPLY IS NOT THE WALKER'S (user report 2026-12-13: a
@@ -1374,8 +1388,13 @@ var CSS = ''
       // has no pet figures yet it states NONE of its own rather than borrowing
       // numbers about the walker's meals.
       var petRow = kind === 'petFood';
-      var mealsTotal = Number(s && (petRow ? s.petMealsTotal : s.mealsTotal)) || 0;
-      var mealsLeft = Number(s && (petRow ? s.petMealsLeft : s.mealsLeft)) || 0;
+      // A WATER ROW STATES NO MEALS (user report 2026-12-14: "if water we don't
+      // need to mention meals here" — the animals' bottle read "2 of 2 meals
+      // left · 3.200 kcal left", which is the food card's business). The pet's
+      // water lives on the water card; its FOOD keeps its own counters.
+      var mealRow = kind !== 'petWater';
+      var mealsTotal = mealRow ? (Number(s && (petRow ? s.petMealsTotal : s.mealsTotal)) || 0) : 0;
+      var mealsLeft = mealRow ? (Number(s && (petRow ? s.petMealsLeft : s.mealsLeft)) || 0) : 0;
       low = mealsTotal > 0 && mealsLeft === 0;
       // NO BAR for meals: a 3→0 count is not a tank, and the bar was a second
       // shape for the same two numbers (user request 2026-12-04).
@@ -1388,8 +1407,8 @@ var CSS = ''
       }
       // The energy the old left-hand line stated ("1.300 kcal left") rides here
       // now: it is the food card's own figure, so it belongs in its caption.
-      var kcalTotal = Number(s && (petRow ? s.petKcalTotal : s.kcalTotal)) || 0;
-      var kcalLogged = Number(s && (petRow ? s.petKcalLogged : s.kcalLogged)) || 0;
+      var kcalTotal = mealRow ? (Number(s && (petRow ? s.petKcalTotal : s.kcalTotal)) || 0) : 0;
+      var kcalLogged = mealRow ? (Number(s && (petRow ? s.petKcalLogged : s.kcalLogged)) || 0) : 0;
       if (kcalTotal > 0) {
         var kcalLeft = Math.max(0, Math.round(kcalTotal - kcalLogged));
         capRight = (petRow
@@ -1737,6 +1756,29 @@ var CSS = ''
           return;
         }
       }
+      // A TAB IS CONSUMED, NOT EXPLAINED (user request 2026-12-14: "the log cta
+      // should 'consume' the item"). The press writes the pack's own row through
+      // the log's ONE owner, so the pips, the plan's count and the timeline row
+      // all move together — the sheet was an extra step for a one-tablet act.
+      if (group === 'electrolytes') {
+        var tabRow = '';
+        try { tabRow = String((onTrailCardSummary() || {}).tabsRowName || ''); } catch (_) { tabRow = ''; }
+        var tookTab = 0;
+        try {
+          tookTab = (tabRow && typeof logOnTrailUnits === 'function')
+            ? (logOnTrailUnits(tabRow, 1) || 0) : 0;
+        } catch (_) { tookTab = 0; }
+        if (tookTab > 0) {
+          try {
+            if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+              window.globalShowToast(_t('widget.hydration.tabDone', '\u26A1 Logged {n} electrolyte tab')
+                .replace('{n}', String(tookTab)));
+            }
+          } catch (_) { /* no toast seam */ }
+          try { mountHydrationTrackerWidget(_htHydSlot, _htHydProps); } catch (_) { /* no slot */ }
+          return;
+        }
+      }
       // No seam to log with, or an advice that names no planner item: the sheet
       // is the honest fallback, never a press that does nothing.
       try { openOnTrailDialog({ group: group }); } catch (_) { /* no dialog seam */ }
@@ -1761,6 +1803,18 @@ var CSS = ''
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !_htHydDocWired) {
       _htHydDocWired = true;
       document.addEventListener('td:hydration-changed', function () {
+        if (_htHydSlot) mountHydrationTrackerWidget(_htHydSlot, _htHydProps);
+      });
+      // WHAT THE DAY TOOK, FROM ANY SURFACE (user report 2026-12-14: "I consumed
+      // [the tab in the timeline] but [the card] … is not updated"). The next
+      // card asks the timeline for the day's first open item, and the day's log
+      // is the consumption store — which announces every write. Nothing was
+      // bound to it, so the card kept asking for the tablet already taken until
+      // the panel remounted.
+      document.addEventListener('td:hnp-consumption-changed', function () {
+        if (_htHydSlot) mountHydrationTrackerWidget(_htHydSlot, _htHydProps);
+      });
+      document.addEventListener('td:intake-changed', function () {
         if (_htHydSlot) mountHydrationTrackerWidget(_htHydSlot, _htHydProps);
       });
       // …and when the PLANNER steps Water Carry / electrolytes: those are plan
