@@ -182,6 +182,17 @@ function _preStartIntakeSummary() {
                 }
               }
             }
+            // THE ENGINE'S RE-STOCK IS THE ONE ANSWER (user report 2026-12-14:
+            // the resupply block said "gather 1.9 L" while this tile said
+            // 0.1 L for one trip). `resupplySummary` is what the block prints
+            // and what the pack's plan band prints, so the tile reads it too
+            // instead of pricing the bag a third way.
+            if (typeof hsc.resupplySummary === 'function') {
+              var _rsSum = hsc.resupplySummary(res);
+              if (_rsSum && Number(_rsSum.waterToGatherL) > 0 && _steppedPack == null) {
+                waterShort = Number(_rsSum.waterToGatherL);
+              }
+            }
           } catch (_) { /* keep the legs' sum */ }
           if (waterShort > 0 || foodShort > 0) {
             out.resupplyNeeded = true;

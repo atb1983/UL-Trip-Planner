@@ -1165,9 +1165,18 @@ function calculateScenario(input) {
   // second copy that drifts the first time a boundary changes. The overflowing
   // subset stays `legsNeedingResupply`, which is what the plan text reads.
   var resupplyAllLegs = [];
+  // A LEG IS MEASURED AGAINST THE WHOLE BAG, not the drinking figure (user
+  // report 2026-12-14: the resupply block said "gather 1.9 L" while its own tile
+  // and the pack's band said 0.1 L for one trip). `waterPerDay` prices DRINKING
+  // only, so a cook-and-soak trip's 1.80 L of cooking water was never restocked:
+  // a 4.9 L bag under a 3 L cap has 1.9 L to find, and the legs priced 0.1 L.
+  // `waterToCarry` is the load the caps above are compared with (drinking +
+  // cooking + the animals' bottles), and the food legs already read the same
+  // way (`foodToCarry / tripDays`), so the split prices one bag.
+  var waterCarryPerDay = (tripDays > 0) ? (waterToCarry / tripDays) : 0;
   for (var li = 0; li < numLegs; li++) {
     var legDays = tripDays * (boundaries[li + 1] - boundaries[li]);
-    var needWater = waterPerDay * legDays;
+    var needWater = waterCarryPerDay * legDays;
     var needFood = foodCarryPerDay * legDays;
     resupplyAllLegs.push({
       leg: li + 1,
@@ -2492,7 +2501,13 @@ var FROZEN_PLAN_KEY = 'td_hnp_frozen_plan';
 // cook figure was never stated; this version discards the snapshots taken while
 // it did, and each trip re-derives a complete plan — meals' water included — on
 // its next paint.
-var FROZEN_PLAN_VERSION = 6;
+// Version 7: a v6 snapshot's resupply legs were priced from the DRINKING figure
+// alone, so a cook-and-soak trip's cooking water was never restocked — the block
+// said "gather 1.9 L" while the tile and the pack's band said 0.1 L for the same
+// trip (user report 2026-12-14). The legs are measured against the whole bag
+// now, and this version discards the snapshots priced the old way so each trip
+// re-derives legs that state what it really has to pick up.
+var FROZEN_PLAN_VERSION = 7;
 
 function deployedStamp(store) {
   try {
