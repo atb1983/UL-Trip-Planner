@@ -431,8 +431,12 @@ export function renderTripFuelSummary(opts) {
     if (_hnpPanel && typeof _hnpPanel.planWaterCarryL === 'function') {
       var _steppedPack = Number(_hnpPanel.planWaterCarryL());
       if (isFinite(_steppedPack) && _steppedPack > 0) {
-        if (_steppedPack > needL) needL = _steppedPack;
+        // THE STEPPED FIGURE IS THE BAG, NOT THE PLAN (user report 2026-12-14:
+        // the tile read "0 L drunk · 3 L in plan" on a trip whose plan needs
+        // 4.9 L). Raising `needL` to the carry made the bag quote itself as the
+        // plan. It only stands in for a plan that states no total at all.
         packL = _steppedPack;
+        if (!(needL > 0)) needL = _steppedPack;
         gatherL = Math.max(0, Math.round((needL - packL) * 10) / 10);
       }
     }
@@ -453,7 +457,12 @@ export function renderTripFuelSummary(opts) {
     // need: the rest is picked up on the way and was never in the pack.
     if (packL > 0) {
       waterLeft = Math.max(0, packL - (Number(logged.waterL) || 0));
-      waterProg = _againstPlan(logged.waterL, packL, 'L', 'widget.nearbyTrails.fuelDrunk', 'drunk');
+      // …BUT THE LINE UNDER IT SAYS "in plan", so it states the PLAN (user
+      // report 2026-12-14: "3L in plan is incorrect, here it would be 4.9").
+      // Drunk against what the trip needs — cook water and the animals' bottles
+      // included — is the pair the food and tab tiles already state.
+      waterProg = _againstPlan(logged.waterL, needL > 0 ? needL : packL, 'L',
+        'widget.nearbyTrails.fuelDrunk', 'drunk');
     }
     if (s.foodKg > 0) {
       foodLeft = Math.max(0, s.foodKg * 1000 - (Number(logged.foodG) || 0));
