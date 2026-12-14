@@ -9543,31 +9543,24 @@
         else if (got > planByKey[key] * 1.1) overItems.push(named);
       }
       var notes = '';
+      var msgs = [];
       if (shortItems.length) {
-        notes += '<div class="hnp-chosen-warn hnp-chosen-warn--carry" role="status">' +
-          '<span aria-hidden="true">⚠️</span> ' +
-          _esc(_t('panel.hydrationNutrition.carryShort', 'Less than the plan recommends: {items}')
-            .replace('{items}', shortItems.join(', '))) +
-        '</div>';
+        msgs.push(_t('panel.hydrationNutrition.carryShort', 'Less than the plan recommends: {items}')
+          .replace('{items}', shortItems.join(', ')));
       }
       if (overItems.length) {
-        notes += '<div class="hnp-chosen-warn hnp-chosen-warn--carry" role="status">' +
-          '<span aria-hidden="true">⚠️</span> ' +
-          _esc(_t('panel.hydrationNutrition.carryOver', 'More than the plan recommends: {items}')
-            .replace('{items}', overItems.join(', '))) +
-        '</div>';
+        msgs.push(_t('panel.hydrationNutrition.carryOver', 'More than the plan recommends: {items}')
+          .replace('{items}', overItems.join(', ')));
       }
-      // …and the way BACK, offered only while there is something to put back
-      // (`_usePlanFigures`). It sits outside the `role="status"` notes: that
-      // region announces the difference, it does not hold controls.
-      if (shortItems.length || overItems.length) {
+      // Combined warning + recovery action: one actionable element when carry
+      // differs from the plan (`_usePlanFigures`).
+      if (msgs.length) {
         var usePlan = _t('panel.hydrationNutrition.usePlanFigures', 'Use the plan’s figures');
-        notes += '<div class="hnp-warn-acts">'
-          + '<button type="button" class="hnp-btn hnp-btn--quiet hnp-warn-cta" data-hnp-plan-figures="1"'
+        notes += '<button type="button" class="hnp-chosen-warn hnp-chosen-warn--carry hnp-warn-cta" data-hnp-plan-figures="1"'
           + ' title="' + _esc(usePlan) + '">'
-          + '<span aria-hidden="true">' + _hnpUiIcon('undo', '↺') + '</span> ' + _esc(usePlan)
-          + '</button>'
-          + '</div>';
+          + '<span class="hnp-warn-copy"><span aria-hidden="true">⚠️</span> ' + _esc(msgs.join(' · ')) + '</span>'
+          + '<span class="hnp-warn-cta-label"><span aria-hidden="true">' + _hnpUiIcon('undo', '↺') + '</span> ' + _esc(usePlan) + '</span>'
+          + '</button>';
       }
       return notes;
     } catch (_) { return ''; }
