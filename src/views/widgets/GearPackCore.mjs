@@ -11638,14 +11638,23 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     // surface states the same reading twice.
     var nightVal = ctx.nightTemp != null ? ctx.nightTemp : (tempLow != null ? tempLow : '--');
     var dayVal = ctx.dayTemp != null ? ctx.dayTemp : (tempHigh != null ? tempHigh : '--');
+    function _degTxt(v) {
+      if (v == null || v === '' || v === '--') return '--';
+      var n = Number(v);
+      return isFinite(n) ? (Math.round(n) + 'º') : String(v).replace(/°C\b/gi, 'º').replace(/°/g, 'º');
+    }
+    var nightTxt = _degTxt(nightVal);
+    var dayTxt = _degTxt(dayVal);
     // The chip's reading is the AIR figure the band was widened from; when the
     // engine states a different effective one, it is named beside it — the
     // checklist's band is sized on that reading, so hiding it made the chip and
     // the packing advice describe two different trips.
     function _activeReadSuffix(effC, shown) {
       if (effC == null || !isFinite(Number(effC))) return '';
-      var eff = Math.round(Number(effC)) + '°C';
-      if (!shown || shown === '--' || shown === eff) return '';
+      var effN = Math.round(Number(effC));
+      var shownN = Number(shown);
+      if (isFinite(shownN) && Math.round(shownN) === effN) return '';
+      var eff = effN + 'º';
       return ' &middot; ' + _tWith('widget.gearpack.activeRead', 'active {temp}', { temp: eff });
     }
     var nightActive = _activeReadSuffix(ctx.activeLow, nightVal);
@@ -11662,11 +11671,11 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     var chipRain = !!trigOn['gear.trigger.rainy'];
     var _ruleChips = '<div class="gp-wx-manual-triggers">'
       + '<div class="wx-rule-chip">'
-        + '<div class="wx-rule-top"><span' + _gradeStyle('temp', nightVal) + '>' + _gpWxIconWrap('cold', 'gp-wx-tint-cold') + ' Dawn Low (' + nightVal + nightActive + ')</span><span class="card-badge ' + (freezing ? 'amber' : 'green') + '">' + (freezing ? 'FREEZE' : 'NOMINAL') + '</span></div>'
+        + '<div class="wx-rule-top"><span' + _gradeStyle('temp', nightVal) + '>' + _gpWxIconWrap('cold', 'gp-wx-tint-cold') + ' Dawn Low (' + nightTxt + nightActive + ')</span><span class="card-badge ' + (freezing ? 'amber' : 'green') + '">' + (freezing ? 'FREEZE' : 'NOMINAL') + '</span></div>'
         + '<div class="wx-rule-action"><span>' + (freezing ? _gpWxIconWrap('warn', 'gp-wx-tint-warn') + ' Sub-zero night dip \u00b7 Insulation advised' : 'Mild overnight temperature') + '</span></div>'
       + '</div>'
       + '<div class="wx-rule-chip">'
-        + '<div class="wx-rule-top"><span' + _gradeStyle('temp', dayVal) + '>' + _gpWxIconWrap('sun', 'gp-wx-tint-sun') + ' Day Peak (' + dayVal + dayActive + ')</span><span class="card-badge ' + (chipHot ? 'amber' : 'cyan') + '">' + (chipHot ? 'HEAT' : 'MILD') + '</span></div>'
+        + '<div class="wx-rule-top"><span' + _gradeStyle('temp', dayVal) + '>' + _gpWxIconWrap('sun', 'gp-wx-tint-sun') + ' Day Peak (' + dayTxt + dayActive + ')</span><span class="card-badge ' + (chipHot ? 'amber' : 'cyan') + '">' + (chipHot ? 'HEAT' : 'MILD') + '</span></div>'
         + '<div class="wx-rule-action"><span>' + (chipHot
           ? _gpWxIconWrap('warn', 'gp-wx-tint-warn') + ' Too hot for comfort \u00b7 water, shade and rest stops essential'
           : (chipSun ? 'Sun hoody or UPF coverage advised' : 'Comfortable hiking temperature')) + '</span></div>'
