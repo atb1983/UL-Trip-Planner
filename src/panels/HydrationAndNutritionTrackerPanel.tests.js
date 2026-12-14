@@ -7522,7 +7522,10 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         setDayServings(trip, id, day, n) { writes.push([id, n]); return true; },
       });
       const storage = Object.assign({}, withTrip(), {
-        [DRAFT_KEY]: JSON.stringify({ startDate: '2026-08-01T06:00', originName: 'Boulder', durationDays: days, activity: activity }),
+        // The trip states the activity under `sport` only — the spelling a
+        // surface other than the designer writes, and the one that left a run
+        // reading as a hike (user report 2026-12-14).
+        [DRAFT_KEY]: JSON.stringify({ startDate: '2026-08-01T06:00', originName: 'Boulder', durationDays: days, sport: activity }),
       });
       const { api } = loadPanel({
         storage: storage,
