@@ -145,23 +145,41 @@ function _preStartIntakeSummary() {
             foodShort += Number(leg.foodShortfallKg) || 0;
             if (!nextStop && leg.nextStopLabel) nextStop = String(leg.nextStopLabel);
           }
+          /* THE SHORTFALL IS THE WHOLE BAG'S, IN THE ENGINE'S OWN WORDS (user
+             question 2026-12-14: the tile said "Resupply · 4.1 L water" while
+             the water orb beside it said "3,0 / 11,9 L" — so 8.9 L is what the
+             trip must gather). This block used to take `planAdjust.water` — the
+             DRINKING litres the planner stepped to — and subtract the carry cap,
+             which leaves out the cooking water and the animals' bottles, and it
+             overrode the split that follows. `waterStatement` is the ONE answer
+             the orb and the planner already read: the whole load, the litres in
+             the bag (the planner's stepped carry when it states one), and what
+             is left to gather. `waterCarrySplit` stays as the fallback for a
+             host without the newer seam. */
           try {
-            var _padj2 = (typeof hsc.readPlanAdjust === 'function') ? hsc.readPlanAdjust() : null;
-            if (_padj2 && _padj2.water != null && isFinite(Number(_padj2.water)) && Number(_padj2.water) > 0 && isFinite(Number(rs.waterCarryCapacityL))) {
-              waterShort = Math.max(0, Math.round((Number(_padj2.water) - Number(rs.waterCarryCapacityL)) * 10) / 10);
+            var _steppedPack = null;
+            try {
+              var _hnpPanel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
+              if (_hnpPanel && typeof _hnpPanel.planWaterCarryL === 'function') {
+                var _stepL = Number(_hnpPanel.planWaterCarryL());
+                if (isFinite(_stepL) && _stepL > 0) _steppedPack = _stepL;
+              }
+            } catch (_) { _steppedPack = null; }
+            var _stated = null;
+            if (typeof hsc.waterStatement === 'function') {
+              _stated = hsc.waterStatement(res, _steppedPack != null ? { packL: _steppedPack } : {});
+              if (_stated && Number(_stated.totalL) > 0) {
+                waterShort = _stated.capped ? Math.max(0, Number(_stated.gatherL) || 0) : 0;
+              }
             }
-          } catch (_) {}
-          /* THE GATHER IS THE PLAN'S OWN FIGURE (user report 2026-12-12: this
-             tile said "1.3 L water" while the orb reared "3,0 / 4,3 L" and the
-             planner "3.1 L to gather" — three figures for one shortfall). The
-             legs' sum misses the meals' cooking water, so `waterCarrySplit`
-             answers instead, and when it says the bag covers every leg there is
-             no restock to state. */
-          try {
-            if (typeof hsc.waterCarrySplit === 'function') {
-              var _wsplit = hsc.waterCarrySplit(res);
-              if (_wsplit && Number(_wsplit.needL) > 0) {
-                waterShort = _wsplit.capped ? Math.max(0, Number(_wsplit.gatherL) || 0) : 0;
+            if (!_stated || !(Number(_stated.totalL) > 0)) {
+              if (typeof hsc.waterCarrySplit === 'function') {
+                var _wsplit = hsc.waterCarrySplit(res);
+                if (_wsplit && Number(_wsplit.needL) > 0) {
+                  var _packL = Number(_wsplit.packL) || 0;
+                  if (_steppedPack != null) _packL = Math.min(_steppedPack, Number(_wsplit.needL) || 0);
+                  waterShort = Math.max(0, Math.round(((Number(_wsplit.needL) || 0) - _packL) * 10) / 10);
+                }
               }
             }
           } catch (_) { /* keep the legs' sum */ }
