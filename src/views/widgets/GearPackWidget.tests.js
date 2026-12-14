@@ -1757,6 +1757,28 @@ async function runTests() {
         + JSON.stringify(String(statedLoad).replace(/<[^>]+>/g, ' ').slice(0, 200)) + ')');
     t.assert(statedLoad.indexOf('of capacity used') === -1,
       'and no percentage of a VOLUME is claimed from a weight');
+
+    // 7. THE PLAN'S CONSUMABLES RIDE IN THE SAME BAG (user request 2026-12-14:
+    //    "do those too (including food and meals weight)"). The trip's water,
+    //    its electrolyte tabs and every picked MEAL are rows the pack draws —
+    //    plan state, not gear — so a load that stopped at the gear judged an
+    //    18 L running vest without the 5.2 L it is being worn to carry. LAST in
+    //    this group on purpose: publishing the subject is module state.
+    const planRows = [
+      { name: 'Running Vest 18 L', weight: 325, capacityL: 18, comfortWeightG: 5000, category: 'Backpack' },
+      { name: 'Quilt', weight: 800, category: 'Sleep' },
+      { name: 'Water Carry 5.2L', item: 'Water Carry', weight: 5200, category: 'Cook & Hydration', weightType: 'consumable', _derivedHydration: true, _hydKey: 'water' },
+      { name: 'Electrolyte Tabs x8', item: 'Electrolyte Tabs', weight: 40, category: 'Cook & Hydration', weightType: 'consumable', _derivedHydration: true, _hydKey: 'electrolytes' },
+      { name: 'Chilli con carne', item: 'Chilli con carne', weight: 600, category: 'Cook & Hydration', weightType: 'consumable', _planQty: 1 },
+    ];
+    sb.sandbox._setRenderedSubjectRows(planRows);
+    const withPlan = sb.sandbox._buildBackpackAdvisory(planRows,
+      { 'Running Vest 18 L': true, Quilt: true });
+    t.assert(withPlan.indexOf('6.96 kg') !== -1,
+      'the planned load counts the water, the tabs and the meal (got '
+        + JSON.stringify(String(withPlan).replace(/<[^>]+>/g, ' ').slice(0, 240)) + ')');
+    t.assert(withPlan.indexOf('Over comfort load') !== -1,
+      'and the pack is judged against its comfort load with that weight in it');
   });
 
   // The advisory card and the checklist beside it must weigh the SAME pack.
@@ -1767,9 +1789,14 @@ async function runTests() {
   // consumable gear was packed (user report: "but I did add carry elements").
   await tester.group('Base Pack Weight weighs the pack the checklist draws', (t) => {
     // ── Structural contract ────────────────────────────────────────────────
-    t.assert(/var listBp = _gpPackRows\(\);/.test(mjsSrc),
-      'the advisory is built from the pack rows, not from `lastApiResult.totalList` directly');
-    t.assert(/var packedBp = _getPackedState\(\) \|\| \{\};[\s\S]{0,400}?var listBp = _gpPackRows\(\);/.test(mjsSrc),
+    // The rebuild now hands over `_gpDrawRows(_gpPackRows())` — the pack rows
+    // PLUS the rows the list published while drawing it (the plan's water, tabs,
+    // pet food and picked meals). A design decision, not a loosening: the plan's
+    // rows are in the same bag, so the advisory has to weigh them (user request
+    // 2026-12-14). The two assertions below follow the call the card now makes.
+    t.assert(/var listBp = _gpDrawRows\(_gpPackRows\(\)\);/.test(mjsSrc),
+      'the advisory is built from the pack rows plus the rows the list draws, not from `lastApiResult.totalList`');
+    t.assert(/var packedBp = _getPackedState\(\) \|\| \{\};[\s\S]{0,1500}?var listBp = _gpDrawRows\(_gpPackRows\(\)\);/.test(mjsSrc),
       'and it is the list handed to `_buildBackpackAdvisory` (not a third collection)');
     const packRowsSrc = (mjsSrc.match(/function _gpPackRows\(\)[\s\S]{0,2600}?\n  \}/) || [''])[0];
     t.assert(/_mergeGhostRows\(items\)/.test(packRowsSrc)
