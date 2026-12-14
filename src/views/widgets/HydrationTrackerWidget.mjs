@@ -37,7 +37,7 @@ import { mealPlanLineHtml, wireMealPlanLine } from '/js/widgets/MealPlanDoorway.
 // meals (and hands a meal to the planner's step-by-step). It reads the
 // planner's own row list and the consumption store, so the card's count and the
 // dialog's ticks are one log.
-import { openOnTrailDialog, onTrailCardSummary, logOnTrailUse, undoOnTrailUse, onTrailQuickAmounts, toggleOnTrailItem, logOnTrailUnits } from '/js/widgets/HydrationOnTrailDialog.mjs';
+import { openOnTrailDialog, onTrailCardSummary, logOnTrailUse, undoOnTrailUse, onTrailQuickAmounts, toggleOnTrailItem, logOnTrailUnits, todayISO } from '/js/widgets/HydrationOnTrailDialog.mjs';
 import { openResupplyDialog } from '/js/widgets/ResupplyDialog.mjs';
 import { renderTripFuelSummary } from '/js/widgets/TripFuelSummary.mjs';
 // The verdict (AUTO owns the rows / MANUAL = checklist presence) and the
@@ -1430,6 +1430,11 @@ var CSS = ''
         + ' data-ht-next-group="' + _esc(group) + '"'
         + (isWater && recMl > 0 ? ' data-ht-next-ml="' + recMl + '"' : '')
         + (isFood && mealName ? ' data-ht-next-meal="' + _esc(mealName) + '"' : '')
+        // THE ADVICE'S OWN KEY, so the press can answer the recommendation it
+        // belongs to (user report 2026-12-14: "I consumed [it] but [the card] …
+        // is not updated"). The day's flag lives under this key; without it the
+        // press wrote the water or the tablet and the card asked for it again.
+        + ((row && row.key) ? ' data-ht-next-key="' + _esc(String(row.key)) + '"' : '')
         + ' aria-label="' + _esc(aria) + '">'
         + '<span class="ht-next-ico" aria-hidden="true">' + nextIco + '</span>'
         + '<span class="ht-next-body">'
@@ -1725,10 +1730,26 @@ var CSS = ''
       // the caret beside it, so a fast drink no longer costs a dialog — and
       // "Log" now says what it does.
       var rowMl = Number(next.getAttribute('data-ht-next-ml'));
+      // ANSWERING THE RECOMMENDATION IS PART OF LOGGING IT. The day's flag is
+      // keyed by the advice row, and the timeline reads the same flag to tick
+      // its row and to stop offering it — so the card marks the key it pressed
+      // (user report 2026-12-14: "I consumed [it] but [the card] … is not
+      // updated"). A press that could not write the flag still logged its item.
+      var nextKey = String((next.getAttribute && next.getAttribute('data-ht-next-key')) || '');
+      var markAdviceDone = function () {
+        if (!nextKey) return;
+        try {
+          var st = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
+          if (!st || typeof st.setConsumption !== 'function') return;
+          var iso = (typeof todayISO === 'function') ? todayISO() : '';
+          if (iso) st.setConsumption(iso, nextKey, true);
+        } catch (_) { /* no store → the item is still logged */ }
+      };
       if (group === 'water' && rowMl > 0) {
         var used = 0;
         try { used = (typeof logOnTrailUse === 'function') ? (logOnTrailUse(rowMl) || 0) : 0; } catch (_) { used = 0; }
         if (used > 0) {
+          markAdviceDone();
           try {
             if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
               window.globalShowToast(_t('widget.hydration.quickDone', '\u{1F4A7} Logged {n} ml of water')
@@ -1746,6 +1767,7 @@ var CSS = ''
           ate = (typeof toggleOnTrailItem === 'function') ? (toggleOnTrailItem(rowMeal) === true) : false;
         } catch (_) { ate = false; }
         if (ate) {
+          markAdviceDone();
           try {
             if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
               window.globalShowToast(_t('widget.hydration.mealDone', '\u{1F37D} Logged {name}')
@@ -1769,6 +1791,7 @@ var CSS = ''
             ? (logOnTrailUnits(tabRow, 1) || 0) : 0;
         } catch (_) { tookTab = 0; }
         if (tookTab > 0) {
+          markAdviceDone();
           try {
             if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
               window.globalShowToast(_t('widget.hydration.tabDone', '\u26A1 Logged {n} electrolyte tab')
