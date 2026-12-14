@@ -7483,6 +7483,70 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(sounds.length === 0, 'and a fill that writes nothing stays silent');
   });
 
+  tester.group('Auto-fill drops a cooking meal on a run, and fills it with food that needs no pot (user request)', (t) => {
+    // User request 2026-12-14: "when cycling or running you don't want to cook
+    // big meals with lots of water … you prefer trail mixes and things that
+    // don't need much cooking". The engine already says a hot meal is not
+    // suitable for a run that is not overnight; the fill KEPT the old pick and
+    // then refused to put a snack beside it.
+    const hot = { id: 'hot1', name: 'Miso noodles', kind: 'hot', kcal: 600, grams: 150, icon: '🍜', slot: 'breakfast' };
+    const cold = { id: 'cold1', name: 'Overnight oats', kind: 'cold', kcal: 500, grams: 200, icon: '🥣', slot: 'breakfast' };
+    const planner = function (activity, days) {
+      return Object.assign(mkMealPlanner(function () {
+        return {
+          days: days, kcalPerDay: 1100,
+          chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+          slots: [{ key: 'breakfast', kcalTarget: 600, ideas: [
+            { meal: cold, fit: 'close', servings: 1, kcalTotal: 500, needsFuel: false, suitable: true },
+            { meal: hot, fit: 'spot', servings: 2, kcalTotal: 1200, needsFuel: true, suitable: false },
+          ] }],
+        };
+      }), {
+        activityKind(text) { return String(text || '').toLowerCase() === 'run' ? 'run' : ''; },
+        suitabilityFor(meal, opts) {
+          const isHot = String((meal && meal.kind) || '') === 'hot';
+          const endurance = String((opts && opts.activity) || '').toLowerCase() === 'run';
+          const overnight = Math.round(Number((opts && opts.tripDays) || 1)) >= 2;
+          return (isHot && endurance && !overnight) ? { ok: false, reasons: ['prep'] } : { ok: true, reasons: [] };
+        },
+      });
+    };
+    const fill = function (activity, days) {
+      const sel = { hot1: 4 };
+      const writes = [];
+      const store = mkMealLibrary({
+        listLibrary() { return [hot, cold]; },
+        getSelection() { return sel; },
+        setSelectionCount(trip, id, n) { sel[id] = n; writes.push([id, n]); return true; },
+        getDayPlan() { return {}; },
+        setDayServings(trip, id, day, n) { writes.push([id, n]); return true; },
+      });
+      const storage = Object.assign({}, withTrip(), {
+        [DRAFT_KEY]: JSON.stringify({ startDate: '2026-08-01T06:00', originName: 'Boulder', durationDays: days, activity: activity }),
+      });
+      const { api } = loadPanel({
+        storage: storage,
+        bridges: {
+          MealLibrary: store,
+          MealPlanner: planner(activity, days),
+          HydrationScenarioCalculator: scenarioBridge(),
+        },
+      });
+      const slot = mkSlot();
+      api.mount(slot);
+      slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) } });
+      return writes;
+    };
+    const runWrites = fill('run', 1);
+    t.assert(runWrites.some((w) => w[0] === 'hot1' && w[1] === 0),
+      'the cooking breakfast leaves a one-day run (got ' + JSON.stringify(runWrites) + ')');
+    t.assert(runWrites.some((w) => w[0] === 'cold1' && w[1] > 0),
+      'and a meal that needs no pot takes its place (got ' + JSON.stringify(runWrites) + ')');
+    const hikeWrites = fill('hike', 1);
+    t.assert(!hikeWrites.some((w) => w[0] === 'hot1' && w[1] === 0),
+      'a hike keeps the picks the person already made (got ' + JSON.stringify(hikeWrites) + ')');
+  });
+
   tester.group('Auto-fill respects the cooking scope and is disabled without a plan', (t) => {
     const sel = {};
     const writes = [];
