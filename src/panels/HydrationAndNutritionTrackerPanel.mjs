@@ -3496,6 +3496,34 @@
   }
 
   /**
+   * THE PLAN'S WHOLE WATER LOAD, WHEN IT STATES ONE (user report 2026-12-14:
+   * the hero read "3.7 L Total fluids" over a bar reading "3.1 L · carry up
+   * to 3 L · gather 0.1 L" — "the last one is the correct one").
+   *
+   * A leg that overflows its carry cap states the load as a PAIR: what the bag
+   * takes and what the next stop supplies. That pair is the whole water —
+   * `waterCarrySplit` prices `waterToCarryL` as drinking + cooking + the
+   * animals' bottles, and the card labels the cook and pet rows "included" in
+   * it — so a surface that adds those shares on top counts them twice
+   * (3 + 0.6 + 0.1 = 3.7 beside the plan's own 3.1).
+   *
+   * Null when the plan gathers nothing: then the rows are the answer, and a
+   * step is the person's own figure.
+   */
+  function _waterPlanBagTotal(scen) {
+    try {
+      var fig = _resupplyFigures(scen, 'water');
+      if (!fig) return null;
+      var pack = Number(fig.pack) || 0;
+      var gather = Number(fig.gather) || 0;
+      var cap = 0;
+      try { cap = Number(scen && scen.resupply && scen.resupply.waterCarryCapacityL) || 0; } catch (_) { cap = 0; }
+      if (!(cap > 0) || !(gather > 0) || !(pack > 0)) return null;
+      return Math.round((pack + gather) * 10) / 10;
+    } catch (_) { return null; }
+  }
+
+  /**
    * The hero's water figures, read through the SAME rows the pack section draws.
    *
    * The rows state a stepped / carried amount when one exists — the pack's own
@@ -3570,18 +3598,23 @@
       // updated when we change"). The pack figure replaced the person's own
       // step on every trip, so a stepped 2.5 L read 1.2 L here and the tile
       // added the plan's bottle to the shares (2.5 L) while the row said 3.8 L.
-      if (w != null) {
-        var wPack = _resupplyFigures(scen, 'water');
-        var _planGathers = !!(wPack && isFinite(Number(wPack.gather)) && Number(wPack.gather) > 0
-          && scen && scen.resupply && Number(scen.resupply.waterCarryCapacityL) > 0);
-        if (_planGathers && isFinite(Number(wPack.pack)) && Number(wPack.pack) > 0) w = Number(wPack.pack);
+      // A CAPPED PLAN ALREADY STATES THE WHOLE LOAD, so it is the answer by
+      // itself (user report 2026-12-14: "3.7 L" here over "3.1 L" on the bar,
+      // "the last one is the correct one"). The pair covers drinking, cooking
+      // and the animals, and adding those shares to it counted them twice.
+      var planBag = _waterPlanBagTotal(scen);
+      if (planBag > 0) {
+        out.water = planBag;
+        if (pw != null) out.petWater = pw;
+      } else if (w != null) {
+        // ONE CARRIED TOTAL: the person's Water Carry, the animal's bottle and
+        // the water the meals need all ride the same bag, so the tile adds the
+        // three rows beneath it rather than restating the scenario's own split
+        // (the rows stay separate below, because each is packed and stepped on
+        // its own).
+        out.water = Math.round((w + (pw != null ? pw : out.petWater) + (cw || 0)) * 10) / 10;
+        if (pw != null) out.petWater = pw;
       }
-      // ONE CARRIED TOTAL: the person's Water Carry, the animal's bottle and the
-      // water the meals need all ride the same bag, so the tile adds the three
-      // rows beneath it rather than restating the scenario's own split (the
-      // rows stay separate below, because each is packed and stepped on its own).
-      if (w != null) out.water = Math.round((w + (pw != null ? pw : out.petWater) + (cw || 0)) * 10) / 10;
-      if (pw != null) out.petWater = pw;
       if (tabs != null) out.tabs = Math.round(tabs);
     } catch (_) { /* the scenario's own figures stand */ }
     return out;
@@ -7536,26 +7569,13 @@
     var waterFig = _resupplyFigures(scen, 'water');
     // When resupply applies, use the same pack+gather total as the pack section
     // so the coverage value matches the row/limit (avoid mixed sources).
-    if (waterFig) {
-      var _adjW = (_packAdjust && _packAdjust.water != null) ? Number(_packAdjust.water) : NaN;
-      if (isFinite(_adjW) && _adjW > Number(waterFig.pack)) {
-        waterFig = { pack: waterFig.pack, gather: String(Math.round((_adjW - Number(waterFig.pack)) * 10) / 10) };
-      }
-      // …AND ONLY WHEN THE PLAN ITSELF GATHERS (user report 2026-12-14: "I
-      // increased the water manually but … don't agree"). The adjusted pair
-      // above prices the STEP into a shortfall, so the bar read "2.0 L of
-      // 2.0 L planned" beside a Water Carry row stating 2.7 L — one card, two
-      // bags, and a plan figure the plan never stated. A step changes what the
-      // BAG holds; it does not move the plan. The bar compares the two, so it
-      // overrides both sides only when the trip's own stops supply some water.
-      var _planGather = Number((waterFig && waterFig.gather) || 0);
-      var _planCapped = false;
-      try { _planCapped = !!(scen && scen.resupply && Number(scen.resupply.waterCarryCapacityL) > 0); } catch (_) { _planCapped = false; }
-      if (_planCapped && _planGather > 0) {
-        var _wTotal = Math.round((Number(waterFig.pack) + _planGather) * 10) / 10;
-        if (_wTotal > 0) { waterTarget = _wTotal; waterCarried = _wTotal; }
-      }
-    }
+    // …AND ONLY WHEN THE PLAN ITSELF GATHERS (user report 2026-12-14: "I
+    // increased the water manually but … don't agree"). A step changes what
+    // the BAG holds; it does not move the plan, so a step is not priced into
+    // the plan's pair here. The pair is the whole load (`_waterPlanBagTotal`),
+    // and the hero states the same figure — one card, one bag.
+    var planBag = _waterPlanBagTotal(scen);
+    if (planBag > 0) { waterTarget = planBag; waterCarried = planBag; }
     if (waterTarget > 0 && waterCarried > 0) {
       var waterGather = _resupplyGatherHtml(scen, 'water', waterFig);
       var wpct = Math.round((waterCarried / waterTarget) * 100);

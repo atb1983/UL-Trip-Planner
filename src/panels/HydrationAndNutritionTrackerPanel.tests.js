@@ -2348,6 +2348,20 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
     'with the litres in its tooltip');
   t.assert(overCap.indexOf('gather 3.7 L on the way') !== -1,
     'and the amount stated in the bar name, so colour is not the only signal');
+  // …AND THE HERO STATES THE SAME LOAD (user report 2026-12-14: the hero read
+  // "3.7 L Total fluids" over a bar reading "3.1 L · carry up to 3 L · gather
+  // 0.1 L", and the bar was right). The plan's pair IS the whole water —
+  // drinking, cooking and the animals — so adding those shares on top counted
+  // them twice: this trip's 3.0 L pack + 3.7 L gather = 6.7 L, while the hero
+  // said 3.0 L + the scenario's 4.8 L pet bottle = 7.8 L.
+  // The pill states a DAY (2 days), so the load is the line under it.
+  t.assert(/hnp-hero-stat-val">3\.4 L<\/strong>[^<]*<\/span><span class="hnp-hero-stat-total">6\.7 L for the trip</.test(overCap),
+    'the hero states the plan\u2019s whole water load, not the pack plus the shares again (got '
+      + JSON.stringify((overCap.match(/hnp-hero-stat-val">[^<]*/g) || []).join(' | '))
+      + ' / ' + JSON.stringify((overCap.match(/hnp-hero-stat-total">[^<]*/g) || []).join(' | ')) + ')');
+  t.assert(/hnp-coverage-water-val">6\.7 L</.test(overCap),
+    'beside a bar stating the same 6.7 L (got '
+      + JSON.stringify((overCap.match(/hnp-coverage-water-val">[^<]*/) || [])[0]) + ')');
   t.assert(none.indexOf('hnp-cov-gather') === -1,
     'a trip that fits paints no gather band');
 
