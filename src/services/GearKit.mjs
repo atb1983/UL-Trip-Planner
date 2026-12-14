@@ -3939,21 +3939,25 @@ var SUGGEST = {
     { name: 'Backpack 45–65 L', icon: '🎒', layer: 'carry', wt: '1100 g', temp: ['any'], act: ['any'], shapes: ['overnight'],
       isBackpack: true, capacityL: 55, comfortWeightG: 16000 },
     // The pack's waterproofing lives with the pack (user request: the Backpack
-    // category owns Pack / Pack Liner / Waterproof Cover). It is HIKING kit
-    // (user request): offered on every hike, and on a walk only when the
-    // forecast is wet — a ride or a run is never handed one. `activityWeather`
-    // is the per-activity half of the weather gate; the requirement ladder
-    // reads the same pair (see `requiredLayersForBand`).
-    { name: 'Waterproof Pack Liner', icon: '🧳', layer: 'liner', wt: '45 g', temp: ['any'], act: ['hiking', 'walk'], activityWeather: { walk: ['rain', 'snow'] }, tags: ['waterproof'] },
+    // category owns Pack / Pack Liner / Waterproof Cover). It is WET-WEATHER kit
+    // and nothing else (user question 2026-12-14: "if it is not raining during
+    // the trip this item shouldn't be recommended, right?" — a hike in clear
+    // weather was handed a rain cover). The row is offered only when the
+    // forecast is rain or snow, on every activity that can be handed one; a ride
+    // or a run is not on the list at all. `activityWeather` is the per-activity
+    // half of the weather gate; the requirement ladder reads the same pair (see
+    // `requiredLayersForBand`, where the role is REQUIRED at critical
+    // precipitation).
+    { name: 'Waterproof Pack Liner', icon: '🧳', layer: 'liner', wt: '45 g', temp: ['any'], act: ['hiking', 'walk'], activityWeather: { hiking: ['rain', 'snow'], walk: ['rain', 'snow'] }, tags: ['waterproof'] },
     // The cover is the OUTSIDE half of the same answer — the alternative a
     // reader picks instead of (or beside) a liner. Its own role so it can be
     // advised without competing with the liner for one column.
-    { name: 'Waterproof Pack Cover', icon: '🌧️', layer: 'cover', wt: '90 g', temp: ['any'], act: ['hiking', 'walk'], activityWeather: { walk: ['rain', 'snow'] }, tags: ['waterproof'] },
+    { name: 'Waterproof Pack Cover', icon: '🌧️', layer: 'cover', wt: '90 g', temp: ['any'], act: ['hiking', 'walk'], activityWeather: { hiking: ['rain', 'snow'], walk: ['rain', 'snow'] }, tags: ['waterproof'] },
     // Ultralight does not carry purpose-made pack waterproofing: a refuse bag
     // IS the liner (user request: "just a trash bag liner should be enough").
     // The mode's policy picks this row for `liner` and drops `cover` entirely,
     // so neither the plan nor the catalog asks for the heavier kit.
-    { id: 'suggest-trash-bag-liner', name: 'Trash Bag Liner', icon: '🗑️', layer: 'liner', wt: '20 g', temp: ['any'], act: ['hiking', 'walk'], activityWeather: { walk: ['rain', 'snow'] }, strategies: ['ultralight'], tags: ['waterproof'], weightType: 'carry' }
+    { id: 'suggest-trash-bag-liner', name: 'Trash Bag Liner', icon: '🗑️', layer: 'liner', wt: '20 g', temp: ['any'], act: ['hiking', 'walk'], activityWeather: { hiking: ['rain', 'snow'], walk: ['rain', 'snow'] }, strategies: ['ultralight'], tags: ['waterproof'], weightType: 'carry' }
   ],
   'Essentials': [
     { name: 'Map & Compass',    icon: '🧭', layer: 'nav', wt: '85 g', temp: ['any'], act: ['any'], recommended: true },
