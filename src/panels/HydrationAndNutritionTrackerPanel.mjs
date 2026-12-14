@@ -14865,7 +14865,12 @@
           ? calc.tripPlanResult(null, null, { cookWaterL: _cookWaterL() }) : null;
         if (!plan && typeof calc.frozenTripResult === 'function') plan = calc.frozenTripResult();
         var split = splitFn(plan || {});
-        var need = Number(split && split.need);
+        // `waterCarrySplit` answers `needL` (its documented shape); reading
+        // `split.need` returned NaN, so this resolver always said "no plan" and
+        // the on-trail card fell back to "3 / 3 L" — the bag against itself —
+        // while the planner stated "3.0 / 4.9 L" for the same trip (user report
+        // 2026-12-14: "doesn't really match").
+        var need = Number(split && (split.needL != null ? split.needL : split.need));
         if (isFinite(need) && need > 0) return Math.round(need * 100) / 100;
       } catch (_) { /* no plan → no figure */ }
       return null;

@@ -704,11 +704,34 @@
         : availTxt + ' / ' + _fmt(bagL) + ' L')
       : _t('widget.hydration.onTrailLeft', '{left} L left').replace('{left}', _fmt(leftL));
     // The bar says the same figure in words, for a reader who cannot see it.
+    // "{left} of {total} L … ({pct}%)" read as a contradiction: `{left}` is
+    // what REMAINS and `{pct}` is what has GONE, so "1.5 of 3 L … (50%)" named
+    // the same bottle twice with opposite meanings (user report 2026-12-14).
+    // The sentence now says which direction the percentage went.
     var barTxt = _t('widget.hydration.onTrailBarAria',
-      '{left} of {total} L left in the water you carry ({pct}% gone)')
+      '{left} of {total} L left in the water you carry \u2014 {pct}% drunk')
       .replace('{left}', availTxt)
       .replace('{total}', _fmt(bagL))
       .replace('{pct}', String(Math.round(pct)));
+    // WHAT THE TRIP ASKS FOR BEYOND THE BAG (user report 2026-12-14: this card
+    // said "3 / 3 L" while the planner said "3.0 / 4.9 L" for the same trip).
+    // The line above states what is carried against what the day needs; this one
+    // states the gap the walker must pick up, in the same words the plan uses.
+    var gatherL = (plannedNeedL > 0 && bagL > 0 && plannedNeedL > bagL)
+      ? Math.round((plannedNeedL - bagL) * 100) / 100 : 0;
+    var gatherHtml = gatherL > 0
+      ? '<div class="htot-supply-gather" data-htot-supply-gather="' + _esc(_fmt(gatherL)) + '">'
+        + '<span aria-hidden="true">\ud83d\udeb0</span> '
+        + '<span>' + _esc(_t('widget.hydration.onTrailGatherLine', 'Gather {n} L on the way')
+          .replace('{n}', _fmt(gatherL))) + '</span></div>'
+      : '';
+    // WHICH TOTAL THE SHARES ARE INSIDE (user report 2026-12-14: "doesn't really
+    // match"). The value line states the bag AND the day's need, so "inside the
+    // total above" was ambiguous — the cook water is inside the PLANNED total,
+    // not in the bottles. The line names its parent figure.
+    var sharesParentTxt = plannedNeedL > 0
+      ? _t('widget.hydration.onTrailSharesParentPlanned', '{n} L planned').replace('{n}', _fmt(Math.round(plannedNeedL * 100) / 100))
+      : '';
     var partBtn = (singleName && ctx.partsOn && !singleDone)
       ? '<button type="button" class="htot-supply-btn htot-supply-btn--part"'
         + ' data-htot-part="' + _esc(singleName) + '"'
@@ -753,7 +776,13 @@
       // we would need"). A supply card that states only the total cannot answer
       // whether the bottles are drinking water or dinner; `null` (no meal picks
       // readable) states nothing rather than a zero nobody measured.
-      + _sharesLineHtml(ctx && ctx.cookWaterL, _petShareL(rowList))
+      // THE ORDER IS THE CARD'S OWN ARITHMETIC (user request 2026-12-14: "we
+      // need to respect the order"): what the value states, then the bar that
+      // draws it, then what is INSIDE that figure (the shares), and only then
+      // what lies BEYOND the bag (the gather). The gap never sits between the
+      // bar and the shares it does not belong to.
+      + _sharesLineHtml(ctx && ctx.cookWaterL, _petShareL(rowList), sharesParentTxt)
+      + gatherHtml
       // ONE ACTION ROW: the amounts to drink (use tint) on the left, the amounts
       // to restock (refill tint) on the right, a divider between them (user
       // request 2026-12-12: "fill the available width with suggested amounts to
@@ -783,7 +812,7 @@
    * so the card answers "how much of this is not for me" without a second list
    * of rows that looked changeable and were not.
    */
-  function _sharesLineHtml(cookWaterL, petL) {
+  function _sharesLineHtml(cookWaterL, petL, parentTxt) {
     var cook = (cookWaterL === null || cookWaterL === undefined) ? null : Number(cookWaterL);
     if (cook !== null && (!isFinite(cook) || cook < 0)) cook = null;
     var pet = Number(petL);
@@ -800,8 +829,15 @@
       // sentence about nothing (user request 2026-12-04: "remove duplicated data").
       return '';
     }
-    var txt = _t('widget.hydration.onTrailIncludesLine', 'Includes {list} — inside the total above')
-      .replace('{list}', bits.join(' \u00b7 '));
+    // WHICH TOTAL: "the total above" now sits under a line that states two
+    // figures (what is carried and what the day needs), so the sentence names
+    // the one the shares are inside of (user report 2026-12-14).
+    var parent = String(parentTxt || '');
+    var txt = parent
+      ? _t('widget.hydration.onTrailIncludesLineOf', 'Includes {list} \u2014 inside {of} above')
+        .replace('{list}', bits.join(' \u00b7 ')).replace('{of}', parent)
+      : _t('widget.hydration.onTrailIncludesLine', 'Includes {list} \u2014 inside the total above')
+        .replace('{list}', bits.join(' \u00b7 '));
     return '<div class="htot-supply-cook" data-htot-supply-shares="1">'
       + '<span aria-hidden="true">\ud83c\udf72</span> '
       + '<span>' + _esc(txt) + '</span></div>';
@@ -1654,6 +1690,9 @@
       + '.htot-supply-sub{color:rgba(224,242,254,.72);font:700 10.5px/1.35 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}'
       // The stove's share of the carry: same weight as the sub-line, on its own
       // row, so "2 L left" and "0.3 L is for dinner" are not read as one figure.
+      // THE GAP THE WALKER MUST PICK UP, in the resupply block's amber: what the
+      // trip needs beyond the bag is an act, not a share.
+      + '.htot-supply-gather{display:flex;gap:6px;align-items:baseline;padding:6px 9px;border-radius:9px;border:1px solid rgba(251,191,36,.24);background:rgba(251,191,36,.08);color:#fde68a;font:700 10.5px/1.35 Inter,system-ui,sans-serif}'
       + '.htot-supply-cook{display:flex;gap:6px;align-items:baseline;margin-top:4px;color:rgba(253,224,71,.92);font:700 10.5px/1.35 Inter,system-ui,sans-serif}'
       + '.htot-track{height:9px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}'
       + '.htot-fill{display:block;height:100%;width:var(--htot-pct,0%);border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#60a5fa);transition:width .25s ease}'

@@ -415,7 +415,8 @@ test('the supply bar moves for a day carried by the plan, and undos are icons', 
     'the bar states what has gone (got ' + planOnly.slice(0, 400) + ')');
   assert.ok(/aria-label="0\.7 of 1\.2 L left/.test(planOnly),
     'and names what is still in the pack');
-  assert.ok(/left in the water you carry \(42% gone\)/.test(planOnly),
+  // "(42%)" said nothing about which way the figure went; the word does.
+  assert.ok(/left in the water you carry — 42% drunk/.test(planOnly),
     'and its label says which way round it is — ' + planOnly.slice(0, 500));
   // Two full-width undo bars took more room than the presses they undo.
   // …and the card carries NO undo row at all (user request 2026-12-04:
@@ -1146,4 +1147,53 @@ test('the water card states the stove’s share of the carry', () => {
   // It rides the body the dialog renders, not a private second card.
   const body = onTrailBodyHtml(rows, {}, { supply: supply, cookWaterL: 0.3, parts: true });
   assert.match(body, /0\.3 L for cooking/, 'the dialog body carries the same line');
+});
+
+test('the card states what the day needs, not the bag against itself', () => {
+  // User report 2026-12-14: the on-trail card said "3 / 3 L" while the planner
+  // said "3.0 / 4.9 L" for the same trip. Two defects made them disagree: the
+  // need resolver read `split.need` (the split answers `needL`, so it always
+  // said "no plan"), and the bar's own sentence carried a `{logged}` the
+  // renderer never replaced, so it shipped as literal text.
+  const html = onTrailBodyHtml(ITEMS, {});
+  assert.ok(html.indexOf('{logged}') === -1 && html.indexOf('{left}') === -1
+    && html.indexOf('{total}') === -1 && html.indexOf('{pct}') === -1,
+    'no placeholder reaches the page (got '
+      + JSON.stringify((html.match(/aria-label="[^"]*\{[^"]*"/) || [''])[0]) + ')');
+  assert.equal(html.indexOf('data-htot-supply-gather'), -1,
+    'and with no plan there is no gap to gather');
+
+  // A plan that asks for more than the bag states the pair AND the gap.
+  const before = globalThis.window;
+  globalThis.window = { HydrationAndNutritionTrackerPanel: { planWaterNeedL: () => 4.9 } };
+  try {
+    const planned = onTrailBodyHtml(ITEMS, {});
+    assert.match(planned, /available \/ 4\.9 L planned|available \/ 4[,.]9 L planned/,
+      'the value is what is carried against what the day needs (got '
+        + JSON.stringify((planned.match(/htot-supply-val[^>]*>([^<]*)/) || [])[1] || '') + ')');
+    assert.match(planned, /data-htot-supply-gather="[\d.]+"/,
+      'and the gap the walker must pick up is stated');
+    assert.match(planned, /Gather [\d.]+ L on the way/,
+      'in the plan\'s own words');
+    // "3 of 3 L (0%)" said the same bottle twice with opposite meanings: the
+    // litres are what REMAINS, the percentage is what is GONE.
+    assert.match(planned, /left in the water you carry — \d+% drunk/,
+      'the bar\u2019s sentence says which way the percentage went (got '
+        + JSON.stringify((planned.match(/aria-label="([^"]*of [^"]*)"/) || [])[1] || '') + ')');
+
+    // WHICH TOTAL THE SHARES ARE INSIDE, and the order they are read in: the
+    // figure, the bar that draws it, what is inside that figure, then the gap
+    // that lies beyond the bag (user report 2026-12-14: "we need to respect the
+    // order").
+    const withCook = onTrailBodyHtml(ITEMS, {}, { cookWaterL: 0.3 });
+    assert.match(withCook, /inside 4\.9 L planned above/,
+      'the shares name the total they sit inside');
+    const barAt = withCook.indexOf('htot-track');
+    const sharesAt = withCook.indexOf('data-htot-supply-shares');
+    const gatherAt = withCook.indexOf('data-htot-supply-gather');
+    assert.ok(barAt > -1 && sharesAt > barAt && gatherAt > sharesAt,
+      'bar, then shares, then gather (got ' + [barAt, sharesAt, gatherAt].join(' / ') + ')');
+  } finally {
+    if (before === undefined) delete globalThis.window; else globalThis.window = before;
+  }
 });
