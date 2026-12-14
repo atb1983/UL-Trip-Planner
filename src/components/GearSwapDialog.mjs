@@ -65,6 +65,7 @@
     // hides only the packed toggle while keeping cat chip available.
     var showCat = o.chips !== false && o.catChip !== false;
     var showPacked = o.chips !== false && o.packedChip !== false;
+    var showActivity = o.chips !== false && o.activityChip !== false;
     var filterChips = '';
     if (showCat) {
       // Toggle chips carry `aria-pressed`: `on` is paint only, and the pack
@@ -73,6 +74,9 @@
     }
     if (showPacked) {
       filterChips += '<button type="button" class="gp-chip" aria-pressed="false" data-gp-chip-packed=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg></span> <span class="gp-chip-lbl">' + escHtml(t('widget.gearSwap.chipShowPacked', 'Show Already-Packed')) + '</span></button>';
+    }
+    if (showActivity) {
+      filterChips += '<button type="button" class="gp-chip" aria-pressed="false" data-gp-chip-activity=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"></path></svg></span> <span class="gp-chip-lbl">' + escHtml(t('widget.gearSwap.chipSameActivity', 'Same Trip Activity')) + '</span></button>';
     }
     var filtersRow = filterChips
       ? '<div class="gp-search-filters">' + filterChips + '</div>'

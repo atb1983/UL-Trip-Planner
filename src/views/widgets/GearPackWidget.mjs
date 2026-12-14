@@ -937,6 +937,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   var _gpChipSub = true;
   var _gpChipCat = true;
   var _gpChipPacked = false;
+  var _gpChipActivity = false;
   var _gpSort = 'weight';
   var _gpSortAsc = true;
   var _gpPicked = null;
@@ -2034,6 +2035,24 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     var q = _gpQuery.toLowerCase().trim();
     var _qActive = !!q;
     var curName = (item && (item._name || item.name)) || '';
+    var tripAct = '';
+    try { tripAct = String(_tripActivityKey() || 'any').toLowerCase().trim(); } catch (_) { tripAct = 'any'; }
+    function _actOk(it) {
+      if (!_gpChipActivity) return true;
+      if (!tripAct || tripAct === 'any') return true;
+      var raw = it && (it.bestForActivity != null ? it.bestForActivity : (it.activity != null ? it.activity : 'any'));
+      var vals = Array.isArray(raw) ? raw : String(raw || 'any').split(/[;,|/]+/);
+      var sawSpecific = false;
+      for (var ai = 0; ai < vals.length; ai++) {
+        var v = String(vals[ai] || '').trim().toLowerCase();
+        if (!v) continue;
+        if (v === 'any' || v === 'all' || v === '*') return true;
+        sawSpecific = true;
+        if (v === tripAct) return true;
+        if (tripAct.indexOf(v) !== -1 || v.indexOf(tripAct) !== -1) return true;
+      }
+      return !sawSpecific;
+    }
     var out = [];
     for (var i = 0; i < opts.length; i++) {
       var o = opts[i];
@@ -2056,6 +2075,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var inPack = false;
       try { inPack = _packedKeyHas(_packedKeySet(_getPackedState()), o.name); } catch (_) {}
       if (!_gpChipPacked && inPack) continue;
+      if (!_qActive && !_actOk(o)) continue;
       if (q && (String(o.name) + ' ' + String(o.brand || '') + ' ' + String(o.category || '') + ' ' + String(o.subcategory || '')).toLowerCase().indexOf(q) < 0) continue;
       out.push(o);
     }
@@ -3038,6 +3058,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     _gpChipSub = true;
     _gpChipCat = true;
     _gpChipPacked = false;
+    _gpChipActivity = false;
     _gpSort = 'weight';
     _gpSortAsc = true;
     _gpPicked = null;
@@ -3190,6 +3211,11 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       if (chipPacked) {
         chipPacked.className = 'gp-chip';
         if (chipPacked.setAttribute) chipPacked.setAttribute('aria-pressed', 'false');
+      }
+      var chipActivity = ov.querySelector('[data-gp-chip-activity]');
+      if (chipActivity) {
+        chipActivity.className = 'gp-chip' + (_gpChipActivity ? ' on' : '');
+        if (chipActivity.setAttribute) chipActivity.setAttribute('aria-pressed', _gpChipActivity ? 'true' : 'false');
       }
       var sortBtns = ov.querySelectorAll ? ov.querySelectorAll('[data-gp-sort]') : [];
       for (var si = 0; si < sortBtns.length; si++) {
@@ -11994,6 +12020,7 @@ function mountGearPackWidget(slotEl, props) {
       // Gear Picker row → select candidate (mockup parity)
       var pickRow = e.target.closest && e.target.closest('[data-gp-pick]');
       if (pickRow) {
+        if (e.stopPropagation) e.stopPropagation();
         var pcName = pickRow.getAttribute('data-gp-pick-name');
         var pc = null;
         var curName2 = (_swapActiveItem && (_swapActiveItem._name || _swapActiveItem.name)) || '';
@@ -12015,6 +12042,7 @@ function mountGearPackWidget(slotEl, props) {
       // Sort column (name/category/weight/delta)
       var sortBtn = e.target.closest && e.target.closest('[data-gp-sort]');
       if (sortBtn) {
+        if (e.stopPropagation) e.stopPropagation();
         var fld = sortBtn.getAttribute('data-gp-sort');
         if (_gpSort === fld) _gpSortAsc = !_gpSortAsc; else { _gpSort = fld; _gpSortAsc = fld === 'delta'; }
         var ovS = _findSwapOverlay(slotEl);
@@ -12032,6 +12060,7 @@ function mountGearPackWidget(slotEl, props) {
       // Filter chips
       var chipCat = e.target.closest && e.target.closest('[data-gp-chip-cat]');
       if (chipCat) {
+        if (e.stopPropagation) e.stopPropagation();
         var _next = !(_gpChipCat && _gpChipSub);
         _gpChipCat = _next;
         _gpChipSub = _next;
@@ -12043,16 +12072,29 @@ function mountGearPackWidget(slotEl, props) {
       }
       var chipPacked = e.target.closest && e.target.closest('[data-gp-chip-packed]');
       if (chipPacked) {
-        _gpChipPacked = !_gpChipPacked; chipPacked.className = 'gp-chip' + (_gpChipPacked ? ' on' : '');
+        if (e.stopPropagation) e.stopPropagation();
+        _gpChipPacked = !_gpChipPacked;
+        chipPacked.className = 'gp-chip' + (_gpChipPacked ? ' on' : '');
         if (chipPacked.setAttribute) chipPacked.setAttribute('aria-pressed', _gpChipPacked ? 'true' : 'false');
         var ovC3 = _findSwapOverlay(slotEl);
         if (ovC3) _renderSwapPicker(slotEl, ovC3, _swapActiveItem, filtered, wxCtx);
+        return;
+      }
+      var chipActivity = e.target.closest && e.target.closest('[data-gp-chip-activity]');
+      if (chipActivity) {
+        if (e.stopPropagation) e.stopPropagation();
+        _gpChipActivity = !_gpChipActivity;
+        chipActivity.className = 'gp-chip' + (_gpChipActivity ? ' on' : '');
+        if (chipActivity.setAttribute) chipActivity.setAttribute('aria-pressed', _gpChipActivity ? 'true' : 'false');
+        var ovCA = _findSwapOverlay(slotEl);
+        if (ovCA) _renderSwapPicker(slotEl, ovCA, _swapActiveItem, filtered, wxCtx);
         return;
       }
 
       // Clear search
       var clearBtn = e.target.closest && e.target.closest('[data-gp-clear]');
       if (clearBtn) {
+        if (e.stopPropagation) e.stopPropagation();
         _gpQuery = '';
         var ovCl = _findSwapOverlay(slotEl);
         // Scope the input lookup to the drawer — while open it lives in
@@ -12067,6 +12109,7 @@ function mountGearPackWidget(slotEl, props) {
       // Cancel
       var cancelBtn = e.target.closest && e.target.closest('[data-gp-cancel]');
       if (cancelBtn) {
+        if (e.stopPropagation) e.stopPropagation();
         _closeSwapDrawer(slotEl);
         return;
       }
@@ -12075,6 +12118,7 @@ function mountGearPackWidget(slotEl, props) {
       // the old option buttons: name/category/weight/temp-warn attrs).
       var applyBtn = e.target.closest && e.target.closest('[data-gp-apply]');
       if (applyBtn) {
+        if (e.stopPropagation) e.stopPropagation();
         if (!_gpPicked) return;
         var syBtn = {
           getAttribute: function (a) {
@@ -12091,6 +12135,7 @@ function mountGearPackWidget(slotEl, props) {
 
       // Close swap drawer (✕ button or backdrop)
       if (e.target.closest('[data-gp-swap-close]') || (e.target.classList && e.target.classList.contains('gp-swap-overlay'))) {
+        if (e.stopPropagation) e.stopPropagation();
         _closeSwapDrawer(slotEl);
         return;
       }
