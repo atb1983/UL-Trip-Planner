@@ -361,6 +361,53 @@
     return d.activity || d.sport || d.type || '';
   }
 
+  /**
+   * Can this TRIP prepare this meal? (`ok:false` with reason 'prep'.)
+   *
+   * The engine's own verdict, not a guess here: `MealPlanner.suitabilityFor`
+   * refuses a cooking meal on a run or a ride that is not overnight. The
+   * activity is asked through `_tripActivityInput`, so the verdict and the plan
+   * that ranked the meal are asked the same question.
+   */
+  function _prepBlockedMeal(meal, days) {
+    if (!meal) return false;
+    try {
+      var planner = _planner();
+      if (!planner || typeof planner.suitabilityFor !== 'function') return false;
+      var verdict = planner.suitabilityFor(meal, {
+        activity: _tripActivityInput(_draft()),
+        tripDays: Math.max(1, Number(days) || 1),
+        hotAvailable: _hotAvailable()
+      });
+      return !!(verdict && verdict.ok === false && (verdict.reasons || []).indexOf('prep') !== -1);
+    } catch (_) { return false; }
+  }
+
+  /**
+   * Does this trip HOLD food it cannot prepare?
+   *
+   * A trip does not wait to be asked (user request 2026-12-14, after "still
+   * recommending me the same heavy meals when running or sycling": "ok do
+   * it"). The picks the plan itself wrote wear its ✨, and a pick the engine
+   * refuses cannot stand as this trip's answer — so the panel looks for one on
+   * every fresh mount and lets the fill replace it, instead of leaving the
+   * correction behind a button the reader has to find.
+   */
+  function _prepBlockedPicks(plan) {
+    try {
+      var M = _meals();
+      if (!M || typeof M.getSelection !== 'function') return false;
+      var sel = M.getSelection(_tripKey()) || {};
+      var days = Math.max(1, Number(plan && plan.days) || 1);
+      var ids = Object.keys(sel);
+      for (var i = 0; i < ids.length; i++) {
+        if (!(Number(sel[ids[i]]) > 0)) continue;
+        if (_prepBlockedMeal(_mealById(ids[i]), days)) return true;
+      }
+    } catch (_) { /* no store → nothing to check */ }
+    return false;
+  }
+
   function _scenarioBridge() {
     try {
       if (typeof window !== 'undefined' && window.HydrationScenarioCalculator) return window.HydrationScenarioCalculator;
@@ -5865,20 +5912,9 @@
     // `sport`, and an unknown activity is a hike — so the hot meals stayed
     // (user report 2026-12-14: "still recommending me the same heavy meals
     // when running or sycling").
-    var _fillAct = '';
-    try { _fillAct = _tripActivityInput(_draft()); } catch (_) { _fillAct = ''; }
     var _fillPrepBlocked = function (meal) {
-      if (!meal) return false;
-      try {
-        var planner = _planner();
-        if (!planner || typeof planner.suitabilityFor !== 'function') return false;
-        var verdict = planner.suitabilityFor(meal, {
-          activity: _fillAct,
-          tripDays: _fillDays,
-          hotAvailable: _hotAvailable()
-        });
-        return !!(verdict && verdict.ok === false && (verdict.reasons || []).indexOf('prep') !== -1);
-      } catch (_) { return false; }
+      // The same verdict the mount-time heal asks, with the fill's own day count.
+      return _prepBlockedMeal(meal, _fillDays);
     };
     var sel = M.getSelection(tripKey) || {};
     var bySlot = {};
@@ -12669,6 +12705,23 @@
       var recalledMeal = _recallLastMeal(_tripKey());
       if (recalledMeal && _mealById(recalledMeal)) _selectedMealId = recalledMeal;
     }
+    // A TRIP INCAPABLE OF ITS OWN MEALS CORRECTS THEM ON OPEN (user request
+    // 2026-12-14: "ok do it"). The fill already refuses a cooking meal on a run
+    // and places food that needs no pot, but it ran only on a press — so a trip
+    // created with the old list kept 8 servings of noodle soup for ever. The
+    // panel asks once, before it paints, and the paint then shows the food the
+    // trip can actually eat. No trip (the dashboard simulation) is left alone,
+    // and a trip whose meals all fit is never written to.
+    try {
+      var _healRes = _planResult();
+      if (_healRes && _healRes.plan && _hasTrip() && _prepBlockedPicks(_healRes.plan)) {
+        _autoFill(_healRes.plan);
+        _invalidatePlanCache();
+        _renderPlanResult = undefined;
+        _renderMealMap = null;
+      }
+    } catch (_) { /* best effort: a heal that fails leaves the picks as they were */ }
+
     slotEl.innerHTML = '<div class="hnp" data-hnp="1" role="region" aria-label="' +
       _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '">'
       + '<div class="panel-data-status hnp-data-status hnp-data-status--condensed-only" role="status" aria-live="polite">'

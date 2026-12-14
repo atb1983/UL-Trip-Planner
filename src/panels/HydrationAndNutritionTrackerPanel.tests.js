@@ -7511,7 +7511,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         },
       });
     };
-    const fill = function (activity, days) {
+    const fill = function (activity, days, press) {
       const sel = { hot1: 4 };
       const writes = [];
       const store = mkMealLibrary({
@@ -7537,7 +7537,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       });
       const slot = mkSlot();
       api.mount(slot);
-      slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) } });
+      if (press !== false) {
+        slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) } });
+      }
       return writes;
     };
     const runWrites = fill('run', 1);
@@ -7548,6 +7550,19 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const hikeWrites = fill('hike', 1);
     t.assert(!hikeWrites.some((w) => w[0] === 'hot1' && w[1] === 0),
       'a hike keeps the picks the person already made (got ' + JSON.stringify(hikeWrites) + ')');
+
+    // THE TRIP DOES NOT WAIT TO BE ASKED (user: "ok do it"). Opening a run that
+    // holds a cooking meal corrects it on mount, so the card cannot keep
+    // recommending food the trip cannot prepare until somebody presses ✨.
+    const mountWrites = fill('run', 1, false);
+    t.assert(mountWrites.some((w) => w[0] === 'hot1' && w[1] === 0),
+      'a run corrects its own cooking meal on mount, with no press (got '
+        + JSON.stringify(mountWrites) + ')');
+    t.assert(mountWrites.some((w) => w[0] === 'cold1' && w[1] > 0),
+      'and places food that needs no pot (got ' + JSON.stringify(mountWrites) + ')');
+    const hikeMount = fill('hike', 1, false);
+    t.assert(!hikeMount.some((w) => w[0] === 'hot1' && w[1] === 0),
+      'a hike is never rewritten on mount (got ' + JSON.stringify(hikeMount) + ')');
   });
 
   tester.group('Auto-fill respects the cooking scope and is disabled without a plan', (t) => {
