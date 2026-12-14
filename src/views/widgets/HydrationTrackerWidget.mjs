@@ -1469,9 +1469,23 @@ var CSS = ''
       var mealsTotal = mealRow ? (Number(s && (petRow ? s.petMealsTotal : s.mealsTotal)) || 0) : 0;
       var mealsLeft = mealRow ? (Number(s && (petRow ? s.petMealsLeft : s.mealsLeft)) || 0) : 0;
       low = mealsTotal > 0 && mealsLeft === 0;
-      // NO BAR for meals: a 3→0 count is not a tank, and the bar was a second
-      // shape for the same two numbers (user request 2026-12-04).
+      // A MEAL IS A COUNT, SO IT READS AS MARKS (user request 2026-12-14: "add a
+      // progressbar or similar as we did with water. in this case it would be 2
+      // steps progressbar" — for "2 of 2 meals left"). The old rule drew none
+      // because "a 3→0 count is not a tank", but the electrolyte card answers
+      // the same question with pips: one mark per meal, lit while it is still to
+      // eat, so the two cards speak one language.
       meter = '';
+      if (mealsTotal > 0 && mealsTotal <= 20) {
+        var mealPips = '';
+        for (var mp = 0; mp < mealsTotal; mp++) {
+          mealPips += '<i class="ht-pip' + (mp < mealsLeft ? ' is-on' : '') + '"></i>';
+        }
+        var mealPipsAria = _t('widget.hydration.pipsMealsAria', '{left} of {total} meals left')
+          .replace('{left}', String(mealsLeft)).replace('{total}', String(mealsTotal));
+        meter = '<span class="ht-pips" data-ht-pips="' + mealsLeft + ':' + mealsTotal + '" role="img"'
+          + ' aria-label="' + _esc(mealPipsAria) + '">' + mealPips + '</span>';
+      }
       if (mealsTotal > 0) {
         capLeft = (petRow
           ? _t('widget.hydration.meterPetMeals', '{n} of {total} pet meals left')
