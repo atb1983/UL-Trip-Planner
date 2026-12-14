@@ -6577,6 +6577,21 @@
       // `_rowFitBand`), so the two can never disagree.
       var slotTarget = Number(slot.kcalTarget) || 0;
       var slotPicked = _slotPickedKcal(slot, chosen, plan.days);
+      // THE LIGHTEST MEAL THIS MEAL TIME CAN TAKE (user report 2026-12-14: "it is
+      // not able to recommend a meal", with every slot saying "Nothing here fits").
+      // `_rowFitBand` calls a meal a 'spot' only while it is no larger than the
+      // gap; a gap smaller than the lightest meal makes every candidate 'close',
+      // and the fit switch keeps only a 'spot' — so the slot showed an empty list
+      // and no way to pick anything at all. The floor is read from the ideas the
+      // mode and the search admit, so the lightest one stays offered and its row
+      // states the overshoot it carries.
+      var _floorKcal = 0;
+      for (var fi = 0; fi < ideas.length; fi++) {
+        var fm = ideas[fi] && ideas[fi].meal;
+        if (!fm || off[fm.id] || !_modeAllows(fm) || !_mealMatchesQuery(fm, query)) continue;
+        var fk = Number(ideas[fi].kcalTotal) || 0;
+        if (fk > 0 && (!(_floorKcal > 0) || fk < _floorKcal)) _floorKcal = fk;
+      }
       ideas = ideas.filter(function (idea) {
         var meal = idea && idea.meal;
         if (!meal) return false;
@@ -6591,7 +6606,8 @@
         // is what the reader sees. Filtering on `idea.fit` alone let a row
         // marked "+250 over" survive the switch. A sweet option is exempt while
         // the sweet switch is on — that switch is the stronger promise.
-        if (_fitOnly && _rowFitBand(idea, slotTarget, slotPicked) !== 'spot' && !(_sweet && _isSweet(meal))) return false;
+        if (_fitOnly && _rowFitBand(idea, slotTarget, slotPicked) !== 'spot' && !(_sweet && _isSweet(meal))
+          && !(_floorKcal > 0 && (Number(idea.kcalTotal) || 0) === _floorKcal)) return false;
         return true;
       });
       if (_planSort === 'kcal') {
