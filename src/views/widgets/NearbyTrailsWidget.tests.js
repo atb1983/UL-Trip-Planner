@@ -1132,6 +1132,41 @@ const tester = new SimpleTester();
       'and only the water tile carries one');
   });
 
+  // "3L in plan is incorrect, here it would be 4.9" (user report 2026-12-14).
+  // The line under the remainder says "in plan", so it must state the PLAN. It
+  // stated the carry cap, because the stepped bag was written into `needL`.
+  await tester.group('17b2. The water tile quotes the plan, not the bag', (t) => {
+    const hsc = {
+      tripDraftScenario: () => ({}),
+      readTripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      calculate: () => ({ totalWater: 3, electrolytes: 5, foodKg: 0.5, totalCalories: 900, people: [] }),
+      // The whole load needs 4.9 L; the carry cap allows 3 L, so 1.9 L comes off
+      // the way.
+      waterCarrySplit: () => ({ needL: 4.9, packL: 3, gatherL: 1.9, capped: true }),
+    };
+    const { sandbox, ctx } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      mission_deployed_at: Date.now() - (30 * 60 * 1000),
+      atDeriveTripState: function () { return 'active'; },
+      JournalService: {
+        readIntake: () => ([{ kind: 'water', amountMl: 500 }]),
+        readIntakeFoodGrams: () => 0,
+      },
+    });
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, {});
+    const html = summaryHtml(ctx);
+    const start = html.indexOf('class="wr-fuel-tile wr-fuel-tile--water"');
+    const waterTile = html.slice(start, html.indexOf('wr-fuel-tile--resupply', start));
+    t.assert(/<span class="wr-fuel-val">2\.5 L<\/span>/.test(waterTile),
+      'the remainder is measured against the bag (got ' + waterTile + ')');
+    t.assert(/0\.5 L drunk \u00b7 4\.9 L in plan/.test(waterTile),
+      'and the line under it quotes the plan\u2019s need (got ' + waterTile + ')');
+    t.assert(!/3 L in plan/.test(waterTile),
+      'never the carry cap dressed as the plan (got ' + waterTile + ')');
+  });
+
   // …AND A REFILL IS NOT A DRINK (user request 2026-12-08). The on-trail dialog
   // writes a fountain into the same water log as a bottle, under its own label;
   // the tile summed both, so found water read as drunk water and the remainder
@@ -1264,8 +1299,15 @@ const tester = new SimpleTester();
     const waterTile = start === -1 ? '' : html.slice(start, html.indexOf('wr-fuel-tile--resupply', start));
     t.assert(/<span class="wr-fuel-val">5\.2 L<\/span>/.test(waterTile),
       'the tile leads with the stepped carry, not the draft estimate (got ' + waterTile + ')');
-    t.assert(!/1\.1 L/.test(waterTile),
+    // …and its HEADLINE never quotes the replaced figure. The caption under it
+    // says "in plan", so it states the plan\u2019s need — which this stub prices
+    // at 1.1 L — instead of dressing the stepped bag as the plan (user report
+    // 2026-12-14: "3L in plan is incorrect").
+    const headline = waterTile.slice(0, waterTile.indexOf('wr-fuel-prog'));
+    t.assert(!/1\.1 L/.test(headline),
       'and never the figure the step replaced');
+    t.assert(/1\.1 L in plan/.test(waterTile),
+      'while the caption quotes the plan\u2019s need (got ' + waterTile + ')');
   });
 
   await tester.group('18. Reads the deployed draft through the draft-key seam', (t) => {
