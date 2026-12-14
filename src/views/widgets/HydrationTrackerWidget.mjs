@@ -2285,7 +2285,7 @@ var CSS = ''
       // On trail the question is "what do I do now"; what the day holds is the
       // context under it.
       ? ('<div class="ht-body">' + _onTrailHtml(nData) + fuelHtml + '</div>')
-      : '<div class="ht-body">' + fuelHtml
+      : '<div class="ht-body">'
       // ── THE TWO NUMBERS, AS PEERS ───────────────────────────────────────
       // Water and fuel are both "what you carry", so they get equal tiles
       // instead of a big orb with a column squeezed beside it (user request
@@ -2354,6 +2354,11 @@ var CSS = ''
           // (the restock is the trip summary tile's statement — see above)
         + '</div>'
       + '</div>'
+      // THE TRIP SUMMARY FOLLOWS THE TWO NUMBERS (user request 2026-12-14:
+      // "show class=\"wr-fuel\" below class=\"ht-visual\""). The tiles answer what
+      // the trip holds; they read as the context under the figures they explain,
+      // not as a heading over them.
+      + fuelHtml
       // The scenario caption ("Hike · 2h · 0,11 L/h") is not rendered (user
       // request 2026-11-22: hide it). The figures it described still come from
       // that scenario — it was only a restatement of the inputs under them.
