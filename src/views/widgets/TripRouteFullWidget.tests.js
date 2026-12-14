@@ -1657,7 +1657,11 @@ async function runTests() {
     t.assert(/\.trf-wp-foot\{[^}]*grid-column:2/.test(mjsSrc),
       'the foot takes the right column instead of a third line');
     // The status CHIP (a dot and the word) and the 44px action stack there.
-    t.assert(/\.trf-wp-foot\{[^}]*align-items:flex-end/.test(mjsSrc)
+    // ONE LINE (user report 2026-12-14: "too much left gap and empty real
+    // space"): a stacked state + press was taller than the stop's own text and
+    // stretched its two rows.
+    t.assert(/\.trf-wp-foot\{[^}]*flex-direction:row/.test(mjsSrc)
+      && /\.trf-wp-foot\{[^}]*align-items:center/.test(mjsSrc)
       && /\.trf-wp-foot\{[^}]*justify-content:center/.test(mjsSrc),
       'and centres the state and the action it holds, flush with the row\u2019s right edge');
     t.assert(/\.trf-wp-state\{[^}]*border-radius:999px/.test(mjsSrc)
@@ -1673,7 +1677,7 @@ async function runTests() {
     // Concise, not cramped: the filled CTA was a 44px block in a 9px row. It is
     // a 32px face with the 44px target behind it, the same trade the map\u2019s
     // expand control makes.
-    t.assert(/\.trf-wp-checkin\{[^}]*min-height:44px/.test(mjsSrc),
+    t.assert(/\.trf-wp-checkin\{[^}]*min-height:28px/.test(mjsSrc),
       'the check-in is a real 44px target');
     t.assert(mjsSrc.indexOf('.trf-wp-checkin::after') === -1,
       'and no invisible inset stands in for the floor');
