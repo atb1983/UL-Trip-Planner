@@ -1416,13 +1416,22 @@ function _renderOnTrailCard(params, phase) {
   var poiHtml = '';
   if (poiNearby.length) {
     var poiTitle = _tdccT('widget.tripRouteFull.poisTitle', 'Nearby places', {});
-    // Three rows keep the card the height it was; the rest are counted by the
-    // last door rather than silently dropped (a dropped place reads as none).
-    var poiCap = 3;
+    // ONE PLACE, THE NEAREST, AND THE DOOR TO THE REST (user request
+    // 2026-12-14: "here only show the nearest POI and the see all … all in 1
+    // line"). Three rows made the next stop's card the tallest thing on the
+    // panel for places the walker is not at yet. The order is DISTANCE, not
+    // detection order — the list arrived as 0.8 / 1.6 / 0.2 km.
+    var poiCap = 1;
     var poiRows = '';
+    var poiSorted = poiNearby.slice().sort(function (_pa, _pb) {
+      var _ka = (_pa && _pa.routeKm != null && isFinite(Number(_pa.routeKm))) ? Number(_pa.routeKm) : Infinity;
+      var _kb = (_pb && _pb.routeKm != null && isFinite(Number(_pb.routeKm))) ? Number(_pb.routeKm) : Infinity;
+      if (_ka === _kb) return 0;
+      return _ka < _kb ? -1 : 1;
+    });
     var RHpoi = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
-    for (var _poiI = 0; _poiI < Math.min(poiNearby.length, poiCap); _poiI++) {
-      var _poi = poiNearby[_poiI] || {};
+    for (var _poiI = 0; _poiI < Math.min(poiSorted.length, poiCap); _poiI++) {
+      var _poi = poiSorted[_poiI] || {};
       var _poiName = String(_poi.name || '').trim() || _tdccT('widget.tripRouteFull.poiUnnamed', 'Saved place', {});
       var _poiKm = '';
       if (_poi.routeKm != null && RHpoi && typeof RHpoi.fmtRouteDist === 'function') {
@@ -1443,6 +1452,8 @@ function _renderOnTrailCard(params, phase) {
         + '</button>';
     }
     if (poiNearby.length > poiCap) {
+      // The door counts EVERY place, so the one shown is never read as the
+      // whole list.
       poiRows += '<button type="button" class="br-ot-pois-row br-ot-pois-more" data-br-trail-action="' + TRAIL_ACTIONS.pois + '">'
         + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.poiSeeAll', 'See all {n} places', { n: poiNearby.length }))
         + '</button>';

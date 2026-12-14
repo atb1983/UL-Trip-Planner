@@ -1399,6 +1399,16 @@ test('TripDialerCompanionCard: detected nearby POIs are a cell that opens the Ne
     'the order is the route pane\u2019s: name, foot, then the places');
   assert.doesNotMatch(html, /br-ot-cell--pois/,
     'the same places are not stated twice (no grid cell beside the list)');
+  // ONE PLACE AND THE DOOR (user request 2026-12-14: "only show the nearest POI
+  // and the see all … in 1 line"). The nearest is the one with the smallest
+  // distance, not the first one detected.
+  assert.equal((html.match(/class="br-ot-pois-row"/g) || []).length, 1,
+    'exactly one place is listed (got '
+      + (html.match(/class="br-ot-pois-row[^"]*"/g) || []).join(', ') + ')');
+  assert.doesNotMatch(html, /Mirador Alto/,
+    'and it is the nearest of the detected places');
+  assert.match(html, /See all 2 places/,
+    'with one door that counts every place');
 
   withWindow(w, () => {
     assert.equal(TripDialerCompanionCard.runTrailAction(TripDialerCompanionCard.trailActions.pois), true);
