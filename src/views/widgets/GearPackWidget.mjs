@@ -5246,19 +5246,33 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
                 // reader is told what it will do — and what it leaves alone —
                 // before it happens. A build without the shared dialog applies
                 // directly, as it did before.
+                var askTitle = _tGp('widget.gearpack.confirm.switchUltraTitle', 'Switch to the Ultralight list?');
+                var askMsg = _tGp('widget.gearpack.confirm.switchUltraMsg',
+                  'The rows the current list added are replaced with the Ultralight picks, unpacked. The rows you added or packed yourself stay as they are.');
+                var askGo = _tGp('widget.gearpack.confirm.switchUltraGo', 'Switch to Ultralight');
+                var askKeep = _tGp('widget.gearpack.confirm.switchUltraKeep', 'Keep this list');
                 if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
                   try {
                     window.globalShowConfirmDialogV2({
-                      title: _tGp('widget.gearpack.confirmUltralightTitle', 'Switch to Ultralight?'),
-                      message: _tGp('widget.gearpack.confirmUltralightMsg',
-                        'This replaces the rows the current list added with the Ultralight picks, unpacked. Rows you added or packed yourself stay as they are.'),
-                      confirmLabel: _tGp('widget.gearpack.confirmUltralightGo', 'Switch to Ultralight'),
-                      cancelLabel: _tGp('widget.gearpack.confirmUltralightCancel', 'Keep this list'),
-                      type: 'warning',
+                      title: askTitle,
+                      message: askMsg,
+                      confirmLabel: askGo,
+                      cancelLabel: askKeep,
+                      // The file's own word for a press that throws rows away
+                      // (the clear-all press and "Replace my pack" both read
+                      // `danger`), so the dialog is not the one calm control on
+                      // a card full of them.
+                      danger: true,
                       onConfirm: runSwitch
                     });
                     return;
                   } catch (_) { /* no dialog → the press applies below */ }
+                }
+                if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialog === 'function') {
+                  try {
+                    window.globalShowConfirmDialog(askTitle, askMsg, askGo, askKeep, runSwitch);
+                    return;
+                  } catch (_) { /* the same fall-through */ }
                 }
                 runSwitch();
               });
