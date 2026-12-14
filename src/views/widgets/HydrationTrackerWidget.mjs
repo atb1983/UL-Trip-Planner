@@ -285,6 +285,14 @@ var CSS = ''
     + '.ht-meter.is-preview .ht-meter-ask{display:none}'
     + '.ht-meter--low .ht-meter-fill{background:linear-gradient(90deg,rgba(248,113,113,.9),rgba(252,165,165,.95))}'
     + '.ht-meter-cap{display:flex;justify-content:space-between;gap:8px;font-size:9.5px;font-weight:750;color:var(--text-secondary,#94a3b8);font-variant-numeric:tabular-nums}'
+    // THE TABS AS MARKS (user request 2026-12-14): one pip per tablet the plan
+    // carries, filled for the ones already taken. A discrete supply is not a
+    // tank — an even bar would read as "70% of the water" — so each tablet has
+    // its own mark and the count is legible without arithmetic.
+    + '.ht-pips{display:flex;gap:3px;align-items:center;margin:2px 0 1px}'
+    + '.ht-pip{flex:1 1 0;min-width:6px;height:5px;border-radius:999px;background:rgba(255,255,255,.14);transition:background .2s ease}'
+    + '.ht-pip.is-on{background:linear-gradient(90deg,#22d3ee,#67e8f9)}'
+    + '@media (prefers-reduced-motion:reduce){.ht-pip{transition:none}}'
     + '.ht-next-low{display:block;margin-top:3px;font-size:9.5px;font-weight:800;line-height:1.35;color:#fca5a5}'
     + '.ht-next-low--stop{color:#fcd34d}'
     + '@media (prefers-reduced-motion:reduce){.ht-meter-fill{transition:none}}'
@@ -1094,6 +1102,26 @@ var CSS = ''
     return cut > 0 ? label.slice(cut + 3) : label;
   }
 
+  /**
+   * THE TABS LEFT, AS TWO NUMBERS (`{ left, total }`), or null.
+   *
+   * The advice row states its count in its own wording — "Take an electrolyte
+   * tab · 4/5" — and that string is what the card prints, so it is the one
+   * statement of the fraction. Both spellings the engine ships are read: the
+   * compact one the card shows and the spoken one ("4 of 5 left").
+   */
+  function _tabsFraction(text) {
+    var t = String(text || '');
+    var m = /(\d+)\s*\/\s*(\d+)/.exec(t);
+    if (!m) m = /(\d+)\s+of\s+(\d+)/i.exec(t);
+    if (!m) return null;
+    var left = Number(m[1]);
+    var total = Number(m[2]);
+    if (!isFinite(left) || !isFinite(total) || !(total > 0)) return null;
+    if (left > total) left = total;
+    return { left: Math.max(0, left), total: total };
+  }
+
   /** The meal a food recommendation names, ONLY when its guide has steps. */
   function _mealNameForAdvice(row, requireSteps) {
     try {
@@ -1316,6 +1344,27 @@ var CSS = ''
       // "0,40 L next" was a third statement of it, and hovering an amount in the
       // menu previews the drop instead (user request 2026-12-04).
       capRight = '';
+    } else if (isTabs) {
+      // FIVE TABS, FIVE MARKS (user request 2026-12-14: "we need the progress bar
+      // in this case with 5 elements"). "4/5" is a count the reader has to hold
+      // in their head; the same statement as marks shows at a glance how much of
+      // the pack is used. The fraction is the row's own wording — the title is
+      // what the card prints — and a row that states no total draws no bar.
+      var tabsFrac = _tabsFraction(title);
+      if (tabsFrac && tabsFrac.total > 0 && tabsFrac.total <= 20) {
+        var taken = Math.max(0, Math.min(tabsFrac.total, tabsFrac.total - tabsFrac.left));
+        var pips = '';
+        for (var tp = 0; tp < tabsFrac.total; tp++) {
+          pips += '<i class="ht-pip' + (tp < taken ? ' is-on' : '') + '"></i>';
+        }
+        var pipsAria = _t('widget.hydration.pipsTabsAria', '{taken} of {total} electrolyte tabs used')
+          .replace('{taken}', String(taken)).replace('{total}', String(tabsFrac.total));
+        // A bar is not read aloud: the marks are PICTURES, so the sentence rides
+        // the group's own name and the class carries the state for CSS only.
+        meter = '<span class="ht-pips" data-ht-pips="' + taken + ':' + tabsFrac.total + '" role="img"'
+          + ' aria-label="' + _esc(pipsAria) + '">' + pips + '</span>';
+        low = tabsFrac.left <= 0;
+      }
     } else {
       // THE ANIMALS' SUPPLY IS NOT THE WALKER'S (user report 2026-12-13: a
       // "Feed your pet" card stated "3 of 3 meals left · 2,090 kcal left" — the
