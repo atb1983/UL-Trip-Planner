@@ -484,6 +484,16 @@
       if (onTrailCategory(itP) !== 'water') continue;
       if (!onTrailIsPetRow(itP)) continue;
       var petL = Math.max(0, onTrailLitres(itP.name));
+      if (!(petL > 0)) {
+        // A ROW WHOSE LITRES LIVE IN ITS WEIGHT states none in its name: the
+        // planner files the animals' bottle as "Pet Water" with 400 g beside it,
+        // so a name-only read found no water and drew no tank (user report
+        // 2026-12-14: "we need the progress bar … for the electrolytes" — the
+        // card showed none).
+        var petW = Number(itP.weight) || 0;
+        if (petW > 0) petL = petW / 1000;
+      }
+      petL = Math.round(petL * 100) / 100;
       if (!(petL > 0)) continue;
       petWaterTotalL += petL;
       if (!petWaterRowName) petWaterRowName = String(itP.name);

@@ -19,7 +19,7 @@ import {
   onTrailCustomMl, onTrailDayKeyFor, logOnTrailPart, logOnTrailUnits,
   logOnTrailRefill, logOnTrailUse,
   onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
-  openOnTrailDialog, onTrailQuickAmounts,
+  openOnTrailDialog, onTrailQuickAmounts, onTrailCardSummary,
 } from './HydrationOnTrailDialog.mjs';
 
 const ITEMS = [
@@ -1193,6 +1193,28 @@ test('the card states what the day needs, not the bag against itself', () => {
     const gatherAt = withCook.indexOf('data-htot-supply-gather');
     assert.ok(barAt > -1 && sharesAt > barAt && gatherAt > sharesAt,
       'bar, then shares, then gather (got ' + [barAt, sharesAt, gatherAt].join(' / ') + ')');
+  } finally {
+    if (before === undefined) delete globalThis.window; else globalThis.window = before;
+  }
+});
+
+test('a pet row whose litres live in its weight still fills the tank', () => {
+  // User report 2026-12-14: the pet water card drew no progress at all. The
+  // planner files the animals' bottle as "Pet Water" with 400 g beside it, and
+  // the summary read only the name — where there is no volume to read.
+  const before = globalThis.window;
+  globalThis.window = {
+    HydrationAndNutritionTrackerPanel: {
+      itemsFor: () => ([{ name: 'Pet Water', category: 'water', weight: 400 }]),
+      planWaterCarryL: () => 0,
+      planCookWaterL: () => null,
+    },
+  };
+  try {
+    const sum = onTrailCardSummary();
+    assert.equal(sum.petWaterTotalL, 0.4, 'the bottle is 400 g of water');
+    assert.equal(sum.petWaterRowName, 'Pet Water', 'and the card knows the row to press');
+    assert.equal(sum.petWaterLoggedL, 0, 'nothing given yet');
   } finally {
     if (before === undefined) delete globalThis.window; else globalThis.window = before;
   }
