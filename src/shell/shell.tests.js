@@ -2920,6 +2920,23 @@ async function runTests() {
     t.assert(/#shell-topbar \.topbar-crumbs \.prep-steps \{[\s\S]{0,200}?font-size: 9px !important;/.test(topbarCssSrc),
       'and the journey band is sized for the 34px strip');
 
+    // THE BRAND STEPS ASIDE while the slot is in use (user request 2026-12-14:
+    // "shall we hide the trip dialer icon and text if we are in the active
+    // trip? so the topbar is simpler ?"). The app mark is for an entry
+    // surface; beside a strip that names the surface itself it only spends
+    // width. The status dot stays — it IS the network control, and colour alone
+    // may not carry the state.
+    t.assert(/#shell-topbar\.has-crumbs \.topbar-brand-text \{[\s\S]{0,80}?display: none !important;/.test(topbarCssSrc)
+      && /#shell-topbar\.has-crumbs \.topbar-brand-icon,/.test(topbarCssSrc),
+      'the app mark (logo + TRIP DIALED) hides while a surface fills the slot');
+    t.assert(!/#shell-topbar\.has-crumbs \.topbar-status-dot\b/.test(topbarCssSrc),
+      'the network status dot is NOT hidden with it — it is a control, not a label');
+    t.assert(/function _observeTopbarCrumbs\(container\)/.test(chromeSrc)
+      && /function _syncTopbarCrumbState\(\)/.test(chromeSrc),
+      'the topbar owns the observer that sets it (no view touches the bar class)');
+    t.assert(/attributeFilter: \['hidden'\]/.test(chromeSrc) && /childList: true/.test(chromeSrc),
+      'and it watches both ways the slot changes: filled/emptied, and hidden toggled');
+
     // …the OTHER surface parks its way out in the same slot: the Trip
     // Designer's single ← Home. Same contract — move the live node AFTER its
     // handler is wired, and give the slot back on the way out, only while the
