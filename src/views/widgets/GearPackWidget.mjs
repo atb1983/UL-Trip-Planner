@@ -5225,17 +5225,42 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
             if (switchBtn && switchBtn.addEventListener) {
               switchBtn.addEventListener('click', function (ev) {
                 try { if (ev && ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
-                try {
-                  if (!_gpApplyStrategyFromAdvice('ultralight')) {
-                    // No modal session to re-render through (a stale or stub
-                    // card), but the ACT is the same one: switch and write the
-                    // list — never the mode alone (user direction 2026-12-02).
-                    _gpSwitchModeWithList('ultralight');
-                    _gpRefreshEditModalCompanions();
+                var runSwitch = function () {
+                  try {
+                    if (!_gpApplyStrategyFromAdvice('ultralight')) {
+                      // No modal session to re-render through (a stale or stub
+                      // card), but the ACT is the same one: switch and write the
+                      // list — never the mode alone (user direction 2026-12-02).
+                      _gpSwitchModeWithList('ultralight');
+                      _gpRefreshEditModalCompanions();
+                    }
+                  } catch (_) {
+                    try { _gpSwitchModeWithList('ultralight'); } catch (_) {}
                   }
-                } catch (_) {
-                  try { _gpSwitchModeWithList('ultralight'); } catch (_) {}
+                };
+                // A PRESS THAT RE-WRITES THE LIST ASKS FIRST (user request
+                // 2026-12-14: "this option should clear the recommended gear
+                // checklist items and replace them for the ultralight
+                // recommendations. perhaps a confirm dialog is needed"). The
+                // press replaces every row the previous list added, so the
+                // reader is told what it will do — and what it leaves alone —
+                // before it happens. A build without the shared dialog applies
+                // directly, as it did before.
+                if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+                  try {
+                    window.globalShowConfirmDialogV2({
+                      title: _tGp('widget.gearpack.confirmUltralightTitle', 'Switch to Ultralight?'),
+                      message: _tGp('widget.gearpack.confirmUltralightMsg',
+                        'This replaces the rows the current list added with the Ultralight picks, unpacked. Rows you added or packed yourself stay as they are.'),
+                      confirmLabel: _tGp('widget.gearpack.confirmUltralightGo', 'Switch to Ultralight'),
+                      cancelLabel: _tGp('widget.gearpack.confirmUltralightCancel', 'Keep this list'),
+                      type: 'warning',
+                      onConfirm: runSwitch
+                    });
+                    return;
+                  } catch (_) { /* no dialog → the press applies below */ }
                 }
+                runSwitch();
               });
             }
             // …and the over-capacity verdict's FIX: the red chip offers the one
