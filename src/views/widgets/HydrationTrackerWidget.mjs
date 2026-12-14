@@ -292,6 +292,9 @@ var CSS = ''
     + '.ht-pips{display:flex;gap:3px;align-items:center;margin:2px 0 1px}'
     + '.ht-pip{flex:1 1 0;min-width:6px;height:5px;border-radius:999px;background:rgba(255,255,255,.14);transition:background .2s ease}'
     + '.ht-pip.is-on{background:linear-gradient(90deg,#22d3ee,#67e8f9)}'
+    // The mark a press would take, dimmed while the pointer is on the card (user
+    // request 2026-12-14). Declared AFTER `.is-on` so it wins on the same weight.
+    + '.ht-pip.is-preview-off{background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}'
     + '@media (prefers-reduced-motion:reduce){.ht-pip{transition:none}}'
     + '.ht-next-low{display:block;margin-top:3px;font-size:9.5px;font-weight:800;line-height:1.35;color:#fca5a5}'
     + '.ht-next-low--stop{color:#fcd34d}'
@@ -1636,10 +1639,41 @@ var CSS = ''
       // water"). The card's own press states the amount it logs, so pointing at
       // it shows the pack afterwards — the same preview the quick-menu amounts
       // have always had, on the control that actually logs.
-      var item = target.closest('[data-ht-quick-ml]') || target.closest('[data-ht-next-ml]');
+      var item = target.closest('[data-ht-quick-ml]') || target.closest('[data-ht-next-ml]')
+        || target.closest('[data-ht-next]');
       if (!item) return;
       var card = (typeof item.closest === 'function') ? item.closest('.ht-next') : null;
       if (!card || typeof card.querySelector !== 'function') return;
+      // A COUNTED CARD PREVIEWS ONE MARK SHORT (user request 2026-12-14: "when
+      // hover … show one element left as it would happen if we click on it … the
+      // progressbar should show 4 bars full and 1 empty"). The press takes one
+      // tab or one meal, so pointing at the card dims the last lit mark and
+      // leaving lights it again — the same preview the water card gives its
+      // bottle, on the control that actually logs.
+      var pips = card.querySelector('[data-ht-pips]');
+      if (pips) {
+        var marks = (typeof pips.querySelectorAll === 'function') ? pips.querySelectorAll('.ht-pip') : [];
+        if (!on) {
+          // Moving between the card's own spans is not leaving the card.
+          var relPip = ev && ev.relatedTarget;
+          if (relPip && typeof item.contains === 'function' && item.contains(relPip)) return;
+          for (var mi = 0; mi < marks.length; mi++) {
+            if (marks[mi] && marks[mi].classList) marks[mi].classList.remove('is-preview-off');
+          }
+          return;
+        }
+        var lastLit = -1;
+        for (var mj = 0; mj < marks.length; mj++) {
+          var mark = marks[mj];
+          if (!mark || !mark.classList) continue;
+          mark.classList.remove('is-preview-off');
+          if (mark.classList.contains('is-on')) lastLit = mj;
+        }
+        if (lastLit >= 0 && marks[lastLit] && marks[lastLit].classList) {
+          marks[lastLit].classList.add('is-preview-off');
+        }
+        return;
+      }
       var meter = card.querySelector('[data-ht-meter]');
       var cap = card.querySelector('[data-ht-meter-cap]');
       if (!meter) return;
