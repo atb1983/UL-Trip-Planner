@@ -7604,6 +7604,58 @@ async function runTests() {
       'the built stylesheet carries the field surface rules');
   });
 
+  await tester.group('auto-hide: picking a rail tab puts the rail away', (t) => {
+    // User report 2026-12-14: "if autohide (the sidebar) and tapping on any of
+    // the options, i.e. hydration … we need to hide the sidebar". The auto-hide
+    // rail is revealed by :hover / :focus-within, and the press focused the tab
+    // it pressed — so the rail stayed out after the choice was made.
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+    const sidebarStateSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'SidebarState.mjs'), 'utf8');
+    const shell = buildMockContainer('shell');
+    shell._classes.add('sidebar-auto-hide');
+    const doc = {
+      activeElement: null,
+      getElementById(id) { return id === 'shell' ? shell : null; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      addEventListener() {},
+    };
+    const sb = buildSandbox({
+      document: doc,
+      window: buildMockWindow({ search: '', localStorageState: {} }),
+    });
+    vm.runInContext(combined, sb);
+    vm.runInContext(
+      '\n' + stripEsm(sidebarStateSrc) + '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis.globalMountRail = globalMountRail;\n',
+      sb
+    );
+    const container = buildMockContainer('shell-rail');
+    const listeners = [];
+    container.addEventListener = function (type, fn, capture) {
+      if (type === 'click') listeners.push({ fn, capture });
+    };
+    const tab = { closest(sel) { return sel === '.rail-tab' ? tab : null; } };
+    let blurred = 0;
+    tab.blur = function () { blurred++; };
+    container.contains = function (el) { return el === tab; };
+    doc.activeElement = tab;
+    sb.globalMountRail(container);
+    t.assert(listeners.length === 1 && listeners[0].capture === true,
+      'the rail listens for a press in the capture phase, once per container (got '
+      + JSON.stringify(listeners.map((l) => l.capture)) + ')');
+    listeners[0].fn({ detail: 1, target: tab });
+    t.assert(blurred === 1,
+      'a POINTER press on a tab releases the focus that held the rail open (blurred: ' + blurred + ')');
+    listeners[0].fn({ detail: 0, target: tab });
+    t.assert(blurred === 1,
+      'a KEYBOARD activation keeps focus on the tab it activated (blurred: ' + blurred + ')');
+    shell._classes.delete('sidebar-auto-hide');
+    listeners[0].fn({ detail: 1, target: tab });
+    t.assert(blurred === 1,
+      'a fixed sidebar is not touched by the auto-hide release (blurred: ' + blurred + ')');
+  });
+
   return tester.report();
 }
 
