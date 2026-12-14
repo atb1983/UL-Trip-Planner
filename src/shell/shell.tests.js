@@ -1180,6 +1180,30 @@ async function runTests() {
   });
 
   // ─── 13. ShellMode: constructor + initial state ────────────────────
+  await tester.group('ShellMode: a surface change is marked for ONE entrance animation', (t) => {
+    const shellHtmlSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Shell.html'), 'utf8');
+    // The views swap #shell-canvas by assigning innerHTML, so a mode change was
+    // instant and unmarked. The container now carries the transition, in the
+    // direction of travel, so every surface inherits the same motion instead of
+    // each view inventing one (user request 2026-12-14).
+    t.assert(/_markCanvasTransition\(from, to\) \{/.test(shellModeSrc),
+      'ShellMode marks the canvas for the change');
+    t.assert(/this\._applyClass\(mode\);\s*\/\/[\s\S]{0,400}?this\._markCanvasTransition\(this\._previousMode \|\| mode, mode\);\s*this\._notify\(mode\);/.test(shellModeSrc),
+      'before the subscribers mount, so the new surface is inside the animating container on its first frame');
+    t.assert(/rank\(to\) < rank\(from\) \? 'shell-view-back' : 'shell-view-forward'/.test(shellModeSrc),
+      'forward enters from the right, back from the left (`previousMode` answers it)');
+    t.assert(/addEventListener\('animationend', clear, \{ once: true \}\)/.test(shellModeSrc)
+      && /setTimeout\(clear, 600\)/.test(shellModeSrc),
+      'and the markers are removed after one animation — a lingering transform would capture fixed children');
+    t.assert(/@keyframes shell-view-in-forward/.test(shellHtmlSrc)
+      && /@keyframes shell-view-in-back/.test(shellHtmlSrc),
+      'Shell.html owns both directions');
+    t.assert(/#shell-canvas\.shell-view-enter\.shell-view-forward \{[\s\S]{0,120}?animation: shell-view-in-forward/.test(shellHtmlSrc),
+      'the canvas plays them (one animation lives on the container, not in each view)');
+    t.assert(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]{0,300}?#shell-canvas\.shell-view-enter/.test(shellHtmlSrc),
+      'and reduced motion turns the slide off (the surface still changes)');
+  });
+
   await tester.group('ShellMode: constructor + initial state', (t) => {
     const sb = buildSandbox();
     vm.runInContext(combined, sb);
@@ -2900,6 +2924,14 @@ async function runTests() {
       'Topbar.html owns the slot, and it takes the free space so the crumbs never push the status pills off the row');
     t.assert(/#shell-topbar \.topbar-crumbs\[hidden\] \{ display: none !important; \}/.test(topbarCssSrc),
       'an empty slot really collapses — the template carries `hidden`');
+    // The status dot takes the mark's slot as a compact brand button while the
+    // strip is in use — the same rounded tile, still the network popover's
+    // trigger, with the state WORD beside the LED (colour alone may not state it).
+    t.assert(/#shell-topbar\.has-crumbs #footer-status-dot \{[\s\S]{0,400}?border-radius: 9px !important;/.test(topbarCssSrc),
+      'in crumbs mode the network dot becomes the compact brand button in the mark\'s slot');
+    t.assert(/#shell-topbar\.has-crumbs #footer-status-dot::after \{[\s\S]{0,200}?position: absolute !important;/.test(topbarCssSrc),
+      'and keeps a taller hit area than the 34px strip allows');
+
     // The hoisted head keeps the classes its own view styles, but not its own
     // chrome edge: a dashed divider inside a 34px strip is a second border.
     t.assert(/#shell-topbar \.topbar-crumbs \.at-canvas-head,[\s\S]{0,500}?border: 0 !important;/.test(topbarCssSrc),
