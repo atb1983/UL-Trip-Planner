@@ -530,8 +530,11 @@ async function runTests() {
     t.assert(html.indexOf('class="wr-fuel"') !== -1, 'it draws the trip summary');
     t.assert(html.indexOf('class="wr-fuel"') > html.indexOf('class="ht-root"'),
       'inside its own root');
-    t.assert(html.indexOf('class="wr-fuel"') < html.indexOf('class="ht-visual"'),
-      'and above the card\u2019s two tiles (the block leads)');
+    // BELOW THE TWO NUMBERS (user request 2026-12-14: "show class=\"wr-fuel\"
+    // below class=\"ht-visual\""): the tiles state what the trip holds, so they
+    // read as the context under the figures they explain.
+    t.assert(html.indexOf('class="ht-visual"') < html.indexOf('class="wr-fuel"'),
+      'and below the card\u2019s two tiles (the figures lead)');
     t.assert(html.indexOf('6 tabs') !== -1, 'the salt tile the plan\u2019s tabs');
     t.assert(html.indexOf('Meal breaks') !== -1, 'the food tile the meal breaks');
     t.assert(html.indexOf('Drink breaks') !== -1, 'and the water tile the drink breaks');
