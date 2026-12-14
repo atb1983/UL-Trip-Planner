@@ -2063,19 +2063,17 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // and 'Layer' are different shelves, and `indexOf` treated them as a
       // match. Both sides reduce to the bare token, so the stored pair
       // ('Clothing 🧥>Gloves') and the bare value ('Gloves') agree.
-      // When the user is actively searching, broaden to the whole closet so
-      // typed queries can find any item, not just the current sub/category.
-      if (!_qActive && _gpChipSub && srcSub && oSub && oSub !== srcSub) continue;
+      if (_gpChipSub && srcSub && oSub && oSub !== srcSub) continue;
       var oCat = String(o.category || '').toLowerCase().trim();
       var srcCat = String(_gpSourceCat || '').toLowerCase().trim();
       // Prefix, both ways — the same comparison `_getSwapAlternatives` uses to
       // bucket a candidate: a bare key ('Clothing') describes the emoji-suffixed
       // shelf ('Clothing 🧥').
-      if (!_qActive && _gpChipCat && srcCat && oCat && oCat !== srcCat && oCat.indexOf(srcCat) !== 0 && srcCat.indexOf(oCat) !== 0) continue;
+      if (_gpChipCat && srcCat && oCat && oCat !== srcCat && oCat.indexOf(srcCat) !== 0 && srcCat.indexOf(oCat) !== 0) continue;
       var inPack = false;
       try { inPack = _packedKeyHas(_packedKeySet(_getPackedState()), o.name); } catch (_) {}
       if (!_gpChipPacked && inPack) continue;
-      if (!_qActive && !_actOk(o)) continue;
+      if (!_actOk(o)) continue;
       if (q && (String(o.name) + ' ' + String(o.brand || '') + ' ' + String(o.category || '') + ' ' + String(o.subcategory || '')).toLowerCase().indexOf(q) < 0) continue;
       out.push(o);
     }
