@@ -3874,8 +3874,17 @@ function waterCarrySplit(result) {
   }
   need = Math.max(0, need);
   var cap = Math.max(0, Number(r.resupply && r.resupply.waterCarryCapacityL) || 0);
-  var packed = Number(r.waterPackedL);
+  // A STORED STEP CAN OUTLIVE THE BAG THAT PACKED IT (user report 2026-12-14:
+  // the pack's plan band said "gather 4.1 L" while the resupply block said
+  // 8.9 L for the same trip — 7.8 L of water in a 3 L bag). The top-level
+  // `waterPackedL` is what a stepped bottle left behind (`applyPlanAdjust`), and
+  // a frozen plan keeps it. The engine's own figure is `resupply.waterPackedL`
+  // — the pack the heaviest leg can hold — and the carry cap is a ceiling over
+  // both, so no stored litre can win over the bag it must fit in.
+  var engPacked = Number(r.resupply && r.resupply.waterPackedL);
+  var packed = (engPacked > 0) ? engPacked : Number(r.waterPackedL);
   if (!(packed > 0)) packed = (cap > 0 && need > cap) ? cap : need;
+  if (cap > 0 && packed > cap) packed = cap;
   packed = Math.min(Math.max(0, packed), need);
   var gather = Math.max(0, Math.round((need - packed) * 100) / 100);
   return { needL: one(need), packL: one(packed), gatherL: one(gather), capped: gather > 0 };
