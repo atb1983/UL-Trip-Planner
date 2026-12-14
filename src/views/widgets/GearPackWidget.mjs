@@ -5058,7 +5058,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         // It used to weigh `totalList`, which holds no placeholder, so every
         // packed NOT-IN-CLOSET row was missing from the base weight while the
         // warning under it counted them.
-        var listBp = _gpPackRows();
+        //
+        // …INCLUDING THE PLAN'S OWN ROWS (user request 2026-12-14: "do those
+        // too (including food and meals weight)"). The trip's water, its tabs,
+        // the animals' food and every picked MEAL ride in the same bag, but they
+        // are plan state: they are drawn as rows of the list, and they live in
+        // neither `_gpPackRows()` nor the closet. Handing the advisory the rows
+        // the list DRAWS makes "planned" mean what the reader counts above it —
+        // the checklist plus the plan, each row once — instead of a load that
+        // stopped at the gear and ignored what the trip eats and drinks.
+        var listBp = _gpDrawRows(_gpPackRows());
         // …AND IT ANSWERS THE TAB'S QUESTION, not always the pack's total. The
         // DEAD WEIGHT segment asks what never earned its weight, so the card is
         // handed that tab's OWN figures — the same view model and the same
