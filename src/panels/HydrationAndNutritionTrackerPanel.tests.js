@@ -5970,8 +5970,10 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
 
     // A tuned amount is reset by the two "start over" actions: Auto-fill (the
     // plan takes the trip back) and Clear (user requests for both).
+    // ONE PRESS MOVES A TENTH OF A LITRE (user request 2026-12-14: "allow me to
+    // change the water more gradually"), so 2.8 L becomes 2.9 L.
     press(manual.slot, 'water', 1);
-    t.assert(manual.api.getContent().indexOf('3.1 L') !== -1, 'the stepper moved the water first');
+    t.assert(manual.api.getContent().indexOf('2.9 L') !== -1, 'the stepper moved the water first');
     manual.slot.clickHandler({
       target: { closest: (sel) => (sel === '[data-hnp-autofill]' ? { disabled: false } : null) },
     });
@@ -5979,7 +5981,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'auto-fill hands the amounts back to the plan\u2019s recommendation');
 
     press(manual.slot, 'water', 1);
-    t.assert(manual.api.getContent().indexOf('3.1 L') !== -1, 'the stepper moved it again');
+    t.assert(manual.api.getContent().indexOf('2.9 L') !== -1, 'the stepper moved it again');
     modeCalls = [];
     manual.slot.clickHandler({
       target: { closest: (sel) => (sel === '[data-hnp-clear]' ? { getAttribute: () => '1' } : null) },
@@ -6254,7 +6256,10 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(trip.html.indexOf('hnp-chosen-warn--carry') === -1,
       'the plan\u2019s own amounts raise no note');
 
-    // …two steps of water short, then one tab over. Same rule both ways.
+    // …four steps of water short (0.1 L a press, user request 2026-12-14), then
+    // one tab over. Same rule both ways.
+    press(trip.slot, 'water', -1);
+    press(trip.slot, 'water', -1);
     press(trip.slot, 'water', -1);
     press(trip.slot, 'water', -1);
     const short = trip.api.getContent();
@@ -10964,9 +10969,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
           : null),
       },
     });
-    // Three steps leave the 10% band the note treats as rounding (4.3 → 4.1 →
-    // 3.9 → 3.7), so the carry is genuinely short of the plan.
-    step(-1); step(-1); step(-1);
+    // Six steps leave the 10% band the note treats as rounding (4.3 down to
+    // 3.7), so the carry is genuinely short of the plan. The step is 0.1 L a
+    // press (user request 2026-12-14), so the presses are five more than the
+    // old 0.25 L step needed.
+    step(-1); step(-1); step(-1); step(-1); step(-1); step(-1);
     const stepped = JSON.parse(run.win.localStorage.getItem('td_hnp_plan_adjust') || '{}');
     const buckets = Object.keys(stepped);
     t.assert(buckets.length === 1 && Number(stepped[buckets[0]] && stepped[buckets[0]].water) > 0,
