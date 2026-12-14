@@ -8709,6 +8709,26 @@
         if (Object.prototype.hasOwnProperty.call(row, k)) copy[k] = row[k];
       }
       copy.item = item;
+      // THE WATER ROW IS THE WHOLE BAG, NOT THE DRINKING SHARE. The step moves
+      // the person's drinking water; the meals' water and the animals' bottles
+      // ride the same litres and are listed under this row as shares. Stating
+      // the step alone gave the pack "Water Carry 5.2L / 5.20 kg" beside a
+      // planner card reading 1.0 L for the same trip — one bag, two litres, and
+      // the pack counted the difference (user report 2026-12-14: "the water
+      // shown here it is completely wrong … not synched with real trip or the
+      // hydration and nutrition plugin"). This is the list the pack mirrors, so
+      // the figure has to be the one the row stands for.
+      if (key === 'water') {
+        var extraL = 0;
+        for (var ri = 0; ri < rows.length; ri++) {
+          var rk = String((rows[ri] && rows[ri]._hydKey) || '');
+          if (rk !== 'cookWater' && rk !== 'petWater') continue;
+          var rw = Number(rows[ri].weight != null ? rows[ri].weight : rows[ri].wt) || 0;
+          var radj = Number(_packAdjust[rk]);
+          extraL += (isFinite(radj) && radj > 0) ? radj : (Math.round(rw) / 1000);
+        }
+        if (extraL > 0) value = Math.round((value + extraL) * 100) / 100;
+      }
       if (key === 'tabs') {
         var tabsN = Math.round(value);
         // One tab is the row itself: the suffix only says something above 1

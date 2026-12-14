@@ -87,6 +87,19 @@ ok(draftHandler.indexOf('_reconcilePlanToPack') !== -1,
 ok(draftHandler.indexOf('_syncSim') < draftHandler.indexOf('_reconcilePlanToPack'),
   'the scenario is re-read BEFORE its rows are compared, or the drift test measures the old plan');
 
+// ── 1b. the water row states the WHOLE BAG, not the drinking step ──────────
+// User report 2026-12-14: the pack's plan section read "Water Carry 5.2L /
+// 5.20 kg" while the planner card read 1.0 L for the same trip. The list the
+// pack mirrors stated the step alone, so the bag the pack weighed and the bag
+// the planner described were two different bottles.
+const adjustedSrc = fnSource('_adjustedDerivedRows');
+ok(!!adjustedSrc, '_adjustedDerivedRows exists (the list the pack mirrors)');
+ok(/if \(key === 'water'\) \{[\s\S]{0,1400}?extraL/.test(adjustedSrc)
+  && /'cookWater'/.test(adjustedSrc) && /'petWater'/.test(adjustedSrc),
+  'the water row adds the meals\u2019 water and the animals\u2019 bottles to the drinking step');
+ok(/copy\.weight = Math\.round\(value \* 1000\)/.test(adjustedSrc),
+  'and its weight follows that figure \u2014 the pack and the planner mirror one number');
+
 // ── 2. behaviour: the guards, run with the panel's own helper ────────────────
 function runReconcile(opts) {
   const sandbox = {
