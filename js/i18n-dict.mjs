@@ -2416,10 +2416,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.tripRoute.currentAria': 'Current waypoint',
     'widget.tripRoute.checkIn': 'Check in',
     'widget.tripRoute.checkInFinal': 'Check in · Final destination · {name}',
+    'widget.tripRoute.checkInFinalShort': 'Check in · Final destination',
     // A place can be BOTH ends of a walk: a one-stop trip, an out-and-back
     // whose return is the trailhead (user report 2026-12-13: the card said
     // "Final destination" for the start of a trip that had not left yet).
     'widget.tripRoute.checkInStartDest': 'Check in · Start destination · {name}',
+    'widget.tripRoute.checkInStartDestShort': 'Check in · Start destination',
     'widget.tripRoute.checkInFinalHint': 'Record that you reached the final destination',
     // The departure is its own question: the trip's first act is confirming you
     // are AT the trailhead, not reporting progress along the route.
@@ -16714,7 +16716,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.tripRoute.currentAria': 'Punto de ruta actual',
     'widget.tripRoute.checkIn': 'Registrar',
     'widget.tripRoute.checkInFinal': 'Registrar · Destino final · {name}',
+    'widget.tripRoute.checkInFinalShort': 'Registrar · Destino final',
     'widget.tripRoute.checkInStartDest': 'Registrar · Destino inicial · {name}',
+    'widget.tripRoute.checkInStartDestShort': 'Registrar · Destino inicial',
     'widget.tripRoute.checkInFinalHint': 'Registra que llegaste al destino final',
     'widget.tripRoute.startFromHere': 'Sal desde aquí',
     'widget.tripRoute.startFromHereAt': 'Sal desde aquí · {at}',

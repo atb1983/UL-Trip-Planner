@@ -1493,14 +1493,14 @@ function _renderOnTrailCard(params, phase) {
         // names the final destination at the far end: the reader has to know what
         // the press records, and "Check in · Ciudad Real" said neither.
         _checkinFullLbl = _tdccT('widget.tripRoute.checkInStartDest', 'Check in \u00b7 Start destination \u00b7 {name}', { name: _nextName });
-        _checkinText = _checkinFullLbl;
+        _checkinText = _tdccT('widget.tripRoute.checkInStartDestShort', 'Check in \u00b7 Start destination');
       } else if (_isFinalStop) {
         var _retName = _nextName;
         if (_isReturnStop && _retName && !/^return to\s/i.test(_retName) && !/^volver a\s/i.test(_retName)) {
           _retName = _tdccT('widget.activeTrip.status.returnTo', 'Return to') + ' ' + _retName;
         }
         _checkinFullLbl = _tdccT('widget.tripRoute.checkInFinal', 'Check in \u00b7 Final destination \u00b7 {name}', { name: _retName });
-        _checkinText = _checkinFullLbl;
+        _checkinText = _tdccT('widget.tripRoute.checkInFinalShort', 'Check in \u00b7 Final destination');
       } else {
         _checkinFullLbl = _checkinLbl + ' \u00b7 ' + _nextName;
         _checkinText = _checkinLbl;
