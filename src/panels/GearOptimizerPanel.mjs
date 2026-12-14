@@ -3275,10 +3275,19 @@
   }
 
   // ═══ Chip renderers ═════════════════════════════════════════════════════
-  function _itemVisual(item, fallbackIco) {
-    var fallback = _esc((item && item.emoji) || (item && item.icon) || fallbackIco || '📦');
-    if (item && item.photo) {
-      return '<img class="gop-c-img" src="' + _escAttr(item.photo) + '" data-gop-visual-fallback="' + _escAttr(fallback) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />';
+  function _itemVisual(item, fallbackIco, cls) {
+    // EVERY KEY THE CLOSET STORES (user report 2026-12-14: "it is not showing
+    // the real images or stroke svg of the gear items"). This read `item.photo`
+    // alone, so an item whose picture lives under `imgUrl` / `imageUrl` / `image`
+    // — the closet's own spellings — fell through to an emoji on the swap
+    // dialog the pack shows its photo on. `raw` is the closet record behind a
+    // matrix item, and it is read too.
+    var raw = (item && item.raw) || {};
+    var photo = (item && (item.photo || item.imgUrl || item.imageUrl || item.image))
+      || raw.photo || raw.imgUrl || raw.imageUrl || raw.image || '';
+    var fallback = _esc((item && item.emoji) || (item && item.icon) || raw.emoji || raw.icon || fallbackIco || '📦');
+    if (photo) {
+      return '<img class="' + (cls || 'gop-c-img') + '" src="' + _escAttr(photo) + '" data-gop-visual-fallback="' + _escAttr(fallback) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />';
     }
     return fallback;
   }
@@ -8849,7 +8858,7 @@
       var tInfo = _gpSwapTempInfo(m);
       var picked = !!(_gpSwapPicked && _gpSwapPicked.id === m.id);
       h += '<tr class="gp-row' + (picked ? ' picked' : '') + '" data-gp-pick="1" data-gp-pick-id="' + m.id + '" data-gp-pick-name="' + _esc(m.name) + '" data-gp-pick-cat="' + _esc(_layerLabel(_activeCat, m.layer)) + '" data-gp-pick-wt="' + _wtG(m) + '">' +
-        '<td><div class="gp-cell-item"><span class="thumb">' + (m.icon || '\uD83D\uDCE6') + '</span>' +
+        '<td><div class="gp-cell-item"><span class="thumb">' + _itemVisual(m, '\uD83D\uDCE6', 'gp-swap-thumb-img') + '</span>' +
           '<span class="nm">' + (m.brand ? '<span class="brand">' + _esc(m.brand) + '</span>' : '') + '<span class="name">' + _esc(m.name) + '</span></span></div></td>' +
         '<td class="gp-cell-cat">' + _esc(_layerLabel(_activeCat, m.layer)) + '</td>' +
         '<td class="gp-cell-temp"><span class="gp-temp" style="background:' + tInfo.bg + ';border:1px solid ' + tInfo.bd + ';color:' + tInfo.tx + ';">' + tInfo.icon + ' ' + tInfo.label + '</span></td>' +
@@ -8889,7 +8898,11 @@
     var selMeta = _gpSwapFind(ov, '[data-gp-sel-meta]');
     if (selMeta) selMeta.textContent = p ? (_wtLabel(p) + ' \u00B7 ' + _layerLabel(_activeCat, p.layer)) : 'Pick an item below\u2026';
     var selIco = _gpSwapFind(ov, '[data-gp-sel-ico]');
-    if (selIco) selIco.innerHTML = p ? (p.icon || (p.raw && p.raw.icon) || (CATS[_activeCat] && CATS[_activeCat].icon) || '📦') : '\uD83E\uDD14';
+    if (selIco) {
+      selIco.innerHTML = p
+        ? _itemVisual(p, (CATS[_activeCat] && CATS[_activeCat].icon) || '📦', 'gp-cc-img')
+        : '\uD83E\uDD14';
+    }
     var selCard = _gpSwapFind(ov, '[data-gp-sel-card]');
     if (selCard) selCard.className = 'gp-cc' + (p ? ' picked' : '');
     var d = p ? (_wtG(p) - srcWt) : 0;
@@ -8931,7 +8944,7 @@
     var curVal = _gpSwapFind(ov, '[data-gp-cur-val]');
     if (curVal) curVal.textContent = cur.name;
     var curIco = _gpSwapFind(ov, '[data-gp-cur-ico]');
-    if (curIco) curIco.textContent = cur.icon || '\uD83D\uDCE6';
+    if (curIco) curIco.innerHTML = _itemVisual(cur, '\uD83D\uDCE6', 'gp-cc-img');
     var curMeta = _gpSwapFind(ov, '[data-gp-cur-meta]');
     if (curMeta) curMeta.textContent = _wtLabel(cur) + ' \u00B7 ' + _layerLabel(_activeCat, cur.layer);
     // Reset search + sort indicators + selected card.

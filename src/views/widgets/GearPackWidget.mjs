@@ -2100,7 +2100,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         selMeta.innerHTML = (picked.brand ? _esc(picked.brand) + ' \u00B7 ' : '') + _fmtWt(_gpGrams(picked.weight)) + ' \u00B7 ' + _gpTempInfo(picked).label + warn;
       }
       var selIco = ov.querySelector('[data-gp-sel-ico]');
-      if (selIco) selIco.textContent = _thumb(picked);
+      // THE ITEM'S REAL PICTURE (user report 2026-12-14: "it is not showing the
+      // real images or stroke svg of the gear items"). The drawer drew an emoji
+      // from `_thumb` — a keyword guess — beside the very item whose row in the
+      // pack shows its photo. `_itemVisual` is the pack's one owner for "what
+      // does this item look like": photo first, then the item's own glyph, then
+      // the category icon. The drawer and the row can no longer disagree.
+      if (selIco) selIco.innerHTML = _itemVisual(picked, _catOfItem(picked), { cls: 'gp-cc-img' });
       var selCard = ov.querySelector('[data-gp-sel-card]');
       if (selCard) selCard.className = 'gp-cc picked';
       var d = _gpGrams(picked.weight) - _gpSourceWt;
@@ -2181,7 +2187,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
           (_cSubLbl ? '<span class="gp-cell-cat-sub"> \u00B7 ' + (_cSubIco ? _cSubIco + ' ' : '') + _esc(_cSubLbl) + '</span>' : '') + '</td>';
       }
       h += '<tr class="gp-row' + (inPack ? ' dim' : '') + (picked ? ' picked' : '') + '" data-gp-pick="1" data-gp-pick-name="' + _esc(it.name) + '" data-gp-pick-cat="' + _esc(it.category || '') + '" data-gp-pick-wt="' + _gpGrams(it.weight) + '" data-gp-pick-tempwarn="' + (it.tempWarn ? '1' : '0') + '">' +
-        '<td><div class="gp-cell-item"><span class="thumb">' + _esc(_thumb(it)) + '</span>' +
+        '<td><div class="gp-cell-item"><span class="thumb">' + _itemVisual(it, _catOfItem(it), { cls: 'gp-swap-thumb-img' }) + '</span>' +
           '<span class="nm">' + (it.brand ? '<span class="brand">' + _esc(it.brand) + '</span>' : '') + '<span class="name">' + _esc(it.name) + ' ' + micros + '</span></span></div></td>' +
         _catCell +
         '<td class="gp-cell-temp"><span class="gp-temp" style="background:' + tInfo.bg + ';border:1px solid ' + tInfo.bd + ';color:' + tInfo.tx + ';">' + tInfo.icon + ' ' + tInfo.label + '</span>' + warnPill + '</td>' +
@@ -3099,7 +3105,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var curVal = ov.querySelector('[data-gp-cur-val]');
       if (curVal) curVal.textContent = item._displayName || item._name || item.name || '';
       var curIco = ov.querySelector('[data-gp-cur-ico]');
-      if (curIco) curIco.textContent = _thumb(item);
+      // The current item's picture, resolved the same way as the candidate
+      // rows and the pack's own rows (`_itemVisual`): photo first, glyph after.
+      if (curIco) curIco.innerHTML = _itemVisual(item, _gpSourceCat, { cls: 'gp-cc-img' });
       var curMeta = ov.querySelector('[data-gp-cur-meta]');
       if (curMeta) {
         var _wtLabel = (item._estWeight ? '~' : '') + _fmtWt(_gpSourceWt);
