@@ -1059,6 +1059,38 @@
      keeps the gap the brand used to supply. */
   #shell-topbar.has-crumbs .topbar-left { gap: 0 !important; }
 
+  /* …and it takes the mark's SLOT as a compact brand button: the same rounded
+     tile the logo had, with the state LED inside it, still opening the network
+     popover on press (user request 2026-12-14: "give it the logo's slot as a
+     compact brand-mark button that opens the network popover"). The state WORD
+     stays beside it — the LED alone is colour-only.
+     Touch target: the ::after overlay keeps 44px of height on a 34px strip,
+     the same documented trade as the parked back badges. */
+  #shell-topbar.has-crumbs #footer-status-dot {
+    position: relative !important;
+    min-height: 24px !important;
+    padding: 0 9px 0 7px !important;
+    border-radius: 9px !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    background: color-mix(in srgb, var(--accent, #06b6d4) 7%, rgba(255, 255, 255, 0.04)) !important;
+  }
+  #shell-topbar.has-crumbs #footer-status-dot::after {
+    content: '' !important;
+    position: absolute !important;
+    top: -6px !important;
+    bottom: -6px !important;
+    left: -2px !important;
+    right: -2px !important;
+  }
+  #shell-topbar.has-crumbs #footer-status-dot:hover {
+    border-color: color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent) !important;
+    background: color-mix(in srgb, var(--accent, #06b6d4) 13%, rgba(255, 255, 255, 0.05)) !important;
+  }
+  #shell-topbar.has-crumbs #footer-status-dot:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4) !important;
+    outline-offset: 2px !important;
+  }
+
   /* A hoisted head keeps the classes its own view styles, so its box is
      neutralized here: this strip is 34px and the canvas head's dashed divider
      + 4px padding would draw a second chrome edge inside it. Its children

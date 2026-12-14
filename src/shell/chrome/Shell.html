@@ -1148,6 +1148,43 @@
       display: none !important;
     }
   }
+
+  /* ── The surface change, as motion ────────────────────────────────────
+     Switching between the dashboard, the Trip Designer and the Active Trip
+     replaced the canvas instantly with nothing marking that the page under
+     the chrome had changed. One animation lives here, on the container, so
+     every surface inherits the same transition instead of each view
+     inventing one, and it travels in the DIRECTION of the change: forward
+     enters from the right, back enters from the left (`previousMode`).
+
+     `ShellMode._markCanvasTransition` adds the marker classes for the length
+     of one animation and removes them again, so the canvas never keeps a
+     transform (which would become the containing block for fixed children).
+     Movement is 14px and 220ms: enough to read as a change of place, short
+     enough not to sit between a tap and its answer. `both` fills means the
+     surface is already in place on the first frame. */
+  @keyframes shell-view-in-forward {
+    from { opacity: 0; transform: translateX(14px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes shell-view-in-back {
+    from { opacity: 0; transform: translateX(-14px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  #shell-canvas.shell-view-enter.shell-view-forward {
+    animation: shell-view-in-forward 220ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+  #shell-canvas.shell-view-enter.shell-view-back {
+    animation: shell-view-in-back 220ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+  /* Reduced motion: the surface still changes, it just arrives instead of
+     sliding (AGENTS.md §5.2). */
+  @media (prefers-reduced-motion: reduce) {
+    #shell-canvas.shell-view-enter.shell-view-forward,
+    #shell-canvas.shell-view-enter.shell-view-back {
+      animation: none !important;
+    }
+  }
 </style>
 
 <div id="shell" aria-label="Workspace shell (experimental)">

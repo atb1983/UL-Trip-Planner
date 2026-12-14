@@ -83,6 +83,10 @@ export class ShellMode {
       } catch (_) { /* localStorage may be unavailable */ }
     }
     this._applyClass(mode);
+    // Marked BEFORE the subscribers run, so the surface they mount is already
+    // inside the animating container on its first frame — the transition is
+    // the container's, not each view's (see Shell.html).
+    this._markCanvasTransition(this._previousMode || mode, mode);
     this._notify(mode);
     return true;
   }
@@ -194,6 +198,37 @@ export class ShellMode {
       shell.classList.remove(`shell-mode-${m}`);
     }
     shell.classList.add(`shell-mode-${mode}`);
+  }
+
+  /**
+   * Mark `#shell-canvas` for ONE entrance animation, in the direction of the
+   * change: forward (dashboard → designer → trip) enters from the right, back
+   * enters from the left. The views swap the canvas by assigning innerHTML, so
+   * without this marker the switch is instant and unmarked.
+   *
+   * The markers are removed when the animation ends (and by a timeout, for a
+   * reduced-motion or animation-less environment) because a lingering
+   * transform makes the canvas a containing block for any fixed child.
+   */
+  _markCanvasTransition(from, to) {
+    if (typeof document === 'undefined') return;
+    let canvas = null;
+    try { canvas = document.getElementById('shell-canvas'); } catch (_) { return; }
+    if (!canvas || !canvas.classList) return;
+    const rank = (m) => (m === 'dashboard' ? 0 : (m === 'designing' ? 1 : 2));
+    const dir = rank(to) < rank(from) ? 'shell-view-back' : 'shell-view-forward';
+    const clear = () => {
+      try { canvas.classList.remove('shell-view-enter', 'shell-view-forward', 'shell-view-back'); } catch (_) {}
+    };
+    try {
+      clear();
+      // Force a style flush so re-adding the class restarts the animation — a
+      // second dashboard → trip move in one session must animate too.
+      if (typeof canvas.getBoundingClientRect === 'function') canvas.getBoundingClientRect();
+      canvas.classList.add(dir, 'shell-view-enter');
+      if (typeof canvas.addEventListener === 'function') canvas.addEventListener('animationend', clear, { once: true });
+    } catch (_) { return; }
+    try { setTimeout(clear, 600); } catch (_) { /* no timers → the class stays, which is harmless */ }
   }
 
   _notify(mode) {
