@@ -1037,6 +1037,29 @@ var CSS = ''
   // disagree.
   var _htHydDocWired = false;
   var _htHydSlot = null;
+
+  // ONE PAINT PER BURST (user report 2026-12-14: a press on the card flashed the
+  // dashboard "twice" instead of animating). A press writes the day's log, and
+  // the log, the consumption store and the planner each announce their own
+  // write — so the card rebuilt itself three or four times inside one tick, and
+  // every rebuild replaces the whole subtree. The remounts now coalesce to the
+  // next frame, so a press paints once.
+  var _htRemountQueued = false;
+  function _remountSoon() {
+    if (_htRemountQueued) return;
+    _htRemountQueued = true;
+    var run = function () {
+      _htRemountQueued = false;
+      try { mountHydrationTrackerWidget(_htHydSlot, _htHydProps); } catch (_) { /* no slot */ }
+    };
+    try {
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(run);
+        return;
+      }
+    } catch (_) { /* no frame clock — paint now */ }
+    run();
+  }
   var _htHydProps = null;
 
   // ── ON TRAIL — the card's second layout ────────────────────────────────
@@ -1777,7 +1800,7 @@ var CSS = ''
                 .replace('{n}', String(logged)));
             }
           } catch (_) { /* no toast seam */ }
-          try { mountHydrationTrackerWidget(_htHydSlot, _htHydProps); } catch (_) { /* no slot */ }
+          try { _remountSoon(); } catch (_) { /* no slot */ }
         }
         return;
       }
@@ -1798,7 +1821,7 @@ var CSS = ''
                 .replace('{n}', String(tookBack)));
             }
           } catch (_) { /* no toast seam */ }
-          try { mountHydrationTrackerWidget(_htHydSlot, _htHydProps); } catch (_) { /* no slot */ }
+          try { _remountSoon(); } catch (_) { /* no slot */ }
         }
         return;
       }
@@ -1917,7 +1940,7 @@ var CSS = ''
                 .replace('{n}', String(used)));
             }
           } catch (_) { /* no toast seam */ }
-          try { mountHydrationTrackerWidget(_htHydSlot, _htHydProps); } catch (_) { /* no slot */ }
+          try { _remountSoon(); } catch (_) { /* no slot */ }
           return;
         }
         // NEITHER SEAM COULD WRITE: say so, and keep the sheet shut. A drink is
@@ -1945,7 +1968,7 @@ var CSS = ''
                 .replace('{name}', rowMeal));
             }
           } catch (_) { /* no toast seam */ }
-          try { mountHydrationTrackerWidget(_htHydSlot, _htHydProps); } catch (_) { /* no slot */ }
+          try { _remountSoon(); } catch (_) { /* no slot */ }
           return;
         }
       }
@@ -1969,7 +1992,7 @@ var CSS = ''
                 .replace('{n}', String(tookTab)));
             }
           } catch (_) { /* no toast seam */ }
-          try { mountHydrationTrackerWidget(_htHydSlot, _htHydProps); } catch (_) { /* no slot */ }
+          try { _remountSoon(); } catch (_) { /* no slot */ }
           return;
         }
       }
@@ -1997,7 +2020,7 @@ var CSS = ''
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !_htHydDocWired) {
       _htHydDocWired = true;
       document.addEventListener('td:hydration-changed', function () {
-        if (_htHydSlot) mountHydrationTrackerWidget(_htHydSlot, _htHydProps);
+        _remountSoon();
       });
       // WHAT THE DAY TOOK, FROM ANY SURFACE (user report 2026-12-14: "I consumed
       // [the tab in the timeline] but [the card] … is not updated"). The next
@@ -2006,16 +2029,16 @@ var CSS = ''
       // bound to it, so the card kept asking for the tablet already taken until
       // the panel remounted.
       document.addEventListener('td:hnp-consumption-changed', function () {
-        if (_htHydSlot) mountHydrationTrackerWidget(_htHydSlot, _htHydProps);
+        _remountSoon();
       });
       document.addEventListener('td:intake-changed', function () {
-        if (_htHydSlot) mountHydrationTrackerWidget(_htHydSlot, _htHydProps);
+        _remountSoon();
       });
       // …and when the PLANNER steps Water Carry / electrolytes: those are plan
       // figures this card states, so the same re-mount applies (user report:
       // the collapsed card kept the engine's 0.7 L after the planner said 1.0).
       document.addEventListener('td:hnp-plan-adjust-changed', function () {
-        if (_htHydSlot) mountHydrationTrackerWidget(_htHydSlot, _htHydProps);
+        _remountSoon();
       });
       // THE START IS THE ONE CHANGE THIS CARD MUST HEAR (user report
       // 2026-12-03: "the trip started, but this doesn't seem to be notified").
@@ -2026,7 +2049,7 @@ var CSS = ''
       // instead of keeping its pre-start layout until the next navigation.
       if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
         window.addEventListener('at:confirm-state-changed', function () {
-          if (_htHydSlot) mountHydrationTrackerWidget(_htHydSlot, _htHydProps);
+          _remountSoon();
         });
       }
     }
