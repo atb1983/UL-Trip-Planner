@@ -3566,9 +3566,15 @@
       // states the packed litres, so the tile that adds that row up must too
       // (3 L + 3.6 + 0.9, not 4.3 + 3.6 + 0.9 beside a row saying 3 L — audited
       // 2026-12-07). The gather chip states the rest of the need.
+      // …AND ONLY WHEN THE PLAN GATHERS (user report 2026-12-14: "this is not
+      // updated when we change"). The pack figure replaced the person's own
+      // step on every trip, so a stepped 2.5 L read 1.2 L here and the tile
+      // added the plan's bottle to the shares (2.5 L) while the row said 3.8 L.
       if (w != null) {
         var wPack = _resupplyFigures(scen, 'water');
-        if (wPack && isFinite(Number(wPack.pack)) && Number(wPack.pack) > 0) w = Number(wPack.pack);
+        var _planGathers = !!(wPack && isFinite(Number(wPack.gather)) && Number(wPack.gather) > 0
+          && scen && scen.resupply && Number(scen.resupply.waterCarryCapacityL) > 0);
+        if (_planGathers && isFinite(Number(wPack.pack)) && Number(wPack.pack) > 0) w = Number(wPack.pack);
       }
       // ONE CARRIED TOTAL: the person's Water Carry, the animal's bottle and the
       // water the meals need all ride the same bag, so the tile adds the three
@@ -3681,6 +3687,7 @@
             label('panel.hydrationNutrition.petWaterDay', 'Pet water / day', 'panel.hydrationNutrition.petWater', 'Pet water'), petWaterTotal) : '') +
           (hasPets && petFood ? _heroStat(_hnpUiIcon('bone','🦴'), petFood,
             label('panel.hydrationNutrition.petFoodDay', 'Pet food / day', 'panel.hydrationNutrition.petFood', 'Pet food'), petFoodTotal) : '') +
+          _basisBadgeHtml() +
           _devBasisChipHtml() +
         '</div>' +
       '</div>' +
@@ -5096,6 +5103,39 @@
     return '<div class="hnp-hero-stats" data-hnp-dev-basis="1" role="button" tabindex="0"' +
       ' title="' + _esc(_t('panel.hydrationNutrition.devBasisHint',
         'Developer: the trip conditions these numbers were calculated from')) + '">';
+  }
+
+  /**
+   * DO THESE FIGURES SPEAK FOR THE PLAN, OR FOR THE PERSON? (user request
+   * 2026-12-14: "we need an indicator to know if the hnp-hero-stats is using
+   * the planned (recommended) data or if the user has manually altered the
+   * figures").
+   *
+   * A stepped amount is the person's, not the plan's, and the hero shows both
+   * kinds side by side without a word about which is which. The chip states it,
+   * always — a silent absence would leave the reader guessing whether the
+   * figures were edited — and names the rows that carry a step in its tooltip.
+   */
+  function _basisBadgeHtml() {
+    var names = [
+      ['water', 'panel.hydrationNutrition.needsWater', 'Water Carry'],
+      ['tabs', 'panel.hydrationNutrition.needsTabs', 'Electrolyte Tabs'],
+      ['petWater', 'panel.hydrationNutrition.petWater', 'Pet Water'],
+      ['petFood', 'panel.hydrationNutrition.petFood', 'Pet Food']
+    ];
+    var stepped = [];
+    for (var i = 0; i < names.length; i++) {
+      if (_packAdjust[names[i][0]] != null) stepped.push(_t(names[i][1], names[i][2]));
+    }
+    var on = stepped.length > 0;
+    var label = on
+      ? _t('panel.hydrationNutrition.basisEdited', 'Edited')
+      : _t('panel.hydrationNutrition.basisPlan', 'Recommended');
+    var tip = on
+      ? _t('panel.hydrationNutrition.basisEditedTip', 'Your own figures: {rows}. The plan recommends different amounts — the warning below the pack rows names them, and its button puts them back.').split('{rows}').join(stepped.join(', '))
+      : _t('panel.hydrationNutrition.basisPlanTip', 'These are the plan\u2019s recommendation. They change when the trip or the plan changes, not by hand.');
+    return '<span class="hnp-hero-basis' + (on ? ' is-edited' : '') + '" title="' + _esc(tip) + '" aria-label="' + _esc(tip) + '">' +
+      _esc(label) + '</span>';
   }
 
   /** The row's dev marker — a tap target has to look like one. */

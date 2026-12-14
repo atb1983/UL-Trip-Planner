@@ -6744,6 +6744,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     api.mount(slot);
     t.assert(/hnp-coverage-water-val">2\.0 L</.test(api.getContent()),
       'precondition: the bag starts at the plan\u2019s 2.0 L (1.3 drinking + 0.6 + 0.1)');
+    t.assert(/class="hnp-hero-basis"[^>]*>Recommended</.test(api.getContent()),
+      'precondition: an unstepped card says the figures are the plan\u2019s');
     // Seven tenths: the plan is 1.3 L of drinking water, so 2.0 L is well over it
     // and the card says so in its own warning.
     const step = () => slot.clickHandler({
@@ -6764,6 +6766,17 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(/hnp-pack-adj-val[^>]*>2\.7 L</.test(html),
       'the row and the bar state one bottle (got '
         + JSON.stringify((html.match(/hnp-pack-adj-val[^>]*>[^<]*/g) || []).join(' | ')) + ')');
+    // …AND THE HERO AGREES (user report 2026-12-14: "this is not updated when we
+    // change"). The tile read the plan's own bottle, so a step left it at 2.5 L
+    // under a row saying 3.8 L.
+    t.assert(/hnp-hero-stat-val">2\.7 L</.test(html),
+      'the hero\u2019s Total fluids states the whole bag too (got '
+        + JSON.stringify((html.match(/hnp-hero-stat-val">[^<]*/g) || []).join(' | ')) + ')');
+    // …AND IT SAYS THE FIGURES ARE NO LONGER THE PLAN'S (user request
+    // 2026-12-14: an indicator for plan vs hand-edited figures).
+    t.assert(/class="hnp-hero-basis is-edited"/.test(html)
+      && /hnp-hero-basis is-edited"[^>]*>Edited</.test(html),
+      'and the hero wears the Edited badge, not Recommended');
   });
 
   // ONE ENGINE PASS PER PAINT (user report 2026-11-22: "the full planner takes a
