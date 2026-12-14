@@ -684,10 +684,17 @@ test('a press on Day 2 writes into Day 2\u2019s bucket, not Today\u2019s', () =>
     logOnTrailUnits('Electrolyte Tabs x4', 2, '2026-12-04');
     logOnTrailRefill(500, '2026-12-04');
     logOnTrailUse(250, '2026-12-03');
+    // A ROW WHOSE LITRES LIVE IN ITS WEIGHT still takes a press (user report
+    // 2026-12-14: "tapping here should consume the item directly without
+    // opening any dialog" — the pet water row logged nothing, so the card fell
+    // back to the sheet).
+    logOnTrailPart('Pet Water', 200, '2026-12-04');
   } finally {
     globalThis.window = prevWindow;
   }
-  assert.equal(writes.length, 4, 'every press wrote one entry');
+  assert.equal(writes.length, 5, 'every press wrote one entry');
+  assert.equal(writes[4].amountMl, 200, 'the animals\u2019 drink is written');
+  assert.equal(writes[4].label, 'Pet Water', 'against the row it came from');
   assert.equal(writes[0].dayKey, 'D1', 'the water part went to Day 2');
   assert.equal(writes[0].amountMl, 400, 'and carried the millilitres typed');
   assert.equal(writes[0].label, 'Water Carry 1.0L', 'attributed to the row it came from');

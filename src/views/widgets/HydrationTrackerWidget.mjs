@@ -1462,7 +1462,12 @@ var CSS = ''
             + '<span class="ht-next-kicker">' + _esc(kicker) + '</span>'
             + (when ? '<span class="ht-next-when">' + _esc(when) + '</span>' : '')
           + '</span>'
-          + '<span class="ht-next-title">' + _esc(title) + '</span>'
+          // THE TANK STATES WHAT STAYS, so the pet water title states the act
+          // alone. A bare "· 200 ml left" beside the trip's own water figures
+          // read as the trip's remainder (user report 2026-12-14: "it says 200ml
+          // left but it disagrees with [the water tile]").
+          + '<span class="ht-next-title">' + _esc(kind === 'petWater'
+            ? String(title).split(' \u00b7 ')[0] : title) + '</span>'
           + meter
           + caption
           + _lowLineHtml(low, resupplyName)

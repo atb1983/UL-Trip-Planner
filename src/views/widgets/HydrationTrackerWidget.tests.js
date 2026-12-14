@@ -1561,7 +1561,7 @@ async function runTests() {
       'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' })
     } });
     petWaterSb.sandbox.window.atTimelineNextIntake = function () {
-      return [{ at: Date.now() + 3 * 60000, kind: 'petWater', amountMl: 200, label: 'Recommended \u00B7 Give your pet 200 ml of water', key: 'a-pet2' }];
+      return [{ at: Date.now() + 3 * 60000, kind: 'petWater', amountMl: 200, label: 'Recommended \u00B7 Give your pet 200 ml of water \u00B7 200 ml left', key: 'a-pet2' }];
     };
     petWaterSb.sandbox.onTrailCardSummary = function () {
       return {
@@ -1589,6 +1589,15 @@ async function runTests() {
         + ((petWaterHtml.match(/data-ht-meter[^>]*/) || ['no meter'])[0]) + ')');
     t.assert(/0\.4 of 0\.4 L for the pet/.test(petWaterHtml),
       'and states how much of it is left');
+    // THE TANK STATES IT, so the title does not repeat it as a figure that reads
+    // like the trip's own water (user report 2026-12-14: "it says 200ml left but
+    // it disagrees with [the water tile]").
+    t.assert(/ht-next-title">Give your pet 200 ml of water</.test(petWaterHtml),
+      'and the title states the act alone (got '
+        + JSON.stringify((petWaterHtml.match(/ht-next-title">[^<]*/) || [''])[0]) + ')');
+    // …and the press carries the amount it logs, so it needs no sheet.
+    t.assert(petWaterHtml.indexOf('data-ht-next-ml="200"') !== -1,
+      'the pet water press carries its own millilitres');
     // NO "Log" WORD ON THE CARD (user request 2026-12-14: "remove").
     t.assert(petWaterHtml.indexOf('ht-next-act') === -1,
       'the card carries no second label for the same press');

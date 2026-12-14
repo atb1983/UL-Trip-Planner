@@ -2262,9 +2262,14 @@
   }
 
   function logOnTrailPart(name, ml, day) {
+    // A ROW WHOSE LITRES LIVE IN ITS WEIGHT IS STILL A BOTTLE. The planner files
+    // the animals' water as "Pet Water" with 400 g beside it, and `onTrailLitres`
+    // reads a NAME — so this refused the press, returned 0, and the card opened
+    // the sheet instead of giving the drink (user report 2026-12-14: "tapping
+    // here should consume the item directly without opening any dialog"). The
+    // total is only used to tick the row; a row that states none still logs.
     var key = day || todayISO();
     var total = onTrailLitres(name);
-    if (!(total > 0)) return 0;
     var amount = Math.round(Number(ml));
     if (!(amount > 0)) return 0;
     // No ceiling: another quarter past the plan's carry is still water drunk
@@ -2277,8 +2282,11 @@
     try {
       J.appendIntake({ kind: 'water', amountMl: logged, source: INTAKE_SOURCE, label: name, dayKey: dayKey });
     } catch (_) { return 0; }
-    var after = _rowProgress(name, dayKey);
-    if (after >= total - 1e-9 && _dayState(key)[name] !== true) _toggleFlag(name, key);
+    // …and the row ticks only when a total says it is finished.
+    if (total > 0) {
+      var after = _rowProgress(name, dayKey);
+      if (after >= total - 1e-9 && _dayState(key)[name] !== true) _toggleFlag(name, key);
+    }
     return logged;
   }
 
