@@ -172,7 +172,13 @@
       '.gp-swap-overlay .gp-compare { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:14px; } ' +
       '.gp-swap-overlay .gp-cc { background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.09); border-radius:16px; padding:12px 16px; display:flex; align-items:center; gap:14px; min-width:0; min-height:84px; box-sizing:border-box; overflow:hidden; transition:all 0.2s ease; } ' +
       '.gp-swap-overlay .gp-cc.picked { border:1.5px solid #10b981; background:rgba(16,185,129,0.07); box-shadow:0 0 24px rgba(16,185,129,0.25), inset 0 0 12px rgba(16,185,129,0.06); } ' +
-      '.gp-swap-overlay .gp-cc-ico { width:52px; height:52px; flex-shrink:0; border-radius:12px; background:linear-gradient(145deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02)); border:1px solid rgba(255,255,255,0.1); display:flex; align-items:center; justify-content:center; font-size:24px; box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); } ' +
+      '.gp-swap-overlay .gp-cc-ico { width:52px; height:52px; flex-shrink:0; border-radius:12px; background:linear-gradient(145deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02)); border:1px solid rgba(255,255,255,0.1); display:flex; align-items:center; justify-content:center; font-size:24px; box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); overflow:hidden; } ' +
+      // THE ITEM'S PICTURE FILLS ITS BOX (user report 2026-12-14: "it is not
+      // showing the real images or stroke svg of the gear items"). The two
+      // compare cards and every candidate row now draw the same visual the pack
+      // row draws (`_itemVisual`: photo, then the item's glyph, then the
+      // category icon), so an <img> here must fill the box the glyph used.
+      '.gp-swap-overlay .gp-cc-ico img, .gp-swap-overlay .gp-cell-item .thumb img { width:100%; height:100%; object-fit:cover; border-radius:inherit; display:block; } ' +
       '.gp-swap-overlay .gp-cc-txt { min-width:0; flex:1; overflow:hidden; } ' +
       '.gp-swap-overlay .gp-cc-lbl { font-size:9px; font-weight:850; letter-spacing:0.9px; text-transform:uppercase; color:var(--text-tertiary,#64748b); margin-bottom:2px; } ' +
       '.gp-swap-overlay .gp-cc-val { font-family:var(--font-display,"Sora",sans-serif); font-size:14.5px; font-weight:850; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-primary,#f8fafc); line-height:1.25; } ' +
