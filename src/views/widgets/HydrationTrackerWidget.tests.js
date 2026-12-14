@@ -1487,6 +1487,20 @@ async function runTests() {
       'under the plain "Next" kicker, not "Next water"');
     t.assert(tabsHtml.indexOf('data-ht-meter=""') === -1,
       'no water meter on a row that carries no water');
+    // FIVE TABS, FIVE MARKS (user request 2026-12-14): a discrete supply reads as
+    // pips, one per tablet, filled for the ones taken.
+    const fiveHtml = render(() => [
+      { at: now + 5 * 60000, kind: 'electrolyte', amountMl: 0, label: 'Recommended \u00B7 Take an electrolyte tab \u00B7 4/5', key: 'a-tabs5' }
+    ]);
+    t.assert(fiveHtml.indexOf('data-ht-pips="1:5"') !== -1,
+      'the tab row draws one pip per tablet, one of them taken (got '
+        + ((fiveHtml.match(/data-ht-pips="[^"]*"/) || [''])[0]) + ')');
+    t.assert((fiveHtml.match(/class="ht-pip(?: is-on)?"/g) || []).length === 5,
+      'five marks in all (got ' + (fiveHtml.match(/class="ht-pip(?: is-on)?"/g) || []).length + ')');
+    t.assert(fiveHtml.indexOf('class="ht-pip is-on"') !== -1,
+      'and the taken tablet is the filled one');
+    t.assert(/role="img" aria-label="[^"]*1 of 5 electrolyte tabs used"/.test(fiveHtml),
+      'with a name that states the count in words');
 
     // PET WATER: the animal's bottle is a next element as well.
     const petHtml = render(() => [
