@@ -1198,8 +1198,12 @@ async function runTests() {
     t.assert(/@keyframes shell-view-in-forward/.test(shellHtmlSrc)
       && /@keyframes shell-view-in-back/.test(shellHtmlSrc),
       'Shell.html owns both directions');
-    t.assert(/#shell-canvas\.shell-view-enter\.shell-view-forward \{[\s\S]{0,120}?animation: shell-view-in-forward/.test(shellHtmlSrc),
+    t.assert(/#shell-canvas\.shell-view-enter\.shell-view-forward \{[\s\S]{0,200}?animation: shell-view-in-forward 260ms/.test(shellHtmlSrc),
       'the canvas plays them (one animation lives on the container, not in each view)');
+    t.assert(/@keyframes shell-view-in-forward \{\s*from \{ opacity: 0; transform: translate3d\(18px, 4px, 0\); \}/.test(shellHtmlSrc),
+      'the surface fades up and rises from the side it travels from');
+    t.assert(/will-change: opacity, transform;/.test(shellHtmlSrc),
+      'and the compositor hint is on the marker only, never for the whole session');
     t.assert(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]{0,300}?#shell-canvas\.shell-view-enter/.test(shellHtmlSrc),
       'and reduced motion turns the slide off (the surface still changes)');
   });
