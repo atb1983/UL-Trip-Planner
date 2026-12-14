@@ -196,9 +196,15 @@ globalThis.tdPublishGateDraft = tdPublishGateDraft;
 // The way out belongs in the chrome, not on a second row under it (user
 // request: the Active Trip and the Trip Designer park it in the same place).
 // The shell owns the slot (#topbar-crumbs — src/shell/chrome/Topbar.html) and
-// this view owns the CONTENT: the button is MOVED, never re-created, so the
-// click handler wired below travels with it. The surface NAME and the journey
-// band stay in the canvas head — they describe the trip, not the navigation.
+// this view owns the CONTENT: the head is MOVED, never re-created, so the
+// click handler wired below travels with it.
+//
+// The WHOLE head goes — the way out, then the surface name and the journey
+// band to its right, exactly the shape the Active Trip's head takes (user
+// request 2026-12-14). The band describes the trip, and it used to sit on a
+// second row under the chrome: one navigation row is the rule for both
+// surfaces. The band's own lookup (`.canvas-head-lead [data-prep-steps]`) is
+// ancestor-scoped, not position-scoped, so it keeps resolving from there.
 var TD_CRUMB_OWNER = 'trip-designer';
 
 function tdCrumbsSlot() {
@@ -208,9 +214,9 @@ function tdCrumbsSlot() {
   } catch (_) { return null; }
 }
 
-function tdHoistCrumbs(btn) {
+function tdHoistCrumbs(head) {
   const slot = tdCrumbsSlot();
-  if (!slot || !btn || !slot.appendChild) return;
+  if (!slot || !head || !slot.appendChild) return;
   try {
     // One owner at a time: the slot names the surface that filled it, so a
     // surface that mounted first keeps its control until it leaves.
@@ -218,7 +224,7 @@ function tdHoistCrumbs(btn) {
       while (slot.firstChild) slot.removeChild(slot.firstChild);
       slot.setAttribute('data-crumb-owner', TD_CRUMB_OWNER);
     }
-    slot.appendChild(btn);
+    slot.appendChild(head);
     slot.hidden = false;
     // The label is a [data-i18n] span translated while it sat in the canvas;
     // the shell's walk ran at boot, so re-walk for this new position.
@@ -240,8 +246,9 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
       }
     });
   }
-  // …and park it in the topbar, AFTER the wiring, so the handler travels.
-  tdHoistCrumbs(backBtn);
+  // …and park the head (that button + the title + the journey band) in the
+  // topbar, AFTER the wiring, so the handler travels with it.
+  try { tdHoistCrumbs(canvasEl.querySelector('.canvas-head')); } catch (_) { /* presentation only */ }
   // Reset — rendered in the sticky deploy bar head (the previous hosts —
   // the ⋯ more-menu #td-more-clear slot and the canvas-header — are gone;
   // the pinned Create Trip bar is the canonical Reset entry point).

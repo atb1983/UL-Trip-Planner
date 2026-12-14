@@ -2910,8 +2910,15 @@ async function runTests() {
       'the parked back badges keep a taller hit area than their visible height');
     // Phone: the surface name is not worth a line of a bar that already says
     // TRIP DIALED, and the ways out get the taller row a thumb needs.
-    t.assert(/@media \(max-width: 640px\) \{[\s\S]{0,200}?\.topbar-crumbs \.at-canvas-title-group \{ display: none !important; \}/.test(topbarCssSrc),
-      'on a phone the parked surface name is dropped and the badges grow');
+    t.assert(/@media \(max-width: 640px\) \{[\s\S]{0,300}?\.topbar-crumbs \.at-canvas-title-group,[\s\S]{0,120}?\.topbar-crumbs \.canvas-title \{ display: none !important; \}/.test(topbarCssSrc),
+      'on a phone the parked surface name is dropped (both surfaces) and the badges grow');
+    // The Trip Designer parks its whole head, so the journey band rides in the
+    // strip too: one row beside its ← Home, never a second row. The band keeps
+    // its stages and only loses a size.
+    t.assert(/#shell-topbar \.topbar-crumbs \.canvas-head-lead \{[\s\S]{0,300}?flex-direction: row !important;/.test(topbarCssSrc),
+      'the designer\'s name + band sit BESIDE its way out, not stacked under it');
+    t.assert(/#shell-topbar \.topbar-crumbs \.prep-steps \{[\s\S]{0,200}?font-size: 9px !important;/.test(topbarCssSrc),
+      'and the journey band is sized for the 34px strip');
 
     // …the OTHER surface parks its way out in the same slot: the Trip
     // Designer's single ← Home. Same contract — move the live node AFTER its
@@ -2919,10 +2926,10 @@ async function runTests() {
     // slot is still the designer's.
     const wiringSrc = fs.readFileSync(path.join(SHELL_DIR, '..', '..', 'js', 'views', 'trip-designer', 'wiring.mjs'), 'utf8');
     const designerMountSrc = fs.readFileSync(path.join(SHELL_DIR, '..', '..', 'js', 'views', 'trip-designer', 'mount.mjs'), 'utf8');
-    t.assert(/tdHoistCrumbs\(backBtn\)/.test(wiringSrc),
-      'the Trip Designer parks its ← Home in the same slot');
-    t.assert(/addEventListener\('click'[\s\S]{0,600}?tdHoistCrumbs\(backBtn\)/.test(wiringSrc),
-      'and hoists it AFTER wiring it, so the click handler travels with the button');
+    t.assert(/tdHoistCrumbs\(canvasEl\.querySelector\('\.canvas-head'\)\)/.test(wiringSrc),
+      'the Trip Designer parks its WHOLE head — ← Home, the surface name and the journey band — in the same slot');
+    t.assert(/addEventListener\('click'[\s\S]{0,900}?tdHoistCrumbs\(canvasEl/.test(wiringSrc),
+      'and hoists it AFTER wiring the way out, so the click handler travels with the button');
     t.assert(/getAttribute\('data-crumb-owner'\) === 'trip-designer'/.test(designerMountSrc),
       'leaving the designer hands the slot back — only while it is the designer\'s to hand back');
   });
