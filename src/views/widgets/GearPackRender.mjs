@@ -542,6 +542,54 @@ function _planRowsVisible() {
   } catch (_) { return true; }
 }
 
+/**
+ * THE RESUPPLY PLAN, IN THE BAND THAT MIRRORS THE PLAN.
+ *
+ * The band showed "Water Carry 3.0L — 3.00 kg" and said nothing about the
+ * 8.9 L the trip has to gather, so the bag looked whole while the trip was
+ * 8.9 L short (user request 2026-12-14: "we need to mention the resupply plan
+ * here"). The figures are the scenario engine's — `waterStatement` for the
+ * bag and the gather, `resupplySummary` for the food — the same two the panel
+ * and the resupply tile state, so no surface can price this trip's stops its
+ * own way (AGENTS.md §8).
+ *
+ * Nothing is drawn when there is no trip plan, no cap, or nothing to gather: a
+ * band that fits inside its carry limit has no resupply plan to state.
+ */
+function _planResupplyLinesHtml(t) {
+  var tr = typeof t === 'function' ? t : function (_k, fb) { return fb; };
+  var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+  if (!hsc || typeof hsc.tripPlanResult !== 'function') return '';
+  var res = null;
+  try { res = hsc.tripPlanResult(); } catch (_) { res = null; }
+  if (!res) return '';
+  var out = '';
+  var fill = function (key, fallback, pack, gather) {
+    return tr(key, fallback).split('{pack}').join(String(pack)).split('{gather}').join(String(gather));
+  };
+  var water = null;
+  try { if (typeof hsc.waterStatement === 'function') water = hsc.waterStatement(res); } catch (_) { water = null; }
+  if (water && Number(water.gatherL) > 0) {
+    var packL = Math.round((Number(water.packL) || 0) * 100) / 100;
+    var gatherL = Math.round((Number(water.gatherL) || 0) * 100) / 100;
+    out += '<div class="gp-plan-mirror-resupply" data-gp-plan-resupply="water" role="note">'
+      + _esc(fill('widget.gearpack.planResupplyWater',
+        'Resupply: pack {pack} L of water · gather {gather} L on the way', packL, gatherL))
+      + '</div>';
+  }
+  var rs = null;
+  try { if (typeof hsc.resupplySummary === 'function') rs = hsc.resupplySummary(res); } catch (_) { rs = null; }
+  if (rs && Number(rs.foodToGatherKg) > 0) {
+    var capKg = Math.round((Number(rs.foodCarryCapacityKg) || 0) * 100) / 100;
+    var needKg = Math.round((Number(rs.foodToGatherKg) || 0) * 100) / 100;
+    out += '<div class="gp-plan-mirror-resupply" data-gp-plan-resupply="food" role="note">'
+      + _esc(fill('widget.gearpack.planResupplyFood',
+        'Resupply: pack {pack} kg of food · gather {gather} kg on the way', capKg, needKg))
+      + '</div>';
+  }
+  return out;
+}
+
 function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, totalG) {
   var t = tr || function (_k, fb) { return fb; };
   var count = (Number(foodN) || 0) + (Number(hydN) || 0);
@@ -605,6 +653,7 @@ function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, totalG) {
     '<div class="gp-plan-mirror-body" id="' + bodyId + '"' + (collapsed ? ' hidden' : '') + '>' +
       _block('widget.gearpack.planSecMeals', 'Meals', foodRows, foodN) +
       _block('widget.gearpack.planSecPack', 'Hydration & essentials', hydRows, hydN) +
+      _planResupplyLinesHtml(t) +
       '<div class="gp-plan-mirror-note">'
         + _esc(t('widget.gearpack.planMirrorNote', 'Read-only: these rows come from your Hydration & Nutrition plan. Change the amounts there.'))
       + '</div>' +

@@ -24,7 +24,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, readPlanAdjust, applyPlanAdjust, recalculateTripPlan, resetPlanAdjust, resetTripPlan, planAdjustKey, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, draftWindowHours, tripConditions, resultFromRows, readCarryLimits, writeCarryLimits, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP, waterStatement } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, readPlanAdjust, applyPlanAdjust, recalculateTripPlan, resetPlanAdjust, resetTripPlan, planAdjustKey, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, draftWindowHours, tripConditions, resultFromRows, readCarryLimits, writeCarryLimits, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP, waterStatement, resupplySummary } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces
@@ -1865,6 +1865,12 @@
       // own way (`waterCarrySplit` is still absent from this bridge — its three
       // callers read the same numbers through this one).
       waterStatement: waterStatement,
+      // …and WHAT THE STOPS MUST SUPPLY, from the same module: the Gear Pack's
+      // plan band states "gather 8.9 L" beside the bag it mirrors (user request
+      // 2026-12-14: "we need to mention the resupply plan here"), and a second
+      // reading of `result.resupply` there would be the drift this bridge exists
+      // to stop.
+      resupplySummary: resupplySummary,
       // Forget the stepped amounts: a NEW trip starts from the engine's own
       // figures (the bucket name is shared, so the figures are not). Exposed on
       // the owner's bridge for the CREATE TRIP path, which must not name the key

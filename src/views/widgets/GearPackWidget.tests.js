@@ -25967,6 +25967,53 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       + (html.match(/data-gp-(?:item|missing)="Buff[^"]*"/g) || []).join(', ') + ')');
   });
 
+  await tester.group('the plan band states the resupply plan, not only the bag', (t) => {
+    // User request 2026-12-14: "we need to mention the resupply plan here" —
+    // the band printed "Water Carry 3.0L / 3.00 kg" and nothing about the
+    // 8.9 L the trip has to gather, so a bag that fits looked like a trip that
+    // was covered.
+    const sb = buildSandbox({
+      noLastApiResult: true,
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', category: 'Shelter', weight: 900 }]),
+        'td_gear_checklist': '{}',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 0, tempHigh: 8, nights: 1, tripType: 'overnight', activity: 'run' }),
+      },
+    });
+    sb.sandbox.window.HydrationScenarioCalculator = {
+      tripPlanResult: () => ({ totalWater: 11.9, resupply: { totalResupplyPoints: 2 } }),
+      waterStatement: () => ({ totalL: 11.9, packL: 3, gatherL: 8.9, capped: true }),
+      resupplySummary: () => ({ waterToGatherL: 8.9, foodToGatherKg: 0.69, foodCarryCapacityKg: 1.5 }),
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, {});
+    const html = String(slot._innerHTML || '');
+    t.assert(html.indexOf('data-gp-plan-resupply="water"') !== -1,
+      'the band carries the water resupply line');
+    t.assert(html.indexOf('gather 8.9 L') !== -1,
+      'and states the 8.9 L the trip must gather on the way (band: '
+        + (html.slice(0, 0) || 'no resupply line') + ')');
+    t.assert(html.indexOf('data-gp-plan-resupply="food"') !== -1
+      && html.indexOf('gather 0.69 kg') !== -1,
+      'and the food the stops must supply');
+
+    // A trip that fits inside its carry limit has no resupply plan, so the band
+    // says nothing about gathering — the line is news only when it is true.
+    const sb2 = buildSandbox({ noLastApiResult: true, storage: sb.storage });
+    sb2.sandbox.window.HydrationScenarioCalculator = {
+      tripPlanResult: () => ({ totalWater: 2.2, resupply: { totalResupplyPoints: 0 } }),
+      waterStatement: () => ({ totalL: 2.2, packL: 2.2, gatherL: 0, capped: false }),
+      resupplySummary: () => null,
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearPackWidget(slot2, {});
+    t.assert(String(slot2._innerHTML || '').indexOf('data-gp-plan-resupply') === -1,
+      'a trip inside its carry limit states no resupply line');
+  });
+
   await tester.group('the Recommendations list carries a Neck row beside the Head one', (t) => {
     // User report 2026-12-14: "still having issues, the NECK item is not added"
     // — the 32-row list for a running 0–8 °C trip had two hats and no buff, so
