@@ -1068,7 +1068,42 @@
   }
   #shell-topbar .topbar-crumbs .at-canvas-title {
     white-space: nowrap !important;
-    padding-left: 4px !important;
+    padding-left: 2px !important;
+  }
+  /* ONE WAY BACK, THEN THE PAGE YOU ARE ON: the slash is the breadcrumb
+     separator, so the strip reads "← Home / Current Trip" instead of three
+     loose items. It is decoration — the name it introduces is the surface's
+     own label and carries aria-current="page". */
+  #shell-topbar .topbar-crumbs .at-canvas-title-group::before {
+    content: '/' !important;
+    margin-right: 4px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    color: var(--text-tertiary, rgba(148, 163, 184, 0.55)) !important;
+    opacity: 0.7 !important;
+  }
+
+  /* The designer badge is an ACTION, not a second back: one arrow in the row
+     belongs to the control that really goes back. Dropping its pill chrome
+     (border, tint, weight) makes that visible without a word of explanation,
+     and keeps its stateful labels (🔒 Trip started / New trip) legible. */
+  #shell-topbar .topbar-crumbs #at-btn-back-designer {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--text-tertiary, rgba(148, 163, 184, 0.8)) !important;
+    font-weight: 600 !important;
+  }
+  #shell-topbar .topbar-crumbs #at-btn-back-designer:hover,
+  #shell-topbar .topbar-crumbs #at-btn-back-designer:focus-visible {
+    color: var(--text-primary, #f8fafc) !important;
+    background: color-mix(in srgb, var(--accent, #06b6d4) 10%, rgba(255, 255, 255, 0.04)) !important;
+    border-color: color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent) !important;
+  }
+  /* Locked (a started trip): the disabled state still has to READ as closed. */
+  #shell-topbar .topbar-crumbs #at-btn-back-designer.at-qa-btn--locked {
+    opacity: 0.6 !important;
+    cursor: not-allowed !important;
   }
 
   /* Compact back badges. 34px of chrome cannot hold a 44px box, so the pill
