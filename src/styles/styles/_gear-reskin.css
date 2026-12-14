@@ -652,6 +652,9 @@
 .gp-strat-pop .gp-strat-seg { flex-wrap: wrap; }
 .gp-strat-pop .gp-strat-seg-btn { min-width: 0; }
 
+/* Swap dialog: keep list height stable while filtering/searching. */
+.gp-swap-drawer .gp-list { min-height: 260px; }
+
 @media (prefers-reduced-motion: reduce) {
   .logic-row,
   .agm-gear-row,
