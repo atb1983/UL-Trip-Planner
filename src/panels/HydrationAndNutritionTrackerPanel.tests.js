@@ -6263,7 +6263,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     press(trip.slot, 'water', -1);
     press(trip.slot, 'water', -1);
     const short = trip.api.getContent();
-    t.assert(/class="hnp-chosen-warn hnp-chosen-warn--carry"/.test(short)
+    t.assert(/class="hnp-chosen-warn hnp-chosen-warn--carry/.test(short)
       && short.indexOf('Less than the plan recommends: Water Carry (') !== -1,
       'less water than the plan recommends is stated, with both figures (got ' + packSec(short).slice(-400) + ')');
     press(trip.slot, 'tabs', 1);

@@ -1143,6 +1143,9 @@ span.hnp-row-ready.is-ready{opacity:1;color:var(--text-success)}
 .hnp-warn-cta{min-height:30px;font-family:Inter,system-ui,sans-serif;font-size:10.5px;color:#fde68a;border-color:rgba(251,191,36,.34);background:rgba(251,191,36,.08)}
 .hnp-warn-cta:hover{background:rgba(251,191,36,.16)}
 .hnp-warn-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+button.hnp-chosen-warn.hnp-warn-cta{width:100%;justify-content:space-between;align-items:center;gap:10px;text-align:left;cursor:pointer;flex-wrap:wrap}
+.hnp-warn-copy{display:inline-flex;align-items:flex-start;gap:6px;flex:1 1 220px;min-width:0}
+.hnp-warn-cta-label{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;margin-left:auto;padding:4px 8px;border-radius:8px;border:1px solid rgba(251,191,36,.28);background:rgba(251,191,36,.08);font:700 10.5px/1 Inter,system-ui,sans-serif;color:#fde68a;white-space:nowrap}
 /* ── The carry limits, in the card they constrain ─────────────────────────
    The numbers came from the shared resupply block, which the panel rendered as
    its own card below the picks — in the FULL planner's `htfp-*` classes, which
