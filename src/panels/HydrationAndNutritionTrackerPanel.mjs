@@ -336,6 +336,31 @@
   function _planner() {
     try { return (typeof window !== 'undefined' && window.MealPlanner) || _loaded.planner; } catch (_) { return _loaded.planner; }
   }
+  /**
+   * THE TRIP'S ACTIVITY, AS THE PLANNER MUST HEAR IT.
+   *
+   * The trip's activity is written under `activity`, `sport` or `type`
+   * depending on the surface, and a record that states it only in one of those
+   * spellings read as an UNKNOWN activity to the planner — which is a hike, so
+   * a run was served hot pot meals and 4.8 L of cooking water (user report
+   * 2026-12-14: "still recommending me the same heavy meals when running or
+   * sycling"). `tripDraftScenario()` is the normaliser the hydration engine
+   * itself reads, so the planner is asked with THAT answer; the draft's own
+   * fields are the fallback for a host without the scenario bridge.
+   */
+  function _tripActivityInput(draft) {
+    try {
+      var sb = _scenarioBridge();
+      if (sb && typeof sb.tripDraftScenario === 'function') {
+        var sc = sb.tripDraftScenario();
+        if (sc && sc.activity) return sc.activity;
+      }
+    } catch (_) { /* no scenario bridge → read the draft */ }
+    var d = draft || {};
+    try { d = draft || _draft() || {}; } catch (_) { d = draft || {}; }
+    return d.activity || d.sport || d.type || '';
+  }
+
   function _scenarioBridge() {
     try {
       if (typeof window !== 'undefined' && window.HydrationScenarioCalculator) return window.HydrationScenarioCalculator;
@@ -1622,7 +1647,7 @@
         chosen: M.getSelection(_tripKey()),
         hotAvailable: sim ? (_simDays > 1) : _hotAvailable(),
         tempKey: sim ? _simTemp : undefined,
-        activity: sim ? _simActivity : (draft && (draft.activity || draft.sport || draft.type)),
+        activity: sim ? _simActivity : _tripActivityInput(draft),
         // The scenario's own ACTIVE hours when it has them: a trip with a route
         // is priced from its moving time, and handing the planner the raw 8h
         // window would call a 2h run a "long trip" again (see
@@ -5832,11 +5857,16 @@
     // 'prep' reason is acted on here: a temperature or stove mismatch stays the
     // reader's own call.
     var _fillDays = Math.max(1, Number(plan.days) || 1);
+    // THE ACTIVITY THE PLAN WAS PRICED FROM, not one spelling of the draft.
+    // The trip's activity is stored under `activity`, `sport` or `type`
+    // depending on the surface that wrote it, and `tripDraftScenario()` is the
+    // normaliser the planner itself reads. Asking the draft directly left a
+    // RUN reading as an unknown activity on a record that states it only as
+    // `sport`, and an unknown activity is a hike — so the hot meals stayed
+    // (user report 2026-12-14: "still recommending me the same heavy meals
+    // when running or sycling").
     var _fillAct = '';
-    try {
-      var _fillDraft = _draft() || {};
-      _fillAct = _fillDraft.activity || _fillDraft.sport || _fillDraft.type || '';
-    } catch (_) { _fillAct = ''; }
+    try { _fillAct = _tripActivityInput(_draft()); } catch (_) { _fillAct = ''; }
     var _fillPrepBlocked = function (meal) {
       if (!meal) return false;
       try {
@@ -14944,7 +14974,7 @@
             chosen: chosen,
             hotAvailable: _hotAvailable(),
             tempKey: undefined,
-            activity: draft && (draft.activity || draft.sport || draft.type),
+            activity: _tripActivityInput(draft),
             // Same order as the plan call above: the scenario's moving hours
             // first, the draft's fields after it. Deriving from the draft alone
             // leaves `durationHours` undefined on a days-only draft, and an
