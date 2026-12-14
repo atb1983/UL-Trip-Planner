@@ -7501,8 +7501,20 @@
       if (isFinite(_adjW) && _adjW > Number(waterFig.pack)) {
         waterFig = { pack: waterFig.pack, gather: String(Math.round((_adjW - Number(waterFig.pack)) * 10) / 10) };
       }
-      var _wTotal = Math.round((Number(waterFig.pack) + Math.max(0, Number(waterFig.gather) || 0)) * 10) / 10;
-      if (_wTotal > 0) { waterTarget = _wTotal; waterCarried = _wTotal; }
+      // …AND ONLY WHEN THE PLAN ITSELF GATHERS (user report 2026-12-14: "I
+      // increased the water manually but … don't agree"). The adjusted pair
+      // above prices the STEP into a shortfall, so the bar read "2.0 L of
+      // 2.0 L planned" beside a Water Carry row stating 2.7 L — one card, two
+      // bags, and a plan figure the plan never stated. A step changes what the
+      // BAG holds; it does not move the plan. The bar compares the two, so it
+      // overrides both sides only when the trip's own stops supply some water.
+      var _planGather = Number((waterFig && waterFig.gather) || 0);
+      var _planCapped = false;
+      try { _planCapped = !!(scen && scen.resupply && Number(scen.resupply.waterCarryCapacityL) > 0); } catch (_) { _planCapped = false; }
+      if (_planCapped && _planGather > 0) {
+        var _wTotal = Math.round((Number(waterFig.pack) + _planGather) * 10) / 10;
+        if (_wTotal > 0) { waterTarget = _wTotal; waterCarried = _wTotal; }
+      }
     }
     if (waterTarget > 0 && waterCarried > 0) {
       var waterGather = _resupplyGatherHtml(scen, 'water', waterFig);
@@ -9221,7 +9233,16 @@
           var _stmt = (typeof window !== 'undefined' && window.HydrationScenarioCalculator
             && typeof window.HydrationScenarioCalculator.waterStatement === 'function')
             ? window.HydrationScenarioCalculator.waterStatement : null;
-          var _drinkStep = Math.max(0, Number(_rowAmount(row)) || 0);
+          // THE DRINKING SHARE, NOT THE WHOLE BAG (user report 2026-12-14: "I
+          // increased the water manually but … don't agree" — each press added
+          // the two shares again, 2.7 L → 3.4 L). A stepped amount IS the
+          // drinking share, so it wins. With no step the row can already hold
+          // the bag (the pack carries the litres, not the bottle inside them),
+          // and the shares are taken out before they are added back below.
+          var _adjWaterL = Number(_packAdjust && _packAdjust.water);
+          var _drinkStep = (isFinite(_adjWaterL) && _adjWaterL > 0)
+            ? _adjWaterL
+            : Math.max(0, Number(_rowAmount(row)) || 0);
           var wholeL = 0;
           if (_stmt) {
             try {

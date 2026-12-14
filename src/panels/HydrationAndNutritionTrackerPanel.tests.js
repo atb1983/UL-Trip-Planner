@@ -6708,6 +6708,64 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and not the drinking share on its own');
   });
 
+  // A STEP MOVES THE BAG, NOT THE PLAN (user report 2026-12-14: "I increased the
+  // water manually but … don't agree"). The coverage bar priced the person's
+  // step into the trip's requirement, so a stepped bottle read "2.0 L of 2.0 L
+  // planned" beside a Water Carry row stating 2.7 L. One card, two bags, and a
+  // plan figure the plan never stated.
+  await tester.group('a stepped bottle and the plan it is measured against (2026-12-14)', (t) => {
+    const ROWS = [
+      { name: 'Water Carry 1.3L', item: 'Water Carry', weight: 1300, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
+      { name: 'Cook & soak water 0.6L', item: 'Cook & soak water', weight: 600, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'cookWater' },
+      { name: 'Pet Water 0.1L', item: 'Pet Water', weight: 100, category: 'Companion', sub: 'Water', _derivedHydration: true, _hydKey: 'petWater' },
+    ];
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}),
+        MealPlanner: mkMealPlanner(() => ({ slots: [], days: 1, kcalPerDay: 0, chosen: { kcalPerDay: 0 } })),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge({
+          totalWater: 1.3, humanWater: 1.3, petWater: 0.1, cookWaterL: 0.6, tripDays: 1,
+          resupply: { waterCarryCapacityL: 0 },
+        }), {
+          deriveHydrationRows() { return ROWS.slice(); },
+        }),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow() { return { changed: true }; },
+          hasRow() { return true; },
+          planSyncState() { return { mode: 'AUTO', total: 3, present: 3, packed: 0, added: false }; },
+          syncPlanRows() { return { changed: false }; },
+          carriedRowFor() { return null; },
+        },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    t.assert(/hnp-coverage-water-val">2\.0 L</.test(api.getContent()),
+      'precondition: the bag starts at the plan\u2019s 2.0 L (1.3 drinking + 0.6 + 0.1)');
+    // Seven tenths: the plan is 1.3 L of drinking water, so 2.0 L is well over it
+    // and the card says so in its own warning.
+    const step = () => slot.clickHandler({
+      target: {
+        closest: (sel) => (sel === '[data-hnp-adj][data-hnp-adj-dir]'
+          ? { getAttribute: (k) => (k === 'data-hnp-adj' ? 'water' : (k === 'data-hnp-adj-dir' ? '1' : null)) }
+          : null),
+      },
+    });
+    for (let i = 0; i < 7; i++) step();
+    const html = api.getContent();
+    t.assert(/hnp-coverage-water-val">2\.7 L</.test(html),
+      'the bar states the whole bag the step produced (2.0 + 0.6 + 0.1), not the step alone (got '
+        + JSON.stringify((html.match(/hnp-coverage-water-val">[^<]*/) || [])[0]) + ')');
+    t.assert(/hnp-coverage-water-label">of 2\.0 L planned/.test(html),
+      'and the plan stays the plan it was \u2014 2.0 L, not the stepped figure (got '
+        + JSON.stringify((html.match(/hnp-coverage-water-label">[^<]*/) || [])[0]) + ')');
+    t.assert(/hnp-pack-adj-val[^>]*>2\.7 L</.test(html),
+      'the row and the bar state one bottle (got '
+        + JSON.stringify((html.match(/hnp-pack-adj-val[^>]*>[^<]*/g) || []).join(' | ')) + ')');
+  });
+
   // ONE ENGINE PASS PER PAINT (user report 2026-11-22: "the full planner takes a
   // while to load"). Every figure on the card reads the plan, and each reader
   // used to re-derive it — the hero, the pack rows, the coverage bar, the water
