@@ -12572,6 +12572,74 @@ async function runTests() {
     t.assert(checklist['Puffy Jacket'] === undefined, 'old packed flag removed');
   });
 
+  await tester.group("a swap carries the new item's own picture and ratings (user report)", (t) => {
+    // User report 2026-12-14: "some values aren't updated after we swap an
+    // item. i.e. image of the item". The swap renamed the row and set its
+    // weight, so the new name kept the picture, the temp band and the activity
+    // of the item it replaced.
+    const sb = buildSandbox({
+      packedItems: { 'Puffy Jacket': true },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'Puffy Jacket', category: 'Clothing', weight: 450,
+            imgUrl: 'https://example.test/puffy.jpg', bestForActivity: 'hiking' },
+          { name: 'Down jacket', category: 'Clothing', weight: 280,
+            imageUrl: 'https://example.test/down.jpg', bestForActivity: 'cycling' },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const { overlay } = buildSwapOverlayMock();
+    slot._els['.gp-swap-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const card = slot._card;
+    card.fire('click', {
+      target: {
+        closest: function (sel) {
+          return sel === '[data-gp-swap]'
+            ? { getAttribute: function () { return 'Puffy Jacket'; } }
+            : null;
+        },
+      },
+    });
+    // Pick the replacement, then Replace Item.
+    card.fire('click', {
+      target: {
+        closest: function (sel) {
+          if (sel !== '[data-gp-pick]') return null;
+          return {
+            getAttribute: function (a) {
+              if (a === 'data-gp-pick-name') return 'Down jacket';
+              if (a === 'data-gp-pick-cat') return 'Clothing';
+              if (a === 'data-gp-pick-wt') return '280';
+              return null;
+            },
+          };
+        },
+      },
+    });
+    card.fire('click', {
+      target: {
+        closest: function (sel) {
+          return sel === '[data-gp-apply]' ? { getAttribute: function () { return null; } } : null;
+        },
+      },
+    });
+    const rows = sb.sandbox.window.lastApiResult.totalList || [];
+    const row = rows.filter((it) => (it.name || it.item) === 'Down jacket')[0];
+    t.assert(row, 'the picked item is the trip row now (got '
+      + JSON.stringify(rows.map((it) => it.name || it.item)) + ')');
+    t.assert(row.imageUrl === 'https://example.test/down.jpg',
+      'and it carries its OWN picture (got ' + JSON.stringify(row.imageUrl) + ')');
+    t.assert(row.imgUrl === undefined,
+      'the picture of the item it replaced does not survive (got ' + JSON.stringify(row.imgUrl) + ')');
+    t.assert(row.bestForActivity === 'cycling',
+      'and its own activity rating, so the badges describe this item (got '
+        + JSON.stringify(row.bestForActivity) + ')');
+  });
+
   await tester.group("swap rows draw each item's own mark, not one box for all (user report)", (t) => {
     // User report 2026-12-14: "it is missing the stroke svgs or images of the
     // items". With no photo, every candidate had its glyph REPLACED by the
