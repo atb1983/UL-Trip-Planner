@@ -7745,7 +7745,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     opts = opts || {};
     var it = item || {};
     var cls = opts.cls || 'gp-item-visual';
-    var photo = _safeUrl(it.photo || it.imgUrl || it.imageUrl || it.image);
+    var photo = _safeUrl(it.photo || it.photoUrl || it.imgUrl || it.imageUrl || it.image || it.thumbUrl || it.thumbnail);
     // `opts.icon` is a CALLER-SUPPLIED glyph, ranked above the item's own fields:
     // it exists for a row whose picture lives in another surface's record (a
     // plan meal's emoji is the meal library's, not the pack's), and it is still

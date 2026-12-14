@@ -2186,8 +2186,18 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         _catCell = '<td class="gp-cell-cat"><span class="gp-cell-cat-main">' + (_cCatIco ? _cCatIco + ' ' : '') + _esc(_cCatLbl) + '</span>' +
           (_cSubLbl ? '<span class="gp-cell-cat-sub"> \u00B7 ' + (_cSubIco ? _cSubIco + ' ' : '') + _esc(_cSubLbl) + '</span>' : '') + '</td>';
       }
+      var _swapVisual = _itemVisual(it, _catOfItem(it), { cls: 'gp-swap-thumb-img' });
+      if (_swapVisual && _swapVisual.charAt(0) !== '<') {
+        var _swapSvg = '';
+        try {
+          var _txSvg = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+          var _svgCatKey = (typeof _catKey === 'function') ? (_catKey(it.category || _catOfItem(it)) || '') : (it.category || '');
+          _swapSvg = (_txSvg && typeof _txSvg.iconSvg === 'function') ? (_txSvg.iconSvg(_svgCatKey) || '') : '';
+        } catch (_) { _swapSvg = ''; }
+        if (_swapSvg) _swapVisual = _swapSvg.replace('<svg ', '<svg class="gp-swap-thumb-svg" aria-hidden="true" focusable="false" width="18" height="18" ');
+      }
       h += '<tr class="gp-row' + (inPack ? ' dim' : '') + (picked ? ' picked' : '') + '" data-gp-pick="1" data-gp-pick-name="' + _esc(it.name) + '" data-gp-pick-cat="' + _esc(it.category || '') + '" data-gp-pick-wt="' + _gpGrams(it.weight) + '" data-gp-pick-tempwarn="' + (it.tempWarn ? '1' : '0') + '">' +
-        '<td><div class="gp-cell-item"><span class="thumb">' + _itemVisual(it, _catOfItem(it), { cls: 'gp-swap-thumb-img' }) + '</span>' +
+        '<td><div class="gp-cell-item"><span class="thumb">' + _swapVisual + '</span>' +
           '<span class="nm">' + (it.brand ? '<span class="brand">' + _esc(it.brand) + '</span>' : '') + '<span class="name">' + _esc(it.name) + ' ' + micros + '</span></span></div></td>' +
         _catCell +
         '<td class="gp-cell-temp"><span class="gp-temp" style="background:' + tInfo.bg + ';border:1px solid ' + tInfo.bd + ';color:' + tInfo.tx + ';">' + tInfo.icon + ' ' + tInfo.label + '</span>' + warnPill + '</td>' +
