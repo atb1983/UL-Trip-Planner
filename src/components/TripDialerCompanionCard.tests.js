@@ -94,13 +94,15 @@ test('TripDialerCompanionCard: a place that is both ends reads as the START firs
     }),
     RouteUiHelpers: { baseKphForActivity: () => 4.5 },
   }, () => renderCompanionCardHtml(params));
-  assert.match(both, /aria-label="Check in \u00b7 Start destination \u00b7 Ciudad Real"/,
+  assert.match(both, /aria-label="Check in \u00b7 Start \u00b7 Ciudad Real"/,
     'a stop that is both ends names the START while nothing is logged (got '
       + JSON.stringify((both.match(/br-ot-checkin[^>]*aria-label="([^"]*)"/) || [])[1] || null) + ')');
   assert.doesNotMatch(both, /Final destination/,
     'and never the destination for an act that is the departure');
-  assert.match(both, /aria-label="Check in \u00b7 Start destination \u00b7 Ciudad Real">Check in \u00b7 Start destination \u00b7 Ciudad Real<\/button>/,
-    'the button states it too, so the reader sees which end it is');
+  const startBtn = (both.match(/<button[^>]*class="br-ot-checkin"[^>]*>([^<]*)<\/button>/) || [])[1] || '';
+  assert.match(startBtn, /^Check in \u00b7 Start/,
+    'the button states it too, so the reader sees which end it is (got ' + JSON.stringify(startBtn) + ')');
+  assert.doesNotMatch(startBtn, /destination/, 'and never calls a departure a destination');
 
   // Once the walk has logged that stop, the SAME place is the finish it names.
   const finished = withWindow({

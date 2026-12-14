@@ -2420,8 +2420,13 @@ const TD_ATTR_BRIDGE_DICT = {
     // A place can be BOTH ends of a walk: a one-stop trip, an out-and-back
     // whose return is the trailhead (user report 2026-12-13: the card said
     // "Final destination" for the start of a trip that had not left yet).
-    'widget.tripRoute.checkInStartDest': 'Check in · Start destination · {name}',
-    'widget.tripRoute.checkInStartDestShort': 'Check in · Start destination',
+    // "START", NOT "START DESTINATION" (user direction 2026-12-14: "do not say
+    // START destination … in this case the CTA should be START"). A departure is
+    // the start of the walk, not a destination — the word is chosen by the END
+    // the row stands for, so the start says Start and the finish still says
+    // Final destination.
+    'widget.tripRoute.checkInStartDest': 'Check in · Start · {name}',
+    'widget.tripRoute.checkInStartDestShort': 'Check in · Start',
     'widget.tripRoute.checkInFinalHint': 'Record that you reached the final destination',
     // The departure is its own question: the trip's first act is confirming you
     // are AT the trailhead, not reporting progress along the route.
@@ -12413,7 +12418,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.checkInCta': 'Check in',
     'at.timeline.checkInCtaAria': 'Check in at {name}',
     // WHICH END OF THE WALK the press records (user report 2026-12-13).
-    'at.timeline.checkInStartAria': 'Check in \u00b7 Start destination \u00b7 {name}',
+    'at.timeline.checkInStartAria': 'Check in \u00b7 Start \u00b7 {name}',
     'at.timeline.checkInFinalAria': 'Check in \u00b7 Final destination \u00b7 {name}',
     // The departure point's own check-in (the log row's pill): "Check in" says
     // arrival, and this row is where the walk LEFT from.
@@ -16724,8 +16729,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.tripRoute.checkIn': 'Registrar',
     'widget.tripRoute.checkInFinal': 'Registrar · Destino final · {name}',
     'widget.tripRoute.checkInFinalShort': 'Registrar · Destino final',
-    'widget.tripRoute.checkInStartDest': 'Registrar · Destino inicial · {name}',
-    'widget.tripRoute.checkInStartDestShort': 'Registrar · Destino inicial',
+    'widget.tripRoute.checkInStartDest': 'Registrar · Inicio · {name}',
+    'widget.tripRoute.checkInStartDestShort': 'Registrar · Inicio',
     'widget.tripRoute.checkInFinalHint': 'Registra que llegaste al destino final',
     'widget.tripRoute.startFromHere': 'Sal desde aquí',
     'widget.tripRoute.startFromHereAt': 'Sal desde aquí · {at}',
@@ -25462,7 +25467,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.onTrailCta': 'Registrar',
     'at.timeline.checkInCta': 'Llegada',
     'at.timeline.checkInCtaAria': 'Registrar llegada en {name}',
-    'at.timeline.checkInStartAria': 'Registrar \u00b7 Destino inicial \u00b7 {name}',
+    'at.timeline.checkInStartAria': 'Registrar \u00b7 Inicio \u00b7 {name}',
     'at.timeline.checkInFinalAria': 'Registrar \u00b7 Destino final \u00b7 {name}',
     'at.timeline.checkInStartCta': 'Registrar salida',
     'at.timeline.checkInStartHint': 'Regístrate en el punto de salida',
