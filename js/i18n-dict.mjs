@@ -2506,6 +2506,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.mealDone': '🍽 Logged {name}',
     'widget.hydration.onTrailQtyAria': 'Picked {n} times',
     'widget.hydration.meterMeals': '{n} of {total} meals left',
+    'widget.hydration.meterPetWater': '{left} of {total} L for the pet',
     // THE PIPS STATE THE PACK, NOT THE PLAN (user request 2026-12-14: "the
     // progress bar should be full … until we start logging items").
     'widget.hydration.pipsTabsAria': '{left} of {total} electrolyte tabs left',
@@ -12422,6 +12423,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.adviceElectrolyte': 'Recommended · Take 1 electrolyte tab · {left} left',
     'at.timeline.adviceElectrolyteMany': 'Recommended · Take {n} electrolyte tabs · {left} left',
     'at.timeline.adviceElectrolyteSpoken': 'Recommended · Take an electrolyte tab · {left} of {total} left',
+    'at.timeline.advicePetWaterLeft': 'Recommended · Give your pet {amount} of water · {left} left',
     'at.timeline.adviceElectrolyteManySpoken': 'Recommended · Take {n} electrolyte tabs · {left} of {total} left',
     'at.timeline.electrolyteWhat': 'Electrolyte tabs ×{n}',
     'at.timeline.advicePetWater': 'Recommended · Give your pet {amount} of water',
@@ -16822,6 +16824,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.mealDone': '🍽 Registrado {name}',
     'widget.hydration.onTrailQtyAria': 'Elegido {n} veces',
     'widget.hydration.meterMeals': '{n} de {total} comidas',
+    'widget.hydration.meterPetWater': 'quedan {left} de {total} L para la mascota',
     'widget.hydration.pipsTabsAria': 'quedan {left} de {total} pastillas de electrolitos',
     'widget.hydration.meterKcal': '{n} kcal restantes',
     'widget.hydration.meterPetMeals': '{n} de {total} comidas de la mascota',
@@ -25482,6 +25485,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.adviceElectrolyte': 'Recomendado · Toma 1 pastilla de electrolitos · quedan {left}',
     'at.timeline.adviceElectrolyteMany': 'Recomendado · Toma {n} pastillas de electrolitos · quedan {left}',
     'at.timeline.adviceElectrolyteSpoken': 'Recomendado · Toma una pastilla de electrolitos · {left} de {total} restantes',
+    'at.timeline.advicePetWaterLeft': 'Recomendado · Dale {amount} de agua a tu mascota · quedan {left}',
     'at.timeline.adviceElectrolyteManySpoken': 'Recomendado · Toma {n} pastillas de electrolitos · {left} de {total} restantes',
     'at.timeline.electrolyteWhat': 'Pastillas de electrolitos ×{n}',
     'at.timeline.advicePetWater': 'Recomendado · Da {amount} de agua a tu mascota',

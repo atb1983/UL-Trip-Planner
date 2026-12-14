@@ -37,7 +37,7 @@ import { mealPlanLineHtml, wireMealPlanLine } from '/js/widgets/MealPlanDoorway.
 // meals (and hands a meal to the planner's step-by-step). It reads the
 // planner's own row list and the consumption store, so the card's count and the
 // dialog's ticks are one log.
-import { openOnTrailDialog, onTrailCardSummary, logOnTrailUse, undoOnTrailUse, onTrailQuickAmounts, toggleOnTrailItem, logOnTrailUnits, todayISO } from '/js/widgets/HydrationOnTrailDialog.mjs';
+import { openOnTrailDialog, onTrailCardSummary, logOnTrailUse, undoOnTrailUse, onTrailQuickAmounts, toggleOnTrailItem, logOnTrailUnits, logOnTrailPart, todayISO } from '/js/widgets/HydrationOnTrailDialog.mjs';
 import { openResupplyDialog } from '/js/widgets/ResupplyDialog.mjs';
 import { renderTripFuelSummary } from '/js/widgets/TripFuelSummary.mjs';
 // The verdict (AUTO owns the rows / MANUAL = checklist presence) and the
@@ -312,8 +312,8 @@ var CSS = ''
     // two facts about the same moment.
     + '.ht-next-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}'
     + '.ht-next-when{font-size:9.5px;font-weight:800;color:var(--text-secondary,#94a3b8);font-variant-numeric:tabular-nums;white-space:nowrap}'
-    + '.ht-next-act{flex:0 0 auto;align-self:center;padding:4px 9px;border-radius:999px;background:rgba(6,182,212,.2);color:#a5f3fc;font:850 9px/1.4 Inter,system-ui,sans-serif;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap}'
-    + '.ht-next--food .ht-next-act{background:rgba(245,158,11,.2);color:#fde68a}'
+    // NO `.ht-next-act`: the card carries no "Log" word (user request
+    // 2026-12-14). The whole surface is the press.
     // TAKE BACK A DRINK THAT IS ALREADY LOGGED (user request 2026-12-04: "if
     // logged water add a little stroke svg undo cta"): one 44px stroke-arrow
     // beside the Log chip, so a mis-tapped drink is one press away from undone
@@ -1379,6 +1379,26 @@ var CSS = ''
           + ' aria-label="' + _esc(pipsAria) + '">' + pips + '</span>';
         low = tabsInPack <= 0;
       }
+    } else if (kind === 'petWater') {
+      // A TANK FOR THE ANIMALS' BOTTLE (user request 2026-12-14: "we need a
+      // progressbar or something like similar to what we did with the
+      // electrolytes"). Tabs are counted, so they read as pips; water is a
+      // volume, so it reads as the tank the water card already draws — one
+      // shape for each kind of supply. The bar states the pack, so it is full
+      // until the day gives the animal a drink.
+      recMl = Math.round(Number(row && row.amountMl) || 0);
+      var petTotalL = Math.max(0, Number(s && s.petWaterTotalL) || 0);
+      var petLoggedL = Math.max(0, Number(s && s.petWaterLoggedL) || 0);
+      var petLeftL = Math.max(0, Math.round((petTotalL - petLoggedL) * 100) / 100);
+      low = petTotalL > 0 && petLeftL <= 0;
+      meter = _supplyMeterHtml(petLeftL, petTotalL, recMl / 1000, low);
+      if (petTotalL > 0) {
+        // LITRES, spelled once: `_volumeText` can answer "400 ml", and the
+        // sentence already says "L", so the numbers ride without a unit.
+        capLeft = _t('widget.hydration.meterPetWater', '{left} of {total} L for the pet')
+          .replace('{left}', _fmtNum(Math.round(petLeftL * 100) / 100))
+          .replace('{total}', _fmtNum(Math.round(petTotalL * 100) / 100));
+      }
     } else {
       // THE ANIMALS' SUPPLY IS NOT THE WALKER'S (user report 2026-12-13: a
       // "Feed your pet" card stated "3 of 3 meals left · 2,090 kcal left" — the
@@ -1428,7 +1448,7 @@ var CSS = ''
     var out = '<div class="ht-next ht-next--' + kind + '">'
       + '<button type="button" class="ht-next-main" data-ht-next="' + kind + '"'
         + ' data-ht-next-group="' + _esc(group) + '"'
-        + (isWater && recMl > 0 ? ' data-ht-next-ml="' + recMl + '"' : '')
+        + (((isWater || kind === 'petWater') && recMl > 0) ? ' data-ht-next-ml="' + recMl + '"' : '')
         + (isFood && mealName ? ' data-ht-next-meal="' + _esc(mealName) + '"' : '')
         // THE ADVICE'S OWN KEY, so the press can answer the recommendation it
         // belongs to (user report 2026-12-14: "I consumed [it] but [the card] …
@@ -1447,7 +1467,9 @@ var CSS = ''
           + caption
           + _lowLineHtml(low, resupplyName)
         + '</span>'
-        + '<span class="ht-next-act">' + _esc(_t('widget.hydration.onTrailLog', 'Log')) + '</span>'
+      // NO "Log" WORD ON THE CARD (user request 2026-12-14: "remove"). The
+      // whole card is the press and the icon says what it does; the word made a
+      // second label for one act and squeezed the title.
       + '</button>'
       // A DRINK ALREADY IN THE LOG GETS ITS TAKE-BACK BESIDE THE LOG CHIP.
       + ((isWater && _waterLogged(s)) ? _nextUndoHtml() : '')
@@ -1747,7 +1769,20 @@ var CSS = ''
       };
       if (group === 'water' && rowMl > 0) {
         var used = 0;
-        try { used = (typeof logOnTrailUse === 'function') ? (logOnTrailUse(rowMl) || 0) : 0; } catch (_) { used = 0; }
+        // THE ANIMALS' DRINK IS THEIRS (user request 2026-12-14: the pet water
+        // card needed a bar). A pet press writes the pet's own row, so the tank
+        // it asks from moves; the walker's own drink stays in the day's ledger.
+        var nextKind = String((next.getAttribute && next.getAttribute('data-ht-next')) || '');
+        if (nextKind === 'petWater') {
+          var petRowName = '';
+          try { petRowName = String((onTrailCardSummary() || {}).petWaterRowName || ''); } catch (_) { petRowName = ''; }
+          try {
+            used = (petRowName && typeof logOnTrailPart === 'function')
+              ? (logOnTrailPart(petRowName, rowMl) || 0) : 0;
+          } catch (_) { used = 0; }
+        } else {
+          try { used = (typeof logOnTrailUse === 'function') ? (logOnTrailUse(rowMl) || 0) : 0; } catch (_) { used = 0; }
+        }
         if (used > 0) {
           markAdviceDone();
           try {

@@ -9778,7 +9778,15 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
               for (var pwi = 0; pwi < advPetStops; pwi++) {
                 var petAt = atFraction((pwi + 1) / (advPetStops + 1));
                 if (petAt >= advEnd) continue;
-                add(petAt, 'intakeAdvice', { kind: 'petWater', amountMl: Math.round(advPetWaterMl / advPetStops) });
+                // HOW MUCH THE ANIMALS STILL HAVE (user request 2026-12-14:
+                // "mention how much would be left"). A drink that states only
+                // its own millilitres says nothing about the bottle it comes
+                // from, so the row states what stays for the animal after it.
+                add(petAt, 'intakeAdvice', {
+                  kind: 'petWater',
+                  amountMl: Math.round(advPetWaterMl / advPetStops),
+                  left: Math.max(0, advPetWaterMl - Math.round(advPetWaterMl / advPetStops) * (pwi + 1))
+                });
               }
             }
             if ((Number(planAdv && planAdv.petCalories) || 0) > 0) {
@@ -12162,6 +12170,15 @@ function atTimelineAdviceLabel(vars, opts) {
       { left: _elLeft });
   }
   if (_advKind === 'petWater') {
+    // WHAT THE BOTTLE KEEPS (user request 2026-12-14: "mention how much would be
+    // left"): a drink that states only its own millilitres says nothing about
+    // the rest of the animal's water, which is the figure the next drink needs.
+    var _pwLeftMl = Math.round(Number(vars.left) || 0);
+    if (_pwLeftMl > 0) {
+      return _atT('at.timeline.advicePetWaterLeft',
+        'Recommended · Give your pet {amount} of water · {left} left',
+        { amount: atTimelineIntakeAmountLabel(vars.amountMl), left: atTimelineIntakeAmountLabel(_pwLeftMl) });
+    }
     return _atT('at.timeline.advicePetWater', 'Recommended · Give your pet {amount} of water',
       { amount: atTimelineIntakeAmountLabel(vars.amountMl) });
   }
