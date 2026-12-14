@@ -8177,6 +8177,31 @@
       totalWaterL = Math.max(totalWaterL, waterL);
       hadWater = true;
     }
+    // …AND THE WHOLE BAG, not the drinking bottle (user report 2026-12-14: this
+    // line read "1 / 1.1 L water" while the Water Carry row said 1.0 L and the
+    // coverage stat said "1.7 L of 1.7 L planned" — three figures for one bag).
+    // The coverage bar and the Water Carry row state the bag: drinking + the
+    // meals' water + the animals' bottles. So does this sentence now, through
+    // the SAME sum the bar measures (`_coverageSum`), which is the only way the
+    // two can never drift apart again.
+    try {
+      var _bagSum = _coverageSum(_derivedPackRows() || [], ['water', 'petWater', 'cookWater']);
+      var _bagCarried = Math.round((Number(_bagSum && _bagSum.carried) || 0) * 10) / 10;
+      var _bagTarget = Math.round((Number(_bagSum && _bagSum.target) || 0) * 10) / 10;
+      // …BUT NOT ON A GATHER PLAN. Where the stops supply part of the water, this
+      // sentence states the packed figure and then what is collected ("3 L water ·
+      // 5.8 L to gather"), which is the pair the reader acts on — the bag total
+      // there is the requirement, and naming it twice read as an overflow that
+      // nobody had (user report 2026-12-12). The bag sum is for the case with no
+      // stops to supply anything.
+      var _hasGather = !!(waterSplit && Number(waterSplit.gatherL) > 0)
+        || !!(waterFig && Number(waterFig.gather) > 0);
+      if (_bagCarried > 0 && !_hasGather) {
+        waterL = Math.max(waterL, _bagCarried);
+        totalWaterL = Math.max(totalWaterL, _bagTarget, waterL);
+        hadWater = true;
+      }
+    } catch (_) { /* no rows → the figures above stand */ }
     var gatherL = Number(waterSplit ? (waterSplit.capped ? waterSplit.gatherL : 0)
       : (waterFig && waterFig.gather)) || 0;
     if (hadWater && waterL > 0) {
@@ -9338,6 +9363,14 @@
           var _capTxt = _fmtAdjustValue(stepKey, overPack);
           var _totalTxt = _fmtAdjustValue(stepKey, _totalNeed);
           valueText = _capTxt.replace(/\s*(L|kg)\s*$/i, '') + ' / ' + _totalTxt;
+        } else if (hydKey === 'water' && waterShares && waterShares.total > 0) {
+          // THE ROW STATES THE WHOLE BAG — the figure the carry limit actually
+          // measures (see `waterShares` above). It stated the drinking share, so
+          // a bag of 1.7 L read "1.0 L" beside a coverage line saying 1.7 and a
+          // summary saying "1 / 1.1" (user report 2026-12-14: "they all should
+          // agree"). The steps still move the drinking share; the tooltip says
+          // so, and the shares below state their own litres.
+          valueText = _fmtAdjustValue('water', waterShares.total);
         } else {
           valueText = _fmtAdjustValue(stepKey, _rowAmount(row));
         }
@@ -9361,7 +9394,7 @@
       // one line look like a contradiction.
       if (waterShares && adjustable && !valueTitle) {
         var drinkHint = _t('panel.hydrationNutrition.packCarryDrinkHint',
-          '{pack} L drinking water beside the − / +; the rest of the total is cooking and the animals\u2019 bottles.')
+          '{pack} L in the bag — drinking water, the meals\u2019 water and the animals\u2019 bottles. The − / + moves the drinking share; the rest is listed below.')
           .split('{pack}').join(valueText);
         valueTitle = ' title="' + _esc(drinkHint) + '"';
       }
