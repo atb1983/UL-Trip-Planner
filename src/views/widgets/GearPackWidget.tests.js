@@ -1723,6 +1723,40 @@ async function runTests() {
       'the advice is computed through the shared GearLogicCore seam, not a private weight loop');
     t.assert(renderSrc.indexOf('advisory.overTarget') === -1,
       'no over-target sentence is composed anywhere in the render');
+
+    // 6. THE LOAD IS THE TRIP'S, NOT THE CLOSET'S (user report 2026-12-13: the
+    //    chip said "17.31 kg planned" over a trip whose Weight Breakdown totals
+    //    2.44 kg). `filtered` is the pack's UNIVERSE — plan ∪ whole closet —
+    //    because that is what the list may draw from. In a manual pack the list
+    //    holds only the rows the user added, so a closet row outside the DRAWN
+    //    subject is not planned and must not add its weight. LAST in this group
+    //    on purpose: publishing a drawn subject is module state.
+    sb.sandbox._setRenderedSubjectRows([
+      { name: 'Big Pack', weight: 900, capacityL: 30, comfortWeightG: 9000, category: 'Shelter' },
+      { name: 'Quilt', weight: 800, category: 'Sleep' },
+    ]);
+    const drawnOnly = sb.sandbox._buildBackpackAdvisory([
+      { name: 'Big Pack', weight: 900, capacityL: 30, comfortWeightG: 9000, category: 'Shelter' },
+      { name: 'Quilt', weight: 800, category: 'Sleep' },
+      { name: 'Tent (still in the closet)', weight: 15000, category: 'Shelter' },
+    ], { 'Big Pack': true, Quilt: true });
+    t.assert(drawnOnly.indexOf('15.00 kg') === -1 && drawnOnly.indexOf('16.70 kg') === -1,
+      'a closet row the checklist does not hold is not weighed as planned (got '
+        + JSON.stringify(String(drawnOnly).replace(/<[^>]+>/g, ' ').slice(0, 200)) + ')');
+    t.assert(drawnOnly.indexOf('1.70 kg') !== -1,
+      'the trip\u2019s own rows still state their load');
+
+    // A PACK THAT STATES ITS COMFORT LOAD IS NOT GRADED ON A WEIGHT-TO-LITRES
+    // RATIO: litres are space, and "1 L holds 1 kg" is true of water, not gear.
+    const statedLoad = sb.sandbox._buildBackpackAdvisory([
+      { name: 'Running Vest 18 L', weight: 325, capacityL: 18, comfortWeightG: 5000, category: 'Backpack' },
+      { name: 'Quilt', weight: 800, category: 'Sleep' },
+    ], { 'Running Vest 18 L': true, Quilt: true });
+    t.assert(statedLoad.indexOf('Nearly full') === -1,
+      'an 18 L pack with a stated comfort load is never called "nearly full" by weight (got '
+        + JSON.stringify(String(statedLoad).replace(/<[^>]+>/g, ' ').slice(0, 200)) + ')');
+    t.assert(statedLoad.indexOf('of capacity used') === -1,
+      'and no percentage of a VOLUME is claimed from a weight');
   });
 
   // The advisory card and the checklist beside it must weigh the SAME pack.

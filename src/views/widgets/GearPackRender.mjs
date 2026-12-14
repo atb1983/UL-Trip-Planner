@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { gearPackPickTier, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _subDisplayLabel, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _checklistPresentSet, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackPlanSectionOrder, gearPackHydrationKeyForName, gearPackPlanMirrorRows, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
+import { gearPackPickTier, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _subDisplayLabel, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _checklistPresentSet, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackPlanSectionOrder, gearPackHydrationKeyForName, gearPackPlanMirrorRows, gearPackDrawnSubjectSet, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -2409,6 +2409,17 @@ function _buildFilterBar(categorized, rowCounts, activeFilter) {
       var unpackedRows = 0;
       try {
         var GLCp = (typeof window !== 'undefined') ? window.GearLogicCore : null;
+        // ONLY THE TRIP'S OWN ROWS ARE "PLANNED" (user report 2026-12-13: the
+        // chip said "17.31 kg planned" over a trip whose Weight Breakdown
+        // totals 2.44 kg). `filtered` is the pack's UNIVERSE — the plan unioned
+        // with the WHOLE closet — because that is what the list may draw from.
+        // In a manual pack the list holds only the rows the user added, so this
+        // sum marked every closet item as packed and weighed the closet, not
+        // the trip. The DRAWN subject is what the list actually holds (the same
+        // publication the badge and the counts read), so a row outside it is
+        // not part of this pack and adds nothing here.
+        var drawnSet = null;
+        try { drawnSet = (typeof gearPackDrawnSubjectSet === 'function') ? gearPackDrawnSubjectSet() : null; } catch (_) { drawnSet = null; }
         var allList = [];
         var allPacked = {};
         var seenP = {};
@@ -2420,6 +2431,7 @@ function _buildFilterBar(categorized, rowCounts, activeFilter) {
           var pKey = _normGearName(pNm);
           if (pKey && seenP[pKey]) continue;   // one row per item
           if (pKey) seenP[pKey] = true;
+          if (drawnSet && pKey && !drawnSet[pKey]) continue;   // not this trip's row
           allList.push(Object.assign({}, pIt, { name: pNm }));
           allPacked[pNm] = true;
           if (!_packedKeyHas(_packedKeySet(packed), pNm)) unpackedRows++;
@@ -2536,7 +2548,15 @@ function _buildFilterBar(categorized, rowCounts, activeFilter) {
           }
           if (switchAt >= 0) chips.splice(switchAt, 0, overCapHtml);
           else chips.push(overCapHtml);
-        } else if (!verdictPushed && utilizationPct > 90) {
+        } else if (!verdictPushed && comfortG == null && utilizationPct > 90) {
+          // A PACK THAT STATES ITS COMFORT LOAD IS JUDGED BY IT, not by a
+          // weight-to-litres ratio (user report 2026-12-13: an 18 L pack with a
+          // 5 kg comfort load was told "Nearly full — 96% of capacity used").
+          // Litres are SPACE; this ratio says a litre holds a kilogram, which
+          // is true of water and of nothing a rucksack holds. With a stated
+          // comfort load the verdict above already answers "does it fit", and
+          // the amber note only ever repeated it in a scale that does not
+          // exist.
           chips.push('<div class="gp-bp-chip gp-bp-chip--amber"><span class="ic">&#127777;&#65039;</span>' +
             '<span><b>Nearly full</b> — ~' + Math.round(utilizationPct) + '% of capacity used. Dense gear may need strapping outside.</span>' +
             '<span class="right">' + Math.round(utilizationPct) + '%</span></div>');
