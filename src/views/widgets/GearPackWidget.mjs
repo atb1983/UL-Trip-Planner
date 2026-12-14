@@ -1658,6 +1658,11 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         // Gear Picker parity: the temp column shows the item's rated band
         // (canonical GearKit vocabulary) or 'Any' when unrated.
         bestForTemp: c.bestForTemp != null ? c.bestForTemp : (c.temp || ''),
+        // …AND WHAT IT IS RATED FOR (user report 2026-12-14: the "Same Trip
+        // Activity" chip "doesn't work"). The list filters on this field and the
+        // candidate did not carry it, so every row read as 'any', passed the
+        // filter, and the chip's only visible effect was its own colour.
+        bestForActivity: c.bestForActivity != null ? c.bestForActivity : (c.activity != null ? c.activity : 'any'),
         brand: c.brand || ''
       };
       if (fitBand) entry._fit = gk.matchForBandActivity(c, fitBand, fitAct) ? 1 : 0;
