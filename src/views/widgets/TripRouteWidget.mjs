@@ -1283,7 +1283,14 @@
           label = _t('widget.tripRoute.startFromHere', 'Start from here');
         }
       } else if (isFinal) {
-        label = _t('widget.tripRoute.checkInFinal', 'Check in \u00b7 Final destination \u00b7 {name}').replace('{name}', rawName);
+        // A STOP THAT NAMES THE RETURN IS THE ROLE (user request 2026-12-14:
+        // "we need here either final destination or return to, but not both").
+        // The designer writes the closing stop as "Return to <place>", so adding
+        // "Final destination" in front said the same thing twice in one label.
+        var namesReturn = /\breturn\s+to\b|\bvolver\s+a\b|\bregreso\s+a\b/i.test(rawName);
+        label = namesReturn
+          ? _t('widget.tripRoute.checkIn', 'Check in') + ' \u00b7 ' + rawName
+          : _t('widget.tripRoute.checkInFinal', 'Check in \u00b7 Final destination \u00b7 {name}').replace('{name}', rawName);
       } else {
         label = _t('widget.tripRoute.checkIn', 'Check in') + ' \u00b7 ' + rawName;
       }

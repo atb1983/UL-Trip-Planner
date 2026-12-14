@@ -1840,6 +1840,18 @@ var CSS = ''
           } catch (_) { used = 0; }
         } else {
           try { used = (typeof logOnTrailUse === 'function') ? (logOnTrailUse(rowMl) || 0) : 0; } catch (_) { used = 0; }
+          // THE PACK'S BOTTLE IS THE SECOND LEDGER (user request 2026-12-14: the
+          // press "should use / consume the 240 ml of water directly, without
+          // opening any dialogs"). When the day's own water entry refuses the
+          // amount, the row the card draws its bar from takes it — the same row
+          // the sheet would have written — instead of the sheet opening.
+          if (!(used > 0)) {
+            var waterRow = '';
+            try { waterRow = String((onTrailCardSummary() || {}).waterRowName || ''); } catch (_) { waterRow = ''; }
+            try {
+              if (waterRow && typeof logOnTrailPart === 'function') used = logOnTrailPart(waterRow, rowMl) || 0;
+            } catch (_) { used = 0; }
+          }
         }
         if (used > 0) {
           markAdviceDone();
@@ -1852,6 +1864,16 @@ var CSS = ''
           try { mountHydrationTrackerWidget(_htHydSlot, _htHydProps); } catch (_) { /* no slot */ }
           return;
         }
+        // NEITHER SEAM COULD WRITE: say so, and keep the sheet shut. A drink is
+        // not a form, so opening the dialog was a second press for the same act
+        // (user request 2026-12-14).
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+            window.globalShowToast(_t('widget.hydration.logFailed', 'Could not log {n} ml — try again')
+              .replace('{n}', String(rowMl)));
+          }
+        } catch (_) { /* no toast seam */ }
+        return;
       }
       var rowMeal = String(next.getAttribute('data-ht-next-meal') || '');
       if (group === 'meals' && rowMeal) {

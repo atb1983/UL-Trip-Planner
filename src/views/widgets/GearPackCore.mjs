@@ -96,6 +96,24 @@
   // UX audit Rec 4: read the active-trip confirmation state
   // (td_active_trip_confirm_state — same key ActiveTripView uses) so the
   // confirm bar only shows in pre-deploy and hides once confirmed.
+  /**
+   * Does the checklist hold at least one ticked row? The boot reconcile asks it
+   * to tell a RESTARTED pack (rows ticked, plan re-derived — re-stamp, the
+   * 2026-11-20 rule) from a pack nobody ever packed (0 ticked, so the stored
+   * confirmation belongs to another trip or another pack).
+   */
+  function _bootPackHoldsSomethingPacked() {
+    try {
+      var raw = _gearGet('td_gear_checklist');
+      var doc = raw ? JSON.parse(raw) : null;
+      if (!doc || typeof doc !== 'object') return false;
+      for (var k in doc) {
+        if (Object.prototype.hasOwnProperty.call(doc, k) && doc[k]) return true;
+      }
+    } catch (_) { return false; }
+    return false;
+  }
+
   function _readConfirmState() {
     try {
       // SURFACE-RESOLVED (see SIMULATOR_GEAR_KEYS): the dashboard reads its own
@@ -2090,8 +2108,22 @@ function _ghostRow(name, entry) {
     var _bootConfirm = _readConfirmState();
     if (_bootConfirm && _bootConfirm.packedComplete === true) {
       var _bootSig = _gearTripChecklistSignature();
-      if (!_bootConfirm.packedChecklistSig || _bootConfirm.packedChecklistSig !== _bootSig) {
+      if (!_bootConfirm.packedChecklistSig) {
+        // Legacy: a confirmation written before signatures existed covered the
+        // pack it was given for, so stamp it once and keep it.
         _persistConfirm({ packedComplete: true, packedChecklistSig: _bootSig });
+      } else if (_bootPackHoldsSomethingPacked()) {
+        // A RESTART IS NOT AN EDIT (2026-11-20): the restored pack re-derived
+        // its plan rows, so its signature can differ from the one recorded
+        // without the user touching anything. Adopt it.
+        _persistConfirm({ packedComplete: true, packedChecklistSig: _bootSig });
+      } else {
+        // A DIFFERENT PACK IS NOT A CONFIRMED PACK (user report 2026-12-14: the
+        // gear card read "Gear pack confirmed · 0 / 21 items packed" for a pack
+        // nobody signed off). With nothing ticked there is no restored pack to
+        // adopt — the stored confirmation belongs to another trip's bag — so the
+        // review re-opens instead of the card claiming a signature nobody gave.
+        _persistConfirm({ packedComplete: false });
       }
     }
   } catch (_) { /* storage unavailable — nothing to reconcile */ }
