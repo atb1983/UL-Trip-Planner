@@ -1226,3 +1226,24 @@ test('a pet row whose litres live in its weight still fills the tank', () => {
     if (before === undefined) delete globalThis.window; else globalThis.window = before;
   }
 });
+
+test('a press shows up before the consumption store catches up', () => {
+  // User report 2026-12-14: a pressed row "is not updated … only after I reopen
+  // the dialog". The store announces a write before its own read reflects it,
+  // and the merged day state lets the store win — so the repaint after a press
+  // drew the value from before it.
+  const before = globalThis.window;
+  globalThis.window = {
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    // A store whose read lags its write: it never answers with the new value.
+    hnpConsumptionStore: { toggleConsumption: () => undefined, getConsumption: () => ({}) },
+  };
+  try {
+    assert.equal(toggleOnTrailItem('Oats & nuts', '2026-12-04'), true,
+      'the first press logs the row');
+    assert.equal(toggleOnTrailItem('Oats & nuts', '2026-12-04'), false,
+      'and the next press takes it back, though the store still reads the old value');
+  } finally {
+    if (before === undefined) delete globalThis.window; else globalThis.window = before;
+  }
+});

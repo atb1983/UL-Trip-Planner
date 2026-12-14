@@ -481,8 +481,15 @@
     for (var pi2 = 0; pi2 < items.length; pi2++) {
       var itP = items[pi2];
       if (!itP || !itP.name) continue;
-      if (onTrailCategory(itP) !== 'water') continue;
+      // THE ANIMALS' BOTTLE, whatever the plan called it: the engine tags it
+      // `_hydKey: 'petWater'`, the pack names it "Pet Water 0.4L", and a row
+      // read by category alone was missed when the file said "Companion".
       if (!onTrailIsPetRow(itP)) continue;
+      var _petIsWater = String(itP._hydKey || '') === 'petWater'
+        || onTrailCategory(itP) === 'water'
+        || /\bwater\b/i.test(String(itP.name || ''))
+        || /\bwater\b/i.test(String(itP.item || ''));
+      if (!_petIsWater) continue;
       var petL = Math.max(0, onTrailLitres(itP.name));
       if (!(petL > 0)) {
         // A ROW WHOSE LITRES LIVE IN ITS WEIGHT states none in its name: the
@@ -1989,19 +1996,42 @@
    * had landed (user report 2026-12-04: "I click here, I see a toast, but
    * nothing happens"). The store still wins wherever it has an opinion.
    */
+  // WHAT THIS SURFACE JUST WROTE (user report 2026-12-14: a pressed row "is not
+  // updated … only after I reopen the dialog"). The consumption store announces
+  // a write before its own read reflects it, and the merged state below lets the
+  // store win — so the repaint after a press drew the value from BEFORE it. The
+  // press's own answer stands until the store agrees with it, then it is
+  // dropped (each entry also expires, so a store that never agrees cannot hide
+  // another surface's later write for long).
+  var _flagOverride = {}
+  var FLAG_OVERRIDE_MS = 8000
+
   function _dayState(day) {
     try {
       var plain = _plainState(day);
       var store = _publishedStore();
+      var merged = plain;
       if (store && typeof store.getConsumption === 'function') {
         var fromStore = store.getConsumption(day) || {};
-        var merged = {};
+        merged = {};
         var k;
         for (k in plain) { if (Object.prototype.hasOwnProperty.call(plain, k)) merged[k] = plain[k]; }
         for (k in fromStore) { if (Object.prototype.hasOwnProperty.call(fromStore, k)) merged[k] = fromStore[k]; }
-        return merged;
       }
-      return plain;
+      var dayKey = String(day || '');
+      var overrides = _flagOverride[dayKey];
+      if (overrides) {
+        var nowMs = Date.now();
+        for (var ok in overrides) {
+          if (!Object.prototype.hasOwnProperty.call(overrides, ok)) continue;
+          var rec = overrides[ok];
+          if (!rec || rec.until < nowMs) { delete overrides[ok]; continue; }
+          // The store caught up: its answer is the truth from here on.
+          if (merged[ok] === rec.on) { delete overrides[ok]; continue; }
+          merged[ok] = rec.on;
+        }
+      }
+      return merged;
     } catch (_) { return {}; }
   }
 
@@ -2030,6 +2060,13 @@
     // THE STATE THE PRESS MEANT: the store's own answer when it gave one (its
     // read can lag its write), else the opposite of what the row showed.
     var target = (stored === true || stored === false) ? stored : !wasOn;
+    // The value this press MEANT, for the repaint that follows it (see
+    // `_flagOverride`): the store may still read the value from before the write.
+    try {
+      var _ovKey = String(key || '');
+      if (!_flagOverride[_ovKey]) _flagOverride[_ovKey] = {};
+      _flagOverride[_ovKey][name] = { on: target, until: Date.now() + FLAG_OVERRIDE_MS };
+    } catch (_) { /* the plain document still carries it */ }
     // …and it goes into the plain document too, the one every reader merges in.
     // A refused store write therefore cannot answer with a toast and change
     // nothing (user report 2026-12-04: "I click here, I see a toast, but nothing
@@ -2571,6 +2608,17 @@
               window.addEventListener('at:confirm-state-changed', repaint);
             }
           } catch (_) { /* no seam → the next open states it */ }
+          // …AND ANY LOG THIS DIALOG DID NOT MAKE (user report 2026-12-14: a
+          // pressed row "is not updated … only after I reopen the dialog"). The
+          // journal and the consumption store both announce their writes; the
+          // open sheet reads them at paint time, so it follows a write whatever
+          // surface made it — including its own, a moment after the press.
+          try {
+            if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+              document.addEventListener('td:intake-changed', repaint);
+              document.addEventListener('td:hnp-consumption-changed', repaint);
+            }
+          } catch (_) { /* no seam → the press still repaints */ }
           /** Ring the row the opener named. `scroll` only on the first pass: a
            *  repaint must not drag the reader back to a row they scrolled away
            *  from. */
