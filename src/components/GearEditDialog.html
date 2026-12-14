@@ -3092,7 +3092,11 @@
       { id: "Shelter ⛺", label: "⛺ Shelter", subs: [
         { id: "Tent", label: "⛺ Tent" }, { id: "Tarp", label: "🟩 Tarp" },
         { id: "Bivy", label: "🛌 Bivy" }, { id: "Groundsheet", label: "📐 Groundsheet" },
-        { id: "Stakes", label: "📍 Stakes" }
+        { id: "Stakes", label: "📍 Stakes" },
+        // The catch-all filing (GearTaxonomy's Shelter subs state it too), so a
+        // guyline kit or a shelter accessory is filed here instead of being
+        // forced into Tent or Stakes (user request 2026-12-14).
+        { id: "Others", label: "🏷️ Others" }
       ]},
       { id: "Cook & Hydration 🍳", label: "🍳 Cook & Hydration", subs: [
         { id: "Stove", label: "🔥 Stove" }, { id: "Winter Fuel", label: "⛽ Winter Fuel" },
@@ -3194,7 +3198,7 @@
     const _shelterSubs = (window.GearTaxonomy && typeof window.GearTaxonomy.subs === 'function'
       && Array.isArray(window.GearTaxonomy.subs('Shelter')) && window.GearTaxonomy.subs('Shelter').length)
       ? window.GearTaxonomy.subs('Shelter').slice()
-      : ['Bivy', 'Groundsheet', 'Stakes', 'Tarp', 'Tent'];
+      : ['Bivy', 'Groundsheet', 'Others', 'Stakes', 'Tarp', 'Tent'];
     const _hasShelterSub = function () {
       for (let i = 0; i < currentSubTokens.length; i++) {
         const last = String(currentSubTokens[i]).split('>').pop().trim().toLowerCase();

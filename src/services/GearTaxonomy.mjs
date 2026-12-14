@@ -189,7 +189,14 @@ const CATEGORIES = Object.freeze({
     // `SUBCATEGORY_ALIASES` below reads and rewrites them as `Groundsheet`.
     // Name-based classification keeps the word (see `layerFor`'s `ground`
     // tokens), so an item merely NAMED "Tent Footprint" still files correctly.
-    subs: Object.freeze(['Bivy', 'Groundsheet', 'Stakes', 'Tarp', 'Tent']),
+    // 'Others' is the honest bucket for a shelter row the named subs do not
+    // answer — a guyline kit, a repair sleeve, a shelter accessory — so the row
+    // is filed rather than forced into Tent or Stakes, which name a body of the
+    // shelter (user request 2026-12-14: "add an additional shelter->others").
+    // It is a FILING target, not a new requirement: the engine still reads the
+    // row's ROLE from its name (`layerFor`), so the optimizer keeps advising
+    // the layer it belongs to.
+    subs: Object.freeze(['Bivy', 'Groundsheet', 'Others', 'Stakes', 'Tarp', 'Tent']),
   },
   'Cook & Hydration': {
     label: 'Cook & Hydration', icon: '🍳', color: '#f472b6',

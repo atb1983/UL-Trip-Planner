@@ -671,7 +671,11 @@
         // the same job and the engine has always classified both as `ground`
         // (`foot` was a dead key); two adjacent columns for one role read as
         // two separate requirements. The Groundsheet column answers for either.
-        subs: _taxSubs('Shelter', ['Bivy', 'Groundsheet', 'Stakes', 'Tarp', 'Tent']) },
+        // …and 'Others' is a filing target with no column, the same rule Clothing
+        // follows: no layer key answers it, so a column here would render empty
+        // beside the six roles the matrix actually advises.
+        subs: _taxSubs('Shelter', ['Bivy', 'Groundsheet', 'Others', 'Stakes', 'Tarp', 'Tent'])
+          .filter(function (s) { return s !== 'Others'; }) },
       'Cook & Hydration': { label: 'Cook & Hydration', icon: '🍳', color: '#f472b6',
         // One column per FILING role, and 'Food' is the only one for eating —
         // the taxonomy publishes no 'Nutrition' sub any more (user request),

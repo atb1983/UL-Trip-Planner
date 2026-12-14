@@ -258,8 +258,8 @@ function run() {
   assert.equal(t.isBackpackSubcategory('Essentials 🧭>Pack'), true,
     'the Pack sub itself is');
   assert.deepEqual(norm(t.subs('Shelter')),
-    ['Bivy', 'Groundsheet', 'Stakes', 'Tarp', 'Tent'],
-    'Shelter subs are A–Z, and Footprint is gone from them');
+    ['Bivy', 'Groundsheet', 'Stakes', 'Tarp', 'Tent', 'Others'],
+    'Shelter subs are A–Z, Footprint is gone from them, and Others is the catch-all the list pins last');
   // ── SLEEP'S CANONICAL ORDER IS PHYSICAL, NOT A–Z ─────────────────────
   // User report 2026-12-11: "make sure the subcategories are shown in the right
   // order (canonical order)". Sleep rendered Accessories, Bag, Bottoms, Pad,
