@@ -680,13 +680,18 @@
    action, so the tint is the fill's, not the text's (user request 2026-12-04).
    The tick is the shell's stroke glyph, not an emoji, so it inherits that
    colour and stays crisp at 11px. */
+/* HALF THE HEIGHT (user request 2026-12-14: "half the height"). The pill sat
+   on a whole 44 px band for a stop that already has its own row, and the card
+   was taller than the stop it is about. This is a deliberate exception to the
+   44 px target rule: the row above states the stop and the phone keeps a
+   larger pill (see the narrow-width block below). */
 .br-ot-checkin {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
-  min-height: 44px;
-  padding: 0 12px;
+  min-height: 22px;
+  padding: 0 10px;
   border-radius: var(--radius-full, 9999px);
   cursor: pointer;
   font-family: inherit;
@@ -1180,6 +1185,8 @@
   }
   .br-ot-checkin {
     width: 100%;
-    min-height: 44px;
+    /* Shorter than before, taller than the 22 px desktop pill: a phone needs a
+       target a thumb can find on a full-width bar (user request 2026-12-14). */
+    min-height: 28px;
   }
 }

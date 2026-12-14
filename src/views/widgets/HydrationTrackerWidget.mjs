@@ -1234,6 +1234,47 @@ var CSS = ''
     return 0;
   }
 
+  /**
+   * THE ANIMALS' BOTTLE, read from the row's own sentence. "Give your pet 200 ml
+   * of water · 200 ml left" states the drink and what stays after it, so the
+   * bottle is both together — the figure the card needs when the planner's row
+   * is not on hand to be read (user report 2026-12-14: the pet water card drew
+   * no progress bar at all).
+   */
+  function _petBottleFromTitle(text) {
+    var s = String(text || '');
+    var re = /(\d+(?:[.,]\d+)?)\s*(ml|cl|l)\b/gi;
+    var found = [];
+    var m;
+    while ((m = re.exec(s)) !== null) {
+      if (found.length >= 4) break;
+      var n = parseFloat(String(m[1]).replace(',', '.'));
+      if (!isFinite(n) || n < 0) continue;
+      var unit = String(m[2] || '').toLowerCase();
+      var litres = unit === 'ml' ? n / 1000 : (unit === 'cl' ? n / 100 : n);
+      // The word follows the figure: "200 ml left" / "200 ml quedan". The
+      // space after the unit is not part of the figure, so it is trimmed first.
+      var tail = s.slice(m.index + m[0].length, m.index + m[0].length + 12).toLowerCase().replace(/^\s+/, '');
+      found.push({ litres: litres, isLeft: tail.indexOf('left') === 0 || tail.indexOf('qued') === 0 });
+      // "… · quedan 200 ml" puts the word FIRST, so the second figure of the
+      // sentence is the one that stays.
+      if (!found[found.length - 1].isLeft) {
+        var lead = s.slice(Math.max(0, m.index - 12), m.index).toLowerCase();
+        if (/qued\w*\s*$/.test(lead)) found[found.length - 1].isLeft = true;
+      }
+    }
+    if (!found.length) return null;
+    var giveL = found[0].litres;
+    var leftL = 0;
+    for (var i = 1; i < found.length; i++) {
+      if (found[i].isLeft) { leftL = found[i].litres; break; }
+    }
+    if (!(leftL > 0) && found.length > 1 && found[1].litres > 0) leftL = found[1].litres;
+    var totalL = Math.round((giveL + leftL) * 1000) / 1000;
+    if (!(totalL > 0)) return null;
+    return { totalL: totalL, giveL: giveL };
+  }
+
   function _supplyMeterHtml(left, total, ask, low) {
     if (!(Number(total) > 0)) return '';
     var t = Number(total);
@@ -1389,6 +1430,18 @@ var CSS = ''
       recMl = Math.round(Number(row && row.amountMl) || 0);
       var petTotalL = Math.max(0, Number(s && s.petWaterTotalL) || 0);
       var petLoggedL = Math.max(0, Number(s && s.petWaterLoggedL) || 0);
+      // THE ROW'S OWN SENTENCE IS THE FALLBACK BOTTLE (user report 2026-12-14,
+      // twice: the card still drew no bar). The summary can miss the planner's
+      // row; "Give your pet 200 ml of water · 200 ml left" cannot, because the
+      // card is printing it.
+      if (!(petTotalL > 0)) {
+        var _petFromTitle = _petBottleFromTitle(title);
+        if (_petFromTitle && _petFromTitle.totalL > 0) {
+          petTotalL = _petFromTitle.totalL;
+          petLoggedL = 0;
+          if (!(recMl > 0) && _petFromTitle.giveL > 0) recMl = Math.round(_petFromTitle.giveL * 1000);
+        }
+      }
       var petLeftL = Math.max(0, Math.round((petTotalL - petLoggedL) * 100) / 100);
       low = petTotalL > 0 && petLeftL <= 0;
       meter = _supplyMeterHtml(petLeftL, petTotalL, recMl / 1000, low);
