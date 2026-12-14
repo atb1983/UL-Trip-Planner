@@ -13056,6 +13056,38 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       // which item the trip carries; it does not decide the bag is packed, so
       // the row lands where the reader can tick it.
       if (opts.unpacked === true) packedSource = false;
+      // THE ROW IS THE TARGET NOW, so it takes the TARGET's own facts (user
+      // report 2026-12-14: "some values aren't updated after we swap an item.
+      // i.e. image of the item"). Renaming alone left the SOURCE's picture on
+      // the new name, and its temp band and activity with it — a swapped-in
+      // belt drew the backpack's photo, and the "rated for another activity"
+      // badge kept describing the item the user had just replaced.
+      var targetOwned = null;
+      try {
+        var ownedRows = _getOwnedClosetItems() || [];
+        for (var oi = 0; oi < ownedRows.length; oi++) {
+          if (_normGearName(ownedRows[oi].name || ownedRows[oi].item || '') === _normGearName(target)) {
+            targetOwned = ownedRows[oi];
+            break;
+          }
+        }
+      } catch (_) { targetOwned = null; }
+      // The fields the row DRAWS: what it looks like, what it is rated for, and
+      // what its detail popover states. A fact the target states is copied; a
+      // fact it does not state is REMOVED, never inherited from the row this
+      // swap replaced.
+      var factKeys = ['brand', 'subcategory', 'description', 'imageUrl', 'imgUrl', 'photo', 'photoUrl', 'image',
+        'emoji', 'icon', 'bestForTemp', 'bestForActivity', 'tags', 'url', 'markedAsWeightType',
+        'isBackpack', 'capacityL', 'comfortWeightG'];
+      var carryFacts = function (row) {
+        if (!row) return;
+        for (var fi = 0; fi < factKeys.length; fi++) {
+          var fk = factKeys[fi];
+          var fv = targetOwned ? targetOwned[fk] : undefined;
+          if (fv != null && fv !== '') row[fk] = fv;
+          else delete row[fk];
+        }
+      };
       var swapped = false;
       for (var si = 0; si < plan.length; si++) {
         var sItem = plan[si] || {};
@@ -13065,11 +13097,14 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
           sItem.category = opts.category || sItem.category || 'Essentials';
           sItem.weight = Number(opts.weight) || 0;
           sItem.packed = packedSource;
+          carryFacts(sItem);
           break;
         }
       }
       if (!swapped) {
-        plan.push({ name: target, item: target, category: opts.category || 'Essentials', weight: Number(opts.weight) || 0, packed: packedSource });
+        var pushedRow = { name: target, item: target, category: opts.category || 'Essentials', weight: Number(opts.weight) || 0, packed: packedSource };
+        carryFacts(pushedRow);
+        plan.push(pushedRow);
         if (opts.unpacked !== true) packedSource = true;
         result.changed = true;
       }
