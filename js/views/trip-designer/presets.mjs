@@ -429,6 +429,9 @@ globalThis.tdDurationDaysForTrip = function tdDurationDaysForTrip(activity, km) 
  */
 globalThis.tdTuneSuggestionShape = function tdTuneSuggestionShape(sug, history) {
   if (!sug) return sug;
+  // Named workout templates (5K/10K/fartlek/half marathon) encode their own
+  // distance+duration; destination/history tuning must not contradict the name.
+  if (sug.fixedShape) return sug;
   var avgDur = (history && typeof history.avgDuration === 'number' && history.avgDuration > 0) ? history.avgDuration : 0;
   try {
     var prof = history && history.activityProfiles && sug.activity ? history.activityProfiles[String(sug.activity).toLowerCase()] : null;
@@ -978,14 +981,14 @@ function _tdGenerateActivityIdeas(activity, deal, inspirationIdeas, archetypes, 
 
   var templatesByActivity = {
     run: [
-      { name: 'Quick Run', tripName: 'Quick Run', durationDays: 0.1, distance: 3, packWeight: 2, icon: '🏃', theme: 'Quick session' },
+      { name: 'Quick Run', tripName: 'Quick Run', durationDays: 0.1, distance: 5, packWeight: 2, icon: '🏃', theme: 'Quick session' },
       { name: 'Easy Pace Run', tripName: 'Easy Pace Run', durationDays: 0.1, distance: 5, packWeight: 2, icon: '🏃', theme: 'Easy pace' },
-      { name: '5K Run', tripName: '5K Run', durationDays: 0.1, distance: 5, packWeight: 2, icon: '🏃', theme: '5K' },
-      { name: 'Fartlek Training', tripName: 'Fartlek Training', durationDays: 0.1, distance: 6, packWeight: 2, icon: '🏃', theme: 'Interval training' },
-      { name: '10K Run', tripName: '10K Run', durationDays: 0.1, distance: 10, packWeight: 2, icon: '🏃', theme: '10K' },
-      { name: 'Training Run', tripName: 'Training Run', durationDays: 0.1, distance: 12, packWeight: 3, icon: '🏃', theme: 'Training' },
+      { name: '5K Run', tripName: '5K Run', durationDays: 0.1, distance: 5, packWeight: 2, icon: '🏃', theme: '5K', fixedShape: true },
+      { name: 'Fartlek Training', tripName: 'Fartlek Training', durationDays: 0.1, distance: 6, packWeight: 2, icon: '🏃', theme: 'Interval training', fixedShape: true },
+      { name: '10K Run', tripName: '10K Run', durationDays: 0.1, distance: 10, packWeight: 2, icon: '🏃', theme: '10K', fixedShape: true },
+      { name: 'Training Run', tripName: 'Training Run', durationDays: 0.1, distance: 8, packWeight: 3, icon: '🏃', theme: 'Training' },
       { name: 'Sunrise Run', tripName: 'Sunrise Run', durationDays: 0.1, distance: 6, packWeight: 2, icon: '🌅', theme: 'Sunrise' },
-      { name: 'Half Marathon', tripName: 'Half Marathon', durationDays: 1, distance: 21, packWeight: 3, icon: '🏃', theme: 'Race prep' }
+      { name: 'Half Marathon', tripName: 'Half Marathon', durationDays: 1, distance: 21, packWeight: 3, icon: '🏃', theme: 'Race prep', fixedShape: true }
     ],
     cycle: [
       { name: 'Easy Spin', tripName: 'Easy Spin', durationDays: 1, distance: 15, packWeight: 4, icon: '🚴', theme: 'Recovery ride' },
@@ -1141,6 +1144,7 @@ function _tdGenerateActivityIdeas(activity, deal, inspirationIdeas, archetypes, 
       crew: (src && src.crew) || 'solo',
       distance: t.distance,
       packWeight: t.packWeight,
+      fixedShape: !!t.fixedShape,
       tripName: _locTpl.name || t.tripName || t.name,
       tripNameFromCategory: false
     });
