@@ -185,8 +185,14 @@
     // the action is a real 44px target (the old face was 32px with an inset
     // pseudo-element standing in for the floor), and the tone is carried by a
     // data attribute instead of three separate overrides.
-    + '.trf-wp-foot{grid-column:2;grid-row:1 / span 2;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:6px;margin-top:0;min-width:0}'
-    + '.trf-wp-state{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:2px 10px 2px 8px;border-radius:999px;border:1px solid rgba(148,163,184,0.22);background:rgba(255,255,255,0.04);font:800 10px/1.2 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8);white-space:nowrap;letter-spacing:0.1px}'
+    // ONE LINE, NOT TWO (user report 2026-12-14: "the body has too much left gap
+    // and empty real space"). A stacked state + 44px press was taller than the
+    // name and its numbers together, so the two text rows stretched to fit it and
+    // the stop read as a tall empty block. Side by side, the foot is as tall as
+    // the line it sits beside, and it wraps on a narrow panel instead of pushing
+    // the name into a sliver.
+    + '.trf-wp-foot{grid-column:2;grid-row:1 / span 2;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-end;justify-content:center;gap:4px;margin-top:0;min-width:0}'
+    + '.trf-wp-state{display:inline-flex;align-items:center;gap:5px;min-height:20px;padding:1px 9px 1px 7px;border-radius:999px;border:1px solid rgba(148,163,184,0.22);background:rgba(255,255,255,0.04);font:800 10px/1.2 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8);white-space:nowrap;letter-spacing:0.1px}'
     + '.trf-wp-dot{flex:0 0 auto;width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px rgba(148,163,184,0.12)}'
     + '.trf-wp-state-wait{font-weight:700;opacity:0.8}'
     + '.trf-wp-foot[data-trf-wp-tone="now"] .trf-wp-state{border-color:rgba(6,182,212,0.45);background:rgba(6,182,212,0.14);color:#a5f3fc}'
@@ -197,7 +203,7 @@
     + '@media (prefers-reduced-motion:reduce){.trf-wp-dot{animation:none!important}}'
     // The one filled control of a row: a 44px pill, so the target is the face
     // itself and no invisible inset has to stand in for it.
-    + '.trf-wp-checkin{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;margin-left:0;border:1px solid rgba(16,185,129,0.5);border-radius:999px;background:rgba(16,185,129,0.18);color:#d1fae5;font-family:inherit;font-size:11px;font-weight:850;letter-spacing:0.1px;text-transform:none;cursor:pointer}'
+    + '.trf-wp-checkin{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 12px;margin-left:0;border:1px solid rgba(16,185,129,0.5);border-radius:999px;background:rgba(16,185,129,0.18);color:#d1fae5;font-family:inherit;font-size:11px;font-weight:850;letter-spacing:0.1px;text-transform:none;cursor:pointer}'
     + '.trf-wp-checkin-ico{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:rgba(16,185,129,0.3);font-size:9px;font-weight:900;color:#d1fae5}'
     + '.trf-wp-checkin:hover{background:rgba(16,185,129,0.3);border-color:rgba(16,185,129,0.75)}'
     + '.trf-wp-checkin:focus-visible,.trf-wp-undo:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
@@ -227,7 +233,12 @@
     // The nesting rule is the indent now (user request 2026-12-11: "reduce the
     // left gap"): 4px beside the 2px rule instead of 8px, so the places line up
     // with the stop's own text block rather than a column further in.
-    + '.trf-pois--in-row{grid-column:1 / -1;flex:none;margin-left:0;padding:0 0 2px 4px;border-top:0;border-left:2px solid rgba(167,139,250,0.28)}'
+    // THE LIST TAKES THE ROW'S WIDTH, not the body's (user report 2026-12-14:
+    // "too much left gap"). It is a child of the body, so its first column began
+    // after the 18px index and the 7px gap — the places sat one column further in
+    // than the stop they belong to, with empty row to their left. The negative
+    // margin gives that column back; the rule marks the row's own edge.
+    + '.trf-pois--in-row{grid-column:1 / -1;flex:none;margin-left:calc(-25px);padding:0 0 2px 6px;border-top:0;border-left:2px solid rgba(167,139,250,0.28)}'
     // The section is toggled by the [hidden] attribute, and a bare rule must not
     // outrank it (same trap the demo badge fixed globally).
     + '.trf-pois[hidden]{display:none!important}'
