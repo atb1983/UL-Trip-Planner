@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "2007d92773cf3d9b",
+      "dest": "b1a546e2c6e5f094",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -179,7 +179,7 @@
         "src/shell/chrome/RailMounts.mjs": "a2cae293fd6e6643",
         "src/shell/chrome/Shell.html": "0dcee4e480827928",
         "src/shell/chrome/SidebarState.mjs": "601893d62577258a",
-        "src/shell/chrome/Topbar.html": "b84b7de596981655",
+        "src/shell/chrome/Topbar.html": "19d3f4ce8870bc9c",
         "src/shell/globalMountShell.mjs": "ffae0577a82b89e3",
         "src/shell/registry.mjs": "ba1b0e5f37cb265f",
         "src/shell/shellMode.mjs": "457d072eff931c19",
@@ -235,9 +235,9 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "363bbbe022813adb",
+        "src/utils/ver.html": "53fc338d6b8a023c",
         "src/views/ActiveTripView.html": "f4848a9ffd8024a5",
-        "src/views/ActiveTripView.mjs": "7597473635236896",
+        "src/views/ActiveTripView.mjs": "b9381b39acc4d20b",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
         "src/views/DashboardView.html": "fda8fbf77602e679",
         "src/views/DashboardView.mjs": "33364fef35511695",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "349033e3624f98cc",
+      "dest": "2f860c32087fdfac",
       "inputs": {
         "src/views/Landing.html": "645011295865cd9d"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "4d20c989eef22a9c",
+      "dest": "43e76983a698968b",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"

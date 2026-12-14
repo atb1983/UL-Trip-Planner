@@ -165,7 +165,9 @@ test.describe('Active Trip head — no journey band, and the roadmap names the s
     // by side rather than being merged or split across the surface.
     expect(row.backButtons).toEqual(['at-btn-back-dashboard', 'at-btn-back-designer']);
     expect(row.editVisible).toBe(true);
-    expect(row.editText).toBe('← Trip Designer');
+    // ONE arrow in the row: the designer badge opens the plan, it does not go
+    // back, so it carries no ← (user request 2026-12-14).
+    expect(row.editText).toBe('Trip Designer');
     // …and in that order, left to right, before the identity block.
     expect(row.dashLeft).toBeLessThan(row.editLeft);
     expect(row.editLeft).toBeLessThan(row.groupLeft);
