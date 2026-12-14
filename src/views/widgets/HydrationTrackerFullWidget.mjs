@@ -24,7 +24,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, readPlanAdjust, applyPlanAdjust, recalculateTripPlan, resetPlanAdjust, resetTripPlan, planAdjustKey, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, draftWindowHours, tripConditions, resultFromRows, readCarryLimits, writeCarryLimits, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, readPlanAdjust, applyPlanAdjust, recalculateTripPlan, resetPlanAdjust, resetTripPlan, planAdjustKey, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, draftWindowHours, tripConditions, resultFromRows, readCarryLimits, writeCarryLimits, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP, waterStatement } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces
@@ -1858,6 +1858,13 @@
       // engine numbers). The planner owns the action; every other surface
       // follows the announcement it dispatches.
       recalculateTripPlan: recalculateTripPlan,
+      // THE BAG'S WATER, ONE STATEMENT (user request 2026-12-14: "audit the
+      // whole thing … so it is not too complex"). Every surface that says a
+      // water figure reads this: it answers the three shares, the whole bag and
+      // what a stretch can carry, so no surface has to add the same figures its
+      // own way (`waterCarrySplit` is still absent from this bridge — its three
+      // callers read the same numbers through this one).
+      waterStatement: waterStatement,
       // Forget the stepped amounts: a NEW trip starts from the engine's own
       // figures (the bucket name is shared, so the figures are not). Exposed on
       // the owner's bridge for the CREATE TRIP path, which must not name the key

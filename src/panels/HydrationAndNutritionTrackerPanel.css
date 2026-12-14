@@ -979,9 +979,9 @@
    data at all", and the state-box count in the tests stays meaningful. */
 .hnp-hint{padding:9px 10px;border-radius:9px;background:rgba(255,255,255,.02);border:1px dashed rgba(255,255,255,.1);color:var(--text-tertiary,#64748b);font-size:10.5px;line-height:1.45}
 .hnp-hint--limit{border-style:solid;border-color:rgba(245,158,11,.34);background:rgba(245,158,11,.1);color:#fcd34d}
-.hnp-carry-sum{display:flex;align-items:center;gap:6px;margin:2px 0 8px;color:var(--text-secondary,#94a3b8);font-size:11.5px;line-height:1.4}
-.hnp-carry-sum-ico{display:inline-flex;align-items:center;justify-content:center;color:var(--accent,#06b6d4)}
-.hnp-carry-sum-ico .hnp-svg{width:13px;height:13px}
+/* No `.hnp-carry-sum` rules: the "Carrying …" line is removed (user request
+   2026-12-14) — the rows below it state the same figures — so its styles went
+   with it rather than sitting here for a line nothing renders. */
 /* "On this trip": how much of a day the picks cover, as a bar. The fill is
    driven by `--hnp-pct` (set per render); the tone changes at 60% and 100% so a
    short list reads as short before the number is read. */

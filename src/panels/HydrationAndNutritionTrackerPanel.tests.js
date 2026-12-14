@@ -11171,8 +11171,10 @@ tester.group('the resupply switch hides every resupply surface, not just its car
     'no gather figures or bands');
   t.assert(off.indexOf('data-hnp-stop=') === -1, 'no resupply stop markers on the bars');
   t.assert(off.indexOf('data-hnp-resupply') === -1, 'and no resupply card or its controls');
-  t.assert(off.indexOf('Carrying') !== -1,
-    'the carried total stays — it is what the bag holds, not a resupply plan');
+  // The carry line is removed (user request 2026-12-14); the ROWS state the bag
+  // now, and they stay whether or not resupply planning is on.
+  t.assert(off.indexOf('hnp-carry-sum') === -1 && off.indexOf('Water Carry') !== -1,
+    'the rows that state the bag stay — it is what the bag holds, not a resupply plan');
   const on = mount('on');
   t.assert(on.indexOf('hnp-row-limit') !== -1,
     'turning it on brings the cap chip back (got '
@@ -11249,34 +11251,17 @@ tester.group('the carried total is the sum of the rows it sits above', (t) => {
   const slot = mkSlot();
   api.mount(slot);
   const html = slot._html;
-  /* AND IT COUNTS THE COOK / PET SHARES ONCE (user report 2026-12-11: "we are
-     not carrying 4 L. we carry 3 L and gather later the rest 0.7 L"). The
-     Water Carry row states the whole load — its shares are inside that figure —
-     so the summary reads the packed 3 L, not 3 + 1.2 + 0.9. */
-  // …AND IT ALSO STATES THE DAY'S WHOLE LOAD beside it (user request 2026-12-12:
-  // "missing the total water i.e. 3 L carry / 4.5L total"), so the carry figure
-  // reads "3 / 4.5 L water" once resupply makes the two differ.
-  t.assert(/Carrying 3(?: \/ [\d.]+)? L water/.test(html),
-    'the summary states what the bag packs (3 L), the whole load the cap holds — not the '
-      + 'requirement, and not the requirement plus its own cook / pet shares (got '
+  /* THE CARRY LINE IS GONE (user request 2026-12-14: "remove <div
+     class=\"hnp-carry-sum\">…</div>"). It restated figures the rows beside it
+     already state — the Water Carry row's litres, the meals bar's kg, the tabs
+     row's count — and a figure stated twice is how the card came to read 1.0 L
+     over a 1.7 L bag. The rows are the statement, so this test now measures
+     their absence instead of their wording. */
+  t.assert(html.indexOf('hnp-carry-sum') === -1,
+    'the card states no carry line above its rows (got '
       + JSON.stringify((html.match(/hnp-carry-sum-text[^>]*>([^<]*)/) || [])[1] || null) + ')');
-  t.assert(html.indexOf('7 electrolyte tabs') !== -1,
-    'and reads the tab count off the row it sits above');
-  /* …AND THE GATHER FIGURE TAKES THE PLACE OF THE "/ total" (user report
-     2026-12-12: the line read "3 / 3.4 L water · 1.06 kg food" beside a row that
-     stated "3.0 / 6.8 L" and "gather 3.8 L" — a third figure that matched
-     neither the bag nor the stop plan). With stops planned, the bag holds the
-     pack and the stops supply the rest, which is exactly what the row says. */
-  // THE PAIR AND THE RESTOCK, IN ONE SENTENCE (user request 2026-12-14: "3 L
-  // water / 4.2L total, restock 1.2L later in the trip"). This replaces the
-  // older split form ("3 L water · 3.7 L to gather on the way"): the bag, the
-  // trip's total, then where the difference comes from — three figures that add
-  // up instead of three figures a reader has to reconcile.
-  t.assert(/Carrying 3 L water \/ 6\.7 L total · restock 3\.7 L later in the trip/.test(html),
-    'the summary states the pack, the trip total and the restock, in that order (got '
-      + JSON.stringify((html.match(/hnp-carry-sum-text[^>]*>([^<]*)/) || [])[1] || null) + ')');
-  t.assert(!/3 \/ 3\.4 L water/.test(html),
-    'and no third water figure beside the pack and the total');
+  t.assert(html.indexOf('Electrolyte Tabs') !== -1,
+    'and the tab count still rides the row it belongs to');
 });
 
 tester.group('the carry line and the coverage stat state one bottle (2026-12-13)', (t) => {
@@ -11308,10 +11293,15 @@ tester.group('the carry line and the coverage stat state one bottle (2026-12-13)
   const slot = mkSlot();
   api.mount(slot);
   const html = slot._html;
-  const carryLine = (html.match(/hnp-carry-sum-text[^>]*>([^<]*)/) || [])[1] || null;
-  t.assert(/Carrying 1\.4 L water/.test(html),
-    'the carry line states the stepped 1.4 L, not the stale split (got ' + JSON.stringify(carryLine) + ')');
-  t.assert(!/Carrying 1(?: \/ 1\.1)? L water/.test(html),
+  // The carry line is removed (user request 2026-12-14), so the ONE figure left
+  // to check is the row's own: it must state the stepped 1.4 L, not the stale
+  // split the bridge still prices at 1.1.
+  t.assert(html.indexOf('hnp-carry-sum') === -1,
+    'the card states no carry line above its rows');
+  t.assert(html.indexOf('1.4 L') !== -1,
+    'the card states the stepped 1.4 L, not the stale split (got '
+      + JSON.stringify((html.match(/hnp-coverage-water-val[^>]*>[^<]*/g) || []).join(' | ')) + ')');
+  t.assert(html.indexOf('1 / 1.1') === -1 && html.indexOf('1.1 L water') === -1,
     'and never the pre-step 1 / 1.1 L beside it');
   const coverageVal = (html.match(/hnp-coverage-water-val">([^<]*)/) || [])[1] || null;
   t.assert(!coverageVal || coverageVal.indexOf('1.4') !== -1,
@@ -11374,9 +11364,10 @@ tester.group('a heavy meal is measured against the food carry limit', (t) => {
     'no whole-section chip — the cap is stated on the rows that cross it');
   t.assert(/data-hnp-sel-key="chosen:heavy"[\s\S]*?hnp-row-limit[\s\S]{0,80}5 kg/.test(html),
     'the 5 kg pick row wears its own over-cap marker');
-  t.assert(/Carrying (?:[\d.]+ L water · )?5\.00 kg food/.test(html),
-    'and the picks card states one carried total (got '
-      + JSON.stringify((html.match(/hnp-carry-sum-text[^>]*>([^<]*)/) || [])[1] || null) + ')');
+  // The carry line is removed (user request 2026-12-14): the 5 kg is stated on
+  // the pick row that crosses the cap, and nowhere twice.
+  t.assert(html.indexOf('hnp-carry-sum') === -1,
+    'and the picks card states no second carried total');
   clickAttr(slot, '[data-hnp-consume-meal]', 'data-hnp-consume-meal', 'Very heavy');
   const pane = (opened[0] && opened[0].opts && opened[0].opts.props && opened[0].opts.props.html) || '';
   t.assert(pane.indexOf('hnp-hint--limit') !== -1 && pane.indexOf('5 kg') !== -1
