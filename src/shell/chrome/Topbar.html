@@ -1066,9 +1066,41 @@
     flex: 0 0 auto !important;
     width: auto !important;
   }
-  #shell-topbar .topbar-crumbs .at-canvas-title {
+
+  /* The surface NAME in the strip: muted, one line, never the loudest thing on
+     the row — the brand already names the app. Both surfaces' names come
+     through here (the Active Trip's .at-canvas-title, the Trip Designer's
+     .canvas-title). */
+  #shell-topbar .topbar-crumbs .at-canvas-title,
+  #shell-topbar .topbar-crumbs .canvas-title {
     white-space: nowrap !important;
     padding-left: 2px !important;
+    margin: 0 !important;
+    font-size: 11px !important;
+  }
+
+  /* The Trip Designer's lead group — surface name · journey band — sits BESIDE
+     its ← Home, the same shape as the Active Trip's identity group: one row,
+     the way out first, then what you are in. Stacked (the shape it takes in the
+     canvas) it would be two rows in a 34px strip. */
+  #shell-topbar .topbar-crumbs .canvas-head-lead {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    flex-wrap: nowrap !important;
+  }
+
+  /* The journey band, one size down for the strip: the same four stages, the
+     same ✓ and the same [aria-current="step"], in the height the chrome has.
+     It reads as a state, not as a second toolbar. */
+  #shell-topbar .topbar-crumbs .prep-steps {
+    flex: 0 0 auto !important;
+    padding: 2px 6px !important;
+    font-size: 9px !important;
+    white-space: nowrap !important;
   }
   /* ONE WAY BACK, THEN THE PAGE YOU ARE ON: the slash is the breadcrumb
      separator, so the strip reads "← Home / Current Trip" instead of three
@@ -1138,7 +1170,15 @@
   /* Phone: the surface name is not worth a line of chrome — the bar already
      says TRIP DIALED — and the ways out get the taller row a thumb needs. */
   @media (max-width: 640px) {
-    #shell-topbar .topbar-crumbs .at-canvas-title-group { display: none !important; }
+    #shell-topbar .topbar-crumbs .at-canvas-title-group,
+    #shell-topbar .topbar-crumbs .canvas-title { display: none !important; }
+    /* The band stays (it is the trip's state, not decoration) and scrolls
+       sideways if a translation is long, rather than pushing the status pills
+       off the row. */
+    #shell-topbar .topbar-crumbs .canvas-head-lead {
+      overflow-x: auto !important;
+      scrollbar-width: none !important;
+    }
     #shell-topbar .topbar-crumbs .at-qa-btn,
     #shell-topbar .topbar-crumbs .td-qa-btn-back {
       min-height: 32px !important;
