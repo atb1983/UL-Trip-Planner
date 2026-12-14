@@ -475,6 +475,22 @@
       tabsLogged += Math.max(0, Math.round(Number(sumRowUnits(entries, itT.name)) || 0));
       if (!tabsRowName) tabsRowName = String(itT.name);
     }
+    var petWaterTotalL = 0;
+    var petWaterLoggedL = 0;
+    var petWaterRowName = '';
+    for (var pi2 = 0; pi2 < items.length; pi2++) {
+      var itP = items[pi2];
+      if (!itP || !itP.name) continue;
+      if (onTrailCategory(itP) !== 'water') continue;
+      if (!onTrailIsPetRow(itP)) continue;
+      var petL = Math.max(0, onTrailLitres(itP.name));
+      if (!(petL > 0)) continue;
+      petWaterTotalL += petL;
+      if (!petWaterRowName) petWaterRowName = String(itP.name);
+    }
+    if (petWaterRowName) {
+      petWaterLoggedL = Math.max(0, Math.round(Number(sumRowLitres(entries, petWaterRowName)) * 100) / 100);
+    }
     return {
       hasPlan: items.length > 0,
       waterLeftL: supply.leftL,
@@ -498,6 +514,12 @@
       tabsTotal: tabsTotal,
       tabsLogged: tabsLogged,
       tabsRowName: tabsRowName,
+      // THE ANIMALS' BOTTLE, the same way (user request 2026-12-14: the pet
+      // water card needed "a progress bar like the electrolytes"). Its litres
+      // are its own row, so the card can draw the tank it is asking from.
+      petWaterTotalL: petWaterTotalL,
+      petWaterLoggedL: petWaterLoggedL,
+      petWaterRowName: petWaterRowName,
       logged: totals.logged,
       total: totals.total
     };

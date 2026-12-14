@@ -1568,6 +1568,7 @@ async function runTests() {
         hasPlan: true, waterLeftL: 3, waterCarryL: 3, waterLoggedL: 0,
         mealsLeft: 2, mealsTotal: 2, mealsLogged: 0, kcalLogged: 0, kcalTotal: 3200,
         petMealsLeft: 2, petMealsTotal: 2, petKcalLogged: 0, petKcalTotal: 3200,
+        petWaterTotalL: 0.4, petWaterLoggedL: 0, petWaterRowName: 'Pet Water 0.4L',
         logged: 0, total: 4
       };
     };
@@ -1579,6 +1580,18 @@ async function runTests() {
       && petWaterHtml.indexOf('meals left') === -1 && petWaterHtml.indexOf('kcal left') === -1,
       'a drink names no meals, even with counters beside it in the summary (got '
         + JSON.stringify((petWaterHtml.match(/ht-meter-cap[\s\S]{0,120}/) || [''])[0] || '') + ')');
+    // A TANK FOR THE ANIMALS' WATER (user request 2026-12-14: "we need a
+    // progressbar or something like similar to what we did with the
+    // electrolytes"). Water is a volume, so it draws the tank the water card
+    // draws: full until the day gives a drink.
+    t.assert(/data-ht-meter data-ht-left="0\.4" data-ht-total="0\.4"/.test(petWaterHtml),
+      'the pet water row draws the animals\u2019 bottle (got '
+        + ((petWaterHtml.match(/data-ht-meter[^>]*/) || ['no meter'])[0]) + ')');
+    t.assert(/0\.4 of 0\.4 L for the pet/.test(petWaterHtml),
+      'and states how much of it is left');
+    // NO "Log" WORD ON THE CARD (user request 2026-12-14: "remove").
+    t.assert(petWaterHtml.indexOf('ht-next-act') === -1,
+      'the card carries no second label for the same press');
 
     // THE SUMMARY MOVED UNDER IT (user request 2026-12-13).
     t.assert(/\+ _onTrailHtml\(nData\) \+ fuelHtml \+/.test(mjsSrc),
