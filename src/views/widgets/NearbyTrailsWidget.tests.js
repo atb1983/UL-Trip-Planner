@@ -567,6 +567,50 @@ const tester = new SimpleTester();
       'with the same shortfalls, sums and phrasing the hydration card uses (tile: ' + tileU + ')');
   });
 
+  await tester.group('8b. Resupply tile states the WHOLE bag\u2019s shortfall', (t) => {
+    // User question 2026-12-14: the tile said "Resupply · 4.1 L water" while the
+    // water orb beside it said "3,0 / 11,9 L". 4.1 was `planAdjust.water` (the
+    // DRINKING litres the planner stepped to, 7.1) minus the 3 L carry cap, so
+    // the cooking water and the dog's bottle were missing. The whole load needs
+    // 11.9 L, the bag holds 3.0 L, so 8.9 L is what the trip gathers.
+    const hscWhole = {
+      tripDraftScenario: () => ({}),
+      readTripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      readPlanAdjust: () => ({ water: 7.1 }),
+      waterCarrySplit: () => ({ needL: 11.9, packL: 3, gatherL: 8.9, capped: true }),
+      waterStatement: () => ({ drinkingL: 6.6, cookL: 4.8, petL: 0.5, totalL: 11.9, packL: 3, gatherL: 8.9, capped: true }),
+      calculate: () => ({
+        perPersonWaterRate: 0.5,
+        resupply: {
+          totalResupplyPoints: 1,
+          waterCarryCapacityL: 3,
+          legsNeedingResupply: [
+            { leg: 1, days: 1, waterShortfallL: 4.1, foodShortfallKg: 0.69 }
+          ]
+        },
+        scenario: { duration: 10 }
+      })
+    };
+    const { sandbox: sw, ctx: swCtx } = runSandbox({ HydrationScenarioCalculator: hscWhole });
+    const slotW = createMockElement('div');
+    sw.mountNearbyTrailsWidget(slotW, {});
+    const fuelW = summaryHtml(swCtx);
+    const tileStart = fuelW.search(/class="wr-fuel-tile wr-fuel-tile--resupply\b/);
+    let tileEnd = -1;
+    if (tileStart !== -1) {
+      const btnEnd = fuelW.indexOf('</button>', tileStart);
+      const divEnd = fuelW.indexOf('</div>', tileStart);
+      tileEnd = (btnEnd !== -1 && (divEnd === -1 || btnEnd < divEnd)) ? btnEnd : divEnd;
+    }
+    const tileW = tileStart === -1 ? '' : fuelW.slice(tileStart, tileEnd === -1 ? undefined : tileEnd);
+    t.assert(tileW.indexOf('8.9 L water') !== -1,
+      'the tile names the whole load\u2019s shortfall (tile: ' + tileW + ')');
+    t.assert(tileW.indexOf('4.1 L water') === -1,
+      'not the drinking litres minus the cap (tile: ' + tileW + ')');
+    t.assert(tileW.indexOf('0.69 kg food') !== -1, 'and the food shortfall beside it');
+  });
+
   // ── Food/water CTAs and nearby POIs ─────────────
   await tester.group('9. Food/water recommendations and nearby POIs', (t) => {
     const hscWithFood = {
