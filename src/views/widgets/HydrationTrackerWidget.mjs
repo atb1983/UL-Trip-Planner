@@ -1886,6 +1886,14 @@ var CSS = ''
             used = (petRowName && typeof logOnTrailPart === 'function')
               ? (logOnTrailPart(petRowName, rowMl) || 0) : 0;
           } catch (_) { used = 0; }
+          // NO ROW NAME, STILL A DRINK (user report 2026-12-14: the pet card
+          // answered the press with "Cannot log — try again"). The card draws its
+          // tank from the advice's own sentence when the planner's row is not in
+          // the pack list, and in that case there is no row name to write — so
+          // the day's water ledger takes the amount instead of the press failing.
+          if (!(used > 0) && typeof logOnTrailUse === 'function') {
+            try { used = logOnTrailUse(rowMl) || 0; } catch (_) { used = 0; }
+          }
         } else {
           try { used = (typeof logOnTrailUse === 'function') ? (logOnTrailUse(rowMl) || 0) : 0; } catch (_) { used = 0; }
           // THE PACK'S BOTTLE IS THE SECOND LEDGER (user request 2026-12-14: the
