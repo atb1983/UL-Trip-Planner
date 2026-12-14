@@ -1535,8 +1535,16 @@ async function runTests() {
     // THE LOG PILL CONSUMES A TAB (user request 2026-12-14: "the log cta should
     // 'consume' the item"): one press writes the pack's row through the log's
     // owner, so the pips, the plan's count and the timeline row all move.
-    t.assert(/group === 'electrolytes'[\s\S]{0,500}logOnTrailUnits\(tabRow, 1\)/.test(mjsSrc),
+    t.assert(/group === 'electrolytes'[\s\S]{0,600}logOnTrailUnits\(tabRow, 1\)/.test(mjsSrc),
       'the Log pill logs the tab instead of opening the sheet');
+    // …AND IT ANSWERS THE RECOMMENDATION (user report 2026-12-14: "I consumed [it]
+    // but [the card] … is not updated"). The card carries the advice key it is
+    // asking about, and the press writes the day's flag under it.
+    t.assert(packFull.indexOf('data-ht-next-key="a-tabs5"') !== -1,
+      'the card names the advice it is asking about (got '
+        + ((packFull.match(/data-ht-next-key="[^"]*"/) || [''])[0]) + ')');
+    t.assert(/markAdviceDone\(\)/.test(mjsSrc) && /setConsumption\(iso, nextKey, true\)/.test(mjsSrc),
+      'and the press marks that advice as taken');
 
     // PET WATER: the animal's bottle is a next element as well.
     const petHtml = render(() => [
