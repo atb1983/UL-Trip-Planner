@@ -205,7 +205,12 @@
       '.gp-swap-overlay .gp-chip { font-size:10.5px; font-weight:750; padding:6px 14px; border-radius:100px; cursor:pointer; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); font-family:inherit; transition:all 0.14s ease; display:inline-flex; align-items:center; gap:6px; } .gp-swap-overlay .gp-chip .ul-ico-svg, .gp-swap-overlay .gp-clear .ul-ico-svg, .gp-swap-overlay .gp-btn .ul-ico-svg, .gp-swap-overlay .gp-foot-hint .ul-ico-svg { width:1em; height:1em; vertical-align:-0.125em; } .gp-swap-overlay .gp-btn { display:inline-flex; align-items:center; gap:6px; } .gp-swap-overlay .gp-clear { display:inline-flex; align-items:center; gap:4px; } .gp-swap-overlay .gp-foot-hint { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; } ' +
       '.gp-swap-overlay .gp-chip:hover { border-color:rgba(255,255,255,0.25); color:var(--text-primary,#f8fafc); } ' +
       '.gp-swap-overlay .gp-chip.on { background:rgba(6,182,212,0.14); border-color:#06b6d4; color:#22d3ee; box-shadow:0 0 12px rgba(6,182,212,0.25); } ' +
-      '.gp-swap-overlay .gp-list { max-height:260px; overflow-y:auto; overflow-x:auto; overscroll-behavior:contain; border:1px solid rgba(255,255,255,0.08); border-radius:14px; background:rgba(8,12,20,0.55); } ' +
+      // THE LIST KEEPS ITS SIZE WHATEVER THE FILTER LEAVES (user request
+      // 2026-12-14: "dont change the height of the dialog when filtering"). It
+      // was a max-height, so narrowing to one row shrank the box and the whole
+      // drawer jumped under the pointer that had just pressed a chip. A fixed
+      // height scrolls instead of resizing.
+      '.gp-swap-overlay .gp-list { height:260px; max-height:260px; overflow-y:auto; overflow-x:auto; overscroll-behavior:contain; border:1px solid rgba(255,255,255,0.08); border-radius:14px; background:rgba(8,12,20,0.55); } ' +
       '.gp-swap-overlay .gp-table { width:100%; border-collapse:collapse; } ' +
       '.gp-swap-overlay .gp-table thead th { position:sticky; top:0; z-index:2; background:#111827; text-align:left; font-size:9px; font-weight:850; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-tertiary,#64748b); padding:7px 10px; border-bottom:1px solid rgba(255,255,255,0.08); white-space:nowrap; } ' +
       '.gp-swap-overlay .gp-table thead th .gp-sort { background:none; border:none; color:inherit; font:inherit; letter-spacing:inherit; cursor:pointer; padding:0; text-transform:inherit; font-weight:inherit; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; } ' +
