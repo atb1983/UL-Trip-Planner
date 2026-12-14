@@ -5822,6 +5822,34 @@
     // the fill must not add a second meal beside it (user request: "auto-fill
     // should take into account the meal already added … it should remove or edit
     // so it adjusts correctly the meals for that trip").
+    // A MEAL THE TRIP CANNOT PREPARE IS NOT KEPT (user request 2026-12-14:
+    // "when cycling or running you don't want to cook big meals with lots of
+    // water … you prefer trail mixes"). The engine already says a hot meal is
+    // not suitable for a run or a ride that is not overnight
+    // (`MealPlanner.suitabilityFor`, reason 'prep'), but the fill KEPT such a
+    // pick forever and then refused to place a snack beside it — so a 10 h run
+    // carried 16 servings of noodle soup and 4.8 L of cooking water. Only the
+    // 'prep' reason is acted on here: a temperature or stove mismatch stays the
+    // reader's own call.
+    var _fillDays = Math.max(1, Number(plan.days) || 1);
+    var _fillAct = '';
+    try {
+      var _fillDraft = _draft() || {};
+      _fillAct = _fillDraft.activity || _fillDraft.sport || _fillDraft.type || '';
+    } catch (_) { _fillAct = ''; }
+    var _fillPrepBlocked = function (meal) {
+      if (!meal) return false;
+      try {
+        var planner = _planner();
+        if (!planner || typeof planner.suitabilityFor !== 'function') return false;
+        var verdict = planner.suitabilityFor(meal, {
+          activity: _fillAct,
+          tripDays: _fillDays,
+          hotAvailable: _hotAvailable()
+        });
+        return !!(verdict && verdict.ok === false && (verdict.reasons || []).indexOf('prep') !== -1);
+      } catch (_) { return false; }
+    };
     var sel = M.getSelection(tripKey) || {};
     var bySlot = {};
     Object.keys(sel).forEach(function (id) {
@@ -5832,7 +5860,7 @@
       // to cold soak, a recommendation the user hid — cannot stay in a day the
       // fill is about to describe. It leaves WITH its pack row, or the checklist
       // would carry food this trip will not eat.
-      if (!_modeAllows(meal) || off[meal.id]) {
+      if (!_modeAllows(meal) || off[meal.id] || _fillPrepBlocked(meal)) {
         try { M.setSelectionCount(tripKey, id, 0); } catch (_) { /* already gone */ }
         delete sel[id];
         try { if (_packAvailable()) _removeFromPack(meal, { silent: true }); } catch (_) { /* no pack */ }
@@ -5860,6 +5888,13 @@
       // the full list a person browses still shows the rest, sorted last.
       var usable = ideas.filter(function (idea) { return idea.suitable !== false; });
       if (usable.length) ideas = usable;
+      else {
+        // NOTHING SUITABLE: an empty meal time beats a meal the trip cannot
+        // prepare, so a cooking idea is the last thing the fill would place on
+        // a run (see `_fillPrepBlocked`).
+        var readyOnly = ideas.filter(function (idea) { return !_fillPrepBlocked(idea && idea.meal); });
+        if (readyOnly.length) ideas = readyOnly;
+      }
       // "ONLY FOOD THAT FITS" BINDS THE FILL TOO. The switch hides off-target
       // ideas from the list, and the fill used to place one anyway — a trip could
       // carry a meal the reader cannot see (user question 2026-12-07: "is
