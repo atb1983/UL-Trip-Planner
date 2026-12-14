@@ -16517,16 +16517,17 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       w.atRenderBriefingTimeline({
         querySelector: function (sel) { return sel === '#at-briefing-timeline' ? fullHost : null; }
       }, fullDraft, {});
-      tester.assert(fullHost.innerHTML.indexOf('Take an electrolyte tab') !== -1,
+      tester.assert(fullHost.innerHTML.indexOf('Take 1 electrolyte tab') !== -1,
         'an electrolyte is stated as a tab, not as a sip of water (got '
           + fullHost.innerHTML.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 320) + ')');
-      // "1/2", NOT "1 left" (user request 2026-12-05): the three tabs are spread
-      // over three rows, so the rows state 2/3, 1/3 and 0/3 of the plan's pack.
+      // IN WORDS, NOT A FRACTION (user request 2026-12-14: "better to say take 1
+      // electrolyte tab, 4 would be left"). "2/3" read as a score of the bottle;
+      // the row states the one tab it asks for and what stays in the pack.
       var tlText = fullHost.innerHTML.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
-      tester.assert(tlText.indexOf('\u00b7 2/3') !== -1 && tlText.indexOf('\u00b7 0/3') !== -1,
-        'each row states the tabs left as a fraction of the plan (got ' + tlText.slice(0, 320) + ')');
-      tester.assert(tlText.indexOf('\u00b7 2 left') === -1,
-        '...and no longer spells that count out as "2 left"');
+      tester.assert(tlText.indexOf('\u00b7 2 left') !== -1 && tlText.indexOf('\u00b7 0 left') !== -1,
+        'each row states the tabs left after it (got ' + tlText.slice(0, 320) + ')');
+      tester.assert(tlText.indexOf('\u00b7 2/3') === -1,
+        '...and no longer prints a fraction the reader has to total');
       // …and the NAME says the fraction in words. An unstarted trip prints the
       // rows as static lines with no accessible name, so the fixture is started
       // (the same third argument the advice-log tests use): its loggable buttons

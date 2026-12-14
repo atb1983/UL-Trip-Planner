@@ -327,10 +327,11 @@ var TP_CSS = ''
   // is a ratio, so it wears a chip to read as a counter rather than another
   // measurement. Tabular figures keep the row from shifting as it changes.
   + '.tp-metric-badge{display:inline-flex;align-items:center;justify-content:center;min-width:34px;padding:1px 6px;border-radius:999px;background:none;border:none;color:var(--text-primary,#f8fafc);font-family:var(--font-display,"Sora",sans-serif);font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}'
-  // Resupply chip on the water cell: the legs need water gathered on the way,
-  // so the figure is not the whole story. Amber, because it is the same
-  // "gather on the way" warning the resupply row states in words.
-  + '.tp-metric-resupply{display:inline-flex;align-items:center;gap:1px;padding:0 4px;border-radius:999px;background:rgba(251,191,36,0.14);border:1px solid rgba(251,191,36,0.32);color:#fde68a;font-size:9px;font-weight:800;line-height:1.4;font-variant-numeric:tabular-nums}'
+
+  // WHAT THE PLAN ASKS BESIDE WHAT IS LEFT (user request 2026-12-14): the cell
+  // states the bag, so the water the trip must still gather reads as a quiet
+  // note under the figure — the same pair the fuel tile states in words.
+  + '.tp-metric-note{font-size:9.5px;font-weight:700;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:2px}'
   // The day's logged FOOD mass beside the meals ratio (user request 2026-11-21):
   // a quiet figure, because the ratio is the cell's headline and the grams
   // qualify it rather than compete with it.
@@ -6086,6 +6087,32 @@ function mountTripDialerWidget(slotEl, props) {
       : _t(locale, 'dashboard.widget.tripDialer.waterLogOnlyAria', 'Water · {logged} L logged')
         .replace('{logged}', _wL(hnpLive.waterLoggedL));
     if (waterResupplyTxt) waterAria += ' · ' + waterResupplyTxt;
+    // THE PLAN BESIDE WHAT IS LEFT (user request 2026-12-14: "mention this but
+    // also the water planned or resupply later"). "3.1L left" is the bag; the
+    // day also needs water the bag cannot hold, which the fuel tile states as
+    // "Resupply · 1.9 L water". Both read the engine's ONE split, so the cell
+    // and the tile cannot quote two different gaps.
+    var waterPlanNote = '';
+    try {
+      var _hscDial = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+      var _dialPlan = (_hscDial && typeof _hscDial.tripPlanResult === 'function')
+        ? (_hscDial.tripPlanResult() || {}) : null;
+      if (_dialPlan && _hscDial && typeof _hscDial.waterCarrySplit === 'function') {
+        var _dialSplit = _hscDial.waterCarrySplit(_dialPlan) || {};
+        var _dialNeedL = Number(_dialSplit.needL) || 0;
+        var _dialPackL = Number(_dialSplit.packL) || 0;
+        if (_dialNeedL > 0) {
+          var _dialGatherL = Math.max(0, Math.round((_dialNeedL - _dialPackL) * 10) / 10);
+          waterPlanNote = _dialGatherL > 0
+            ? _t(locale, 'dashboard.widget.tripDialer.waterGatherNote', '{n} L to gather')
+              .replace('{n}', _wL(_dialGatherL))
+            : _t(locale, 'dashboard.widget.tripDialer.waterPlannedNote', 'of {n} L planned')
+              .replace('{n}', _wL(_dialNeedL));
+        }
+      }
+    } catch (_) { waterPlanNote = ''; }
+    if (!waterPlanNote && waterResupplyTxt) waterPlanNote = waterResupplyTxt;
+    if (waterPlanNote) waterAria += ' · ' + waterPlanNote;
     // …and the meals the same way: how many the day still has.
     var mealsLeft = Math.max(0, (Number(hnpLive.mealsTotal) || 0) - (Number(hnpLive.mealsLogged) || 0));
     var mealsTxt = hnpLive.mealsTotal > 0
@@ -6200,8 +6227,11 @@ function mountTripDialerWidget(slotEl, props) {
       // "the same" as the Trip Dialer card's Water cell). It delegates to the
       // card's own resolver through the bridge the shell already loads, so the
       // two surfaces cannot drift onto different logging surfaces.
+      // NO RESUPPLY CHIP ON THE WATER CELL (user request 2026-12-14: "remove")
+      // — the resupply row under the strip already states the plan in words, and
+      // a bare "⇢1" beside the litres read as another measurement of the water.
       + (isPluginEnabled('hydrationNutrition') ? '<button type="button" id="tp-metric-water" class="tp-metric-item" title="' + _esc(waterTitle) + '" aria-label="' + _esc(waterAria) + '"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong>'
-        + (waterResupplyTxt ? '<span class="tp-metric-resupply" title="' + _esc(waterResupplyTxt) + '" aria-hidden="true">⇢' + hnpLive.waterResupply + '</span>' : '')
+        + (waterPlanNote ? '<span class="tp-metric-note" data-bind="tp-water-note">' + _esc(waterPlanNote) + '</span>' : '')
         + '</button>' : '')
       + '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveElapsedTitle', 'Elapsed since deployment')) + '"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgClock || '⏱️') + '</span> <strong data-bind="tp-elapsed">' + elapsedTxt + '</strong></div>'
       // Sunrise/sunset are the WEATHER plugin's numbers, so the cell goes with

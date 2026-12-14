@@ -12149,14 +12149,17 @@ function atTimelineAdviceLabel(vars, opts) {
         'Recommended · Take an electrolyte tab · {left} of {total} left',
         { left: _elLeft, total: _elTotal });
     }
+    // IN WORDS, NOT A FRACTION (user request 2026-12-14: "better to say take 1
+    // electrolyte tab, 4 would be left"). "4/5" reads as a score of the bottle;
+    // the row asks the walker to take one tab and states what stays in the pack.
     if (_elN > 1) {
       return _atT('at.timeline.adviceElectrolyteMany',
-        'Recommended · Take {n} electrolyte tabs · {left}/{total}',
-        { n: _elN, left: _elLeft, total: _elTotal });
+        'Recommended · Take {n} electrolyte tabs · {left} left',
+        { n: _elN, left: _elLeft });
     }
     return _atT('at.timeline.adviceElectrolyte',
-      'Recommended · Take an electrolyte tab · {left}/{total}',
-      { left: _elLeft, total: _elTotal });
+      'Recommended · Take 1 electrolyte tab · {left} left',
+      { left: _elLeft });
   }
   if (_advKind === 'petWater') {
     return _atT('at.timeline.advicePetWater', 'Recommended · Give your pet {amount} of water',
@@ -13302,26 +13305,16 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // that has been logged renders as a static line, so a finger aiming at the
       // log cannot un-log a drink by accident; the undo lives in the hover pill
       // (see the CTA slot below), which is also the only place it is announced.
+      // THE ROW IS A RECORD, THE PILL IS THE PRESS (user request 2026-12-14:
+      // "don't make [the advice row] tappable, only the LOG cta"). A row that
+      // was a button logged on any touch — including the one that meant to
+      // scroll the day — so the act moved to the one control that names it,
+      // which also carries every attribute the press needs.
       var rowHtml = (adviceLogKey && !readOnlyLog)
-        ? (adviceDone
-          ? '<div class="' + rowCls + ' is-done" data-at-tl-at="' + Number(row.at) + '"'
-            + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">'
-            + innerHtml + '</div>'
-          : '<button type="button" class="' + rowCls + ' at-tl-row-action"'
-            + ' data-at-tl-at="' + Number(row.at) + '"'
-            + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '"'
-            + ' data-at-tl-intake="' + escapeHtml(adviceLogKey) + '"'
-            // The day the row belongs to: the flag is per-day, so the press must
-            // land on the row's day, not on whatever day it is now.
-            + ' data-at-tl-day="' + escapeHtml(adviceDayISO) + '"'
-            // WHAT IT LOGS, stated by the builder (bug 2026-11-28: the press
-            // scraped `.at-tl-text`, so logging a MISSED row wrote the badge
-            // word into the intake journal — "Omitido Come Frutos secos…").
-            + ' data-at-tl-what="' + escapeHtml(adviceWhat || adviceText || label) + '"'
-            + ' aria-pressed="false"'
-            + ' aria-label="' + escapeHtml((adviceMissed ? missedWord + ' \u00B7 ' : '')
-              + (adviceAriaLabel || label) + ' \u2014 ' + _atT('at.timeline.logIntake', 'Log as taken')) + '">'
-            + innerHtml + '</button>')
+        ? '<div class="' + rowCls + (adviceDone ? ' is-done' : '') + '"'
+          + ' data-at-tl-at="' + Number(row.at) + '"'
+          + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">'
+          + innerHtml + '</div>'
         : ((rowDoor && !readOnlyLog)
           ? '<button type="button" class="' + rowCls + ' at-tl-row-action at-tl-row-door"'
             + ' data-at-tl-at="' + Number(row.at) + '"'
@@ -13408,6 +13401,24 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         ctaLabel = _atT('at.timeline.undoCta', 'Undo');
         ctaHint = _atT('at.timeline.undoCheckin', 'Undo check-in');
         ctaAria = ctaHint;
+      } else if (adviceLogKey && !readOnlyLog) {
+        // THE LOG PILL CONSUMES THE ITEM (user request 2026-12-14: "the log cta
+        // should 'consume' the item"). It carries the same attributes the row's
+        // own press used — the key, the day, and what it writes — so the ONE
+        // delegated handler logs it, ticks the row and announces the day. The
+        // sheet stays reachable on the rows that name a block (water, resupply).
+        ctaAttr = ' data-at-tl-intake="' + escapeHtml(adviceLogKey) + '"'
+          // The day the row belongs to: the flag is per-day, so the press must
+          // land on the row's day, not on whatever day it is now.
+          + ' data-at-tl-day="' + escapeHtml(adviceDayISO) + '"'
+          // WHAT IT LOGS, stated by the builder (bug 2026-11-28: the press
+          // scraped `.at-tl-text`, so logging a MISSED row wrote the badge word
+          // into the intake journal — "Omitido Come Frutos secos…").
+          + ' data-at-tl-what="' + escapeHtml(adviceWhat || adviceText || label) + '"';
+        ctaLabel = _atT('at.timeline.onTrailCta', 'Log');
+        ctaHint = _atT('at.timeline.logIntake', 'Log as taken');
+        ctaAria = (adviceMissed ? missedWord + ' \u00B7 ' : '') + (adviceAriaLabel || label)
+          + ' \u2014 ' + ctaHint;
       } else if (trailDoorAttr) {
         ctaAttr = trailDoorAttr;
         ctaLabel = _atT('at.timeline.onTrailCta', 'Log');

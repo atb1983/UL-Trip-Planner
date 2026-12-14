@@ -1488,19 +1488,55 @@ async function runTests() {
     t.assert(tabsHtml.indexOf('data-ht-meter=""') === -1,
       'no water meter on a row that carries no water');
     // FIVE TABS, FIVE MARKS (user request 2026-12-14): a discrete supply reads as
-    // pips, one per tablet, filled for the ones taken.
-    const fiveHtml = render(() => [
-      { at: now + 5 * 60000, kind: 'electrolyte', amountMl: 0, label: 'Recommended \u00B7 Take an electrolyte tab \u00B7 4/5', key: 'a-tabs5' }
-    ]);
-    t.assert(fiveHtml.indexOf('data-ht-pips="1:5"') !== -1,
-      'the tab row draws one pip per tablet, one of them taken (got '
-        + ((fiveHtml.match(/data-ht-pips="[^"]*"/) || [''])[0]) + ')');
-    t.assert((fiveHtml.match(/class="ht-pip(?: is-on)?"/g) || []).length === 5,
-      'five marks in all (got ' + (fiveHtml.match(/class="ht-pip(?: is-on)?"/g) || []).length + ')');
-    t.assert(fiveHtml.indexOf('class="ht-pip is-on"') !== -1,
-      'and the taken tablet is the filled one');
-    t.assert(/role="img" aria-label="[^"]*1 of 5 electrolyte tabs used"/.test(fiveHtml),
+    // pips, one per tablet — and they are FULL UNTIL THE LOG TAKES ONE (user
+    // request 2026-12-14: "the progress bar should be full … until we start
+    // logging items"). Drawn from the plan's own "4/5" they lit a tablet nobody
+    // had taken, over a pack that still held every one.
+    const tabsRow = 'Recommended \u00B7 Take 1 electrolyte tab \u00B7 4 left';
+    const renderTabs = (summary) => {
+      const tb = buildSandbox({ storage: {
+        'td_shell_mode': 'deployed',
+        'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' })
+      } });
+      tb.sandbox.window.atTimelineNextIntake = function () {
+        return [{ at: Date.now() + 5 * 60000, kind: 'electrolyte', amountMl: 0, label: tabsRow, key: 'a-tabs5' }];
+      };
+      tb.sandbox.window.HydrationAndNutritionTrackerPanel = { itemsFor: function () { return []; } };
+      if (summary) tb.sandbox.onTrailCardSummary = function () { return summary; };
+      loadWidget(tb.sandbox);
+      const sl = buildMockSlot();
+      tb.sandbox.window.mountHydrationTrackerWidget(sl, { draft: { activity: 'hike', durationDays: 1 } });
+      return sl._innerHTML;
+    };
+    const packFull = renderTabs({ hasPlan: true, tabsTotal: 5, tabsLogged: 0, tabsRowName: 'Electrolyte Tabs x5' });
+    t.assert(packFull.indexOf('data-ht-pips="5:5"') !== -1,
+      'the bar is FULL before anything is logged (got '
+        + ((packFull.match(/data-ht-pips="[^"]*"/) || [''])[0]) + ')');
+    t.assert((packFull.match(/class="ht-pip(?: is-on)?"/g) || []).length === 5,
+      'five marks in all (got ' + (packFull.match(/class="ht-pip(?: is-on)?"/g) || []).length + ')');
+    t.assert((packFull.match(/class="ht-pip is-on"/g) || []).length === 5,
+      'every tablet is in the pack');
+    t.assert(/role="img" aria-label="[^"]*5 of 5 electrolyte tabs left"/.test(packFull),
       'with a name that states the count in words');
+    t.assert(packFull.indexOf('Take 1 electrolyte tab \u00B7 4 left') !== -1,
+      'and the row asks for one tab and says how many stay');
+    // ONE TAKEN → one pip empties, and the count follows the LOG.
+    const oneDown = renderTabs({ hasPlan: true, tabsTotal: 5, tabsLogged: 1, tabsRowName: 'Electrolyte Tabs x5' });
+    t.assert(oneDown.indexOf('data-ht-pips="4:5"') !== -1,
+      'a logged tab empties one pip (got '
+        + ((oneDown.match(/data-ht-pips="[^"]*"/) || [''])[0]) + ')');
+    // No summary, no pack: the row states "4 left" and no total, so there is no
+    // bar to draw. A pips row invented from a figure nobody measured would put
+    // an empty tablet in front of a full pack.
+    const noSummary = renderTabs(null);
+    t.assert(noSummary.indexOf('data-ht-pips') === -1,
+      'without a pack count the row draws no bar (got '
+        + ((noSummary.match(/data-ht-pips="[^"]*"/) || [''])[0]) + ')');
+    // THE LOG PILL CONSUMES A TAB (user request 2026-12-14: "the log cta should
+    // 'consume' the item"): one press writes the pack's row through the log's
+    // owner, so the pips, the plan's count and the timeline row all move.
+    t.assert(/group === 'electrolytes'[\s\S]{0,500}logOnTrailUnits\(tabRow, 1\)/.test(mjsSrc),
+      'the Log pill logs the tab instead of opening the sheet');
 
     // PET WATER: the animal's bottle is a next element as well.
     const petHtml = render(() => [
@@ -1508,6 +1544,33 @@ async function runTests() {
     ]);
     t.assert(petHtml.indexOf('data-ht-next="petWater"') !== -1,
       'the animals\u2019 water is a next element too');
+    // A WATER ROW STATES NO MEALS (user report 2026-12-14: "if water we don't
+    // need to mention meals here"): the animals' bottle read "2 of 2 meals left
+    // · 3.200 kcal left" beside one drink. The summary here DOES carry meals, so
+    // a card that reads them fails.
+    const petWaterSb = buildSandbox({ storage: {
+      'td_shell_mode': 'deployed',
+      'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' })
+    } });
+    petWaterSb.sandbox.window.atTimelineNextIntake = function () {
+      return [{ at: Date.now() + 3 * 60000, kind: 'petWater', amountMl: 200, label: 'Recommended \u00B7 Give your pet 200 ml of water', key: 'a-pet2' }];
+    };
+    petWaterSb.sandbox.onTrailCardSummary = function () {
+      return {
+        hasPlan: true, waterLeftL: 3, waterCarryL: 3, waterLoggedL: 0,
+        mealsLeft: 2, mealsTotal: 2, mealsLogged: 0, kcalLogged: 0, kcalTotal: 3200,
+        petMealsLeft: 2, petMealsTotal: 2, petKcalLogged: 0, petKcalTotal: 3200,
+        logged: 0, total: 4
+      };
+    };
+    loadWidget(petWaterSb.sandbox);
+    const petWaterSlot = buildMockSlot();
+    petWaterSb.sandbox.window.mountHydrationTrackerWidget(petWaterSlot, { draft: { activity: 'hike', durationDays: 1 } });
+    const petWaterHtml = petWaterSlot._innerHTML;
+    t.assert(petWaterHtml.indexOf('data-ht-next="petWater"') !== -1
+      && petWaterHtml.indexOf('meals left') === -1 && petWaterHtml.indexOf('kcal left') === -1,
+      'a drink names no meals, even with counters beside it in the summary (got '
+        + JSON.stringify((petWaterHtml.match(/ht-meter-cap[\s\S]{0,120}/) || [''])[0] || '') + ')');
 
     // THE SUMMARY MOVED UNDER IT (user request 2026-12-13).
     t.assert(/\+ _onTrailHtml\(nData\) \+ fuelHtml \+/.test(mjsSrc),
