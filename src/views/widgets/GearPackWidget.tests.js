@@ -25922,6 +25922,51 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the row re-renders as Worn (got "' + pillCls(slot._innerHTML) + '")');
   });
 
+  await tester.group('a trip created with Recommendations keeps that list, so its gaps stay visible', (t) => {
+    // User report 2026-12-14: "no NECK subcategory is filled in? … should be
+    // recommended I reckon", against a running, 1-night trip created with the
+    // autofill set to Recommendations. The creation arm applied the list and
+    // then handed the pack back to MANUAL, so the card read "Pack strategy:
+    // Manual" and drew no recommendation rows at all — the applied rows stayed
+    // (they are on the checklist) and the trip's own gaps vanished, while the
+    // optimizer kept recommending a Buff / Neck Gaiter for the same trip.
+    const sb = buildSandbox({ gear: [], storage: {
+      'td_gp_autofill_prefs': JSON.stringify({ auto: true, mode: 'recommended', advice: false }),
+      'td_gear_pack_strategy': 'recommended',
+      'td_shell_designer_draft': JSON.stringify({
+        origin: 'Sierra', tempLow: 0, tempHigh: 8, activity: 'running',
+        nights: 1, createdAt: '2026-12-14T07:00',
+      }),
+      'td_gear_closet': JSON.stringify([
+        { name: 'Merino Base Layer', category: 'Clothing', weight: 150 },
+        { name: 'Running Shoes', category: 'Clothing', weight: 612 },
+      ]),
+    }});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // The fresh-trip path the two creation call sites go through.
+    sb.sandbox.window.gearPackChecklistProgress.clearTripScoped();
+    sb.sandbox.window.mountGearPackWidget(buildMockSlot());
+    const mode = sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy');
+    t.assert(mode === 'recommended',
+      'the list it applied stays the pack strategy (got "' + mode + '")');
+    // The next mount is the state the user lives in on every later visit: the
+    // arm is spent, the list is on the checklist, the card draws the gaps.
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    t.assert(/aria-label="Pack strategy: Normal recommendations"/.test(html),
+      'and the chip names that list, not Manual (got '
+      + ((html.match(/aria-label="Pack strategy: [^"]+"/) || [''])[0]) + ')');
+    // The buff is on the card: a real row when the applied list carried it (it
+    // is a placeholder, so the list wrote it), the gap row when it did not.
+    // What must NOT happen is the Neck column standing empty while the list
+    // claims to be Recommendations.
+    t.assert(html.indexOf('data-gp-item="Buff / Neck Gaiter"') !== -1
+      || html.indexOf('data-gp-missing="Buff / Neck Gaiter"') !== -1,
+      'so the trip\u2019s neck item is on the card, not an empty Neck column (rows: '
+      + (html.match(/data-gp-(?:item|missing)="Buff[^"]*"/g) || []).join(', ') + ')');
+  });
+
   return tester.report();
 }
 

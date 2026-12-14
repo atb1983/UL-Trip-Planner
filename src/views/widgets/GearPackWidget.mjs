@@ -8253,18 +8253,20 @@ function mountGearPackWidget(slotEl, props) {
         if (!_autoTicks) {
           // ONCE, AT CREATION (user direction 2026-12-04: "it is ONLY when we
           // create the trip. not when we resume it! we only apply it once").
-          // The armed mode used to be LEFT as the standing strategy, and that
-          // key is device-wide — so every later mount (a resume, a relayout)
-          // re-derived the recommendation over the trip's own list. The list is
-          // written into the checklist now, through the same write the autofill
-          // press makes (the user's ticks survive), and the pack is handed back
-          // to Manual: the rows stay, nothing re-plans them.
+          // The list is written into the checklist, through the same write the
+          // autofill press makes (the user's ticks survive). The pack KEEPS the
+          // mode the list was applied in. It used to hand itself back to Manual
+          // here, to stop a later mount re-deriving the list — but the rows are
+          // on the checklist now, so nothing to re-derive, and the hand-back
+          // hid a real gap: a running trip created with Recommendations then
+          // read "Pack strategy: Manual" and drew NO recommendation rows, so
+          // Clothing › Neck stayed empty ("✚ Neck") while the optimizer still
+          // recommended a Buff / Neck Gaiter for the same trip (user report
+          // 2026-12-14: "no NECK subcategory is filled in? … should be
+          // recommended I reckon"). A pack that applied a list states that list.
           var _autoPrev = 'manual';
           try { _autoPrev = _gearMode(); } catch (_) { _autoPrev = 'manual'; }
           try { _gpWriteStrategyList(_autoCreateMode, _autoPrev); } catch (_) { /* the rows stay as they were */ }
-          if (_autoPrev !== 'manual') {
-            try { _setGearMode('manual', { keepTicks: true }); } catch (_) {}
-          }
         }
       }
     } catch (_) { /* the pack renders from whatever mode is already stored */ }
