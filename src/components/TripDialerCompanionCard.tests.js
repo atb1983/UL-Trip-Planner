@@ -1865,3 +1865,31 @@ test('TripDialerCompanionCard: the pitch cell counts down to camp, or to breakin
   const dayTrip = render({ origin: 'Trailhead', startDate: '2026-06-10T07:00' }, new Date(2026, 5, 10, 9, 0, 0).getTime(), false);
   assert.doesNotMatch(dayTrip, /Pitch camp|Break camp/, 'a day trip draws no pitch cell');
 });
+
+test('TripDialerCompanionCard: the grid states the trip distance as its fourth cell', () => {
+  // User request 2026-12-14: "we need a fourth element (cell)" — Departs /
+  // Window / Gear left the second row of a two-column grid half empty. The cell
+  // states the trip's OWN distance, and a trip that states none draws no cell
+  // rather than a made-up one.
+  const params = (draft) => ({
+    draft: draft,
+    phase: 'prep',
+    gear: { packed: 0, total: 5 },
+    departs: 'Today',
+    now: new Date(2026, 5, 10, 9, 0, 0).getTime(),
+    verdict: {
+      pct: 100, pending: 0, total: 5, blocker: null,
+      pillars: { route: true, weather: true, gear: true, pitch: true, sos: true },
+      pitchApplies: false,
+    },
+    env: { isPluginEnabled: () => true, overnight: false },
+  });
+  const cells = (html) => html.match(/<span class="br-tp-lbl">[\s\S]*?<\/strong>/g) || [];
+  const walked = renderCompanionCardHtml(params({ origin: 'Trailhead', startDate: '2026-06-10T07:00', distance: 9.44 }));
+  const distCell = cells(walked).filter((c) => /Distance/.test(c))[0] || '';
+  assert.ok(distCell !== '', 'a trip that states a distance draws the cell');
+  assert.match(distCell, /9\.4 km/, 'at one decimal, in km (got ' + distCell + ')');
+  const none = renderCompanionCardHtml(params({ origin: 'Trailhead', startDate: '2026-06-10T07:00' }));
+  assert.equal(cells(none).filter((c) => /Distance/.test(c)).length, 0,
+    'and a trip with no stated distance draws none');
+});

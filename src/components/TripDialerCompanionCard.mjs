@@ -1724,6 +1724,18 @@ export function renderCompanionCardHtml(params) {
   var gearTxt = gear.total > 0
     ? _tdccT('dashboard.widget.tripDialer.gearPkd', '{packed}/{total} pkd', { packed: gear.packed, total: gear.total })
     : (phase === 'prep' ? _tdccT('dashboard.widget.tripDialerCompanion.gearPackChecklist', 'Pack checklist') : '—');
+  // HOW FAR THE TRIP IS (user request 2026-12-14: "we need a fourth element
+  // (cell)" — Departs / Window / Gear left the second row half empty). The
+  // distance is the trip's OWN stated figure, read the same way the pace cell
+  // reads it; a trip that states none draws no cell rather than a made-up one.
+  var distTxt = '';
+  try {
+    var _distKm = Number(draft && (draft.distanceKm != null ? draft.distanceKm
+      : (draft.distance != null ? draft.distance
+      : (draft.routeDistance != null ? draft.routeDistance
+      : (draft.route && (draft.route.distance != null ? draft.route.distance : draft.route.totalDistance))))));
+    if (isFinite(_distKm) && _distKm > 0) distTxt = (Math.round(_distKm * 10) / 10) + ' km';
+  } catch (_) { distTxt = ''; }
   var paceTxt = '';
   try {
     var _paceDist = Number(draft && (draft.distanceKm != null ? draft.distanceKm
@@ -1856,6 +1868,7 @@ export function renderCompanionCardHtml(params) {
   // full text reachable. A `title` is a TEXT attribute, so it carries the plain
   // escaped string — never markup (AGENTS.md §3.6).
     +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(departs) + '">' + _tdccEsc(departs) + '</strong></div>'
+    +     (distTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRoute || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellDistance', 'Distance')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(distTxt) + '">' + _tdccEsc(distTxt) + '</strong></div>' : '')
     +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCalendar || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(tripWindow) + '">' + _tdccEsc(tripWindow) + '</strong></div>' : '')
     +     (paceTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20a8 8 0 1 1 8-8"></path><path d="M12 12l4-2"></path><path d="M12 7v1"></path><path d="M16.5 8.5l-.7.7"></path></svg></span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPace', 'Pace')) + '</span><strong class="br-tp-val" title="' + _tdccEsc(paceTxt) + '">' + _tdccEsc(paceTxt) + '</strong></div>' : '')
     +     (pitchCell ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCamp || '') + '</span> ' + _tdccEsc(pitchCell.kind === 'break'
