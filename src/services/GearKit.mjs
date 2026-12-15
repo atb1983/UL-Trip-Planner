@@ -3369,6 +3369,97 @@ function selectStrategyItems(opts) {
   return selected;
 }
 
+// ═══ ONE ANSWER FOR AN OWNED SLOT ════════════════════════════════════════
+// "Which owned item answers this required layer for this band × activity, and
+// is it a direct hit or a reuse?" The Gear Optimizer matrix and the Gear Pack's
+// strategy picks both ask it; the rule lives here so they cannot answer
+// differently.
+//
+// Order, once:
+//   • direct hits (the item covers both axes — an any-temp wildcard covers
+//     every band) win outright; no reuse or purchase advice competes;
+//   • a REQUIRED layer with no hit takes a canonical reuse (same activity, off
+//     band) and PREFERS a band-matched wrong-activity item when one exists —
+//     "a better stretch, never a new one": a wrong-activity item alone stays
+//     purchase advice;
+//   • footwear is not a band stretch: a warm-rated same-activity shoe is not
+//     the answer for a colder band;
+//   • Ultralight ranks every admitted stand-in (band or activity compatible)
+//     on weight alone, the mode's stated trade.
+// `item` is the chosen owned record; `reuse` says it answered by stretching;
+// `risk` says the stretch misses the temperature axis in the warm direction.
+function _offBandWarmRisk(item, tempKey) {
+  var cellIdx = TEMP_IDX[rowsBandKey(tempKey)];
+  if (cellIdx == null) return false;
+  var temps = itemAxes(item).temps;
+  var coldest = null;
+  for (var i = 0; i < temps.length; i++) {
+    var idx = TEMP_IDX[normTempKey(temps[i])];
+    if (idx == null) continue;
+    if (coldest === null || idx < coldest) coldest = idx;
+  }
+  if (coldest === null) return false;
+  return coldest > cellIdx;
+}
+
+function ownedSlotAnswer(candidates, opts) {
+  opts = opts || {};
+  var list = Array.isArray(candidates) ? candidates : [];
+  var tempKey = rowsBandKey(opts.tempKey);
+  var actKey = normActivityId(opts.actKey || 'any');
+  var mode = String(opts.mode || 'recommended').toLowerCase().trim();
+  if (mode !== 'ultralight') mode = 'recommended';
+  var required = opts.required !== false;
+  var layer = opts.layer != null ? String(opts.layer) : '';
+  var hits = [];
+  var canonical = [];
+  var bandReuse = [];
+  for (var i = 0; i < list.length; i++) {
+    var item = list[i];
+    if (!item) continue;
+    var ax = matchAxes(item, tempKey, actKey);
+    if (ax.covers) { hits.push(item); continue; }
+    if (!required) continue;
+    if (mode === 'ultralight') continue;
+    var acts = itemAxes(item).acts;
+    var sameAct = acts.indexOf('any') !== -1 || acts.indexOf(actKey) !== -1;
+    if (sameAct && !ax.temp) { canonical.push(item); continue; }
+    if (ax.temp && !ax.act && actKey !== 'any') bandReuse.push(item);
+  }
+  if (mode === 'ultralight') {
+    var pool = hits.slice();
+    if (required) {
+      for (var ui = 0; ui < list.length; ui++) {
+        var uItem = list[ui];
+        if (!uItem || hits.indexOf(uItem) !== -1) continue;
+        var uax = matchAxes(uItem, tempKey, actKey);
+        if (uax.temp || uax.act) pool.push(uItem);
+      }
+    }
+    var ulPick = pickLayerItem(pool, 'ultralight');
+    if (!ulPick) return null;
+    var ulAx = matchAxes(ulPick, tempKey, actKey);
+    return { item: ulPick, reuse: !ulAx.covers, risk: !ulAx.covers && !ulAx.act };
+  }
+  if (hits.length) {
+    var hitPick = pickLayerItem(hits, 'recommended') || hits[0];
+    return hitPick ? { item: hitPick, reuse: false, risk: false } : null;
+  }
+  if (!required) return null;
+  // A BETTER STRETCH, NEVER A NEW ONE: a band-matched wrong-activity item is
+  // only preferred when the layer ALREADY has a canonical reuse. Alone it
+  // stays purchase advice — the contract the snow / cycling-shell fixture pins.
+  if (!canonical.length) return null;
+  var fromBand = bandReuse.length > 0;
+  var reusePool = fromBand ? bandReuse : canonical;
+  var pick = pickLayerItem(reusePool, 'recommended') || reusePool[0];
+  if (!pick) return null;
+  var pickLayer = layer || String(pick.layer || '');
+  var risk = !fromBand && pickLayer !== 'carry' && _offBandWarmRisk(pick, tempKey);
+  if (pickLayer === 'shoes' && risk) return null;
+  return { item: pick, reuse: true, risk: risk };
+}
+
 // ═══ Expert recommendation catalog (gap-fill) ════════════════════════════
 // Layers with no rated closet match fall back to these expert suggestions —
 // same MUST/rec entries in the optimizer's cells and the pack's swap /
@@ -4273,6 +4364,8 @@ var GearKit = {
   matchForBandActivity: matchForBandActivity,
   matchForActivity: matchForActivity,
   matchAxes: matchAxes,
+  itemAxes: itemAxes,
+  ownedSlotAnswer: ownedSlotAnswer,
   selectStrategyItems: selectStrategyItems,
   // ONE pick rule for a layer — the ranking behind `selectStrategyItems`, the
   // optimizer's cells and the pack's strategy weights. Exporting it is what

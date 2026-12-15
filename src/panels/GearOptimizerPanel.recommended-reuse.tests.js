@@ -36,7 +36,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 // The shared mock-DOM harness the parity gate mounts the real panel with —
 // required as ESM (engines >= 22.12 resolves it synchronously).
-const { loadPanelHarness } = require('../../scripts/audit-gear-parity.mjs');
+const { loadPanelHarness, loadPackSurface } = require('../../scripts/audit-gear-parity.mjs');
 
 /** 14 °C — the 12–15 °C band; an overnight hiking trip, clear weather. */
 const TEMP = 14;
@@ -201,4 +201,76 @@ test('ultralight is untouched: it keeps its own reuse + lightest-pick policy for
     'the ultralight Pack Summary rendered no item list — nothing was compared');
   assert.ok(names.indexOf('Down Parka') === -1,
     'ultralight does not pack an off-band Camp layer for a 14 °C trip (got ' + JSON.stringify(names) + ')');
+});
+
+/** The reported pair: 1–4 °C running, overnight. The pack listed the any-temp
+ *  Running Shoes as the shoes answer and the hiking/walk Polar Fleece as the
+ *  Static reuse, while the matrix listed the hiking Trekking Breatheable Shoes
+ *  as a shoes reuse and the cycling fleece gloves as the Static reuse. */
+const RUNNING_CLOSET = [
+  { name: 'Running Shoes', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shoes', bestForTemp: 'any', bestForActivity: 'running', weight: 612 },
+  { name: 'Trekking Breatheable Shoes', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shoes', bestForTemp: 'range2_5;range5_8;range0_2;lt0', bestForActivity: 'hiking;walk', weight: 680 },
+  { name: 'Green Kiprun trail running T-shirt, Kiprun Run 500 UL', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shoes', bestForTemp: 'range8_12;range12_15;range15_18;gt18', bestForActivity: 'running', weight: 90 },
+  { name: 'Black Kalenji Run 100 Windbreaker Decathlon Running Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shell', bestForTemp: 'range2_5;range5_8;range8_12;range12_15', bestForActivity: 'running;hiking;walk', weight: 170 },
+  { name: 'Warm Running Fleece', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Static', bestForTemp: 'range12_15;range15_18', bestForActivity: 'running', weight: 300 },
+  { name: 'Polar Fleeze Orange DARE2B Freehand Fleece Freethink Lightweight', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Static', bestForTemp: 'range2_5;range5_8;range8_12', bestForActivity: 'hiking;walk', weight: 222 },
+  { name: 'Black and Blue Gloves Thick Winter Fleece Very Warm', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Static', bestForTemp: 'range2_5;range5_8', bestForActivity: 'cycling', weight: 79 },
+];
+
+function renderRunning(closet) {
+  const win = H.loadPanel(PANEL, {
+    localStorage: {
+      getItem: (k) => ({
+        td_gop_cat: 'Clothing',
+        td_gop_view: 'table',
+        td_gop_mode: 'recommended',
+        td_gop_sim: '1',
+        td_gop_temp: '3',
+        td_gop_weather: 'clear',
+        td_gop_style: 'overnight',
+        td_gop_act: 'running',
+      }[k] || null),
+      setItem() {}, removeItem() {},
+    },
+    cachedGearItems: closet,
+    globalShowToast() {}, globalShowConfirmDialogV2() {},
+    globalShowAddGearModalWithPrefilledItem() {}, API: null,
+  });
+  return win.GearOptimizerPanel.getContent({});
+}
+
+/** The owned item name the pack's strategy pick resolves for one layer. */
+function packPickFor(layerCls, layerKey) {
+  const pack = loadPackSurface();
+  pack.__store['td_gear_closet'] = JSON.stringify(RUNNING_CLOSET);
+  const plan = pack.GearKit.strategyPlan('recommended', {
+    tempLow: 3, tempHigh: 4, tempKey: 'range2_5', activity: 'running', shape: 'overnight',
+  });
+  const row = pack._ownedRowForSlot('Clothing', layerCls, plan, 'recommended', layerKey, true, '', null);
+  return row ? { name: row.item.name, reuse: !!row.reuse } : null;
+}
+
+test('one source of truth: the pack strategy pick and the matrix cell name the SAME owned item for 1–4 °C running', () => {
+  const html = renderRunning(RUNNING_CLOSET);
+
+  const shoes = packPickFor('shoes', 'shoes');
+  assert.ok(shoes && shoes.name === 'Running Shoes' && shoes.reuse === false,
+    'the pack answers the shoes slot with the any-temp owned Running Shoes as a direct hit (got ' + JSON.stringify(shoes) + ')');
+  // The matrix must not draw a reuse chip (the hiking Trekking shoes) beside
+  // that direct hit, and the any-temp hit is promoted into the single-band row
+  // exactly as the pack names it.
+  assert.equal(reuseChipFor(html, 'shoes'), null,
+    'the shoes cell draws no reuse chip when an owned direct hit exists');
+  assert.match(html, /<span class="gop-c-name">Running Shoes<\/span>/,
+    'the shoes cell names the same owned Running Shoes the pack pick names');
+  assert.ok(!/<span class="gop-c-name">Trekking Breatheable Shoes<\/span>/.test(html),
+    'and the wrong-activity Trekking shoes are not drawn for this trip');
+
+  const stat = packPickFor('insulation', 'static');
+  assert.ok(stat && stat.name === 'Black and Blue Gloves Thick Winter Fleece Very Warm' && stat.reuse === true,
+    'the pack answers the required Static slot with the same band-matched reuse the matrix does (got ' + JSON.stringify(stat) + ')');
+  const staticReuse = reuseChipFor(html, 'static');
+  assert.ok(staticReuse !== null, 'the matrix draws the Static cell as a reuse chip');
+  assert.equal(staticReuse.name, stat.name,
+    'the matrix Static reuse names the same item the pack pick names');
 });

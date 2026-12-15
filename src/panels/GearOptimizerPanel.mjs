@@ -877,6 +877,16 @@
 
   // ═══ Gear Closet — the single source of truth ═══════════════════════════
   function _readClosetItems() {
+    // THE canonical closet store first (the same list the Gear Pack reads), so
+    // both surfaces classify the same rows. Direct globals/storage remain the
+    // fallback for harnesses with no store.
+    try {
+      var store = window.gearClosetStore;
+      if (store && typeof store.read === 'function') {
+        var stored = store.read();
+        if (Array.isArray(stored) && stored.length) return stored;
+      }
+    } catch (_) { }
     try {
       if (Array.isArray(window.cachedGearItems)) return window.cachedGearItems;
     } catch (_) { }
@@ -1312,9 +1322,13 @@
       var catKey = _catKeyFor(raw);
       var layer = _layerFor(raw, catKey);
       if (!layer) continue;
-      var temps = _splitMulti(raw.bestForTemp).map(_normTempKey);
+      // THE shared axes reader (`GearKit.itemAxes`) — it prefers an item's
+      // stored `temp`/`act` arrays over the bestFor strings exactly as the Gear
+      // Pack's matcher does, so one item cannot be rated differently here.
+      var rawAxes = (GK && typeof GK.itemAxes === 'function') ? GK.itemAxes(raw) : null;
+      var temps = (rawAxes ? rawAxes.temps : _splitMulti(raw.bestForTemp)).map(_normTempKey);
       if (!temps.length) temps = ['any'];
-      var acts = _splitMulti(raw.bestForActivity).map(_normActivityId);
+      var acts = (rawAxes ? rawAxes.acts : _splitMulti(raw.bestForActivity)).map(_normActivityId);
       if (!acts.length) acts = ['any'];
       var mapped = {
         id: _idFor(name),
@@ -2380,30 +2394,51 @@
     // reuse, so coverage cannot appear where the engine did not grant it.
     // The risk flag is read from the CHOSEN item's own rule, never inherited
     // from a candidate the cell did not pick.
-    var bestReuse = (reuse.length && bandReuse.length) ? _bestItem(bandReuse) : _bestItem(reuse);
-    reuse = bestReuse ? [bestReuse] : [];
-    reuseRisky = false;
-    reuseRiskAxes = '';
-    if (bestReuse && bandReuse.indexOf(bestReuse) === -1) {
-      var bestInfo = _reuseInfo(bestReuse, tempKey, actKey, false);
-      if (bestInfo && bestInfo.risk) {
-        reuseRisky = true;
-        reuseRiskAxes = _riskAxes(bestReuse, tempKey, actKey) || 'temp';
+    if (_mode === 'recommended' && !anyOnly && GK && typeof GK.ownedSlotAnswer === 'function') {
+      // THE ONE OWNED-SLOT RULE, shared with the Gear Pack's strategy picks:
+      // direct hits (including an any-temp wildcard that lives in the pinned
+      // Any row) win outright; a required layer without a hit takes the
+      // canonical reuse, and prefers a band-matched wrong-activity item only
+      // when a canonical reuse already exists; footwear refuses a warm-rated
+      // off-band stretch. The pack reads this same answer, so the two surfaces
+      // cannot name different items for one band × activity.
+      var slotCands = [];
+      for (var sc = 0; sc < pool.length; sc++) {
+        if (pool[sc] && pool[sc].layer === layer) slotCands.push(pool[sc]);
       }
-    }
-    // FOOTWEAR IS NOT A BAND STRETCH (user request 2026-11-24: "still showing
-    // 2 ... in this case the latter is the correct one. don't allow to reuse
-    // clothing->shoes"). A warm-rated shoe reused on a cold trip is not the
-    // layer's answer the way a warm-rated shell is a wearable stretch: the
-    // walking sandals are a different piece of footwear for this trip, not the
-    // same shoe worn thin. Reuse stays same-activity (it always was), and only
-    // an in-band shoe may answer `shoes` — the band-matched reuse still does;
-    // an off-band one hands the cell to the catalog suggestion instead of
-    // standing beside it as a second, contradictory answer.
-    if (layer === 'shoes' && reuseRisky) {
-      reuse = [];
+      var ownedAns = GK.ownedSlotAnswer(slotCands, {
+        tempKey: tempKey, actKey: actKey, mode: _mode,
+        required: scopeAdmits, layer: layer
+      });
+      reuse = (ownedAns && ownedAns.reuse) ? [ownedAns.item] : [];
+      reuseRisky = !!(ownedAns && ownedAns.reuse && ownedAns.risk);
+      reuseRiskAxes = reuseRisky ? (_riskAxes(ownedAns.item, tempKey, actKey) || 'temp') : '';
+    } else {
+      var bestReuse = (reuse.length && bandReuse.length) ? _bestItem(bandReuse) : _bestItem(reuse);
+      reuse = bestReuse ? [bestReuse] : [];
       reuseRisky = false;
       reuseRiskAxes = '';
+      if (bestReuse && bandReuse.indexOf(bestReuse) === -1) {
+        var bestInfo = _reuseInfo(bestReuse, tempKey, actKey, false);
+        if (bestInfo && bestInfo.risk) {
+          reuseRisky = true;
+          reuseRiskAxes = _riskAxes(bestReuse, tempKey, actKey) || 'temp';
+        }
+      }
+      // FOOTWEAR IS NOT A BAND STRETCH (user request 2026-11-24: "still showing
+      // 2 ... in this case the latter is the correct one. don't allow to reuse
+      // clothing->shoes"). A warm-rated shoe reused on a cold trip is not the
+      // layer's answer the way a warm-rated shell is a wearable stretch: the
+      // walking sandals are a different piece of footwear for this trip, not the
+      // same shoe worn thin. Reuse stays same-activity (it always was), and only
+      // an in-band shoe may answer `shoes` — the band-matched reuse still does;
+      // an off-band one hands the cell to the catalog suggestion instead of
+      // standing beside it as a second, contradictory answer.
+      if (layer === 'shoes' && reuseRisky) {
+        reuse = [];
+        reuseRisky = false;
+        reuseRiskAxes = '';
+      }
     }
     // Cross-category reuse: Ultralight-only, and only when the layer has
     // nothing of its own.
@@ -3611,12 +3646,18 @@
     // whether a reuse SUPPRESSES the suggestion — only a safe one may do
     // that.
     var blockingReuse = reuse.length && !reuseRisky;
-    if (!hits.length && !reuse.length && !xReuse.length && (_mode !== 'recommended' || !sugArr.length)) return empty();
+    // A DIRECT HIT HIDDEN FROM THIS CELL (an any-temp wildcard that lives in
+    // the pinned Any row) still answers the layer: the band cell must not fall
+    // through to a reuse chip or purchase advice the other surface does not
+    // give. `resolved.hits.length` is the resolver's own hit verdict.
+    var hiddenHit = !hits.length && resolved.hits.length > 0;
+    if (!hits.length && !reuse.length && !xReuse.length && (_mode !== 'recommended' || !sugArr.length || hiddenHit)) return empty();
     // The cell names ONE purchase per layer (`_sugPick` explains which); the
     // rest stay in the picker behind the chip.
-    var sugPick = (_mode === 'recommended' && !hits.length && !blockingReuse && !xReuse.length)
+    var sugPick = (_mode === 'recommended' && !resolved.hits.length && !blockingReuse && !xReuse.length)
       ? _sugPick(sugArr) : null;
     var sugShown = sugPick ? [sugPick] : [];
+    if (!hits.length && !reuse.length && !xReuse.length && !sugShown.length) return empty();
     var totalChips = hits.length + reuse.length + xReuse.length + sugShown.length;
     // Cap at 3 chips + a "+N more" pill (expand on click) instead of scrolling
     // horizontally inside the already-scrolling table.
@@ -3631,7 +3672,7 @@
       // GAP wearing the equipped tick). `hits`/`reuse`/`xReuse` are gear the
       // user owns; when the layer is answered by `sugArr` alone there is
       // nothing equipped, so the badge states the gap instead.
-      var onlySuggestion = !hits.length && !reuse.length && !xReuse.length && sugArr.length > 0;
+      var onlySuggestion = !resolved.hits.length && !reuse.length && !xReuse.length && sugArr.length > 0;
       // A required layer met only by gear rated for WARMER temperatures than
       // this trip is not "Equipped" — it is the warning state, and it must say
       // so here or the cell claims a green ✓ the row badge and the score are
