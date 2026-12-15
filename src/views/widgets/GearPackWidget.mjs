@@ -2947,6 +2947,24 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       }
       replaced.push(name);
     };
+    // A CHECKLIST ROW THE NEW LIST DOES NOT NAME IS A LEFTOVER, NOT AN EXTRA
+    // (user report 2026-12-15: applying the 20-row list from Manual left their
+    // Waist Black Sport Belt on the checklist as a 21st row). The previous list
+    // may have been written by an older build or arrived without its pick
+    // record, so the present rows answer for themselves: an UNPACKED row that
+    // is not in the new list and is not the Hydration & Nutrition plan's is
+    // replaced with the list. A row the user PACKED (ticked) is their decision
+    // and stays exactly where it is.
+    try {
+      var curState = _getPackedState() || {};
+      for (var ck in curState) {
+        if (!Object.prototype.hasOwnProperty.call(curState, ck)) continue;
+        if (curState[ck] === true) continue;          // the user's tick
+        if (gearPackIsPlanRow(ck)) continue;          // the plan's own rows
+        try { if (gearPackIsHydrationPlanName(ck)) continue; } catch (_) {}
+        pushReplaced(ck);
+      }
+    } catch (_) {}
     try {
       var prevModeRows = (prevMode && prevMode !== mode && prevMode !== 'manual')
         ? _gpStrategyRows(prevMode)
@@ -8422,6 +8440,11 @@ function mountGearPackWidget(slotEl, props) {
           // recommended a Buff / Neck Gaiter for the same trip (user report
           // 2026-12-14: "no NECK subcategory is filled in? … should be
           // recommended I reckon"). A pack that applied a list states that list.
+          // The sheet's cached list belongs to the PREVIOUS paint (another trip):
+          // it must not be spent on the new trip.
+          try { delete _gpSheetLists[_autoCreateMode]; } catch (_) {}
+          _gpOfferExtraRows = [];
+          _gpOfferExtraMode = '';
           var _autoPrev = 'manual';
           try { _autoPrev = _gearMode(); } catch (_) { _autoPrev = 'manual'; }
           try { _gpWriteStrategyList(_autoCreateMode, _autoPrev); } catch (_) { /* the rows stay as they were */ }
