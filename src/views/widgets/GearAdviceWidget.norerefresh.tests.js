@@ -1144,6 +1144,49 @@ async function runTests() {
     t.assert(!!row && row.getAttribute('tabindex') === '0', 'the row is reachable by keyboard');
   });
 
+  await tester.group('the Ultralight sweep dialog lists every swap and its total saving', (t) => {
+    // User request 2026-12-15: the Compare door beside "Ultralight is −454 g"
+    // opens a dialog like "Swap in detail", but with all the swappable items
+    // that make the pack Ultralight and the same 454 g total.
+    const dom = createDom();
+    const { sb } = buildSandbox(dom, EMPTY_PACK);
+    const modals = [];
+    sb.window.globalShowSharedModal = function (o) { modals.push(o); return null; };
+    const delta = {
+      dwG: -454,
+      dropped: [
+        { name: 'Backpack Black/Blue Aonijie Running 18L Fastpacking', cat: 'Shelter', layer: 'carry', wt: 325 },
+        { name: 'Rain Shell', cat: 'Clothing', layer: 'shell', wt: 310 },
+      ],
+      added: [
+        { name: 'Invisible Travel Waist Belt', cat: 'Shelter', layer: 'carry', wt: 26 },
+        { name: 'UL Windbreaker', cat: 'Clothing', layer: 'shell', wt: 155 },
+      ],
+    };
+    const opened = sb.openGearAdviceUltraSwapsDialog(delta);
+    t.assert(opened === true && modals.length === 1, 'the sweep opens one shared modal');
+    const body = String(modals[0] && modals[0].bodyHtml || '');
+    t.assert(/Ultralight vs Recommended/.test(String(modals[0] && modals[0].title)),
+      'it is titled as the comparison the chip promises');
+    t.assert(body.indexOf('data-gpa-ultra-swaps="1"') !== -1
+      && body.indexOf('data-gpa-ultra-total="454"') !== -1,
+      'the body carries the full list hook and the 454 g total');
+    t.assert(body.indexOf('Backpack Black/Blue Aonijie Running 18L Fastpacking') !== -1
+      && body.indexOf('Invisible Travel Waist Belt') !== -1
+      && body.indexOf('Rain Shell') !== -1
+      && body.indexOf('UL Windbreaker') !== -1,
+      'every pair names both the outgoing and incoming item');
+    t.assert((body.match(/class="gpa-sd-pair"/g) || []).length === 2,
+      'all pairs are rendered as swap cards (got ' + (body.match(/class="gpa-sd-pair"/g) || []).length + ')');
+    t.assert((body.match(/class="gpa-sd-vis"/g) || []).length === 4,
+      'each half of each pair carries its visual (got ' + (body.match(/class="gpa-sd-vis"/g) || []).length + ')');
+    t.assert(body.indexOf('Saves 299 g') !== -1 && body.indexOf('Saves 155 g') !== -1
+      && /<span class="gpa-sd-save">Saves 454 g<\/span>/.test(body),
+      'each pair states its saving and the total pill states 454 g');
+    t.assert(body.indexOf('Total saving') !== -1, 'the total is labelled, not just a bare pill');
+    t.assert(!modals[0].footerHtml, 'the comparison is read-only — no footer bar');
+  });
+
   await tester.group('a swap press scrolls to and glows the row it changed', async (t) => {
     // User request 2026-12-13: "highlight or glow the swapped row for a few
     // seconds, also scroll to that item in case the element is not visible in

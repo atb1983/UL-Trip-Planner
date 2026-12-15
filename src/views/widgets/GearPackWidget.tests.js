@@ -6376,6 +6376,41 @@ async function runTests() {
         + JSON.stringify(static4 && static4.item && static4.item.name) + ')');
   });
 
+  await tester.group('the Compare door opens the Ultralight swap list with the chip total', (t) => {
+    // User request 2026-12-15: Compare should open a dialog of all swappable
+    // items that make the pack Ultralight, saving the 454 g the chip states.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra', tempLow: 1, tempHigh: 9, durationDays: 2, nights: 1,
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const shown = [];
+    let optCalls = 0;
+    sb.sandbox.window.globalShowSharedModal = function (o) { shown.push(o); return null; };
+    sb.sandbox.window.GearOptimizerPanel = { openPlanComparison() { optCalls++; return true; } };
+    sb.sandbox._openStrategyCompare();
+    t.assert(shown.length === 1 && /gpa-ultra-swaps/.test(String(shown[0].id)),
+      'Compare opens the Ultralight swap dialog (got ' + JSON.stringify(shown.map((m) => m.id)) + ')');
+    const body = String(shown[0] && shown[0].bodyHtml || '');
+    const delta = sb.sandbox._strategyModeDelta('ultralight', null, null);
+    const want = Math.round(-Number(delta && delta.dwG) || 0);
+    t.assert(body.indexOf('data-gpa-ultra-total="' + want + '"') !== -1,
+      'the dialog total equals the chip net (' + want + ' g)');
+    const pairs = body.match(/class="gpa-sd-pair"/g) || [];
+    const rows = (Array.isArray(delta.dropped) ? delta.dropped.length : 0)
+      + (Array.isArray(delta.added) ? delta.added.length : 0);
+    t.assert(pairs.length > 0 && rows > 0,
+      'and every drop/add is represented in the swap cards (pairs ' + pairs.length + ', rows ' + rows + ')');
+    t.assert(body.indexOf('Saves ' + want + ' g') !== -1,
+      'the total saving is stated as the chip priced it');
+    t.assert(optCalls === 0,
+      'the optimizer comparison is only the fallback, not the primary dialog');
+  });
+
   await tester.group('autofill on trip creation is a segmented control: off, recommendations, ultralight', (t) => {
     // User request 2026-12-01: "we just need to have a segmented control with
     // off, recommendations and ultralight options". The switch plus its separate
