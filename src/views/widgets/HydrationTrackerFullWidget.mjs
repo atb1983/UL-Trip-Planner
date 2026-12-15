@@ -1073,8 +1073,9 @@
     // (1.6 / 3 L = 53%, both bars on one card reading 53%), and the head above
     // already states the total it visualised. Ask the limits block what a bar
     // is worth - it is the block that owns the caps.
+    var _totalFluidsL = (result && (result.waterToCarryL != null ? Number(result.waterToCarryL) : Number(result.totalWater))) || 0;
     return '<div class="htfp-results" data-results="true">' +
-      '<div class="htfp-result-head"><div><div class="htfp-result-kicker">' + _esc(kicker) + '</div><div class="htfp-result-context">' + ctxPills + '</div></div><div class="htfp-total"><div class="htfp-total-value">' + result.totalWater.toFixed(1) + 'L</div><div class="htfp-total-unit">' + _esc(_t('widget.hydration.totalFluids', 'Total fluids')) + '</div></div></div>' +
+      '<div class="htfp-result-head"><div><div class="htfp-result-kicker">' + _esc(kicker) + '</div><div class="htfp-result-context">' + ctxPills + '</div></div><div class="htfp-total"><div class="htfp-total-value">' + _totalFluidsL.toFixed(1) + 'L</div><div class="htfp-total-unit">' + _esc(_t('widget.hydration.totalFluids', 'Total fluids')) + '</div></div></div>' +
       // Two tiles: pace and tabs. The kcal tile was the SAME number the
       // nutrition row prints directly underneath it (once as "3,550" in a box,
       // once as "3,550" beside its bar), and two boxes stating one figure taught
@@ -1147,7 +1148,8 @@
   function _memberBreakdownHtml(result) {
     var people = (result && Array.isArray(result.people)) ? result.people : [];
     var pets = (result && Array.isArray(result.pets)) ? result.pets : [];
-    if (people.length + pets.length < 2) return '';
+    var cookL = (result && typeof result.cookWaterL === 'number') ? result.cookWaterL : 0;
+    if (people.length + pets.length < 2 && !(cookL > 0.0001)) return '';
     var rows = [];
     people.concat(pets).forEach(function (m) {
       if (!m || typeof m.waterL !== 'number') return;
@@ -1156,6 +1158,12 @@
         + '<span class="htfp-pmbr-val">' + m.waterL.toFixed(1) + ' L · ' + Math.round(m.calories || 0).toLocaleString() + ' kcal</span>'
         + '</div>');
     });
+    if (cookL > 0.0001) {
+      rows.push('<div class="htfp-pmbr-row">'
+        + '<span class="htfp-pmbr-name">🔥 ' + _esc(_t('widget.hydration.cookSoakWater', 'Cook & soak water')) + '</span>'
+        + '<span class="htfp-pmbr-val">' + (Math.round(cookL * 10) / 10).toFixed(1) + ' L</span>'
+        + '</div>');
+    }
     if (!rows.length) return '';
     return '<div class="htfp-breakdown">'
       + '<div class="htfp-section-label"><span>\u{1F465} ' + _esc(_t('widget.hydration.perPerson', 'Per member')) + '</span>'
