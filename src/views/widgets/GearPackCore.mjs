@@ -3538,12 +3538,16 @@ function _ghostRow(name, entry) {
     // make sure we always read so we stay in synched if the hydration and
     // nutrition changes (i.e. we add more water, or we resupply)").
     //
-    // So the trip's own plan section is asked FIRST, on every paint. A store the
-    // gear pack once wrote is the fallback for a trip that predates the gate —
-    // never the other way round, because a copy is what goes stale when the plan
-    // moves.
+    // The trip's own plan section is the ONLY source for a real trip. The local
+    // mirror store is kept only as a simulator-surface fallback (dashboard
+    // sandbox). Never fall back to stored mirror rows on a trip surface:
+    // stale/simulator-derived copies must not appear when resuming a trip before
+    // H&N publishes the trip gate plan.
     var fromTrip = _planGateMirrorRows();
     if (fromTrip.length) return fromTrip;
+    var simSurface = false;
+    try { simSurface = !!gearPackIsSimulatorSurface(); } catch (_) { simSurface = false; }
+    if (!simSurface) return [];
     var out = [];
     try {
       var raw = _gearGet('td_gear_plan_rows');
@@ -3572,13 +3576,6 @@ function _ghostRow(name, entry) {
         });
       }
     } catch (_) { /* unreadable list → no mirror */ }
-    // NO MIRROR, A PLAN: read the TRIP's own record (user request 2026-12-12:
-    // "so the gear checklist can read it"). The mirror is written by the gear
-    // pack's bridge, which exists only while a pack is mounted; a plan created
-    // with none — the full planner, a fresh trip — left this band empty. The
-    // trip states its plan in `tripGate.sections.plan`, and that is what the
-    // band mirrors. The simulator keeps its own answer.
-    if (!out.length) out = _planGateMirrorRows();
     return out;
   }
 
