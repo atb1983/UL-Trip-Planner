@@ -10082,18 +10082,24 @@ function mountGearPackWidget(slotEl, props) {
     _gpOfferExtraMode = '';
     try {
       var _oeRec = _tierWord('RECOMMENDED');
-      var _oeOpt = _tierWord('OPTIONAL');
       // A ROW ALREADY ON THE LIST IS NOT AN OFFER. Counting a present row as an
       // extra turned the sheet's own count up by one after every press (the
       // user's Waist Black Sport Belt: 20 promised, 21 on the list) and made
       // the next press rewrite the reader's own row.
+      // ONLY A ROW THE CARD DRAWS AS RECOMMENDED IS AN OFFER: a RECOMMENDED row,
+      // or an OPTIONAL row that IS the shared pick for its section (`_pick`,
+      // the same pair `_wearsRecMark` prints ✨ for — that is Blue Sunglasses).
+      // A plain OPTIONAL alternative is not an offer (user report 2026-12-15:
+      // the Waist Black Sport Belt, OPTIONAL, made the sheet say 21 while the
+      // preview the user counts lists 20).
+      var _oeOpt = _tierWord('OPTIONAL');
       var _oePresent = {};
       try { _oePresent = _checklistPresentSet(packed) || {}; } catch (_) { _oePresent = {}; }
       for (var _oe = 0; _oe < filtered.length; _oe++) {
         var _oeRow = filtered[_oe];
         if (!_oeRow || _oeRow._ghost || _oeRow._derivedHydration || _oeRow._planSource) continue;
         var _oeTier = _oeRow._badge;
-        if (_oeTier !== _oeRec && _oeTier !== _oeOpt) continue;
+        if (_oeTier !== _oeRec && !(_oeTier === _oeOpt && _oeRow._pick === true)) continue;
         var _oeName = _oeRow._name || _oeRow.name || _oeRow.item;
         if (!_oeName) continue;
         try { if (_packedKeyHas(_oePresent, _oeName)) continue; } catch (_) {}

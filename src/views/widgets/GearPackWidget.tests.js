@@ -26303,6 +26303,44 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         + JSON.stringify(written) + '; list: ' + JSON.stringify(built.names) + ')');
   });
 
+  await tester.group('an optional belt row is not offered by autofill on an empty checklist', (t) => {
+    // User report 2026-12-15: the sheet said 21 / added the Waist Black Sport
+    // Belt although the list is 20. The belt is an OPTIONAL alternative row on
+    // the card, not a recommendation; extras must be RECOMMENDED rows only.
+    const storage = {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0 }),
+      'td_weather_current': JSON.stringify({ temp: 4, feels_like: 4, weather: [{ main: 'Clear' }], wind: { speed: 4 }, rain: { '1h': 0 } }),
+      'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 3, max: 4 } }], hourly: [] }),
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({}),
+      'td_gear_closet': JSON.stringify([
+        { name: 'Merino Base Layer', category: 'Clothing', weight: 150 },
+        { name: 'Running Belt 1 L', category: 'Backpack', weight: 150 },
+        { name: 'Waist Black Sport Belt', category: 'Backpack', subcategory: 'Other', weight: 86, tags: ['hip belt'] },
+        { name: 'Warm Beanie', category: 'Clothing', weight: 45 },
+        { name: 'Warm Gloves', category: 'Clothing', weight: 65 },
+      ]),
+    };
+    const sb = buildSandbox({ gear: [], storage });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const norm = (n) => String(n).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const extras = sb.sandbox._gpOfferExtraRows || [];
+    t.assert(!extras.some((r) => norm(r.name || '') === norm('Waist Black Sport Belt')),
+      'the optional belt is not an extra offer (extras: ' + JSON.stringify(extras) + ')');
+    const sheet = sb.sandbox._gpStrategyRows('recommended');
+    const names = (sheet && sheet.names) || [];
+    t.assert(names.length > 0, 'the sheet has a list');
+    t.assert(!names.some((n) => norm(n) === norm('Waist Black Sport Belt')),
+      'and the sheet never names it (sheet: ' + JSON.stringify(names) + ')');
+    sb.sandbox._gpSwitchModeWithList('recommended');
+    const written = Object.keys(JSON.parse(storage['td_gear_checklist'] || '{}'));
+    t.assert(JSON.stringify(written.map(norm).sort()) === JSON.stringify(names.map(norm).sort()),
+      'the press writes exactly the sheet rows (got: ' + JSON.stringify(written)
+        + '; sheet: ' + JSON.stringify(names) + ')');
+  });
+
   return tester.report();
 }
 
