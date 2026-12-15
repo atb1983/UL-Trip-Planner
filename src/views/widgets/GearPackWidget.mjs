@@ -2722,6 +2722,14 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * count, the preview and the press all name one collection.
    */
   var _gpOfferExtraRows = [];
+  // …AND THE MODE THAT RENDER WAS IN. They are that mode's own recommended
+  // rows; a list built for the OTHER mode must not inherit them. Inheriting
+  // them made a mode switch treat the leaving list's rows as its own new
+  // names, so `replaced` skipped them and the checklist kept the old rows
+  // beside the new ones (user report 2026-12-15: "this option doesn't remove
+  // the gear checklist original items … the ultralight items are added
+  // without swapping").
+  var _gpOfferExtraMode = '';
 
   function _gpStrategyRows(mode) {
     var rows = null;
@@ -2830,23 +2838,27 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // the list the card draws — the press writes their checklist entry (an
     // unpacked row, like every other row of the list) and the count states them
     // instead of promising one row fewer than the card shows.
-    for (var x = 0; x < _gpOfferExtraRows.length; x++) {
-      var ex = _gpOfferExtraRows[x];
-      if (!ex || !ex.name) continue;
-      if (!_isCategoryAllowed(ex.cat, gpDraft)) continue;
-      if (/pet\s*food/i.test(String(ex.name))) continue;
-      var exKey = _normGearName(ex.name);
-      if (!exKey || seenRow[exKey]) continue;
-      seenRow[exKey] = true;
-      names.push(ex.name);
-      ghostMeta[ex.name] = {
-        category: ex.cat,
-        weight: ex.wt,
-        layer: ex.layerCls,
-        must: !!ex.must,
-        tier: ex.tier || 'recommended',
-        owned: true
-      };
+    var _extrasMode = '';
+    try { _extrasMode = _gpListMode(_gpOfferExtraMode); } catch (_) { _extrasMode = ''; }
+    if (_extrasMode && _extrasMode === _gpListMode(mode)) {
+      for (var x = 0; x < _gpOfferExtraRows.length; x++) {
+        var ex = _gpOfferExtraRows[x];
+        if (!ex || !ex.name) continue;
+        if (!_isCategoryAllowed(ex.cat, gpDraft)) continue;
+        if (/pet\s*food/i.test(String(ex.name))) continue;
+        var exKey = _normGearName(ex.name);
+        if (!exKey || seenRow[exKey]) continue;
+        seenRow[exKey] = true;
+        names.push(ex.name);
+        ghostMeta[ex.name] = {
+          category: ex.cat,
+          weight: ex.wt,
+          layer: ex.layerCls,
+          must: !!ex.must,
+          tier: ex.tier || 'recommended',
+          owned: true
+        };
+      }
     }
     if (!names.length) return null;
     return { names: names, ghostMeta: ghostMeta };
@@ -9975,6 +9987,7 @@ function mountGearPackWidget(slotEl, props) {
     // press never wrote it. Published here, before the sheet reads
     // `_gpStrategyRows`, so the count, the preview and the press name ONE list.
     _gpOfferExtraRows = [];
+    _gpOfferExtraMode = '';
     try {
       var _oeRec = _tierWord('RECOMMENDED');
       var _oeOpt = _tierWord('OPTIONAL');
@@ -9994,7 +10007,8 @@ function mountGearPackWidget(slotEl, props) {
           tier: _oeTier
         });
       }
-    } catch (_) { _gpOfferExtraRows = []; }
+      _gpOfferExtraMode = currentStrategy;
+    } catch (_) { _gpOfferExtraRows = []; _gpOfferExtraMode = ''; }
     var stratWts = null;
     if (!pcNoWx) {
       try { stratWts = _strategyModeWeights(); } catch (_) { stratWts = null; }

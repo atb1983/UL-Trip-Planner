@@ -25109,6 +25109,74 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and every row is a pick, exactly as an Autofill press records it');
   });
 
+  await tester.group('Switch to Ultralight replaces the Recommended rows (user report 2026-12-15)', (t) => {
+    // User report 2026-12-15: "this option doesn\u2019t remove the gear checklist
+    // original items, meaning that they don\u2019t swap, the ultralight items are
+    // added without swapping". Switching lists is a REPLACEMENT: the rows the
+    // previous list wrote go with the switch — in the checklist AND on the
+    // drawn card, whether the rows came from the catalogue or the closet.
+    const baseStorage = () => ({
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0 }),
+      'td_weather_current': JSON.stringify({ temp: 4, feels_like: 4, weather: [{ main: 'Clear' }], wind: { speed: 4 }, rain: { '1h': 0 } }),
+      'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 3, max: 4 } }], hourly: [] }),
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({}),
+    });
+    const runSwap = (label, closet) => {
+      const STORAGE = baseStorage();
+      if (closet) STORAGE['td_gear_closet'] = JSON.stringify(closet);
+      const sb = buildSandbox({ gear: [], storage: STORAGE });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      const first = sb.sandbox._gpSwitchModeWithList('recommended');
+      const recNames = Object.keys(JSON.parse(STORAGE['td_gear_checklist'] || '{}'));
+      t.assert(first > 0 && recNames.length > 0,
+        label + ': precondition — Recommended rows landed (wrote ' + first + ' / ' + recNames.length + ')');
+      // The app re-renders the card after the first press (the press itself
+      // re-mounts the widget); that render is what publishes the card's own
+      // recommended rows. The switch must not read THEM as its own new list.
+      sb.sandbox.window.mountGearPackWidget(slot);
+      const second = sb.sandbox._gpSwitchModeWithList('ultralight');
+      const ulList = sb.sandbox._gpStrategyRows('ultralight') || { names: [] };
+      t.assert(second > 0, label + ': the Ultralight list wrote its rows (wrote ' + second + ')');
+      const ulKeys = {};
+      for (const n of ulList.names) ulKeys[n.toLowerCase().replace(/[^a-z0-9]/g, '')] = true;
+      const recKeys = {};
+      for (const n of recNames) recKeys[n.toLowerCase().replace(/[^a-z0-9]/g, '')] = true;
+      const after = Object.keys(JSON.parse(STORAGE['td_gear_checklist'] || '{}'));
+      const afterKeys = {};
+      for (const n of after) afterKeys[n.toLowerCase().replace(/[^a-z0-9]/g, '')] = true;
+      const left = recNames.filter((n) => !ulKeys[n.toLowerCase().replace(/[^a-z0-9]/g, '')]);
+      t.assert(left.length > 0 && left.every((n) => !afterKeys[n.toLowerCase().replace(/[^a-z0-9]/g, '')]),
+        label + ': no Recommended-only row survives in the checklist (left: ' + JSON.stringify(left)
+          + ', after: ' + JSON.stringify(after) + ')');
+      // Re-render the card the way the switch does in the app and read the drawn rows.
+      sb.sandbox.window.mountGearPackWidget(slot);
+      const html = String(slot._innerHTML);
+      const stillDrawn = left.filter((n) => html.indexOf('data-gp-item="' + n.replace(/&/g, '&amp;') + '"') !== -1);
+      t.assert(stillDrawn.length === 0,
+        label + ': no Recommended-only row is still drawn on the card (drawn: ' + JSON.stringify(stillDrawn) + ')');
+      const missingNew = ulList.names.filter((n) => recKeys[n.toLowerCase().replace(/[^a-z0-9]/g, '')] === undefined
+        && html.indexOf('data-gp-item="' + n.replace(/&/g, '&amp;') + '"') === -1);
+      t.assert(missingNew.length === 0,
+        label + ': every new Ultralight row is drawn (missing: ' + JSON.stringify(missingNew) + ')');
+    };
+    runSwap('catalogue pack', null);
+    runSwap('owned pack', [
+      { name: 'Merino Base Layer', category: 'Clothing', weight: 180, layer: 'active' },
+      { name: 'Running Tights', category: 'Clothing', weight: 190, layer: 'bottom' },
+      { name: 'Windshirt', category: 'Clothing', weight: 120, layer: 'active' },
+      { name: 'UL Insulated Pants', category: 'Clothing', weight: 150, layer: 'bottom' },
+      // The card's own recommended rows (badged, no engine pick) are part of
+      // the leaving list too, and a switch must not carry them into the new one.
+      { name: 'Warm Beanie', category: 'Clothing', weight: 45 },
+      { name: 'Buff / Neck Gaiter', category: 'Clothing', weight: 35 },
+      { name: 'Warm Gloves', category: 'Clothing', weight: 65 },
+      { name: 'Blue Sunglasses', category: 'Clothing', weight: 30 },
+    ]);
+  });
+
   await tester.group('a 5–8 °C trip recommends head AND neck gear (2026-12-02)', (t) => {
     // User direction 2026-12-02: "in recommendation mode (gear optimizer and
     // gear engine) should recommend neck and head gear items for under 5-8º
