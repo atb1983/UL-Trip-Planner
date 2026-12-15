@@ -95,7 +95,7 @@
     + '.htfp-duration{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}.htfp-duration input{width:100%;accent-color:var(--htfp-blue);cursor:pointer}.htfp-duration-value{min-width:54px;padding:4px 8px;border-radius:8px;background:rgba(56,189,248,.1);color:#e0f2fe;text-align:center;font:850 12px Sora,Inter,sans-serif;transition:background .2s ease,border-color .2s ease,transform .2s ease,box-shadow .2s ease}.htfp-duration-value:hover{background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.4);transform:translateY(-1px);box-shadow:0 4px 12px rgba(56,189,248,.2)}'
     + ''
     + '.htfp-results{position:relative;overflow:hidden;border:1px solid rgba(56,189,248,.25);border-radius:16px;background:radial-gradient(circle at 90% 0%,rgba(56,189,248,.16),transparent 42%),linear-gradient(145deg,rgba(14,116,144,.16),rgba(255,255,255,.025));padding:14px}.htfp-result-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px}.htfp-result-kicker{color:#bae6fd;font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}.htfp-result-context{margin-top:4px;color:var(--text-secondary,#94a3b8);font-size:10px}.htfp-total{text-align:right}.htfp-total-value{font:900 29px/.9 Sora,Inter,sans-serif;color:#e0f2fe;letter-spacing:-1px}.htfp-total-unit{margin-top:4px;color:#bae6fd;font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px}.htfp-stat{min-width:0;padding:8px 6px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(0,0,0,.13);text-align:center;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease,border-color .25s ease}.htfp-stat:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.4),0 0 14px rgba(56,189,248,.18);border-color:rgba(56,189,248,.3)}.htfp-stat-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:850 13px/1.1 Sora,Inter,sans-serif}.htfp-stat-label{margin-top:4px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:750;line-height:1.15;transition:color .25s ease}.htfp-stat:hover .htfp-stat-label{color:var(--text-secondary,#94a3b8)}.htfp-stat--green .htfp-stat-value{color:var(--htfp-green)}.htfp-stat--orange .htfp-stat-value{color:var(--htfp-orange)}.htfp-stat--blue .htfp-stat-value{color:var(--htfp-blue)}'
-    + '.htfp-warning{display:flex;gap:7px;align-items:flex-start;margin-top:10px;padding:8px 9px;border-radius:9px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.22);color:#fde68a;font-size:9px;line-height:1.35}.htfp-warning[hidden]{display:none}.htfp-results .htfp-result-context{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.htfp-ctx-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:var(--text-secondary,#94a3b8);font-size:8.5px;font-weight:700;line-height:1.5}.htfp-footnote{margin-top:10px;color:var(--text-tertiary,#64748b);font-size:8px;line-height:1.4}.htfp-more{display:none!important;margin-top:10px}.htfp-more>summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;list-style:none;font-size:9px;font-weight:850;letter-spacing:.6px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}.htfp-more>summary::-webkit-details-marker{display:none}.htfp-more>summary::after{content:"▾";margin-left:auto;font-size:10px}.htfp-more-title{color:var(--text-secondary,#94a3b8)}.htfp-more-meta{margin-left:2px;color:var(--text-tertiary,#64748b);font-weight:750}.htfp-error{padding:12px;border:1px solid rgba(248,113,113,.25);border-radius:10px;color:#fecaca;background:rgba(127,29,29,.14);font-size:10px}.htfp-hidden{display:none!important}.htfp-packmath{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.2)}.htfp-packmath-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin-top:7px}.htfp-pm-cell{min-width:0;padding:7px 8px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07)}.htfp-pm-val{font:850 13px/1.2 Sora,Inter,sans-serif;color:#e0f2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.htfp-pm-lbl{margin-top:2px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.htfp-packmath-note{margin-top:7px;font-size:8.5px;color:var(--text-tertiary,#64748b);line-height:1.4}.htfp-breakdown{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(148,163,184,.07);border:1px solid rgba(148,163,184,.16)}.htfp-pmbr-rows{display:flex;flex-direction:column;gap:4px;margin-top:6px}.htfp-pmbr-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;font-size:9.5px}.htfp-pmbr-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750;color:var(--text-primary,#f8fafc)}.htfp-pmbr-val{font-weight:750;color:#bae6fd;white-space:nowrap;font-variant-numeric:tabular-nums}'
+    + '.htfp-warning{display:flex;gap:7px;align-items:flex-start;margin-top:10px;padding:8px 9px;border-radius:9px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.22);color:#fde68a;font-size:9px;line-height:1.35}.htfp-warning[hidden]{display:none}.htfp-results .htfp-result-context{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.htfp-ctx-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:var(--text-secondary,#94a3b8);font-size:8.5px;font-weight:700;line-height:1.5}.htfp-footnote{margin-top:10px;color:var(--text-tertiary,#64748b);font-size:8px;line-height:1.4}.htfp-more{display:none!important;margin-top:10px}.htfp-more>summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;list-style:none;font-size:9px;font-weight:850;letter-spacing:.6px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}.htfp-more>summary::-webkit-details-marker{display:none}.htfp-more>summary::after{content:"▾";margin-left:auto;font-size:10px}.htfp-more-title{color:var(--text-secondary,#94a3b8)}.htfp-more-meta{margin-left:2px;color:var(--text-tertiary,#64748b);font-weight:750}.htfp-error{padding:12px;border:1px solid rgba(248,113,113,.25);border-radius:10px;color:#fecaca;background:rgba(127,29,29,.14);font-size:10px}.htfp-hidden{display:none!important}.htfp-packmath{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.2)}.htfp-packmath-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin-top:7px}.htfp-pm-cell{min-width:0;padding:7px 8px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07)}.htfp-pm-val{font:850 13px/1.2 Sora,Inter,sans-serif;color:#e0f2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.htfp-pm-lbl{margin-top:2px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.htfp-packmath-note{margin-top:7px;font-size:8.5px;color:var(--text-tertiary,#64748b);line-height:1.4}.htfp-breakdown{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(148,163,184,.07);border:1px solid rgba(148,163,184,.16)}.htfp-pmbr-rows{display:flex;flex-direction:column;gap:4px;margin-top:6px}.htfp-pmbr-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;font-size:9.5px}.htfp-pmbr-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750;color:var(--text-primary,#f8fafc)}.htfp-pmbr-val{font-weight:750;color:#bae6fd;white-space:nowrap;font-variant-numeric:tabular-nums}.htfp-cov{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(148,163,184,.07);border:1px solid rgba(148,163,184,.16);display:flex;flex-direction:column;gap:8px}.htfp-cov-row{display:grid;grid-template-columns:auto minmax(60px,1fr) auto;align-items:center;gap:8px}.htfp-cov-tag{font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);white-space:nowrap}.htfp-cov-bar{display:block;height:6px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}.htfp-cov-bar>span{display:block;height:100%;width:var(--htfp-cov-pct,0%);background:linear-gradient(90deg,#34d399,#22d3ee);border-radius:999px}.htfp-cov-bar.is-water>span{background:linear-gradient(90deg,#38bdf8,#22d3ee)}.htfp-cov-meta{font-size:9px;color:var(--text-tertiary,#64748b);white-space:nowrap}.htfp-cov-meta b{color:var(--text-primary,#f8fafc)}.htfp-cov-meta strong{color:var(--text-secondary,#cbd5e1);font-weight:700}'
     // Meal planner doorway (see _mealsCtaHtml): a plain card that states the
     // one food figure this panel already owns and hands the workflow over.
     + '.htfp-meals{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 11px;border:1px solid rgba(251,191,36,.22);border-radius:12px;background:linear-gradient(145deg,rgba(251,191,36,.09),rgba(255,255,255,.02))}'
@@ -583,6 +583,36 @@
       var raw = typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem(key);
       return raw ? JSON.parse(raw) : {};
     } catch (_) { return {}; }
+  }
+
+  function _carryCoverageHtml(result, t, esc) {
+    var tr = typeof t === 'function' ? t : function (k, fb) { return fb; };
+    var escFn = typeof esc === 'function' ? esc : function (v) { return String(v == null ? '' : v); };
+    var brief = null; try { brief = mealPlanBrief(_mealDraft(), result); } catch (_) { brief = null; }
+    var mealPct = brief && brief.pct != null ? Math.round(Number(brief.pct) || 0) : null;
+    var mealCovered = brief && brief.coveredKcal != null ? Math.round(Number(brief.coveredKcal) || 0) : null;
+    var mealTarget = Math.round(Number(result && result.totalCalories) || 0);
+    var waterCarried = (result && (result.waterToCarryL != null
+      ? Number(result.waterToCarryL)
+      : (Number(result.totalWater) || 0) + (Number(result.cookWaterL) || 0))) || 0;
+    var mealPctW = mealPct == null ? 0 : Math.max(0, Math.min(100, mealPct));
+    var mealTxt = (mealPct == null) ? '—' : (mealPct + '%');
+    var mealMeta = (mealCovered != null && mealTarget > 0)
+      ? (mealCovered.toLocaleString() + ' / ' + mealTarget.toLocaleString() + ' kcal')
+      : (mealTarget > 0 ? (mealTarget.toLocaleString() + ' kcal') : '');
+    var waterMeta = escFn(waterCarried.toFixed(1) + ' L') + ' <span>' + escFn(tr('widget.hydration.plannedCarry', 'planned carry')) + '</span>';
+    return '<div class="htfp-cov" role="group" aria-label="' + escFn(tr('widget.hydration.coverageLabel', 'Plan coverage')) + '">'
+      + '<div class="htfp-cov-row">'
+        + '<span class="htfp-cov-tag">🍱 ' + escFn(tr('panel.hydrationNutrition.coverageMeals', 'Meals')) + '</span>'
+        + '<span class="htfp-cov-bar" role="img" aria-label="' + escFn(mealTxt) + '"><span style="--htfp-cov-pct:' + mealPctW + '%"></span></span>'
+        + '<span class="htfp-cov-meta"><b>' + escFn(mealTxt) + '</b> <span>' + escFn(tr('panel.hydrationNutrition.coverageOfDay', 'of the day')) + '</span>' + (mealMeta ? ' <strong>' + escFn(mealMeta) + '</strong>' : '') + '</span>'
+      + '</div>'
+      + '<div class="htfp-cov-row">'
+        + '<span class="htfp-cov-tag">💧 ' + escFn(tr('panel.hydrationNutrition.coverageWater', 'Water')) + '</span>'
+        + '<span class="htfp-cov-bar is-water" role="img" aria-label="' + escFn(waterCarried.toFixed(1) + ' L') + '"><span style="--htfp-cov-pct:100%"></span></span>'
+        + '<span class="htfp-cov-meta"><b>' + escFn(waterCarried.toFixed(1) + ' L') + '</b> ' + waterMeta + '</span>'
+      + '</div>'
+      + '</div>';
   }
 
   function _mealsCtaHtml(result) {
@@ -1099,18 +1129,8 @@
       '</div>' +
       _memberBreakdownHtml(result) +
       '<div class="htfp-warning"' + (result.warning ? '' : ' hidden') + '>⚠️ <span>' + _esc(result.warning ? _t('widget.hydration.demandWarning', result.warning) : '') + '</span></div>' +
-      // The caps as proportions, then the shortfall that broke them. The bars are
-      // always drawn; the plan block renders only when a leg actually overflows
-      // (user request: "only show this when we go over the limit. use the
-      // progress bars to indicate the limits as well").
-      //
-      // No pack-sync block here any more (user request: "remove from the
-      // widget"): the checklist's rows, its AUTO/MANUAL switch and its bulk
-      // writes are the meal planner's subject, and this card states the
-      // estimate. AUTO still keeps the checklist in step - that is behaviour
-      // (`_autoManageChecklist`), not chrome - and the planner's own pack foot
-      // is where the user reads and changes it.
-      carryLimitsHtml(result, _t, _esc) +
+      // Coverage (meals + water) instead of carry-limit caps — clearer for this card.
+      _carryCoverageHtml(result, _t, _esc) +
       resupplyPlanHtml(result, _t, _esc) +
       _mealsCtaHtml(result) +
       // PACKING MATH IS A DISCLOSURE NOW, NOT A SECTION (user request
