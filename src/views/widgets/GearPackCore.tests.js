@@ -1438,18 +1438,23 @@ async function runTests() {
     // THE READABLE SPELLING REACHES THE READER (user report 2026-12-13: with the
     // gear checklist opened before the planner, the band printed the meal's key —
     // "noodlesoupmisostyle" — because the record kept only that key).
-    const rowsBeforeMirrorProbe = sb.storage['td_gear_plan_rows'];
-    sb.storage['td_gear_plan_rows'] = JSON.stringify([
+    // On a real trip surface, stored mirror rows are NOT trusted (they may be
+    // stale/simulator-derived). The simulator surface keeps the local mirror
+    // fallback for its own sandbox.
+    const rowsBeforeMirrorProbe = sb.storage['td_gear_sim_plan_rows'];
+    sb.sandbox.window.globalShellMode = { currentMode: 'dashboard' };
+    sb.storage['td_gear_sim_plan_rows'] = JSON.stringify([
       { n: 'noodlesoupmisostyle', d: 'Noodle soup, miso style', i: '\uD83C\uDF5C' }
     ]);
     const mirror = api.gearPackPlanMirrorRows();
     // The probe is a read of ONE list; the rest of this group asserts what the
     // writes above left behind, so the record goes back exactly as it was.
-    sb.storage['td_gear_plan_rows'] = rowsBeforeMirrorProbe;
+    sb.storage['td_gear_sim_plan_rows'] = rowsBeforeMirrorProbe;
+    sb.sandbox.window.globalShellMode = { currentMode: 'active-trip' };
     t.assert(mirror.length === 1 && mirror[0].name === 'Noodle soup, miso style',
       'a mirror row states its readable name, never its normalized key (got '
         + (mirror[0] && mirror[0].name) + ')');
-    t.assert(mirror[0].icon === '\uD83C\uDF5C',
+    t.assert(mirror[0] && mirror[0].icon === '\uD83C\uDF5C',
       'and the plan\u2019s own glyph travels with it');
 
     // The planner renames a derived row when its amount changes — the author
