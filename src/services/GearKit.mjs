@@ -3245,6 +3245,17 @@ function pickLayerItem(items, mode, opts) {
       return !best || wtNum(item) < wtNum(best) ? item : best;
     }, null);
   }
+  // The FORECAST's own row wins before any flag: a `severeOnly` row is the
+  // storm answer, and any row that declares the weather token is that
+  // forecast's answer while the plain row beside it is only its stand-in.
+  // This rule used to live a second time in the optimizer's `_sugPick`, which
+  // let the pack pack a Softshell the optimizer never offered at a downpour.
+  var severe = list.filter(function (item) { return item && item.severeOnly === true; });
+  if (severe.length) return severe[0];
+  var weatherRows = list.filter(function (item) {
+    return item && Array.isArray(item.weather) && item.weather.length > 0;
+  });
+  if (weatherRows.length) list = weatherRows;
   // The CATALOG's `recommended: true` row is the engine's own answer for the
   // layer — the same flag the optimizer's suggestion chip paints — so it wins
   // over specificity. Owned closet rows carry no flag, and rank on specificity

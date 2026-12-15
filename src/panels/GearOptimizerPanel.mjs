@@ -2187,6 +2187,11 @@
   function _resolveCell(catKey, layer, tempKey, actKey, opts) {
     opts = opts || {};
     var anyOnly = !!opts.anyOnly;
+    // A role split across filing subs (Clothing acc → Head / Neck) answers
+    // EACH column on its own sub. Without this filter the layer-global answer
+    // was a Head hat, which suppressed every Neck reuse/suggestion and left
+    // the Neck column empty on the cold bands that ask for a neck item.
+    var columnSub = opts.sub ? String(opts.sub) : '';
     var cat = CATS[catKey] || NO_ENTRY;
     var pool = opts.pool || _searchFiltered(cat.items);
     // ═══ ONE SHELTER SYSTEM PER ROW ═══
@@ -2239,6 +2244,12 @@
       && GK.sunProtectionFires(_simUvi, null));
     if (!sunFires && GK && typeof GK.isSunOnlyItem === 'function') {
       pool = pool.filter(function (it) { return !GK.isSunOnlyItem(it); });
+    }
+    if (columnSub && catKey === 'Clothing' && layer === 'acc') {
+      var colGate = { key: layer, splitBySub: true, sub: columnSub };
+      pool = pool.filter(function (it) {
+        return !it || it.layer !== layer || _chipInColumn(it, colGate);
+      });
     }
     // WHAT THE SCENARIO ASKS FOR — decided before any gear is looked at, so
     // it can scope what kind of help a cell is even allowed to offer. Weather
@@ -2319,6 +2330,30 @@
     var scopeAdmits = isRequired && !shapeExcluded;
     for (var rg = 0; !scopeAdmits && rg < spec.anyOf.length; rg++) {
       if ((spec.anyOf[rg] || []).indexOf(layer) !== -1) scopeAdmits = true;
+    }
+    // A SPLIT SUBCOLUMN is only asked for where the catalog itself asks for
+    // that sub at this band × activity (the Head beanie/sun cap, the Neck
+    // buff/cycling buff). The `acc` ladder names one role, so without this a
+    // cold-rated neck warmer would be "reused" in sunny weather where no neck
+    // answer exists. Outside those bands the column stays inventory-only.
+    if (columnSub && catKey === 'Clothing' && layer === 'acc' && !anyOnly
+        && _mode === 'recommended') {
+      var subEveryShape = !_simActive() && GK && typeof GK.suggestForEveryShape === 'function';
+      var subCatalog = (GK && typeof GK.suggestFor === 'function')
+        ? (subEveryShape
+          ? GK.suggestForEveryShape(catKey, tempKey, actKey, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts())
+          : GK.suggestFor(catKey, tempKey, actKey, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts()))
+        : (SUGGEST[catKey] || []);
+      var subAsked = false;
+      for (var sa = 0; sa < subCatalog.length; sa++) {
+        var subRow = subCatalog[sa];
+        if (!subRow || subRow.layer !== layer) continue;
+        if (_filingSubFor(subRow, catKey, layer) !== columnSub) continue;
+        if (!_matchesSug(subRow, tempKey, actKey)) continue;
+        subAsked = true;
+        break;
+      }
+      if (!subAsked) scopeAdmits = false;
     }
     //
     // BOTH off-closet answers read that ONE scope — the stretch reuse AND the
@@ -2483,6 +2518,7 @@
         : (SUGGEST[catKey] || []);
       for (var s = 0; s < catalog.length; s++) {
         if (catalog[s].layer !== layer) continue;
+        if (columnSub && _filingSubFor(catalog[s], catKey, layer) !== columnSub) continue;
         if (!_searchOk(catalog[s])) continue;
         if (_ownedNames(catKey)[_nameKey(catalog[s].name)] === true) continue;
         if (anyOnly ? catalog[s].temp.indexOf('any') !== -1 : !_matchesSug(catalog[s], tempKey, actKey)) continue;
@@ -2619,14 +2655,15 @@
         if (scopeAdmits ? (uTemp || uAct) : (uTemp && uAct)) ultraCands.push(uci);
       }
     }
-    // WILDCARD PROMOTION when the matrix shows ONE band (see `renderInCell`).
-    // A wildcard normally lives in the pinned Any row, but with the simulator's
-    // band on screen that row is a second answer to the same question — so the
-    // wildcard moves INTO the band row, and only when the band has no rated
-    // answer of its own AND the layer is one this trip actually asks for. A
-    // 25 degC clear trip therefore still draws its wildcard sun hoody (the only
-    // Active answer it has) and still draws no gloves, because gloves are not
-    // required at that band.
+    // WILDCARD PROMOTION when the band has NO rated answer of its own (see
+    // `renderInCell`). A wildcard normally lives in the pinned Any row, but a
+    // required SHOES layer whose only answer is that wildcard (the owned
+    // any-temp Running Shoes in the cold bands) must state it in the band cell
+    // — the pack and the live simulator both answer that slot with it, while
+    // the table's required cell sat empty. With ONE band on screen the
+    // wildcard moves in for every required layer (there is no Any row to carry
+    // it), so a 25 degC clear trip still draws its wildcard sun hoody and no
+    // gloves.
     var singleBand = _visibleTempKeys().length === 1;
     var hasBandHit = false;
     for (var hb = 0; hb < hits.length; hb++) {
@@ -2655,15 +2692,17 @@
       renderInCell: function (item) {
         if (!anyOnly && item.temp.indexOf('any') !== -1) {
           if (item === promotedSocks) return true;
-          // ONE BAND: the wildcard IS this band's answer when nothing rated for
-          // the band exists and the trip asks for the layer. Listed in the Any
-          // row instead, it read as a second recommendation (user report: "a
-          // long sleeve and a shirt … showing both instead of picking 1").
-          // A KIT has no required-layer ladder, so `scopeAdmits` is not the
-          // question there — the layer is carried or it is not. Without this a
-          // kit category that just switched to the matrix (because it has band
-          // ratings) would lose every `any` item it owns.
-          return !!(singleBand && !hasBandHit && (scopeAdmits || _isKit(catKey)));
+          // The wildcard IS this band's answer when nothing rated for the band
+          // exists and the trip asks for the layer. Listed only in the Any row
+          // instead, it left a required SHOES cell empty beside a covered row
+          // badge and the pack carrying the wildcard shoe (the multi-band
+          // table keeps every other wildcard in its pinned Any row). With one
+          // band on screen there is no Any row, so the rule covers every
+          // required layer; a KIT has no required-layer ladder, so
+          // `scopeAdmits` is not the question there — the layer is carried or
+          // it is not.
+          if (singleBand) return !!(!hasBandHit && (scopeAdmits || _isKit(catKey)));
+          return !!(catKey === 'Clothing' && layer === 'shoes' && !hasBandHit && scopeAdmits);
         }
         return true;
       },
@@ -3278,24 +3317,18 @@
   // walks every SHAPE, and one pack per shape is one role each — three
   // different trips' answers, side by side in one trip-less cell.
   //
-  // WHICH one is the answer follows two rules, in order:
-  //  1. The FORECAST's own row wins. A row that declares the weather token
-  //     (Rain Shell for rain, Full Technical Shell for a downpour) IS that
-  //     forecast's answer and the plain row beside it is only its stand-in —
-  //     so the promoted shell survives the collapse instead of being hidden
-  //     behind a Softshell.
-  //  2. Otherwise the engine's own consumer projection (`pickLayerItem`: the
-  //     flagged row, else the row that names this activity, else the lighter
-  //     pick) names it — the running cell keeps the belt, hiking keeps the
-  //     daypack.
+  // WHICH one is the answer is the ENGINE's question (`pickLayerItem`): the
+  // forecast's own/severe row first, then the `recommended` flag, specificity
+  // and weight. This cell used to keep a second copy of the weather rule here,
+  // which is how the pack packed a Softshell at a downpour while the matrix
+  // answered Full Technical Shell. The only local step is the SHAPE filter: a
+  // closed panel adds every shape's answers to the cell, and the daypack is
+  // lighter than the 45–65 L pack, so an overnight trip would be offered it.
   // No candidate is lost: the chip's dialog is the picker that still lists
   // every row for the layer.
   function _sugPick(list) {
     if (!list || !list.length) return null;
     if (list.length === 1) return list[0];
-    // The trip's SHAPE decides before weight or flags: the closed panel adds
-    // every shape's answers to the cell, and the daypack is lighter than the
-    // 45–65 L pack, so without this an overnight trip was offered the daypack.
     if (GK && typeof GK.suggestMatchesShape === 'function' && typeof _simShape === 'function') {
       var shape = _simShape();
       var shapeFit = [];
@@ -3303,14 +3336,6 @@
         if (GK.suggestMatchesShape(list[sk], shape)) shapeFit.push(list[sk]);
       }
       if (shapeFit.length) list = shapeFit;
-    }
-    var wx = [];
-    for (var i = 0; i < list.length; i++) {
-      if (list[i] && Array.isArray(list[i].weather) && list[i].weather.length) wx.push(list[i]);
-    }
-    if (wx.length) {
-      for (var j = 0; j < wx.length; j++) if (wx[j].severeOnly) return wx[j];
-      return _bestItem(wx) || wx[0];
     }
     return _bestItem(list) || list[0];
   }
@@ -3498,7 +3523,14 @@
     // THE resolver answers this cell once; everything below is presentation
     // of its verdict. `items` is the caller's already-search-filtered pool,
     // so the cell and the coverage count read the same list.
-    var resolved = _resolveCell(catKey, layer, tempKey, actKey, { anyOnly: anyOnly, pool: items });
+    var colSub = (col && col.splitBySub && col.sub) ? col.sub : '';
+    var resolved = _resolveCell(catKey, layer, tempKey, actKey, { anyOnly: anyOnly, pool: items, sub: colSub });
+    // Split role columns share one requirement: an empty Neck cell at a warm
+    // band is not a missing required slot while its Head sibling answers `acc`.
+    var layerCovered = resolved.covered;
+    if (colSub) {
+      layerCovered = _resolveCell(catKey, layer, tempKey, actKey, { anyOnly: anyOnly, pool: items }).covered;
+    }
     var isReq = resolved.isReq;
     function empty() {
       var mIdx = _matrixCtx.length;
@@ -3514,11 +3546,11 @@
       // the plan's suggestion (the Gear Pack badges the same layer ✦
       // RECOMMENDED), so it carries no "required layer" chrome.
       var hardReq = isReq && resolved.reqTier === _tierRec();
-      var missingReq = _showGaps && hardReq && !anyOnly && !resolved.covered;
+      var missingReq = _showGaps && hardReq && !anyOnly && !layerCovered;
       // Required-slot indicators follow the SINGLE Show Gaps toggle (the
       // old separate "Required Slot Badges" option is retired — user
       // request). Gold wash + ⚠️ badge appear/clear together.
-      var reqBadge = (_showGaps && hardReq && !anyOnly && !resolved.covered)
+      var reqBadge = (_showGaps && hardReq && !anyOnly && !layerCovered)
         ? '<span class="cell-req-indicator req-missing" title="' + _t('panel.gearOptimizer.reqMissing', 'Required layer — missing') + '">\u26A0\uFE0F</span>'
         : '';
       // ONE `data-why` attribute per cell, from the ONE resolver field. The CSS
@@ -4122,7 +4154,7 @@
         var cell = countCells[cc];
         var resolvedCell = _resolveCell(_activeCat, col.key,
           cell.anyOnly ? 'any' : cell.tempKey, cell.actKey,
-          { anyOnly: cell.anyOnly, pool: viewItems });
+          { anyOnly: cell.anyOnly, pool: viewItems, sub: (col.splitBySub && col.sub) ? col.sub : '' });
         if (_mode === 'ultralight') {
           // The exact pick chain its cell uses: scoped candidates first, then
           // the scoped reuse, the cross-category fill and a suggestion.
@@ -4674,9 +4706,13 @@
         // (`scopeAdmits`), the search + owned-name contract, and the band
         // filter (the row lives at the simulator band, so a warm row suggests
         // warm gear — Sun Hoody — not the cold catalog).
-        var compactCell = _resolveCell(_activeCat, col.key, simBand, ar.key, { pool: viewItems });
+        var compactCell = _resolveCell(_activeCat, col.key, simBand, ar.key, { pool: viewItems, sub: (col.splitBySub && col.sub) ? col.sub : '' });
         // A role split across filing subs draws only its own sub's chips; the
         // coverage verdict below stays per LAYER, exactly like the matrix cell.
+        var compactCovered = compactCell.covered;
+        if (col.splitBySub) {
+          compactCovered = _resolveCell(_activeCat, col.key, simBand, ar.key, { pool: viewItems }).covered;
+        }
         var inColumn = function (it) { return _chipInColumn(it, col); };
         var suggs = compactCell.sugs.filter(inColumn);
         var chipsHtml = '';
@@ -4743,7 +4779,7 @@
         var leadsGroup = grpState.inGroup && !grpState.satisfied && grpState.lead === col.key;
         var needsLayer = compactCell.isReq || leadsGroup;
         var missingLabel = leadsGroup ? grpState.label : col.label;
-        var rowStyle = (!_showGaps || !needsLayer || compactCell.covered) ? '' : ' style="--row-color:var(--gop-red)"';
+        var rowStyle = (!_showGaps || !needsLayer || compactCovered) ? '' : ' style="--row-color:var(--gop-red)"';
         var rowTitle = rowRisk && _mode === 'recommended'
           ? _riskTitleEsc(_t('panel.gearOptimizer.reuseRiskCell', 'Reuse — this layer is covered by gear that is {why}, so it may underperform here'), rowRiskAxes)
           : (rowRisk ? _riskTitleEsc(_t('panel.gearOptimizer.riskCell', 'Ultralight pick — the lightest option is {why}, so it may underperform here'), rowRiskAxes) : '');
@@ -4751,7 +4787,7 @@
           '<div class="gop-compact-layer-lead"><span class="gop-layer-ico">' + col.ico + '</span><span>' + _esc(col.label) + '</span></div>' +
           '<div class="gop-compact-layer-chips">' +
             (chipsHtml ? '<span class="gop-cell-chips">' + chipsHtml + '</span>' : '') +
-            (_showGaps && needsLayer && !compactCell.covered ? '<span class="gop-compact-missing">⚠️ ' + _t('panel.gearOptimizer.missingGearFor', 'Missing gear for') + ' ' + _esc(missingLabel) + '</span>' : '') +
+            (_showGaps && needsLayer && !compactCovered ? '<span class="gop-compact-missing">⚠️ ' + _t('panel.gearOptimizer.missingGearFor', 'Missing gear for') + ' ' + _esc(missingLabel) + '</span>' : '') +
           '</div>' +
         '</div>';
       }
@@ -7190,12 +7226,13 @@
     function add(it) { if (it && !seen[it.name]) { seen[it.name] = true; out.push(it); } }
     for (var c = 0; c < cat.cols.length; c++) {
       var layer = cat.cols[c].key;
+      var packColSub = (cat.cols[c].splitBySub && cat.cols[c].sub) ? cat.cols[c].sub : '';
       // THE resolver, same as the matrix cell / compact row / coverage count.
       // This loop used to be a FOURTH copy of the hit rule (any-temp matched
       // against 'any', reuse rebuilt from scratch, xReuse re-derived), which
       // is how the rail's weight and the pack summary could total a different
       // set of items than the table displayed.
-      var cellR = _resolveCell(catKey, layer, tempKey, actKey, { pool: items });
+      var cellR = _resolveCell(catKey, layer, tempKey, actKey, { pool: items, sub: packColSub });
       // WHAT THE CELL DRAWS — the same one-answer-per-layer rule the matrix
       // applies (user report 2026-11-23: "make sure this is the same for the
       // gear engine, we need 1 source of truth regarding recommended gear
@@ -7208,7 +7245,7 @@
       // cell (`renderInCell`) or carried by a visible Any row.
       var hits = cellR.hits.filter(cellR.renderInCell);
       if (!hits.length && _anyGroupShown()) {
-        var anyCellR = _resolveCell(catKey, layer, 'any', actKey, { anyOnly: true, pool: items });
+        var anyCellR = _resolveCell(catKey, layer, 'any', actKey, { anyOnly: true, pool: items, sub: packColSub });
         hits = anyCellR.hits.filter(anyCellR.renderInCell);
       }
       var reuse = cellR.reuse;
