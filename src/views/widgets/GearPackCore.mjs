@@ -6935,14 +6935,19 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       // WHAT THE LIST DREW IS ON THE LIST. A drawn row IS a checklist row — the
       // widget publishes the rows it painted — so it counts as present for the
       // swap-source guard below even when the stored map has not been read yet.
+      // A GAP-FILL ROW IS DRAWN BUT NOT ON THE CHECKLIST (user report
+      // 2026-12-14: the card offered to swap "Daypack 20–25 L" while the
+      // checklist held a different backpack). The widget tags those rows
+      // `_gapFill`; they count in the pack's subject, never as a swap source.
       var drawnNames = {};
       for (var drN = 0; drN < drawnRows.length; drN++) {
+        if (drawnRows[drN] && drawnRows[drN]._gapFill) continue;
         var drnName = drawnRows[drN] && (drawnRows[drN]._name || drawnRows[drN].name || drawnRows[drN].item);
         if (drnName) drawnNames[_normGearName(drnName)] = true;
       }
       for (var drI = 0; drI < drawnRows.length; drI++) {
         var dr = drawnRows[drI];
-        if (!dr) continue;
+        if (!dr || dr._gapFill) continue;
         var drName = dr._name || dr.name || dr.item || '';
         if (!drName) continue;
         // A PLAN row is an AMOUNT, not a gear choice: the meal planner owns its

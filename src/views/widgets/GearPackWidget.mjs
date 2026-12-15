@@ -9700,6 +9700,12 @@ function mountGearPackWidget(slotEl, props) {
       var mRowCat = mRow._displayCategory || _catOfItem(mRow);
       if (!_isCategoryAllowed(mRowCat, draft)) continue;
       _addRows(mRowCat, 1);
+      // A GAP-FILL RECOMMENDATION, not a checklist row (user report
+      // 2026-12-14: pack advice offered to swap "Daypack 20–25 L" for a lighter
+      // bag while the checklist held a different backpack). The row IS drawn
+      // on the list, so it is part of the pack's subject — but the user never
+      // put it there, so no surface may treat it as a slot to replace.
+      mRow._gapFill = true;
       _drawnRows.push(mRow);
     }
     // The strip's own "All Categories" number is summed by the bar from the
