@@ -81,6 +81,17 @@ function shelterByBand(html) {
   return out;
 }
 
+test('a no-activity category draws one row per temperature without redundant group headers', () => {
+  // User request 2026-12-15: hide the temperature group header when there is
+  // only one row under it (Shelter has no activity axis, so each band is one
+  // row that already states its temperature).
+  const html = shelterMatrix('recommended');
+  const headers = (html.match(/class="gop-temp-group" style=/g) || []).length;
+  const rows = (html.match(/class="gop-rule-row"/g) || []).length;
+  assert.equal(headers, 0, 'no temperature group header when a band has one row');
+  assert.ok(rows >= 8, 'the band rows still render (' + rows + ')');
+});
+
 test('Recommended draws one shelter system per band, the one the band asks for', () => {
   const byBand = shelterByBand(shelterMatrix('recommended'));
   const bands = Object.keys(byBand).filter((k) => k !== 'any');
