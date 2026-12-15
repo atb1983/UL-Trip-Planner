@@ -26419,6 +26419,24 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and lists the trip\u2019s three picked meals without opening the planner');
     t.assert(/data-gp-plan-row="Electrolyte Tabs x2"/.test(deployedBand),
       'the trip\u2019s own tabs count is drawn (x2)');
+    const mealIcoOf = (band, nm) => {
+      const at = band.indexOf('data-gp-plan-row="' + nm + '"');
+      if (at === -1) return '';
+      const end = band.indexOf('</div>', at);
+      const seg = band.slice(at, end === -1 ? band.length : end);
+      const m = /gp-plan-mirror-row-ico[^>]*>([\s\S]*?)<\/span>/.exec(seg);
+      return m ? m[1] : '';
+    };
+    const oatsIco = mealIcoOf(deployedBand, 'Overnight oats &amp; nut butter');
+    const mixIco = mealIcoOf(deployedBand, 'Trail mix &amp; jerky');
+    const milkIco = mealIcoOf(deployedBand, 'Chocolate milk &amp; dried banana');
+    t.assert(oatsIco.indexOf('\u{1F963}') !== -1
+      && mixIco.indexOf('\u{1F95C}') !== -1
+      && milkIco.indexOf('\u{1F964}') !== -1,
+      'and each meal row carries its own meal icon, not the generic bowl '
+        + '(oats=' + oatsIco + ', mix=' + mixIco + ', milk=' + milkIco + ')');
+    t.assert(!/M4 11h16/.test(oatsIco + mixIco + milkIco),
+      'never the shared meal-family stroke glyph for a meal with its own icon');
 
     // THE RESUME RACE: the shell normalises to `dashboard` before Active Trip
     // flips to `deployed`. A pack painted in that gap may mirror the simulator,
