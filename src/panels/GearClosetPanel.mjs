@@ -3532,11 +3532,11 @@
         + '<strong class="gc-empty-title">' + _t('panel.gearCloset.emptyTitle', 'Your Gear Closet is empty') + '</strong>'
         + '<p class="gc-empty-desc">' + _t('panel.gearCloset.emptyDescFull', 'Start building your Gear Closet. Add items manually, or load data from a CSV file or the pre-populated defaults.') + '</p>'
         + '<div class="gc-empty-actions">'
+        + '<div class="gc-empty-actions-row">'
         // The glyph is a TEXT plus in a span, not the emoji ➕ the label carries:
         // an emoji keeps its own colour, so the button could never paint it white
         // (user request). The span is `aria-hidden` — "Add New Item" is the name.
         + '<button type="button" class="btn-can btn-can--primary gc-empty-add"><span class="gc-empty-add-ico" aria-hidden="true">' + (_gcIcons.svgPlus || '＋') + '</span> ' + _t('panel.gearCloset.addNewItem', 'Add New Item').replace(/^➕\s*/, '') + '</button>'
-        + '<div class="gc-empty-actions-row">'
         + '<button type="button" class="btn-can gc-ov-import"' + (_importJobBusy() ? ' disabled aria-disabled="true" aria-busy="true"' : '') + '><span class="gc-btn-ico" aria-hidden="true">' + (_gcIcons.svgImport || '📥') + '</span> ' + (_importJobBusy() ? _esc(_t('panel.gearCloset.importing', 'Importing…')) : _t('panel.gearCloset.importData', 'Import Data').replace(/^📥\s*/, '')) + '</button>'
         // EMPTY state offers the DEFAULTS, not the Optimizer (user request: "here
         // instead of Optimizer we could show the load default recommended
