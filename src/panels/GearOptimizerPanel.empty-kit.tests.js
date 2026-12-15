@@ -42,32 +42,32 @@ function loadPanel(cat, closet) {
   });
 }
 
-/** The rendered contents of `#gop-kit-view`, or null when the view is absent. */
-function kitView(html) {
-  const at = html.indexOf('id="gop-kit-view"');
+/** The rendered contents of `#gop-matrix-view`, or null when the view is absent. */
+function matrixView(html) {
+  const at = html.indexOf('id="gop-matrix-view"');
   if (at === -1) return null;
   const start = html.lastIndexOf('<div', at);
-  const end = html.indexOf('</div>', at);
-  return html.slice(start, end === -1 ? html.length : end + 6);
+  const end = html.indexOf('</table>', at);
+  return html.slice(start, end === -1 ? html.length : end + 8);
 }
 
-test('a kit category with no gear and no role to advise shows an empty state', () => {
+test('a category with no gear and no role to advise shows an empty state', () => {
   const html = loadPanel('Other', []).GearOptimizerPanel.getContent({});
-  const kit = kitView(html);
-  assert.ok(kit !== null, 'the Other category renders the kit view (the view moved otherwise)');
-  assert.ok(/id="gop-kit-empty"[^>]*role="status"/.test(kit),
-    'the kit view explains the emptiness (no #gop-kit-empty with role="status")');
-  assert.ok(kit.indexOf('This category has no gear yet') !== -1,
+  const view = matrixView(html);
+  assert.ok(view !== null, 'the Other category renders the matrix view (the view moved otherwise)');
+  assert.ok(/id="gop-empty-view"[^>]*role="status"/.test(html),
+    'the panel explains the emptiness (no #gop-empty-view with role="status")');
+  assert.ok(html.indexOf('This category has no gear yet') !== -1,
     'and names the category as empty rather than blaming a filter');
-  assert.ok(kit.indexOf('Add gear from the Gear Closet') !== -1,
+  assert.ok(html.indexOf('Add gear from the Gear Closet') !== -1,
     'and states where gear comes from');
 });
 
-test('a kit the engine can still answer keeps its advice, not an empty state', () => {
+test('a category the engine can still answer keeps its advice, not an empty state', () => {
   const html = loadPanel('Essentials', []).GearOptimizerPanel.getContent({});
-  const kit = kitView(html);
-  assert.ok(kit !== null, 'Essentials renders the kit view');
-  assert.ok(kit.indexOf('gop-kit-empty') === -1,
-    'an EMPTY CLOSET is still an answer for a kit (the catalog advises), so no empty state');
-  assert.ok(kit.indexOf('gop-role-row') !== -1, 'and its role rows still render');
+  const view = matrixView(html);
+  assert.ok(view !== null, 'Essentials renders the matrix view');
+  assert.ok(html.indexOf('id="gop-empty-view"') === -1,
+    'an EMPTY CLOSET is still an answer for the catalog-advised category, so no empty state');
+  assert.ok(view.indexOf('data-chip-sug="First Aid Kit"') !== -1, 'and its catalog chips still render');
 });
