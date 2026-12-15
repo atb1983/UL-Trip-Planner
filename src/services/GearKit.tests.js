@@ -598,6 +598,20 @@ function run() {
     { name: 'Band real shell', wt: '450 g', temp: ['range12_15'], act: ['hiking'] },
   ], 'recommended').name, 'Band real shell',
     'real gear still ranks by specificity first');
+  // The FORECAST's own row outranks the catalog's `recommended` flag: one
+  // pick rule for the optimizer matrix and the pack's checklist rows, so a
+  // downpour never has the matrix answer Full Technical Shell while the pack
+  // packs the plain Softshell beside it.
+  assert.equal(k.pickLayerItem([
+    { name: 'Softshell', wt: '480 g', recommended: true },
+    { name: 'Full Technical Shell', wt: '450 g', weather: ['rain', 'wind'], severeOnly: true },
+  ], 'recommended').name, 'Full Technical Shell',
+    'a severe-weather row wins over the recommended fair-weather row');
+  assert.equal(k.pickLayerItem([
+    { name: 'Softshell', wt: '480 g', recommended: true },
+    { name: 'Rain Shell', wt: '450 g', weather: ['rain'] },
+  ], 'recommended').name, 'Rain Shell',
+    'the weather-declared row wins over a recommended row that declares no weather');
   assert.equal(k.strategyPlan('ultralight', {}).mode, 'ultralight', 'mode passes through (ultralight)');
   assert.equal(p1.bandKey, 'range2_5', 'bandKey resolved');
   assert.equal(p1.actKey, 'hiking', 'activity normalized');

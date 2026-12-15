@@ -691,9 +691,13 @@
       // render nowhere.
       // 'Hygiene' moved here from Essentials (user request 2026-11-26); its
       // `hygiene` layer key and column are unchanged, only the category that
-      // owns them.
+      // owns them. 'Any', 'Comfort' and 'Waste' are FILING targets only: a
+      // row filed there classifies to the `Other` role (`layerFor`), so a
+      // column for each would be permanently empty beside the role they
+      // actually feed — the same reason Shelter hides its 'Others' filing.
       'Other': { label: 'Other', icon: '📦', color: '#94a3b8',
-        subs: _taxSubs('Other', ['Any', 'Comfort', 'Electronics', 'Hygiene', 'Waste'], ['Other']) }
+        subs: _taxSubs('Other', ['Any', 'Comfort', 'Electronics', 'Hygiene', 'Waste'], ['Other'])
+          .filter(function (s) { return s !== 'Any' && s !== 'Comfort' && s !== 'Waste'; }) }
     }
   };
 
@@ -1221,7 +1225,12 @@
   function _layerFor(item, catKey) {
     // Shared canonical layer classifier (GearKit) — same recognition both
     // surfaces use (subcategory token → layer column).
-    return GK ? GK.layerFor(item, catKey) : '';
+    var layer = GK ? GK.layerFor(item, catKey) : '';
+    // The engine's Other role is capitalised (`layerFor` and SUGGEST both say
+    // 'Other'); this matrix column's key is the lowercase 'other'. Normalising
+    // here and on catalog matching keeps owned Other rows and the Multi-tool
+    // recommendation visible instead of silently orphaned.
+    return (catKey === 'Other' && layer === 'Other') ? 'other' : layer;
   }
 
   // ═══ Filing sub within a shared role ════════════
@@ -1630,7 +1639,7 @@
     return _simActive() ? null : { completeCatalog: true };
   }
 
-  function _requiredLayers(catKey, tempKey) {
+  function _requiredLayers(catKey, tempKey, actKey) {
     // Requirement spec — the ENGINE owns this answer, whole. The same canonical
     // function the Gear Pack's missing-mandatory detection calls (GearKit
     // requiredLayersForMode with the same normalized weather token), so both
@@ -1657,7 +1666,12 @@
       // fastpack everywhere else, so the ladder was the one surface still
       // answering for a night out. A checklist that lists a kitchen the
       // weight rollup has not packed is the two answers, not one.
-      var act = _activeAct === 'all' ? 'hiking' : _activeAct;
+      // A ROW has its own activity when the matrix shows all activities: the
+      // generic hiking default is only for a surface that has no row activity.
+      // Without this an Essentials row asked for hiking (poles required) even
+      // on Walking / Cycling / Running, painting Poles MISSING in all three.
+      var rowAct = (actKey && actKey !== 'any' && actKey !== 'all') ? actKey : '';
+      var act = rowAct || (_activeAct === 'all' ? 'hiking' : _activeAct);
       // The STRUCTURED forecast, not the token: `requiredLayersForBand` reads
       // the magnitude for the severity-gated roles (the pack liner at critical
       // precipitation), and a bare 'rain' carries none. The SAME input the
@@ -2263,11 +2277,20 @@
     // temperature chosen), fall back to the empty spec so the row keeps its old
     // "show every any-temp item" behaviour.
     var spec = anyOnly && tempKey !== 'any'
-      ? _requiredLayers(catKey, tempKey)
+      ? _requiredLayers(catKey, tempKey, actKey)
       : anyOnly
         ? { req: [], anyOf: [], tiers: {}, optional: [] }
-        : _requiredLayers(catKey, tempKey);
+        : _requiredLayers(catKey, tempKey, actKey);
     var isReq = spec.req.indexOf(layer) !== -1;
+    // A chosen alternative-group member (Shelter's tent/tarp/bivy) is the
+    // trip's REQUIRED shelter body, not just an optional column: mark its
+    // selected system so an unowned suggestion carries the same missing
+    // indicator as Ground and Stakes.
+    if (!isReq) {
+      for (var ag = 0; ag < spec.anyOf.length; ag++) {
+        if ((spec.anyOf[ag] || []).indexOf(layer) !== -1) { isReq = true; break; }
+      }
+    }
     // A layer the MODE OFFERS (Recommended's just-in-case windbreaker) is not a
     // requirement — it must not be counted, scored or reported as missing — but
     // it IS something this cell has something to say about, so it paints with
@@ -2517,7 +2540,8 @@
           : GK.suggestFor(catKey, tempKey, actKey, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts()))
         : (SUGGEST[catKey] || []);
       for (var s = 0; s < catalog.length; s++) {
-        if (catalog[s].layer !== layer) continue;
+        var sugLayer = (catKey === 'Other' && catalog[s].layer === 'Other') ? 'other' : catalog[s].layer;
+        if (sugLayer !== layer) continue;
         if (columnSub && _filingSubFor(catalog[s], catKey, layer) !== columnSub) continue;
         if (!_searchOk(catalog[s])) continue;
         if (_ownedNames(catKey)[_nameKey(catalog[s].name)] === true) continue;
@@ -2749,7 +2773,7 @@
   }
 
   function _coverageState(catKey, tempKey, actKey) {
-    var spec = _requiredLayers(catKey, tempKey);
+    var spec = _requiredLayers(catKey, tempKey, actKey);
     var present = 0;
     for (var i = 0; i < spec.req.length; i++) if (_layerHasItem(catKey, spec.req[i], tempKey, actKey)) present++;
     var anyOk = 0;
@@ -2822,7 +2846,7 @@
   // Fractional coverage — n of the required layers present (1-of-6 missing
   // vs 5-of-6 missing are no longer the same amber warning).
   function _coverageFraction(catKey, tempKey, actKey) {
-    var spec = _requiredLayers(catKey, tempKey);
+    var spec = _requiredLayers(catKey, tempKey, actKey);
     var satisfied = 0;
     var byReuse = 0;
     for (var i = 0; i < spec.req.length; i++) {
@@ -2865,7 +2889,7 @@
   // for the closet). They read `_coverageFraction`, whose ghost exclusion the
   // digest and the score model already use, so all three surfaces agree.
   function _ownedCoverageState(catKey, tempKey, actKey) {
-    var spec = _requiredLayers(catKey, tempKey);
+    var spec = _requiredLayers(catKey, tempKey, actKey);
     if (spec.req.length + spec.anyOf.length === 0) return 'any';
     var fr = _coverageFraction(catKey, tempKey, actKey);
     if (fr.satisfied === fr.total) return 'covered';
@@ -2923,7 +2947,7 @@
   // a kit category rendered by `_kitHtml`, so nothing reaches here yet — this
   // is the contract for the first category that does.
   function _altGroupState(catKey, layerKey, tempKey, actKey) {
-    var spec = _requiredLayers(catKey, tempKey);
+    var spec = _requiredLayers(catKey, tempKey, actKey);
     for (var g = 0; g < spec.anyOf.length; g++) {
       var grp = spec.anyOf[g] || [];
       if (grp.indexOf(layerKey) === -1) continue;

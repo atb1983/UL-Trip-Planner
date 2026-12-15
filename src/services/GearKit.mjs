@@ -831,6 +831,11 @@ var LAYER_LABELS = {
   // Companion / carry / fallback.
   dog: 'Dog Gear',
   'dog-sleep': 'Dog Sleep',
+  // Other's personal-electronics and hygiene filing roles: `layerFor` answers
+  // them, and the optimizer draws a column for each, so they are real layer
+  // classes with real captions rather than raw keys.
+  electronics: 'Electronics',
+  hygiene: 'Hygiene',
   carry: 'Carry'
 };
 
@@ -1432,6 +1437,14 @@ function layerFor(item, catKey) {
     // not rewritten yet still lands in the Food column instead of an orphan.
     if (token.indexOf('food') >= 0 || token.indexOf('meal') >= 0 || token.indexOf('nutrition') >= 0) return 'food';
     return classifierLayer(catKey, token, name);
+  }
+  if (catKey === 'Other') {
+    // The taxonomy moved the Hygiene filing from Essentials to Other, but the
+    // hygiene word list lived only on the Essentials branch below — so a
+    // toothbrush filed Other>Hygiene answered the generic 'Other' role and its
+    // Hygiene column sat permanently empty. Read the same list here.
+    if (token.indexOf('hygiene') >= 0) return 'hygiene';
+    if (classifierLayer('Essentials', token, name) === 'hygiene') return 'hygiene';
   }
   if (catKey === 'Essentials') {
     if (token.indexOf('navigation') >= 0 || token.indexOf('gps') >= 0 || token.indexOf('map') >= 0 || token.indexOf('compass') >= 0) return 'nav';
