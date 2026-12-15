@@ -6411,6 +6411,57 @@ async function runTests() {
       'the optimizer comparison is only the fallback, not the primary dialog');
   });
 
+  await tester.group('the plan band keeps its meals after the pack is mounted again', (t) => {
+    // User report 2026-12-15: the pack band showed "0 meals · 3 essentials"
+    // while the planner card listed the three picked meals. The first paint
+    // records the derived meal names as plan-authored rows; the next paint
+    // mistook that authorship list for existing checklist rows and skipped
+    // every meal. A remount must still show the Meals block.
+    const mealBriefSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'MealPlanBrief.mjs'), 'utf8');
+    const storage = {
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': '{}',
+      'td_shell_designer_draft': JSON.stringify({
+        origin: 'Sierra', destination: 'Whitney', startDate: '2026-12-14',
+        activity: 'hiking', durationDays: 1,
+      }),
+    };
+    const sb = buildSandbox({ gear: [], storage });
+    vm.runInContext(stripEsm(mealBriefSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.MealLibrary = {
+      DASHBOARD_TRIP_KEY: 'sim:current',
+      surfaceTripKey() { return 'draft:current'; },
+      mealTripKey() { return 'fp:Sierra|Whitney|2026-12-14'; },
+      hasSurfaceTrip() { return false; },
+      getSelection(key) { return key === 'draft:current' ? { b_oats_cold: 1, t_mix_jerky: 1 } : {}; },
+      listLibrary() {
+        return [
+          { id: 'b_oats_cold', grams: 110, icon: '\u{1F963}', en: { name: 'Overnight oats & nut butter' } },
+          { id: 't_mix_jerky', grams: 140, icon: '\u{1F95C}', en: { name: 'Trail mix & jerky' } },
+        ];
+      },
+    };
+    sb.sandbox.window.MealPlanner = {
+      mealText(meal, locale, field) { return (meal[locale] && meal[locale][field]) || ''; },
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const first = String(slot._innerHTML || '');
+    t.assert(first.indexOf('gp-plan-block-label">Meals') !== -1
+      && first.indexOf('Overnight oats &amp; nut butter') !== -1,
+      'the first paint lists the picked meals');
+    t.assert(first.indexOf('0 meals') === -1, 'and counts them instead of saying 0 meals');
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const second = String(slot._innerHTML || '');
+    t.assert(second.indexOf('gp-plan-block-label">Meals') !== -1
+      && second.indexOf('Overnight oats &amp; nut butter') !== -1
+      && second.indexOf('Trail mix &amp; jerky') !== -1,
+      'the second paint still lists the meals (band: '
+        + JSON.stringify((second.match(/data-gp-plan-row="([^"]+)"/g) || []).slice(0, 8)) + ')');
+    t.assert(second.indexOf('0 meals') === -1, 'and does not fall back to 0 meals');
+  });
+
   await tester.group('autofill on trip creation is a segmented control: off, recommendations, ultralight', (t) => {
     // User request 2026-12-01: "we just need to have a segmented control with
     // off, recommendations and ultralight options". The switch plus its separate

@@ -9672,10 +9672,11 @@ function mountGearPackWidget(slotEl, props) {
             if (Object.prototype.hasOwnProperty.call(_mealGhosts, _mgk)) _mealRemember(_mgk);
           }
         } catch (_) { /* presence in the list is enough */ }
-        try {
-          var _mealPlanNames = gearPackPlanRowNames() || [];
-          for (var _mpn = 0; _mpn < _mealPlanNames.length; _mpn++) _mealRemember(_mealPlanNames[_mpn]);
-        } catch (_) { /* the derived name still dedupes against the list */ }
+        // Do NOT dedupe against `gearPackPlanRowNames()`: that is the plan's
+        // authorship record, and this mount writes the meal names into it
+        // below. Reading it back dropped every derived meal on the next paint
+        // (user report 2026-12-15: the band said "0 meals" while the planner
+        // card listed three). Only real checklist rows and ghosts are deduped.
         for (var _mi = 0; _mi < _mealRows.length; _mi++) {
           var _mr = _mealRows[_mi] || {};
           var _mname = String(_mr.name || '');
