@@ -6461,6 +6461,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     var wantedCat = _catKey(category);
     var hits = [];
     var reuse = [];
+    var cands = [];
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       if (!it) continue;
@@ -6482,6 +6483,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       // `_satisfiesLayer` already carries those two category exceptions.
       if (slotCls !== 'carry' && slotCls !== 'phone'
           && _catKey(_catOfItem(it)) !== wantedCat) continue;
+      cands.push(it);
       var ax = null;
       try { ax = gk.matchAxes(it, plan.bandKey, plan.actKey); } catch (_) { ax = null; }
       if (ax && ax.covers) { hits.push(it); continue; }
@@ -6494,6 +6496,22 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       // "match reuse, live simulator and real, having the same conditions
       // should match what gear items are added, always!").
       if (slotRequired && ax && ax.temp && !ax.act) reuse.push(it);
+    }
+    // THE ONE OWNED-SLOT RULE (`GearKit.ownedSlotAnswer`) — the same answer
+    // the Gear Optimizer's matrix reads. Direct hits (including an any-temp
+    // wildcard) win outright; a required layer without a hit takes the
+    // canonical reuse, preferring a band-matched wrong-activity item only when
+    // a canonical reuse already exists; footwear refuses a warm-rated off-band
+    // stretch. The pack no longer keeps its own copy of these rules.
+    var answer = null;
+    if (typeof gk.ownedSlotAnswer === 'function') {
+      answer = gk.ownedSlotAnswer(cands, {
+        tempKey: plan.bandKey, actKey: plan.actKey, mode: mode,
+        required: !!slotRequired, layer: slotCls
+      });
+      if (!answer || !answer.item) return null;
+      hits = [answer.item];
+      reuse = answer.reuse ? [answer.item] : [];
     }
     var pool = hits.length ? hits : reuse;
     if (!pool.length) return null;
@@ -6512,6 +6530,9 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       }
       if (!fits.length) return null;
       pool = fits;
+    }
+    if (answer && answer.item) {
+      return { item: pool[0] || answer.item, reuse: !!answer.reuse };
     }
     var picked = null;
     if (typeof gk.pickLayerItem === 'function') picked = gk.pickLayerItem(pool, mode);
@@ -11922,6 +11943,16 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   var _closetVal = null;
   function _getOwnedClosetItems() {
     var closet = [];
+    // THE canonical closet store first (the same list the Gear Optimizer
+    // reads), so both surfaces classify the same rows. Direct globals/storage
+    // remain the fallback for harnesses with no store.
+    try {
+      var store = window.gearClosetStore;
+      if (store && typeof store.read === 'function') {
+        var stored = store.read();
+        if (Array.isArray(stored) && stored.length > 0) return stored.slice();
+      }
+    } catch (_) {}
     try {
       if (window.GearRepository && typeof window.GearRepository.getAll === 'function') {
         var all = window.GearRepository.getAll();

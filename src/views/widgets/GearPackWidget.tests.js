@@ -6165,13 +6165,21 @@ async function runTests() {
           origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0,
         }),
         // The shell IS a required layer at 3–4 °C for a run, so this is the
-        // simulator's reuse answer: the band fits, the activity does not.
+        // simulator's reuse answer: the band fits, the activity does not. The
+        // running-rated off-band shell is the CANONICAL reuse that lets a
+        // band-matched wrong-activity item be preferred over it (the one rule
+        // both surfaces read — `GearKit.ownedSlotAnswer`).
         'td_gear_closet': JSON.stringify([
           { name: 'My Hiking Shell', category: 'Clothing', weight: 300,
             temp: ['range2_5', 'range5_8'], act: ['hiking'] },
+          { name: 'My Running Wind Shell', category: 'Clothing', weight: 120,
+            temp: ['range8_12', 'range12_15'], act: ['running'] },
         ]),
       },
-      gear: [{ name: 'My Hiking Shell', category: 'Clothing', weight: 300 }],
+      gear: [
+        { name: 'My Hiking Shell', category: 'Clothing', weight: 300 },
+        { name: 'My Running Wind Shell', category: 'Clothing', weight: 120 },
+      ],
     });
     vm.runInContext(stripEsm(mjsSrc), sbr.sandbox);
     sbr.sandbox.window.mountGearPackWidget(buildMockSlot());
@@ -6319,6 +6327,12 @@ async function runTests() {
         act: ['hiking', 'walk'], weight: 222 },
       { name: 'Black and Blue Gloves Thick Winter Fleece Very Warm', category: 'Clothing',
         subcategory: 'Clothing>Static', temp: ['range5_8'], act: ['cycling'], weight: 79 },
+      // The canonical same-activity reuse (running, off-band): the band-matched
+      // wrong-activity picks below are only preferred over it because it exists
+      // — the shared `GearKit.ownedSlotAnswer` rule.
+      { name: 'Warm Running Fleece', category: 'Clothing',
+        subcategory: 'Clothing>Static', temp: ['range12_15', 'range15_18'],
+        act: ['running'], weight: 300 },
     ];
     const gear = closet.map((c) => ({ name: c.name, category: c.category, weight: c.weight }));
     const sb = buildSandbox({
