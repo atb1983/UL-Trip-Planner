@@ -25177,6 +25177,49 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     ]);
   });
 
+  await tester.group('the autofill press writes exactly the list the sheet showed (user report 2026-12-15)', (t) => {
+    const storage = {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0 }),
+      'td_weather_current': JSON.stringify({ temp: 4, feels_like: 4, weather: [{ main: 'Clear' }], wind: { speed: 4 }, rain: { '1h': 0 } }),
+      'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 3, max: 4 } }], hourly: [] }),
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({ 'Waist Black Sport Belt': false }),
+      'td_gear_closet': JSON.stringify([
+        { name: 'Merino Base Layer', category: 'Clothing', weight: 150 },
+        { name: 'Running Belt 1 L', category: 'Backpack', weight: 150 },
+        { name: 'Waist Black Sport Belt', category: 'Backpack', subcategory: 'Other', weight: 86 },
+        { name: 'Warm Beanie', category: 'Clothing', weight: 45 },
+        { name: 'Warm Gloves', category: 'Clothing', weight: 65 },
+      ]),
+    };
+    const sb = buildSandbox({ gear: [], storage });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const norm = (n) => String(n).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const sheet = sb.sandbox._gpStrategyRows('recommended');
+    t.assert(!!(sheet && sheet.names && sheet.names.length), 'the sheet has a list');
+    t.assert(!sheet.names.some((n) => norm(n) === norm('Waist Black Sport Belt')),
+      'a row already on the checklist is not offered again (sheet: ' + JSON.stringify(sheet.names) + ')');
+    // Drift the trip after the sheet was painted: the press must still write
+    // the list the user was shown, not a list built from the new inputs.
+    storage['td_shell_designer_draft'] = JSON.stringify({ origin: 'Sierra', tempLow: -8, tempHigh: -7, activity: 'running', nights: 0 });
+    storage['td_weather_current'] = JSON.stringify({ temp: -7, feels_like: -7, weather: [{ main: 'Clear' }], wind: { speed: 4 }, rain: { '1h': 0 } });
+    storage['td_weather_forecast'] = JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: -8, max: -7 } }], hourly: [] });
+    const drifted = sb.sandbox._gpStrategyRows('recommended');
+    const driftedNames = (drifted && drifted.names) || [];
+    t.assert(JSON.stringify(driftedNames.map(norm).sort()) !== JSON.stringify(sheet.names.map(norm).sort()),
+      'precondition: the inputs moved the list (sheet: ' + JSON.stringify(sheet.names)
+        + ' drifted: ' + JSON.stringify(driftedNames) + ')');
+    sb.sandbox._gpSwitchModeWithList('recommended');
+    const written = Object.keys(JSON.parse(storage['td_gear_checklist'] || '{}'));
+    const shown = sheet.names.map(norm).sort();
+    const got = written.filter((n) => norm(n) !== norm('Waist Black Sport Belt')).map(norm).sort();
+    t.assert(JSON.stringify(got) === JSON.stringify(shown),
+      'the press wrote the shown rows and nothing else (got: ' + JSON.stringify(written)
+        + ' shown: ' + JSON.stringify(sheet.names) + ')');
+  });
+
   await tester.group('a 5–8 °C trip recommends head AND neck gear (2026-12-02)', (t) => {
     // User direction 2026-12-02: "in recommendation mode (gear optimizer and
     // gear engine) should recommend neck and head gear items for under 5-8º

@@ -2613,9 +2613,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var mode = modes[i];
       var raw = null;
       try { raw = strategyPickRows(mode); } catch (_) { raw = null; }
-      if (!raw || !raw.length) continue;
+      if (!raw || !raw.length) { try { delete _gpSheetLists[mode]; } catch (_) {} continue; }
       var built = null;
       try { built = _gpStrategyRows(mode); } catch (_) { built = null; }
+      // THE SHEET'S OWN LIST, KEPT FOR ITS PRESS (user report 2026-12-15: "it
+      // says that it will add 20 items but I see one more that it is added").
+      // The preview and the count are built here; the press re-read the same
+      // function, so anything that moved between the paint and the click (a
+      // re-render, a present row turning into an offer row) made the press
+      // write a row the sheet never promised. The press writes THIS list.
+      try { if (built && built.names) _gpSheetLists[mode] = built; else delete _gpSheetLists[mode]; } catch (_) {}
       if (!base[mode]) base[mode] = {};
       base[mode].items = built && built.names ? built.names.length : 0;
       // …AND THE WEIGHT IS THE WEIGHT OF THOSE ROWS. The engine model sums every
@@ -2730,6 +2737,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // the gear checklist original items … the ultralight items are added
   // without swapping").
   var _gpOfferExtraMode = '';
+  // The list the autofill sheet last showed for each mode (see
+  // `_gpOfferCounts`). The press writes this exact list — rows AND count agree.
+  var _gpSheetLists = {};
 
   function _gpStrategyRows(mode) {
     var rows = null;
@@ -2885,7 +2895,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * written under conditions (a forecast) the engine no longer answers.
    */
   function _gpWriteStrategyList(mode, prevMode) {
-    var built = _gpStrategyRows(mode);
+    var built = null;
+    try { built = _gpSheetLists[mode] || null; } catch (_) { built = null; }
+    if (!built) built = _gpStrategyRows(mode);
     if (!built) return 0;
     var names = built.names;
     var ghostMeta = built.ghostMeta;
@@ -9991,6 +10003,12 @@ function mountGearPackWidget(slotEl, props) {
     try {
       var _oeRec = _tierWord('RECOMMENDED');
       var _oeOpt = _tierWord('OPTIONAL');
+      // A ROW ALREADY ON THE LIST IS NOT AN OFFER. Counting a present row as an
+      // extra turned the sheet's own count up by one after every press (the
+      // user's Waist Black Sport Belt: 20 promised, 21 on the list) and made
+      // the next press rewrite the reader's own row.
+      var _oePresent = {};
+      try { _oePresent = _checklistPresentSet(packed) || {}; } catch (_) { _oePresent = {}; }
       for (var _oe = 0; _oe < filtered.length; _oe++) {
         var _oeRow = filtered[_oe];
         if (!_oeRow || _oeRow._ghost || _oeRow._derivedHydration || _oeRow._planSource) continue;
@@ -9998,6 +10016,7 @@ function mountGearPackWidget(slotEl, props) {
         if (_oeTier !== _oeRec && _oeTier !== _oeOpt) continue;
         var _oeName = _oeRow._name || _oeRow.name || _oeRow.item;
         if (!_oeName) continue;
+        try { if (_packedKeyHas(_oePresent, _oeName)) continue; } catch (_) {}
         _gpOfferExtraRows.push({
           name: _oeName,
           cat: _oeRow._displayCategory || _catOfItem(_oeRow),
