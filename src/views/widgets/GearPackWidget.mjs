@@ -3482,6 +3482,28 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     } catch (_) { return false; }
   }
 
+  /** WHY this row is not shown: 'name' (this row removed), 'section' (its
+   *  subcategory removed), or '' (not removed). ONE predicate for the list and
+   *  the "removed" statement so the two cannot disagree about the same row. */
+  function _gpExcludedReason(row) {
+    if (!row) return '';
+    var match = row._closetMatch;
+    // EVERY NAME THE ROW ANSWERS TO. The Remove press records the name the row
+    // was DRAWN from (`data-gp-missing`, i.e. `_name`), while a display name
+    // (`name`) can be a localized spelling of the same row — checking one
+    // field only would let the exact row the user removed come back.
+    var names = [row.name, row._name, match && match.name, match && match.item];
+    for (var n = 0; n < names.length; n++) {
+      if (names[n] && _gpIsPackExcluded(names[n])) return 'name';
+    }
+    // A ROW OF A SECTION THE USER REMOVED IS NOT RE-OFFERED UNDER ANOTHER NAME
+    // (user direction 2026-12-15: removing a mandatory row made the gap scan
+    // fill the same subcategory again automatically). Autofill clears the
+    // record, so the recommendations come back only when the user asks.
+    if (_gpIsSectionExcluded(row)) return 'section';
+    return '';
+  }
+
   /**
    * The rows this TRIP has removed, taken out of a recommendation list.
    *
@@ -3505,14 +3527,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     if (!Array.isArray(list)) return [];
     var out = [];
     for (var i = 0; i < list.length; i++) {
-      var xrow = list[i];
-      var xmatch = xrow && xrow._closetMatch;
-      // The same name set `_gpDropExcluded` checks: the Remove press records the
-      // name the row was DRAWN from, a closet match may answer to another.
-      var xnames = [xrow && xrow.name, xrow && xrow._name, xmatch && xmatch.name, xmatch && xmatch.item];
-      for (var xn = 0; xn < xnames.length; xn++) {
-        if (xnames[xn] && _gpIsPackExcluded(xnames[xn])) { out.push(xrow); break; }
-      }
+      if (_gpExcludedReason(list[i])) out.push(list[i]);
     }
     return out;
   }
@@ -3521,27 +3536,8 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     if (!Array.isArray(list)) return [];
     var out = [];
     for (var i = 0; i < list.length; i++) {
-      var row = list[i];
-      var match = row && row._closetMatch;
-      // EVERY NAME THE ROW ANSWERS TO. The Remove press records the name the
-      // row was DRAWN from (`data-gp-missing`, i.e. `_name`), while a display
-      // name (`name`) can be a localized spelling of the same row — checking
-      // one field only would let the exact row the user removed come back.
-      var names = [
-        row && row.name, row && row._name,
-        match && match.name, match && match.item
-      ];
-      var dropped = false;
-      for (var n = 0; n < names.length; n++) {
-        if (names[n] && _gpIsPackExcluded(names[n])) { dropped = true; break; }
-      }
-      // …AND A ROW OF A SECTION THE USER REMOVED IS NOT RE-OFFERED UNDER ANOTHER
-      // NAME (user direction 2026-12-15: removing a mandatory row made the gap
-      // scan fill the same subcategory again automatically). Autofill clears the
-      // record, so the recommendations come back only when the user asks.
-      if (!dropped && _gpIsSectionExcluded(row)) dropped = true;
-      if (dropped) continue;
-      out.push(row);
+      if (_gpExcludedReason(list[i])) continue;
+      out.push(list[i]);
     }
     return out;
   }
@@ -12290,7 +12286,22 @@ function mountGearPackWidget(slotEl, props) {
       var restoreBtn = e.target.closest && e.target.closest('[data-gp-restore-rec]');
       if (restoreBtn) {
         var restoreName = restoreBtn.getAttribute('data-gp-restore-rec');
-        try { _includePackRow(restoreName); } catch (_) {}
+        // …AND THE ROW'S SECTION, when the removal also closed its subcategory:
+        // clearing the name alone would leave the section record standing and
+        // the Undo would appear to do nothing. The row's own section is read from
+        // the published gap list, the same row the button was drawn from.
+        var restoreSection = '';
+        try {
+          for (var rsi = 0; rsi < _currentMissing.length; rsi++) {
+            var rsRow = _currentMissing[rsi];
+            var rsName = rsRow && (rsRow.name || rsRow._name || '');
+            if (rsName && _normGearName(rsName) === _normGearName(restoreName)) {
+              restoreSection = _gpSectionKey(rsRow);
+              break;
+            }
+          }
+        } catch (_) { restoreSection = ''; }
+        try { _includePackRow(restoreName, { section: restoreSection }); } catch (_) {}
         mountGearPackWidget(slotEl, props);
         _refreshSideWidgets();
         try {
