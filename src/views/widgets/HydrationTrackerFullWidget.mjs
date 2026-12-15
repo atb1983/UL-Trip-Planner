@@ -1073,7 +1073,9 @@
     // (1.6 / 3 L = 53%, both bars on one card reading 53%), and the head above
     // already states the total it visualised. Ask the limits block what a bar
     // is worth - it is the block that owns the caps.
-    var _totalFluidsL = (result && (result.waterToCarryL != null ? Number(result.waterToCarryL) : Number(result.totalWater))) || 0;
+    var _totalFluidsL = (result && (result.waterToCarryL != null
+      ? Number(result.waterToCarryL)
+      : (Number(result.totalWater) || 0) + (Number(result.cookWaterL) || 0))) || 0;
     return '<div class="htfp-results" data-results="true">' +
       '<div class="htfp-result-head"><div><div class="htfp-result-kicker">' + _esc(kicker) + '</div><div class="htfp-result-context">' + ctxPills + '</div></div><div class="htfp-total"><div class="htfp-total-value">' + _totalFluidsL.toFixed(1) + 'L</div><div class="htfp-total-unit">' + _esc(_t('widget.hydration.totalFluids', 'Total fluids')) + '</div></div></div>' +
       // Two tiles: pace and tabs. The kcal tile was the SAME number the
