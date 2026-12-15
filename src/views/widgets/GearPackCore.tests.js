@@ -7345,6 +7345,30 @@ async function runTests() {
       'an unbadged pack that cannot hold the trip still leaves the gap row (got ' + JSON.stringify(withoutBadge) + ')');
   });
 
+  // A REMOVED SUBCATEGORY IS NOT REFILLED AUTOMATICALLY (user direction
+  // 2026-12-15: "when I remove an item of the gear checklist and the subcategory
+  // is mandatory, the system autofills it automatically, it shouldn't be the
+  // case, we only apply autofill manually or when we create a trip"). The
+  // removal record carries the row's SECTION beside its name, and Undo / an
+  // Autofill press clears both.
+  await tester.group('removing a row also records its section until Autofill or Undo', function (t) {
+    const api = buildCore({}).api;
+    const sec = 'Clothing::Neck';
+    t.assert(api._excludePackRow('Blue Neck Warmer Merino', { section: sec }) === true,
+      'the removal press records the row');
+    const map = api._getPackExcluded();
+    t.assert(map['@sec:' + sec] === true,
+      '…and its section, so another row of the same subcategory is not re-offered (got ' + JSON.stringify(map) + ')');
+    api._includePackRow('Blue Neck Warmer Merino', { section: sec });
+    const after = api._getPackExcluded();
+    t.assert(!after['@sec:' + sec] && !Object.keys(after).length,
+      'Undo clears both the row and its section (got ' + JSON.stringify(after) + ')');
+    api._excludePackRow('Blue Neck Warmer Merino', { section: sec });
+    api.gearPackClearPackExclusions();
+    t.assert(!Object.keys(api._getPackExcluded()).length,
+      'clearing the list\u2019s removals (Autofill, new trip) clears the section too');
+  });
+
   // A DIFFERENT SUBCATEGORY IS A DIFFERENT JOB (user report 2026-12-13: "why it
   // is suggesting me to swap an item from a clothing->active layer with a
   // clothing->gloves subcategory? this is wrong for sure"). The role's
