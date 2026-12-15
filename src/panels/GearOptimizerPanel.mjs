@@ -6961,9 +6961,8 @@
       snow: _t('panel.gearOptimizer.wxDescSnow', 'Requires a high-loft puffy & gloves'),
       storm: _t('panel.gearOptimizer.wxDescStorm', 'Driving rain and gale at once — full protection')
     };
+    // Weather/temp are already shown in the header + selected band; keep only the guidance.
     var wxRow = '<div class="anatomy-wx-row">' +
-      '<span class="ana-wx-badge">' + (wxIcons[_simWeather] || '☀️') + ' ' + _esc(wxNames[_simWeather] || wxNames.clear) + '</span>' +
-      '<span class="ana-wx-badge ana-wx-badge--temp">' + matchedTemp.icon + ' ' + _esc(matchedTemp.label) + '</span>' +
       '<span class="ana-wx-need">' + (wxNeeds[_simWeather] || wxNeeds.clear) + '</span>' +
       '</div>';
 
