@@ -6298,6 +6298,84 @@ async function runTests() {
         + JSON.stringify(optionalRow && optionalRow.item && optionalRow.item.name) + ')');
   });
 
+  await tester.group('the trip plan bands the rounded feel the card shows, not the raw decimal', (t) => {
+    // User report 2026-12-15: the card's FEEL pill read 5 °C (Math.round of a
+    // 4.5 °C real feel) but the checklist built the 1–4 °C list, while the Gear
+    // Optimizer's 5–8 °C Running row showed the 5 °C picks. The plan must band
+    // the same rounded number the card displays.
+    const closet = [
+      { name: 'Green/Orange Light Leggins New Balance Accelerate', category: 'Clothing',
+        subcategory: 'Clothing>Bottoms', temp: ['range2_5', 'range0_2', 'range5_8'],
+        act: ['running'], weight: 189 },
+      { name: 'Black Green ASICS Stripe Knee Tight', category: 'Clothing',
+        subcategory: 'Clothing>Bottoms', temp: ['range5_8'], act: ['running'], weight: 100 },
+      { name: 'Black Kalenji Run 100 Windbreaker Decathlon Running Jacket', category: 'Clothing',
+        subcategory: 'Clothing>Shell', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'],
+        act: ['running'], weight: 170 },
+      { name: 'Dark Blue Kiprun Wind 900 UL Windbreaker', category: 'Clothing',
+        subcategory: 'Clothing>Shell', temp: ['range5_8'], act: ['running'], weight: 120 },
+      { name: 'Polar Fleeze Orange DARE2B Freehand Fleece Freethink Lightweight', category: 'Clothing',
+        subcategory: 'Clothing>Static', temp: ['range2_5', 'range5_8', 'range8_12'],
+        act: ['hiking', 'walk'], weight: 222 },
+      { name: 'Black and Blue Gloves Thick Winter Fleece Very Warm', category: 'Clothing',
+        subcategory: 'Clothing>Static', temp: ['range5_8'], act: ['cycling'], weight: 79 },
+    ];
+    const gear = closet.map((c) => ({ name: c.name, category: c.category, weight: c.weight }));
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra', activity: 'running', tempLow: 4.5, tempHigh: 4.5, nights: 1,
+        }),
+        'td_gear_closet': JSON.stringify(closet),
+      },
+      gear: gear,
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.mountGearPackWidget(buildMockSlot());
+    const rows45 = sb.sandbox.strategyPickRows('recommended',
+      { tempLow: 4.5, tempHigh: 4.5, rain: 0, windKmh: 4, tripTempKnown: true },
+      { origin: 'Sierra', activity: 'running', tempLow: 4.5, tempHigh: 4.5, nights: 1 }) || [];
+    const byCls = (rows, cls) => rows.filter((r) => r && r.layerCls === cls).map((r) => r.name);
+    const bottoms45 = byCls(rows45, 'bottom');
+    const shells45 = byCls(rows45, 'shell');
+    t.assert(bottoms45.length === 1 && bottoms45[0] === 'Black Green ASICS Stripe Knee Tight',
+      '4.5 °C shows 5 °C on the card and takes the 5–8 °C bottom the optimizer draws (got '
+        + JSON.stringify(bottoms45) + ')');
+    t.assert(shells45.length === 1 && shells45[0] === 'Dark Blue Kiprun Wind 900 UL Windbreaker',
+      'and the 5–8 °C shell (got ' + JSON.stringify(shells45) + ')');
+    // The rounding boundary still holds for a displayed 4 °C feel: the colder
+    // 1–4 °C list is the right one there.
+    const rows44 = sb.sandbox.strategyPickRows('recommended',
+      { tempLow: 4.4, tempHigh: 4.4, rain: 0, windKmh: 4, tripTempKnown: true },
+      { origin: 'Sierra', activity: 'running', tempLow: 4.4, tempHigh: 4.4, nights: 1 }) || [];
+    const bottoms44 = byCls(rows44, 'bottom');
+    const shells44 = byCls(rows44, 'shell');
+    t.assert(bottoms44.length === 1 && bottoms44[0] === 'Green/Orange Light Leggins New Balance Accelerate',
+      '4.4 °C still bands as 1–4 °C for bottoms (got ' + JSON.stringify(bottoms44) + ')');
+    t.assert(shells44.length === 1 && shells44[0] === 'Black Kalenji Run 100 Windbreaker Decathlon Running Jacket',
+      '1–4 °C shell (got ' + JSON.stringify(shells44) + ')');
+    // Static is required only by the overnight shape (the sandbox's global
+    // `_tripShape` is shadowed by HydrationScenario's, so ask the slot seam
+    // directly with an overnight plan at each band).
+    const plan5 = sb.sandbox.GearKit.strategyPlan('recommended', {
+      tempLow: 5, tempHigh: 5, tempKey: 'range5_8', activity: 'running', shape: 'overnight',
+    });
+    const static5 = sb.sandbox._ownedRowForSlot('Clothing', 'insulation', plan5,
+      'recommended', 'static', true);
+    t.assert(static5 && static5.item && static5.item.name === 'Black and Blue Gloves Thick Winter Fleece Very Warm',
+      '5–8 °C takes the lighter static pick the optimizer draws (got '
+        + JSON.stringify(static5 && static5.item && static5.item.name) + ')');
+    const plan4 = sb.sandbox.GearKit.strategyPlan('recommended', {
+      tempLow: 4, tempHigh: 4, tempKey: 'range2_5', activity: 'running', shape: 'overnight',
+    });
+    const static4 = sb.sandbox._ownedRowForSlot('Clothing', 'insulation', plan4,
+      'recommended', 'static', true);
+    t.assert(static4 && static4.item && static4.item.name === 'Polar Fleeze Orange DARE2B Freehand Fleece Freethink Lightweight',
+      '1–4 °C takes the Polar fleece (got '
+        + JSON.stringify(static4 && static4.item && static4.item.name) + ')');
+  });
+
   await tester.group('autofill on trip creation is a segmented control: off, recommendations, ultralight', (t) => {
     // User request 2026-12-01: "we just need to have a segmented control with
     // off, recommendations and ultralight options". The switch plus its separate
