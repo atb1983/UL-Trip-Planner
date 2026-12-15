@@ -693,7 +693,7 @@ function _planMirrorRowHtml(entry) {
   // animals' 🦴), because that is the mark the planner card shows for the same
   // row. Only a row the plan states without an icon falls back to the family
   // stroke glyph — so a mirror line always carries a mark, never a blank.
-  var ownIcon = String(entry.icon || '').trim();
+  var ownIcon = String(entry.icon || '').trim() || _planMealIconFromLibrary(name);
   var glyph = ownIcon ? _esc(ownIcon) : (entry.glyph || PLAN_MIRROR_GLYPHS.meal);
   return '<div class="gp-plan-mirror-row" data-gp-plan-row="' + _esc(name) + '"'
     + (entry.hydKey ? ' data-gp-plan-hyd="' + _esc(entry.hydKey) + '"' : '') + '>'
@@ -799,6 +799,37 @@ var PLAN_MIRROR_GLYPHS = {
   // A paw: the animals' rows, so a dog's food never reads as the walker's water.
   pet: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="7" cy="8" r="1.6"></circle><circle cx="12" cy="6" r="1.6"></circle><circle cx="17" cy="8" r="1.6"></circle><path d="M8 15a4 4 0 0 1 8 0c0 3-2 5-4 5s-4-2-4-5z"></path></svg>'
 };
+
+/**
+ * A meal's own mark, from the library the planner reads.
+ *
+ * A plan row written before the icon travelled with it (or a mirror entry
+ * derived without the row's own glyph) states only the meal's NAME, so the
+ * mirror drew every meal with the same bowl. The meal library is the owner of
+ * each meal's emoji, so read it by the name the row states — English or
+ * Spanish — instead of inventing a second mark here.
+ */
+function _planMealIconFromLibrary(name) {
+  var nm = String(name || '').trim();
+  if (!nm) return '';
+  var lib = [];
+  try {
+    var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+    if (M && typeof M.listLibrary === 'function') lib = M.listLibrary() || [];
+  } catch (_) { lib = []; }
+  var want = _normGearName(nm);
+  if (!want) return '';
+  for (var i = 0; i < lib.length; i++) {
+    var m = lib[i] || {};
+    var ico = String(m.icon || m.emoji || '').trim();
+    if (!ico) continue;
+    var names = [m.name, m.en && m.en.name, m.es && m.es.name];
+    for (var j = 0; j < names.length; j++) {
+      if (names[j] && _normGearName(names[j]) === want) return ico;
+    }
+  }
+  return '';
+}
 
 /** The mark a plan row wears, from the plan's own family key. */
 function _planMirrorGlyph(hydKey) {
@@ -3693,8 +3724,10 @@ function _buildFilterBar(categorized, rowCounts, activeFilter) {
             name: planName,
             // The planner card's own mark for this row, so the mirror and the
             // card show the same icon (user report 2026-12-12: the mirror rows
-            // had no icon of their own).
-            icon: _planRowIcon(g) || '',
+            // had no icon of their own). A derived meal row carries its own
+            // icon (mealPlanRows / the trip gate's plan); reading only the
+            // pack's recorded icon left every meal on the generic bowl.
+            icon: String(g.icon || g.emoji || '').trim() || _planRowIcon(g) || '',
             grams: planGrams,
             gather: planGather ? planGather.g : '',
             gatherUnit: planGather ? planGather.u : 'L',
