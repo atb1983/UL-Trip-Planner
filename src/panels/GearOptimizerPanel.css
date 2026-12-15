@@ -935,7 +935,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    the same width"). The cap is gone; a long name still truncates because the
    name itself is `overflow: hidden; text-overflow: ellipsis`, and multi-chip
    rows keep wrapping (`flex: 1 1 auto` + the heat-2 wrap rule). */
-.gop-cell-chips > .gop-chip { flex: 1 1 auto; width: 100%; max-width: none; min-width: 0; }
+.gop-cell-chips > .gop-chip { flex: 1 1 auto; width: 100%; max-width: none; min-width: 0; min-height: 56px; }
 /* The chip is a CLICK target (it opens the shared item-detail dialog), so it
    has to LOOK like one. The pointer + border/background shift is the primary
    affordance; `:focus-visible` is the keyboard half and was missing entirely,
