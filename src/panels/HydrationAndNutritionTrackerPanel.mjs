@@ -14858,7 +14858,36 @@
     // older plan, not a step (user report 2026-11-22: the pack drew "Water Carry
     // 0.3L" under a plan of 0.9 L).
     HydrationAndNutritionTrackerPanel.packAdjustedRows = function packAdjustedRows() {
-      try { return _adjustedDerivedRows(); } catch (_) { return null; }
+      try {
+        // THE BRIDGE RUNS OUTSIDE A PAINT (the Gear Pack asks on mount), so the
+        // per-paint cache can still hold ANOTHER surface's plan — the dashboard
+        // simulator's rows read on a resumed trip until the planner repainted
+        // (user report 2026-12-15: "out of sync again! only if I open the meal
+        // planner I see it synched"). Drop it and derive for the surface that
+        // asks now.
+        _invalidatePlanCache();
+        var rows = _adjustedDerivedRows();
+        if (!rows || !rows.length) return rows;
+        // A SIMULATOR ROW IS MARKED (`_sandboxRow`, the same mark the meal
+        // rows carry) so a trip surface can refuse a what-if as its own plan
+        // (AGENTS.md §8). The dashboard card mirrors its own scenario; a gear
+        // pack on a trip never adopts it.
+        if (!_hasTrip()) {
+          var marked = [];
+          for (var i = 0; i < rows.length; i++) {
+            var r = rows[i];
+            if (!r || typeof r !== 'object') { marked.push(r); continue; }
+            var copy = {};
+            for (var k in r) {
+              if (Object.prototype.hasOwnProperty.call(r, k)) copy[k] = r[k];
+            }
+            copy._sandboxRow = true;
+            marked.push(copy);
+          }
+          return marked;
+        }
+        return rows;
+      } catch (_) { return null; }
     };
     // The plan's water CARRY in litres — the figure the water rows and the pack
     // are built from, stated even on a surface that cannot derive the rows
