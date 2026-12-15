@@ -4142,8 +4142,12 @@
       var tr = temps[t];
       // Group headers only make sense when all activities are shown — when
       // filtering by a single activity the row header already carries the
-      // temperature, so skip the redundant group row.
-      if (_activeAct === 'all') {
+      // temperature, so skip the redundant group row. A category with no
+      // activity axis has ONE row per temperature (the row itself states the
+      // temperature), so the header is redundant there too (user request
+      // 2026-12-15: "if there is only one row per temperature, we can hide
+      // <tr class="gop-temp-group"> as it is redundant").
+      if (_activeAct === 'all' && acts.length > 1) {
         html += '<tr class="gop-temp-group" style="--tg-c:' + tr.color + '"><td class="gop-tg-label-cell">' +
           '<span class="gop-tg-left">' +
             '<span class="gop-tg-ico">' + tr.icon + '</span>' +
