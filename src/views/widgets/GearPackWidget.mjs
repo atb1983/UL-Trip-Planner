@@ -9158,6 +9158,15 @@ function mountGearPackWidget(slotEl, props) {
           // unticked compatible alternative could not remain beside the pick
           // even when the user had already added it to the trip checklist.
           if (lIt._badge === _tierWord('OPTIONAL') && _sharedSelected && _pickInSection && !_sharedSelected[lName] && !lPresent) continue;
+          // A BACKPACK ACCESSORY THE LIST DID NOT NAME IS NOT A CARD ROW (user
+          // report 2026-12-15: the Waist Black Sport Belt — filed Backpack ›
+          // Other, OPTIONAL — stayed on the card as a 21st row while autofill
+          // said 20 and never named it). The Backpack group draws the pack the
+          // list picks, its liner/cover pick, and rows already on the checklist;
+          // an OPTIONAL belt or pouch the list never named is hidden.
+          if (lIt._badge === _tierWord('OPTIONAL') && !lPresent && lIt._pick !== true
+              && _catKey(_catOfItem(lIt)) === 'Backpack'
+              && !_isCarryItem(lIt)) continue;
           if (lIt._badge === _tierWord('OPTIONAL') && _layer(lIt).cls === 'carry' && !lPresent) {
             if (_presentCarry || _carryRecommended) continue;
             _carryRecommended = true;
