@@ -99,6 +99,21 @@ export const FILING_SUBS = Object.freeze([
   // own: `layerFor` still classifies the row's real role from its NAME, so the
   // matrix column and the pack section are filled by the row itself.
   'Others',
+  // Clothing's accessory split: both are filing targets of the ONE `acc` role
+  // and `accessorySubForName` chooses between them by the item's name. Neither
+  // has a layer class of its own (a beanie and a buff answer the same role).
+  'Head', 'Neck',
+  // Companion filings added per item type: a dog's food, water, first-aid and
+  // coat are filed by name; the engine's only companion layer classes are
+  // `dog` and `dog-sleep`.
+  'Dog Clothing', 'Dog First Aid', 'Dog Food', 'Dog Hydration',
+  // Essentials filings with no dedicated layer class: the row's name still
+  // answers its role (`layerFor`), and no requirement ladder role owns these
+  // words.
+  'Documents', 'Emergency', 'Fire', 'Tools',
+  // Other's catch-all filings: a chair, a pillow, a trash bag and an unfiled
+  // Other item are filing targets, not requirement roles.
+  'Any', 'Comfort', 'Waste',
 ]);
 
 /**

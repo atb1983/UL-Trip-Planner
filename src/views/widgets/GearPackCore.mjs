@@ -6271,23 +6271,12 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     // so using it here keeps the delta and the checklist answering the same
     // way, and every row the delta names is a row that would really be
     // carried.
-    // NOT `GearKit.pickLayerItem`: this projection names CATALOG rows, and a
-    // catalog row's answer is its own `recommended: true` flag — never a weight
-    // comparison against the alternatives the catalogue also lists. Feeding it
-    // through the owned-item ranking named a different stove as the dropped
-    // carry, so the chip said "drops 3 things you never packed" and stopped
-    // naming the mode's headline trade. Both rules are the engine's; they answer
-    // different questions and only the owned-item one is shared.
+    // ONE PICK RULE: the delta names the same row the checklist and the
+    // optimizer draw for the group (`_pickFromGroup` → `GearKit.pickLayerItem`).
+    // The private copy this replaced could name a different member of a layer
+    // than the one the pack actually wrote after the mode switch.
     var pickOfLayer = function (group, mode) {
-      var lighter = null;
-      for (var gi = 0; gi < group.length; gi++) {
-        if (!lighter || _parseGrams(group[gi].wt) < _parseGrams(lighter.wt)) lighter = group[gi];
-      }
-      if (mode === 'ultralight') return lighter;
-      for (var fi = 0; fi < group.length; fi++) {
-        if (group[fi].recommended === true) return group[fi];
-      }
-      return lighter;
+      return _pickFromGroup(group, mode);
     };
     var picksOf = function (plan, mode) {
       var out = {};
