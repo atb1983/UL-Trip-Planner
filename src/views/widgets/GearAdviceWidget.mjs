@@ -37,7 +37,7 @@ import { _esc, _fmtWt, _gearMode, _strategyModeDelta, gearPackChecklistProgress,
   _catOrder, _catKey, _catLabel, _isPluginEnabled,
   gearPackPlanRowNames, _readDraft, _getAllClosetItems, _getPackedState, _gk, gearPackLighterSwaps,
   _normGearName, _subCaption, _checklistPresentSet, gearPackDrawnSubjectSet, LAYER_CLS_SUB, _thumb,
-  _itemVisual } from '/js/widgets/GearPackCore.mjs';
+  _itemVisual, _accessorySubForName } from '/js/widgets/GearPackCore.mjs';
 import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
 // The day's dark window, from the ONE owner of the rule (GearKit), reached
 // through GearPackCore's `_gk` seam — the same bridge every weight read in this
@@ -959,6 +959,172 @@ function _swapVisual(item, name, catKey) {
   }
 }
 
+/** The shared modal CSS for the single-pair dialog and the full Ultralight
+ *  swap list, so the two surfaces keep one visual language. */
+function _swapDialogCss() {
+  return '<style>'
+    + '.gpa-sd{display:flex;flex-direction:column;gap:10px;padding:4px 2px;}'
+    + '.gpa-sd-pair{display:flex;flex-direction:column;gap:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.07);}'
+    + '.gpa-sd-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);}'
+    + '.gpa-sd-item--to{background:rgba(16,185,129,0.07);border-color:rgba(16,185,129,0.28);}'
+    + '.gpa-sd-vis{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:10px;overflow:hidden;background:rgba(255,255,255,0.06);font-size:24px;line-height:1;}'
+    + '.gpa-sd-vis-img{width:100%;height:100%;object-fit:cover;display:block;}'
+    + '.gpa-sd-id{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px;}'
+    + '.gpa-sd-k{font-size:10px;font-weight:800;letter-spacing:0.07em;text-transform:uppercase;color:var(--text-tertiary,#94a3b8);}'
+    + '.gpa-sd-name{font-size:13px;font-weight:700;line-height:1.3;color:var(--text-primary,#f8fafc);}'
+    + '.gpa-sd-facts{font-size:11.5px;line-height:1.35;color:var(--text-secondary,#cbd5e1);}'
+    + '.gpa-sd-arrow{align-self:center;color:var(--text-tertiary,#94a3b8);font-size:14px;line-height:1;}'
+    + '.gpa-sd-save{align-self:flex-start;display:inline-flex;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.14);color:var(--success,#34d399);font-size:11px;font-weight:700;}'
+    + '.gpa-sd-why{margin:0;padding:12px 14px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.22);color:var(--text-primary,#f8fafc);font-size:13px;line-height:1.5;font-weight:500;}'
+    + '.gpa-sd-total{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(16,185,129,0.10);border:1px solid rgba(16,185,129,0.24);}'
+    + '.gpa-sd-total .gpa-sd-save{align-self:center;}'
+    + '@media (max-width:380px){.gpa-sd-item{flex-wrap:wrap;}}'
+    + '</style>';
+}
+
+/** One slot key for pairing a Recommended drop with its Ultralight pick. */
+function _ultraSwapSlotKey(row) {
+  var r = row || {};
+  var cat = '';
+  try { cat = _catKey(r.cat || '') || String(r.cat || ''); } catch (_) { cat = String(r.cat || ''); }
+  var layer = String(r.layer || '');
+  if (!cat || !layer) return '';
+  var key = cat + '::' + layer;
+  if (cat === 'Clothing' && layer === 'acc') {
+    var sub = '';
+    try { sub = _accessorySubForName(r.name) || ''; } catch (_) { sub = ''; }
+    if (sub) key += '::' + sub;
+  }
+  return key;
+}
+
+/** Pair the delta's drops with its additions by slot, keep leftovers honest,
+ *  and state the net saving the chip priced. Every drop/add is included, so
+ *  the rows always add up to the headline number. */
+function _ultraSwapPairs(delta) {
+  var drops = Array.isArray(delta && delta.dropped) ? delta.dropped.slice() : [];
+  var adds = Array.isArray(delta && delta.added) ? delta.added.slice() : [];
+  var dropKeys = drops.map(_ultraSwapSlotKey);
+  var used = {};
+  var pairs = [];
+  var i, d;
+  for (i = 0; i < adds.length; i++) {
+    var add = adds[i] || {};
+    var addKey = _ultraSwapSlotKey(add);
+    var matched = -1;
+    if (addKey) {
+      for (d = 0; d < drops.length; d++) {
+        if (used[d] || !dropKeys[d]) continue;
+        if (dropKeys[d] === addKey) { matched = d; break; }
+      }
+    }
+    if (matched !== -1) {
+      used[matched] = true;
+      pairs.push({ from: drops[matched], to: add });
+    } else {
+      pairs.push({ from: null, to: add });
+    }
+  }
+  for (d = 0; d < drops.length; d++) {
+    if (!used[d]) pairs.push({ from: drops[d], to: null });
+  }
+  var total = 0;
+  for (i = 0; i < pairs.length; i++) {
+    var fromWt = Math.abs(Number(pairs[i].from && pairs[i].from.wt) || 0);
+    var toWt = Math.abs(Number(pairs[i].to && pairs[i].to.wt) || 0);
+    pairs[i].saveG = fromWt - toWt;
+    total += pairs[i].saveG;
+  }
+  pairs.sort(function (a, b) { return Math.abs(b.saveG) - Math.abs(a.saveG); });
+  var deltaG = Number(delta && delta.dwG);
+  // delta.dwG is (ultralight - recommended); a saving is its negation.
+  var savingG = isFinite(deltaG) ? -deltaG : total;
+  return { pairs: pairs, savingG: savingG };
+}
+
+/** The full Ultralight comparison: every swap behind the chip's saving, in the
+ *  same pair-card language as "Swap in detail". */
+function openGearAdviceUltraSwapsDialog(delta) {
+  if (!delta) return false;
+  var model = _ultraSwapPairs(delta);
+  if (!model.pairs.length && !(Math.abs(model.savingG) > 0)) return false;
+  var totalTxt = model.savingG > 0
+    ? _t('widget.gearPack.advice.swapWhySave', 'Saves {wt}', { wt: _fmtWt(model.savingG) })
+    : (model.savingG < 0
+      ? _t('widget.gearPack.advice.swapDetailHeavier', 'Adds {wt}', { wt: _fmtWt(Math.abs(model.savingG)) })
+      : '');
+  var html = '<div class="gpa-sd gpa-sd--list" data-gpa-ultra-swaps="1">'
+    + _swapDialogCss();
+  if (totalTxt) {
+    html += '<div class="gpa-sd-total" data-gpa-ultra-total="' + Math.round(model.savingG) + '">'
+      + '<span class="gpa-sd-k">' + _esc(_t('widget.gearPack.advice.ultraSwapsTotal', 'Total saving')) + '</span>'
+      + '<span class="gpa-sd-save">' + _esc(totalTxt) + '</span></div>';
+  }
+  for (var i = 0; i < model.pairs.length; i++) {
+    var pair = model.pairs[i];
+    var from = pair.from || null;
+    var to = pair.to || null;
+    var fromName = String((from && from.name) || '');
+    var toName = String((to && to.name) || '');
+    var fromItem = fromName ? _closetItemByName(fromName) : null;
+    var toItem = toName ? _closetItemByName(toName) : null;
+    var fromCat = '';
+    try {
+      fromCat = _catKey((fromItem && (fromItem.category || fromItem.cat)) || (from && from.cat) || '') || '';
+    } catch (_) { fromCat = ''; }
+    var toCat = '';
+    try {
+      toCat = _catKey((toItem && (toItem.category || toItem.cat)) || (to && to.cat) || '') || '';
+    } catch (_) { toCat = ''; }
+    var fromRef = fromItem || (from ? { name: fromName, category: fromCat, weight: from.wt } : null);
+    var toRef = toItem || (to ? { name: toName, category: toCat, weight: to.wt } : null);
+    var fromFacts = from ? _swapFacts(fromRef, from.wt) : { wt: 0, text: '' };
+    var toFacts = to ? _swapFacts(toRef, to.wt) : { wt: 0, text: '' };
+    var saveG = Number(pair.saveG) || 0;
+    var saveTxt = saveG > 0
+      ? _t('widget.gearPack.advice.swapWhySave', 'Saves {wt}', { wt: _fmtWt(saveG) })
+      : (saveG < 0
+        ? _t('widget.gearPack.advice.swapDetailHeavier', 'Adds {wt}', { wt: _fmtWt(Math.abs(saveG)) })
+        : '');
+    html += '<div class="gpa-sd-pair" data-gpa-ultra-pair="' + i + '">';
+    if (from) {
+      html += '<div class="gpa-sd-item">'
+        + '<span class="gpa-sd-vis" aria-hidden="true">' + _swapVisual(fromItem, fromName, fromCat) + '</span>'
+        + '<div class="gpa-sd-id">'
+        + '<span class="gpa-sd-k">' + _esc(_t('widget.gearPack.advice.swapDetailNow', 'In your pack now')) + '</span>'
+        + '<span class="gpa-sd-name">' + _esc(fromName) + '</span>'
+        + (fromFacts.text ? '<span class="gpa-sd-facts">' + _esc(fromFacts.text) + '</span>' : '')
+        + '</div></div>';
+    }
+    if (from && to) html += '<span class="gpa-sd-arrow" aria-hidden="true">\u2193</span>';
+    if (to) {
+      html += '<div class="gpa-sd-item gpa-sd-item--to">'
+        + '<span class="gpa-sd-vis" aria-hidden="true">' + _swapVisual(toItem, toName, toCat) + '</span>'
+        + '<div class="gpa-sd-id">'
+        + '<span class="gpa-sd-k">' + _esc(_t('widget.gearPack.advice.swapDetailNext', 'Takes its place')) + '</span>'
+        + '<span class="gpa-sd-name">' + _esc(toName) + '</span>'
+        + (toFacts.text ? '<span class="gpa-sd-facts">' + _esc(toFacts.text) + '</span>' : '')
+        + '</div></div>';
+    }
+    if (saveTxt) html += '<span class="gpa-sd-save">' + _esc(saveTxt) + '</span>';
+    html += '</div>';
+  }
+  html += '</div>';
+  var title = _t('widget.gearPack.delta.title', 'Ultralight vs Recommended');
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
+      window.globalShowSharedModal({
+        id: 'gpa-ultra-swaps',
+        icon: '\u21C4',
+        title: title,
+        bodyHtml: html
+      });
+      return true;
+    }
+  } catch (_) { /* no modal seam — the optimizer comparison remains the fallback */ }
+  return false;
+}
+
 /** The pair, in one dialog: what the row trades for what, each with its own
  *  picture and facts, and one OK (user request 2026-12-13: tapping the swap row
  *  "should be a similar dialog … including their images or emojis … add an OK
@@ -980,21 +1146,7 @@ function _openSwapDetailDialog(swap, risk) {
     ? _t('widget.gearPack.advice.swapWhySave', 'Saves {wt}', { wt: _fmtWt(saved) })
     : (saved < 0 ? _t('widget.gearPack.advice.swapDetailHeavier', 'Adds {wt}', { wt: _fmtWt(Math.abs(saved)) }) : '');
   var body = '<div class="gpa-sd">'
-    + '<style>'
-    + '.gpa-sd{display:flex;flex-direction:column;gap:10px;padding:4px 2px;}'
-    + '.gpa-sd-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);}'
-    + '.gpa-sd-item--to{background:rgba(16,185,129,0.07);border-color:rgba(16,185,129,0.28);}'
-    + '.gpa-sd-vis{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:10px;overflow:hidden;background:rgba(255,255,255,0.06);font-size:24px;line-height:1;}'
-    + '.gpa-sd-vis-img{width:100%;height:100%;object-fit:cover;display:block;}'
-    + '.gpa-sd-id{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px;}'
-    + '.gpa-sd-k{font-size:10px;font-weight:800;letter-spacing:0.07em;text-transform:uppercase;color:var(--text-tertiary,#94a3b8);}'
-    + '.gpa-sd-name{font-size:13px;font-weight:700;line-height:1.3;color:var(--text-primary,#f8fafc);}'
-    + '.gpa-sd-facts{font-size:11.5px;line-height:1.35;color:var(--text-secondary,#cbd5e1);}'
-    + '.gpa-sd-arrow{align-self:center;color:var(--text-tertiary,#94a3b8);font-size:14px;line-height:1;}'
-    + '.gpa-sd-save{align-self:flex-start;display:inline-flex;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.14);color:var(--success,#34d399);font-size:11px;font-weight:700;}'
-    + '.gpa-sd-why{margin:0;padding:12px 14px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.22);color:var(--text-primary,#f8fafc);font-size:13px;line-height:1.5;font-weight:500;}'
-    + '@media (max-width:380px){.gpa-sd-item{flex-wrap:wrap;}}'
-    + '</style>'
+    + _swapDialogCss()
     + '<div class="gpa-sd-item">'
     + '<span class="gpa-sd-vis" aria-hidden="true">' + _swapVisual(fromItem, swap.name, fromCat) + '</span>'
     + '<div class="gpa-sd-id">'
@@ -2911,5 +3063,5 @@ function unmountGearPackAdvice(hostEl) {
 export {
   mountGearPackAdvice, unmountGearPackAdvice, buildGearPackAdviceHtml, gearPackAdviceModel,
   applyGearPackAdvice, applyGearPackAdviceStarters, applyGearPackAdviceSwap,
-  gearPackDarkLampRow, gearPackIsLightName
+  gearPackDarkLampRow, gearPackIsLightName, openGearAdviceUltraSwapsDialog
 };
