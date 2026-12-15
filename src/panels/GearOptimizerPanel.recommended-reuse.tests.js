@@ -274,3 +274,67 @@ test('one source of truth: the pack strategy pick and the matrix cell name the S
   assert.equal(staticReuse.name, stat.name,
     'the matrix Static reuse names the same item the pack pick names');
 });
+
+/** The cold-band pair from the report: an owned head hat covers `acc`, an
+ *  owned neck warmer is rated warmer than the band, and an any-temp Running
+ *  Shoes is the only shoe. The live simulator, the full matrix and the pack's
+ *  real trip pick must name the SAME answer for each slot. */
+const COLD_SPLIT_CLOSET = [
+  { name: 'Blue Green Kiprun Running Warm+ v2 Hat', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Head', bestForTemp: 'lt0;range0_2;range2_5;range5_8', bestForActivity: 'any', weight: 18 },
+  { name: 'Blue Neck Warmer Merino', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Neck', bestForTemp: 'range2_5;range5_8;range8_12', bestForActivity: 'any', weight: 54 },
+  { name: 'Running Shoes', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shoes', bestForTemp: 'any', bestForActivity: 'running', weight: 612 },
+];
+
+function renderCold(closet) {
+  const win = H.loadPanel(PANEL, {
+    localStorage: {
+      getItem: (k) => ({
+        td_gop_cat: 'Clothing',
+        td_gop_view: 'table',
+        td_gop_mode: 'recommended',
+        td_gop_sim: '1',
+        td_gop_temp: '-2',
+        td_gop_weather: 'clear',
+        td_gop_style: 'overnight',
+        td_gop_act: 'running',
+      }[k] || null),
+      setItem() {}, removeItem() {},
+    },
+    cachedGearItems: closet,
+    globalShowToast() {}, globalShowConfirmDialogV2() {},
+    globalShowAddGearModalWithPrefilledItem() {}, API: null,
+  });
+  return win.GearOptimizerPanel.getContent({});
+}
+
+function packPickForCold(layerCls, layerKey, accSub) {
+  const pack = loadPackSurface();
+  pack.__store['td_gear_closet'] = JSON.stringify(COLD_SPLIT_CLOSET);
+  const plan = pack.GearKit.strategyPlan('recommended', {
+    tempLow: -2, tempHigh: -2, tempKey: 'lt0', activity: 'running', shape: 'overnight',
+  });
+  const row = pack._ownedRowForSlot('Clothing', layerCls, plan, 'recommended', layerKey, true, accSub || '', null);
+  return row ? { name: row.item.name, reuse: !!row.reuse } : null;
+}
+
+test('one source of truth: cold-band Neck and any-temp Shoes match between the matrix and the pack pick', () => {
+  const html = renderCold(COLD_SPLIT_CLOSET);
+
+  const shoes = packPickForCold('shoes', 'shoes', '');
+  assert.ok(shoes && shoes.name === 'Running Shoes' && shoes.reuse === false,
+    'the pack answers the shoes slot with the any-temp owned Running Shoes as a direct hit (got ' + JSON.stringify(shoes) + ')');
+  assert.match(html, /<span class="gop-c-name">Running Shoes<\/span>/,
+    'the matrix Shoes cell names the same owned Running Shoes');
+  assert.equal(reuseChipFor(html, 'shoes'), null,
+    'and does not draw it as a reuse chip');
+
+  const neck = packPickForCold('accessory', 'acc', 'Neck');
+  assert.ok(neck && neck.name === 'Blue Neck Warmer Merino' && neck.reuse === true,
+    'the pack answers the Neck slot with the owned warm-rated neck warmer as reuse (got ' + JSON.stringify(neck) + ')');
+  const neckReuse = reuseChipFor(html, 'acc');
+  assert.ok(neckReuse !== null, 'the matrix Neck cell draws its reuse chip');
+  assert.equal(neckReuse.name, neck.name,
+    'the matrix Neck reuse names the same item the pack pick names');
+  assert.ok(html.indexOf('data-chip-sug="Buff / Neck Gaiter"') !== -1,
+    'and the risky reuse keeps the catalog Neck Gaiter suggestion beside it');
+});

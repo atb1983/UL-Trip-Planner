@@ -19087,13 +19087,12 @@ async function runTests() {
           + pctOfGauge(reuseGauge) + '% vs ' + pctOfGauge(withoutReuseGauge) + '% without it)');
       const reuseHeaderCounts = (reuseSlot.innerHTML.match(/<th[^>]*>.*?<span class="gop-col-count">(\d+)<\/span><\/th>/g) || [])
         .map((header) => Number((header.match(/gop-col-count">(\d+)/) || [])[1]));
-      // Nine columns: the accessory role is split into Head / Neck, and this
-      // closet's Buff is filed Neck — so its one chip is counted in Neck,
-      // never in Head as well. Head is honestly empty: at 4 °C the catalog's
-      // only accessory answer is that same buff.
+      // Nine columns: the accessory role is split into Head / Neck, and each
+      // column answers its own filing sub — Head names the lightest catalog
+      // beanie, Neck carries the owned buff's reuse chip. Every column carries
+      // exactly one visible chip (no column badge lies about a neighbour's).
       t.assert(reuseHeaderCounts.length === 9
-        && reuseHeaderCounts.filter((count) => count === 0).length === 1
-        && reuseHeaderCounts.filter((count) => count === 1).length === 8,
+        && reuseHeaderCounts.filter((count) => count === 1).length === 9,
         'matrix column badges count the one visible chip per layer, including the reuse chip (got '
           + reuseHeaderCounts.join(',') + ')');
       reuseSlot.querySelector('#btn-open-sim-pack').dispatchEvent(evt('click', { target: reuseSlot.querySelector('#btn-open-sim-pack') }));

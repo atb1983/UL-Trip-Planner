@@ -10770,14 +10770,16 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
         candidates.push(se);
       }
       if (!candidates.length) return null;
-      // WHICH candidate answers a layer is the MODE's question, and it is the
-      // same rule `_strategyModeDelta.pickOfLayer` applies: Ultralight takes the
-      // lightest row, every other mode the catalog's `recommended` row (else the
-      // lightest). Preferring `must` here made the scan name the Recommended pick
-      // in every mode, so a pack switched to Ultralight kept listing Trail Pants
-      // / Shorts, Sun Hoody and Trail Running Shoes with a ✨ RECOMMENDED badge
-      // (user report: "I changed to ultralight mode but it is still showing me
-      // the elements from the recommended mode").
+      // WHICH candidate answers a layer is the ENGINE's question, asked once
+      // (`pickLayerItem`): forecast/severe row, `recommended` flag, specificity,
+      // weight (Ultralight ranks on weight alone). A local copy of this rule is
+      // how the scan named a Softshell the optimizer answered with Full
+      // Technical Shell, and how a pack switched to Ultralight could disagree
+      // with the engine's own projection.
+      var engine = _gk();
+      if (engine && typeof engine.pickLayerItem === 'function') {
+        return engine.pickLayerItem(candidates, gearMode) || candidates[0];
+      }
       var lightest = candidates[0];
       for (var li = 1; li < candidates.length; li++) {
         if (_parseGrams(candidates[li].wt) < _parseGrams(lightest.wt)) lightest = candidates[li];
