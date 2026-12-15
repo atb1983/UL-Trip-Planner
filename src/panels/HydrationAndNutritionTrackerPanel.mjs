@@ -5783,16 +5783,19 @@
    * meals are the planner's best fit, and "Recommendations only" must not hide
    * a recommendation the user has already saved a copy of under their own id.
    */
-  function _modeAllows(meal) {
+  function _modeAllows(meal, opts) {
     if (!meal) return false;
+    var ignoreUiFilters = !!(opts && opts.ignoreUiFilters);
     // Cooking mode first: it is the harder constraint of the two (a cold-soak
     // trip cannot use a hot meal however well it fits), and a meal that cannot
     // be cooked is not an option at all.
-    if (_fuel === 'cold' && meal.kind !== 'cold') return false;
-    if (_fuel === 'hot' && meal.kind !== 'hot') return false;
-    if (_fuel === 'nocook' && meal.kind !== 'nocook') return false;
-    if (_mode === 'myMealsOnly') return meal.userOwned === true;
-    if (_mode === 'recommendations') return meal.userOwned !== true;
+    if (!ignoreUiFilters) {
+      if (_fuel === 'cold' && meal.kind !== 'cold') return false;
+      if (_fuel === 'hot' && meal.kind !== 'hot') return false;
+      if (_fuel === 'nocook' && meal.kind !== 'nocook') return false;
+      if (_mode === 'myMealsOnly') return meal.userOwned === true;
+      if (_mode === 'recommendations') return meal.userOwned !== true;
+    }
     return true;
   }
 
@@ -5925,8 +5928,9 @@
       // A pick the surface no longer admits — a hot meal after the trip switched
       // to cold soak, a recommendation the user hid — cannot stay in a day the
       // fill is about to describe. It leaves WITH its pack row, or the checklist
-      // would carry food this trip will not eat.
-      if (!_modeAllows(meal) || off[meal.id] || _fillPrepBlocked(meal)) {
+      // would carry food this trip will not eat. Auto-fill ignores UI show/cooking
+      // filters (user request) but still drops dismissed/prep-blocked meals.
+      if (!_modeAllows(meal, { ignoreUiFilters: true }) || off[meal.id] || _fillPrepBlocked(meal)) {
         try { M.setSelectionCount(tripKey, id, 0); } catch (_) { /* already gone */ }
         delete sel[id];
         try { if (_packAvailable()) _removeFromPack(meal, { silent: true }); } catch (_) { /* no pack */ }
@@ -5942,11 +5946,12 @@
     var days = Math.max(1, Number(plan.days) || 1);
     // The ideas a meal time may draw on, in fit order. ONE filter for both paths
     // below, so the day path cannot admit a meal the trip path would skip (a
-    // dismissed recommendation, a hot meal on a cold-soak trip).
+    // dismissed recommendation, a hot meal on a cold-soak trip). Auto-fill
+    // ignores UI show/cooking filters (user request).
     function bestIdeas(slot) {
       var ideas = ((slot && slot.ideas) || []).filter(function (idea) {
         var m = idea && idea.meal;
-        return !!(m && !off[m.id] && _modeAllows(m));
+        return !!(m && !off[m.id] && _modeAllows(m, { ignoreUiFilters: true }));
       });
       // SUITABILITY is the plan's own verdict (`MealPlanner.suitabilityFor`:
       // activity, stove, temperature), decided once in the engine rather than
