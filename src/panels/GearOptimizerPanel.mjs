@@ -3305,7 +3305,7 @@
     // removal lives in that popover's Remove action (same confirm + delete
     // seam), so nothing nested needs its own focus handling here.
     return '<span class="gop-chip' + (isAny ? ' gop-chip-any' : '') + '" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" title="' + _esc(item.name) + ' ' + _t('panel.gearOptimizer.clickForOptions', '· click for item options') + '">' +
-      '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
+
       (isAny ? '<span class="gop-any-tag">' + _esc(_anyLabel(item)) + '</span>' : '') +
       '<span class="gop-c-ico">' + _itemVisual(item, fallbackIco) + '</span>' +
       // gop-c-main: icon left, vertically centred; name on top, weight as
@@ -3320,7 +3320,7 @@
   function _sugChipHtml(s, catIcon) {
     var barCls = _tempBarStyle(s.temp);
     return '<span class="gop-chip gop-chip-sug" data-chip-sug="' + _esc(s.name) + '" data-chip-layer="' + _esc(s.layer) + '" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" title="' + _esc(s.name) + ' · recommended — not in your closet ' + _t('panel.gearOptimizer.clickForOptions', '· click for item options') + '">' +
-      '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
+
       // Badges first, then the icon — same order as the ANY-group chips
       // (user request: badges before icon everywhere). Suggestions are by
       // definition NOT in the closet, so the purple NOT-IN-CLOSET badge
@@ -3352,7 +3352,7 @@
       ? _esc(item.name) + ' · no Sleep > ' + _esc(sleepLabel || item.layer) + ' in your closet — wear these to sleep ' + _t('panel.gearOptimizer.clickForOptions', '· click for item options')
       : _esc(item.name) + ' · already in your closet — rated for ' + _esc(_actLabels(item)) + ', works here too ' + _t('panel.gearOptimizer.clickForOptions', '· click for item options');
     return '<span class="gop-chip gop-chip-reuse" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" title="' + title + '">' +
-      '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
+
       '<span class="gop-c-badge gop-b-reuse">' + (crossCat ? '🛌 ' + _t('panel.gearOptimizer.sleepBadge', 'sleep') : _t('panel.gearOptimizer.reuseBadge', 'reuse')) + '</span>' +
       '<span class="gop-c-ico">' + _itemVisual(item, catIcon) + '</span>' +
       '<span class="gop-c-main">' +
@@ -3366,7 +3366,7 @@
   function _kitChipHtml(item, catIcon) {
     var barCls = _tempBarStyle(item.temp);
     return '<span class="gop-chip" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" title="' + _esc(item.name) + ' ' + _t('panel.gearOptimizer.clickForOptions', '· click for item options') + '">' +
-      '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
+
       '<span class="gop-c-ico">' + _itemVisual(item, catIcon) + '</span>' +
       '<span class="gop-c-main">' +
         '<span class="gop-c-name">' + _esc(item.name) + '</span>' +
@@ -3391,7 +3391,7 @@
       + (isReuse && !crossCat ? ' ' + _t('panel.gearOptimizer.reuseBadge', '· reuse — already in your closet') : '')
       + ' ' + _t('panel.gearOptimizer.clickForOptions', '· click for item options');
     return '<span class="gop-chip' + (isSug ? ' gop-chip-sug' : '') + (isReuse ? ' gop-chip-reuse' : '') + '" ' + chipData + ' tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" title="' + title + '">' +
-      '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
+
       // NO per-chip feather (user request). In Ultralight EVERY chip is the
       // lightest pick, so the badge carried no information the mode did not
       // already state — and it spent the scarce horizontal room in a chips row
@@ -3420,7 +3420,7 @@
     var isAny = item.temp.indexOf('any') !== -1 || item.act.indexOf('any') !== -1;
     var barCls = _tempBarStyle(item.temp);
     return '<span class="gop-chip' + (isAny ? ' gop-chip-any' : '') + '" data-chip-id="' + item.id + '" data-chip-layer="' + _esc(item.layer) + '" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" title="' + _esc(item.name) + (isAny ? ' · ' + _anyLabel(item) + ' — counts everywhere ' + _t('panel.gearOptimizer.clickForOptions', '· click for item options') : ' ' + _t('panel.gearOptimizer.clickForOptions', '· click for item options')) + '">' +
-      '<span class="chip-temp-bar" style="' + barCls + '"></span>' +
+
       (isAny ? '<span class="gop-any-tag">' + _esc(_anyLabel(item)) + '</span>' : '') +
       '<span class="gop-c-ico">' + _itemVisual(item, catIcon) + '</span>' +
       '<span class="gop-c-main">' +

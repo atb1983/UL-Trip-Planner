@@ -21663,17 +21663,7 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
     const slot = createMockElement('div');
     win.GearOptimizerPanel.mount(slot, {});
     const chips = slot.querySelectorAll('.chip-temp-bar');
-    t.assert(chips.length > 0, 'chips render the temperature micro-bar');
-    let allInline = true;
-    let hasCssClass = false;
-    for (const c of chips) {
-      const style = (c._attrs && c._attrs.style) || c.getAttribute('style') || '';
-      if (style.indexOf('background:') === -1) allInline = false;
-      const cls = (c._attrs && c._attrs.class) || c.getAttribute('class') || '';
-      if (cls.indexOf('bar-') !== -1) hasCssClass = true;
-    }
-    t.assert(allInline, 'every chip-temp-bar carries an inline background from GearKit');
-    t.assert(!hasCssClass, 'no chip-temp-bar references the removed .bar-* CSS palette');
+    t.assert(chips.length === 0, 'optimizer chips no longer render the temperature micro-bar (user request)');
   });
 
   await tester.group('AchievementsPanel: grid/list views (3D Flow removed), unlocked-only filter, formatted dates & detail subpanel without share', async (t) => {
