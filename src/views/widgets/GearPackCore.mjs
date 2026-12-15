@@ -6151,9 +6151,22 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     var key = [tempLow, tempHigh, rain, wind, act, shape, mode, uvi, precipMm, snowMm, hotMeals ? 'hot' : ''].join('|');
     if (_tripPlanCache && _tripPlanCache.key === key) return _tripPlanCache.plan;
     if (_tripPlanCacheByKey[key]) return _tripPlanCacheByKey[key];
+    // The card's FEEL pill prints the selected feel rounded to whole degrees
+    // (`Math.round`, see _getWeather). The plan must use that same displayed
+    // number for its band: a 4.5 °C real feel reads as 5 °C on the card, yet
+    // the raw value fell in the 1–4 °C band and the checklist built the colder
+    // list while the Gear Optimizer's 5–8 °C row showed the 5 °C one (user
+    // report 2026-12-15). Only the BAND reads the rounded value; the raw low
+    // still drives the weather rules.
+    var bandTemp = null;
+    if (tempLow != null && isFinite(Number(tempLow))) bandTemp = Math.round(Number(tempLow));
+    else if (tempHigh != null && isFinite(Number(tempHigh))) bandTemp = Math.round(Number(tempHigh));
+    var bandKey = (bandTemp != null && typeof gk.bandForTemp === 'function')
+      ? gk.bandForTemp(bandTemp) : null;
     var plan = gk.strategyPlan(mode, {
       tempLow: tempLow,
       tempHigh: tempHigh,
+      tempKey: bandKey != null ? bandKey : undefined,
       activity: act,
       hotMeals: hotMeals,
       // The UV index rides the structured forecast as well as its own field:
