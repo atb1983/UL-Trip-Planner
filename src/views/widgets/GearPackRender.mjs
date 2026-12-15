@@ -3964,6 +3964,30 @@ function _buildFilterBar(categorized, rowCounts, activeFilter) {
         if (hk === 'cookWater' || hk === 'petWater') shares[hk] = planHydList[wi2];
       }
       if (wAt === -1 || (!shares.cookWater && !shares.petWater)) return;
+      // The main row should show TOTAL water carry (drinking + cook/soak + pet),
+      // matching the Hydration & Nutrition plan's Water Carry figure.
+      var waterEntry = planHydList[wAt] || {};
+      var extraL = 0;
+      var extraG = 0;
+      function _shareL(entry) {
+        if (!entry) return 0;
+        var g = Math.max(0, Number(entry.grams) || 0);
+        if (g > 0) return g / 1000;
+        var m = String(entry.name || '').match(/(\d+(?:\.\d+)?)\s*L\b/i);
+        return m ? Number(m[1]) || 0 : 0;
+      }
+      if (shares.cookWater) { extraL += _shareL(shares.cookWater); extraG += Math.max(0, Number(shares.cookWater.grams) || 0); }
+      if (shares.petWater) { extraL += _shareL(shares.petWater); extraG += Math.max(0, Number(shares.petWater.grams) || 0); }
+      if (extraL > 0) {
+        var baseL = _shareL(waterEntry);
+        var totalL = Math.round((baseL + extraL) * 10) / 10;
+        var totalG = Math.round((Math.max(0, Number(waterEntry.grams) || 0) + extraG));
+        var baseName = String(waterEntry.name || 'Water Carry').replace(/\s+\d+(?:\.\d+)?\s*L\s*$/i, '').trim() || 'Water Carry';
+        planHydList[wAt] = Object.assign({}, waterEntry, {
+          name: baseName + ' ' + totalL.toFixed(1) + 'L',
+          grams: totalG > 0 ? totalG : waterEntry.grams
+        });
+      }
       var lines = (shares.cookWater ? _planShareLineHtml('cook', shares.cookWater) : '')
         + (shares.petWater ? _planShareLineHtml('pet', shares.petWater) : '');
       // The two shares are the breakdown of the carry above them, so they are
