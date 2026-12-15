@@ -464,9 +464,8 @@
    (max 340px, matching .gc-empty-desc) and every button stretches to
    100% of it, so "Add New Item" and "Import Data" are always the SAME
    width (AGENTS.md §5.2 — consistent, predictable touch targets). */
-.gc-empty-actions { display: flex; flex-direction: column; gap: 12px; align-items: stretch; width: 100%; max-width: 340px; margin-left: auto; margin-right: auto; position: relative; }
+.gc-empty-actions { display: flex; flex-direction: column; gap: 12px; align-items: stretch; width: 100%; max-width: 520px; margin-left: auto; margin-right: auto; position: relative; }
 .gc-empty-actions .gc-empty-add {
-  width: 100%; max-width: 100%; align-self: stretch;
   box-sizing: border-box; white-space: normal; text-align: center;
 }
 /* The ＋ on the empty-state CTA is a TEXT plus, not the coloured emoji ➕
@@ -527,7 +526,7 @@
   box-shadow: 0 6px 18px color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent);
 }
 .gc-empty-actions-row { display: flex; gap: 10px; width: 100%; justify-content: center; flex-wrap: wrap; }
-.gc-empty-actions-row .btn-can { width: auto !important; flex: 0 1 auto !important; max-width: 100% !important; }
+.gc-empty-actions-row .btn-can { width: auto !important; flex: 1 1 150px !important; max-width: 100% !important; }
 @media (prefers-reduced-motion: reduce) {
   .gc-empty-ico { animation: none; }
 }
