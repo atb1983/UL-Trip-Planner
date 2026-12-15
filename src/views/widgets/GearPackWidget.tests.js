@@ -26339,6 +26339,15 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(JSON.stringify(written.map(norm).sort()) === JSON.stringify(names.map(norm).sort()),
       'the press writes exactly the sheet rows (got: ' + JSON.stringify(written)
         + '; sheet: ' + JSON.stringify(names) + ')');
+    // …and the card on the next paint draws that list, not the optional belt
+    // row as a 21st row beside it.
+    const after = buildSandbox({ gear: [], storage: Object.assign({}, storage) });
+    vm.runInContext(stripEsm(mjsSrc), after.sandbox);
+    const slot2 = buildMockSlot();
+    after.sandbox.window.mountGearPackWidget(slot2);
+    const html = String(slot2._innerHTML);
+    t.assert(!/data-gp-item="Waist Black Sport Belt"/.test(html),
+      'the card after the press does not draw the belt row');
   });
 
   return tester.report();
