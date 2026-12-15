@@ -7286,6 +7286,34 @@ async function runTests() {
       'a row that IS on the checklist still gets its lighter alternative (got ' + JSON.stringify(swaps) + ')');
   });
 
+  // A GAP-FILL RECOMMENDATION IS DRAWN, NOT CHECKED (user report 2026-12-14:
+  // "pack advice mentions items that are not in my gear checklist for swapping
+  // for a new lighter item"). The list draws the trip's gap-fill rows with
+  // `_gapFill`; they count in the pack's subject, but a swap replaces a row the
+  // user PUT there, so they never become swap sources.
+  await tester.group('gearPackLighterSwaps ignores gap-fill recommendation rows', function (t) {
+    const storage = {
+      td_gear_closet: JSON.stringify([
+        { name: 'Backpack Black/Blue Aonijie Running 18L Fastpacking', category: 'Backpack', subcategory: 'Backpack>Pack', weight: 325 },
+        { name: 'Daypack 20\u201325 L', category: 'Backpack', subcategory: 'Backpack>Pack', weight: 450 },
+        { name: 'Foldable Bag Backpack Black Decathlon 5L', category: 'Backpack', subcategory: 'Backpack>Pack', weight: 40 },
+      ]),
+      td_gear_checklist: JSON.stringify({ 'Backpack Black/Blue Aonijie Running 18L Fastpacking': true }),
+    };
+    const drawn = buildCore({ storage });
+    drawn.api._setRenderedSubjectRows([
+      { name: 'Backpack Black/Blue Aonijie Running 18L Fastpacking', category: 'Backpack', subcategory: 'Backpack>Pack', weight: 325 },
+      { _name: 'Daypack 20\u201325 L', name: 'Daypack 20\u201325 L', category: 'Backpack', subcategory: 'Backpack>Pack', weight: 450, _gapFill: true },
+    ]);
+    const swaps = drawn.api.gearPackLighterSwaps();
+    t.assert(!swaps.some(function (s) { return s.name === 'Daypack 20\u201325 L'; }),
+      'a gap-fill recommendation is never a swap source (got ' + JSON.stringify(swaps) + ')');
+    t.assert(swaps.some(function (s) {
+      return s.name === 'Backpack Black/Blue Aonijie Running 18L Fastpacking'
+        && s.to === 'Foldable Bag Backpack Black Decathlon 5L';
+    }), 'the checklist backpack is the swap source, with its own lighter pick (got ' + JSON.stringify(swaps) + ')');
+  });
+
   // A DIFFERENT SUBCATEGORY IS A DIFFERENT JOB (user report 2026-12-13: "why it
   // is suggesting me to swap an item from a clothing->active layer with a
   // clothing->gloves subcategory? this is wrong for sure"). The role's
