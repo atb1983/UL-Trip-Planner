@@ -7314,6 +7314,37 @@ async function runTests() {
     }), 'the checklist backpack is the swap source, with its own lighter pick (got ' + JSON.stringify(swaps) + ')');
   });
 
+  // NO SECOND PACK RECOMMENDATION BESIDE THE RECOMMENDED ONE (user report
+  // 2026-12-14: "why the autofill -> recommendations it is adding multiple items
+  // for the same subcategory? in the gear optimizer it shows correctly"). The
+  // gap scan vetoes a pack that cannot hold the trip — but a row the list
+  // already badges as the recommendation answers the role; the scan must not
+  // draw a second pack row beside it. An UNBADGED pack that cannot hold the trip
+  // still leaves the gap row (the 8 L pack report).
+  await tester.group('a pack the list already recommends closes the carry gap', function (t) {
+    const wx = { tempLow: 14, tempHigh: 22, rain: 0 };
+    const draft = { activity: 'hiking' };
+    const tinyPack = {
+      name: 'Yellow Running backpack 8l', category: 'Backpack', subcategory: 'Backpack>Pack',
+      weight: 100, comfortWeightG: 200, isBackpack: true,
+    };
+    const api = buildCore({}).api;
+    const recWord = (typeof api._recTierValue === 'function') ? api._recTierValue('RECOMMENDED') : 'Recommended';
+    const bagRows = function (rows) {
+      return (rows || []).filter(function (r) {
+        return r && /^(daypack|backpack|pack)\b/i.test(String(r._name || r.name || ''))
+          && /backpack/i.test(String(r.category || ''));
+      });
+    };
+    const badged = Object.assign({}, tinyPack, { _badge: recWord });
+    const withBadge = bagRows(api._detectMissingMandatory([badged], wx, draft));
+    t.assert(withBadge.length === 0,
+      'a pack row the list already recommends leaves no second pack gap row (got ' + JSON.stringify(withBadge.map(function (r) { return r._name || r.name; })) + ')');
+    const withoutBadge = bagRows(api._detectMissingMandatory([tinyPack], wx, draft));
+    t.assert(withoutBadge.length > 0,
+      'an unbadged pack that cannot hold the trip still leaves the gap row (got ' + JSON.stringify(withoutBadge) + ')');
+  });
+
   // A DIFFERENT SUBCATEGORY IS A DIFFERENT JOB (user report 2026-12-13: "why it
   // is suggesting me to swap an item from a clothing->active layer with a
   // clothing->gloves subcategory? this is wrong for sure"). The role's
