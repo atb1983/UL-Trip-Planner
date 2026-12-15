@@ -11169,7 +11169,17 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
           if (!covItem) continue;
           if (!(_satisfiesLayer(covItem, layerObj.cls, rank, winCat)
             || (winCat === 'Sleep' && kl === 'acc' && _isAnyTempSleepAccessory(covItem)))) continue;
-          if (covLoadG != null && !_packHoldsTrip(covItem, covLoadG)) continue;
+          if (covLoadG != null && !_packHoldsTrip(covItem, covLoadG)) {
+            // …EXCEPT A ROW THE LIST ALREADY RECOMMENDS (user report
+            // 2026-12-14: the recommended pack and a missing daypack row stood
+            // in the same subcategory, while the optimizer drew one). A row
+            // the list itself badges as the recommendation is the list's
+            // statement for this role; asking again beside it is the second
+            // recommendation in one section. The veto still applies to an
+            // owned pack the list does NOT badge (the 8 L pack report).
+            var covRecWord = _recTierValue('RECOMMENDED');
+            if (!(covItem._badge === covRecWord || covItem._recPick === true)) continue;
+          }
           covered = true; break;
         }
         if (covered) continue;
