@@ -2425,7 +2425,12 @@
     // so a suggestion the cell would NOT render is not coverage either, and
     // the SAME requirement scope the reuse fill above reads.
     var sugs = [];
-    if (scopeAdmits && (_mode === 'recommended' || _mode === 'ultralight')) {
+    // A KIT CATEGORY HAS NO REQUIRED-LAYER LADDER. Its catalog suggestions are
+    // keyed by the trip's weather / shape / activity instead (Backpack's wet
+    // pack liner and cover, the shelter systems, the optional poles), so the
+    // requirement scope must not empty those columns now that every category
+    // renders the matrix. Only the shape trim still applies.
+    if ((scopeAdmits || (_isKit(catKey) && !shapeExcluded)) && (_mode === 'recommended' || _mode === 'ultralight')) {
       // With the simulator OFF the cell still asks for ITS band × activity, but
       // across the shape axis too: a row that names the trip needing it (the
       // 45–65 L pack, the overnight fleece, the UL sleeping bag's cold bands)
@@ -3253,6 +3258,17 @@
   function _sugPick(list) {
     if (!list || !list.length) return null;
     if (list.length === 1) return list[0];
+    // The trip's SHAPE decides before weight or flags: the closed panel adds
+    // every shape's answers to the cell, and the daypack is lighter than the
+    // 45–65 L pack, so without this an overnight trip was offered the daypack.
+    if (GK && typeof GK.suggestMatchesShape === 'function' && typeof _simShape === 'function') {
+      var shape = _simShape();
+      var shapeFit = [];
+      for (var sk = 0; sk < list.length; sk++) {
+        if (GK.suggestMatchesShape(list[sk], shape)) shapeFit.push(list[sk]);
+      }
+      if (shapeFit.length) list = shapeFit;
+    }
     var wx = [];
     for (var i = 0; i < list.length; i++) {
       if (list[i] && Array.isArray(list[i].weather) && list[i].weather.length) wx.push(list[i]);
@@ -3999,7 +4015,7 @@
       if (!anyItem || anyItem.temp.indexOf('any') === -1) continue;
       var visibleForAct = false;
       for (var anyActIdx = 0; anyActIdx < acts.length; anyActIdx++) {
-        if (_activeAct !== 'all' && acts[anyActIdx].key !== _activeAct) continue;
+        if (_activeAct !== 'all' && acts[anyActIdx].key !== _activeAct && acts[anyActIdx].key !== 'any') continue;
         if (_isPromotedAnySocks(anyItem, simBandKey, acts[anyActIdx].key, viewItems)) continue;
         if (!_matches(anyItem, 'any', acts[anyActIdx].key)) continue;
         visibleForAct = true;
@@ -4051,13 +4067,13 @@
       var anyRow = showAnyGroup;
       if (anyRow) {
         for (var ac = 0; ac < acts.length; ac++) {
-          if (_activeAct !== 'all' && acts[ac].key !== _activeAct) continue;
+          if (_activeAct !== 'all' && acts[ac].key !== _activeAct && acts[ac].key !== 'any') continue;
           countCells.push({ tempKey: _anyRowTempKey(), actKey: acts[ac].key, anyOnly: true });
         }
       }
       for (var ct0 = 0; ct0 < temps.length; ct0++) {
         for (var ac0 = 0; ac0 < acts.length; ac0++) {
-          if (_activeAct !== 'all' && acts[ac0].key !== _activeAct) continue;
+          if (_activeAct !== 'all' && acts[ac0].key !== _activeAct && acts[ac0].key !== 'any') continue;
           countCells.push({ tempKey: temps[ct0].key, actKey: acts[ac0].key, anyOnly: false });
         }
       }
@@ -4105,7 +4121,7 @@
           '<span class="gop-tg-name" style="color:var(--gop-purple)">' + _esc(_t('panel.gearOptimizer.anyTemperature', 'Any temperature')) + '</span>' +
         '</span></td></tr>';
       for (var a = 0; a < acts.length; a++) {
-        if (_activeAct !== 'all' && acts[a].key !== _activeAct) continue;
+        if (_activeAct !== 'all' && acts[a].key !== _activeAct && acts[a].key !== 'any') continue;
         var ar = acts[a];
         html += '<tr class="gop-rule-row gop-tg-any-row">' +
           '<td><div class="gop-cell-combo">' +
@@ -4142,7 +4158,7 @@
         html += '</tr>';
       }
       for (var a2 = 0; a2 < acts.length; a2++) {
-        if (_activeAct !== 'all' && acts[a2].key !== _activeAct) continue;
+        if (_activeAct !== 'all' && acts[a2].key !== _activeAct && acts[a2].key !== 'any') continue;
         var ar2 = acts[a2];
         var st = _coverageState(_activeCat, tr.key, ar2.key);
         var frac = showState ? _coverageFraction(_activeCat, tr.key, ar2.key) : null;
@@ -7716,11 +7732,10 @@
   }
 
   function _fullHtml() {
-    // A kit category that USES the temperature axis renders as the matrix: its
-    // groupings are the only place a band-rated row can be told from an
-    // all-band one. Everything else about the kit split (the role list, its
-    // "always carried / optional" line) is unchanged for `any`-only categories.
-    var kit = _isKit(_activeCat) && !_kitUsesTempAxis(_activeCat);
+    // EVERY category renders the matrix (user request 2026-12-15: the kit role
+    // list shown on Essentials is retired — "use the normal gop-matrix-view,
+    // and use the matrix for any category").
+    var kit = false;
     var filtered = _activeAct !== 'all';
     var cov = _coverageParts();
 
@@ -8015,17 +8030,11 @@
     html += ultralightSavingsHtml;
 
     var activeViewHtml = '';
-    if (kit) {
-      activeViewHtml = '<div class="gop-kit-view" id="gop-kit-view">' + _kitHtml() + '</div>' +
-        '<div class="gop-matrix-wrap" id="gop-matrix-view" hidden>' + simNoticeHtml + '<table class="gop-matrix" id="gop-matrix"></table></div>' +
-        '<div class="gop-compact" id="gop-compact-view" hidden></div>';
-    } else if (_viewMode === 'compact') {
+    if (_viewMode === 'compact') {
       activeViewHtml = '<div class="gop-matrix-wrap" id="gop-matrix-view" hidden>' + simNoticeHtml + '<table class="gop-matrix" id="gop-matrix"></table></div>' +
-        '<div class="gop-kit-view" id="gop-kit-view" hidden></div>' +
         '<div class="gop-compact" id="gop-compact-view">' + _compactHtml() + '</div>';
     } else {
       activeViewHtml = '<div class="gop-matrix-wrap" id="gop-matrix-view">' + simNoticeHtml + '<table class="gop-matrix" id="gop-matrix">' + _matrixHtml() + '</table></div>' +
-        '<div class="gop-kit-view" id="gop-kit-view" hidden></div>' +
         '<div class="gop-compact" id="gop-compact-view" hidden></div>';
     }
     // EMPTY VIEW. A search, a quick filter or an activity selection can leave
@@ -8034,7 +8043,11 @@
     // matches nothing" (audit 2026-11-23). Kit lists are excluded: they advise
     // roles, so an empty closet is still an answer there.
     var emptyViewHtml = '';
-    if (!kit) {
+    // A kit category whose matrix already draws catalog advice (Essentials with
+    // an empty closet) is not "empty": it is the catalogue answering. Only a
+    // matrix with nothing to draw gets the empty state.
+    var kitCatEmpty = _isKit(_activeCat);
+    if (!kitCatEmpty || activeViewHtml.indexOf('data-chip-') === -1) {
       var viewPool = _searchFiltered((CATS[_activeCat] || NO_ENTRY).items || []);
       if (!viewPool.length) {
         var narrowedView = _searchQ !== '' || _activeAct !== 'all'

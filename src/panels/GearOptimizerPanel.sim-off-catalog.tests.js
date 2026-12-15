@@ -54,17 +54,15 @@ function kitRoles(cat, state) {
     globalShowAddGearModalWithPrefilledItem() {}, API: null,
   });
   const html = panel.GearOptimizerPanel.getContent({});
-  const start = html.indexOf('id="gop-kit-view"');
-  assert.ok(start !== -1, cat + ': the kit view renders');
-  const end = html.indexOf('id="gop-matrix-view"', start);
-  const kit = html.slice(start, end === -1 ? html.length : end);
+  // Every category renders the matrix (the kit role list is retired); the role
+  // is the layer its chip declares.
+  assert.ok(html.indexOf('id="gop-matrix-view"') !== -1, cat + ': the matrix view renders');
   const roles = {};
-  for (const chunk of kit.split('<div class="gop-role-row"').slice(1)) {
-    const role = /data-gop-role="([^"]+)"/.exec(chunk);
-    const names = roles[role ? role[1] : '?'] = roles[role ? role[1] : '?'] || [];
-    const re = /data-chip-(?:sug|id)="([^"]+)"/g;
-    let m;
-    while ((m = re.exec(chunk))) if (names.indexOf(m[1]) === -1) names.push(m[1]);
+  const re = /data-chip-(?:sug|id)="([^"]+)" data-chip-layer="([^"]+)"/g;
+  let m;
+  while ((m = re.exec(html))) {
+    const names = roles[m[2]] = roles[m[2]] || [];
+    if (names.indexOf(m[1]) === -1) names.push(m[1]);
   }
   return roles;
 }
@@ -72,8 +70,8 @@ function kitRoles(cat, state) {
 test('with the simulator off the Pack role lists every carry recommendation', () => {
   const roles = kitRoles('Backpack');
   const carry = roles.carry || [];
-  assert.ok(carry.indexOf('Daypack 20–25 L') !== -1,
-    'the day pack is still recommended (got ' + JSON.stringify(carry) + ')');
+  assert.ok(carry.indexOf('Backpack 45–65 L') !== -1,
+    'the overnight pack is still recommended on the parked (overnight) trip (got ' + JSON.stringify(carry) + ')');
   assert.ok(carry.indexOf('Running Belt 1 L') !== -1,
     'and so is the running belt the live scenario used to hide (got ' + JSON.stringify(carry) + ')');
 });
