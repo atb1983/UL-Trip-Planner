@@ -3458,6 +3458,30 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     } catch (_) { return false; }
   }
 
+  /** The SECTION a row is drawn in — category + subcategory (`Clothing::Shoes`).
+   *  The Remove press records it so the gap scan does not refill the subcategory
+   *  the user just emptied with a different row (user direction 2026-12-15). */
+  function _gpSectionKey(row) {
+    if (!row) return '';
+    try {
+      var cat = _catOfItem(row);
+      if (!cat) return '';
+      var tx = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+      var subs = (tx && typeof tx.subs === 'function') ? (tx.subs(cat) || []) : [];
+      var sub = _rowSub(row, false, subs) || '';
+      return sub ? (cat + '::' + sub) : '';
+    } catch (_) { return ''; }
+  }
+
+  /** Has the user removed this row's SECTION from this trip? */
+  function _gpIsSectionExcluded(row) {
+    try {
+      var sec = _gpSectionKey(row);
+      if (!sec) return false;
+      return _getPackExcluded()['@sec:' + sec] === true;
+    } catch (_) { return false; }
+  }
+
   /**
    * The rows this TRIP has removed, taken out of a recommendation list.
    *
@@ -3511,6 +3535,11 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       for (var n = 0; n < names.length; n++) {
         if (names[n] && _gpIsPackExcluded(names[n])) { dropped = true; break; }
       }
+      // …AND A ROW OF A SECTION THE USER REMOVED IS NOT RE-OFFERED UNDER ANOTHER
+      // NAME (user direction 2026-12-15: removing a mandatory row made the gap
+      // scan fill the same subcategory again automatically). Autofill clears the
+      // record, so the recommendations come back only when the user asks.
+      if (!dropped && _gpIsSectionExcluded(row)) dropped = true;
       if (dropped) continue;
       out.push(row);
     }
@@ -3649,6 +3678,17 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         usedVal = usedKey ? usedMap[usedKey] : undefined;
       } catch (_) { usedVal = undefined; }
 
+      // The SECTION this row answers — recorded with the removal so the gap scan
+      // does not refill a mandatory subcategory automatically (user direction
+      // 2026-12-15: recommendations come from Autofill or trip creation only).
+      var rowSection = '';
+      try {
+        rowSection = _gpSectionKey(row || ghost || {
+          name: name,
+          category: (ghost && ghost.cat) || '',
+          subcategory: (ghost && ghost.sub) || ''
+        });
+      } catch (_) { rowSection = ''; }
       try {
         gearPackChecklistMutation('remove', { name: name });
       } catch (_) {}
@@ -3659,13 +3699,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // decision. `gearPackChecklistMutation('remove')` does this for rows it
       // owns; stating it here makes the press true for a row the checklist
       // never held, on every pack surface.
-      try { _excludePackRow(name); } catch (_) {}
+      try { _excludePackRow(name, { section: rowSection }); } catch (_) {}
       mountGearPackWidget(slotEl, props);
       _refreshSideWidgets();
 
       var undoRemove = function () {
         // Undo is the removal's exact inverse, exclusion included.
-        try { _includePackRow(name); } catch (_) {}
+        try { _includePackRow(name, { section: rowSection }); } catch (_) {}
         try {
           gearPackChecklistMutation('add', {
             name: name,
@@ -9255,7 +9295,10 @@ function mountGearPackWidget(slotEl, props) {
           var xName = row._name || row.name || row.item || '';
           if (!xName) return true;
           if (_packedKeyHas(_excludePresent, xName)) return true;
-          return !_gpIsPackExcluded(xName);
+          if (_gpIsPackExcluded(xName)) return false;
+          // The user removed this subcategory from the trip: its other
+          // recommendations do not come back on the next paint either.
+          return !_gpIsSectionExcluded(row);
         });
       } catch (_) { /* an unreadable removal record leaves the list as it was */ }
     }

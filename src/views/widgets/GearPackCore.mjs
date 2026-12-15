@@ -4352,24 +4352,50 @@ function _ghostRow(name, entry) {
     _packExcludedCache = { raw: JSON.stringify(out), value: out };
   }
 
-  /** Mark this row as NOT part of this trip (the Remove press). */
-  function _excludePackRow(name) {
+  /** The map key a SECTION exclusion is stored under. A gear name normalizes
+   *  to letters and digits only (`_normGearName`), so the `@` prefix cannot be
+   *  the key of any real row. */
+  var PACK_EXCLUDED_SECTION_PREFIX = '@sec:';
+
+  /** Mark this row as NOT part of this trip (the Remove press).
+   *
+   *  `opts.section` also removes the row's SECTION (category + subcategory): the
+   *  user took that subcategory off this trip, so the gap scan must not refill
+   *  it with another row of its own picking (user direction 2026-12-15: "when I
+   *  remove an item of the gear checklist and the subcategory is mandatory, the
+   *  system autofills it automatically, it shouldn't be the case, we only apply
+   *  autofill manually or when we create a trip"). The section record follows the
+   *  same life as the row record: an Autofill press, Undo, adding the row back, a
+   *  new trip or a re-planned list clears it. */
+  function _excludePackRow(name, opts) {
     var key = _normGearName(name);
-    if (!key) return false;
+    var sec = (opts && opts.section) ? String(opts.section) : '';
+    if (!key && !sec) return false;
     var map = _getPackExcluded();
-    if (map[key] === true) return false;
-    map[key] = true;
+    var changed = false;
+    if (key && map[key] !== true) { map[key] = true; changed = true; }
+    if (sec && map[PACK_EXCLUDED_SECTION_PREFIX + sec] !== true) {
+      map[PACK_EXCLUDED_SECTION_PREFIX + sec] = true;
+      changed = true;
+    }
+    if (!changed) return false;
     _setPackExcluded(map);
     return true;
   }
 
   /** The row is on the list again (added, packed or restored by Undo). */
-  function _includePackRow(name) {
+  function _includePackRow(name, opts) {
     var key = _normGearName(name);
-    if (!key) return false;
+    var sec = (opts && opts.section) ? String(opts.section) : '';
+    if (!key && !sec) return false;
     var map = _getPackExcluded();
-    if (map[key] !== true) return false;
-    delete map[key];
+    var changed = false;
+    if (key && map[key] === true) { delete map[key]; changed = true; }
+    if (sec && map[PACK_EXCLUDED_SECTION_PREFIX + sec] === true) {
+      delete map[PACK_EXCLUDED_SECTION_PREFIX + sec];
+      changed = true;
+    }
+    if (!changed) return false;
     _setPackExcluded(map);
     return true;
   }
