@@ -25214,10 +25214,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     sb.sandbox._gpSwitchModeWithList('recommended');
     const written = Object.keys(JSON.parse(storage['td_gear_checklist'] || '{}'));
     const shown = sheet.names.map(norm).sort();
-    const got = written.filter((n) => norm(n) !== norm('Waist Black Sport Belt')).map(norm).sort();
+    const got = written.map(norm).sort();
     t.assert(JSON.stringify(got) === JSON.stringify(shown),
       'the press wrote the shown rows and nothing else (got: ' + JSON.stringify(written)
         + ' shown: ' + JSON.stringify(sheet.names) + ')');
+    t.assert(!written.some((n) => norm(n) === norm('Waist Black Sport Belt')),
+      'and the leftover belt row the list never named is gone (got: ' + JSON.stringify(written) + ')');
   });
 
   await tester.group('a 5–8 °C trip recommends head AND neck gear (2026-12-02)', (t) => {
@@ -26260,6 +26262,45 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the trip\u2019s meals are in the band after the flip');
     raced.sb.sandbox.window.unmountGearPackWidget(raced.slot);
     t.assert(subs.length === 0, 'unmount releases the shell-mode subscription');
+  });
+
+  await tester.group('a manual checklist\u2019s extras are gone after autofill applies its list', (t) => {
+    // User report 2026-12-15: applying the 20-row list from Manual kept the
+    // Waist Black Sport Belt as a 21st row. The list is the checklist: an
+    // unticked non-list row is replaced, while a row the user ticked stays.
+    const storage = {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0 }),
+      'td_weather_current': JSON.stringify({ temp: 4, feels_like: 4, weather: [{ main: 'Clear' }], wind: { speed: 4 }, rain: { '1h': 0 } }),
+      'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 3, max: 4 } }], hourly: [] }),
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({ 'Waist Black Sport Belt': false, 'Warm Beanie': true }),
+      'td_gear_closet': JSON.stringify([
+        { name: 'Merino Base Layer', category: 'Clothing', weight: 150 },
+        { name: 'Running Belt 1 L', category: 'Backpack', weight: 150 },
+        { name: 'Waist Black Sport Belt', category: 'Backpack', subcategory: 'Other', weight: 86, tags: ['hip belt'] },
+        { name: 'Warm Beanie', category: 'Clothing', weight: 45 },
+        { name: 'Warm Gloves', category: 'Clothing', weight: 65 },
+      ]),
+    };
+    const sb = buildSandbox({ gear: [], storage });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const built = sb.sandbox._gpStrategyRows('recommended');
+    const norm = (n) => String(n).toLowerCase().replace(/[^a-z0-9]/g, '');
+    t.assert(!!(built && built.names && built.names.length),
+      'the autofill list resolves');
+    sb.sandbox._gpSwitchModeWithList('recommended');
+    const written = Object.keys(JSON.parse(storage['td_gear_checklist'] || '{}'));
+    t.assert(!written.some((n) => norm(n) === norm('Waist Black Sport Belt')),
+      'the leftover belt is gone from the checklist (got: ' + JSON.stringify(written) + ')');
+    t.assert(JSON.parse(storage['td_gear_checklist'])['Warm Beanie'] === true,
+      'a row the user ticked survives the apply');
+    const shown = Array.from(new Set(built.names.map(norm).concat([norm('Warm Beanie')]))).sort();
+    const got = written.map(norm).sort();
+    t.assert(JSON.stringify(got) === JSON.stringify(shown),
+      'the checklist is the list plus the user\u2019s ticked row and nothing else (got: '
+        + JSON.stringify(written) + '; list: ' + JSON.stringify(built.names) + ')');
   });
 
   return tester.report();
