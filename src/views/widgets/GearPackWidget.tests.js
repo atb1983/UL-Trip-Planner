@@ -26154,6 +26154,114 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the head item beside it (got ' + JSON.stringify(names) + ')');
   });
 
+  await tester.group('a resumed trip\u2019s band refuses the dashboard simulator\u2019s planner rows', (t) => {
+    // Report 2026-12-15: on a resumed trip the Gear Pack band showed the
+    // dashboard simulator's values (Water Carry 5.3 L, 0 meals, Electrolyte
+    // Tabs x8) until the meal planner was opened. The planner's bridge can hand
+    // over the SIMULATOR's rows (`_sandboxRow`) when its surface is the sandbox
+    // or its last paint was; a trip's band must drop them and state the trip's
+    // own plan and meals (AGENTS.md §8).
+    const briefSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'MealPlanBrief.mjs'), 'utf8');
+    const draft = {
+      tripId: 'T1', createdAt: '2026-12-14T07:00:00.000Z', created: true,
+      origin: 'Sierra', destination: 'Whitney',
+      startDate: '2026-12-14', endDate: '2026-12-14',
+      activity: 'hiking', durationDays: 1,
+    };
+    const frozen = {
+      v: 7, deployStamp: 1700000000000, tripId: '2026-12-14T07:00:00.000Z', windowDays: 1,
+      shape: { activity: 'hiking', days: 1, km: 0 },
+      result: {
+        totalWater: 1.3, humanWater: 1.3, electrolytes: 2,
+        foodKg: 0.13, humanFoodKg: 0.13, tripDays: 1,
+      },
+    };
+    const simPlan = [
+      { name: 'Water Carry 5.3L', item: 'Water Carry', weight: 5300, category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Hydration', sub: 'Hydration', _hydKey: 'water', _sandboxRow: true },
+      { name: 'Pet Water 0.1L', item: 'Pet Water', weight: 100, category: 'Companion', subcategory: 'Companion>Dog Gear', sub: 'Dog Gear', _hydKey: 'petWater', _sandboxRow: true },
+      { name: 'Electrolyte Tabs x8', item: 'Electrolyte Tabs', weight: 40, category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Hydration', sub: 'Hydration', _hydKey: 'electrolytes', _sandboxRow: true },
+      { name: 'Pet Food 0.02kg', item: 'Pet Food', weight: 20, category: 'Companion', subcategory: 'Companion>Dog Gear', sub: 'Dog Gear', _hydKey: 'petFood', _sandboxRow: true },
+    ];
+    const mealLibrary = {
+      surfaceTripKey() { return 'id:T1'; },
+      hasSurfaceTrip(d) { return !!(d && d.tripId); },
+      mealTripKey(d) { return (d && d.tripId) ? 'id:' + d.tripId : 'draft:current'; },
+      getSelection(key) { return key === 'id:T1' ? { b_oats_cold: 1, t_mix_jerky: 1, d_recovery_nocook: 1 } : {}; },
+      listLibrary() {
+        return [
+          { id: 'b_oats_cold', grams: 110, icon: '\u{1F963}', en: { name: 'Overnight oats & nut butter' } },
+          { id: 't_mix_jerky', grams: 140, icon: '\u{1F95C}', en: { name: 'Trail mix & jerky' } },
+          { id: 'd_recovery_nocook', grams: 110, icon: '\u{1F964}', en: { name: 'Chocolate milk & dried banana' } },
+        ];
+      },
+    };
+    const mealPlanner = {
+      mealText(meal, locale, field) { return (meal[locale] && meal[locale][field]) || ''; },
+    };
+    const baseStorage = {
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': '{}',
+      'td_gear_closet': JSON.stringify([{ name: 'Tent', category: 'Shelter', weight: 900 }]),
+      'td_shell_mode': 'deployed',
+      'mission_deployed_at': '1700000000000',
+      'td_hnp_frozen_plan': JSON.stringify(frozen),
+      'td_shell_designer_draft': JSON.stringify(draft),
+    };
+    const mountResumed = (storage, shellMode) => {
+      const sb = buildSandbox({ storage });
+      vm.runInContext(stripEsm(briefSrc), sb.sandbox);
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      sb.sandbox.window.MealLibrary = mealLibrary;
+      sb.sandbox.window.MealPlanner = mealPlanner;
+      sb.sandbox.window.HydrationAndNutritionTrackerPanel = {
+        packAdjustedRows() { return simPlan; },
+      };
+      if (shellMode) sb.sandbox.window.globalShellMode = shellMode;
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { sb, slot, html: String(slot._innerHTML || '') };
+    };
+    const bandOf = (html) => {
+      const at = html.indexOf('data-gp-sub-plan="1"');
+      return at === -1 ? '' : html.slice(at);
+    };
+
+    const deployed = mountResumed(Object.assign({}, baseStorage), { currentMode: 'deployed' });
+    const deployedBand = bandOf(deployed.html);
+    t.assert(deployedBand.indexOf('Water Carry 1.3L') !== -1,
+      'a trip surface states the trip\u2019s water (band rows: '
+        + JSON.stringify((deployedBand.match(/data-gp-plan-row="([^"]+)"/g) || [])) + ')');
+    t.assert(deployedBand.indexOf('Water Carry 5.3L') === -1,
+      'and never the dashboard simulator\u2019s 5.3 L');
+    t.assert(deployedBand.indexOf('Electrolyte Tabs x8') === -1,
+      'nor its 8 tabs');
+    t.assert(/gp-plan-block-label">Meals<\/span>[\s\S]*?Overnight oats &amp; nut butter[\s\S]*?Trail mix &amp; jerky[\s\S]*?Chocolate milk &amp; dried banana/.test(deployedBand),
+      'and lists the trip\u2019s three picked meals without opening the planner');
+    t.assert(/data-gp-plan-row="Electrolyte Tabs x2"/.test(deployedBand),
+      'the trip\u2019s own tabs count is drawn (x2)');
+
+    // THE RESUME RACE: the shell normalises to `dashboard` before Active Trip
+    // flips to `deployed`. A pack painted in that gap may mirror the simulator,
+    // and must re-compose when the mode changes — without the planner opening.
+    const subs = [];
+    const shellMode = {
+      currentMode: 'dashboard',
+      onChange(fn) { subs.push(fn); return function () { const i = subs.indexOf(fn); if (i !== -1) subs.splice(i, 1); }; },
+    };
+    const raced = mountResumed(Object.assign({}, baseStorage), shellMode);
+    t.assert(subs.length === 1, 'the card follows the shell mode (one subscription)');
+    shellMode.currentMode = 'deployed';
+    for (const fn of subs.slice()) fn();
+    const afterFlip = String(raced.slot._innerHTML || '');
+    t.assert(afterFlip.indexOf('Water Carry 1.3L') !== -1
+      && afterFlip.indexOf('Water Carry 5.3L') === -1,
+      'the mode flip repaints the card with the trip\u2019s values');
+    t.assert(/gp-plan-block-label">Meals<\/span>[\s\S]*?Overnight oats &amp; nut butter/.test(bandOf(afterFlip)),
+      'and the trip\u2019s meals are in the band after the flip');
+    raced.sb.sandbox.window.unmountGearPackWidget(raced.slot);
+    t.assert(subs.length === 0, 'unmount releases the shell-mode subscription');
+  });
+
   return tester.report();
 }
 

@@ -6076,6 +6076,53 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'while a trip still reconciles its plan rows (got ' + tripSynced.length + ' call(s))');
   });
 
+  // THE BRIDGE ANSWERS FOR THE SURFACE ASKING NOW (user report 2026-12-15: on a
+  // resumed trip the Gear Pack showed the dashboard simulator's figures until
+  // the meal planner was opened). `packAdjustedRows` runs outside a paint, so
+  // the per-paint cache could still hold the dashboard's plan; and simulator
+  // rows are marked `_sandboxRow` so a trip surface can refuse them.
+  tester.group('the pack-row bridge drops the previous surface\u2019s plan and marks simulator rows', (t) => {
+    const makeRows = (res) => [{
+      name: 'Water Carry ' + Number(res && res.humanWater != null ? res.humanWater : res.totalWater).toFixed(1) + 'L',
+      item: 'Water Carry', weight: Math.round(Number(res && res.humanWater != null ? res.humanWater : res.totalWater) * 1000),
+      category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Hydration', sub: 'Hydration',
+      _derivedHydration: true, _hydKey: 'water', _badge: 'auto',
+    }];
+    const simResult = { totalWater: 5.3, humanWater: 5.3, electrolytes: 8, tripDays: 1 };
+    const tripResult = { totalWater: 1.3, humanWater: 1.3, electrolytes: 2, tripDays: 1 };
+    const scenario = Object.assign(scenarioBridge(), {
+      calculate() { return simResult; },
+      tripPlanResult() { return tripResult; },
+      deriveHydrationRows(res) { return makeRows(res); },
+    });
+    const shellMode = { currentMode: 'dashboard' };
+    const { win, api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenario,
+        globalIsPluginEnabled() { return true; },
+        globalShellMode: shellMode,
+      },
+    });
+    api.mount(mkSlot());
+    const simRows = api.packAdjustedRows() || [];
+    t.assert(simRows.length === 1 && String(simRows[0].name) === 'Water Carry 5.3L',
+      'the dashboard card states the simulator\u2019s row (got '
+        + JSON.stringify(simRows.map((r) => r && r.name)) + ')');
+    t.assert(simRows.every((r) => r && r._sandboxRow === true),
+      'and marks every simulator row as the sandbox\u2019s so a trip can refuse it');
+    // The shell flips to the trip WITHOUT the panel repainting: the bridge must
+    // not answer with the dashboard\u2019s cached rows.
+    shellMode.currentMode = 'deployed';
+    const tripRows = api.packAdjustedRows() || [];
+    t.assert(tripRows.length === 1 && String(tripRows[0].name) === 'Water Carry 1.3L',
+      'after the trip mode flips the bridge derives the trip\u2019s own row (got '
+        + JSON.stringify(tripRows.map((r) => r && r.name)) + ')');
+    t.assert(tripRows.every((r) => r && r._sandboxRow !== true),
+      'and a trip row is not sandbox-marked');
+  });
+
   // ── A CAP PACKS THE CAP, IN THE CHECKLIST TOO ─────────────────────────────
   // User report 2026-12-09: the plan card read "⚠ pack 3 L · gather 7.7 L"
   // beside a gear checklist carrying "Water Carry 6.7L" — the trip's

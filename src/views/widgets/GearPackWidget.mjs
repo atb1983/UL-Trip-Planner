@@ -524,13 +524,39 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * With no planner seam (a sandbox, a partial boot, the planner never mounted)
    * the derivation stands alone — "there is no card" is not "the card is empty".
    */
+  /**
+   * The planner card's own pack rows FOR THIS PAINT.
+   *
+   * The panel's bridge can answer with the DASHBOARD simulator's rows (`_sandboxRow`)
+   * when its surface is the sandbox or its last paint was. Those belong to the
+   * what-if, never to a gear pack on a trip (AGENTS.md §8) — a resumed trip
+   * that merged them showed Water Carry 5.3 L / Electrolyte Tabs x8 from the
+   * simulator until the planner opened (user report 2026-12-15). The dashboard
+   * itself mirrors them (it IS the simulator); every other surface drops them.
+   */
+  function _gpPlannerPackRows() {
+    try {
+      if (typeof window === 'undefined') return null;
+      var panel = window.HydrationAndNutritionTrackerPanel;
+      var rows = (panel && typeof panel.packAdjustedRows === 'function')
+        ? panel.packAdjustedRows() : null;
+      if (!rows || !rows.length) return rows;
+      var simSurface = false;
+      try { simSurface = !!(typeof gearPackIsSimulatorSurface === 'function' && gearPackIsSimulatorSurface()); } catch (_) { simSurface = false; }
+      if (simSurface) return rows;
+      var out = [];
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i] && rows[i]._sandboxRow === true) continue;
+        out.push(rows[i]);
+      }
+      return out;
+    } catch (_) { return null; }
+  }
+
   function _gpMergePlannerRows(rows) {
     var list = Array.isArray(rows) ? rows.slice() : [];
     try {
-      if (typeof window === 'undefined') return list;
-      var panel = window.HydrationAndNutritionTrackerPanel;
-      var planned = (panel && typeof panel.packAdjustedRows === 'function')
-        ? panel.packAdjustedRows() : null;
+      var planned = _gpPlannerPackRows();
       if (!planned || !planned.length) return list;
       var byKey = {};
       var keyOf = function (r) { return String((r && r._hydKey) || ''); };
@@ -8097,6 +8123,39 @@ function mountGearPackWidget(slotEl, props) {
       };
       document.addEventListener('td:plugins-applied', slotEl.__gpHydGateOff);
     }
+    // THE CARD FOLLOWS THE WORKSPACE MODE. On resume the shell normalises to
+    // `dashboard` before Active Trip flips it back to `deployed` (the same
+    // race HydrationTrackerFullWidget documents); a pack painted in that gap
+    // read the dashboard's simulator surface — simulator mirror rows and the
+    // wrong meal bucket — and stayed stale until the meal planner opened and
+    // remounted it (user report 2026-12-15). ONE subscription per slot,
+    // re-armed by every mount and released on unmount.
+    try {
+      if (slotEl.__gpModeOff && typeof slotEl.__gpModeOff === 'function') {
+        try { slotEl.__gpModeOff(); } catch (_) { /* already unsubscribed */ }
+      }
+      slotEl.__gpModeOff = null;
+      slotEl.__gpMountProps = props;
+      var _gpModeSeen = '';
+      try { _gpModeSeen = (window.globalShellMode && window.globalShellMode.currentMode) || ''; } catch (_) { _gpModeSeen = ''; }
+      slotEl.__gpModeSeen = _gpModeSeen;
+      var _gpSm = (typeof window !== 'undefined') ? window.globalShellMode : null;
+      if (_gpSm && typeof _gpSm.onChange === 'function') {
+        slotEl.__gpModeOff = _gpSm.onChange(function () {
+          var now = '';
+          try { now = (_gpSm.currentMode) || ''; } catch (_) { now = ''; }
+          var prev = slotEl.__gpModeSeen || '';
+          if (now === prev) return;
+          slotEl.__gpModeSeen = now;
+          var wasDash = prev === 'dashboard';
+          var isDash = now === 'dashboard';
+          var wasDep = prev === 'deployed';
+          var isDep = now === 'deployed';
+          if (wasDash === isDash && wasDep === isDep) return;
+          try { mountGearPackWidget(slotEl, slotEl.__gpMountProps || props); } catch (_) { /* the next paint still states it */ }
+        });
+      }
+    } catch (_) { try { slotEl.__gpModeOff = null; } catch (_e) {} }
     // THE GOVERNANCE PASSES RUN WHEN THE ROW SET MOVES, not on every paint
     // (performance audit 2026-11-22: a single pack/unpack press re-mounts the
     // card, and each mount re-scanned the checklist, the ghost map and the
@@ -9482,9 +9541,7 @@ function mountGearPackWidget(slotEl, props) {
         // came to say "Water Carry 0.3L" under a plan of 0.9 L.
         var _hydAdjRow = null;
         try {
-          var _hydPanel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
-          var _hydAdjRows = (_hydPanel && typeof _hydPanel.packAdjustedRows === 'function')
-            ? _hydPanel.packAdjustedRows() : null;
+          var _hydAdjRows = _gpPlannerPackRows();
           if (_hydAdjRows && _hydAdjRows.length) {
             var _hydKeyNow = String(hr._hydKey || '');
             var _hydBaseNorm = _normGearName(_derivedBaseOf(hr));
@@ -13193,6 +13250,14 @@ function mountGearPackWidget(slotEl, props) {
         slotEl.__gpHydGateOff = null;
       }
     } catch (_) {}
+    // The shell-mode subscription is per slot too: a detached card must not try
+    // to re-mount itself when the workspace crosses dashboard ⇄ deployed.
+    try {
+      if (slotEl && slotEl.__gpModeOff && typeof slotEl.__gpModeOff === 'function') {
+        slotEl.__gpModeOff();
+      }
+      if (slotEl) { slotEl.__gpModeOff = null; slotEl.__gpModeSeen = ''; }
+    } catch (_) { try { if (slotEl) slotEl.__gpModeOff = null; } catch (_e) {} }
     // Drop this slot's live-mount record FIRST: a later td:hydration-changed
     // must not re-mount a torn-down surface (the contract
     // HydrationTrackerWidget's unmount already follows), and an entry left
