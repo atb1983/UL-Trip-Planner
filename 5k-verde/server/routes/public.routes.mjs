@@ -1,12 +1,175 @@
 import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { FiveKVerdeEvent } from '../models/FiveKVerdeEvent.mjs';
+import { FiveKVerdeUser } from '../models/FiveKVerdeUser.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const courseConfigPath = path.resolve(__dirname, '../../data/course-config.json');
+
+function loadCourseConfig() {
+  try { return JSON.parse(fs.readFileSync(courseConfigPath, 'utf8')); }
+  catch { return { course: {}, safety: {}, map: {}, description: {}, facilities: {}, gettingThere: {}, postRunCoffee: {}, footer: { sponsors: [], social: {} } }; }
+}
+
+function eventDto(ev) {
+  if (!ev) return null;
+  const finishers = Array.isArray(ev.finishers) ? ev.finishers : [];
+  const male = finishers.find((f) => f.genderSnapshot === 'Male' && f.genderPosition === 1);
+  const female = finishers.find((f) => f.genderSnapshot === 'Female' && f.genderPosition === 1);
+  return {
+    editionNumber: ev.editionNumber,
+    date: ev.date,
+    timezone: ev.timezone || 'Europe/Madrid',
+    locationName: ev.locationName || '5K Verde',
+    distanceKm: ev.distanceKm || 5,
+    volunteersCount: ev.volunteersCount || 0,
+    finishersCount: finishers.length,
+    maleFirstFinisher: male ? { name: male.displayNameSnapshot, timeSeconds: male.timeSeconds } : null,
+    femaleFirstFinisher: female ? { name: female.displayNameSnapshot, timeSeconds: female.timeSeconds } : null,
+  };
+}
+
+function eventDetailDto(ev) {
+  if (!ev) return null;
+  return {
+    ...eventDto(ev),
+    notes: ev.notes || '',
+    finishers: (ev.finishers || []).map((f) => ({
+      position: f.position,
+      isUnknown: !!f.isUnknown,
+      runnerId: f.runnerIdSnapshot === 'Unknown' ? null : f.runnerIdSnapshot,
+      displayName: f.displayNameSnapshot,
+      gender: f.genderSnapshot || '',
+      genderPosition: f.genderPosition,
+      genderTotal: f.genderTotal,
+      ageGroup: f.ageGroupSnapshot || '',
+      ageGrade: f.ageGrade,
+      club: f.clubSnapshot || '',
+      timeSeconds: f.timeSeconds,
+      paceSecondsPerKm: f.paceSecondsPerKm,
+      isPB: !!f.isPB,
+      isFirstTimer: !!f.isFirstTimer,
+      userCurrentPBSeconds: f.userCurrentPBSeconds,
+      userTotalRunsAtEvent: f.userTotalRunsAtEvent || 0,
+    })),
+  };
+}
+
+function runnerDto(u) {
+  if (!u) return null;
+  const fullName = [u.firstName, u.lastName].filter(Boolean).join(' ').trim();
+  return {
+    runnerId: u.runnerId,
+    displayName: (u.showFullName && fullName) ? fullName : `@${u.runnerId}`,
+    club: u.club || '',
+    totalRuns: u.totalRuns || 0,
+    pbSeconds: u.pbSeconds ?? null,
+    pbEventNumber: u.pbEventNumber ?? null,
+    bestPosition: u.bestPosition ?? null,
+    bestAgeGrade: u.bestAgeGrade ?? null,
+  };
+}
 
 export function createPublicRoutes(_deps = {}) {
   const router = express.Router();
-  router.get('/summary', (_req, res) => res.status(501).json({ error: 'NOT_IMPLEMENTED' }));
-  router.get('/course', (_req, res) => res.status(501).json({ error: 'NOT_IMPLEMENTED' }));
-  router.get('/events', (_req, res) => res.status(501).json({ error: 'NOT_IMPLEMENTED' }));
-  router.get('/events/:editionNumber', (_req, res) => res.status(501).json({ error: 'NOT_IMPLEMENTED' }));
-  router.get('/runners/:runnerId', (_req, res) => res.status(501).json({ error: 'NOT_IMPLEMENTED' }));
-  router.post('/volunteer', (_req, res) => res.status(501).json({ error: 'NOT_IMPLEMENTED' }));
+
+  router.get('/summary', async (_req, res) => {
+    try {
+      const [latest, totalEvents, totalRunners] = await Promise.all([
+        FiveKVerdeEvent.findOne({}).sort({ date: -1, editionNumber: -1 }).lean(),
+        FiveKVerdeEvent.countDocuments({}),
+        FiveKVerdeUser.countDocuments({}),
+      ]);
+      const all = await FiveKVerdeEvent.find({}, { 'finishers.timeSeconds': 1 }).lean();
+      let totalFinishes = 0;
+      let recordSeconds = null;
+      for (const ev of all) {
+        for (const f of (ev.finishers || [])) {
+          totalFinishes++;
+          if (typeof f.timeSeconds === 'number' && (recordSeconds === null || f.timeSeconds < recordSeconds)) recordSeconds = f.timeSeconds;
+        }
+      }
+      res.json({ ok: true, latest: eventDto(latest), totals: { totalEvents, totalRunners, totalFinishes, recordSeconds } });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: 'SUMMARY_FAILED' });
+    }
+  });
+
+  router.get('/course', (_req, res) => {
+    res.json({ ok: true, course: loadCourseConfig() });
+  });
+
+  router.get('/results', async (_req, res) => {
+    try {
+      const events = await FiveKVerdeEvent.find({}).sort({ editionNumber: -1 }).lean();
+      res.json({ ok: true, results: events.map(eventDto) });
+    } catch {
+      res.status(500).json({ ok: false, error: 'RESULTS_FAILED' });
+    }
+  });
+
+  router.get('/results/latest', async (_req, res) => {
+    try {
+      const ev = await FiveKVerdeEvent.findOne({}).sort({ date: -1, editionNumber: -1 }).lean();
+      if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      res.json({ ok: true, event: eventDetailDto(ev) });
+    } catch {
+      res.status(500).json({ ok: false, error: 'RESULT_FAILED' });
+    }
+  });
+
+  router.get('/results/:date', async (req, res) => {
+    try {
+      const date = String(req.params.date || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ ok: false, error: 'INVALID_DATE' });
+      const start = new Date(date + 'T00:00:00.000Z');
+      const end = new Date(date + 'T23:59:59.999Z');
+      const ev = await FiveKVerdeEvent.findOne({ date: { $gte: start, $lte: end } }).lean();
+      if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      res.json({ ok: true, event: eventDetailDto(ev) });
+    } catch {
+      res.status(500).json({ ok: false, error: 'RESULT_FAILED' });
+    }
+  });
+
+  router.get('/events/:editionNumber', async (req, res) => {
+    try {
+      const editionNumber = Number(req.params.editionNumber);
+      if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
+      const ev = await FiveKVerdeEvent.findOne({ editionNumber }).lean();
+      if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      res.json({ ok: true, event: eventDetailDto(ev) });
+    } catch {
+      res.status(500).json({ ok: false, error: 'RESULT_FAILED' });
+    }
+  });
+
+  router.get('/parkrunner/:runnerId', async (req, res) => {
+    try {
+      const runnerId = String(req.params.runnerId || '').trim();
+      const user = await FiveKVerdeUser.findOne({ normalizedRunnerId: runnerId.toLowerCase() }).lean();
+      if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      const events = await FiveKVerdeEvent.find({ 'finishers.user': user._id }, { editionNumber: 1, date: 1, finishers: 1 }).sort({ date: -1 }).lean();
+      const history = events.map((ev) => {
+        const f = (ev.finishers || []).find((x) => String(x.user) === String(user._id));
+        return {
+          editionNumber: ev.editionNumber,
+          date: ev.date,
+          position: f?.position ?? null,
+          timeSeconds: f?.timeSeconds ?? null,
+          ageGrade: f?.ageGrade ?? null,
+          isPB: !!f?.isPB,
+        };
+      });
+      res.json({ ok: true, runner: runnerDto(user), history });
+    } catch {
+      res.status(500).json({ ok: false, error: 'RUNNER_FAILED' });
+    }
+  });
+
+  router.post('/volunteer', (_req, res) => res.status(501).json({ ok: false, error: 'NOT_IMPLEMENTED' }));
+
   return router;
 }

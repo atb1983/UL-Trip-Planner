@@ -1,0 +1,49 @@
+{
+  "course": {
+    "distanceKm": 5,
+    "laps": 1,
+    "terrain": "Parque urbano",
+    "surface": "Caminos asfaltados y de tierra compacta",
+    "notes": [
+      "Algunas zonas pueden acumular barro, hojas o charcos después de lluvia.",
+      "Da prioridad a otros usuarios del parque en todo momento."
+    ]
+  },
+  "safety": {
+    "bullets": [
+      "Evento gratuito organizado por voluntarios.",
+      "Menores de 11 años deben ir acompañados a distancia de brazo por un adulto responsable.",
+      "Cuidado con tráfico, aparcamientos, superficies irregulares, ciclistas, perros y obstáculos.",
+      "Participa solo si estás en condiciones de completar 5 km.",
+      "Si ves un problema serio, detente y pide ayuda."
+    ]
+  },
+  "map": {
+    "imageUrl": "",
+    "alt": "Mapa del recorrido 5K Verde",
+    "externalRouteUrl": "",
+    "googleMaps": {
+      "enabled": false,
+      "center": { "lat": 40.4168, "lng": -3.7038 },
+      "zoom": 15,
+      "start": { "lat": 0, "lng": 0, "label": "Salida" },
+      "finish": { "lat": 0, "lng": 0, "label": "Meta" },
+      "track": { "format": "geojson", "data": null }
+    }
+  },
+  "description": { "steps": ["Salida desde el punto de encuentro.", "Completa una vuelta al recorrido señalizado.", "Entrada a meta en la misma zona de salida."] },
+  "facilities": { "bullets": ["Pendiente de confirmar baños, agua y guarda-bicis."] },
+  "gettingThere": {
+    "start": "Pendiente de confirmar.",
+    "publicTransport": [],
+    "onFoot": [],
+    "byCar": []
+  },
+  "postRunCoffee": { "name": "", "text": "Pendiente de confirmar." },
+  "footer": {
+    "sponsors": [],
+    "contact": { "email": "", "formUrl": "/5k-verde/contact" },
+    "social": { "instagram": "", "facebook": "", "x": "", "youtube": "" },
+    "legal": { "locality": "", "province": "España" }
+  }
+}
