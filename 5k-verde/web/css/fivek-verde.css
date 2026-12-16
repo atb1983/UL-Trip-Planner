@@ -330,6 +330,16 @@ a:hover { color: var(--green-950); }
 .vk-help { color: var(--muted); font-size: 0.86rem; }
 .vk-form .vk-help { margin: 0; min-height: 1.2em; }
 .vk-form [role="status"] { font-weight: 600; color: var(--green-800); }
+.vk-alert {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid #e5b4ae;
+  border-radius: var(--radius-sm);
+  background: #fff1ef;
+  color: var(--danger);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.vk-alert[hidden] { display: none; }
 .vk-draft-form { margin-bottom: 0.75rem; }
 
 /* Toolbar, tables & badges */
