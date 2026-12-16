@@ -179,7 +179,9 @@
       },
       "facilities": {
         "bullets": [
-          "No hay baños, agua ni guarda-bicis disponibles en el recorrido."
+          "No hay baños, agua ni guarda-bicis disponibles en el recorrido.",
+          "Hay algún bar cerca (El Molino).",
+          "Si se dejan mochilas, es bajo la responsabilidad de cada corredor."
         ]
       },
       "gettingThere": {
