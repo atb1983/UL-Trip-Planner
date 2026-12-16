@@ -1014,6 +1014,7 @@ function applySimulatedEvent() {
   const finishers = buildSimulatedFinishers();
   draft.draftId = `draft_sim_${Date.now()}`;
   draft.finishers = finishers;
+  draft.simulated = true;
   draft.pendingSync = false;
   delete draft.lastSyncedAt;
   draft.eventConfirmed = true;
@@ -1370,6 +1371,7 @@ async function syncDraft({ silent = false } = {}) {
         draftId: d.draftId,
         editionNumber: Number(d.editionNumber),
         courseSlug: d.courseSlug || d.courseId || currentCourseSlug(),
+        simulated: !!d.simulated,
         date: new Date(String(d.date) + 'T08:00:00Z').toISOString(),
         timezone: 'Europe/Madrid',
         locationName: d.locationName || '5K Verde',
@@ -1510,6 +1512,84 @@ function bindField() {
         void showDialog({ title: 'No se pudo simular', message: text, confirmText: 'Aceptar', showCancel: false });
       } finally {
         simulateBtn.disabled = false;
+      }
+    });
+  }
+
+  const deleteSimEventBtn = $('delete-sim-event-btn');
+  if (deleteSimEventBtn) {
+    deleteSimEventBtn.addEventListener('click', async () => {
+      const edition = Number($('delete-sim-event-edition')?.value);
+      const msg = $('delete-sim-msg');
+      if (!Number.isInteger(edition) || edition < 1) {
+        if (msg) msg.textContent = 'Indica un número de edición válido.';
+        return;
+      }
+      const ok = await showDialog({
+        title: `Eliminar evento simulado #${edition}`,
+        message: `Se eliminará la edición simulada #${edition} y se recalcularán las estadísticas. Solo se permite borrar eventos simulados. Esta acción no se puede deshacer.`,
+        confirmText: 'Eliminar evento simulado',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        deleteSimEventBtn.disabled = true;
+        const csrf = await getCsrf();
+        const res = await fetch(`/api/5k-verde/admin/events/${edition}`, {
+          method: 'DELETE',
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const err = data.error === 'ONLY_SIMULATED_EVENT_DELETE_ALLOWED'
+            ? 'Solo se pueden eliminar eventos simulados. Este evento no es simulado.'
+            : data.error === 'NOT_FOUND'
+              ? `No se encontró la edición #${edition}.`
+              : 'No se pudo eliminar el evento.';
+          if (msg) msg.textContent = err;
+          return;
+        }
+        if (msg) msg.textContent = `Evento simulado #${edition} eliminado.`;
+        await loadAdminAudit();
+      } catch {
+        if (msg) msg.textContent = 'No se pudo eliminar el evento. Comprueba la conexión.';
+      } finally {
+        deleteSimEventBtn.disabled = false;
+      }
+    });
+  }
+
+  const deleteSimUsersBtn = $('delete-sim-users-btn');
+  if (deleteSimUsersBtn) {
+    deleteSimUsersBtn.addEventListener('click', async () => {
+      const msg = $('delete-sim-msg');
+      const ok = await showDialog({
+        title: 'Eliminar usuarios simulados',
+        message: 'Se eliminarán todos los usuarios marcados como simulados (SIM01–SIM08, etc.). Los usuarios reales no se borran. Esta acción no se puede deshacer.',
+        confirmText: 'Eliminar usuarios simulados',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        deleteSimUsersBtn.disabled = true;
+        const csrf = await getCsrf();
+        const res = await fetch('/api/5k-verde/admin/simulated-users', {
+          method: 'DELETE',
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (msg) msg.textContent = 'No se pudieron eliminar los usuarios simulados.';
+          return;
+        }
+        if (msg) msg.textContent = `Usuarios simulados eliminados: ${Number(data.deleted) || 0}.`;
+        await loadAdminAudit();
+      } catch {
+        if (msg) msg.textContent = 'No se pudieron eliminar los usuarios simulados. Comprueba la conexión.';
+      } finally {
+        deleteSimUsersBtn.disabled = false;
       }
     });
   }

@@ -33,6 +33,7 @@ const schema = new mongoose.Schema({
   volunteersCount: { type: Number, default: 1, min: 0 },
   recordedByRunnerId: { type: String, default: '' },
   notes: { type: String, default: '', maxlength: 1000 },
+  simulated: { type: Boolean, default: false },
   finishers: [finisherSchema],
   status: { type: String, enum: ['published', 'corrected'], default: 'published' },
 }, { timestamps: true });

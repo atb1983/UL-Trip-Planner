@@ -76,6 +76,16 @@
       </div>
       <div id="admin-panel" role="tabpanel" aria-labelledby="tab-admin" hidden>
         <section class="vk-card"><h2>Administración</h2><p class="vk-help">Simula un evento completado con 8 corredores ficticios y revisa la auditoría.</p><div class="vk-actions"><button id="simulate-event" class="vk-btn" type="button" hidden>Simular evento completado</button></div><p id="simulate-msg" class="vk-help" role="status"></p></section>
+        <section class="vk-card"><h2>Datos simulados</h2><p class="vk-help">Solo se pueden eliminar datos simulados. Los eventos y usuarios reales no se pueden borrar desde aquí.</p>
+          <div class="vk-form">
+            <label>Edición simulada #<input id="delete-sim-event-edition" type="number" min="1" inputmode="numeric" placeholder="Ej. 1"></label>
+            <div class="vk-actions">
+              <button id="delete-sim-event-btn" class="vk-btn" type="button">Eliminar evento simulado</button>
+              <button id="delete-sim-users-btn" class="vk-btn" type="button">Eliminar usuarios simulados</button>
+            </div>
+            <p id="delete-sim-msg" class="vk-help" role="status"></p>
+          </div>
+        </section>
         <section class="vk-card" id="audit-section"><h2>Auditoría reciente</h2><div id="audit-logs"><p class="vk-help">Cargando…</p></div></section>
       </div>
     </div>

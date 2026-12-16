@@ -67,6 +67,9 @@ export function createUsersRepo(Model = FiveKVerdeUser) {
     saveUser(user) {
       return user.save();
     },
+    deleteSimulatedUsers() {
+      return Model.deleteMany({ simulated: true });
+    },
   };
 }
 

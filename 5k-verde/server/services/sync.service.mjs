@@ -137,6 +137,7 @@ export async function syncEventDraft(payload, actor = {}) {
     existing.date = new Date(payload.date);
     existing.timezone = payload.timezone || existing.timezone || 'Europe/Madrid';
     existing.courseSlug = payload.courseSlug || existing.courseSlug || 'ciudad-real-playa-park';
+    existing.simulated = !!existing.simulated || !!payload.simulated || String(payload.draftId || '').startsWith('draft_sim_') || String(payload.notes || '').includes('Evento simulado');
     existing.locationName = payload.locationName || existing.locationName;
     existing.distanceKm = distanceKm;
     existing.volunteersCount = payload.volunteersCount ?? existing.volunteersCount ?? 0;
@@ -185,6 +186,7 @@ export async function syncEventDraft(payload, actor = {}) {
     courseSlug: payload.courseSlug || 'ciudad-real-playa-park',
     draftId: payload.draftId || null,
     draftFingerprint: payload.draftId ? draftFingerprint(payload) : null,
+    simulated: !!payload.simulated || String(payload.draftId || '').startsWith('draft_sim_') || String(payload.notes || '').includes('Evento simulado'),
     date: new Date(payload.date),
     timezone: payload.timezone || 'Europe/Madrid',
     locationName: payload.locationName || '5K Verde',

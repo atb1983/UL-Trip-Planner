@@ -41,6 +41,9 @@ export function createEventsRepo(Model = FiveKVerdeEvent) {
     saveEvent(event) {
       return event.save();
     },
+    deleteByEditionNumber(editionNumber) {
+      return Model.findOneAndDelete({ editionNumber });
+    },
   };
 }
 
