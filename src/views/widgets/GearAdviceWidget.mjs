@@ -974,10 +974,23 @@ function _swapDialogCss() {
     + '.gpa-sd-name{font-size:13px;font-weight:700;line-height:1.3;color:var(--text-primary,#f8fafc);}'
     + '.gpa-sd-facts{font-size:11.5px;line-height:1.35;color:var(--text-secondary,#cbd5e1);}'
     + '.gpa-sd-arrow{align-self:center;color:var(--text-tertiary,#94a3b8);font-size:14px;line-height:1;}'
-    + '.gpa-sd-save{align-self:flex-start;display:inline-flex;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.14);color:var(--success,#34d399);font-size:11px;font-weight:700;}'
+    + '.gpa-sd-save{align-self:flex-start;display:inline-flex;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.14);color:var(--success,#34d399);font-size:11px;font-weight:700;white-space:nowrap;}'
     + '.gpa-sd-why{margin:0;padding:12px 14px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.22);color:var(--text-primary,#f8fafc);font-size:13px;line-height:1.5;font-weight:500;}'
     + '.gpa-sd-total{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(16,185,129,0.10);border:1px solid rgba(16,185,129,0.24);}'
     + '.gpa-sd-total .gpa-sd-save{align-self:center;}'
+    /* Compact side-by-side layout for the full Ultralight swap list. */
+    + '.gpa-sd--list{gap:6px;}'
+    + '.gpa-sd--list .gpa-sd-pair{display:flex;flex-direction:row;align-items:center;gap:8px;padding:8px 10px;}'
+    + '.gpa-sd--list .gpa-sd-item{flex:1 1 0;min-width:0;padding:0;border:0;background:transparent;gap:8px;border-radius:0;}'
+    + '.gpa-sd--list .gpa-sd-item--to{background:transparent;border:0;}'
+    + '.gpa-sd--list .gpa-sd-vis{width:34px;height:34px;font-size:18px;border-radius:8px;}'
+    + '.gpa-sd--list .gpa-sd-k{display:none;}'
+    + '.gpa-sd--list .gpa-sd-name{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+    + '.gpa-sd--list .gpa-sd-facts{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+    + '.gpa-sd--list .gpa-sd-arrow{flex:0 0 auto;font-size:13px;color:var(--text-tertiary,#94a3b8);}'
+    + '.gpa-sd--list .gpa-sd-save{flex:0 0 auto;align-self:center;margin-left:auto;min-width:72px;justify-content:center;text-align:center;}'
+    + '.gpa-sd--list .gpa-sd-total{padding:8px 10px;}'
+    + '@media (max-width:520px){.gpa-sd--list .gpa-sd-pair{flex-wrap:wrap;}.gpa-sd--list .gpa-sd-item{flex:1 1 40%;}.gpa-sd--list .gpa-sd-save{margin-left:auto;}}'
     + '@media (max-width:380px){.gpa-sd-item{flex-wrap:wrap;}}'
     + '</style>';
 }
@@ -1096,7 +1109,7 @@ function openGearAdviceUltraSwapsDialog(delta) {
         + (fromFacts.text ? '<span class="gpa-sd-facts">' + _esc(fromFacts.text) + '</span>' : '')
         + '</div></div>';
     }
-    if (from && to) html += '<span class="gpa-sd-arrow" aria-hidden="true">\u2193</span>';
+    if (from && to) html += '<span class="gpa-sd-arrow" aria-hidden="true">\u2192</span>';
     if (to) {
       html += '<div class="gpa-sd-item gpa-sd-item--to">'
         + '<span class="gpa-sd-vis" aria-hidden="true">' + _swapVisual(toItem, toName, toCat) + '</span>'
