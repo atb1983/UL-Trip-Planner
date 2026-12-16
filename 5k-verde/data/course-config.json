@@ -83,7 +83,13 @@
   },
   "postRunCoffee": { "name": "", "text": "Pendiente de confirmar." },
   "footer": {
-    "sponsors": [],
+    "sponsors": [
+      {
+        "name": "Cirineos Running Club",
+        "logoUrl": "/5k-verde/assets/logo-cirineos.png",
+        "url": "https://cirineosrunningclub.es/"
+      }
+    ],
     "contact": { "email": "", "formUrl": "/5k-verde/contact" },
     "social": { "instagram": "", "facebook": "", "x": "", "youtube": "" },
     "legal": { "locality": "Ciudad Real", "province": "España" }

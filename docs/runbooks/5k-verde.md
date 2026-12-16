@@ -112,6 +112,6 @@ npx eslint 5k-verde/server 5k-verde/web/js/main.js 5k-verde/web/js/event-table.j
 - Age-grade table in `5k-verde/data/ageGradeStandards.json` is approximate; replace with licensed standards before launch.
 - Rate limiter is per-instance and in memory.
 - `5k-verde/server/repositories/*.mjs` are still empty stubs; routes/services read Mongoose models directly.
-- Course content fields (facilities, coffee, transport, sponsors, contact email) still need real values.
+- Course content fields (facilities, coffee, transport, contact email) still need real values. First sponsor is loaded: Cirineos Running Club (`https://cirineosrunningclub.es/`, local logo `5k-verde/web/assets/logo-cirineos.png`).
 - No end-to-end or Render smoke automation yet.
 - Apple/Google Wallet passes are tested with unit tests only; real Apple certificates and a Google Wallet service account are required for device testing.
