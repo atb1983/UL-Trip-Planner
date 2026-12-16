@@ -2047,7 +2047,7 @@
     add(_t('widget.tripRoute.planReturn', 'Planned return'), b.plannedReturnMs ? _fmtMoment(b.plannedReturnMs) : '');
     if (b.recommendedStartMs) add(_t('widget.tripRoute.planRecStart', 'Recommended start'), _fmtMoment(b.recommendedStartMs));
     add(_t('widget.tripRoute.planDuration', 'Duration'), b.durationLabel);
-    add(_t('widget.tripRoute.planPace', 'Pace'), b.paceLabel);
+    add(_t('widget.tripRoute.planPace', 'Suggested pace'), b.paceLabel);
     return out;
   }
 
