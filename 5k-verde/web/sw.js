@@ -1,4 +1,4 @@
-const CACHE = '5k-verde-shell-v11';
+const CACHE = '5k-verde-shell-v13';
 const SHELL = [
   '/5k-verde/',
   '/5k-verde/css/fivek-verde.css',
@@ -34,11 +34,13 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.pathname.startsWith('/5k-verde/')) {
     event.respondWith(
-      caches.match(req).then((cached) => cached || fetch(req).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+      fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+        }
         return res;
-      }).catch(() => caches.match('/5k-verde/')))
+      }).catch(() => caches.match(req).then((cached) => cached || caches.match('/5k-verde/')))
     );
   }
 });

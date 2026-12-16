@@ -38,9 +38,41 @@
         <button id="tab-admin" class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-panel" hidden>Admin</button>
       </div>
       <div id="field-panel" role="tabpanel" aria-labelledby="tab-field">
-        <section class="vk-card"><h2>Cronómetro y llegada</h2><div id="stopwatch">00:00</div><p class="vk-help" id="sw-split" role="status" aria-live="polite">Sin llegadas todavía.</p><div class="vk-actions"><button id="sw-start" class="vk-btn vk-btn-primary" type="button">Iniciar</button><button id="sw-lap" class="vk-btn" type="button">Vuelta / Llegada</button><button id="sw-reset" class="vk-btn" type="button">Reiniciar cronómetro</button></div></section>
-        <section class="vk-card"><h2>Escáner QR</h2><p class="vk-help">Apunta la cámara al QR del corredor (<code>5KVERDE:&lt;runnerId&gt;</code>). También puedes asignar con el ID manual en el borrador.</p><div id="qr-reader"></div></section>
-        <section class="vk-card"><h2>Llegadas / sincronización</h2><datalist id="known-runners"></datalist><div id="finishers-draft"></div><div class="vk-actions"><button id="sync-draft" class="vk-btn vk-btn-primary" type="button">Subir / Volcar resultados</button></div></section>
+        <section class="vk-card" id="event-setup-card">
+          <div id="event-setup-summary" hidden>
+            <h2>Evento</h2>
+            <p class="vk-help" id="event-summary-text" role="status"></p>
+            <div class="vk-actions"><button id="event-edit" class="vk-btn" type="button">Editar evento</button></div>
+          </div>
+          <div id="event-setup-form-wrap">
+            <h2>Datos del evento</h2>
+            <p class="vk-help">Revisa el evento, la fecha y el recorrido. Al aceptar se colapsa esta ficha y entras en modo campo.</p>
+            <div id="event-setup-fields"></div>
+          </div>
+        </section>
+        <div id="field-mode" hidden>
+          <div class="vk-tabs" role="tablist" aria-label="Herramientas de campo">
+            <button id="tab-timer" class="vk-btn vk-tab" type="button" role="tab" aria-selected="true" aria-controls="timer-panel">Cronómetro</button>
+            <button id="tab-arrivals" class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="arrivals-panel">Llegadas</button>
+            <button id="tab-scanner" class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="scanner-panel">Escáner QR</button>
+          </div>
+          <div id="timer-panel" role="tabpanel" aria-labelledby="tab-timer">
+            <section class="vk-card"><h2>Cronómetro y llegada</h2><div id="stopwatch">00:00</div><p class="vk-help" id="sw-split" role="status" aria-live="polite">Sin llegadas todavía.</p><div class="vk-actions"><button id="sw-start" class="vk-btn vk-btn-primary" type="button">Iniciar</button><button id="sw-lap" class="vk-btn" type="button">Vuelta / Llegada</button><button id="sw-reset" class="vk-btn" type="button">Reiniciar cronómetro</button></div></section>
+          </div>
+          <div id="arrivals-panel" role="tabpanel" aria-labelledby="tab-arrivals" hidden>
+            <section class="vk-card"><h2>Llegadas</h2>
+              <datalist id="known-runners"></datalist>
+              <label>Asignar / añadir corredor (runnerId o vacío=Unknown)<input id="manual-runner" list="known-runners" placeholder="A1002966"></label>
+              <div class="vk-actions"><button id="manual-add" class="vk-btn" type="button">Asignar / añadir llegada</button><button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button></div>
+              <div id="finishers-draft"></div>
+              <p id="draft-msg" class="vk-help" role="status"></p>
+              <div class="vk-actions"><button id="sync-draft" class="vk-btn vk-btn-primary" type="button">Subir / Volcar resultados</button><button id="clear-draft" class="vk-btn" type="button">Borrar borrador</button></div>
+            </section>
+          </div>
+          <div id="scanner-panel" role="tabpanel" aria-labelledby="tab-scanner" hidden>
+            <section class="vk-card"><h2>Escáner QR</h2><p class="vk-help">Apunta la cámara al QR del corredor (<code>5KVERDE:&lt;runnerId&gt;</code>). También puedes asignar con el ID manual en Llegadas.</p><div id="qr-reader"></div></section>
+          </div>
+        </div>
       </div>
       <div id="admin-panel" role="tabpanel" aria-labelledby="tab-admin" hidden>
         <section class="vk-card"><h2>Administración</h2><p class="vk-help">Simula un evento completado con 8 corredores ficticios y revisa la auditoría.</p><div class="vk-actions"><button id="simulate-event" class="vk-btn" type="button" hidden>Simular evento completado</button></div><p id="simulate-msg" class="vk-help" role="status"></p></section>

@@ -151,6 +151,15 @@ test('5K event detail supports help, compact density, search and time sorting', 
   await expect(page.locator('#results-tbody tr').first()).toContainText('Ben Dos');
 });
 
+test('5K results history rows open the event when tapping anywhere on the row', async ({ page }) => {
+  await page.goto(`${base}/5k-verde/results/`);
+  const row = page.locator('#events-tbody tr[data-event-url="/5k-verde/results/2026-01-03/"]');
+  await expect(row).toBeVisible();
+  await row.locator('td').nth(1).click();
+  await expect(page).toHaveURL(/\/5k-verde\/results\/2026-01-03\/$/);
+  await expect(page.locator('#event-title')).toContainText('#42');
+});
+
 test('5K registration requires terms and shows RUNNER_ID_TAKEN error', async ({ page }) => {
   await page.goto(`${base}/5k-verde/register`);
   const passwordInput = page.locator('#register-form input[name="password"]');
@@ -174,10 +183,9 @@ test('5K registration requires terms and shows RUNNER_ID_TAKEN error', async ({ 
   await expect(page.locator('#register-status')).toContainText('Ese ID de corredor ya existe');
 });
 
-test('5K field draft survives reload and syncs after offline retry', async ({ page }) => {
+test('5K event setup collapses into field mode with editable arrival fields and offline sync', async ({ page }) => {
   await page.goto(`${base}/5k-verde/admin`);
   await expect(page.locator('#field-tools')).toBeHidden();
-  await expect(page.locator('#stopwatch')).toBeHidden();
   await expect(page.locator('#field-auth-card')).toBeVisible();
   await expect(page.locator('#field-auth-form .vk-password-toggle')).toBeVisible();
   await page.fill('#field-auth-form input[name="pin"]', '1234');
@@ -185,22 +193,66 @@ test('5K field draft survives reload and syncs after offline retry', async ({ pa
   await expect(page.locator('#field-auth-card')).toBeHidden();
   await expect(page.locator('#field-session-role')).toContainText('voluntario');
   await expect(page.locator('#field-tools')).toBeVisible();
-  await expect(page.locator('#stopwatch')).toBeVisible();
   await expect(page.locator('#runners-cache-status')).toContainText('1 corredores en caché');
   await expect(page.locator('#draft-course')).toHaveValue('ciudad-real-playa-park');
+  await expect(page.locator('#event-setup-form-wrap')).toBeVisible();
+  await expect(page.locator('#field-mode')).toBeHidden();
   await expect(page.locator('#tab-admin')).toBeHidden();
   await expect(page.locator('#simulate-event')).toBeHidden();
   await expect(page.locator('#audit-section')).toBeHidden();
 
+  await page.fill('#draft-vols', '3');
+  await page.click('#event-accept');
+  await expect(page.locator('#event-setup-summary')).toBeVisible();
+  await expect(page.locator('#event-setup-form-wrap')).toBeHidden();
+  await expect(page.locator('#event-summary-text')).toContainText('Edición #1');
+  await expect(page.locator('#event-summary-text')).toContainText('3 voluntarios');
+  await expect(page.locator('#field-mode')).toBeVisible();
+  await expect(page.locator('#stopwatch')).toBeVisible();
+
+  await page.click('#event-edit');
+  await expect(page.locator('#event-setup-form-wrap')).toBeVisible();
+  await expect(page.locator('#field-mode')).toBeHidden();
+  await page.click('#event-accept');
+  await expect(page.locator('#field-mode')).toBeVisible();
+
+  await page.click('#tab-arrivals');
+  await expect(page.locator('#arrivals-panel')).toBeVisible();
   await page.fill('#manual-runner', 'A100');
   await page.click('#manual-add');
-  await expect(page.locator('#finishers-draft table tbody tr')).toHaveCount(1);
-  await expect(page.locator('#finishers-draft')).toContainText('A100');
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('draft_5k_verde_v1')));
-  assert.equal(saved.finishers.length, 1);
+  const rows = page.locator('#finishers-draft table tbody tr');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first().locator('input[data-edit-field="runnerId"]')).toHaveValue('A100');
+
+  await rows.first().locator('input[data-edit-field="timeSeconds"]').fill('1:05');
+  await rows.first().locator('input[data-edit-field="timeSeconds"]').press('Tab');
+  await expect(rows.first().locator('input[data-edit-field="timeSeconds"]')).toHaveValue('1:05');
+  await rows.first().locator('input[data-edit-field="runnerId"]').fill('B200');
+  await rows.first().locator('input[data-edit-field="runnerId"]').press('Tab');
+  await rows.first().locator('input[data-edit-field="tokenCode"]').fill('5KVERDE:B200');
+  await rows.first().locator('input[data-edit-field="tokenCode"]').press('Tab');
+  let saved = await page.evaluate(() => JSON.parse(localStorage.getItem('draft_5k_verde_v1')));
+  assert.equal(saved.finishers[0].timeSeconds, 65);
+  assert.equal(saved.finishers[0].runnerId, 'B200');
+  assert.equal(saved.finishers[0].isUnknown, false);
+  assert.equal(saved.finishers[0].tokenCode, '5KVERDE:B200');
+
+  await page.fill('#manual-runner', 'C300');
+  await page.click('#manual-add');
+  await expect(rows).toHaveCount(2);
+  await rows.nth(1).locator('input[data-edit-field="position"]').fill('1');
+  await rows.nth(1).locator('input[data-edit-field="position"]').press('Tab');
+  await expect(rows.first().locator('input[data-edit-field="runnerId"]')).toHaveValue('C300');
+  await expect(rows.nth(1).locator('input[data-edit-field="runnerId"]')).toHaveValue('B200');
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('draft_5k_verde_v1')));
+  assert.equal(saved.finishers.length, 2);
+  assert.deepEqual(saved.finishers.map((f) => f.position), [1, 2]);
 
   await page.reload();
-  await expect(page.locator('#finishers-draft')).toContainText('A100');
+  await expect(page.locator('#event-setup-summary')).toBeVisible();
+  await expect(page.locator('#field-mode')).toBeVisible();
+  await page.click('#tab-arrivals');
+  await expect(page.locator('#finishers-draft table tbody tr').first().locator('input[data-edit-field="runnerId"]')).toHaveValue('C300');
 
   await page.context().setOffline(true);
   await page.click('#sync-draft');
@@ -220,24 +272,29 @@ test('5K stopwatch shows split and links pending arrival to a runner', async ({ 
   await page.fill('#field-auth-form input[name="pin"]', '1234');
   await page.click('#field-auth-form button[type="submit"]');
   await expect(page.locator('#field-tools')).toBeVisible();
+  await expect(page.locator('#draft-course')).toHaveValue('ciudad-real-playa-park');
+  await page.click('#event-accept');
+  await expect(page.locator('#stopwatch')).toBeVisible();
 
   await page.click('#sw-start');
   await page.waitForTimeout(1050);
   await page.click('#sw-lap');
   await expect(page.locator('#sw-split')).toContainText('Llegada #1');
   await expect(page.locator('#sw-split')).toContainText('Parcial');
-  await expect(page.locator('#finishers-draft table tbody')).toContainText('Pendiente');
 
   await page.waitForTimeout(1050);
   await page.click('#sw-lap');
   await expect(page.locator('#sw-split')).toContainText('Llegada #2');
   const rows = page.locator('#finishers-draft table tbody tr');
   await expect(rows).toHaveCount(2);
+  await expect(rows.first().locator('input[data-edit-field="runnerId"]')).toHaveValue('');
+  await expect(rows.first().locator('input[data-edit-field="runnerId"]')).toHaveAttribute('placeholder', 'Pendiente');
 
+  await page.click('#tab-arrivals');
   await page.fill('#manual-runner', 'A100');
   await page.click('#manual-add');
-  await expect(rows.first()).toContainText('A100');
-  await expect(rows.nth(1)).toContainText('Pendiente');
+  await expect(rows.first().locator('input[data-edit-field="runnerId"]')).toHaveValue('A100');
+  await expect(rows.nth(1).locator('input[data-edit-field="runnerId"]')).toHaveValue('');
   await expect(page.locator('#sw-split')).toContainText('Llegada #1 asignada a A100');
   // The first arrival time is kept and linked to the runner.
   const draft = await page.evaluate(() => JSON.parse(localStorage.getItem('draft_5k_verde_v1')));
@@ -245,6 +302,7 @@ test('5K stopwatch shows split and links pending arrival to a runner', async ({ 
   assert.equal(draft.finishers[0].position, 1);
   assert.ok(draft.finishers[1].timeSeconds >= draft.finishers[0].timeSeconds);
 
+  await page.click('#tab-timer');
   await page.click('#sw-reset');
   await expect(page.locator('#stopwatch')).toHaveText('00:00');
   await expect(page.locator('#sw-start')).toHaveText('Iniciar');
@@ -268,6 +326,10 @@ test('5K admin can select a course, simulate a completed event and submit it', a
   await expect(page.locator('#draft-course')).toHaveValue('ciudad-real-playa-park');
   await expect(page.locator('#tab-admin')).toBeVisible();
   await expect(page.locator('#field-panel')).toBeVisible();
+  await expect(page.locator('#field-mode')).toBeHidden();
+  await page.click('#event-accept');
+  await expect(page.locator('#event-setup-summary')).toBeVisible();
+  await expect(page.locator('#field-mode')).toBeVisible();
 
   await page.click('#tab-admin');
   await expect(page.locator('#admin-panel')).toBeVisible();
@@ -288,7 +350,7 @@ test('5K admin can select a course, simulate a completed event and submit it', a
   await expect(page.locator('#field-panel')).toBeVisible();
   await expect(page.locator('#admin-panel')).toBeHidden();
   await expect(page.locator('#finishers-draft table tbody tr')).toHaveCount(8);
-  await expect(page.locator('#finishers-draft')).toContainText('SIM01');
+  await expect(page.locator('#finishers-draft table tbody tr').first().locator('input[data-edit-field="runnerId"]')).toHaveValue('SIM01');
   await expect(page.locator('#draft-msg')).toContainText('8 corredores ficticios');
 
   const draft = await page.evaluate(() => JSON.parse(localStorage.getItem('draft_5k_verde_v1')));

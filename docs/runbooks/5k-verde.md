@@ -47,7 +47,7 @@ FIVEK_VERDE_RATE_LIMIT_STORE=mongo
 Notes:
 - `FIVEK_VERDE_ADMIN_EMAIL` is not read; use `FIVEK_VERDE_VOLUNTEER_EMAIL` (fallback: `ADMIN_EMAIL`).
 - Field login needs `FIVEK_VERDE_VOLUNTEER_PIN` and/or `FIVEK_VERDE_ADMIN_PIN`. If both are missing, `/api/5k-verde/volunteer-auth/verify` returns `503 FIELD_AUTH_NOT_CONFIGURED` and the page shows that message. Add a PIN to `.env` and restart the server.
-- If `TURNSTILE_SECRET_KEY` is missing in production, register/forgot-password/volunteer fail closed.
+- If `TURNSTILE_SECRET_KEY` or `TURNSTILE_SITE_KEY` is missing in production, register/forgot-password/volunteer fail closed. In local development, Turnstile is skipped when either half is missing because no widget can render.
 - `NODE_ENV=production` enables `secure` cookies.
 - Wallet passes are optional. If Apple or Google credentials are missing, the matching button is hidden; `/5k-verde/me` still shows the QR and PNG download. The Google Generic pass class named by `FIVEK_VERDE_GOOGLE_WALLET_CLASS_ID` must exist in Google Wallet Console. Apple signing uses the `openssl` CLI to create the PKCS#7 detached signature.
 - Rate limits use memory per instance by default. Set `FIVEK_VERDE_RATE_LIMIT_STORE=mongo` for a shared Mongo store (`fivek_verde_rate_limits`, TTL on `resetAt`). If Mongo is not connected, the limiter falls back to memory.
@@ -132,15 +132,16 @@ Sign in to `/5k-verde/admin` with the admin PIN. The **Auditoría reciente** sec
 
 Run on a phone against a test event before relying on the field UI:
 
-1. Open `/5k-verde/admin`, sign in with a field PIN, and confirm the login card hides, the session bar shows the role, and the timer/draft load without console errors. Field tools stay hidden until login; admin-only tools are in the **Admin** tab.
-2. Start the stopwatch and press **Vuelta / Llegada** at each arrival. The stopwatch shows `Llegada #N`, total time and split (parcial), and the draft shows a `Pendiente` row.
-3. Scan a runner QR or enter a runner ID: it links the earliest `Pendiente` arrival to that runner and keeps its time. With no pending arrival, it adds a new arrival at the current time.
-4. Turn on airplane mode, record an arrival and confirm the draft shows `pendingSync`.
-5. Reload the page while offline and confirm the draft is still present.
-6. Turn off airplane mode. Confirm the pending sync retries and the event appears in `/5k-verde/results`.
-7. Replay the same draft or tap sync again and confirm the event is idempotent (no duplicate edition).
-8. Confirm a second phone cannot overwrite the same edition with a different draft (`EDITION_CONFLICT` / `DRAFT_CONFLICT`).
-9. Confirm destructive actions (borrar borrador, simular evento) ask for confirmation in the dialog, and errors (for example failed sync) appear in a dialog too.
+1. Open `/5k-verde/admin`, sign in with a field PIN, and confirm the login card hides, the session bar shows the role, and the **Datos del evento** card shows course, edition, date and volunteers. Accept the event to collapse it and enter field mode; use **Editar evento** to reopen it. Field tools stay hidden until login and event acceptance; admin-only tools are in the **Admin** tab.
+2. In field mode use the **Cronómetro**, **Llegadas** and **Escáner QR** tabs. Start the stopwatch and press **Vuelta / Llegada** at each arrival. The stopwatch shows `Llegada #N`, total time and split (parcial), and the draft shows a pending row.
+3. In **Llegadas**, edit table cells directly: position (reorders rows), time (`mm:ss` or seconds; splits recalculate), runner ID, and token. Use **Asignar / añadir llegada** to link a pending arrival or add a new one.
+4. Scan a runner QR or enter a runner ID: it links the earliest pending arrival to that runner and keeps its time. With no pending arrival, it adds a new arrival at the current time.
+5. Turn on airplane mode, record an arrival and confirm the draft shows `pendingSync`.
+6. Reload the page while offline and confirm the event summary and draft are still present.
+7. Turn off airplane mode. Confirm the pending sync retries and the event appears in `/5k-verde/results`.
+8. Replay the same draft or tap sync again and confirm the event is idempotent (no duplicate edition).
+9. Confirm a volunteer phone cannot overwrite the same edition with a different draft (`EDITION_CONFLICT` / `DRAFT_CONFLICT`); an admin sync overwrites it as a correction.
+10. Confirm destructive actions (borrar borrador, simular evento) ask for confirmation in the dialog, and errors (for example failed sync) appear in a dialog too.
 
 ## 4. Incident response
 

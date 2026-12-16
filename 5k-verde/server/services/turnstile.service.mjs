@@ -1,8 +1,15 @@
 export async function verifyTurnstileToken({ token, remoteIp, env }) {
   const secret = String(env.TURNSTILE_SECRET_KEY || '').trim();
+  const siteKey = String(env.TURNSTILE_SITE_KEY || '').trim();
+  const isProd = String(env.NODE_ENV || '') === 'production';
   if (!secret) {
     // Fail closed in production; allow local dev when not configured.
-    if (String(env.NODE_ENV || '') === 'production') return { ok: false, error: 'TURNSTILE_NOT_CONFIGURED' };
+    if (isProd) return { ok: false, error: 'TURNSTILE_NOT_CONFIGURED' };
+    return { ok: true, skipped: true };
+  }
+  if (!siteKey) {
+    // Without a site key the browser cannot render a widget, so a token can never arrive.
+    if (isProd) return { ok: false, error: 'TURNSTILE_NOT_CONFIGURED' };
     return { ok: true, skipped: true };
   }
   const body = new URLSearchParams();
