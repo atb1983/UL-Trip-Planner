@@ -4165,7 +4165,17 @@
       var row = rows[i];
       if (!row || !row.name) continue;
       var n = String(row.name);
-      if (!seen[n]) { seen[n] = true; items.push({ name: n, icon: '', isMeal: false }); }
+      if (!seen[n]) {
+        seen[n] = true;
+        items.push({
+          name: n,
+          icon: '',
+          isMeal: false,
+          hydKey: String(row._hydKey || ''),
+          item: String(row.item || row.name || ''),
+          weight: row.weight
+        });
+      }
     }
     var M = _meals();
     var tripKey = _tripKey();
@@ -4282,6 +4292,9 @@
         ? _t('panel.hydrationNutrition.consumeUnmarkAria', 'Mark {item} as not consumed today').replace('{item}', name)
         : _t('panel.hydrationNutrition.consumeAria', 'Mark {item} consumed today').replace('{item}', name);
       var detailLabel = _t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name);
+      var displayName = String(name || '');
+      if (item.hydKey === 'tabs' && !/\sx\d+$/i.test(displayName)) displayName = displayName + ' x1';
+      var isSub = item.hydKey === 'petWater';
       // Every row is a door to what the row IS (user request: "we need a way to
       // see the item details and the cooking step by step directly. maybe add a
       // couple of buttons in that row"). A MEAL opens its recipe, gets a second
@@ -4314,18 +4327,15 @@
                 '<span aria-hidden="true">' + _hnpUiIcon('note','📝') + '</span></button>'
             : '');
       } else {
-        var packLabel = _t('panel.hydrationNutrition.consumePackAria', 'Show {name} in the gear pack').replace('{name}', name);
-        rowActs = '<button type="button" class="hnp-consume-detail" data-hnp-consume-pack="' + _esc(name) + '"' +
-            ' aria-label="' + _esc(packLabel) + '" title="' + _esc(packLabel) + '">' +
-            '<span aria-hidden="true">🎒</span></button>';
+        rowActs = '';
       }
-      lis += '<li class="hnp-consumption-item' + (pressed ? ' is-done' : '') + '" data-hnp-consume-item="' + _esc(name) + '">' +
+      lis += '<li class="hnp-consumption-item' + (pressed ? ' is-done' : '') + (isSub ? ' hnp-consumption-item--sub' : '') + '" data-hnp-consume-item="' + _esc(name) + '"' + (isSub ? ' data-hnp-consume-sub="1"' : '') + '>' +
         '<button type="button" class="hnp-consumption-toggle" ' +
         'data-hnp-consume="item:' + _esc(name) + '" aria-pressed="' + (pressed ? 'true' : 'false') + '"' +
         ' aria-label="' + _esc(aria) + '">' +
         '<span class="hnp-consume-check" aria-hidden="true"></span>' +
         '<span class="hnp-consume-emoji" aria-hidden="true">' + _esc(ico) + '</span>' +
-        '<span class="hnp-consume-label">' + _esc(name) + '</span>' +
+        '<span class="hnp-consume-label">' + _esc(displayName) + '</span>' +
         '</button>' +
         (pressed ? '<span class="hnp-consume-state">' + _esc(doneLabel) + '</span>' : '') +
         rowActs +
@@ -4560,17 +4570,20 @@
           '<span class="hnp-menu-ico" aria-hidden="true">' + _hnpUiIcon(allDoneDay ? 'undo' : 'check', allDoneDay ? '↺' : '✓') + '</span>' +
           _esc(allLabel) + '</button>'
       : '';
+    var showDayBar = !(win && win.days <= 1);
     return _cardHtml('consumption', _t('panel.hydrationNutrition.consumeCardTitle', 'Today\'s consumption'),
       '<span class="hnp-card-meta" data-bind="hnp-consumption-date">' + _esc(_consumeDateLabel(dateISO)) + '</span>',
-      '<div class="hnp-consume-daybar">' +
-        '<button type="button" class="hnp-consume-arrow" data-hnp-consume-date="prev"' +
-        ' aria-label="' + _esc(prevLabel) + '" title="' + _esc(prevLabel) + '">' +
-        '<span aria-hidden="true">‹</span></button>' +
-        '<span class="hnp-consume-daychip" data-bind="hnp-consumption-date-label">' + _esc(dayLabel) + '</span>' +
-        '<button type="button" class="hnp-consume-arrow" data-hnp-consume-date="next"' +
-        ' aria-label="' + _esc(nextLabel) + '" title="' + _esc(nextLabel) + '">' +
-        '<span aria-hidden="true">›</span></button>' +
-      '</div>' +
+      (showDayBar
+        ? '<div class="hnp-consume-daybar">' +
+            '<button type="button" class="hnp-consume-arrow" data-hnp-consume-date="prev"' +
+            ' aria-label="' + _esc(prevLabel) + '" title="' + _esc(prevLabel) + '">' +
+            '<span aria-hidden="true">‹</span></button>' +
+            '<span class="hnp-consume-daychip" data-bind="hnp-consumption-date-label">' + _esc(dayLabel) + '</span>' +
+            '<button type="button" class="hnp-consume-arrow" data-hnp-consume-date="next"' +
+            ' aria-label="' + _esc(nextLabel) + '" title="' + _esc(nextLabel) + '">' +
+            '<span aria-hidden="true">›</span></button>' +
+          '</div>'
+        : '') +
       groupsHtml);
   }
 

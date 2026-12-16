@@ -9063,18 +9063,12 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(card1.indexOf('data-hnp-consume-meal="Oats &amp; nuts"') !== -1
       && card1.indexOf('data-hnp-consume-cook="Oats &amp; nuts"') !== -1,
       'a meal row carries BOTH doors: the recipe and the step-by-step');
-    t.assert(card1.indexOf('data-hnp-consume-pack="Water Carry 0.4L"') !== -1,
-      'a pack row carries its own door (there is no recipe to show for water)');
+    t.assert(card1.indexOf('data-hnp-consume-pack="Water Carry 0.4L"') === -1,
+      'a pack row no longer carries a gear-pack door button');
     t.assert(card1.indexOf('data-hnp-consume-cook="Water Carry 0.4L"') === -1,
       'and it does not offer a cooking walkthrough it cannot have');
     t.assert(/aria-label="Show the step-by-step for Oats &amp; nuts"/.test(card1),
       'the walkthrough door has its own accessible name');
-
-    // The pack row's door is the gear pack, where the amount the engine derived
-    // for this trip is the row the walker can adjust.
-    clickAttr(slot1, '[data-hnp-consume-pack]', 'data-hnp-consume-pack', 'Water Carry 0.4L');
-    t.assert(shown[0] === 'gear-checklist',
-      'pressing a pack row\u2019s door opens the gear pack (got ' + JSON.stringify(shown) + ')');
 
     // A meal's walkthrough door lands on the WALKTHROUGH, not on whatever view
     // the pane was left in (the view is remembered across meals).
