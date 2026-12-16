@@ -1083,10 +1083,10 @@ async function refreshRunnersCache() {
 }
 
 function selectedCourseFor(d) {
-  const match = fieldCourses.find((c) => c.id === d.courseId)
+  const match = fieldCourses.find((c) => c.id === d.courseId || c.slug === d.courseSlug)
     || fieldCourses.find((c) => c.name === d.locationName || c.locationName === d.locationName);
   if (match) return match;
-  if (!d.courseId && fieldCourses.length) return fieldCourses[0];
+  if (!d.courseId && !d.courseSlug && fieldCourses.length) return fieldCourses[0];
   return null;
 }
 
@@ -1138,6 +1138,7 @@ function renderEventSetup(d) {
     const nd = loadDraft();
     const course = fieldCourses.find((c) => c.id === $('draft-course')?.value);
     if (course) {
+      nd.courseSlug = course.slug || course.id;
       nd.courseId = course.id;
       nd.locationName = course.locationName;
       nd.distanceKm = course.distanceKm;
@@ -1159,11 +1160,12 @@ function acceptEventSetup() {
   const nd = loadDraft();
   const course = fieldCourses.find((c) => c.id === $('draft-course')?.value);
   if (course) {
+    nd.courseSlug = course.slug || course.id;
     nd.courseId = course.id;
     nd.locationName = course.locationName;
     nd.distanceKm = course.distanceKm;
   }
-  if (!nd.courseId && !nd.locationName) {
+  if (!nd.courseId && !nd.courseSlug && !nd.locationName) {
     void showDialog({ title: 'Falta el recorrido', message: 'Selecciona un evento/recorrido antes de entrar en modo campo.', confirmText: 'Aceptar', showCancel: false });
     return;
   }
