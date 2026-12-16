@@ -723,6 +723,13 @@ function updateSimulateButton() {
   if (isAdmin) loadAuditLogs();
 }
 
+function updateFieldTools() {
+  const authed = Boolean(getFieldToken());
+  const tools = $('field-tools');
+  if (tools) tools.hidden = !authed;
+  updateSimulateButton();
+}
+
 function applySimulatedEvent() {
   const draft = loadDraft();
   const finishers = buildSimulatedFinishers();
@@ -958,7 +965,7 @@ function bindField() {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'AUTH_FAILED');
         setFieldToken(data.token, data.scope);
-        updateSimulateButton();
+        updateFieldTools();
         msg.textContent = `Acceso concedido (${data.scope}).`;
         await refreshRunnersCache();
       } catch (err) {
@@ -995,7 +1002,7 @@ function bindField() {
       applySimulatedEvent();
     });
   }
-  updateSimulateButton();
+  updateFieldTools();
   window.addEventListener('online', () => {
     const d = loadDraft();
     if (d.pendingSync) syncDraft({ silent: false });
