@@ -8953,7 +8953,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and its count pill takes that column\u2019s green too');
 
     // Rows: a drawn check, an emoji fallback, and the state only when logged.
-    t.assert(card.indexOf('hnp-consume-check') !== -1 && card.indexOf('☐') === -1,
+    t.assert((card.indexOf('hnp-consume-check') !== -1 || card.indexOf('hnp-consume-pip-check') !== -1) && card.indexOf('☐') === -1,
       'the tick is drawn, not a ☐ glyph');
     t.assert(card.indexOf('<span class="hnp-consume-emoji" aria-hidden="true">💧</span>') !== -1,
       'a pack row without an icon falls back to its category’s emoji');
@@ -8961,9 +8961,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'only the logged row wears a state chip — no four “Not … today” lines');
     t.assert(/class="hnp-consumption-item is-done" data-hnp-consume-item="Water Carry 2.8L"/.test(card),
       'and that row is marked done');
-    t.assert(card.indexOf('aria-label="Mark Water Carry 2.8L as not consumed today"') !== -1,
+    t.assert(card.indexOf('aria-label="Mark Water Carry 2.8L as not consumed today"') !== -1
+      || card.indexOf('aria-label="Mark Water Carry 2.8L unit 1 as not consumed"') !== -1,
       'the logged row announces the action it takes (un-log it)');
-    t.assert(card.indexOf('aria-label="Mark Electrolyte Tabs x3 consumed today"') !== -1,
+    t.assert(card.indexOf('aria-label="Mark Electrolyte Tabs x3 consumed today"') !== -1
+      || card.indexOf('aria-label="Mark Electrolyte Tabs x3 unit 1 as consumed"') !== -1,
       'an open row announces its own action');
     // The meal keeps its own emoji and is never misfiled by its name.
     t.assert(/data-hnp-consume-group="meals"[\s\S]*?Oats &amp; nuts/.test(card),
@@ -9144,12 +9146,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     api.mount(slot);
     t.assert((slot._listeners.click || []).length === 1,
       'three mounts leave exactly ONE click listener (got ' + (slot._listeners.click || []).length + ')');
-    t.assert(/data-hnp-consume="item:Water Carry 2\.8L"/.test(slot._html),
+    t.assert(/data-hnp-consume="(?:item:Water Carry 2\.8L|u:1:\d+:Water Carry 2\.8L)"/.test(slot._html),
       'and the consumption rows rendered');
     // One press, delivered to every listener still on the node — which is what
     // the browser does, and what made the double bind invisible in the DOM.
+    const unitMatch = String(slot._html || '').match(/data-hnp-consume="(u:1:\d+:Water Carry 2\.8L)"/);
+    const pressAttr = unitMatch ? unitMatch[1] : 'item:Water Carry 2.8L';
     const press = { target: { closest: (s) => (s === '[data-hnp-consume]'
-      ? { getAttribute: (k) => (k === 'data-hnp-consume' ? 'item:Water Carry 2.8L' : null) } : null) } };
+      ? { getAttribute: (k) => (k === 'data-hnp-consume' ? pressAttr : null) } : null) } };
     (slot._listeners.click || []).slice().forEach((fn) => fn(press));
     t.assert(toggles.length === 1,
       'one press toggles the item once, not once per mount (got ' + toggles.length + ')');
