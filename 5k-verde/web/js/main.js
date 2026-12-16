@@ -44,9 +44,12 @@ async function loadHome() {
     const data = await fetchJson(`/api/5k-verde/summary?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
     if (nextEl) {
       const ev = data.latest;
+      const evSlug = ev?.courseSlug || currentCourseSlug();
+      const heroLink = $('hero-route-link');
+      if (heroLink) heroLink.href = `${courseBase(evSlug)}/`;
       nextEl.innerHTML = ev
-        ? `<h2>Última edición</h2><p><a href="${courseResultsBase()}/${String(ev.date).slice(0,10)}/">Edición #${ev.editionNumber}</a> · ${fmtDate(ev.date)} · ${ev.finishersCount} finishers</p>`
-        : '<h2>Próxima convocatoria</h2><p>Todavía no hay ediciones publicadas.</p>';
+        ? `<h2>Última edición</h2><p><a href="${courseResultsBase(evSlug)}/${String(ev.date).slice(0,10)}/">Edición #${ev.editionNumber}</a> · ${fmtDate(ev.date)} · ${ev.finishersCount} finishers</p>`
+        : '<h2>Próxima convocatoria</h2><p>Aún no hay ediciones publicadas. <a href="/5k-verde/courses">Ver recorridos</a>.</p>';
     }
     if (summaryEl) {
       const t = data.totals || {};
