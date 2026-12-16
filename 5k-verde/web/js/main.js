@@ -470,11 +470,12 @@ function exportWhatsApp() {
   window.open(url, '_blank', 'noopener');
 }
 
-async function syncDraft() {
+async function syncDraft({ silent = false } = {}) {
   const d = loadDraft();
   const token = getFieldToken();
   const msg = $('draft-msg');
-  if (!token) { if (msg) msg.textContent = 'Primero autentica con PIN.'; return; }
+  if (!token) { if (!silent && msg) msg.textContent = 'Primero autentica con PIN.'; return { ok: false, reason: 'auth' }; }
+  if (!navigator.onLine) { if (!silent && msg) msg.textContent = 'Sin conexión. Se reintentará al volver online.'; d.pendingSync = true; saveDraft(d); return { ok: false, reason: 'offline' }; }
   const csrf = await getCsrf();
   try {
     const res = await fetch('/api/5k-verde/field/events/sync', {
@@ -495,9 +496,16 @@ async function syncDraft() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    d.pendingSync = false;
+    d.lastSyncedAt = new Date().toISOString();
+    saveDraft(d);
     if (msg) msg.textContent = data.idempotent ? 'Borrador ya sincronizado (idempotente).' : 'Resultados sincronizados correctamente.';
+    return { ok: true };
   } catch (err) {
-    if (msg) msg.textContent = `No se pudo sincronizar: ${err?.message || 'error'}. El borrador sigue en local.`;
+    d.pendingSync = true;
+    saveDraft(d);
+    if (msg) msg.textContent = `No se pudo sincronizar: ${err?.message || 'error'}. Guardado local; se reintentará al volver online.`;
+    return { ok: false, reason: 'error' };
   }
 }
 
@@ -536,9 +544,43 @@ function bindField() {
     $('sw-reset')?.addEventListener('click', () => { swStart = 0; swElapsed = 0; swTick(); const b=$('sw-start'); if (b) b.textContent='Start'; });
     swTick();
   }
-  $('sync-draft')?.addEventListener('click', syncDraft);
+  $('sync-draft')?.addEventListener('click', () => syncDraft());
+  window.addEventListener('online', () => {
+    const d = loadDraft();
+    if (d.pendingSync) syncDraft({ silent: false });
+  });
   renderDraft();
   startQrScan();
+  // Try pending sync once if online.
+  const d = loadDraft();
+  if (d.pendingSync && navigator.onLine) syncDraft({ silent: true });
+}
+
+async function loadFooter() {
+  try {
+    const data = await fetchJson('/api/5k-verde/course');
+    const cfg = data.course || {};
+    const footer = cfg.footer || {};
+    const sponsors = $('vk-sponsors');
+    if (sponsors && Array.isArray(footer.sponsors) && footer.sponsors.length) {
+      sponsors.innerHTML = footer.sponsors.map((sp) => {
+        const name = esc(sp.name || 'Sponsor');
+        const logo = sp.logoUrl ? `<img src="${esc(sp.logoUrl)}" alt="${name}" style="max-height:48px">` : name;
+        return sp.url ? `<a href="${esc(sp.url)}" target="_blank" rel="noopener noreferrer">${logo}</a>` : `<span>${logo}</span>`;
+      }).join('');
+    }
+    const social = footer.social || {};
+    document.querySelectorAll('[data-social]').forEach((a) => {
+      const key = a.getAttribute('data-social');
+      const url = social[key];
+      if (url) a.href = url;
+      else a.style.display = 'none';
+    });
+    const contact = footer.contact || {};
+    if (contact.email) {
+      document.querySelectorAll('a[href="/5k-verde/contact"]').forEach((a) => { if (!a.dataset.fixed) a.href = `mailto:${contact.email}`; });
+    }
+  } catch {}
 }
 
 const year = $('vk-year');
@@ -551,3 +593,4 @@ loadEventDetail();
 loadRunner();
 loadCourse();
 loadProfile();
+loadFooter();
