@@ -381,3 +381,56 @@ test('ultralight: a one-band stretch (9–12 °C item on a 5–8 °C trip) is st
   assert.ok(html.indexOf('gop-b-risk') !== -1 && html.indexOf('may underperform here') !== -1,
     'and it keeps the ⚠ risk badge and the explanatory tooltip');
 });
+
+/** Render the reported ≤−5 °C Running row in Recommended. */
+function renderRecommendedColdRun(closet) {
+  const win = H.loadPanel(PANEL, {
+    localStorage: {
+      getItem: (k) => ({
+        td_gop_cat: 'Clothing',
+        td_gop_view: 'table',
+        td_gop_mode: 'recommended',
+        td_gop_sim: '1',
+        td_gop_temp: '-6',
+        td_gop_weather: 'rain',
+        td_gop_style: 'overnight',
+        td_gop_act: 'running',
+      }[k] || null),
+      setItem() {}, removeItem() {},
+    },
+    cachedGearItems: closet,
+    globalShowToast() {}, globalShowConfirmDialogV2() {},
+    globalShowAddGearModalWithPrefilledItem() {}, API: null,
+  });
+  return win.GearOptimizerPanel.getContent({});
+}
+
+test('recommended: the ≤−5 °C Running row reuses no warm-rated or wrong-activity gear (user report 2026-12-16)', () => {
+  // The reported row showed warm-rated shorts/socks/neckwarmer and a
+  // Cycling-rated glove as reuse chips in Recommendations (the 4faa9a1 fix
+  // had only bounded Ultralight). Recommended has no reuse for these layers:
+  // the catalog gap suggestion answers them instead.
+  const closet = [
+    { name: 'Merino Base Layer', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'lt0', bestForActivity: 'running', weight: 150 },
+    { name: 'Marathon Running Shorts Black', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range12_15;range15_18', bestForActivity: 'running', weight: 77 },
+    { name: 'Black Thick Gloves - Winter Gloves Waterproof Very Warm [<3º]', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Gloves', bestForTemp: 'lt0;range0_2', bestForActivity: 'cycling', weight: 137 },
+    { name: 'Blue Green Kiprun Running Warm+ v2 Hat', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Head', bestForTemp: 'lt0', bestForActivity: 'running', weight: 18 },
+    { name: 'Blue Neck Warmer Merino', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Neck', bestForTemp: 'range5_8;range8_12', bestForActivity: 'any', weight: 54 },
+    { name: 'Green  waterproof Joma R-Trail UL', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shell', bestForTemp: 'lt0', bestForActivity: 'running', weight: 176 },
+    { name: 'Running Shoes', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shoes', bestForTemp: 'any', bestForActivity: 'running', weight: 612 },
+    { name: 'Back and Yellow  Running Socks', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'range5_8;range8_12', bestForActivity: 'running', weight: 33 },
+    { name: 'Blue Hybrid Puff Down Jacket Warm Woolfill Dare2b', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'any', bestForActivity: 'any', weight: 340 },
+  ];
+  const html = renderRecommendedColdRun(closet);
+  assert.equal((html.match(/gop-chip-reuse/g) || []).length, 0,
+    'no reuse chip is drawn in Recommended');
+  assert.equal((html.match(/req-risk/g) || []).length, 0,
+    'no required-layer risky-reuse marker is drawn in Recommended');
+  assert.equal((html.match(/gop-cell-risk/g) || []).length, 0,
+    'no cell is washed as risky reuse in Recommended');
+  assert.ok(html.indexOf('by reuse') === -1,
+    'the coverage badge does not count reuse layers in Recommended');
+  assert.ok(html.indexOf('data-chip-sug="Insulated Pants" data-chip-layer="bottom"') !== -1
+    && html.indexOf('data-chip-sug="Thermal Gloves / Wind Mitts" data-chip-layer="gloves"') !== -1,
+    'the catalog gap suggestions answer the layers instead');
+});
