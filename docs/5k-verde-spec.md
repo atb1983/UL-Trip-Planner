@@ -576,7 +576,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Frontend básico: landing, historial, detalle por fecha, perfil, curso.
 - [x] Búsqueda y orden en vivo en la tabla de detalle (`event-table.js`, con tests).
 - [x] Densidad `Detallada`/`Compacta`, ayuda `?` y estados vacíos.
-- [ ] Tests E2E.
+- [x] Tests E2E de tabla de resultados (ayuda, densidad, búsqueda, orden), registro y recorrido con mapa/km/flechas/patrocinador (`e2e/fivek-verde.spec.mjs`).
 
 ### PR-5KV-05 — Campo: auth PIN y sincronización idempotente (DONE parcial)
 - [x] Verify PIN voluntario/admin -> token de campo con scope/expiración; PIN comparado en tiempo constante; `env` inyectado.
@@ -614,7 +614,8 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Caché local de corredores (`/field/runners`) en `5kverde_runners_cache` + sugerencias en el campo manual.
 - [x] QR visible/descargable en `/5k-verde/me` (`qr.js`, SVG y PNG).
 - [x] Limpiar stubs TODO (`stopwatch.js`, `qr-scanner.js`, `middleware/turnstile.mjs`) y cachear los módulos JS en el service worker (v2).
-- [ ] Tests E2E/manual checklist.
+- [x] Checklist manual de campo offline/sync en `docs/runbooks/5k-verde.md`.
+- [ ] E2E automatizado de campo offline/sync.
 
 ### PR-5KV-09 — Email y formularios (DOING)
 - [x] Hook de email para reset password (usa `emailService` del servidor).
