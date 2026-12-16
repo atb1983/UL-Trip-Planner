@@ -96,6 +96,16 @@ export function createPublicRoutes(deps = {}) {
   const env = deps.env || process.env;
   const volunteerLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 10, keyPrefix: '5kv-volunteer' });
 
+  router.get('/config', (_req, res) => {
+    res.json({
+      ok: true,
+      config: {
+        turnstileSiteKey: String(env.TURNSTILE_SITE_KEY || '').trim() || null,
+        eventName: '5K Verde',
+      },
+    });
+  });
+
   router.get('/summary', async (_req, res) => {
     try {
       const [latest, totalEvents, totalRunners] = await Promise.all([
