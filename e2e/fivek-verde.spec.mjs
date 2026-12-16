@@ -136,6 +136,17 @@ test('5K event detail supports help, compact density, search and time sorting', 
 
 test('5K registration requires terms and shows RUNNER_ID_TAKEN error', async ({ page }) => {
   await page.goto(`${base}/5k-verde/register`);
+  const passwordInput = page.locator('#register-form input[name="password"]');
+  const passwordToggle = page.locator('#register-form .vk-password-toggle');
+  await expect(passwordInput).toHaveAttribute('type', 'password');
+  await expect(passwordToggle).toHaveAttribute('aria-label', 'Mostrar contraseña');
+  await passwordToggle.click();
+  await expect(passwordInput).toHaveAttribute('type', 'text');
+  await expect(passwordToggle).toHaveText('Ocultar');
+  await expect(passwordToggle).toHaveAttribute('aria-pressed', 'true');
+  await passwordToggle.click();
+  await expect(passwordInput).toHaveAttribute('type', 'password');
+  await expect(passwordToggle).toHaveText('Mostrar');
   await page.fill('input[name="runnerId"]', 'taken');
   await page.fill('input[name="password"]', 'password123');
   expect(await page.locator('#register-form').evaluate((form) => form.checkValidity())).toBe(false);
@@ -150,6 +161,7 @@ test('5K field draft survives reload and syncs after offline retry', async ({ pa
   await page.goto(`${base}/5k-verde/admin`);
   await expect(page.locator('#field-tools')).toBeHidden();
   await expect(page.locator('#stopwatch')).toBeHidden();
+  await expect(page.locator('#field-auth-form .vk-password-toggle')).toBeVisible();
   await page.fill('#field-auth-form input[name="pin"]', '1234');
   await page.click('#field-auth-form button[type="submit"]');
   await expect(page.locator('#field-auth-msg')).toContainText('Acceso concedido');

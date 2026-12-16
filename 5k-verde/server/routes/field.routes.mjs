@@ -4,7 +4,7 @@ import { createSimpleRateLimit } from '../middleware/rate-limit.mjs';
 import { createRateLimitStore } from '../middleware/rate-limit-store.mjs';
 import { syncEventSchema, adminEventUpdateSchema } from '../schemas/sync.schemas.mjs';
 import { createFieldAuthMiddleware } from '../middleware/field-auth.mjs';
-import { signFieldToken, verifyPin } from '../services/field-auth.service.mjs';
+import { signFieldToken, verifyPin, isFieldAuthConfigured } from '../services/field-auth.service.mjs';
 import { syncEventDraft, assertUniqueFinishers, buildFinisherDocs } from '../services/sync.service.mjs';
 import { recalcAllStats } from '../services/recalc.service.mjs';
 import { eventsRepo } from '../repositories/events.repo.mjs';
@@ -33,6 +33,10 @@ export function createFieldRoutes(deps = {}) {
   router.post('/volunteer-auth/verify', pinLimit, (req, res) => {
     const parsed = verifyPinSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    if (!isFieldAuthConfigured(env)) {
+      logFiveKEvent('field.auth_not_configured', { code: 'FIELD_AUTH_NOT_CONFIGURED' });
+      return res.status(503).json({ ok: false, error: 'FIELD_AUTH_NOT_CONFIGURED' });
+    }
     const hit = verifyPin(parsed.data.pin, env);
     if (!hit) return res.status(401).json({ ok: false, error: 'INVALID_PIN' });
     try {

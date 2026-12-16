@@ -439,7 +439,36 @@ async function putApi(url, body) {
   });
 }
 
+let passwordToggleCount = 0;
+function enhancePasswordToggles() {
+  document.querySelectorAll('input[type="password"]').forEach((input) => {
+    if (input.dataset.passwordToggle === '1') return;
+    input.dataset.passwordToggle = '1';
+    const wrap = document.createElement('span');
+    wrap.className = 'vk-password-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    if (!input.id) input.id = `vk-password-${++passwordToggleCount}`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'vk-password-toggle';
+    btn.textContent = 'Mostrar';
+    btn.setAttribute('aria-label', 'Mostrar contraseña');
+    btn.setAttribute('aria-pressed', 'false');
+    btn.setAttribute('aria-controls', input.id);
+    btn.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Ocultar' : 'Mostrar';
+      btn.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+      btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+    });
+    wrap.appendChild(btn);
+  });
+}
+
 function bindAuth() {
+  enhancePasswordToggles();
   renderTurnstile('turnstile-register');
   renderTurnstile('turnstile-forgot');
   renderTurnstile('turnstile-volunteer');
@@ -1002,7 +1031,9 @@ function bindField() {
         msg.textContent = `Acceso concedido (${data.scope}).`;
         await refreshRunnersCache();
       } catch (err) {
-        msg.textContent = 'PIN inválido o error de acceso.';
+        msg.textContent = String(err?.message || '') === 'FIELD_AUTH_NOT_CONFIGURED'
+          ? 'Acceso de campo no configurado: faltan FIVEK_VERDE_VOLUNTEER_PIN o FIVEK_VERDE_ADMIN_PIN en el servidor.'
+          : 'PIN inválido o error de acceso.';
       }
     });
   }

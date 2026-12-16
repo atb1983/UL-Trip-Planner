@@ -46,6 +46,7 @@ FIVEK_VERDE_RATE_LIMIT_STORE=mongo
 
 Notes:
 - `FIVEK_VERDE_ADMIN_EMAIL` is not read; use `FIVEK_VERDE_VOLUNTEER_EMAIL` (fallback: `ADMIN_EMAIL`).
+- Field login needs `FIVEK_VERDE_VOLUNTEER_PIN` and/or `FIVEK_VERDE_ADMIN_PIN`. If both are missing, `/api/5k-verde/volunteer-auth/verify` returns `503 FIELD_AUTH_NOT_CONFIGURED` and the page shows that message. Add a PIN to `.env` and restart the server.
 - If `TURNSTILE_SECRET_KEY` is missing in production, register/forgot-password/volunteer fail closed.
 - `NODE_ENV=production` enables `secure` cookies.
 - Wallet passes are optional. If Apple or Google credentials are missing, the matching button is hidden; `/5k-verde/me` still shows the QR and PNG download. The Google Generic pass class named by `FIVEK_VERDE_GOOGLE_WALLET_CLASS_ID` must exist in Google Wallet Console. Apple signing uses the `openssl` CLI to create the PKCS#7 detached signature.

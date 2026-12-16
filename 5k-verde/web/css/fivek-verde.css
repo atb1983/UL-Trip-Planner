@@ -327,6 +327,26 @@ a:hover { color: var(--green-950); }
   box-shadow: 0 0 0 3px rgba(31, 122, 69, 0.16);
 }
 .vk-form input:disabled, .vk-form select:disabled { background: #f1f5f2; color: var(--muted); }
+.vk-password-wrap { position: relative; display: block; }
+.vk-password-wrap input { padding-right: 5.9rem; }
+.vk-password-toggle {
+  position: absolute;
+  right: 0.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--green-900);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.vk-password-toggle:hover { background: var(--brand-tint); border-color: var(--brand); }
 .vk-help { color: var(--muted); font-size: 0.86rem; }
 .vk-form .vk-help { margin: 0; min-height: 1.2em; }
 .vk-form [role="status"] { font-weight: 600; color: var(--green-800); }

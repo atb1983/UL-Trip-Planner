@@ -46,11 +46,15 @@ function timingSafeEqualText(a, b) {
   return crypto.timingSafeEqual(ha, hb);
 }
 
+export function isFieldAuthConfigured(env = process.env) {
+  return Boolean(String(env.FIVEK_VERDE_ADMIN_PIN || '').trim() || String(env.FIVEK_VERDE_VOLUNTEER_PIN || '').trim());
+}
+
 export function verifyPin(pin, env) {
-  const input = String(pin || '');
+  const input = String(pin || '').trim();
   if (!input) return null;
-  const volunteer = String(env.FIVEK_VERDE_VOLUNTEER_PIN || '');
-  const admin = String(env.FIVEK_VERDE_ADMIN_PIN || '');
+  const volunteer = String(env.FIVEK_VERDE_VOLUNTEER_PIN || '').trim();
+  const admin = String(env.FIVEK_VERDE_ADMIN_PIN || '').trim();
   if (admin && timingSafeEqualText(input, admin)) return { scope: 'admin' };
   if (volunteer && timingSafeEqualText(input, volunteer)) return { scope: 'volunteer' };
   return null;
