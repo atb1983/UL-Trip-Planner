@@ -436,8 +436,10 @@ async function loadCourse() {
       if (c.distanceKm) parts.push(`${c.distanceKm} km`);
       if (c.laps) parts.push(c.laps === 1 ? 'una sola vuelta' : `${c.laps} vueltas`);
       if (c.terrain) parts.push(c.terrain);
-      if (c.surface) parts.push(c.surface);
-      if (parts.length) overviewText.textContent = parts.join(' · ');
+      if (c.surface && c.surface !== c.terrain) parts.push(c.surface);
+      const seen = new Set();
+      const uniq = parts.filter((p) => { const k = String(p).toLowerCase().trim(); if (seen.has(k)) return false; seen.add(k); return true; });
+      if (uniq.length) overviewText.textContent = uniq.join(' · ');
     }
     const infoName = $('course-info-name');
     if (infoName && cfg.course?.name) infoName.textContent = cfg.course.name;
