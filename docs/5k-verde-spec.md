@@ -531,7 +531,8 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Export WhatsApp.
 - [x] Sync manual con token de campo + CSRF.
 - [x] Reintento automático al volver online (pendingSync en borrador local).
-- [ ] Cola de reintento background sync / service worker.
+- [x] Service worker básico de shell estático (`/5k-verde/sw.js`).
+- [ ] Background sync API / cola robusta.
 - [ ] Tests E2E/manual checklist.
 
 ### PR-5KV-09 — Email y formularios (DOING)

@@ -583,6 +583,12 @@ async function loadFooter() {
   } catch {}
 }
 
+if ('serviceWorker' in navigator && location.pathname.startsWith('/5k-verde')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/5k-verde/sw.js', { scope: '/5k-verde/' }).catch(() => {});
+  });
+}
+
 const year = $('vk-year');
 if (year) year.textContent = String(new Date().getFullYear());
 bindAuth();
