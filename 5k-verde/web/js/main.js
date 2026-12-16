@@ -1,4 +1,6 @@
 import { filterAndSortFinishers } from './event-table.js';
+import { qrSvgDataUrl, qrPngDataUrl } from './qr.js';
+import { geojsonToLatLngs, parseGpxTrack, decodePolyline } from './course-track.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -145,10 +147,49 @@ async function loadRunner() {
   }
 }
 
+function renderMapFallback(el, cfg) {
+  if (!el) return;
+  const m = cfg.map || {};
+  el.textContent = '';
+  if (m.imageUrl) {
+    const img = document.createElement('img');
+    img.className = 'vk-map-fallback-img';
+    img.src = m.imageUrl;
+    img.alt = m.alt || 'Mapa del recorrido';
+    el.appendChild(img);
+    return;
+  }
+  const p = document.createElement('p');
+  p.className = 'vk-help vk-map-fallback';
+  p.textContent = 'El mapa interactivo no está disponible. Usa la descripción del recorrido y el enlace a OpenStreetMap.';
+  el.appendChild(p);
+}
+
+function trackToLatLngs(trackSpec) {
+  if (!trackSpec || !trackSpec.data) return [];
+  if (trackSpec.format === 'gpx') return parseGpxTrack(trackSpec.data);
+  if (trackSpec.format === 'encoded_polyline') {
+    try { return decodePolyline(trackSpec.data); } catch { return []; }
+  }
+  return geojsonToLatLngs(trackSpec.data);
+}
+
 function initCourseMap(cfg) {
   const el = $('course-map-canvas');
-  if (!el || !window.L) return;
+  if (!el) return;
   const osm = (cfg.map && cfg.map.osm) || {};
+  const fsBtn = $('course-map-fullscreen');
+  if (fsBtn && !fsBtn.dataset.bound) {
+    fsBtn.dataset.bound = '1';
+    fsBtn.addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen?.();
+      else el.requestFullscreen?.().catch(() => {});
+    });
+  }
+  if (!osm.enabled || !window.L) {
+    renderMapFallback(el, cfg);
+    return;
+  }
   const center = osm.center || { lat: 40.4168, lng: -3.7038 };
   const zoom = osm.zoom || 15;
   const map = window.L.map(el, { scrollWheelZoom: false }).setView([center.lat, center.lng], zoom);
@@ -156,12 +197,13 @@ function initCourseMap(cfg) {
     maxZoom: 19,
     attribution: '&copy; OpenStreetMap contributors'
   }).addTo(map);
+  document.addEventListener('fullscreenchange', () => map.invalidateSize());
   const bounds = [];
-  const track = osm.track && osm.track.data;
-  if (track && track.type) {
+  const points = trackToLatLngs(osm.track);
+  if (points.length >= 2) {
     try {
-      const layer = window.L.geoJSON(track, { style: { color: '#1f6a3a', weight: 4 } }).addTo(map);
-      if (layer.getBounds && layer.getBounds().isValid()) bounds.push(layer.getBounds());
+      const line = window.L.polyline(points, { color: '#1f6a3a', weight: 5, opacity: 0.9 }).addTo(map);
+      if (line.getBounds && line.getBounds().isValid()) bounds.push(line.getBounds());
     } catch {}
   }
   const addMarker = (pt, label) => {
@@ -178,7 +220,7 @@ function initCourseMap(cfg) {
     map.fitBounds(b, { padding: [20, 20] });
   }
   const link = $('course-map-osm-link');
-  if (link) link.href = `https://www.openstreetmap.org/#map=${zoom}/${center.lat}/${center.lng}`;
+  if (link) link.href = osm.externalRouteUrl || cfg.map?.externalRouteUrl || `https://www.openstreetmap.org/#map=${zoom}/${center.lat}/${center.lng}`;
 }
 
 async function loadCourse() {
@@ -396,12 +438,35 @@ async function loadProfile() {
     const u = data.user || {};
     title.textContent = `Mi perfil (${u.runnerId || ''})`;
     const qrEl = $('my-qr');
-    if (qrEl) {
+    if (qrEl && u.runnerId) {
       qrEl.textContent = '';
+      const qrText = `5KVERDE:${u.runnerId}`;
+      const img = document.createElement('img');
+      img.className = 'vk-qr-img';
+      img.width = 180;
+      img.height = 180;
+      img.src = qrSvgDataUrl(qrText);
+      img.alt = `Código QR de ${u.runnerId}`;
       const code = document.createElement('code');
       code.className = 'vk-runner-code';
-      code.textContent = `5KVERDE:${u.runnerId || ''}`;
+      code.textContent = qrText;
+      qrEl.appendChild(img);
       qrEl.appendChild(code);
+      const dl = $('download-qr');
+      if (dl) {
+        dl.disabled = false;
+        dl.textContent = 'Descargar QR PNG';
+        dl.addEventListener('click', () => {
+          const png = qrPngDataUrl(qrText, { scale: 8 });
+          if (!png) return;
+          const a = document.createElement('a');
+          a.href = png;
+          a.download = `5k-verde-qr-${String(u.runnerId).replace(/[^a-zA-Z0-9_-]/g, '')}.png`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        });
+      }
     }
     const set = (id, val) => { const el = $(id); if (el && val !== undefined && val !== null) el.value = String(val); };
     set('profile-first', u.firstName || ''); set('profile-last', u.lastName || ''); set('profile-email', u.email || '');
@@ -443,6 +508,7 @@ async function loadProfile() {
 }
 
 const FIELD_TOKEN_KEY = '5kverde_field_token';
+const RUNNERS_CACHE_KEY = '5kverde_runners_cache';
 const DRAFT_KEY = 'draft_5k_verde_v1';
 
 function loadDraft() {
@@ -460,6 +526,59 @@ function saveDraft(d) { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); }
 function getFieldToken() { return sessionStorage.getItem(FIELD_TOKEN_KEY) || ''; }
 function setFieldToken(t) { if (t) sessionStorage.setItem(FIELD_TOKEN_KEY, t); else sessionStorage.removeItem(FIELD_TOKEN_KEY); }
 
+function readRunnersCache() {
+  try {
+    const data = JSON.parse(localStorage.getItem(RUNNERS_CACHE_KEY) || 'null');
+    return data && Array.isArray(data.runners) ? data : { runners: [], updatedAt: null };
+  } catch {
+    return { runners: [], updatedAt: null };
+  }
+}
+
+function populateRunnersDatalist() {
+  const list = $('known-runners');
+  if (!list) return;
+  list.textContent = '';
+  for (const runner of readRunnersCache().runners) {
+    if (!runner?.runnerId) continue;
+    const option = document.createElement('option');
+    option.value = runner.runnerId;
+    if (runner.displayName) option.label = runner.displayName;
+    list.appendChild(option);
+  }
+}
+
+function updateRunnersCacheStatus() {
+  const el = $('runners-cache-status');
+  if (!el) return;
+  const cache = readRunnersCache();
+  if (!cache.runners.length) {
+    el.textContent = 'Sin caché de corredores. Conéctate y entra con PIN para cargarla.';
+    return;
+  }
+  const when = cache.updatedAt ? new Date(cache.updatedAt).toLocaleString('es-ES') : '';
+  el.textContent = `${cache.runners.length} corredores en caché${when ? ` (${when})` : ''}${navigator.onLine ? '' : ' · modo offline'}`;
+}
+
+async function refreshRunnersCache() {
+  const token = getFieldToken();
+  if (!token) return;
+  try {
+    const res = await fetch('/api/5k-verde/field/runners', {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const runners = Array.isArray(data.runners) ? data.runners : [];
+    localStorage.setItem(RUNNERS_CACHE_KEY, JSON.stringify({ runners, updatedAt: new Date().toISOString() }));
+    populateRunnersDatalist();
+  } catch {
+    // Keep the previous cache when offline or when the request fails.
+  }
+  updateRunnersCacheStatus();
+}
+
 function renderDraft() {
   const host = $('finishers-draft');
   if (!host) return;
@@ -471,7 +590,7 @@ function renderDraft() {
       <label>Fecha<input id="draft-date" type="date" value="${esc(String(d.date).slice(0,10))}"></label>
       <label>Voluntarios<input id="draft-vols" type="number" min="0" value="${esc(d.volunteersCount || 0)}"></label>
       <label>Notas<textarea id="draft-notes" rows="2">${esc(d.notes || '')}</textarea></label>
-      <label>Añadir llegada manual (runnerId o vacío=Unknown)<input id="manual-runner" placeholder="A1002966"></label>
+      <label>Añadir llegada manual (runnerId o vacío=Unknown)<input id="manual-runner" list="known-runners" placeholder="A1002966"></label>
       <div class="vk-actions"><button id="manual-add" class="vk-btn" type="button">Añadir llegada con tiempo actual</button><button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button><button id="clear-draft" class="vk-btn" type="button">Borrar borrador</button></div>
       <p class="vk-help" id="draft-msg"></p>
     </div>
@@ -625,6 +744,7 @@ function bindField() {
         if (!res.ok) throw new Error(data.error || 'AUTH_FAILED');
         setFieldToken(data.token);
         msg.textContent = `Acceso concedido (${data.scope}).`;
+        await refreshRunnersCache();
       } catch (err) {
         msg.textContent = 'PIN inválido o error de acceso.';
       }
@@ -632,20 +752,21 @@ function bindField() {
   }
   if ($('stopwatch')) {
     $('sw-start')?.addEventListener('click', () => {
-      if (swStart) { swElapsed += Date.now() - swStart; swStart = 0; $('sw-start').textContent = 'Start'; }
-      else { swStart = Date.now(); $('sw-start').textContent = 'Pause'; }
+      if (swStart) { swElapsed += Date.now() - swStart; swStart = 0; $('sw-start').textContent = 'Continuar'; }
+      else { swStart = Date.now(); $('sw-start').textContent = 'Pausar'; }
       if (swTimer) clearInterval(swTimer);
       swTimer = setInterval(swTick, 250);
       swTick();
     });
     $('sw-lap')?.addEventListener('click', () => addFinisher('', null));
-    $('sw-reset')?.addEventListener('click', () => { swStart = 0; swElapsed = 0; swTick(); const b=$('sw-start'); if (b) b.textContent='Start'; });
+    $('sw-reset')?.addEventListener('click', () => { swStart = 0; swElapsed = 0; swTick(); const b=$('sw-start'); if (b) b.textContent='Iniciar'; });
     swTick();
   }
   $('sync-draft')?.addEventListener('click', () => syncDraft());
   window.addEventListener('online', () => {
     const d = loadDraft();
     if (d.pendingSync) syncDraft({ silent: false });
+    if (getFieldToken()) refreshRunnersCache();
   });
   navigator.serviceWorker?.addEventListener?.('message', (event) => {
     if (event?.data?.type === '5k-verde-sync') {
@@ -653,6 +774,9 @@ function bindField() {
       if (d.pendingSync) syncDraft({ silent: true });
     }
   });
+  populateRunnersDatalist();
+  updateRunnersCacheStatus();
+  if (getFieldToken() && navigator.onLine) refreshRunnersCache();
   renderDraft();
   startQrScan();
   // Try pending sync once if online.

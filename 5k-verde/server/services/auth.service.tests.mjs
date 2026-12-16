@@ -26,9 +26,13 @@ test('isTokenValidForUser checks runner and sessionVersion', () => {
   assert.equal(isTokenValidForUser({ sub: 'runner1', sv: 0 }, { normalizedRunnerId: 'runner1', sessionVersion: 0 }), true);
 });
 
-test('publicUser masks/shape output', () => {
-  const out = publicUser({ runnerId: 'R1', firstName: 'A', lastName: 'B', showFullName: true, passwordHash: 'secret', email: 'a@b.com', totalRuns: 2, pbSeconds: 1200 });
+test('publicUser masks/shape output and hides secrets', () => {
+  const out = publicUser({ runnerId: 'R1', firstName: 'A', lastName: 'B', showFullName: true, passwordHash: 'secret', email: 'a@b.com', totalRuns: 2, pbSeconds: 1200, resetPasswordTokenHash: 'reset', resetPasswordExpiresAt: new Date(), sessionVersion: 3 });
   assert.equal(out.runnerId, 'R1');
   assert.equal(out.displayName, 'A B');
+  assert.equal(out.email, 'a@b.com');
   assert.equal(out.passwordHash, undefined);
+  assert.equal(out.resetPasswordTokenHash, undefined);
+  assert.equal(out.resetPasswordExpiresAt, undefined);
+  assert.equal(out.sessionVersion, undefined);
 });
