@@ -17,6 +17,7 @@ import {
   resetPasswordWithToken,
 } from '../services/auth.service.mjs';
 import { FiveKVerdeUser } from '../models/FiveKVerdeUser.mjs';
+import { walletAvailability, walletBaseUrl, buildGoogleWalletSaveUrl, createApplePass } from '../services/wallet.service.mjs';
 
 const COOKIE = '5kverde_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
@@ -66,6 +67,7 @@ export function createAuthRoutes(deps = {}) {
   const requireUser = createRequireUser(env);
   const authLimit = createSimpleRateLimit({ windowMs: 60_000, max: 20, keyPrefix: '5kv-auth' });
   const forgotLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 10, keyPrefix: '5kv-forgot' });
+  const walletLimit = createSimpleRateLimit({ windowMs: 60_000, max: 60, keyPrefix: '5kv-wallet' });
 
   router.get('/auth/check-id/:runnerId', authLimit, async (req, res) => {
     const parsed = runnerIdSchema.safeParse(req.params.runnerId);
@@ -150,6 +152,53 @@ export function createAuthRoutes(deps = {}) {
     const user = await getUserByRunnerId(req.fivekUser.sub);
     if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
     res.json({ ok: true, user: publicUser(user) });
+  });
+
+  router.get('/me/wallet', requireUser, walletLimit, async (req, res) => {
+    let user;
+    try {
+      user = await getUserByRunnerId(req.fivekUser.sub);
+    } catch {
+      return res.status(500).json({ ok: false, error: 'WALLET_LOOKUP_FAILED' });
+    }
+    if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+    const availability = walletAvailability(env);
+    let googleUrl = '';
+    if (availability.google) {
+      try {
+        googleUrl = buildGoogleWalletSaveUrl({ runnerId: user.runnerId, env, baseUrl: walletBaseUrl(req, env) }) || '';
+      } catch {
+        googleUrl = '';
+      }
+    }
+    return res.json({
+      ok: true,
+      apple: { available: availability.apple, url: '/api/5k-verde/me/wallet/apple.pkpass' },
+      google: { available: Boolean(googleUrl), url: googleUrl },
+    });
+  });
+
+  router.get('/me/wallet/apple.pkpass', requireUser, walletLimit, async (req, res) => {
+    if (!walletAvailability(env).apple) {
+      return res.status(503).json({ ok: false, error: 'WALLET_APPLE_NOT_CONFIGURED' });
+    }
+    let user;
+    try {
+      user = await getUserByRunnerId(req.fivekUser.sub);
+    } catch {
+      return res.status(500).json({ ok: false, error: 'WALLET_LOOKUP_FAILED' });
+    }
+    if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+    try {
+      const pass = await createApplePass({ runnerId: user.runnerId, env, baseUrl: walletBaseUrl(req, env) });
+      const safeId = String(user.runnerId || 'runner').replace(/[^a-zA-Z0-9_-]/g, '');
+      res.set('Content-Type', 'application/vnd.apple.pkpass');
+      res.set('Content-Disposition', `attachment; filename="5k-verde-${safeId}.pkpass"`);
+      res.set('Cache-Control', 'no-store');
+      return res.send(pass);
+    } catch {
+      return res.status(500).json({ ok: false, error: 'WALLET_PASS_FAILED' });
+    }
   });
 
   router.put('/me', requireUser, async (req, res) => {

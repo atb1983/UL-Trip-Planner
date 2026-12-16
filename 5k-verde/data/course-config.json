@@ -3,25 +3,31 @@
     "name": "Ciudad Real - Playa Park",
     "distanceKm": 5,
     "laps": 1,
-    "terrain": "Parque urbano (Playa Park, Ciudad Real)",
-    "surface": "Caminos asfaltados y de tierra compacta",
+    "terrain": "Caminos de tierra (Ciudad Real - Playa Park)",
+    "surface": "Caminos de tierra",
     "notes": [
+      "Evento cada sábado a las 9:00.",
+      "Puedes participar con tu perro; mantenlo controlado y recoge sus residuos.",
+      "Precaución: pueden circular coches por la zona. Presta atención.",
       "Algunas zonas pueden acumular barro, hojas o charcos después de lluvia.",
-      "Da prioridad a otros usuarios del parque en todo momento."
+      "Da prioridad a otros usuarios de la zona en todo momento."
     ]
   },
   "safety": {
     "bullets": [
-      "Evento gratuito organizado por voluntarios.",
+      "Evento gratuito, cronometrado y organizado por voluntarios. Se celebra cada sábado a las 9:00.",
+      "El recorrido es por caminos de tierra, no por un parque asfaltado. Cuidado con baches, piedras y barro.",
+      "Aviso: pueden circular coches por la zona. Circula con precaución y atento a los vehículos.",
+      "Puedes venir con tu perro. Llévalo controlado y recoge sus residuos.",
+      "Trae tu código QR impreso o en el móvil para registrar tu llegada en meta. También puedes dictar tu ID.",
       "Menores de 11 años deben ir acompañados a distancia de brazo por un adulto responsable.",
-      "Cuidado con tráfico, aparcamientos, superficies irregulares, ciclistas, perros y obstáculos.",
       "Participa solo si estás en condiciones de completar 5 km.",
       "Si ves un problema serio, detente y pide ayuda."
     ]
   },
   "map": {
     "imageUrl": "",
-    "alt": "Mapa del recorrido 5K Verde en Playa Park, Ciudad Real",
+    "alt": "Mapa del recorrido 5K Verde por caminos de tierra en Playa Park, Ciudad Real",
     "externalRouteUrl": "",
     "osm": {
       "enabled": true,
@@ -67,10 +73,10 @@
       }
     }
   },
-  "description": { "steps": ["Salida y meta en la zona de encuentro de Playa Park.", "Completa una vuelta al recorrido señalizado.", "Entrada a meta en la misma zona de salida."] },
+  "description": { "steps": ["Salida y meta en la zona de encuentro de Playa Park. Cada sábado a las 9:00.", "Completa una vuelta por caminos de tierra.", "Muestra tu código QR impreso o en el móvil al llegar a meta (o dicta tu ID).", "Tu tiempo queda registrado en los resultados."] },
   "facilities": { "bullets": ["Pendiente de confirmar baños, agua y guarda-bicis."] },
   "gettingThere": {
-    "start": "Playa Park, Ciudad Real. Pendiente de confirmar punto exacto de encuentro.",
+    "start": "Playa Park, Ciudad Real. Cada sábado a las 9:00. Pendiente de confirmar punto exacto de encuentro.",
     "publicTransport": [],
     "onFoot": [],
     "byCar": []
