@@ -14,6 +14,16 @@ export function createUsersRepo(Model = FiveKVerdeUser) {
     findByNormalizedRunnerIdWithPassword(normalizedRunnerId) {
       return Model.findOne({ normalizedRunnerId }).select('+passwordHash');
     },
+    findByEmail(email) {
+      const normalized = String(email || '').trim().toLowerCase();
+      if (!normalized) return Promise.resolve(null);
+      return Model.findOne({ email: normalized }).lean();
+    },
+    findByEmailWithPassword(email) {
+      const normalized = String(email || '').trim().toLowerCase();
+      if (!normalized) return Promise.resolve(null);
+      return Model.findOne({ email: normalized }).select('+passwordHash');
+    },
     async createUser(data) {
       const doc = await Model.create(data);
       return typeof doc?.toObject === 'function' ? doc.toObject() : doc;
