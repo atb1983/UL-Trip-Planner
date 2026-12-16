@@ -38,6 +38,8 @@
 
 ### 3.1 Páginas web (`/5k-verde`)
 
+Las URLs siguen estilo parkrun (legibles y compartibles). También se admite despliegue bajo dominio/subdominio dedicado (ej. `southmanchester.example.com/results/2026-12-12/`) mediante configuración de base path/dominio.
+
 1. **`/5k-verde` (Landing)** — concepto del evento, próxima convocatoria (fecha/hora/punto de encuentro/mapa), contadores globales y CTA.
 2. **`/5k-verde/results/latest/`** — últimos resultados publicados.
 3. **`/5k-verde/results/:yyyy-mm-dd/`** — resultados por fecha (ej. `/5k-verde/results/2026-12-12/`), estilo parkrun.
