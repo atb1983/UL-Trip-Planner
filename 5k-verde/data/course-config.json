@@ -1,98 +1,220 @@
 {
-  "course": {
-    "slug": "ciudad-real-playa-park",
-    "name": "Ciudad Real - Playa Park",
-    "distanceKm": 5,
-    "laps": 1,
-    "terrain": "Caminos de tierra (Ciudad Real - Playa Park)",
-    "surface": "Caminos de tierra",
-    "notes": [
-      "Evento cada sábado a las 9:00.",
-      "Puedes participar con tu perro; mantenlo controlado y recoge sus residuos.",
-      "Precaución: pueden circular coches por la zona. Presta atención.",
-      "Algunas zonas pueden acumular barro, hojas o charcos después de lluvia.",
-      "Da prioridad a otros usuarios de la zona en todo momento."
-    ]
-  },
-  "safety": {
-    "bullets": [
-      "Evento gratuito, cronometrado y organizado por voluntarios. Se celebra cada sábado a las 9:00.",
-      "El recorrido es por caminos de tierra, no por un parque asfaltado. Cuidado con baches, piedras y barro.",
-      "Aviso: pueden circular coches por la zona. Circula con precaución y atento a los vehículos.",
-      "Puedes venir con tu perro. Llévalo controlado y recoge sus residuos.",
-      "Trae tu código QR impreso o en el móvil para registrar tu llegada en meta. También puedes dictar tu ID.",
-      "Menores de 11 años deben ir acompañados a distancia de brazo por un adulto responsable.",
-      "Participa solo si estás en condiciones de completar 5 km.",
-      "Si ves un problema serio, detente y pide ayuda."
-    ]
-  },
-  "map": {
-    "imageUrl": "",
-    "alt": "Mapa del recorrido 5K Verde por caminos de tierra en Playa Park, Ciudad Real",
-    "externalRouteUrl": "",
-    "osm": {
-      "enabled": true,
-      "center": { "lat": 38.993747, "lng": -3.90962 },
-      "zoom": 15,
-      "start": { "lat": 38.987832, "lng": -3.914529, "label": "Salida / Meta" },
-      "finish": { "lat": 38.987949, "lng": -3.914605, "label": "Meta" },
-      "track": {
-        "format": "geojson",
-        "source": "propuesta 1.gpx (Garmin Connect, 5,02 km, 171 puntos, simplificado a 27 puntos)",
-        "data": {
-          "type": "LineString",
-          "coordinates": [
-            [-3.914529, 38.987832],
-            [-3.917034, 38.99138],
-            [-3.916883, 38.991401],
-            [-3.916154, 38.990436],
-            [-3.91521, 38.990457],
-            [-3.910747, 38.992045],
-            [-3.909009, 38.992453],
-            [-3.905897, 38.994083],
-            [-3.904953, 38.994427],
-            [-3.900833, 38.9955],
-            [-3.901906, 38.997045],
-            [-3.902292, 38.997431],
-            [-3.902614, 38.999662],
-            [-3.906198, 38.998868],
-            [-3.909588, 38.998332],
-            [-3.915832, 38.996937],
-            [-3.917291, 38.99683],
-            [-3.918321, 38.996122],
-            [-3.918365, 38.996354],
-            [-3.918407, 38.996015],
-            [-3.918214, 38.99477],
-            [-3.917592, 38.993719],
-            [-3.917205, 38.99226],
-            [-3.916862, 38.991594],
-            [-3.916883, 38.991401],
-            [-3.917034, 38.99138],
-            [-3.914605, 38.987949]
-          ]
+  "defaultCourseSlug": "ciudad-real-playa-park",
+  "courses": [
+    {
+      "course": {
+        "slug": "ciudad-real-playa-park",
+        "name": "Ciudad Real - Playa Park",
+        "distanceKm": 5,
+        "laps": 1,
+        "terrain": "Caminos de tierra (Ciudad Real - Playa Park)",
+        "surface": "Caminos de tierra",
+        "notes": [
+          "Evento cada sábado a las 9:00.",
+          "Puedes participar con tu perro; mantenlo controlado y recoge sus residuos.",
+          "Precaución: pueden circular coches por la zona. Presta atención.",
+          "Algunas zonas pueden acumular barro, hojas o charcos después de lluvia.",
+          "Da prioridad a otros usuarios de la zona en todo momento."
+        ]
+      },
+      "safety": {
+        "bullets": [
+          "Evento gratuito, cronometrado y organizado por voluntarios. Se celebra cada sábado a las 9:00.",
+          "El recorrido es por caminos de tierra, no por un parque asfaltado. Cuidado con baches, piedras y barro.",
+          "Aviso: pueden circular coches por la zona. Circula con precaución y atento a los vehículos.",
+          "Puedes venir con tu perro. Llévalo controlado y recoge sus residuos.",
+          "Trae tu código QR impreso o en el móvil para registrar tu llegada en meta. También puedes dictar tu ID.",
+          "Menores de 11 años deben ir acompañados a distancia de brazo por un adulto responsable.",
+          "Participa solo si estás en condiciones de completar 5 km.",
+          "Si ves un problema serio, detente y pide ayuda."
+        ]
+      },
+      "map": {
+        "imageUrl": "",
+        "alt": "Mapa del recorrido 5K Verde por caminos de tierra en Playa Park, Ciudad Real",
+        "externalRouteUrl": "",
+        "osm": {
+          "enabled": true,
+          "center": {
+            "lat": 38.993747,
+            "lng": -3.90962
+          },
+          "zoom": 15,
+          "start": {
+            "lat": 38.987832,
+            "lng": -3.914529,
+            "label": "Salida / Meta"
+          },
+          "finish": {
+            "lat": 38.987949,
+            "lng": -3.914605,
+            "label": "Meta"
+          },
+          "track": {
+            "format": "geojson",
+            "source": "propuesta 1.gpx (Garmin Connect, 5,02 km, 171 puntos, simplificado a 27 puntos)",
+            "data": {
+              "type": "LineString",
+              "coordinates": [
+                [
+                  -3.914529,
+                  38.987832
+                ],
+                [
+                  -3.917034,
+                  38.99138
+                ],
+                [
+                  -3.916883,
+                  38.991401
+                ],
+                [
+                  -3.916154,
+                  38.990436
+                ],
+                [
+                  -3.91521,
+                  38.990457
+                ],
+                [
+                  -3.910747,
+                  38.992045
+                ],
+                [
+                  -3.909009,
+                  38.992453
+                ],
+                [
+                  -3.905897,
+                  38.994083
+                ],
+                [
+                  -3.904953,
+                  38.994427
+                ],
+                [
+                  -3.900833,
+                  38.9955
+                ],
+                [
+                  -3.901906,
+                  38.997045
+                ],
+                [
+                  -3.902292,
+                  38.997431
+                ],
+                [
+                  -3.902614,
+                  38.999662
+                ],
+                [
+                  -3.906198,
+                  38.998868
+                ],
+                [
+                  -3.909588,
+                  38.998332
+                ],
+                [
+                  -3.915832,
+                  38.996937
+                ],
+                [
+                  -3.917291,
+                  38.99683
+                ],
+                [
+                  -3.918321,
+                  38.996122
+                ],
+                [
+                  -3.918365,
+                  38.996354
+                ],
+                [
+                  -3.918407,
+                  38.996015
+                ],
+                [
+                  -3.918214,
+                  38.99477
+                ],
+                [
+                  -3.917592,
+                  38.993719
+                ],
+                [
+                  -3.917205,
+                  38.99226
+                ],
+                [
+                  -3.916862,
+                  38.991594
+                ],
+                [
+                  -3.916883,
+                  38.991401
+                ],
+                [
+                  -3.917034,
+                  38.99138
+                ],
+                [
+                  -3.914605,
+                  38.987949
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "description": {
+        "steps": [
+          "Salida y meta en la zona de encuentro de Playa Park. Cada sábado a las 9:00.",
+          "Completa una vuelta por caminos de tierra.",
+          "Muestra tu código QR impreso o en el móvil al llegar a meta (o dicta tu ID).",
+          "Tu tiempo queda registrado en los resultados."
+        ]
+      },
+      "facilities": {
+        "bullets": [
+          "Pendiente de confirmar baños, agua y guarda-bicis."
+        ]
+      },
+      "gettingThere": {
+        "start": "Playa Park, Ciudad Real. Cada sábado a las 9:00. Pendiente de confirmar punto exacto de encuentro.",
+        "publicTransport": [],
+        "onFoot": [],
+        "byCar": []
+      },
+      "postRunCoffee": {
+        "name": "",
+        "text": "Pendiente de confirmar."
+      },
+      "footer": {
+        "sponsors": [
+          {
+            "name": "Cirineos Running Club",
+            "logoUrl": "/5k-verde/assets/logo-cirineos.png",
+            "url": "https://cirineosrunningclub.es/"
+          }
+        ],
+        "contact": {
+          "email": "",
+          "formUrl": "/5k-verde/contact"
+        },
+        "social": {
+          "instagram": "",
+          "facebook": "",
+          "x": "",
+          "youtube": ""
+        },
+        "legal": {
+          "locality": "Ciudad Real",
+          "province": "España"
         }
       }
     }
-  },
-  "description": { "steps": ["Salida y meta en la zona de encuentro de Playa Park. Cada sábado a las 9:00.", "Completa una vuelta por caminos de tierra.", "Muestra tu código QR impreso o en el móvil al llegar a meta (o dicta tu ID).", "Tu tiempo queda registrado en los resultados."] },
-  "facilities": { "bullets": ["Pendiente de confirmar baños, agua y guarda-bicis."] },
-  "gettingThere": {
-    "start": "Playa Park, Ciudad Real. Cada sábado a las 9:00. Pendiente de confirmar punto exacto de encuentro.",
-    "publicTransport": [],
-    "onFoot": [],
-    "byCar": []
-  },
-  "postRunCoffee": { "name": "", "text": "Pendiente de confirmar." },
-  "footer": {
-    "sponsors": [
-      {
-        "name": "Cirineos Running Club",
-        "logoUrl": "/5k-verde/assets/logo-cirineos.png",
-        "url": "https://cirineosrunningclub.es/"
-      }
-    ],
-    "contact": { "email": "", "formUrl": "/5k-verde/contact" },
-    "social": { "instagram": "", "facebook": "", "x": "", "youtube": "" },
-    "legal": { "locality": "Ciudad Real", "province": "España" }
-  }
+  ]
 }

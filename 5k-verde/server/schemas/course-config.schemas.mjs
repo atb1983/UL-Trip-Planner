@@ -2,8 +2,9 @@ import { z } from 'zod';
 
 const latLng = z.object({ lat: z.number(), lng: z.number(), label: z.string().optional() });
 
-export const courseConfigSchema = z.object({
+export const singleCourseConfigSchema = z.object({
   course: z.object({
+    slug: z.string().optional(),
     name: z.string().optional(),
     distanceKm: z.number().positive().optional(),
     laps: z.number().int().positive().optional(),
@@ -41,3 +42,11 @@ export const courseConfigSchema = z.object({
     legal: z.object({ locality: z.string().optional(), province: z.string().optional() }).passthrough().optional(),
   }).passthrough().optional(),
 }).passthrough();
+
+export const courseConfigSchema = z.union([
+  singleCourseConfigSchema,
+  z.object({
+    defaultCourseSlug: z.string().optional(),
+    courses: z.array(singleCourseConfigSchema).min(1),
+  }).passthrough(),
+]);

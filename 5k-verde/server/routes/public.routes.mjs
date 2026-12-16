@@ -18,13 +18,40 @@ import { isValidCalendarDate } from '../schemas/sync.schemas.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const courseConfigPath = path.resolve(__dirname, '../../data/course-config.json');
 
-function loadCourseConfig() {
+function loadCourseConfigRaw() {
   try {
-    const raw = JSON.parse(fs.readFileSync(courseConfigPath, 'utf8'));
-    const parsed = courseConfigSchema.safeParse(raw);
-    return parsed.success ? parsed.data : raw;
+    return JSON.parse(fs.readFileSync(courseConfigPath, 'utf8'));
+  } catch {
+    return null;
   }
-  catch { return { course: {}, safety: {}, map: {}, description: {}, facilities: {}, gettingThere: {}, postRunCoffee: {}, footer: { sponsors: [], social: {} } }; }
+}
+
+function normalizeCourseConfig(raw) {
+  if (!raw) return { course: {}, safety: {}, map: {}, description: {}, facilities: {}, gettingThere: {}, postRunCoffee: {}, footer: { sponsors: [], social: {} } };
+  // Multi-course shape: { defaultCourseSlug, courses: [ ...courseConfig ] }
+  if (Array.isArray(raw.courses)) {
+    const def = raw.defaultCourseSlug || raw.courses[0]?.course?.slug || 'ciudad-real-playa-park';
+    return { ...raw, defaultCourseSlug: def };
+  }
+  // Legacy single-course shape
+  const parsed = courseConfigSchema.safeParse(raw);
+  const one = parsed.success ? parsed.data : raw;
+  const slug = one?.course?.slug || 'ciudad-real-playa-park';
+  return { defaultCourseSlug: slug, courses: [one] };
+}
+
+function listCourseConfigs() {
+  const norm = normalizeCourseConfig(loadCourseConfigRaw());
+  return { defaultCourseSlug: norm.defaultCourseSlug, courses: Array.isArray(norm.courses) ? norm.courses : [] };
+}
+
+function loadCourseConfig(slug = '') {
+  const { defaultCourseSlug, courses } = listCourseConfigs();
+  const wanted = String(slug || '').trim().toLowerCase();
+  if (!wanted) {
+    return courses.find((c) => String(c?.course?.slug || '').toLowerCase() === String(defaultCourseSlug).toLowerCase()) || courses[0] || { course: {}, safety: {}, map: {}, description: {}, facilities: {}, gettingThere: {}, postRunCoffee: {}, footer: { sponsors: [], social: {} } };
+  }
+  return courses.find((c) => String(c?.course?.slug || '').toLowerCase() === wanted) || null;
 }
 
 function eventDto(ev) {
@@ -156,17 +183,28 @@ export function createPublicRoutes(deps = {}) {
     res.json({ ok: true, courses: loadCourses() });
   });
 
+  router.get('/courses', (_req, res) => {
+    const { defaultCourseSlug, courses } = listCourseConfigs();
+    res.json({
+      ok: true,
+      defaultCourseSlug,
+      courses: courses.map((c) => ({
+        slug: c?.course?.slug || '',
+        name: c?.course?.name || c?.course?.slug || '5K Verde',
+        distanceKm: c?.course?.distanceKm || 5,
+        locationName: c?.course?.name || '',
+      })),
+    });
+  });
+
   router.get('/course', (_req, res) => {
     res.json({ ok: true, course: loadCourseConfig() });
   });
 
   router.get('/course/:slug', (req, res) => {
-    const cfg = loadCourseConfig();
     const slug = String(req.params.slug || '').trim().toLowerCase();
-    const cfgSlug = String(cfg?.course?.slug || '').trim().toLowerCase();
-    if (slug && cfgSlug && slug !== cfgSlug) {
-      return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
-    }
+    const cfg = loadCourseConfig(slug);
+    if (!cfg) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
     res.json({ ok: true, course: cfg });
   });
 
