@@ -69,3 +69,16 @@ export function computePb(totalRunsBeforeThisEvent, previousPbSeconds, timeSecon
   if (time < Number(previousPbSeconds)) return { isPB: true, newPbSeconds: time };
   return { isPB: false, newPbSeconds: Number(previousPbSeconds) };
 }
+
+export function computeFinisherStats({ user, finishersBefore = 0, previousPbSeconds = null, gender, birthYear, date, timeSeconds }) {
+  const ag = ageGroup(gender, birthYear, date);
+  const agPct = ageGradePercent(gender, birthYear, date, timeSeconds);
+  const pb = computePb(finishersBefore, previousPbSeconds, timeSeconds);
+  return {
+    ageGroup: ag,
+    ageGrade: agPct,
+    isPB: pb.isPB,
+    isFirstTimer: isFirstTimer(finishersBefore),
+    newPbSeconds: pb.newPbSeconds,
+  };
+}
