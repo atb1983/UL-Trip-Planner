@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ageOnDate, ageGroup, ageGradePercent, computePb, isFirstTimer, milestone, nextMilestone } from './stats.service.mjs';
+import { ageOnDate, ageGroup, ageGradePercent, computePb, isFirstTimer, milestone, nextMilestone, computeFinisherStats } from './stats.service.mjs';
 
 test('ageOnDate computes age from birth year', () => {
   assert.equal(ageOnDate(1990, '2026-06-13'), 36);
@@ -55,5 +55,14 @@ test('golden: PB and age-grade scenarios', () => {
   const fast = ageGradePercent('Male', 1990, '2026-06-13', 18 * 60);
   const slow = ageGradePercent('Male', 1990, '2026-06-13', 30 * 60);
   assert.ok(fast > slow);
+});
+
+test('computeFinisherStats combines age/PB/first-timer', () => {
+  const r = computeFinisherStats({ finishersBefore: 0, previousPbSeconds: null, gender: 'Male', birthYear: 1990, date: '2026-06-13', timeSeconds: 22 * 60 });
+  assert.equal(r.isFirstTimer, true);
+  assert.equal(r.isPB, false);
+  assert.equal(r.newPbSeconds, 1320);
+  assert.equal(r.ageGroup, 'VM35');
+  assert.equal(typeof r.ageGrade, 'number');
 });
 
