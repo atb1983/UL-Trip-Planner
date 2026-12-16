@@ -429,12 +429,28 @@ function bindAuth() {
   }
 }
 
+let mePromise = null;
+function fetchCurrentUser() {
+  if (!mePromise) mePromise = fetchJson('/api/5k-verde/me', { credentials: 'same-origin' });
+  return mePromise;
+}
+
+async function updateAccountNav() {
+  const link = document.querySelector('.vk-nav-account');
+  if (!link) return;
+  try {
+    await fetchCurrentUser();
+    link.href = '/5k-verde/me/';
+    link.textContent = 'Mi perfil';
+  } catch {}
+}
+
 async function loadProfile() {
   const form = $('profile-form');
   const title = $('profile-title');
   if (!form || !title) return;
   try {
-    const data = await fetchJson('/api/5k-verde/me', { credentials: 'same-origin' });
+    const data = await fetchCurrentUser();
     const u = data.user || {};
     title.textContent = `Mi perfil (${u.runnerId || ''})`;
     const qrEl = $('my-qr');
@@ -472,9 +488,9 @@ async function loadProfile() {
     set('profile-first', u.firstName || ''); set('profile-last', u.lastName || ''); set('profile-email', u.email || '');
     set('profile-club', u.club || ''); set('profile-gender', u.gender || ''); set('profile-birth-year', u.birthYear || '');
     const show = $('profile-show-full'); if (show) show.checked = !!u.showFullName;
-  } catch {
-    title.textContent = 'Mi perfil';
-    const msg = $('profile-msg'); if (msg) msg.textContent = 'Inicia sesión para ver tu perfil.';
+  } catch (e) {
+    if (e?.status === 401) { location.replace('/5k-verde/login'); return; }
+    const msg = $('profile-msg'); if (msg) msg.textContent = 'No se pudo cargar el perfil.';
   }
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -828,5 +844,6 @@ loadEvents();
 loadEventDetail();
 loadRunner();
 loadCourse();
+updateAccountNav();
 loadProfile();
 loadFooter();
