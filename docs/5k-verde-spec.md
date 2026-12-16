@@ -506,14 +506,16 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Verify PIN voluntario/admin -> token de campo con scope/expiración.
 - [x] `POST /field/events/sync` idempotente (`draftId`), validación y dedupe básica.
 - [x] `GET /field/runners` lista ligera.
-- [ ] `PUT /admin/events/:editionNumber` (solo admin) + recálculo.
-- [ ] Rate limit/CSRF integración fina y tests.
+- [x] `PUT /admin/events/:editionNumber` (solo admin) + recálculo completo.
+- [x] Rate limit básico en verify PIN.
+- [ ] Tests de idempotencia/conflictos/permisos.
 
 ### PR-5KV-06 — Estadísticas y recálculo (DOING)
 - [x] Age group / age grade (implementación inicial; tabla 5K embebida aproximada, reemplazar por tabla oficial licenciada antes de lanzamiento).
 - [x] PB, First Timer, posiciones por género (en sync).
 - [x] Actualización de agregados de usuario (totalRuns/PB/mejor posición/age grade).
-- [ ] Milestones completos y recálculo determinista desde edición corregida en adelante.
+- [x] Recalc completo determinista (`recalcAllStats`) tras edición admin.
+- [ ] Milestones completos en UI/perfil.
 - [ ] Tests golden de cálculo/recalculo.
 
 ### PR-5KV-07 — Página de recorrido, mapa y footer
@@ -533,7 +535,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 ### PR-5KV-09 — Email y formularios (DOING)
 - [x] Hook de email para reset password (usa email-service del servidor).
 - [x] Forgot/reset UI + tokens.
-- [ ] Formulario voluntariado con Turnstile/rate limit.
+- [x] Endpoint voluntariado con Turnstile/rate limit (envío email configurable).
 - [ ] Tests de no fuga de tokens/PII.
 
 ### PR-5KV-10 — Hardening y lanzamiento

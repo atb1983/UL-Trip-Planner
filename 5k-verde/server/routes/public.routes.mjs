@@ -2,8 +2,11 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
 import { FiveKVerdeEvent } from '../models/FiveKVerdeEvent.mjs';
 import { FiveKVerdeUser } from '../models/FiveKVerdeUser.mjs';
+import { createSimpleRateLimit } from '../middleware/rate-limit.mjs';
+import { verifyTurnstileToken } from '../services/turnstile.service.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const courseConfigPath = path.resolve(__dirname, '../../data/course-config.json');
@@ -72,8 +75,18 @@ function runnerDto(u) {
   };
 }
 
-export function createPublicRoutes(_deps = {}) {
+const volunteerSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  email: z.string().trim().email().max(200).optional(),
+  contact: z.string().trim().min(1).max(200).optional(),
+  message: z.string().trim().max(2000).optional().default(''),
+  turnstileToken: z.string().optional(),
+}).refine((v) => !!(v.email || v.contact), { message: 'contact required' });
+
+export function createPublicRoutes(deps = {}) {
   const router = express.Router();
+  const env = deps.env || process.env;
+  const volunteerLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 10, keyPrefix: '5kv-volunteer' });
 
   router.get('/summary', async (_req, res) => {
     try {
@@ -169,7 +182,24 @@ export function createPublicRoutes(_deps = {}) {
     }
   });
 
-  router.post('/volunteer', (_req, res) => res.status(501).json({ ok: false, error: 'NOT_IMPLEMENTED' }));
+  router.post('/volunteer', volunteerLimit, async (req, res) => {
+    const parsed = volunteerSchema.safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    const turnstile = await verifyTurnstileToken({ token: parsed.data.turnstileToken, remoteIp: req.ip, env });
+    if (!turnstile.ok) return res.status(400).json({ ok: false, error: 'TURNSTILE_FAILED' });
+    try {
+      if (typeof deps.sendVolunteerEmail === 'function') {
+        await deps.sendVolunteerEmail({
+          name: parsed.data.name,
+          email: parsed.data.email || parsed.data.contact || '',
+          message: parsed.data.message || '',
+        });
+      }
+      return res.json({ ok: true });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'VOLUNTEER_FAILED' });
+    }
+  });
 
   return router;
 }

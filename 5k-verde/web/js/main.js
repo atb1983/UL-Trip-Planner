@@ -278,6 +278,23 @@ function bindAuth() {
       } catch { msg.textContent = 'No se pudo restablecer la contraseña (enlace inválido o caducado).'; }
     });
   }
+  const volunteer = $('volunteer-form');
+  if (volunteer) {
+    const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'volunteer-msg'; volunteer.appendChild(msg);
+    volunteer.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(volunteer);
+      try {
+        await postApi('/api/5k-verde/volunteer', {
+          name: String(fd.get('name') || '').trim(),
+          contact: String(fd.get('contact') || fd.get('email') || '').trim(),
+          message: String(fd.get('message') || '').trim(),
+        });
+        msg.textContent = 'Gracias. Hemos recibido tu mensaje.';
+        volunteer.reset();
+      } catch { msg.textContent = 'No se pudo enviar. Inténtalo de nuevo.'; }
+    });
+  }
 }
 
 async function loadProfile() {
