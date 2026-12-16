@@ -98,10 +98,10 @@ function renderEventRows(tbody) {
     const totalRuns = Number(f.userTotalRunsAtEvent || 0);
     const milestones = new Set([10,25,50,100,150,200,250,300,350,400,450,500]);
     const milestone = milestones.has(totalRuns) ? ` <span class="vk-badge vk-badge--milestone">Hito ${totalRuns}</span>` : '';
-    const badges = `${f.isFirstTimer ? ' <span class="vk-badge vk-badge--first">First timer</span>' : ''}${f.isPB ? ' <span class="vk-badge vk-badge--pb">PB</span>' : ''}${milestone}`;
+    const timeBadges = `${f.isPB ? ' <span class="vk-badge vk-badge--pb">Mejor marca</span>' : ''}${f.isFirstTimer ? ' <span class="vk-badge vk-badge--first">Primera vez</span>' : ''}`;
     const gender = f.gender ? `${esc(f.gender)}${f.genderPosition ? ` (${f.genderPosition}/${f.genderTotal || '?'})` : ''}` : '—';
     const age = f.ageGroup ? `${esc(f.ageGroup)}${f.ageGrade ? ` · ${Number(f.ageGrade).toFixed(2)}%` : ''}` : '—';
-    return `<tr><td>${f.position}</td><td>${name}${badges}<div class="vk-sub">${totalRuns} ${totalRuns === 1 ? 'carrera' : 'carreras'}</div></td><td>${gender}</td><td>${age}</td><td>${esc(f.club || '—')}</td><td>${fmtTime(f.timeSeconds)}</td></tr>`;
+    return `<tr><td>${f.position}</td><td>${name}${milestone}<div class="vk-sub">${totalRuns} ${totalRuns === 1 ? 'carrera' : 'carreras'}</div></td><td>${gender}</td><td>${age}</td><td>${esc(f.club || '—')}</td><td>${fmtTime(f.timeSeconds)}${timeBadges}</td></tr>`;
   }).join('') : '<tr><td colspan="6">No hay resultados.</td></tr>';
 }
 
@@ -172,7 +172,7 @@ async function loadRunner() {
     }
     const rows = data.history || [];
     tbody.innerHTML = rows.length ? rows.map((h) => {
-      const pb = h.isPB ? '<span class="vk-badge vk-badge--pb">PB</span>' : '';
+      const pb = h.isPB ? '<span class="vk-badge vk-badge--pb">Mejor marca</span>' : '';
       const course = esc(h.locationName || '5K Verde');
       return `<tr><td>${esc(fmtDate(h.date))}</td><td><a href="/5k-verde/results/${String(h.date).slice(0,10)}/">#${h.editionNumber}</a></td><td><a href="/5k-verde/course">${course}</a></td><td>${h.position ?? '—'}</td><td>${fmtTime(h.timeSeconds)}</td><td>${h.ageGrade ? Number(h.ageGrade).toFixed(2)+'%' : '—'}</td><td>${pb}</td></tr>`;
     }).join('') : '<tr><td colspan="7">Sin historial.</td></tr>';
