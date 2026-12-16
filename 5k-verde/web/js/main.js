@@ -162,9 +162,15 @@ async function loadRunner() {
       summary.innerHTML = cards.map(([k,v]) => `<div class="vk-card"><div class="vk-help">${esc(k)}</div><div class="vk-stat-value">${esc(v)}</div></div>`).join('');
     }
     const rows = data.history || [];
-    tbody.innerHTML = rows.length ? rows.map((h) => `<tr><td>${esc(fmtDate(h.date))}</td><td><a href="/5k-verde/results/${String(h.date).slice(0,10)}/">#${h.editionNumber}</a></td><td>${h.position ?? '—'}</td><td>${fmtTime(h.timeSeconds)}</td><td>${h.ageGrade ? Number(h.ageGrade).toFixed(2)+'%' : '—'}</td><td>${h.isPB ? 'PB' : ''}</td></tr>`).join('') : '<tr><td colspan="6">Sin historial.</td></tr>';
+    tbody.innerHTML = rows.length ? rows.map((h) => {
+      const pb = h.isPB ? '<span class="vk-badge vk-badge--pb">PB</span>' : '';
+      const course = esc(h.locationName || '5K Verde');
+      return `<tr><td>${esc(fmtDate(h.date))}</td><td><a href="/5k-verde/results/${String(h.date).slice(0,10)}/">#${h.editionNumber}</a></td><td><a href="/5k-verde/course">${course}</a></td><td>${h.position ?? '—'}</td><td>${fmtTime(h.timeSeconds)}</td><td>${h.ageGrade ? Number(h.ageGrade).toFixed(2)+'%' : '—'}</td><td>${pb}</td></tr>`;
+    }).join('') : '<tr><td colspan="7">Sin historial.</td></tr>';
   } catch {
     title.textContent = 'Corredor no encontrado';
+    const tbody2 = $('runner-history');
+    if (tbody2) tbody2.innerHTML = '<tr><td colspan="7">No se pudo cargar el historial.</td></tr>';
   }
 }
 

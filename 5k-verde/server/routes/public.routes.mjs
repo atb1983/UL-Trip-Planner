@@ -216,6 +216,7 @@ export function createPublicRoutes(deps = {}) {
         return {
           editionNumber: ev.editionNumber,
           date: ev.date,
+          locationName: ev.locationName || '5K Verde',
           position: f?.position ?? null,
           timeSeconds: f?.timeSeconds ?? null,
           ageGrade: f?.ageGrade ?? null,
