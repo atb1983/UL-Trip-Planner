@@ -1019,6 +1019,24 @@ function fmtDateTime(iso) {
   return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString('es-ES');
 }
 
+async function loadAdminSimEvents() {
+  const sel = $('delete-sim-event-edition');
+  if (!sel || sel.tagName !== 'SELECT') return;
+  try {
+    const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
+    const events = Array.isArray(data.results) ? data.results : [];
+    const current = sel.value;
+    sel.innerHTML = '<option value="">Selecciona una edición…</option>' + events.map((ev) => {
+      const n = Number(ev.editionNumber);
+      const date = fmtDate(ev.date);
+      return `<option value="${esc(n)}">#${esc(n)} · ${esc(date)} (${esc(ev.finishersCount ?? 0)} finishers)</option>`;
+    }).join('');
+    if (current) sel.value = current;
+  } catch {
+    // keep existing options
+  }
+}
+
 async function loadAdminNews() {
   const host = $('admin-news-list');
   if (!host) return;
@@ -1055,6 +1073,7 @@ async function loadAuditLogs() {
   const host = $('audit-logs');
   if (!host || !(getFieldToken() && getFieldScope() === 'admin')) return;
   void loadAdminNews();
+  void loadAdminSimEvents();
   const token = getFieldToken();
   const requestId = ++auditRequest;
   host.innerHTML = '<p class="vk-help">Cargando…</p>';
@@ -1676,7 +1695,8 @@ function bindField() {
           return;
         }
         if (msg) msg.textContent = `Evento simulado #${edition} eliminado.`;
-        await loadAdminAudit();
+        await loadAdminSimEvents();
+        await loadAuditLogs();
       } catch {
         if (msg) msg.textContent = 'No se pudo eliminar el evento. Comprueba la conexión.';
       } finally {
@@ -1710,7 +1730,7 @@ function bindField() {
           return;
         }
         if (msg) msg.textContent = `Usuarios simulados eliminados: ${Number(data.deleted) || 0}.`;
-        await loadAdminAudit();
+        await loadAuditLogs();
       } catch {
         if (msg) msg.textContent = 'No se pudieron eliminar los usuarios simulados. Comprueba la conexión.';
       } finally {
