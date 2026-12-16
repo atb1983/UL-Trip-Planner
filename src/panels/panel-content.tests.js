@@ -19219,8 +19219,8 @@ async function runTests() {
     //     "do I own this layer at all, even off-band?" instead of only
     //     "what is rated for exactly this band?". Three rules, all pinned:
     //       a cold-rated same-activity item IS reused, with no warning;
-    //       a warm-rated one is reused but FLAGGED (under-insulated) and
-    //         does not suppress the curated suggestion beside it;
+    //       a warm-rated one is reused and FLAGGED (under-insulated), and
+    //         still suppresses the placeholder suggestion beside it;
     //       a WRONG-activity item is never borrowed in Recommended.
     {
       const body = (shellTemp, extra) => ([
@@ -19284,8 +19284,8 @@ async function runTests() {
       t.assert(coldReuse.html.indexOf('by reuse') !== -1,
         'the row badge tooltip says how many layers are met by reuse');
 
-      // (b) WARM-rated same-activity shell: reuse, but flagged, and the
-      //     curated suggestion beside it is not suppressed.
+      // (b) WARM-rated same-activity shell: reuse, flagged, and the catalog
+      //     placeholder is suppressed because the slot is already answered.
       const warmReuse = mountSnow(body({ name: 'Warm Shell', temp: 'gt18', act: 'hiking' }));
       const warmCell = tdAround(warmReuse.html, 'Warm Shell');
       t.assert(warmCell !== '' && warmCell.indexOf('gop-chip-reuse') !== -1,
@@ -19294,6 +19294,8 @@ async function runTests() {
         'but it is flagged: the cell takes the risk treatment and a warning indicator');
       t.assert(warmCell.indexOf('req-filled') === -1,
         'a risky reuse never claims the green "equipped" tick');
+      t.assert(warmCell.indexOf('gop-chip-sug') === -1,
+        'an owned reuse suppresses the catalog placeholder beside it');
 
       // (c) WRONG activity is never borrowed in Recommended.
       const wrongAct = mountSnow(body({ name: 'Cycling Shell', temp: 'lt0', act: 'cycling' }));
@@ -19304,9 +19306,10 @@ async function runTests() {
       t.assert(wrongGauge !== null && wrongGauge.textContent !== '100%',
         'and it earns no coverage credit (got ' + (wrongGauge && wrongGauge.textContent) + ')');
 
-      // (d) A risky reuse must not hide the better answer. At 5 degC in wind
-      //     the catalog has a Windbreaker for this exact layer, so the cell
-      //     has to show both rather than letting warm-rated gear stand in.
+      // (d) A risky reuse is still the cell's answer: at 5 degC in wind the
+      //     owned Warm Shell fills the shell slot, so the NOT-IN-CLOSET
+      //     Windbreaker placeholder is not drawn beside it (user request
+      //     2026-12-16).
       const windWin = loadPanel('GearOptimizerPanel.mjs', base({
         localStorage: ls({
           'td_gop_view': 'table', 'td_gop_mode': 'recommended', 'td_gop_sim': '1',
@@ -19326,10 +19329,10 @@ async function runTests() {
       const windCell = tdAround(String(windSlot.innerHTML), 'Warm Shell');
       t.assert(windCell !== '',
         'the warm-rated shell is still shown at 5 degC');
-      t.assert(windCell.indexOf('Windbreaker') !== -1,
-        'and the wind-specific suggestion is shown beside it, not suppressed by it');
+      t.assert(windCell.indexOf('Windbreaker') === -1 && windCell.indexOf('gop-chip-sug') === -1,
+        'the owned reuse suppresses the catalog placeholder beside it');
       t.assert(windCell.indexOf('gop-cell-risk') !== -1,
-        'the cell is flagged while both answers are on screen');
+        'and the cell is still flagged as a risky reuse');
     }
 
     // 2. Quick filters (each scenario starts from a fresh mount so the

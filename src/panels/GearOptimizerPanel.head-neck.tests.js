@@ -116,8 +116,10 @@ test('recommended full matrix: Neck answers the cold bands and stays empty on wa
     const cells = rowCells(html, band, 'running');
     assert.ok(cells.Neck && cells.Neck.indexOf('Blue Neck Warmer Merino') !== -1,
       band + ': the Neck cell names the owned off-band neck warmer (got ' + (cells.Neck || '').slice(0, 200) + ')');
-    assert.ok(cells.Neck.indexOf('gop-chip-reuse') !== -1 && cells.Neck.indexOf('data-chip-sug="Buff / Neck Gaiter"') !== -1,
-      band + ': Neck shows the risky reuse beside the catalog buff suggestion, not an empty cell');
+    assert.ok(cells.Neck.indexOf('gop-chip-reuse') !== -1,
+      band + ': Neck shows the risky reuse, not an empty cell');
+    assert.equal(cells.Neck.indexOf('data-chip-sug="Buff / Neck Gaiter"'), -1,
+      band + ': an owned reuse suppresses the Buff / Neck Gaiter placeholder suggestion');
     assert.ok(cells.Neck.indexOf('gop-cell-empty') === -1,
       band + ': the Neck cell is filled');
     assert.ok(cells.Head && cells.Head.indexOf('Blue Green Kiprun Running Warm+ v2 Hat') !== -1,

@@ -2664,11 +2664,12 @@
       }
       sugs = keptSugs;
     }
-    // A risky reuse is still real gear, so it covers; a SAFE one may also
-    // suppress the suggestion (it is the better answer). Two gates, on
-    // purpose — collapsing them is how a warm-rated shell used to hide the
-    // windbreaker advice.
-    var blockingReuse = reuse.length > 0 && !reuseRisky;
+    // An owned reuse (safe OR risky) answers the layer, so it suppresses the
+    // catalog suggestion: the placeholder is for a gap, and a reusable item
+    // means the slot is not empty (user request 2026-12-16: "if we have the
+    // reusable item, don't show the placeholder one"). The reuse keeps its ⚠
+    // risk flag when it is risky; it just stands alone.
+    var blockingReuse = reuse.length > 0;
     // ULTRALIGHT candidates — the weight-first pick pool, bounded to ONE band
     // of temperature reach. Ultralight takes the lightest compatible layer
     // even when it is rated for an adjacent band, and the cell WARNS about that
@@ -3728,17 +3729,12 @@
       if (hits.length) { reuse = []; reuseRisky = false; reuseRiskAxes = ''; }
     }
 
-    // A RISKY reuse (gear rated for warmer temperatures than this trip) must
-    // NOT hide the curated suggestion: the suggestion is the better answer for
-    // this cell, so we show both rather than letting a warm-rated shell stand
-    // in for a snow shell and suppress the windbreaker/rain-shell advice.
-    //
-    // Two different gates on purpose. `reuse.length` decides whether the cell
-    // is EMPTY at all — a risky reuse is still real gear, so the cell must
-    // show it (flagged) rather than dropping it. `blockingReuse` decides
-    // whether a reuse SUPPRESSES the suggestion — only a safe one may do
-    // that.
-    var blockingReuse = reuse.length && !reuseRisky;
+    // An owned reuse (safe OR risky) is the cell's answer, so it suppresses
+    // the catalog placeholder. A risky reuse keeps its ⚠ risk flag and red
+    // wash, but the NOT-IN-CLOSET suggestion is not drawn beside it (user
+    // request 2026-12-16: the blue neck warmer answers Neck, so the Buff / Neck
+    // Gaiter placeholder must not appear too).
+    var blockingReuse = reuse.length > 0;
     // A DIRECT HIT HIDDEN FROM THIS CELL (an any-temp wildcard that lives in
     // the pinned Any row) still answers the layer: the band cell must not fall
     // through to a reuse chip or purchase advice the other surface does not
@@ -3786,8 +3782,8 @@
     if (_mode === 'recommended') {
       for (var r2 = 0; r2 < reuse.length; r2++) pushChip(_reuseChipHtml(reuse[r2], cat.icon));
       for (var x2 = 0; x2 < xReuse.length; x2++) pushChip(_reuseChipHtml(xReuse[x2], cat.icon, true, _sleepLayerLabel(layer)));
-      // Purchase suggestions only when there's nothing to match, and a risky
-      // reuse does not count as "something" here (see `blockingReuse`).
+      // Purchase suggestions only when there's nothing to match — an owned
+      // reuse, risky or not, suppresses the placeholder (see `blockingReuse`).
       for (var s2 = 0; s2 < sugShown.length; s2++) pushChip(_sugChipHtml(sugShown[s2], cat.icon));
     }
     if (!expanded && totalChips > 3) {
@@ -4224,9 +4220,9 @@
           // A split column counts only the chips it draws.
           if (bestUl && _chipInColumn(bestUl, col)) addCounted(bestUl);
         } else if (_mode === 'recommended') {
-          // What the cell DRAWS: a direct hit, else the reuse chip, plus the
-          // curated suggestion whenever the cell also draws it (a risky reuse
-          // does not suppress the advice; a safe one does).
+          // What the cell DRAWS: a direct hit, else the reuse chip; the
+          // curated suggestion appears only when no owned item answers the
+          // layer (a risky reuse suppresses it too).
           var bestCell = _bestItem(resolvedCell.hits.filter(resolvedCell.renderInCell));
           if (bestCell) addCounted(bestCell);
           else {
@@ -7339,7 +7335,7 @@
         // the live run computed it under these same semantics.
         var bestReuseP = (mode === _mode) ? _bestItem(reuse) : null;
         reuse = bestReuseP ? [bestReuseP] : [];
-        reuseBlockP = reuse.length > 0 && !cellR.reuseRisky;
+        reuseBlockP = reuse.length > 0;
         xReuse = [];
       }
       if (mode === 'ultralight') {
@@ -7354,10 +7350,8 @@
         if (mode === 'recommended') {
           // The cell's own order for a gap (see the recommended branch of
           // `_cellHtml`): the user's own off-band item for this REQUIRED layer
-          // first, then — only when that reuse is RISKY, and so may
-          // underperform — the catalog's purchase advice. A SAFE reuse is the
-          // better answer and blocks the suggestion there, so it must not be
-          // outranked by a NOT-IN-CLOSET chip here either.
+          // answers the slot, so the catalog's purchase advice is not added
+          // beside it — any reuse (safe or risky) suppresses the placeholder.
           if (!hits.length) {
             if (reuse.length) add(reuse[0]);
             if (!reuseBlockP) for (var s2 = 0; s2 < sugArr.length; s2++) add(sugArr[s2]);

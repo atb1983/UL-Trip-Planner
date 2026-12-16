@@ -335,8 +335,8 @@ test('one source of truth: cold-band Neck and any-temp Shoes match between the m
   assert.ok(neckReuse !== null, 'the matrix Neck cell draws its reuse chip');
   assert.equal(neckReuse.name, neck.name,
     'the matrix Neck reuse names the same item the pack pick names');
-  assert.ok(html.indexOf('data-chip-sug="Buff / Neck Gaiter"') !== -1,
-    'and the risky reuse keeps the catalog Neck Gaiter suggestion beside it');
+  assert.equal(html.indexOf('data-chip-sug="Buff / Neck Gaiter"'), -1,
+    'and the owned reuse suppresses the Buff / Neck Gaiter placeholder suggestion');
 });
 
 /** Render one trip band in Ultralight table view. */
