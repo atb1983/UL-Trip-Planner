@@ -117,18 +117,69 @@ async function loadRunner() {
   }
 }
 
+function initCourseMap(cfg) {
+  const el = $('course-map-canvas');
+  if (!el || !window.L) return;
+  const osm = (cfg.map && cfg.map.osm) || {};
+  const center = osm.center || { lat: 40.4168, lng: -3.7038 };
+  const zoom = osm.zoom || 15;
+  const map = window.L.map(el, { scrollWheelZoom: false }).setView([center.lat, center.lng], zoom);
+  window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+  const bounds = [];
+  const track = osm.track && osm.track.data;
+  if (track && track.type) {
+    try {
+      const layer = window.L.geoJSON(track, { style: { color: '#1f6a3a', weight: 4 } }).addTo(map);
+      if (layer.getBounds && layer.getBounds().isValid()) bounds.push(layer.getBounds());
+    } catch {}
+  }
+  const addMarker = (pt, label) => {
+    if (!pt || typeof pt.lat !== 'number' || typeof pt.lng !== 'number' || (pt.lat === 0 && pt.lng === 0)) return;
+    window.L.marker([pt.lat, pt.lng]).addTo(map).bindPopup(esc(label || ''));
+    bounds.push(window.L.latLngBounds([[pt.lat, pt.lng], [pt.lat, pt.lng]]));
+  };
+  addMarker(osm.start, osm.start?.label || 'Salida');
+  addMarker(osm.finish, osm.finish?.label || 'Meta');
+  if (bounds.length === 1) map.fitBounds(bounds[0], { padding: [20, 20], maxZoom: 17 });
+  if (bounds.length > 1) {
+    let b = bounds[0];
+    for (let i = 1; i < bounds.length; i++) b = b.extend(bounds[i]);
+    map.fitBounds(b, { padding: [20, 20] });
+  }
+  const link = $('course-map-osm-link');
+  if (link) link.href = `https://www.openstreetmap.org/#map=${zoom}/${center.lat}/${center.lng}`;
+}
+
 async function loadCourse() {
   const latestBody = $('latest-results-body');
   const historyBody = $('event-history-body');
   const safetyList = $('safety-list');
-  if (!latestBody && !historyBody && !safetyList) return;
+  const mapEl = $('course-map-canvas');
+  if (!latestBody && !historyBody && !safetyList && !mapEl) return;
   try {
     const [courseData, resultsData] = await Promise.all([
       fetchJson('/api/5k-verde/course'),
       fetchJson('/api/5k-verde/results'),
     ]);
     const cfg = courseData.course || {};
+    initCourseMap(cfg);
     if (safetyList) safetyList.innerHTML = ((cfg.safety && cfg.safety.bullets) || []).map((b) => `<li>${esc(b)}</li>`).join('') || '<li>Pendiente de confirmar.</li>';
+    const steps = $('course-steps');
+    if (steps) steps.innerHTML = ((cfg.description && cfg.description.steps) || []).map((b) => `<li>${esc(b)}</li>`).join('') || '<li>Pendiente de confirmar.</li>';
+    const fac = $('facilities-list');
+    if (fac) fac.innerHTML = ((cfg.facilities && cfg.facilities.bullets) || []).map((b) => `<li>${esc(b)}</li>`).join('') || '<li>Pendiente de confirmar.</li>';
+    const getting = $('getting-there');
+    if (getting) {
+      const gt = cfg.gettingThere || {};
+      const parts = [];
+      if (gt.start) parts.push(`<p><strong>Punto de salida:</strong> ${esc(gt.start)}</p>`);
+      if (Array.isArray(gt.onFoot) && gt.onFoot.length) parts.push(`<p><strong>A pie:</strong> ${esc(gt.onFoot.join(' '))}</p>`);
+      if (Array.isArray(gt.byCar) && gt.byCar.length) parts.push(`<p><strong>En coche:</strong> ${esc(gt.byCar.join(' '))}</p>`);
+      getting.innerHTML = parts.join('') || '<p>Pendiente de confirmar.</p>';
+    }
     const rows = resultsData.results || [];
     if (historyBody) {
       historyBody.innerHTML = rows.length ? `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Event #</th><th>Fecha</th><th>Finishers</th><th>Voluntarios</th><th>Primer hombre</th><th>Primera mujer</th></tr></thead><tbody>${rows.map((ev)=>{ const date=String(ev.date).slice(0,10); const male=ev.maleFirstFinisher?`${esc(ev.maleFirstFinisher.name)} ${fmtTime(ev.maleFirstFinisher.timeSeconds)}`:'—'; const female=ev.femaleFirstFinisher?`${esc(ev.femaleFirstFinisher.name)} ${fmtTime(ev.femaleFirstFinisher.timeSeconds)}`:'—'; return `<tr><td><a href="/5k-verde/results/${esc(date)}/">#${ev.editionNumber}</a></td><td>${esc(fmtDate(ev.date))}</td><td>${ev.finishersCount}</td><td>${ev.volunteersCount}</td><td>${male}</td><td>${female}</td></tr>`; }).join('')}</tbody></table></div>` : '<p>No hay eventos todavía.</p>';

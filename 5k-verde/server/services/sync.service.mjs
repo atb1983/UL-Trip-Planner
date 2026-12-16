@@ -1,6 +1,7 @@
 import { FiveKVerdeEvent } from '../models/FiveKVerdeEvent.mjs';
 import { FiveKVerdeUser } from '../models/FiveKVerdeUser.mjs';
 import { FiveKVerdeAuditLog } from '../models/FiveKVerdeAuditLog.mjs';
+import { ageGroup, ageGradePercent, computePb, isFirstTimer } from './stats.service.mjs';
 
 function safeName(user) {
   const full = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim();
@@ -12,13 +13,6 @@ function pacePerKm(timeSeconds, distanceKm) {
   const d = Number(distanceKm) || 5;
   if (!(d > 0)) return 0;
   return Math.round((Number(timeSeconds) || 0) / d);
-}
-
-function ageGroupSnapshot() {
-  return ''; // PR-5KV-06
-}
-function ageGradeValue() {
-  return null; // PR-5KV-06
 }
 
 export async function syncEventDraft(payload, actor = {}) {
@@ -80,6 +74,8 @@ export async function syncEventDraft(payload, actor = {}) {
       const isUnknown = !!f.isUnknown || !u;
       const gender = u?.gender || '';
       if (gender) genderSeen[gender] = (genderSeen[gender] || 0) + 1;
+      const totalRunsBefore = Number(u?.totalRuns || 0);
+      const pb = computePb(totalRunsBefore, u?.pbSeconds ?? null, f.timeSeconds);
       return {
         position: f.position,
         tokenCode: f.tokenCode || '',
@@ -90,15 +86,15 @@ export async function syncEventDraft(payload, actor = {}) {
         genderSnapshot: gender,
         genderPosition: gender ? genderSeen[gender] : null,
         genderTotal: gender ? (genderTotals[gender] || null) : null,
-        ageGroupSnapshot: ageGroupSnapshot(u, payload.date),
-        ageGrade: ageGradeValue(u, payload.date, f.timeSeconds),
+        ageGroupSnapshot: u ? ageGroup(gender, u.birthYear, payload.date) : '',
+        ageGrade: u ? ageGradePercent(gender, u.birthYear, payload.date, f.timeSeconds) : null,
         clubSnapshot: u?.club || '',
         timeSeconds: f.timeSeconds,
         paceSecondsPerKm: pacePerKm(f.timeSeconds, payload.distanceKm || 5),
-        isPB: false, // PR-5KV-06
-        isFirstTimer: false, // PR-5KV-06
-        userCurrentPBSeconds: u?.pbSeconds ?? null,
-        userTotalRunsAtEvent: (u?.totalRuns || 0) + (u ? 1 : 0),
+        isPB: !!pb.isPB,
+        isFirstTimer: isFirstTimer(totalRunsBefore),
+        userCurrentPBSeconds: pb.newPbSeconds,
+        userTotalRunsAtEvent: totalRunsBefore + (u ? 1 : 0),
       };
     });
 
@@ -115,6 +111,28 @@ export async function syncEventDraft(payload, actor = {}) {
     finishers,
     status: 'published',
   });
+
+  // Update user aggregates (forward-only; full recalc handled separately).
+  for (const f of finishers) {
+    if (!f.user) continue;
+    const updates = { $inc: { totalRuns: 1 } };
+    const set = {};
+    if (typeof f.userCurrentPBSeconds === 'number') {
+      set.pbSeconds = f.userCurrentPBSeconds;
+      if (f.isPB || f.isFirstTimer) set.pbEventNumber = editionNumber;
+    }
+    if (typeof f.position === 'number') {
+      // bestPosition is min; handled with pipeline-like two-step below
+    }
+    if (Object.keys(set).length) updates.$set = set;
+    await FiveKVerdeUser.updateOne({ _id: f.user }, updates);
+    if (typeof f.position === 'number') {
+      await FiveKVerdeUser.updateOne({ _id: f.user, $or: [{ bestPosition: null }, { bestPosition: { $gt: f.position } }] }, { $set: { bestPosition: f.position } });
+    }
+    if (typeof f.ageGrade === 'number') {
+      await FiveKVerdeUser.updateOne({ _id: f.user, $or: [{ bestAgeGrade: null }, { bestAgeGrade: { $lt: f.ageGrade } }] }, { $set: { bestAgeGrade: f.ageGrade } });
+    }
+  }
 
   try {
     await FiveKVerdeAuditLog.create({

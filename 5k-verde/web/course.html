@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>El recorrido · 5K Verde</title>
   <meta name="description" content="5K Verde — evento comunitario 5K">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/5k-verde/css/fivek-verde.css">
 </head>
 <body>
@@ -21,7 +22,7 @@
   <main class="vk-main" id="main">
     <h1>El recorrido</h1>
     <section class="vk-card" id="course-overview"><h2>El recorrido</h2><p>5 km, una sola vuelta, en zona verde.</p></section>
-    <section class="vk-card" id="course-map"><h2>Mapa del recorrido</h2><div id="google-map" class="vk-map" aria-label="Mapa del recorrido"></div></section>
+    <section class="vk-card" id="course-map"><h2>Mapa del recorrido</h2><div id="course-map-canvas" class="vk-map" aria-label="Mapa del recorrido"></div><p class="vk-help"><a id="course-map-osm-link" href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer">Abrir en OpenStreetMap</a></p></section>
     <section class="vk-card" id="course-description"><h2>Descripción del recorrido</h2><ol id="course-steps"></ol></section>
     <section class="vk-card" id="course-safety"><h2>Seguridad del evento</h2><ul id="safety-list"></ul></section>
     <section class="vk-card" id="course-getting-there"><h2>Cómo llegar</h2><div id="getting-there"></div></section>
@@ -50,6 +51,7 @@
   </nav>
   <p class="vk-footer-note">© <span id="vk-year"></span> 5K Verde. Iniciativa comunitaria independiente, no afiliada a parkrun.</p>
 </footer>
+<script src="/vendor/leaflet/leaflet.js" defer></script>
 <script src="/5k-verde/js/main.js" type="module"></script>
 
 </body>

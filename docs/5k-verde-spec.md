@@ -508,10 +508,11 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [ ] `PUT /admin/events/:editionNumber` (solo admin) + recálculo.
 - [ ] Rate limit/CSRF integración fina y tests.
 
-### PR-5KV-06 — Estadísticas y recálculo
-- [ ] Age group / age grade (tabla con fuente/licencia).
-- [ ] PB, First Timer, milestones, posiciones por género.
-- [ ] Recalculo determinista desde edición corregida en adelante.
+### PR-5KV-06 — Estadísticas y recálculo (DOING)
+- [x] Age group / age grade (implementación inicial; tabla 5K embebida aproximada, reemplazar por tabla oficial licenciada antes de lanzamiento).
+- [x] PB, First Timer, posiciones por género (en sync).
+- [x] Actualización de agregados de usuario (totalRuns/PB/mejor posición/age grade).
+- [ ] Milestones completos y recálculo determinista desde edición corregida en adelante.
 - [ ] Tests golden de cálculo/recalculo.
 
 ### PR-5KV-07 — Página de recorrido, mapa y footer
