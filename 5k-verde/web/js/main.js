@@ -445,6 +445,21 @@ async function updateAccountNav() {
   } catch {}
 }
 
+async function loadWalletActions() {
+  const wrap = $('wallet-actions');
+  if (!wrap) return;
+  const fallback = '<p class="vk-help">Puedes descargar el QR como imagen o imprimirlo.</p>';
+  try {
+    const data = await fetchJson('/api/5k-verde/me/wallet', { credentials: 'same-origin' });
+    const parts = [];
+    if (data.apple?.available) parts.push(`<a class="vk-btn" href="${esc(data.apple.url)}">Añadir a Apple Wallet</a>`);
+    if (data.google?.available && data.google.url) parts.push(`<a class="vk-btn" href="${esc(data.google.url)}" target="_blank" rel="noopener noreferrer">Añadir a Google Wallet</a>`);
+    wrap.innerHTML = parts.length ? parts.join('') : fallback;
+  } catch {
+    wrap.innerHTML = fallback;
+  }
+}
+
 async function loadProfile() {
   const form = $('profile-form');
   const title = $('profile-title');
@@ -488,6 +503,7 @@ async function loadProfile() {
     set('profile-first', u.firstName || ''); set('profile-last', u.lastName || ''); set('profile-email', u.email || '');
     set('profile-club', u.club || ''); set('profile-gender', u.gender || ''); set('profile-birth-year', u.birthYear || '');
     const show = $('profile-show-full'); if (show) show.checked = !!u.showFullName;
+    loadWalletActions();
   } catch (e) {
     if (e?.status === 401) { location.replace('/5k-verde/login'); return; }
     const msg = $('profile-msg'); if (msg) msg.textContent = 'No se pudo cargar el perfil.';

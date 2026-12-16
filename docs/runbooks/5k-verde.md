@@ -25,12 +25,27 @@ EMAIL_API_KEY=<email provider key>
 EMAIL_FROM="5K Verde <no-reply@example.com>"
 NODE_ENV=production
 APP_BASE_URL=https://trip-dialed-app.onrender.com
+
+# Optional: Apple Wallet pass (.pkpass). Requires openssl on the server.
+FIVEK_VERDE_APPLE_PASS_TYPE_ID=pass.com.example.5kverde
+FIVEK_VERDE_APPLE_TEAM_ID=XXXXXXXXXX
+FIVEK_VERDE_APPLE_PASS_CERT=<PEM or base64; or use FIVEK_VERDE_APPLE_PASS_CERT_PATH>
+FIVEK_VERDE_APPLE_PASS_KEY=<PEM or base64; or use FIVEK_VERDE_APPLE_PASS_KEY_PATH>
+FIVEK_VERDE_APPLE_PASS_KEY_PASSWORD=<optional>
+FIVEK_VERDE_APPLE_WWDR_CERT=<Apple WWDR PEM or base64; or use FIVEK_VERDE_APPLE_WWDR_CERT_PATH>
+
+# Optional: Google Wallet Generic pass save link.
+FIVEK_VERDE_GOOGLE_WALLET_ISSUER_ID=<Google Wallet issuer ID>
+FIVEK_VERDE_GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL=<service account email>
+FIVEK_VERDE_GOOGLE_WALLET_PRIVATE_KEY=<service account private key PEM or base64>
+FIVEK_VERDE_GOOGLE_WALLET_CLASS_ID=<issuerId>.5kverde_runner
 ```
 
 Notes:
 - `FIVEK_VERDE_ADMIN_EMAIL` is not read; use `FIVEK_VERDE_VOLUNTEER_EMAIL` (fallback: `ADMIN_EMAIL`).
 - If `TURNSTILE_SECRET_KEY` is missing in production, register/forgot-password/volunteer fail closed.
 - `NODE_ENV=production` enables `secure` cookies.
+- Wallet passes are optional. If Apple or Google credentials are missing, the matching button is hidden; `/5k-verde/me` still shows the QR and PNG download. The Google Generic pass class named by `FIVEK_VERDE_GOOGLE_WALLET_CLASS_ID` must exist in Google Wallet Console. Apple signing uses the `openssl` CLI to create the PKCS#7 detached signature.
 - Rotate PINs and secrets with the process in `docs/runbooks/secret-rotation.md`; existing user sessions become invalid only when a user changes/resets their password (`sessionVersion`).
 
 ## 2. Deploy and smoke check
@@ -44,7 +59,8 @@ Notes:
    - Header/footer render, legal links resolve, sponsor area is reserved.
    - `/5k-verde/course` shows the OSM/Leaflet map and start/finish markers.
    - `/5k-verde/results/` loads history or the empty state.
-4. Auth check: register or log in, open `/5k-verde/me`, confirm the QR image and PNG download work.
+   - Content shows: Saturdays at 9:00, dirt paths (not a park), car warning, dogs allowed, timed event, and QR print/mobile reminder.
+4. Auth check: register or log in, open `/5k-verde/me`, confirm the QR image and PNG download work. If wallet credentials are configured, confirm the Apple Wallet / Google Wallet buttons appear and test the pass on a real device.
 5. Field check: open `/5k-verde/admin`, verify PIN, confirm the runner cache status appears, add a manual arrival, sync a test draft on a non-production edition, then delete/mark the test event per your data policy.
 
 ## 3. Common operations
@@ -98,3 +114,4 @@ npx eslint 5k-verde/server 5k-verde/web/js/main.js 5k-verde/web/js/event-table.j
 - `5k-verde/server/repositories/*.mjs` are still empty stubs; routes/services read Mongoose models directly.
 - Course content fields (facilities, coffee, transport, sponsors, contact email) still need real values.
 - No end-to-end or Render smoke automation yet.
+- Apple/Google Wallet passes are tested with unit tests only; real Apple certificates and a Google Wallet service account are required for device testing.

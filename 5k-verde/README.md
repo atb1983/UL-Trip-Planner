@@ -2,7 +2,7 @@
 
 Módulo de evento comunitario 5K (Trip Dialed) — spec en `docs/5k-verde-spec.md`.
 
-Recorrido actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km), cargado en `data/course-config.json` como GeoJSON a partir del GPX `propuesta 1.gpx`.
+Recorrido actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km por caminos de tierra), cargado en `data/course-config.json` como GeoJSON a partir del GPX `propuesta 1.gpx`. Evento cada sábado a las 9:00, cronometrado, con aviso de coches y perros permitidos.
 
 ## Estructura
 
@@ -16,7 +16,7 @@ Recorrido actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km), cargado e
 - API: `/api/5k-verde`
 - Colecciones: `fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`
 - Env: `FIVEK_VERDE_*` (ver spec §11)
-- QR: `5KVERDE:<runnerId>`
+- QR: `5KVERDE:<runnerId>` (SVG/PNG en `/me`; pase Apple Wallet `.pkpass` y enlace Google Wallet si hay credenciales configuradas)
 - Cookie de sesión: `5kverde_session`
 
 ## Pruebas

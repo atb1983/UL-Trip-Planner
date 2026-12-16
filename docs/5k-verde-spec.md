@@ -16,10 +16,10 @@ Este documento se ha contrastado con el código real de `5k-verde/`. Resumen:
 - Categorías de edad con formato tipo parkrun (`JM10`, `SM20-24`, `VM35-39`, `VW45-49`, `VW90+`), hitos `10/25/50/100/250/500` y tabla de age grade movida a `5k-verde/data/ageGradeStandards.json` (valores aproximados, pendiente tabla licenciada).
 - La tabla de resultados del evento tiene búsqueda, orden en vivo y densidad detallada/compacta (`5k-verde/web/js/event-table.js`); la página de detalle incluye ayuda desplegable.
 - UI/UX renovada: CSS responsive propio (`5k-verde/web/css/fivek-verde.css`), skip links, foco visible, botones/controles de 44 px, navegación móvil desplazable, footer oscuro accesible, tarjetas de estadísticas y formularios con autocompletado/estados accesibles.
-- El recorrido real está cargado en `5k-verde/data/course-config.json`: **Ciudad Real - Playa Park**, una vuelta de ~5,02 km (GPX Garmin Connect de 171 puntos simplificado a 27 puntos GeoJSON), con salida/meta y centro del mapa.
+- El recorrido real está cargado en `5k-verde/data/course-config.json`: **Ciudad Real - Playa Park**, una vuelta de ~5,02 km por caminos de tierra (GPX Garmin Connect de 171 puntos simplificado a 27 puntos GeoJSON), con salida/meta y centro del mapa. El contenido indica evento cada sábado a las 9:00, cronometrado, aviso de coches y perros permitidos.
 
 **Implementado en la continuación de PRs**
-- QR local sin dependencias en `5k-verde/web/js/qr.js` (versión 3-M, modo byte, hasta 42 bytes): `/5k-verde/me` muestra el QR SVG y permite descargar PNG.
+- QR local sin dependencias en `5k-verde/web/js/qr.js` (versión 3-M, modo byte, hasta 42 bytes): `/5k-verde/me` muestra el QR SVG, permite descargar PNG y ofrece pase Apple Wallet (`.pkpass`) o enlace Google Wallet cuando hay credenciales configuradas (`wallet.service.mjs` + tests).
 - Renderer de recorrido admite GeoJSON, GPX y `encoded_polyline`; fallback a imagen estática o texto; botón de pantalla completa.
 - Caché offline de corredores (`5kverde_runners_cache`) en modo campo, con `datalist` para entrada manual.
 - PR-5KV-10: limpieza de buckets caducados en el rate limiter; runbook de despliegue/operación en `docs/runbooks/5k-verde.md`.
@@ -34,9 +34,9 @@ Este documento se ha contrastado con el código real de `5k-verde/`. Resumen:
 
 ## 1. Resumen
 
-**5K Verde** es un módulo web (con cliente de campo opcional en Android/Capacitor) integrado en **Trip Dialed** (`https://trip-dialed-app.onrender.com/5k-verde`). Permite organizar, cronometrar, escanear, publicar y consultar resultados de un evento comunitario gratuito, semanal, de **5 km en zona verde** (recorrido de **una sola vuelta**).
+**5K Verde** es un módulo web (con cliente de campo opcional en Android/Capacitor) integrado en **Trip Dialed** (`https://trip-dialed-app.onrender.com/5k-verde`). Permite organizar, cronometrar, escanear, publicar y consultar resultados de un evento comunitario gratuito, semanal, **cada sábado a las 9:00**, de **5 km por caminos de tierra** (recorrido de **una sola vuelta**), cronometrado, con aviso de coches y perros permitidos.
 
-Evento de referencia actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km).
+Evento de referencia actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km por caminos de tierra; no es un parque asfaltado).
 
 ### 1.1 Principios del producto
 
@@ -49,7 +49,7 @@ Evento de referencia actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km)
 
 - **Integración limpia en Trip Dialed:** montado bajo `/5k-verde` (páginas) y `/api/5k-verde` (API REST), compartiendo el servidor Node.js/Express y MongoDB Atlas.
 - **Datos aislados:** colecciones dedicadas (`fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`).
-- **QR personal + fichas físicas:** cada corredor registrado tiene `runnerId` único, contraseña y QR descargable (`5KVERDE:<runnerId>`). En meta se reparten fichas de posición (`#1`, `#2`...) y se vincula el QR del corredor con la posición registrada.
+- **QR personal + fichas físicas:** cada corredor registrado tiene `runnerId` único, contraseña y QR descargable (`5KVERDE:<runnerId>`). Los participantes deben imprimir el QR o llevarlo en el móvil; también se puede guardar como pase en Apple Wallet o Google Wallet si el servidor tiene credenciales. En meta se reparten fichas de posición (`#1`, `#2`...) y se vincula el QR del corredor con la posición registrada.
 - **Herramienta de campo unificada (web móvil / Capacitor Android):** cronómetro, vueltas/llegadas, escaneo QR, correcciones manuales, borrador local y subida por lotes.
 - **Seguridad por defecto:** Turnstile, hash de contraseñas con `bcrypt`, tokens de recuperación hasheados, cookie de sesión `HttpOnly` firmada con HMAC, invalidación de sesiones por `sessionVersion`, protección CSRF/origin global de `/api`, validación Zod, límites de tasa y auditoría.
 
@@ -63,7 +63,7 @@ Evento de referencia actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km)
 | Auth de usuario | Cookie `HttpOnly` con token firmado HMAC-SHA256 + `bcrypt` | Login con `runnerId` + contraseña. Cookie `5kverde_session` (`sameSite=lax`, `secure` en producción, 30 días). No es un JWT estándar; no requiere `jsonwebtoken`. Token de reset aleatorio, hasheado en BD, TTL 1 h, un solo uso. |
 | Acceso voluntario/admin | PIN de voluntario y PIN de admin separados | El PIN se canjea por token de campo HMAC de corta vida (`scope=volunteer|admin`, 12 h). Comparación en tiempo constante, rate limit y auditoría. |
 | Anti-bot / abuso | Cloudflare Turnstile + rate limiting | Turnstile en registro, recuperación y voluntariado (fail-closed en producción si no está configurado). Rate limit en auth/reset/PIN/voluntariado/sync/admin. Limitación: buckets en memoria por instancia. |
-| QR | Generación pendiente (PR-5KV-13) + escaneo con `BarcodeDetector` del navegador | El QR no es secreto: `5KVERDE:<runnerId>`. El servidor valida la existencia del corredor al sincronizar. Fallback de entrada manual. |
+| QR | Generación local (`qr.js`) + pases Apple/Google Wallet (`wallet.service.mjs`) + escaneo con `BarcodeDetector` del navegador | El QR no es secreto: `5KVERDE:<runnerId>`. El servidor valida la existencia del corredor al sincronizar. Fallback de entrada manual. |
 | Email | `emailService` del servidor Trip Dialed (Resend u otro configurado) | Recuperación de contraseña y avisos de voluntariado. Sin secretos/tokens en logs. |
 | Frontend | HTML5 + CSS3 + Vanilla JS ESM (`5k-verde/web/js/main.js`) | Mobile-first, tablas accesibles, búsqueda/orden en vivo. Servido directamente desde `5k-verde/web` por `server/server.js`; no pasa por el pipeline Vite de `public/`. |
 | Recorrido | `5k-verde/data/course-config.json` + Leaflet/OpenStreetMap | Track GeoJSON validado con Zod. |
@@ -81,7 +81,7 @@ Las URLs siguen estilo parkrun (legibles y compartibles). También se admite des
 4. **`/5k-verde/results/`** (Historial de eventos) — tabla histórica de ediciones.
 5. **`/5k-verde/events/:editionNumber`** — alias/canonical por edición (resuelve la página de detalle de evento; `/5k-verde/events` redirige 301 a `/5k-verde/results/`).
 6. **`/5k-verde/parkrunner/:runnerId/`** — perfil público e historial del corredor (ej. `/5k-verde/parkrunner/1002966/`).
-7. **`/5k-verde/me`** — perfil protegido, QR visible/descargable (SVG/PNG), datos/privacidad, cambio de contraseña.
+7. **`/5k-verde/me`** — perfil protegido, QR visible/descargable (SVG/PNG), pase Apple Wallet / Google Wallet si está configurado, datos/privacidad, cambio de contraseña.
 8. **`/5k-verde/login`** y **`/5k-verde/register`** — acceso y registro.
 9. **`/5k-verde/forgot-password`** y **`/5k-verde/reset-password/:token`** — recuperación de contraseña (el cliente lee `?token=`).
 10. **`/5k-verde/volunteer`** — roles y formulario de voluntariado.
@@ -250,7 +250,7 @@ Pie de página común en todas las páginas `/5k-verde/*`, con contenido configu
 
 - **UC-01 Registro:** `runnerId` único (3–20 caracteres, `[a-zA-Z0-9_-]`), contraseña (mín. 8), aceptación de Términos/Privacidad y Turnstile. `check-id` puede sugerir alternativas, pero está limitado por tasa y no expone datos sensibles.
 - **UC-02 Gestionar perfil:** nombre/apellidos opcionales (máx. 60), club (máx. 80), email opcional (máx. 254, se puede borrar), género, año de nacimiento (1900–2100), privacidad `showFullName`, cambio de contraseña. Sin borrado de participaciones históricas.
-- **UC-03 QR personal:** `/5k-verde/me` muestra el QR y descarga PNG con `5KVERDE:<runnerId>` (generado en cliente con `qr.js`, sin librerías externas).
+- **UC-03 QR personal:** `/5k-verde/me` muestra el QR y descarga PNG con `5KVERDE:<runnerId>` (generado en cliente con `qr.js`, sin librerías externas). También ofrece pase `.pkpass` para Apple Wallet y enlace de guardado para Google Wallet si las credenciales están configuradas.
 - **UC-04 Recuperar contraseña:** solicitud por `runnerId` o email; respuesta genérica (“si existe una cuenta coincidente, se enviará un email”). Token de un solo uso, hasheado, TTL 1 h. Al usarlo se incrementa `sessionVersion` y se invalidan las sesiones existentes.
 - **UC-05 Consultar resultados:** navegación pública evento/perfil, filtro y orden en vivo.
 - **UC-06 Voluntariado:** formulario con Turnstile que envía notificación al administrador; tratamiento mínimo de datos.
@@ -515,11 +515,11 @@ Notas:
 1. **MVP web (mayormente hecho):** registro/login/perfil/recuperación, eventos/resultados/perfiles públicos, endpoint de sync/publicación, auditoría, recorrido real Ciudad Real - Playa Park.
 2. **MVP campo (hecho parcial):** cronómetro + escaneo QR + borrador local + sync por lotes + reintento offline; pulir caché de corredores offline y QR descargable.
 3. **Hardening (hecho parcial):** CSRF/origin global, rate limits (incl. sync/admin), validación estricta, invalidación de sesiones, recálculo determinista, tests unitarios. Pendiente: tests con MongoDB real, rate limit compartido, monitorización.
-4. **Fase 2 (pendiente):** empaquetado Capacitor Android, háptica/cámara pulida, exportación WhatsApp, QR en `/me`, densidad/ayuda de tabla, contenido real de patrocinadores/contacto/instalaciones.
+4. **Fase 2 (pendiente):** empaquetado Capacitor Android, háptica/cámara pulida, exportación WhatsApp, densidad/ayuda de tabla, contenido real de patrocinadores/contacto/instalaciones.
 
 ## 13. Criterios de aceptación (mínimo)
 
-- Un corredor puede registrarse, iniciar sesión, ver/descargar su QR (`5KVERDE:<runnerId>`) y recuperar contraseña (si configuró email). *(QR descargable pendiente PR-5KV-13.)*
+- Un corredor puede registrarse, iniciar sesión, ver/descargar su QR (`5KVERDE:<runnerId>`) y recuperar contraseña (si configuró email). El QR se puede guardar como pase en Apple Wallet o Google Wallet cuando el servidor tiene credenciales.
 - Cambiar o restablecer la contraseña invalida las cookies/sesiones anteriores.
 - Un voluntario puede capturar llegadas offline, escanear/vincular QR y sincronizar una vez.
 - La sync es idempotente; rechaza duplicados de posición/corredor, conflicto de edición y conflicto de payload con el mismo `draftId`.
@@ -645,7 +645,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Búsqueda, orden en vivo y densidad detallada/compacta de finishers + ayuda desplegable.
 - [x] Rediseño UI/UX responsive y accesible de todas las páginas (CSS propio, skip links, focus visible, objetivos táctiles 44 px, formularios con autocomplete y `role=status`).
 - [x] Sección de café post-evento, transporte público y Age Grading en la página del recorrido (contenido configurable).
-- [x] QR visible/descargable en `/me` (`qr.js` local, SVG en pantalla y PNG descargable).
+- [x] QR visible/descargable en `/me` (`qr.js` local, SVG en pantalla y PNG descargable) + pases Apple Wallet (`.pkpass`) y Google Wallet (credenciales por entorno).
 - [x] Fallback de mapa con imagen estática/texto, soporte GPX/encoded_polyline y pantalla completa.
 - [ ] Contenido real de instalaciones, café, transporte y pasos (movido a PR-5KV-14).
 
@@ -657,4 +657,5 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [ ] Tests E2E de campo offline/sync y smoke tests en Render.
 - [ ] Contenido real del recorrido: patrocinadores, contacto, instalaciones, café, transporte y pasos.
 - [ ] Revisión legal RGPD/LOPDGDD, cookies y salvaguarda.
+- [ ] Configurar credenciales reales de Apple Wallet y Google Wallet y probar los pases en dispositivos.
 - [x] Limpieza de stubs TODO y revisión de cobertura (pendiente E2E final).
