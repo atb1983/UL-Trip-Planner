@@ -4183,7 +4183,8 @@
       if (!seen[n]) {
         seen[n] = true;
         var qty = 1;
-        if (String(row._hydKey || '') === 'tabs') {
+        var hk = String(row._hydKey || '');
+        if (hk === 'tabs' || hk === 'electrolytes' || /electrolyte|\btab\b/i.test(n)) {
           var mTabs = n.match(/\sx(\d+)\s*$/i);
           qty = mTabs ? Math.max(1, parseInt(mTabs[1], 10)) : 1;
         }
@@ -4333,7 +4334,8 @@
       var detailLabel = _t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name);
       var qty = (Number(item.qty) > 1) ? Math.round(Number(item.qty)) : 1;
       var displayName = String(name || '');
-      if (item.hydKey === 'tabs' && !/\sx\d+$/i.test(displayName)) displayName = displayName + ' x1';
+      var isTabs = (item.hydKey === 'tabs' || item.hydKey === 'electrolytes' || /electrolyte|\btab\b/i.test(String(name || '')));
+      if (isTabs && !/\sx\d+$/i.test(displayName)) displayName = displayName + ' x1';
       if (item.isMeal && qty > 1) displayName = displayName + ' x' + qty;
       if (item.hydKey === 'water') {
         try {
