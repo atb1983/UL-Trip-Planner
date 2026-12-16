@@ -5,7 +5,7 @@ import { createRateLimitStore } from '../middleware/rate-limit-store.mjs';
 import { syncEventSchema, adminEventUpdateSchema } from '../schemas/sync.schemas.mjs';
 import { createFieldAuthMiddleware } from '../middleware/field-auth.mjs';
 import { signFieldToken, verifyPin, isFieldAuthConfigured } from '../services/field-auth.service.mjs';
-import { syncEventDraft, assertUniqueFinishers, buildFinisherDocs } from '../services/sync.service.mjs';
+import { syncEventDraft, assertUniqueFinishers, buildFinisherDocs, safeName } from '../services/sync.service.mjs';
 import { recalcAllStats } from '../services/recalc.service.mjs';
 import { eventsRepo } from '../repositories/events.repo.mjs';
 import { usersRepo } from '../repositories/users.repo.mjs';
@@ -13,6 +13,7 @@ import { auditRepo } from '../repositories/audit.repo.mjs';
 import { logFiveKEvent } from '../services/log.service.mjs';
 import { seedSimulatedRunners } from '../services/simulate.service.mjs';
 import { newsRepo } from '../repositories/news.repo.mjs';
+import { buildResultsReadyEmail } from '../services/email.service.mjs';
 
 const verifyPinSchema = z.object({
   pin: z.string().min(1).max(100),
@@ -87,6 +88,30 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
+  async function notifyFinishersResultsReady(event, payload) {
+    if (!deps.emailService || !event || event.simulated || payload?.simulated) return { sent: 0 };
+    const finishers = Array.isArray(event.finishers) ? event.finishers : [];
+    const userIds = [...new Set(finishers.map((f) => f && f.user).filter(Boolean).map((id) => String(id)))];
+    if (!userIds.length) return { sent: 0 };
+    const users = await usersRepo.findByIdsWithEmail(userIds);
+    const base = String(env.APP_BASE_URL || env.BASE_URL || '').replace(/\/+$/, '');
+    const date = new Date(event.date).toISOString().slice(0, 10);
+    const resultsUrl = base ? `${base}/5k-verde/results/${date}/` : `/5k-verde/results/${date}/`;
+    let sent = 0;
+    await Promise.allSettled((users || []).filter((u) => u && u.email).map(async (u) => {
+      const { subject, html, text } = buildResultsReadyEmail({
+        runnerId: u.runnerId || '',
+        displayName: safeName(u),
+        editionNumber: event.editionNumber,
+        date,
+        resultsUrl,
+      });
+      await deps.emailService.send({ to: u.email, subject, html, text });
+      sent += 1;
+    }));
+    return { sent };
+  }
+
   router.post('/field/events/sync', requireFieldAuth, syncLimit, async (req, res) => {
     const parsed = syncEventSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY', issues: parsed.error.issues?.slice(0, 20) });
@@ -97,6 +122,13 @@ export function createFieldRoutes(deps = {}) {
         idempotent: !!result.idempotent,
         finishers: Array.isArray(parsed.data.finishers) ? parsed.data.finishers.length : 0,
       });
+      if (!result.idempotent && !result.corrected) {
+        notifyFinishersResultsReady(result.event, parsed.data).then((r) => {
+          if (r?.sent) logFiveKEvent('field.results_email_sent', { editionNumber: result.event.editionNumber, sent: r.sent });
+        }).catch(() => {
+          logFiveKEvent('field.results_email_failed', { code: 'RESULTS_EMAIL_FAILED', editionNumber: result.event.editionNumber });
+        });
+      }
       return res.status(result.idempotent || result.corrected ? 200 : 201).json({ ok: true, idempotent: result.idempotent, corrected: !!result.corrected, event: { editionNumber: result.event.editionNumber, date: result.event.date } });
     } catch (err) {
       const code = String(err?.code || err?.message || 'SYNC_FAILED');
