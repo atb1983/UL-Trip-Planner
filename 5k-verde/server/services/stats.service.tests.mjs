@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ageOnDate, ageGroup, ageGradePercent, computePb, isFirstTimer } from './stats.service.mjs';
+import { ageOnDate, ageGroup, ageGradePercent, computePb, isFirstTimer, milestone, nextMilestone } from './stats.service.mjs';
 
 test('ageOnDate computes age from birth year', () => {
   assert.equal(ageOnDate(1990, '2026-06-13'), 36);
@@ -28,4 +28,11 @@ test('computePb handles first timer and PB', () => {
 test('isFirstTimer', () => {
   assert.equal(isFirstTimer(0), true);
   assert.equal(isFirstTimer(3), false);
+});
+
+test('milestones', () => {
+  assert.equal(milestone(10), 10);
+  assert.equal(milestone(11), null);
+  assert.equal(nextMilestone(11), 25);
+  assert.equal(nextMilestone(500), null);
 });

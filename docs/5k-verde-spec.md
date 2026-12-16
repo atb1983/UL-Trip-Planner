@@ -515,7 +515,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] PB, First Timer, posiciones por género (en sync).
 - [x] Actualización de agregados de usuario (totalRuns/PB/mejor posición/age grade).
 - [x] Recalc completo determinista (`recalcAllStats`) tras edición admin.
-- [ ] Milestones completos en UI/perfil.
+- [x] Milestones en API/perfil (siguiente hito / hito actual) + tests básicos.
 - [ ] Tests golden de cálculo/recalculo.
 
 ### PR-5KV-07 — Página de recorrido, mapa y footer
