@@ -39,8 +39,26 @@ async function fetchJson(url, opts) {
 async function loadHome() {
   const summaryEl = $('summary-counters');
   const nextEl = $('next-event');
-  if (!summaryEl && !nextEl) return;
+  const homeStatus = $('home-status');
+  if (!summaryEl && !nextEl && !homeStatus) return;
   try {
+    try {
+      const news = await fetchJson(`/api/5k-verde/news?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
+      const st = news.status || {};
+      if (homeStatus) {
+        if (st.state === 'cancelled') {
+          homeStatus.hidden = false;
+          homeStatus.className = 'vk-card vk-status vk-status--cancelled';
+          homeStatus.innerHTML = `<h2>Evento cancelado</h2><p>${esc(st.message || 'El próximo evento está cancelado.')}</p><p><a href="/5k-verde/news">Más información</a></p>`;
+        } else if (st.state === 'ongoing') {
+          homeStatus.hidden = false;
+          homeStatus.className = 'vk-card vk-status vk-status--ongoing';
+          homeStatus.innerHTML = `<h2>Evento en curso</h2><p>${esc(st.message || 'El evento está en curso ahora mismo.')}</p><p><a href="/5k-verde/news">Ver noticias</a></p>`;
+        } else {
+          homeStatus.hidden = true; homeStatus.innerHTML = '';
+        }
+      }
+    } catch { /* optional */ }
     const data = await fetchJson(`/api/5k-verde/summary?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
     if (nextEl) {
       const ev = data.latest;
