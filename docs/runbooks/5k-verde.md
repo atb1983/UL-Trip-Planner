@@ -94,7 +94,7 @@ Check the response `recalc` counts and verify the event page. If audit write fai
 - `draftId` is the idempotency key.
 - Re-sending the same `draftId` and same payload returns the canonical event (`idempotent: true`, 200).
 - Same `draftId` with different content returns `409 DRAFT_CONFLICT`.
-- A different draft for an existing edition returns `409 EDITION_CONFLICT`.
+- A different draft for an existing edition returns `409 EDITION_CONFLICT` for volunteers. An admin field token can overwrite an existing edition from the draft; the event is marked `corrected`, recalculated and audited as `event.correct`.
 - Sync runs the same deterministic recalc as admin corrections.
 
 ### Update the course or GPX
@@ -123,9 +123,9 @@ Sign in to `/5k-verde/admin` with the admin PIN. The **Auditoría reciente** sec
 ### Simulate a completed event (admin)
 
 1. Open `/5k-verde/admin` and sign in with the admin PIN (`scope: admin`). The login card is hidden after success and the session bar shows the role; use **Cerrar sesión de campo** to end the field session.
-2. Open the **Admin** tab, click **Simular evento completado** and confirm the action in the dialog.
+2. Open the **Admin** tab, click **Simular evento completado** and confirm the action in the dialog. The server seeds or updates 8 simulated runner profiles (`SIM01`–`SIM08`) through `POST /api/5k-verde/admin/simulate-runners` with names, gender, birth year, club, prior runs and base PB so the published event shows category, age grade, PB/First Timer and milestone data.
 3. The draft gets 8 fictional finishers (`SIM01`–`SIM08`) with times from 18:30 to 29:00, a new `draftId`, and a note saying it is simulated. The page returns to the **Modo campo** tab.
-4. Review or change the event/course, edition number and date in the draft, then click **Subir / Volcar resultados**.
+4. Review or change the event/course, edition number and date in the draft, then click **Subir / Volcar resultados**. If an edition already exists, the admin sync overwrites it as a correction after confirmation of the event data.
 5. Synthetic IDs do not match real accounts, so real runner stats and PBs are not changed. The event still becomes published in the results list, so use a test edition and correct or remove it if needed.
 
 ### Field offline/sync checklist (manual)

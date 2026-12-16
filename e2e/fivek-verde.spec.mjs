@@ -45,8 +45,9 @@ function createFixtureApp() {
   }));
   app.get('/api/5k-verde/results', (_req, res) => res.json({ ok: true, results: EVENT_SUMMARY }));
   app.get('/api/5k-verde/results/:date', (req, res) => {
-    if (req.params.date !== '2026-01-03') return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
-    return res.json({ ok: true, event: { editionNumber: 42, date: '2026-01-03T09:00:00.000Z', locationName: 'Ciudad Real - Playa Park', distanceKm: 5, finishers: FINISHERS } });
+    if (req.params.date === '2026-01-03') return res.json({ ok: true, event: { editionNumber: 42, date: '2026-01-03T09:00:00.000Z', locationName: 'Ciudad Real - Playa Park', distanceKm: 5, finishers: FINISHERS } });
+    if (/^\d{4}-\d{2}-\d{2}$/.test(req.params.date)) return res.json({ ok: true, event: { editionNumber: 1, date: `${req.params.date}T09:00:00.000Z`, locationName: 'Ciudad Real - Playa Park', distanceKm: 5, finishers: [] } });
+    return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
   });
   app.get('/api/auth/csrf', (_req, res) => res.json({ token: 'e2e-csrf-token' }));
   app.post('/api/5k-verde/auth/register', (req, res) => {
@@ -63,13 +64,17 @@ function createFixtureApp() {
     if (req.body?.pin !== '1234') return res.status(401).json({ ok: false, error: 'INVALID_PIN' });
     return res.json({ ok: true, token: 'field-token', scope: 'volunteer', expiresInSeconds: 43200 });
   });
+  app.post('/api/5k-verde/admin/simulate-runners', (req, res) => {
+    if (req.headers.authorization !== 'Bearer admin-token') return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
+    return res.json({ ok: true, runners: 8 });
+  });
   app.get('/api/5k-verde/field/runners', (req, res) => {
     if (!['Bearer field-token', 'Bearer admin-token'].includes(req.headers.authorization)) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
     return res.json({ ok: true, runners: [{ runnerId: 'A100', displayName: 'Ana Uno' }] });
   });
   const syncedDrafts = new Set();
   const auditLogs = [
-    { id: 'audit-1', createdAt: '2026-01-03T10:00:00.000Z', actorType: 'admin', action: 'event.correct', targetId: '41', summary: 'Admin corrected event #41' },
+    { id: 'audit-1', createdAt: '2026-01-03T10:00:00.000Z', actorType: 'admin', action: 'event.correct', targetType: 'event', targetId: '42', summary: 'Admin corrected event #42', eventDate: '2026-01-03', url: '/5k-verde/results/2026-01-03/' },
   ];
   app.post('/api/5k-verde/field/events/sync', (req, res) => {
     if (!['Bearer field-token', 'Bearer admin-token'].includes(req.headers.authorization)) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
@@ -82,8 +87,11 @@ function createFixtureApp() {
         createdAt: new Date().toISOString(),
         actorType: 'admin',
         action: 'event.sync',
+        targetType: 'event',
         targetId: String(req.body?.editionNumber || ''),
         summary: `Synced event #${req.body?.editionNumber || ''}`,
+        eventDate: String(req.body?.date || '').slice(0, 10),
+        url: `/5k-verde/results/${String(req.body?.date || '').slice(0, 10)}/`,
       });
     }
     return res.status(idempotent ? 200 : 201).json({
@@ -265,7 +273,8 @@ test('5K admin can select a course, simulate a completed event and submit it', a
   await expect(page.locator('#admin-panel')).toBeVisible();
   await expect(page.locator('#field-panel')).toBeHidden();
   await expect(page.locator('#audit-section')).toBeVisible();
-  await expect(page.locator('#audit-logs')).toContainText('Admin corrected event #41');
+  await expect(page.locator('#audit-logs')).toContainText('Admin corrected event #42');
+  await expect(page.locator('#audit-logs a[href="/5k-verde/results/2026-01-03/"]')).toHaveText('Admin corrected event #42');
 
   await page.click('#simulate-event');
   await expect(page.locator('#vk-dialog')).toBeVisible();
@@ -294,6 +303,13 @@ test('5K admin can select a course, simulate a completed event and submit it', a
   await expect(page.locator('#draft-msg')).toContainText('Resultados sincronizados correctamente.');
   await page.click('#tab-admin');
   await expect(page.locator('#audit-logs')).toContainText('Synced event #1');
+  const expectedUrl = `/5k-verde/results/${draft.date}/`;
+  const syncedRow = page.locator(`#audit-logs tr[data-audit-url="${expectedUrl}"]`).first();
+  await expect(syncedRow.locator('a')).toHaveAttribute('href', expectedUrl);
+  await syncedRow.locator('td').first().click();
+  await expect(page).toHaveURL(new RegExp(`${expectedUrl.replace(/\//g, '\\/')}$`));
+  await expect(page.locator('#event-title')).toContainText('#1');
+  await expect(page.locator('#event-course-name')).toContainText('Ciudad Real - Playa Park (5 km)');
 });
 
 test('5K forgot and reset password flows handle valid and invalid tokens', async ({ page }) => {
