@@ -174,6 +174,70 @@ function trackToLatLngs(trackSpec) {
   return geojsonToLatLngs(trackSpec.data);
 }
 
+function renderHeroRoutePreview(el, cfg) {
+  if (!el) return;
+  const osm = (cfg.map && cfg.map.osm) || {};
+  const points = trackToLatLngs(osm.track);
+  el.textContent = '';
+  if (points.length < 2) {
+    const p = document.createElement('p');
+    p.className = 'vk-help';
+    p.textContent = 'Ver recorrido';
+    el.appendChild(p);
+    return;
+  }
+  const width = 320;
+  const height = 160;
+  const pad = 18;
+  const lats = points.map((p) => p[0]);
+  const lngs = points.map((p) => p[1]);
+  const minLat = Math.min(...lats);
+  const maxLat = Math.max(...lats);
+  const minLng = Math.min(...lngs);
+  const maxLng = Math.max(...lngs);
+  const spanLat = Math.max(maxLat - minLat, 1e-6);
+  const spanLng = Math.max(maxLng - minLng, 1e-6);
+  const scale = Math.min((width - pad * 2) / spanLng, (height - pad * 2) / spanLat);
+  const offsetX = (width - spanLng * scale) / 2;
+  const offsetY = (height - spanLat * scale) / 2;
+  const project = (lat, lng) => [offsetX + (lng - minLng) * scale, height - (offsetY + (lat - minLat) * scale)];
+  const coords = points.map((p) => project(p[0], p[1]));
+  const d = coords.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'Vista previa del recorrido de 5K Verde');
+  const title = document.createElementNS(ns, 'title');
+  title.textContent = 'Recorrido 5K Verde';
+  svg.appendChild(title);
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', d);
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', '#1f7a45');
+  path.setAttribute('stroke-width', '5');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.appendChild(path);
+  const start = osm.start && Number.isFinite(osm.start.lat) && Number.isFinite(osm.start.lng)
+    ? project(osm.start.lat, osm.start.lng)
+    : coords[0];
+  const finish = osm.finish && Number.isFinite(osm.finish.lat) && Number.isFinite(osm.finish.lng)
+    ? project(osm.finish.lat, osm.finish.lng)
+    : coords[coords.length - 1];
+  for (const [pt, fill] of [[start, '#1f7a45'], [finish, '#c2740b']]) {
+    const marker = document.createElementNS(ns, 'circle');
+    marker.setAttribute('cx', pt[0].toFixed(1));
+    marker.setAttribute('cy', pt[1].toFixed(1));
+    marker.setAttribute('r', '6');
+    marker.setAttribute('fill', fill);
+    marker.setAttribute('stroke', '#ffffff');
+    marker.setAttribute('stroke-width', '3');
+    svg.appendChild(marker);
+  }
+  el.appendChild(svg);
+}
+
 function initCourseMap(cfg) {
   const el = $('course-map-canvas');
   if (!el) return;
@@ -228,11 +292,13 @@ async function loadCourse() {
   const historyBody = $('event-history-body');
   const safetyList = $('safety-list');
   const mapEl = $('course-map-canvas');
-  if (!latestBody && !historyBody && !safetyList && !mapEl) return;
+  const heroPreview = $('hero-route-preview');
+  if (!latestBody && !historyBody && !safetyList && !mapEl && !heroPreview) return;
   try {
+    const needResults = Boolean(latestBody || historyBody);
     const [courseData, resultsData] = await Promise.all([
       fetchJson('/api/5k-verde/course'),
-      fetchJson('/api/5k-verde/results'),
+      needResults ? fetchJson('/api/5k-verde/results') : Promise.resolve({ results: [] }),
     ]);
     const cfg = courseData.course || {};
     const overviewTitle = $('course-overview-title');
@@ -248,6 +314,7 @@ async function loadCourse() {
       if (parts.length) overviewText.textContent = parts.join(' · ');
     }
     initCourseMap(cfg);
+    renderHeroRoutePreview(heroPreview, cfg);
     if (safetyList) safetyList.innerHTML = ((cfg.safety && cfg.safety.bullets) || []).map((b) => `<li>${esc(b)}</li>`).join('') || '<li>Pendiente de confirmar.</li>';
     const steps = $('course-steps');
     if (steps) steps.innerHTML = ((cfg.description && cfg.description.steps) || []).map((b) => `<li>${esc(b)}</li>`).join('') || '<li>Pendiente de confirmar.</li>';
