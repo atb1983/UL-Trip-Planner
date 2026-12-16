@@ -58,6 +58,24 @@ test('5K Verde router validates bad payloads without DB', async () => {
 
     const audit = await fetch(`${base}/api/5k-verde/admin/audit-logs`);
     assert.equal(audit.status, 401);
+
+    const deleteEvent = await fetch(`${base}/api/5k-verde/admin/events/1`, { method: 'DELETE' });
+    assert.equal(deleteEvent.status, 401);
+
+    const deleteSimUsers = await fetch(`${base}/api/5k-verde/admin/simulated-users`, { method: 'DELETE' });
+    assert.equal(deleteSimUsers.status, 401);
+
+    const status = await fetch(`${base}/api/5k-verde/admin/status`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(status.status, 401);
+
+    const generateReport = await fetch(`${base}/api/5k-verde/admin/news/generate-report`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(generateReport.status, 401);
+
+    const createNews = await fetch(`${base}/api/5k-verde/admin/news`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(createNews.status, 401);
+
+    const news = await fetch(`${base}/api/5k-verde/news`);
+    assert.notEqual(news.status, 404);
   });
 });
 
