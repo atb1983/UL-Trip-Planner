@@ -24,4 +24,5 @@ test('forgotPasswordSchema accepts runnerId or email up to 254 chars', () => {
   const parsed = forgotPasswordSchema.safeParse({ identifier: 'runner1' });
   assert.equal(parsed.success, true);
   assert.equal(forgotPasswordSchema.safeParse({ identifier: 'a', email: `${'a'.repeat(250)}@example.com` }).success, false);
+  assert.equal(forgotPasswordSchema.safeParse({ identifier: 'runner1', runnerId: '', email: '' }).success, true);
 });

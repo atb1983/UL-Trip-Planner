@@ -73,7 +73,8 @@ node scripts/smoke-5k-verde.mjs https://trip-dialed-app.onrender.com
    - `/5k-verde/results/` loads history or the empty state.
    - Content shows: Saturdays at 9:00, dirt paths (not a park), car warning, dogs allowed, timed event, and QR print/mobile reminder.
 4. Auth check: register or log in, open `/5k-verde/me`, confirm the QR image and PNG download work. If wallet credentials are configured, confirm the Apple Wallet / Google Wallet buttons appear and test the pass on a real device.
-5. Field check: open `/5k-verde/admin`, verify PIN, confirm the runner cache status appears, add a manual arrival, sync a test draft on a non-production edition, then delete/mark the test event per your data policy.
+5. Field check: open `/5k-verde/admin`, verify PIN, confirm the login card disappears and the session bar shows the role, confirm the runner cache status appears, select the event/course in the draft, add a manual arrival, test stopwatch reset and logout, sync a test draft on a non-production edition, then delete/mark the test event per your data policy.
+6. Password reset check: request a reset from `/5k-verde/forgot-password` using runner ID or email, open the emailed link, set a new password, and confirm the old session is invalidated. In local development without `APP_BASE_URL`, the link uses the request host.
 
 ## 3. Common operations
 
@@ -98,6 +99,8 @@ Check the response `recalc` counts and verify the event page. If audit write fai
 
 ### Update the course or GPX
 
+Selectable events/courses for the field draft live in `5k-verde/data/courses.json` (served by `GET /api/5k-verde/courses`). Add entries there to offer more courses in the **Evento / recorrido** selector; each entry needs `id`, `name`, `locationName` and `distanceKm`.
+
 1. Convert or simplify the GPX track to GeoJSON (`[lng, lat]` coordinate pairs).
 2. Update `5k-verde/data/course-config.json` (`map.osm.track.data`, center, start/finish, description, safety).
 3. Keep `format: 'geojson'`; the client also supports `gpx` and `encoded_polyline` track data, but GeoJSON is the canonical stored format.
@@ -119,17 +122,17 @@ Sign in to `/5k-verde/admin` with the admin PIN. The **Auditoría reciente** sec
 
 ### Simulate a completed event (admin)
 
-1. Open `/5k-verde/admin` and sign in with the admin PIN (`scope: admin`).
-2. Click **Simular evento completado** and then **Confirmar simulación**.
-3. The draft gets 8 fictional finishers (`SIM01`–`SIM08`) with times from 18:30 to 29:00, a new `draftId`, and a note saying it is simulated.
-4. Review or change the edition number and date in the draft, then click **Subir / Volcar resultados**.
+1. Open `/5k-verde/admin` and sign in with the admin PIN (`scope: admin`). The login card is hidden after success and the session bar shows the role; use **Cerrar sesión de campo** to end the field session.
+2. Open the **Admin** tab, click **Simular evento completado** and confirm the action in the dialog.
+3. The draft gets 8 fictional finishers (`SIM01`–`SIM08`) with times from 18:30 to 29:00, a new `draftId`, and a note saying it is simulated. The page returns to the **Modo campo** tab.
+4. Review or change the event/course, edition number and date in the draft, then click **Subir / Volcar resultados**.
 5. Synthetic IDs do not match real accounts, so real runner stats and PBs are not changed. The event still becomes published in the results list, so use a test edition and correct or remove it if needed.
 
 ### Field offline/sync checklist (manual)
 
 Run on a phone against a test event before relying on the field UI:
 
-1. Open `/5k-verde/admin`, sign in with a field PIN, and confirm the timer and local draft load without console errors. Field tools stay hidden until login.
+1. Open `/5k-verde/admin`, sign in with a field PIN, and confirm the login card hides, the session bar shows the role, and the timer/draft load without console errors. Field tools stay hidden until login; admin-only tools are in the **Admin** tab.
 2. Start the stopwatch and press **Vuelta / Llegada** at each arrival. The stopwatch shows `Llegada #N`, total time and split (parcial), and the draft shows a `Pendiente` row.
 3. Scan a runner QR or enter a runner ID: it links the earliest `Pendiente` arrival to that runner and keeps its time. With no pending arrival, it adds a new arrival at the current time.
 4. Turn on airplane mode, record an arrival and confirm the draft shows `pendingSync`.
@@ -137,6 +140,7 @@ Run on a phone against a test event before relying on the field UI:
 6. Turn off airplane mode. Confirm the pending sync retries and the event appears in `/5k-verde/results`.
 7. Replay the same draft or tap sync again and confirm the event is idempotent (no duplicate edition).
 8. Confirm a second phone cannot overwrite the same edition with a different draft (`EDITION_CONFLICT` / `DRAFT_CONFLICT`).
+9. Confirm destructive actions (borrar borrador, simular evento) ask for confirmation in the dialog, and errors (for example failed sync) appear in a dialog too.
 
 ## 4. Incident response
 

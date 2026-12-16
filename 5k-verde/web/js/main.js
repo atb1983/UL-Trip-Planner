@@ -533,8 +533,9 @@ function bindAuth() {
     forgot.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(forgot);
+      const identifier = String(fd.get('identifier') || '').trim();
       try {
-        await postApi('/api/5k-verde/auth/forgot-password', { runnerId: String(fd.get('runnerId') || '').trim(), email: String(fd.get('email') || '').trim(), identifier: String(fd.get('identifier') || '').trim(), turnstileToken: turnstileToken('turnstile-forgot') });
+        await postApi('/api/5k-verde/auth/forgot-password', { identifier, turnstileToken: turnstileToken('turnstile-forgot') });
       } catch {}
       msg.textContent = 'Si los datos coinciden, recibirás un email con instrucciones.';
     });
@@ -550,6 +551,8 @@ function bindAuth() {
       try {
         await postApi('/api/5k-verde/auth/reset-password', { token, newPassword });
         msg.textContent = 'Contraseña actualizada. Ya puedes iniciar sesión.';
+        reset.reset();
+        resetPasswordToggle(reset.querySelector('input[name="password"]'));
       } catch { msg.textContent = 'No se pudo restablecer la contraseña (enlace inválido o caducado).'; }
     });
   }
@@ -687,17 +690,54 @@ const FIELD_TOKEN_KEY = '5kverde_field_token';
 const FIELD_SCOPE_KEY = '5kverde_field_scope';
 const RUNNERS_CACHE_KEY = '5kverde_runners_cache';
 const DRAFT_KEY = 'draft_5k_verde_v1';
+let fieldCourses = [];
 
 function loadDraft() {
+  const empty = { draftId: `draft_${Date.now()}`, editionNumber: 1, date: new Date().toISOString().slice(0,10), courseId: '', locationName: '5K Verde', distanceKm: 5, volunteersCount: 0, notes: '', finishers: [] };
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
-    if (!raw) return { draftId: `draft_${Date.now()}`, editionNumber: 1, date: new Date().toISOString().slice(0,10), locationName: '5K Verde', distanceKm: 5, volunteersCount: 0, notes: '', finishers: [] };
+    if (!raw) return empty;
     const d = JSON.parse(raw);
     if (!d || !Array.isArray(d.finishers)) throw new Error('bad');
     return d;
   } catch {
-    return { draftId: `draft_${Date.now()}`, editionNumber: 1, date: new Date().toISOString().slice(0,10), locationName: '5K Verde', distanceKm: 5, volunteersCount: 0, notes: '', finishers: [] };
+    return empty;
   }
+}
+
+async function loadFieldCourses() {
+  if (!$('field-auth-form')) return;
+  try {
+    const data = await fetchJson('/api/5k-verde/courses');
+    fieldCourses = Array.isArray(data.courses) ? data.courses.filter((c) => c && c.id && c.name) : [];
+  } catch {
+    fieldCourses = [];
+  }
+  if (!fieldCourses.length) {
+    try {
+      const data = await fetchJson('/api/5k-verde/course');
+      const c = data.course?.course;
+      if (c?.name) fieldCourses = [{ id: 'default', name: c.name, locationName: c.name, distanceKm: Number(c.distanceKm) || 5 }];
+    } catch {}
+  }
+  const d = loadDraft();
+  if (fieldCourses.length) {
+    const match = fieldCourses.find((c) => c.id === d.courseId)
+      || fieldCourses.find((c) => c.name === d.locationName || c.locationName === d.locationName);
+    if (match) {
+      d.courseId = match.id;
+      d.locationName = match.locationName;
+      d.distanceKm = match.distanceKm;
+      saveDraft(d);
+    } else if (!d.courseId && (!d.locationName || d.locationName === '5K Verde')) {
+      const first = fieldCourses[0];
+      d.courseId = first.id;
+      d.locationName = first.locationName;
+      d.distanceKm = first.distanceKm;
+      saveDraft(d);
+    }
+  }
+  renderDraft();
 }
 function saveDraft(d) { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); }
 function getFieldToken() { return sessionStorage.getItem(FIELD_TOKEN_KEY) || ''; }
@@ -710,6 +750,64 @@ function setFieldToken(t, scope = '') {
     sessionStorage.removeItem(FIELD_TOKEN_KEY);
     sessionStorage.removeItem(FIELD_SCOPE_KEY);
   }
+}
+
+let dialogResolver = null;
+function showDialog({ title, message, confirmText = 'Aceptar', cancelText = 'Cancelar', showCancel = true, danger = false } = {}) {
+  const backdrop = $('vk-dialog');
+  if (!backdrop) {
+    return Promise.resolve(showCancel ? false : true);
+  }
+  if (dialogResolver) return Promise.resolve(false);
+  const titleEl = $('vk-dialog-title');
+  const msgEl = $('vk-dialog-message');
+  const confirmBtn = $('vk-dialog-confirm');
+  const cancelBtn = $('vk-dialog-cancel');
+  if (!titleEl || !msgEl || !confirmBtn || !cancelBtn) return Promise.resolve(false);
+  const previousFocus = document.activeElement;
+  titleEl.textContent = title || '';
+  msgEl.textContent = message || '';
+  confirmBtn.textContent = confirmText;
+  confirmBtn.className = danger ? 'vk-btn vk-btn-primary' : 'vk-btn vk-btn-primary';
+  cancelBtn.textContent = cancelText;
+  cancelBtn.hidden = !showCancel;
+  backdrop.hidden = false;
+  document.body.classList.add('vk-dialog-open');
+  confirmBtn.focus();
+  return new Promise((resolve) => {
+    const onConfirm = () => dialogResolver?.(true);
+    const onCancel = () => dialogResolver?.(false);
+    const onBackdrop = (e) => { if (e.target === backdrop) dialogResolver?.(false); };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        dialogResolver?.(false);
+      } else if (e.key === 'Tab') {
+        const focusables = [confirmBtn, cancelBtn].filter((b) => !b.hidden);
+        const index = focusables.indexOf(document.activeElement);
+        const next = e.shiftKey
+          ? (index <= 0 ? focusables.length - 1 : index - 1)
+          : (index === -1 || index === focusables.length - 1 ? 0 : index + 1);
+        e.preventDefault();
+        focusables[next]?.focus();
+      }
+    };
+    dialogResolver = (value) => {
+      backdrop.hidden = true;
+      document.body.classList.remove('vk-dialog-open');
+      confirmBtn.removeEventListener('click', onConfirm);
+      cancelBtn.removeEventListener('click', onCancel);
+      backdrop.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKey);
+      dialogResolver = null;
+      if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
+      resolve(value);
+    };
+    confirmBtn.addEventListener('click', onConfirm);
+    cancelBtn.addEventListener('click', onCancel);
+    backdrop.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKey);
+  });
 }
 
 let auditRequest = 0;
@@ -744,20 +842,49 @@ async function loadAuditLogs() {
   }
 }
 
-function updateSimulateButton() {
+function setFieldTab(tab) {
   const isAdmin = Boolean(getFieldToken() && getFieldScope() === 'admin');
-  const btn = $('simulate-event');
-  if (btn) btn.hidden = !isAdmin;
-  const audit = $('audit-section');
-  if (audit) audit.hidden = !isAdmin;
-  if (isAdmin) loadAuditLogs();
+  const active = tab === 'admin' && isAdmin ? 'admin' : 'field';
+  const fieldPanel = $('field-panel');
+  const adminPanel = $('admin-panel');
+  if (fieldPanel) fieldPanel.hidden = active !== 'field';
+  if (adminPanel) adminPanel.hidden = active !== 'admin';
+  const tabField = $('tab-field');
+  const tabAdmin = $('tab-admin');
+  if (tabField) tabField.setAttribute('aria-selected', String(active === 'field'));
+  if (tabAdmin) {
+    tabAdmin.hidden = !isAdmin;
+    tabAdmin.setAttribute('aria-selected', String(active === 'admin'));
+  }
+}
+
+function resetPasswordToggle(input) {
+  if (!input) return;
+  const wrap = input.closest('.vk-password-wrap');
+  const btn = wrap?.querySelector('.vk-password-toggle');
+  input.type = 'password';
+  if (btn) {
+    btn.textContent = 'Mostrar';
+    btn.setAttribute('aria-label', 'Mostrar contraseña');
+    btn.setAttribute('aria-pressed', 'false');
+  }
 }
 
 function updateFieldTools() {
   const authed = Boolean(getFieldToken());
+  const isAdmin = authed && getFieldScope() === 'admin';
   const tools = $('field-tools');
   if (tools) tools.hidden = !authed;
-  updateSimulateButton();
+  const authCard = $('field-auth-card');
+  if (authCard) authCard.hidden = authed;
+  const role = $('field-session-role');
+  if (role) {
+    role.textContent = !authed ? '' : isAdmin ? 'Sesión de campo: administrador' : 'Sesión de campo: voluntario';
+  }
+  const simBtn = $('simulate-event');
+  if (simBtn) simBtn.hidden = !isAdmin;
+  setFieldTab('field');
+  if (isAdmin) loadAuditLogs();
 }
 
 function applySimulatedEvent() {
@@ -773,8 +900,12 @@ function applySimulatedEvent() {
   }
   saveDraft(draft);
   renderDraft();
+  const text = `Simulación creada: ${finishers.length} corredores ficticios (SIM01–SIM08). Revisa edición/fecha y pulsa Subir / Volcar resultados.`;
   const msg = $('simulate-msg');
-  if (msg) msg.textContent = `Simulación creada: ${finishers.length} corredores ficticios (SIM01–SIM08). Revisa edición/fecha y pulsa Subir / Volcar resultados.`;
+  if (msg) msg.textContent = text;
+  setFieldTab('field');
+  const draftMsg = $('draft-msg');
+  if (draftMsg) draftMsg.textContent = text;
 }
 
 function readRunnersCache() {
@@ -834,6 +965,7 @@ function renderDraft() {
   const host = $('finishers-draft');
   if (!host) return;
   const d = loadDraft();
+  const pending = d.finishers.filter((f) => !String(f.runnerId || '').trim()).length;
   let previousTime = 0;
   const rows = d.finishers.map((f) => {
     const split = arrivalSplitSeconds(f.timeSeconds, previousTime);
@@ -841,27 +973,40 @@ function renderDraft() {
     const runner = String(f.runnerId || '').trim();
     return `<tr><td>${f.position}</td><td>${esc(fmtTime(f.timeSeconds))}</td><td>${esc(fmtTime(split))}</td><td>${runner ? esc(runner) : 'Pendiente'}</td><td>${esc(f.tokenCode || '')}</td><td><button class="vk-btn" type="button" data-remove-pos="${f.position}">Quitar</button></td></tr>`;
   }).join('');
+  const selectedCourse = fieldCourses.find((c) => c.id === d.courseId)
+    || fieldCourses.find((c) => c.name === d.locationName || c.locationName === d.locationName);
+  const courseOptions = fieldCourses.length
+    ? `${selectedCourse ? '' : '<option value="">Selecciona recorrido</option>'}${fieldCourses.map((c) => `<option value="${esc(c.id)}"${c.id === selectedCourse?.id ? ' selected' : ''}>${esc(c.name)} · ${esc(c.distanceKm)} km</option>`).join('')}`
+    : `<option value="">${esc(d.locationName || 'Recorrido actual')}</option>`;
   host.innerHTML = `
     <div class="vk-form vk-draft-form">
+      <label>Evento / recorrido<select id="draft-course">${courseOptions}</select></label>
       <label>Edición #<input id="draft-edition" type="number" min="1" value="${esc(d.editionNumber)}"></label>
       <label>Fecha<input id="draft-date" type="date" value="${esc(String(d.date).slice(0,10))}"></label>
       <label>Voluntarios<input id="draft-vols" type="number" min="0" value="${esc(d.volunteersCount || 0)}"></label>
       <label>Notas<textarea id="draft-notes" rows="2">${esc(d.notes || '')}</textarea></label>
-      <label>Añadir llegada manual (runnerId o vacío=Unknown)<input id="manual-runner" list="known-runners" placeholder="A1002966"></label>
-      <div class="vk-actions"><button id="manual-add" class="vk-btn" type="button">Añadir llegada con tiempo actual</button><button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button><button id="clear-draft" class="vk-btn" type="button">Borrar borrador</button></div>
+      <label>Asignar / añadir corredor (runnerId o vacío=Unknown)<input id="manual-runner" list="known-runners" placeholder="A1002966"></label>
+      <div class="vk-actions"><button id="manual-add" class="vk-btn" type="button">Asignar / añadir llegada</button><button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button><button id="clear-draft" class="vk-btn" type="button">Borrar borrador</button></div>
       <p class="vk-help" id="draft-msg"></p>
     </div>
+    <p class="vk-help" id="pending-summary">${pending ? `${pending} llegada(s) pendiente(s) de asignar. Escanea el QR o escribe el ID para asignarlas en orden.` : 'Todas las llegadas están asignadas.'}</p>
     <div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Parcial</th><th>Runner</th><th>Token</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">Sin llegadas.</td></tr>'}</tbody></table></div>`;
 
   const syncDraftFields = () => {
     const nd = loadDraft();
+    const course = fieldCourses.find((c) => c.id === $('draft-course')?.value);
+    if (course) {
+      nd.courseId = course.id;
+      nd.locationName = course.locationName;
+      nd.distanceKm = course.distanceKm;
+    }
     nd.editionNumber = Number($('draft-edition')?.value || nd.editionNumber);
     nd.date = $('draft-date')?.value || nd.date;
     nd.volunteersCount = Number($('draft-vols')?.value || 0);
     nd.notes = $('draft-notes')?.value || '';
     saveDraft(nd);
   };
-  ['draft-edition','draft-date','draft-vols','draft-notes'].forEach((id) => $(id)?.addEventListener('change', syncDraftFields));
+  ['draft-course','draft-edition','draft-date','draft-vols','draft-notes'].forEach((id) => $(id)?.addEventListener('change', syncDraftFields));
 
   host.querySelectorAll('[data-remove-pos]').forEach((btn) => btn.addEventListener('click', () => {
     const pos = Number(btn.getAttribute('data-remove-pos'));
@@ -877,10 +1022,16 @@ function renderDraft() {
     const input = $('manual-runner'); if (input) input.value = '';
   });
   $('export-wa')?.addEventListener('click', exportWhatsApp);
-  $('clear-draft')?.addEventListener('click', () => {
-    const btn = $('clear-draft');
-    if (btn && btn.dataset.armed !== '1') { btn.dataset.armed = '1'; btn.textContent = 'Confirmar borrado'; setTimeout(() => { if (btn) { btn.dataset.armed=''; btn.textContent='Borrar borrador'; } }, 3000); return; }
-    localStorage.removeItem(DRAFT_KEY); renderDraft();
+  $('clear-draft')?.addEventListener('click', async () => {
+    const ok = await showDialog({
+      title: 'Borrar borrador',
+      message: 'Se borrarán todas las llegadas y datos del borrador guardado en este dispositivo. Esta acción no se puede deshacer.',
+      confirmText: 'Borrar borrador',
+      danger: true,
+    });
+    if (!ok) return;
+    localStorage.removeItem(DRAFT_KEY);
+    renderDraft();
   });
 }
 
@@ -890,6 +1041,14 @@ let swTimer = null;
 function swFormat(ms) { const total = Math.floor(ms/1000); const m = Math.floor(total/60); const s = total%60; return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; }
 function swTick() { const el = $('stopwatch'); if (el) el.textContent = swFormat(swElapsed + (swStart ? Date.now() - swStart : 0)); }
 function swCurrentSeconds() { return Math.max(0, Math.round((swElapsed + (swStart ? Date.now() - swStart : 0)) / 1000)); }
+function resetStopwatch() {
+  if (swTimer) { clearInterval(swTimer); swTimer = null; }
+  swStart = 0;
+  swElapsed = 0;
+  const btn = $('sw-start'); if (btn) btn.textContent = 'Iniciar';
+  swTick();
+  const splitEl = $('sw-split'); if (splitEl) splitEl.textContent = 'Cronómetro reiniciado. Sin llegadas nuevas.';
+}
 
 function showFieldStatus(text) {
   const splitEl = $('sw-split'); if (splitEl) splitEl.textContent = text;
@@ -921,7 +1080,10 @@ function assignArrival(runnerId, tokenCode) {
   return result.assigned;
 }
 
+let qrScanStarted = false;
 async function startQrScan() {
+  if (qrScanStarted) return;
+  qrScanStarted = true;
   const host = $('qr-reader');
   if (!host || !('BarcodeDetector' in window)) {
     if (host) host.innerHTML = '<p class="vk-help">Escáner QR no soportado en este navegador. Usa entrada manual.</p>';
@@ -1005,7 +1167,9 @@ async function syncDraft({ silent = false } = {}) {
   } catch (err) {
     d.pendingSync = true;
     saveDraft(d);
-    if (msg) msg.textContent = `No se pudo sincronizar: ${err?.message || 'error'}. Guardado local; se reintentará al volver online.`;
+    const text = `No se pudo sincronizar: ${err?.message || 'error'}. Guardado local; se reintentará al volver online.`;
+    if (msg) msg.textContent = text;
+    if (!silent) void showDialog({ title: 'Error al sincronizar', message: text, confirmText: 'Aceptar', showCancel: false });
     return { ok: false, reason: 'error' };
   }
 }
@@ -1027,16 +1191,35 @@ function bindField() {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'AUTH_FAILED');
         setFieldToken(data.token, data.scope);
+        authForm.reset();
+        resetPasswordToggle(authForm.querySelector('input[name="pin"]'));
         updateFieldTools();
         msg.textContent = `Acceso concedido (${data.scope}).`;
+        startQrScan();
         await refreshRunnersCache();
       } catch (err) {
-        msg.textContent = String(err?.message || '') === 'FIELD_AUTH_NOT_CONFIGURED'
+        const text = String(err?.message || '') === 'FIELD_AUTH_NOT_CONFIGURED'
           ? 'Acceso de campo no configurado: faltan FIVEK_VERDE_VOLUNTEER_PIN o FIVEK_VERDE_ADMIN_PIN en el servidor.'
           : 'PIN inválido o error de acceso.';
+        msg.textContent = text;
+        void showDialog({ title: 'No se pudo entrar', message: text, confirmText: 'Aceptar', showCancel: false });
       }
     });
   }
+  $('field-logout')?.addEventListener('click', () => {
+    setFieldToken('');
+    resetStopwatch();
+    authForm?.reset();
+    resetPasswordToggle(authForm?.querySelector('input[name="pin"]'));
+    updateFieldTools();
+    const msg = $('field-auth-msg');
+    if (msg) msg.textContent = 'Sesión de campo cerrada.';
+  });
+  $('tab-field')?.addEventListener('click', () => setFieldTab('field'));
+  $('tab-admin')?.addEventListener('click', () => {
+    setFieldTab('admin');
+    loadAuditLogs();
+  });
   if ($('stopwatch')) {
     $('sw-start')?.addEventListener('click', () => {
       if (swStart) { swElapsed += Date.now() - swStart; swStart = 0; $('sw-start').textContent = 'Continuar'; }
@@ -1046,23 +1229,20 @@ function bindField() {
       swTick();
     });
     $('sw-lap')?.addEventListener('click', () => addFinisher('', null));
-    $('sw-reset')?.addEventListener('click', () => { swStart = 0; swElapsed = 0; swTick(); const b=$('sw-start'); if (b) b.textContent='Iniciar'; });
+    $('sw-reset')?.addEventListener('click', resetStopwatch);
     swTick();
   }
   $('sync-draft')?.addEventListener('click', () => syncDraft());
   const simulateBtn = $('simulate-event');
   if (simulateBtn) {
-    simulateBtn.addEventListener('click', () => {
-      if (simulateBtn.dataset.armed !== '1') {
-        simulateBtn.dataset.armed = '1';
-        simulateBtn.textContent = 'Confirmar simulación';
-        setTimeout(() => {
-          if (simulateBtn) { simulateBtn.dataset.armed = ''; simulateBtn.textContent = 'Simular evento completado'; }
-        }, 4000);
-        return;
-      }
-      simulateBtn.dataset.armed = '';
-      simulateBtn.textContent = 'Simular evento completado';
+    simulateBtn.addEventListener('click', async () => {
+      const ok = await showDialog({
+        title: 'Simular evento completado',
+        message: 'Se reemplazará el borrador actual por 8 corredores ficticios (SIM01–SIM08) con tiempos de prueba. Después podrás revisar edición, fecha y recorrido antes de subir el evento.',
+        confirmText: 'Simular evento',
+        danger: true,
+      });
+      if (!ok) return;
       applySimulatedEvent();
     });
   }
@@ -1082,7 +1262,8 @@ function bindField() {
   updateRunnersCacheStatus();
   if (getFieldToken() && navigator.onLine) refreshRunnersCache();
   renderDraft();
-  startQrScan();
+  loadFieldCourses();
+  if (getFieldToken()) startQrScan();
   // Try pending sync once if online.
   const d = loadDraft();
   if (d.pendingSync && navigator.onLine) syncDraft({ silent: true });

@@ -37,6 +37,7 @@ function createFixtureApp() {
   app.use(express.json());
   app.get('/api/5k-verde/config', (_req, res) => res.json({ ok: true, config: { turnstileSiteKey: null, eventName: '5K Verde' } }));
   app.get('/api/5k-verde/course', (_req, res) => res.json({ ok: true, course: courseConfig }));
+  app.get('/api/5k-verde/courses', (_req, res) => res.json({ ok: true, courses: [{ id: 'ciudad-real-playa-park', name: 'Ciudad Real - Playa Park', locationName: 'Ciudad Real - Playa Park', distanceKm: 5 }] }));
   app.get('/api/5k-verde/summary', (_req, res) => res.json({
     ok: true,
     latest: EVENT_SUMMARY[0],
@@ -51,6 +52,11 @@ function createFixtureApp() {
   app.post('/api/5k-verde/auth/register', (req, res) => {
     if (req.body?.runnerId === 'taken') return res.status(409).json({ ok: false, error: 'RUNNER_ID_TAKEN' });
     return res.status(201).json({ ok: true, user: { runnerId: req.body?.runnerId || '' } });
+  });
+  app.post('/api/5k-verde/auth/forgot-password', (_req, res) => res.json({ ok: true }));
+  app.post('/api/5k-verde/auth/reset-password', (req, res) => {
+    if (req.body?.token === 'valid' && String(req.body?.newPassword || '').length >= 8) return res.json({ ok: true });
+    return res.status(400).json({ ok: false, error: 'INVALID_OR_EXPIRED_TOKEN' });
   });
   app.post('/api/5k-verde/volunteer-auth/verify', (req, res) => {
     if (req.body?.pin === '9999') return res.json({ ok: true, token: 'admin-token', scope: 'admin', expiresInSeconds: 43200 });
@@ -161,13 +167,17 @@ test('5K field draft survives reload and syncs after offline retry', async ({ pa
   await page.goto(`${base}/5k-verde/admin`);
   await expect(page.locator('#field-tools')).toBeHidden();
   await expect(page.locator('#stopwatch')).toBeHidden();
+  await expect(page.locator('#field-auth-card')).toBeVisible();
   await expect(page.locator('#field-auth-form .vk-password-toggle')).toBeVisible();
   await page.fill('#field-auth-form input[name="pin"]', '1234');
   await page.click('#field-auth-form button[type="submit"]');
-  await expect(page.locator('#field-auth-msg')).toContainText('Acceso concedido');
+  await expect(page.locator('#field-auth-card')).toBeHidden();
+  await expect(page.locator('#field-session-role')).toContainText('voluntario');
   await expect(page.locator('#field-tools')).toBeVisible();
   await expect(page.locator('#stopwatch')).toBeVisible();
   await expect(page.locator('#runners-cache-status')).toContainText('1 corredores en caché');
+  await expect(page.locator('#draft-course')).toHaveValue('ciudad-real-playa-park');
+  await expect(page.locator('#tab-admin')).toBeHidden();
   await expect(page.locator('#simulate-event')).toBeHidden();
   await expect(page.locator('#audit-section')).toBeHidden();
 
@@ -223,35 +233,85 @@ test('5K stopwatch shows split and links pending arrival to a runner', async ({ 
   assert.equal(draft.finishers[0].runnerId, 'A100');
   assert.equal(draft.finishers[0].position, 1);
   assert.ok(draft.finishers[1].timeSeconds >= draft.finishers[0].timeSeconds);
+
+  await page.click('#sw-reset');
+  await expect(page.locator('#stopwatch')).toHaveText('00:00');
+  await expect(page.locator('#sw-start')).toHaveText('Iniciar');
+  await expect(page.locator('#sw-split')).toContainText('Cronómetro reiniciado');
+
+  await page.click('#field-logout');
+  await expect(page.locator('#field-auth-card')).toBeVisible();
+  await expect(page.locator('#field-tools')).toBeHidden();
+  await expect(page.locator('#field-auth-form input[name="pin"]')).toHaveValue('');
+  await expect(page.locator('#field-auth-form .vk-password-toggle')).toHaveText('Mostrar');
 });
 
-test('5K admin can simulate a completed event and submit it', async ({ page }) => {
+test('5K admin can select a course, simulate a completed event and submit it', async ({ page }) => {
   await page.goto(`${base}/5k-verde/admin`);
-  await expect(page.locator('#field-tools')).toBeHidden();
+  await expect(page.locator('#field-auth-card')).toBeVisible();
   await page.fill('#field-auth-form input[name="pin"]', '9999');
   await page.click('#field-auth-form button[type="submit"]');
-  await expect(page.locator('#field-auth-msg')).toContainText('Acceso concedido (admin)');
+  await expect(page.locator('#field-auth-card')).toBeHidden();
+  await expect(page.locator('#field-session-role')).toContainText('administrador');
   await expect(page.locator('#field-tools')).toBeVisible();
-  await expect(page.locator('#simulate-event')).toBeVisible();
+  await expect(page.locator('#draft-course')).toHaveValue('ciudad-real-playa-park');
+  await expect(page.locator('#tab-admin')).toBeVisible();
+  await expect(page.locator('#field-panel')).toBeVisible();
 
-  await page.click('#simulate-event');
-  await expect(page.locator('#simulate-event')).toHaveText('Confirmar simulación');
-  await page.click('#simulate-event');
-  await expect(page.locator('#finishers-draft table tbody tr')).toHaveCount(8);
-  await expect(page.locator('#finishers-draft')).toContainText('SIM01');
-  await expect(page.locator('#simulate-msg')).toContainText('8 corredores ficticios');
+  await page.click('#tab-admin');
+  await expect(page.locator('#admin-panel')).toBeVisible();
+  await expect(page.locator('#field-panel')).toBeHidden();
   await expect(page.locator('#audit-section')).toBeVisible();
   await expect(page.locator('#audit-logs')).toContainText('Admin corrected event #41');
 
+  await page.click('#simulate-event');
+  await expect(page.locator('#vk-dialog')).toBeVisible();
+  await expect(page.locator('#vk-dialog-title')).toHaveText('Simular evento completado');
+  await page.click('#vk-dialog-cancel');
+  await expect(page.locator('#vk-dialog')).toBeHidden();
+  await expect(page.locator('#finishers-draft')).toContainText('Sin llegadas.');
+
+  await page.click('#simulate-event');
+  await page.click('#vk-dialog-confirm');
+  await expect(page.locator('#field-panel')).toBeVisible();
+  await expect(page.locator('#admin-panel')).toBeHidden();
+  await expect(page.locator('#finishers-draft table tbody tr')).toHaveCount(8);
+  await expect(page.locator('#finishers-draft')).toContainText('SIM01');
+  await expect(page.locator('#draft-msg')).toContainText('8 corredores ficticios');
+
   const draft = await page.evaluate(() => JSON.parse(localStorage.getItem('draft_5k_verde_v1')));
   assert.equal(draft.finishers.length, 8);
+  assert.equal(draft.courseId, 'ciudad-real-playa-park');
+  assert.equal(draft.locationName, 'Ciudad Real - Playa Park');
   assert.ok(draft.draftId.startsWith('draft_sim_'));
   assert.match(draft.notes, /Evento simulado/);
   assert.deepEqual(draft.finishers.map((f) => f.timeSeconds), [1110, 1200, 1295, 1380, 1475, 1560, 1655, 1740]);
 
   await page.click('#sync-draft');
   await expect(page.locator('#draft-msg')).toContainText('Resultados sincronizados correctamente.');
+  await page.click('#tab-admin');
   await expect(page.locator('#audit-logs')).toContainText('Synced event #1');
+});
+
+test('5K forgot and reset password flows handle valid and invalid tokens', async ({ page }) => {
+  await page.goto(`${base}/5k-verde/forgot-password`);
+  await page.fill('#forgot-form input[name="identifier"]', 'A1002966');
+  await page.click('#forgot-form button[type="submit"]');
+  await expect(page.locator('#forgot-msg')).toContainText('instrucciones');
+
+  await page.goto(`${base}/5k-verde/reset-password?token=valid`);
+  const passwordInput = page.locator('#reset-form input[name="password"]');
+  await expect(page.locator('#reset-form .vk-password-toggle')).toBeVisible();
+  await page.fill('#reset-form input[name="password"]', 'newpass123');
+  await page.click('#reset-form button[type="submit"]');
+  await expect(page.locator('#reset-msg')).toContainText('Contraseña actualizada');
+  await expect(passwordInput).toHaveValue('');
+  await expect(page.locator('#reset-form .vk-password-toggle')).toHaveText('Mostrar');
+
+  await page.goto(`${base}/5k-verde/reset-password?token=bad`);
+  await page.fill('#reset-form input[name="password"]', 'newpass123');
+  await page.click('#reset-form button[type="submit"]');
+  await expect(page.locator('#reset-msg')).toContainText('No se pudo restablecer');
 });
 
 test('5K course page renders map, km markers, direction arrows and sponsor', async ({ page }) => {
