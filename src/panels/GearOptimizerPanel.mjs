@@ -3045,13 +3045,17 @@
   // GearKit gradient strip + band labels, identical to the pack's chip.
   function _tempChipHtml(tempArr) {
     var keys = Array.isArray(tempArr) && tempArr.length ? tempArr.slice() : ['any'];
+    if (keys.indexOf('any') === -1 && GK && typeof GK.sortTempKeys === 'function') {
+      keys = GK.sortTempKeys(keys);
+    }
     var grad = _tempBarStyle(keys);
     if (!grad) grad = 'background:linear-gradient(90deg,#fca5a5,#c4b5fd,#67e8f9,#fcd34d);';
     var lbl = 'Any temp';
     if (keys.indexOf('any') === -1) {
       var labels = [];
       for (var i = 0; i < keys.length; i++) {
-        var band = _tempByKey(keys[i]);
+        var band = _tempByKey(keys[i])
+          || (GK && typeof GK.normTempKey === 'function' ? _tempByKey(GK.normTempKey(keys[i])) : null);
         labels.push(band && band.label ? band.label : keys[i]);
       }
       lbl = labels.join(' \u00B7 ');
