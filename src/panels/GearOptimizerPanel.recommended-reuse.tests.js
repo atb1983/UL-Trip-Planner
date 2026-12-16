@@ -338,3 +338,51 @@ test('one source of truth: cold-band Neck and any-temp Shoes match between the m
   assert.ok(html.indexOf('data-chip-sug="Buff / Neck Gaiter"') !== -1,
     'and the risky reuse keeps the catalog Neck Gaiter suggestion beside it');
 });
+
+/** Render one trip band in Ultralight table view. */
+function renderUltra(temp, closet) {
+  const win = H.loadPanel(PANEL, {
+    localStorage: {
+      getItem: (k) => ({
+        td_gop_cat: 'Clothing',
+        td_gop_view: 'table',
+        td_gop_mode: 'ultralight',
+        td_gop_sim: '1',
+        td_gop_temp: String(temp),
+        td_gop_weather: 'clear',
+        td_gop_style: 'overnight',
+        td_gop_act: 'running',
+      }[k] || null),
+      setItem() {}, removeItem() {},
+    },
+    cachedGearItems: closet,
+    globalShowToast() {}, globalShowConfirmDialogV2() {},
+    globalShowAddGearModalWithPrefilledItem() {}, API: null,
+  });
+  return win.GearOptimizerPanel.getContent({});
+}
+
+const WARM_RUNNER_TEE = {
+  name: 'Warm Warm Runner Tee', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer',
+  bestForTemp: 'range12_15;range15_18;gt18', bestForActivity: 'running', weight: 90,
+};
+const ONE_BAND_TEE = {
+  name: 'One Band Light Tee', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer',
+  bestForTemp: 'range8_12', bestForActivity: 'running', weight: 90,
+};
+
+test('ultralight: a warm-rated item four+ bands away is not picked for a ≤−5 °C trip — the band answer fills the cell', () => {
+  const html = renderUltra(-6, [WARM_RUNNER_TEE]);
+  assert.ok(!/<span class="gop-c-name">Warm Warm Runner Tee<\/span>/.test(html),
+    'the 13–16 °C+ tee is not drawn in the ≤−5 °C table');
+  assert.ok(html.indexOf('data-chip-sug="Windshirt" data-chip-layer="active"') !== -1,
+    'the band-appropriate catalog answer fills the Active cell instead');
+});
+
+test('ultralight: a one-band stretch (9–12 °C item on a 5–8 °C trip) is still allowed and flagged risky', () => {
+  const html = renderUltra(6, [ONE_BAND_TEE]);
+  assert.match(html, /<span class="gop-c-name">One Band Light Tee<\/span>/,
+    'the adjacent-band item is still the Ultralight pick');
+  assert.ok(html.indexOf('gop-b-risk') !== -1 && html.indexOf('may underperform here') !== -1,
+    'and it keeps the ⚠ risk badge and the explanatory tooltip');
+});
