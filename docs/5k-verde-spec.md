@@ -543,7 +543,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 
 ### PR-5KV-10 — Hardening y lanzamiento (DOING)
 - [x] Rate limits básicos, CSRF/origin heredado de `/api`, validación Zod.
-- [x] Tests unitarios de servicios/schemas (auth/field/stats/recalc/config/sync).
+- [x] Tests unitarios de servicios/schemas (auth/field/stats/recalc/config/sync) + smoke test de router (validación/auth sin DB).
 - [ ] Auditoría completa / logs redactados específicos 5K Verde.
 - [ ] Docs de despliegue/env/operación.
 - [ ] Smoke tests en Render.
