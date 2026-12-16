@@ -33,6 +33,7 @@ export const finisherSchema = z.object({
 const eventPayloadFields = {
   editionNumber: z.number().int().min(1),
   courseSlug: z.string().trim().min(1).max(80).optional().default('ciudad-real-playa-park'),
+  simulated: z.boolean().optional().default(false),
   date: eventDateSchema,
   timezone: z.string().trim().min(1).max(64).optional().default('Europe/Madrid'),
   locationName: z.string().trim().max(120).optional().default('5K Verde'),

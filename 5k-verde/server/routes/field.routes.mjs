@@ -168,6 +168,63 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
+  router.delete('/admin/events/:editionNumber', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    const editionNumber = Number(req.params.editionNumber);
+    if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
+    try {
+      const ev = await eventsRepo.findByEditionNumberLean(editionNumber);
+      if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      const isSimulated = !!ev.simulated || String(ev.draftId || '').startsWith('draft_sim_') || String(ev.notes || '').includes('Evento simulado');
+      if (!isSimulated) return res.status(403).json({ ok: false, error: 'ONLY_SIMULATED_EVENT_DELETE_ALLOWED' });
+      const deleted = await eventsRepo.deleteByEditionNumber(editionNumber);
+      if (!deleted) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      const stats = await recalcAllStats();
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'event.delete_simulated',
+          targetType: 'event',
+          targetId: String(editionNumber),
+          summary: `Admin deleted simulated event #${editionNumber}`,
+          metadata: { editionNumber, simulated: true, eventDate: new Date(ev.date).toISOString().slice(0, 10), finishers: Array.isArray(ev.finishers) ? ev.finishers.length : 0, recalc: stats },
+        });
+      } catch {
+        // audit failure should not hide the deletion
+      }
+      logFiveKEvent('field.admin_delete_ok', { editionNumber, simulated: true });
+      return res.json({ ok: true, deleted: { editionNumber, date: ev.date, simulated: true }, recalc: stats });
+    } catch {
+      logFiveKEvent('field.admin_delete_failed', { code: 'ADMIN_DELETE_FAILED', editionNumber });
+      return res.status(500).json({ ok: false, error: 'ADMIN_DELETE_FAILED' });
+    }
+  });
+
+  router.delete('/admin/simulated-users', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    try {
+      const result = await usersRepo.deleteSimulatedUsers();
+      const deleted = Number(result?.deletedCount || 0);
+      // Recalc in case simulated users were referenced in stats snapshots
+      const stats = await recalcAllStats();
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'users.delete_simulated',
+          targetType: 'users',
+          targetId: 'simulated',
+          summary: `Admin deleted ${deleted} simulated user(s)`,
+          metadata: { deleted, simulated: true, recalc: stats },
+        });
+      } catch { /* ignore */ }
+      logFiveKEvent('field.admin_delete_simulated_users_ok', { deleted });
+      return res.json({ ok: true, deleted, recalc: stats });
+    } catch {
+      logFiveKEvent('field.admin_delete_simulated_users_failed', { code: 'ADMIN_DELETE_SIMULATED_USERS_FAILED' });
+      return res.status(500).json({ ok: false, error: 'ADMIN_DELETE_SIMULATED_USERS_FAILED' });
+    }
+  });
+
   router.get('/admin/audit-logs', requireAdminFieldAuth, adminLimit, async (req, res) => {
     const parsed = auditQuerySchema.safeParse(req.query || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_QUERY' });
