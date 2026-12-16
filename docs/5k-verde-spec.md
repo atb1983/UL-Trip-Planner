@@ -481,10 +481,11 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Rutas estilo parkrun: `/results/`, `/results/latest/`, `/results/:date/`, `/parkrunner/:runnerId/`.
 - [ ] Tests de integración de montaje/rutas.
 
-### PR-5KV-02 — Modelos, esquemas y repositorios
-- [ ] Modelos Mongoose finales (`fivek_verde_users/events/audit_logs`) + índices.
-- [ ] Esquemas Zod (auth, profile, sync, volunteer, course config, params).
-- [ ] Repositorios con DTOs públicos (sin secretos/PII).
+### PR-5KV-02 — Modelos, esquemas y repositorios (DOING)
+- [x] Modelos Mongoose base (`fivek_verde_users/events/audit_logs`).
+- [x] Esquemas Zod iniciales (auth, sync).
+- [x] DTOs públicos básicos en rutas.
+- [ ] Índices finales y repositorios separados.
 - [ ] Tests unitarios de schemas/repos.
 
 ### PR-5KV-03 — Auth de corredor
@@ -495,20 +496,20 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [ ] Turnstile + CSRF/origin + rate limits.
 - [ ] Tests de auth/CSRF/rate limit.
 
-### PR-5KV-04 — API pública y páginas de resultados
-- [ ] `GET /api/5k-verde/summary`.
-- [ ] `GET /api/5k-verde/results`, `/results/latest`, `/results/:date`.
-- [ ] `GET /api/5k-verde/parkrunner/:runnerId`.
-- [ ] `GET /api/5k-verde/course`.
-- [ ] Frontend: landing, historial, detalle por fecha, perfil, curso (render real).
-- [ ] Tests de DTO público y formatos.
+### PR-5KV-04 — API pública y páginas de resultados (DOING)
+- [x] `GET /api/5k-verde/summary`.
+- [x] `GET /api/5k-verde/results`, `/results/latest`, `/results/:date`.
+- [x] `GET /api/5k-verde/parkrunner/:runnerId`.
+- [x] `GET /api/5k-verde/course`.
+- [x] Frontend básico: landing, historial, detalle por fecha, perfil, curso.
+- [ ] Búsqueda/orden/estado vacío fino y tests.
 
-### PR-5KV-05 — Campo: auth PIN y sincronización idempotente
-- [ ] Verify PIN voluntario/admin -> token de campo con scope/expiración.
-- [ ] `POST /field/events/sync` idempotente (`draftId`), validación y dedupe.
-- [ ] `PUT /admin/events/:editionNumber` (solo admin) + auditoría.
-- [ ] `GET /field/runners` cache ligera.
-- [ ] Tests de idempotencia/conflictos/permisos.
+### PR-5KV-05 — Campo: auth PIN y sincronización idempotente (DOING)
+- [x] Verify PIN voluntario/admin -> token de campo con scope/expiración.
+- [x] `POST /field/events/sync` idempotente (`draftId`), validación y dedupe básica.
+- [x] `GET /field/runners` lista ligera.
+- [ ] `PUT /admin/events/:editionNumber` (solo admin) + recálculo.
+- [ ] Rate limit/CSRF integración fina y tests.
 
 ### PR-5KV-06 — Estadísticas y recálculo
 - [ ] Age group / age grade (tabla con fuente/licencia).
