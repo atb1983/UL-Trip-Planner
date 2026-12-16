@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
-import { FiveKVerdeUser } from '../models/FiveKVerdeUser.mjs';
+import { usersRepo } from '../repositories/users.repo.mjs';
 
 function b64url(input) { return Buffer.from(input).toString('base64url'); }
 function unb64url(input) { return Buffer.from(String(input), 'base64url').toString('utf8'); }
@@ -63,16 +63,15 @@ export function publicUser(u) {
 
 export async function registerUser({ runnerId, password }) {
   const normalizedRunnerId = String(runnerId).trim().toLowerCase();
-  const exists = await FiveKVerdeUser.findOne({ normalizedRunnerId }).lean();
+  const exists = await usersRepo.findByNormalizedRunnerId(normalizedRunnerId);
   if (exists) { const err = new Error('RUNNER_ID_TAKEN'); err.code = 'RUNNER_ID_TAKEN'; throw err; }
   const passwordHash = await bcrypt.hash(String(password), 12);
-  const user = await FiveKVerdeUser.create({ runnerId: String(runnerId).trim(), normalizedRunnerId, passwordHash });
-  return user.toObject();
+  return usersRepo.createUser({ runnerId: String(runnerId).trim(), normalizedRunnerId, passwordHash });
 }
 
 export async function authenticateUser({ runnerId, password }) {
   const normalizedRunnerId = String(runnerId).trim().toLowerCase();
-  const user = await FiveKVerdeUser.findOne({ normalizedRunnerId }).select('+passwordHash');
+  const user = await usersRepo.findByNormalizedRunnerIdWithPassword(normalizedRunnerId);
   if (!user) return null;
   const ok = await bcrypt.compare(String(password), String(user.passwordHash || ''));
   if (!ok) return null;
@@ -81,7 +80,7 @@ export async function authenticateUser({ runnerId, password }) {
 
 export async function getUserByRunnerId(runnerId) {
   const normalizedRunnerId = String(runnerId || '').trim().toLowerCase();
-  return FiveKVerdeUser.findOne({ normalizedRunnerId }).lean();
+  return usersRepo.findByNormalizedRunnerId(normalizedRunnerId);
 }
 
 function sha256(value) {
@@ -97,28 +96,25 @@ export async function createPasswordResetToken({ runnerId, email, identifier }) 
   if (normalizedEmail) or.push({ email: normalizedEmail });
   if (!or.length) return null;
   // Only issue a reset when we can match a concrete account with an email.
-  const user = await FiveKVerdeUser.findOne({ $or: or, email: { $type: 'string', $ne: '' } }).select('+resetPasswordTokenHash +resetPasswordExpiresAt');
+  const user = await usersRepo.findForPasswordReset(or);
   if (!user) return null;
   // If identifier was an email, require exact email match to the found account.
   if (normalizedEmail && String(user.email || '').toLowerCase() !== normalizedEmail) return null;
   const rawToken = crypto.randomBytes(32).toString('hex');
   user.resetPasswordTokenHash = sha256(rawToken);
   user.resetPasswordExpiresAt = new Date(Date.now() + 1000 * 60 * 60); // 1h
-  await user.save();
+  await usersRepo.saveUser(user);
   return { token: rawToken, user: user.toObject() };
 }
 
 export async function resetPasswordWithToken({ token, newPassword }) {
   const tokenHash = sha256(String(token || ''));
-  const user = await FiveKVerdeUser.findOne({
-    resetPasswordTokenHash: tokenHash,
-    resetPasswordExpiresAt: { $gt: new Date() },
-  }).select('+passwordHash +resetPasswordTokenHash +resetPasswordExpiresAt');
+  const user = await usersRepo.findByResetTokenHash(tokenHash);
   if (!user) return null;
   user.passwordHash = await bcrypt.hash(String(newPassword), 12);
   user.sessionVersion = Number(user.sessionVersion || 0) + 1;
   user.resetPasswordTokenHash = null;
   user.resetPasswordExpiresAt = null;
-  await user.save();
+  await usersRepo.saveUser(user);
   return user.toObject();
 }

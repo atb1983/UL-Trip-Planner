@@ -28,3 +28,46 @@ test('rate limiter allows up to max then returns 429 with Retry-After', () => {
   assert.equal(invoke(mw, { ip: '2.2.2.2' }).next, true);
   resetSimpleRateLimits();
 });
+
+function invokeAsync(mw, req) {
+  return new Promise((resolve) => {
+    const state = { status: 200, body: null, headers: {}, next: false };
+    const res = {
+      setHeader(k, v) { state.headers[k] = v; },
+      status(code) {
+        state.status = code;
+        return { json(body) { state.body = body; } };
+      },
+    };
+    mw(req, res, () => { state.next = true; });
+    setImmediate(() => resolve(state));
+  });
+}
+
+test('rate limiter uses a shared store and falls back to memory on failure', async () => {
+  resetSimpleRateLimits();
+  const entries = new Map();
+  const store = {
+    async increment(key, { windowMs, now }) {
+      const current = entries.get(key);
+      const entry = !current || current.resetAt <= now
+        ? { count: 1, resetAt: now + windowMs }
+        : { count: current.count + 1, resetAt: current.resetAt };
+      entries.set(key, entry);
+      return entry;
+    },
+  };
+  const mw = createSimpleRateLimit({ windowMs: 60_000, max: 2, keyPrefix: 'shared', store });
+  assert.equal((await invokeAsync(mw, { ip: '3.3.3.3' })).next, true);
+  assert.equal((await invokeAsync(mw, { ip: '3.3.3.3' })).next, true);
+  const blocked = await invokeAsync(mw, { ip: '3.3.3.3' });
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.body.error, 'RATE_LIMITED');
+  assert.ok(Number(blocked.headers['Retry-After']) >= 1);
+
+  const broken = { increment: async () => { throw new Error('STORE_DOWN'); } };
+  const fallback = createSimpleRateLimit({ windowMs: 60_000, max: 1, keyPrefix: 'fallback', store: broken });
+  assert.equal((await invokeAsync(fallback, { ip: '4.4.4.4' })).next, true);
+  assert.equal((await invokeAsync(fallback, { ip: '4.4.4.4' })).status, 429);
+  resetSimpleRateLimits();
+});

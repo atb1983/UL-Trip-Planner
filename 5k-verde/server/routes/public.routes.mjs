@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { FiveKVerdeEvent } from '../models/FiveKVerdeEvent.mjs';
-import { FiveKVerdeUser } from '../models/FiveKVerdeUser.mjs';
+import { eventsRepo } from '../repositories/events.repo.mjs';
+import { usersRepo } from '../repositories/users.repo.mjs';
 import { createSimpleRateLimit } from '../middleware/rate-limit.mjs';
+import { createRateLimitStore } from '../middleware/rate-limit-store.mjs';
 import { verifyTurnstileToken } from '../services/turnstile.service.mjs';
 import { courseConfigSchema } from '../schemas/course-config.schemas.mjs';
 import { nextMilestone, milestone } from '../services/stats.service.mjs';
@@ -95,7 +96,8 @@ const volunteerSchema = z.object({
 export function createPublicRoutes(deps = {}) {
   const router = express.Router();
   const env = deps.env || process.env;
-  const volunteerLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 10, keyPrefix: '5kv-volunteer' });
+  const rateStore = createRateLimitStore(env);
+  const volunteerLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 10, keyPrefix: '5kv-volunteer', store: rateStore });
 
   router.get('/config', (_req, res) => {
     res.json({
@@ -110,11 +112,11 @@ export function createPublicRoutes(deps = {}) {
   router.get('/summary', async (_req, res) => {
     try {
       const [latest, totalEvents, totalRunners] = await Promise.all([
-        FiveKVerdeEvent.findOne({}).sort({ date: -1, editionNumber: -1 }).lean(),
-        FiveKVerdeEvent.countDocuments({}),
-        FiveKVerdeUser.countDocuments({}),
+        eventsRepo.findLatestLean(),
+        eventsRepo.countEvents(),
+        usersRepo.countUsers(),
       ]);
-      const all = await FiveKVerdeEvent.find({}, { 'finishers.timeSeconds': 1 }).lean();
+      const all = await eventsRepo.findAllTimeSeconds();
       let totalFinishes = 0;
       let recordSeconds = null;
       for (const ev of all) {
@@ -135,7 +137,7 @@ export function createPublicRoutes(deps = {}) {
 
   router.get('/results', async (_req, res) => {
     try {
-      const events = await FiveKVerdeEvent.find({}).sort({ editionNumber: -1 }).lean();
+      const events = await eventsRepo.listEventsLean();
       res.json({ ok: true, results: events.map(eventDto) });
     } catch {
       res.status(500).json({ ok: false, error: 'RESULTS_FAILED' });
@@ -144,7 +146,7 @@ export function createPublicRoutes(deps = {}) {
 
   router.get('/results/latest', async (_req, res) => {
     try {
-      const ev = await FiveKVerdeEvent.findOne({}).sort({ date: -1, editionNumber: -1 }).lean();
+      const ev = await eventsRepo.findLatestLean();
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       res.json({ ok: true, event: eventDetailDto(ev) });
     } catch {
@@ -158,7 +160,7 @@ export function createPublicRoutes(deps = {}) {
       if (!isValidCalendarDate(date)) return res.status(400).json({ ok: false, error: 'INVALID_DATE' });
       const start = new Date(date + 'T00:00:00.000Z');
       const end = new Date(date + 'T23:59:59.999Z');
-      const ev = await FiveKVerdeEvent.findOne({ date: { $gte: start, $lte: end } }).lean();
+      const ev = await eventsRepo.findByDateRange(start, end);
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       res.json({ ok: true, event: eventDetailDto(ev) });
     } catch {
@@ -170,7 +172,7 @@ export function createPublicRoutes(deps = {}) {
     try {
       const editionNumber = Number(req.params.editionNumber);
       if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
-      const ev = await FiveKVerdeEvent.findOne({ editionNumber }).lean();
+      const ev = await eventsRepo.findByEditionNumberLean(editionNumber);
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       res.json({ ok: true, event: eventDetailDto(ev) });
     } catch {
@@ -181,9 +183,9 @@ export function createPublicRoutes(deps = {}) {
   router.get('/parkrunner/:runnerId', async (req, res) => {
     try {
       const runnerId = String(req.params.runnerId || '').trim();
-      const user = await FiveKVerdeUser.findOne({ normalizedRunnerId: runnerId.toLowerCase() }).lean();
+      const user = await usersRepo.findByNormalizedRunnerId(runnerId.toLowerCase());
       if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
-      const events = await FiveKVerdeEvent.find({ 'finishers.user': user._id }, { editionNumber: 1, date: 1, finishers: 1 }).sort({ date: -1 }).lean();
+      const events = await eventsRepo.findByFinisherUser(user._id);
       const history = events.map((ev) => {
         const f = (ev.finishers || []).find((x) => String(x.user) === String(user._id));
         return {
