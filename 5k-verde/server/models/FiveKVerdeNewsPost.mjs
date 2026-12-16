@@ -1,0 +1,16 @@
+import mongoose from 'mongoose';
+
+const schema = new mongoose.Schema({
+  title: { type: String, required: true, trim: true, maxlength: 200 },
+  body: { type: String, default: '', trim: true, maxlength: 20000 },
+  kind: { type: String, enum: ['report', 'notice'], default: 'notice' },
+  editionNumber: { type: Number, default: null, min: 1 },
+  published: { type: Boolean, default: true },
+  publishedAt: { type: Date, default: Date.now },
+  authorRunnerId: { type: String, default: '' },
+}, { timestamps: true });
+
+schema.index({ published: 1, publishedAt: -1 });
+schema.index({ editionNumber: 1, kind: 1 });
+
+export const FiveKVerdeNewsPost = mongoose.models.FiveKVerdeNewsPost || mongoose.model('FiveKVerdeNewsPost', schema, 'fivek_verde_news_posts');

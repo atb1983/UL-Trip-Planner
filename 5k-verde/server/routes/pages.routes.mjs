@@ -63,6 +63,7 @@ export function createPageRoutes(_deps = {}) {
   router.get('/reset-password/:token', page('reset-password.html'));
   router.get('/volunteer', page('volunteer.html'));
   router.get('/admin', page('admin.html'));
+  router.get('/news', page('news.html'));
   router.get('/about', page('about.html'));
   router.get('/privacy', page('privacy.html'));
   router.get('/cookies', page('cookies.html'));

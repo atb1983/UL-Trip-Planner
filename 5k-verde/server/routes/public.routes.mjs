@@ -14,6 +14,7 @@ import { verifyTurnstileToken } from '../services/turnstile.service.mjs';
 import { courseConfigSchema } from '../schemas/course-config.schemas.mjs';
 import { nextMilestone, milestone } from '../services/stats.service.mjs';
 import { isValidCalendarDate } from '../schemas/sync.schemas.mjs';
+import { newsRepo } from '../repositories/news.repo.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const courseConfigPath = path.resolve(__dirname, '../../data/course-config.json');
@@ -183,6 +184,33 @@ export function createPublicRoutes(deps = {}) {
       res.json({ ok: true, latest: eventDto(latest), totals: { totalEvents, totalRunners, totalFinishes, recordSeconds } });
     } catch (err) {
       res.status(500).json({ ok: false, error: 'SUMMARY_FAILED' });
+    }
+  });
+
+  router.get('/news', async (_req, res) => {
+    try {
+      const [posts, status] = await Promise.all([
+        newsRepo.listPublished(30),
+        newsRepo.getStatus(),
+      ]);
+      res.json({
+        ok: true,
+        status: {
+          state: status?.state || 'normal',
+          message: status?.message || '',
+          updatedAt: status?.updatedAt || null,
+        },
+        posts: (posts || []).map((p) => ({
+          id: String(p._id),
+          title: p.title,
+          body: p.body,
+          kind: p.kind || 'notice',
+          editionNumber: p.editionNumber ?? null,
+          publishedAt: p.publishedAt || p.createdAt || null,
+        })),
+      });
+    } catch {
+      res.status(500).json({ ok: false, error: 'NEWS_FAILED' });
     }
   });
 
