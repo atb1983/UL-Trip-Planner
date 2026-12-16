@@ -39,19 +39,21 @@
 ### 3.1 Páginas web (`/5k-verde`)
 
 1. **`/5k-verde` (Landing)** — concepto del evento, próxima convocatoria (fecha/hora/punto de encuentro/mapa), contadores globales y CTA.
-2. **`/5k-verde/events` (Historial de eventos)** — tabla histórica de ediciones.
-3. **`/5k-verde/events/:editionNumber`** — detalle de edición (tabla tipo parkrun).
-4. **`/5k-verde/runners/:runnerId`** — perfil público e historial del corredor.
-5. **`/5k-verde/me`** — perfil protegido, descarga de QR, datos/privacidad, cambio de contraseña.
-6. **`/5k-verde/login`** y **`/5k-verde/register`** — acceso y registro.
-7. **`/5k-verde/forgot-password`** y **`/5k-verde/reset-password/:token`** — recuperación de contraseña.
-8. **`/5k-verde/volunteer`** — roles y formulario de voluntariado.
-9. **`/5k-verde/about`**, **`/5k-verde/privacy`**, **`/5k-verde/terms`**.
-10. **`/5k-verde/cookies`** — política de cookies.
-11. **`/5k-verde/contact`** — contacto.
-12. **`/5k-verde/safeguarding`** — protección de menores y salvaguarda.
-13. **`/5k-verde/course` (El recorrido / información del evento)** — página pública con información práctica del circuito y de seguridad (ver sección 3.3).
-14. **`/5k-verde/admin`** — UI de campo/admin. **La página por sí sola no es seguridad**; toda acción sensible exige sesión de campo/admin validada por API.
+2. **`/5k-verde/results/latest/`** — últimos resultados publicados.
+3. **`/5k-verde/results/:yyyy-mm-dd/`** — resultados por fecha (ej. `/5k-verde/results/2026-12-12/`), estilo parkrun.
+4. **`/5k-verde/results/`** (Historial de eventos) — tabla histórica de ediciones.
+5. **`/5k-verde/events/:editionNumber`** — alias/canonical por edición (redirige o resuelve a la fecha).
+6. **`/5k-verde/parkrunner/:runnerId/`** — perfil público e historial del corredor (ej. `/5k-verde/parkrunner/1002966/`).
+7. **`/5k-verde/me`** — perfil protegido, descarga de QR, datos/privacidad, cambio de contraseña.
+8. **`/5k-verde/login`** y **`/5k-verde/register`** — acceso y registro.
+9. **`/5k-verde/forgot-password`** y **`/5k-verde/reset-password/:token`** — recuperación de contraseña.
+10. **`/5k-verde/volunteer`** — roles y formulario de voluntariado.
+11. **`/5k-verde/about`**, **`/5k-verde/privacy`**, **`/5k-verde/terms`**.
+12. **`/5k-verde/cookies`** — política de cookies.
+13. **`/5k-verde/contact`** — contacto.
+14. **`/5k-verde/safeguarding`** — protección de menores y salvaguarda.
+15. **`/5k-verde/course` (El recorrido / información del evento)** — página pública con información práctica del circuito y de seguridad (ver sección 3.3).
+16. **`/5k-verde/admin`** — UI de campo/admin. **La página por sí sola no es seguridad**; toda acción sensible exige sesión de campo/admin validada por API.
 
 ### 3.2 UI de detalle de evento (tabla de finishers)
 
@@ -72,7 +74,7 @@ Controles:
 
 Hitos: `10`, `25`, `50`, `100`, `250`, `500`.
 
-### 3.2.1 Tabla de historial de eventos (`/5k-verde/events`)
+### 3.2.1 Tabla de historial de eventos (`/5k-verde/results/`)
 
 | Columna | Contenido |
 |---|---|
@@ -141,7 +143,7 @@ Secciones:
     - `Volunteers`
     - `Male First Finisher` (nombre + tiempo)
     - `Female First Finisher` (nombre + tiempo)
-  - Enlace a `/5k-verde/events` y a cada `/5k-verde/events/:editionNumber`.
+  - Enlace a `/5k-verde/results/` y a cada `/5k-verde/events/:editionNumber`.
 
 ### 3.4 Footer global (todas las páginas públicas)
 
@@ -351,9 +353,11 @@ Todas las peticiones se validan con Zod. Las mutaciones autenticadas por cookie 
 |---|---|---|---|
 | GET | `/api/5k-verde/summary` | Pública | Contadores landing/próximo evento/record. |
 | GET | `/api/5k-verde/course` | Pública | Config/contenido público del recorrido (secciones 3.3). |
-| GET | `/api/5k-verde/events` | Pública | Listado de eventos. |
-| GET | `/api/5k-verde/events/:editionNumber` | Pública | Detalle + finishers DTO. |
-| GET | `/api/5k-verde/runners/:runnerId` | Pública | Perfil/historial público únicamente. |
+| GET | `/api/5k-verde/results/latest` | Pública | Última edición publicada. |
+| GET | `/api/5k-verde/results/:date` | Pública | Resultados por fecha (`YYYY-MM-DD`). |
+| GET | `/api/5k-verde/results` | Pública | Listado histórico de ediciones. |
+| GET | `/api/5k-verde/events/:editionNumber` | Pública | Alias por edición (compat). |
+| GET | `/api/5k-verde/parkrunner/:runnerId` | Pública | Perfil/historial público únicamente. |
 | POST | `/api/5k-verde/volunteer` | Pública + Turnstile + rate limit | Envía notificación al admin; valida/sanitiza entrada. |
 
 ### 7.3 Campo/admin
