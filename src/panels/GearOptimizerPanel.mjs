@@ -3706,10 +3706,17 @@
     if (_mode === 'recommended') {
       var bestHit = _bestItem(hits);
       hits = bestHit ? [bestHit] : [];
-      // `reuse` is KEPT here: Recommended reuse is same-activity off-band
-      // gear, rendered as a dashed chip with the reuse badge. `xReuse` stays
-      // Ultralight-only — borrowing another category's clothing is a
-      // weight-first decision, not a Recommended one.
+      // Recommended NEVER reuses off-band or wrong-activity owned gear (user
+      // direction 2026-12-16, reiterated with the ≤−5 °C Running row: warm-rated
+      // shorts/socks/neckwear and cycling-rated gloves must not answer required
+      // layers as reuse). The resolver already enforces this; filter again at
+      // this output boundary so a stale or partial resolver can never paint the
+      // reuse chip or its risk marker in Recommended. A pack (`carry`) keeps
+      // its capacity-based off-band reuse.
+      reuse = reuse.filter(function (it) { return it && it.layer === 'carry'; });
+      if (!reuse.length) { reuseRisky = false; reuseRiskAxes = ''; }
+      // `xReuse` stays Ultralight-only — borrowing another category's clothing
+      // is a weight-first decision, not a Recommended one.
       xReuse = [];
       // A direct condition-appropriate hit is the RIGHT answer, so reuse
       // never competes with it: one closet chip per layer, and a hit is
@@ -7322,6 +7329,9 @@
         // for a strategy that is not the live one — borrows a reuse only when
         // the live run computed it under these same semantics.
         var bestReuseP = (mode === _mode) ? _bestItem(reuse) : null;
+        // Recommended answers only its capacity-based pack reuse here; any
+        // other reuse would contradict the matrix cell's strict rule.
+        if (bestReuseP && bestReuseP.layer !== 'carry') bestReuseP = null;
         reuse = bestReuseP ? [bestReuseP] : [];
         reuseBlockP = reuse.length > 0;
         xReuse = [];
