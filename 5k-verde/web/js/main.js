@@ -147,6 +147,8 @@ async function loadRunner() {
     const data = await fetchJson(`/api/5k-verde/parkrunner/${encodeURIComponent(runnerId)}`);
     const r = data.runner;
     title.textContent = r.displayName;
+    const idLine = $('runner-id-line');
+    if (idLine) idLine.textContent = r.runnerId ? `ID ${r.runnerId} · Perfil público /5k-verde/parkrunner/${r.runnerId}/` : '';
     if (summary) {
       const cards = [
         ['Carreras', r.totalRuns],
@@ -487,7 +489,35 @@ function enhancePasswordToggles() {
   });
 }
 
+function bindTabs() {
+  const tabs = Array.from(document.querySelectorAll('[data-tab]'));
+  const panels = Array.from(document.querySelectorAll('[data-tab-panel]'));
+  if (!tabs.length || !panels.length) return;
+  const select = (name, pushHash) => {
+    tabs.forEach((t) => {
+      const on = t.getAttribute('data-tab') === name;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+    });
+    panels.forEach((p) => {
+      const on = p.getAttribute('data-tab-panel') === name;
+      p.classList.toggle('is-active', on);
+      p.hidden = !on;
+    });
+    if (pushHash) {
+      const url = new URL(location.href);
+      url.hash = name;
+      history.replaceState(null, '', url);
+    }
+  };
+  tabs.forEach((t) => t.addEventListener('click', () => select(t.getAttribute('data-tab'), true)));
+  const hash = (location.hash || '').replace('#', '');
+  if (hash && panels.some((p) => p.getAttribute('data-tab-panel') === hash)) select(hash, false);
+}
+
 function bindAuth() {
+  bindTabs();
   enhancePasswordToggles();
   renderTurnstile('turnstile-register');
   renderTurnstile('turnstile-forgot');
@@ -635,6 +665,10 @@ async function loadProfile() {
     const data = await fetchCurrentUser();
     const u = data.user || {};
     title.textContent = `Mi perfil (${u.runnerId || ''})`;
+    const subtitle = $('profile-subtitle');
+    if (subtitle) subtitle.textContent = u.runnerId ? `ID ${u.runnerId} · ${u.email || 'Sin email'}` : 'Gestiona tu QR, tus datos y tu cuenta.';
+    const pub = $('profile-public-link');
+    if (pub && u.runnerId) pub.href = `/5k-verde/parkrunner/${encodeURIComponent(u.runnerId)}/`;
     const qrEl = $('my-qr');
     if (qrEl && u.runnerId) {
       qrEl.textContent = '';

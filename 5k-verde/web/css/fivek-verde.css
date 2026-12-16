@@ -670,3 +670,20 @@ body.vk-dialog-open { overflow: hidden; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* Profile tabs */
+.vk-profile-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+.vk-profile-head h1{margin-bottom:4px}
+.vk-tabs{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+.vk-tab{appearance:none;border:1px solid #cfe0d2;background:#f6faf6;color:#1f5a36;padding:10px 14px;border-radius:999px;font:inherit;font-weight:600;cursor:pointer}
+.vk-tab:hover{background:#edf6ef}
+.vk-tab.is-active{background:#1f6a3a;color:#fff;border-color:#1f6a3a}
+.vk-tab:focus-visible{outline:2px solid #1f6a3a;outline-offset:2px}
+.vk-tab-panel[hidden]{display:none !important}
+.vk-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.vk-form-grid label{min-width:0}
+.vk-check{display:flex;align-items:center;gap:10px;font-weight:500}
+.vk-check input{width:auto}
+.vk-divider{border:0;border-top:1px solid #dbe7dc;margin:20px 0}
+.vk-qr-box{margin:12px 0}
+@media (max-width: 720px){.vk-form-grid{grid-template-columns:1fr}.vk-profile-head{flex-direction:column;align-items:stretch}}
