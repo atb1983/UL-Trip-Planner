@@ -23806,6 +23806,21 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const untiered = badges({});
     t.assert(untiered.html === '' && untiered.cls === '',
       'and an untiered row stays bare, as before');
+    // A required Shoes row whose stored pick record still says optional (from
+    // the old tier bug) must not show Optional beside Recommended once the
+    // plan badges it RECOMMENDED (user report 2026-12-16: "how a shoe
+    // subcategory is optional??!").
+    const sbStale = buildSandbox({ storage: {
+      'td_gear_pack_picks': JSON.stringify({ trekkingbreatheableshoes: 'optional' }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbStale.sandbox);
+    const staleShoe = sbStale.sandbox._packedRowBadges({
+      _name: 'Trekking Breatheable Shoes', _badge: 'recommended'
+    });
+    t.assert(staleShoe.html.indexOf('gp-badge-rec') !== -1
+      && staleShoe.html.indexOf('gp-badge-optional') === -1,
+      'a required SKU now marked RECOMMENDED ignores a stale optional pick record (got '
+        + staleShoe.html + ')');
 
     // The badge owner must not quietly regain an OPTIONAL branch.
     const start = mjsSrc.indexOf('function _packedRowBadges');

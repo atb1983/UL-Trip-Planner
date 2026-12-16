@@ -3645,14 +3645,14 @@ var SUGGEST = {
     // duplicate view offered to sell the road shoe on 50 g (user report 2026-11).
     // The two are different garments for different ground; the weight is what
     // the model can state honestly.
-    { name: 'Light Running Shoes',  icon: '👟', layer: 'shoes',  wt: '200 g', temp: ['range15_18', 'gt18'], act: ['running'], replaceOnSevere: true },
+    { name: 'Light Running Shoes',  icon: '👟', layer: 'shoes',  wt: '200 g', temp: ['range15_18', 'gt18'], act: ['running'], recommended: true, replaceOnSevere: true },
     // Sandals are a WALKING/HIKING choice and are NOT offered to a runner:
     // nothing else in the row was activity-split, so a 30 °C run was handed
     // trail sandals (the user report). The axis already carried every other
     // sport's own answer, so this is the one token that makes the row say what
     // it means. `shoes` is still REQUIRED at every band, so a runner is not left
     // with an empty column — `Trail Running Shoes` answers it.
-    { name: 'Trail Sandals',        icon: '🩴', layer: 'shoes',  wt: '420 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking'], replaceOnSevere: true },
+    { name: 'Trail Sandals',        icon: '🩴', layer: 'shoes',  wt: '420 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking'], recommended: true, replaceOnSevere: true },
     // Cycling's own shoes carry no `replaceOnSevere` — see the cycling bottoms
     // above. A wet ride keeps the shoes that fit the pedals.
     { name: 'Cycling Shoes',        icon: '👟', layer: 'shoes',  wt: '750 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], recommended: true },
@@ -3660,12 +3660,12 @@ var SUGGEST = {
     // for the hot bands (foot activities); cycling socks at every band
     // (cycling)
     { name: 'Merino Wool Hiking Socks', icon: '🧦', layer: 'socks', wt: '60 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['walk', 'hiking', 'running'], recommended: true },
-    { name: 'Ankle Liner Socks',        icon: '🧦', layer: 'socks', wt: '30 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking'] },
+    { name: 'Ankle Liner Socks',        icon: '🧦', layer: 'socks', wt: '30 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking'], recommended: true },
     // Running's own socks. A liner sock is a hiking answer: thin, low-cut, and
     // it is the sock that makes a boot tolerable over distance. A run wants a
     // technical sock with a cuff, so the sport gets its own row rather than
     // inheriting the generic one.
-    { name: 'Running Socks',            icon: '🧦', layer: 'socks', wt: '45 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['running'] },
+    { name: 'Running Socks',            icon: '🧦', layer: 'socks', wt: '45 g', temp: ['range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['running'], recommended: true },
     { name: 'Cycling Socks',            icon: '🧦', layer: 'socks', wt: '40 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], recommended: true },
     // ═══ THE STORM-GRADE BOTTOM AND FOOTWEAR ════════════════════════════════
     // `weather: ['rain', 'wind']` on BOTH families, and the WIND half is the
@@ -3726,8 +3726,8 @@ var SUGGEST = {
     // three-season pieces; below 5 °C / 2 °C the heavy rows are the answer, and
     // they stay un-gated so every mode still has one.
     { name: 'UL Storm Pants',       icon: '👖', layer: 'bottom', wt: '150 g', temp: ['range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true, strategies: ['ultralight'] },
-    { name: 'Storm Boots',          icon: '👟', layer: 'shoes',  wt: '620 g', temp: ['any'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true },
-    { name: 'UL Storm Boots',       icon: '👟', layer: 'shoes',  wt: '300 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true, strategies: ['ultralight'] },
+    { name: 'Storm Boots',          icon: '👟', layer: 'shoes',  wt: '620 g', temp: ['any'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true, recommended: true },
+    { name: 'UL Storm Boots',       icon: '👟', layer: 'shoes',  wt: '300 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true, strategies: ['ultralight'], recommended: true },
     // shell — softshell deep cold, rain shell mild/wet (foot activities);
     // cycling windbreaker mild-hot, softshell deep cold (cycling)
     // WEIGHT AUDIT (user request: "a softshell 210 gr is definitely wrong … the
@@ -3786,9 +3786,9 @@ var SUGGEST = {
     // sandals and left the closet's duplicate view recommending they be sold.
     // …and Ultralight splits the same way, so a light WALKING answer is not a
     // trail runner either (same user report).
-    { name: 'UL Walking Shoes',     icon: '🥾', layer: 'shoes',  wt: '230 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk'],    replaceOnSevere: true, strategies: ['ultralight'] },
-    { name: 'UL Hiking Shoes',      icon: '🥾', layer: 'shoes',  wt: '230 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['hiking'],  replaceOnSevere: true, strategies: ['ultralight'] },
-    { name: 'UL Trail Runners',     icon: '👟', layer: 'shoes',  wt: '230 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['running'], replaceOnSevere: true, strategies: ['ultralight'] },
+    { name: 'UL Walking Shoes',     icon: '🥾', layer: 'shoes',  wt: '230 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk'],    recommended: true, replaceOnSevere: true, strategies: ['ultralight'] },
+    { name: 'UL Hiking Shoes',      icon: '🥾', layer: 'shoes',  wt: '230 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['hiking'],  recommended: true, replaceOnSevere: true, strategies: ['ultralight'] },
+    { name: 'UL Trail Runners',     icon: '👟', layer: 'shoes',  wt: '230 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['running'], recommended: true, replaceOnSevere: true, strategies: ['ultralight'] },
     // `preferWind` (not `weather`) on the CYCLING windbreaker on purpose: it is
     // a long-standing catalog pick that must stay visible in an ordinary
     // weather-blind lookup — scoping it to wind deleted it from the

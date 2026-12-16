@@ -3733,6 +3733,15 @@ async function runTests() {
       'a flagged pick is the engine\u2019s RECOMMENDED answer for its band');
     t.assert(win._recTier(spec, 'static', { recommended: false }) === OPT,
       'an unflagged pick is OPTIONAL, even on a layer the spec calls optional');
+    // Shoes are required at every band. The hot-band catalogue pick (Trail
+    // Sandals) carries `recommended: true`, so an owned shoe on a hot hike is
+    // RECOMMENDED, never "Optional — a compatible alternative" (user report
+    // 2026-12-16: "how a shoe subcategory is optional??!").
+    const hot = { tempHigh: 22, tempLow: 20, rain: 0, windKmh: 0, tripTempKnown: true };
+    const shoe = { name: 'Trekking Breatheable Shoes', category: 'Clothing',
+      subcategory: 'Clothing>Shoes', bestForTemp: 'any', bestForActivity: 'hiking;walk' };
+    t.assert(win._tagItem(shoe, hot) === 'recommended',
+      'a required Shoes layer is RECOMMENDED on a hot hike (got ' + win._tagItem(shoe, hot) + ')');
     t.assert(win._recTier(spec, 'static', { recommended: true, must: true }) === REC,
       'a retired must flag no longer changes the answer');
 

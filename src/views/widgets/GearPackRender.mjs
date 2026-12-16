@@ -357,6 +357,20 @@ function _rowPickTier(g) {
   try { return String(gearPackPickTier(nm) || ''); } catch (_) { return ''; }
 }
 
+/**
+ * The tier the ROW states right now, with one stale-record guard: a stored
+ * OPTIONAL pick record cannot add its chip to a row the current plan marks
+ * RECOMMENDED (a required Shoes row whose catalogue pick was unflagged was
+ * stored optional, then kept drawing both Recommended and Optional).
+ */
+function _rowPickTierCurrent(g) {
+  var t = _rowPickTier(g);
+  if (t === _tierWord('OPTIONAL') && g && g._badge === _tierWord('RECOMMENDED')) {
+    return _tierWord('RECOMMENDED');
+  }
+  return t;
+}
+
 /** The OPTIONAL chip: a compatible alternative, not the list's pick.
  *  Its own word and its own muted treatment, because the ✨ means "the list
  *  chose this row" and an alternative is exactly what it did not choose. */
@@ -458,12 +472,15 @@ function _packedRowBadges(g) {
   // The tier is the PICK RECORD's (`_recTier`, set by the pack's row builder):
   // a `_badge` of OPTIONAL is the catalogue's severity for a row the plan does
   // not require, which is a different statement.
-  if (_rowPickTier(row)) {
+  var _pickTierNow = _rowPickTierCurrent(row);
+  if (_pickTierNow) {
     // The pick record says the AUTOFILL wrote this row, and a row the autofill
     // wrote wears the recommendation mark whatever its catalogue tier (user
     // rule 2026-12-02). Its OPTIONAL tier rides BESIDE that mark, as its own
-    // statement — the two are independent (user direction same day).
-    var pickOptional = _rowPickTier(row) === _tierWord('OPTIONAL');
+    // statement — the two are independent (user direction same day). A row the
+    // current plan marks RECOMMENDED ignores a stale Optional record (see
+    // `_rowPickTierCurrent`).
+    var pickOptional = _pickTierNow === _tierWord('OPTIONAL');
     return { html: _recBadge() + (pickOptional ? _optionalBadgeHtml() : ''), cls: ' gp-item-rec' };
   }
   var nonPickOptional = row._badge === _tierWord('OPTIONAL');
@@ -3425,12 +3442,14 @@ function _buildFilterBar(categorized, rowCounts, activeFilter) {
         // not pick it, and the same ✨ on both made one glyph say two things.
         // AN OPTIONAL ROW IS AN ALTERNATIVE, NOT THE PICK — its own chip, and
         // its own tint, so the two tiers cannot read the same.
-        else if (_rowPickTier(g)) {
+        else if (_rowPickTierCurrent(g)) {
           // ✨ says the AUTOFILL wrote the row; OPTIONAL says what its catalogue
           // tier is. Two statements, so an optional pick wears both (user
-          // direction 2026-12-02).
+          // direction 2026-12-02). A required layer whose current plan badge is
+          // RECOMMENDED never wears Optional from a stale record (see
+          // `_rowPickTierCurrent`).
           badgeHtml = _recBadge()
-            + (_rowPickTier(g) === _tierWord('OPTIONAL') ? _optionalBadgeHtml() : '');
+            + (_rowPickTierCurrent(g) === _tierWord('OPTIONAL') ? _optionalBadgeHtml() : '');
           tierCls = ' gp-item-rec';
         }
         else if (_wearsRecMark(g)) {
