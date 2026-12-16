@@ -1,6 +1,8 @@
 import express from 'express';
 import bcrypt from 'bcrypt';
 import { registerSchema, loginSchema, runnerIdSchema } from '../schemas/auth.schemas.mjs';
+import { createSimpleRateLimit } from '../middleware/rate-limit.mjs';
+import { verifyTurnstileToken } from '../services/turnstile.service.mjs';
 import { profileUpdateSchema, passwordChangeSchema, forgotPasswordSchema, resetPasswordSchema } from '../schemas/profile.schemas.mjs';
 import {
   signUserToken,
@@ -37,8 +39,10 @@ function requireUser(req, res, next) {
 export function createAuthRoutes(deps = {}) {
   const router = express.Router();
   const env = deps.env || process.env;
+  const authLimit = createSimpleRateLimit({ windowMs: 60_000, max: 20, keyPrefix: '5kv-auth' });
+  const forgotLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 10, keyPrefix: '5kv-forgot' });
 
-  router.get('/auth/check-id/:runnerId', async (req, res) => {
+  router.get('/auth/check-id/:runnerId', authLimit, async (req, res) => {
     const parsed = runnerIdSchema.safeParse(req.params.runnerId);
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_RUNNER_ID' });
     const normalized = parsed.data.toLowerCase();
@@ -49,9 +53,11 @@ export function createAuthRoutes(deps = {}) {
     return res.json({ ok: true, available: false, suggestions });
   });
 
-  router.post('/auth/register', async (req, res) => {
+  router.post('/auth/register', authLimit, async (req, res) => {
     const parsed = registerSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    const turnstile = await verifyTurnstileToken({ token: req.body?.turnstileToken, remoteIp: req.ip, env });
+    if (!turnstile.ok) return res.status(400).json({ ok: false, error: 'TURNSTILE_FAILED' });
     try {
       const user = await registerUser(parsed.data);
       const token = signUserToken({ sub: user.normalizedRunnerId, runnerId: user.runnerId, exp: Date.now() + (1000 * 60 * 60 * 24 * 30) }, env);
@@ -64,7 +70,7 @@ export function createAuthRoutes(deps = {}) {
     }
   });
 
-  router.post('/auth/login', async (req, res) => {
+  router.post('/auth/login', authLimit, async (req, res) => {
     const parsed = loginSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
     try {
@@ -84,10 +90,12 @@ export function createAuthRoutes(deps = {}) {
     res.json({ ok: true });
   });
 
-  router.post('/auth/forgot-password', async (req, res) => {
+  router.post('/auth/forgot-password', forgotLimit, async (req, res) => {
     const parsed = forgotPasswordSchema.safeParse(req.body || {});
     // Generic response to avoid account enumeration.
     if (!parsed.success) return res.status(200).json({ ok: true });
+    const turnstile = await verifyTurnstileToken({ token: req.body?.turnstileToken, remoteIp: req.ip, env });
+    if (!turnstile.ok) return res.status(200).json({ ok: true });
     try {
       const result = await createPasswordResetToken(parsed.data);
       if (result?.token && typeof deps.sendPasswordResetEmail === 'function') {
@@ -103,7 +111,7 @@ export function createAuthRoutes(deps = {}) {
     return res.status(200).json({ ok: true });
   });
 
-  router.post('/auth/reset-password', async (req, res) => {
+  router.post('/auth/reset-password', forgotLimit, async (req, res) => {
     const parsed = resetPasswordSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
     try {

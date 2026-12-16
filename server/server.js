@@ -739,6 +739,19 @@ async function setupAuthentication() {
       getDb: () => db,
       ensureAuthenticated: ensureApiAuthenticated,
       env: process.env,
+      sendPasswordResetEmail: async ({ to, runnerId, token }) => {
+        if (!to) return;
+        const baseUrl = process.env.APP_BASE_URL || getBaseUrl({});
+        const resetUrl = `${baseUrl}/5k-verde/reset-password?token=${encodeURIComponent(token)}`;
+        const safeId = emailService.escapeHtml(runnerId || '');
+        const safeUrl = emailService.escapeHtml(resetUrl);
+        await emailService.send({
+          to,
+          subject: 'Restablece tu contraseña de 5K Verde',
+          html: `<p>Hola ${safeId},</p><p>Usa este enlace para restablecer tu contraseña (caduca en 1 hora):</p><p><a href="${safeUrl}">${safeUrl}</a></p><p>Si no lo solicitaste, ignora este mensaje.</p>`,
+          text: `Hola ${runnerId || ''},\n\nRestablece tu contraseña (caduca en 1 hora): ${resetUrl}\n\nSi no lo solicitaste, ignora este mensaje.`,
+        });
+      },
     }));
     app.use('/5k-verde', express.static(path.join(__dirname, '../5k-verde/web'), { index: false }));
     app.use('/5k-verde', createFiveKVerdePagesRouter({}));

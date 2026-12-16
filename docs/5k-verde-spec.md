@@ -490,7 +490,8 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] `check-id` con sugerencias básicas.
 - [x] Perfil `/me` + cambio de contraseña.
 - [x] Reset password (token hasheado, TTL 1h, un solo uso, respuesta genérica; envío email pendiente de cablear).
-- [ ] Turnstile + rate limits dedicados.
+- [x] Turnstile verificación servidor (fail-closed en producción si no está configurado).
+- [x] Rate limits básicos en auth/forgot/reset/check-id.
 - [ ] Tests de auth/CSRF/rate limit.
 
 ### PR-5KV-04 — API pública y páginas de resultados (DOING)
@@ -529,9 +530,9 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [ ] Export WhatsApp.
 - [ ] Tests E2E/manual checklist.
 
-### PR-5KV-09 — Email y formularios
-- [ ] Servicio email (reset password, voluntariado).
-- [ ] Forgot/reset UI + tokens.
+### PR-5KV-09 — Email y formularios (DOING)
+- [x] Hook de email para reset password (usa email-service del servidor).
+- [x] Forgot/reset UI + tokens.
 - [ ] Formulario voluntariado con Turnstile/rate limit.
 - [ ] Tests de no fuga de tokens/PII.
 
