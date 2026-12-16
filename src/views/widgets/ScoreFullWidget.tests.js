@@ -1140,6 +1140,28 @@ async function runTests() {
       'base/deductions footer labels localized');
   });
 
+  await tester.group('stored score on a passed window shows the score with a Stale chip', (t) => {
+    const draft = { origin: 'Yosemite', startDate: '2020-01-01T08:00:00', durationDays: 1 };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 82; },
+      atComputeTripScore: function() {
+        return { score: 82, hasLiveWeather: false, stale: true, deductions: [] };
+      }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '82',
+      'stored score is shown instead of an empty state');
+    const chip = slot._nodesByFp['data-bind="at-insp-score-stale"'];
+    t.assert(chip && chip.hidden === false, 'stale chip is visible');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-stale"'] === 'Stale',
+      'stale chip reads Stale');
+    t.assert(/trip window has passed/i.test(slot._textByFingerprint['data-bind="at-insp-score-sub"'] || ''),
+      'sub explains the trip window has passed');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

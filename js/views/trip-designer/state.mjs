@@ -1201,6 +1201,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       <div class="td-risk-card-h td-score-card-h" id="td-env-score-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-score-body" aria-label="Show or hide trip score" data-i18n-aria-label="designer.score.toggle">
         <span class="td-risk-card-title td-score-card-title"><span class="br-chip" aria-hidden="true">${(window.UL_ICONS || {}).svgChart || ''}</span> <span data-i18n="designer.env.score.title">Trip Score</span></span>
         <div class="td-score-h-right" style="display:flex;align-items:center;gap:6px;">
+          <span class="td-score-stale-chip" id="td-env-score-stale" data-i18n="widget.score.stale.badge" hidden>Stale</span>
           <span class="td-score-val-badge" id="td-env-score-badge" data-bind="env-score-badge">—</span>
           <button type="button" class="wam-expand" data-wam-expand="Score" aria-label="Open full view" title="Open full score" data-i18n-aria-label="designer.env.openFullView" data-i18n-title="designer.score.openFull"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>
           <span class="td-sec-chevron" aria-hidden="true">▾</span>

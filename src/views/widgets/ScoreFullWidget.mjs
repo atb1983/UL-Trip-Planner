@@ -14,6 +14,7 @@
           // trip's own range — start → start + duration — and the chip
           // states it (same range Trip Insights & Warnings shows).
           '<span class="at-insp-range-chip" id="at-insp-score-range" data-bind="at-insp-score-range" hidden></span>' +
+          '<span class="at-insp-stale-chip" data-bind="at-insp-score-stale" hidden>' + _t('widget.score.stale.badge', 'Stale') + '</span>' +
           '<span class="at-insp-panel-badge" data-bind="at-insp-score-badge">--/100</span>' +
         '</span>' +
       '</div>' +
@@ -421,6 +422,7 @@
       }
     } catch (_) {}
     var realDeds = (canonicalInfo && Array.isArray(canonicalInfo.deductions)) ? canonicalInfo.deductions : [];
+    var scoreStale = !!(canonicalInfo && canonicalInfo.stale === true);
     // Plugin gates: the Gear Pack (gearManager) owns the Pack weight
     // penalty; the Pitch Guide (pitch) owns Campsite quality. When a
     // plugin is disabled its row + penalty must disappear entirely.
@@ -853,6 +855,13 @@
       // Route fill stays at 0% when the route cannot be scored (n/a row).
       if (fillPcts[fi] == null) continue;
       try { var fEl = slotEl.querySelector('#' + fillIds[fi]); if (fEl && fEl.style) fEl.style.width = fillPcts[fi] + '%'; } catch (_) {}
+    }
+
+    if (scoreStale) {
+      setBind(slotEl, 'at-insp-score-stale', _t('widget.score.stale.badge', 'Stale'));
+      var staleChip = slotEl.querySelector('[data-bind="at-insp-score-stale"]');
+      if (staleChip) staleChip.hidden = false;
+      setBind(slotEl, 'at-insp-score-sub', _t('widget.score.stale.sub', 'The trip window has passed. Showing the score saved from the last forecast.'));
     }
 
     // Demo / API-key strategy — parity with ScoreWidget: the panel head badge
