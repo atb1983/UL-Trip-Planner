@@ -525,11 +525,12 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [ ] Páginas cookies/contact/safeguarding con contenido real.
 - [ ] Tests de render/config.
 
-### PR-5KV-08 — UI de campo offline
-- [ ] Cronómetro/laps/local draft (`draft_5k_verde_v1`).
-- [ ] Escáner QR `5KVERDE:<runnerId>`.
-- [ ] Cola de sync/reintento.
-- [ ] Export WhatsApp.
+### PR-5KV-08 — UI de campo offline (DOING)
+- [x] Cronómetro/laps/local draft (`draft_5k_verde_v1`).
+- [x] Escáner QR `5KVERDE:<runnerId>` (BarcodeDetector, fallback manual).
+- [x] Export WhatsApp.
+- [x] Sync manual con token de campo + CSRF.
+- [ ] Cola de reintento offline automática / background sync.
 - [ ] Tests E2E/manual checklist.
 
 ### PR-5KV-09 — Email y formularios (DOING)
