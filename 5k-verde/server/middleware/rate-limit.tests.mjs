@@ -44,6 +44,19 @@ function invokeAsync(mw, req) {
   });
 }
 
+test('rate limiter calls onLimited only when a request is blocked', () => {
+  resetSimpleRateLimits();
+  let limited = 0;
+  const mw = createSimpleRateLimit({ windowMs: 60_000, max: 1, keyPrefix: 'limited-hook', onLimited: () => { limited++; } });
+  assert.equal(invoke(mw, { ip: '5.5.5.5' }).next, true);
+  assert.equal(limited, 0);
+  assert.equal(invoke(mw, { ip: '5.5.5.5' }).status, 429);
+  assert.equal(limited, 1);
+  assert.equal(invoke(mw, { ip: '5.5.5.5' }).status, 429);
+  assert.equal(limited, 2);
+  resetSimpleRateLimits();
+});
+
 test('rate limiter uses a shared store and falls back to memory on failure', async () => {
   resetSimpleRateLimits();
   const entries = new Map();

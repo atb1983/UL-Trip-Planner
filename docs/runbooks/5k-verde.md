@@ -112,6 +112,10 @@ node scripts/smoke-5k-verde.mjs http://localhost:3000
 npx eslint 5k-verde/server 5k-verde/web/js/main.js 5k-verde/web/js/event-table.js 5k-verde/web/js/qr.js 5k-verde/web/js/course-track.js
 ```
 
+### Review recent audit logs (admin)
+
+Sign in to `/5k-verde/admin` with the admin PIN. The **Auditoría reciente** section shows the latest audit entries (event sync and admin corrections) from `GET /api/5k-verde/admin/audit-logs?limit=20`. The endpoint requires an admin field token and caps `limit` at 100.
+
 ### Simulate a completed event (admin)
 
 1. Open `/5k-verde/admin` and sign in with the admin PIN (`scope: admin`).
@@ -144,7 +148,7 @@ Run on a phone against a test event before relying on the field UI:
 
 - Age-grade table in `5k-verde/data/ageGradeStandards.json` is approximate; replace with licensed standards before launch.
 - Repositories (`users.repo`, `events.repo`) have contract tests with fake models; real MongoDB integration tests are still pending.
-- Shared rate-limit store needs `FIVEK_VERDE_RATE_LIMIT_STORE=mongo`; abuse monitoring is still pending.
+- Shared rate-limit store needs `FIVEK_VERDE_RATE_LIMIT_STORE=mongo`. Rate-limit blocks are logged as `5kverde.rate_limit.blocked`; external alerting and audit-log retention policy are still pending.
 - Course content fields (facilities, coffee, transport, contact email) still need real values. First sponsor is loaded: Cirineos Running Club (`https://cirineosrunningclub.es/`, local logo `5k-verde/web/assets/logo-cirineos.png`).
 - E2E covers results, registration, course, field offline/sync and the admin event simulation (`e2e/fivek-verde.spec.mjs`). Run the Render smoke check with `FIVEK_VERDE_BASE_URL=https://trip-dialed-app.onrender.com node scripts/smoke-5k-verde.mjs`; it has not been run against Render yet.
 - Apple/Google Wallet passes are tested with unit tests only; real Apple certificates and a Google Wallet service account are required for device testing.

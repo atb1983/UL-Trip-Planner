@@ -98,7 +98,10 @@ export function createPublicRoutes(deps = {}) {
   const router = express.Router();
   const env = deps.env || process.env;
   const rateStore = createRateLimitStore(env);
-  const volunteerLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 10, keyPrefix: '5kv-volunteer', store: rateStore });
+  const volunteerLimit = createSimpleRateLimit({
+    windowMs: 15 * 60_000, max: 10, keyPrefix: '5kv-volunteer', store: rateStore,
+    onLimited: () => logFiveKEvent('rate_limit.blocked', { code: 'RATE_LIMITED' }),
+  });
 
   router.get('/config', (_req, res) => {
     res.json({

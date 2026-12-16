@@ -44,5 +44,8 @@ test('5K Verde router validates bad payloads without DB', async () => {
 
     const applePass = await fetch(`${base}/api/5k-verde/me/wallet/apple.pkpass`);
     assert.equal(applePass.status, 401);
+
+    const audit = await fetch(`${base}/api/5k-verde/admin/audit-logs`);
+    assert.equal(audit.status, 401);
   });
 });

@@ -682,10 +682,45 @@ function setFieldToken(t, scope = '') {
   }
 }
 
+let auditRequest = 0;
+function fmtDateTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString('es-ES');
+}
+
+async function loadAuditLogs() {
+  const host = $('audit-logs');
+  if (!host || !(getFieldToken() && getFieldScope() === 'admin')) return;
+  const token = getFieldToken();
+  const requestId = ++auditRequest;
+  host.innerHTML = '<p class="vk-help">Cargando…</p>';
+  try {
+    const res = await fetch('/api/5k-verde/admin/audit-logs?limit=20', {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (requestId !== auditRequest) return;
+    const logs = Array.isArray(data.logs) ? data.logs : [];
+    if (!logs.length) {
+      host.innerHTML = '<p class="vk-help">Sin registros de auditoría.</p>';
+      return;
+    }
+    host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Fecha</th><th>Acción</th><th>Resumen</th></tr></thead><tbody>${logs.map((log) => `<tr><td>${esc(fmtDateTime(log.createdAt))}</td><td>${esc(log.action || '—')}</td><td>${esc(log.summary || log.targetId || '—')}</td></tr>`).join('')}</tbody></table></div>`;
+  } catch {
+    if (requestId === auditRequest) host.innerHTML = '<p class="vk-help">No se pudo cargar la auditoría.</p>';
+  }
+}
+
 function updateSimulateButton() {
+  const isAdmin = Boolean(getFieldToken() && getFieldScope() === 'admin');
   const btn = $('simulate-event');
-  if (!btn) return;
-  btn.hidden = !(getFieldToken() && getFieldScope() === 'admin');
+  if (btn) btn.hidden = !isAdmin;
+  const audit = $('audit-section');
+  if (audit) audit.hidden = !isAdmin;
+  if (isAdmin) loadAuditLogs();
 }
 
 function applySimulatedEvent() {
@@ -896,6 +931,7 @@ async function syncDraft({ silent = false } = {}) {
     d.lastSyncedAt = new Date().toISOString();
     saveDraft(d);
     if (msg) msg.textContent = data.idempotent ? 'Borrador ya sincronizado (idempotente).' : 'Resultados sincronizados correctamente.';
+    if (getFieldScope() === 'admin') loadAuditLogs();
     return { ok: true };
   } catch (err) {
     d.pendingSync = true;

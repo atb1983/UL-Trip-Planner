@@ -468,7 +468,7 @@ Calculada con `birthYear`, `gender` y fecha del evento en la zona horaria del ev
     schemas/                  # auth, profile, sync, course-config (Zod)
     models/                   # FiveKVerdeUser, FiveKVerdeEvent, FiveKVerdeAuditLog
     middleware/               # field-auth.mjs, rate-limit.mjs
-    repositories/             # events.repo.mjs, users.repo.mjs (+ tests de contrato)
+    repositories/             # events.repo.mjs, users.repo.mjs, audit.repo.mjs (+ tests de contrato)
     *.tests.mjs               # tests unitarios con node:test
   web/
     *.html                    # páginas públicas, auth, admin
@@ -633,7 +633,8 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Rate limiter con almacén compartido opcional en Mongo (`rate-limit-store.mjs`, TTL, fallback a memoria, tests).
 - [x] Runbook de despliegue/env/operación en `docs/runbooks/5k-verde.md`.
 - [x] Logs operativos 5K redactados (`log.service.mjs`, eventos `5kverde.*`, sin runnerId/email/token) y tests.
-- [ ] Monitorización de abuso y auditoría completa.
+- [x] Bloqueos de rate limit registrados (`5kverde.rate_limit.blocked`) y visor de auditoría admin (`GET /admin/audit-logs` + UI en modo campo).
+- [ ] Alertas/monitorización externa y política de retención de auditoría.
 - [x] Script de smoke reutilizable (`scripts/smoke-5k-verde.mjs`, `npm run smoke:5k-verde`) probado en local.
 - [ ] Ejecutar smoke contra Render tras desplegar.
 
