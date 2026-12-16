@@ -13943,6 +13943,22 @@ async function runTests() {
         + ' — ' + JSON.stringify(normTitles));
       t.assert(normHtml.indexOf('cell-req-indicator req-risk') !== -1,
         'a required layer met only by risky reuse still shows the warning badge, not a green ✓');
+      const reqRiskHtml = (normHtml.match(/<span class="cell-req-indicator req-risk"[^>]*>([^<]*)<\/span>/) || [])[1] || '';
+      t.assert(reqRiskHtml.indexOf('♻') !== -1 && reqRiskHtml.indexOf('⚠') === -1,
+        'the required-layer risky-reuse indicator uses ♻, distinct from the chip risk badge ⚠ (user request 2026-12-16)');
+      const panelSrc = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'));
+      const riskBadgeAt = panelSrc.indexOf('gop-c-badge gop-b-ico gop-b-risk');
+      const riskBadgeSnip = panelSrc.slice(riskBadgeAt, panelSrc.indexOf('</span>', riskBadgeAt) + 7);
+      const reqRiskAt = panelSrc.indexOf('cell-req-indicator req-risk');
+      const reqRiskSnip = panelSrc.slice(reqRiskAt, panelSrc.indexOf('</span>', reqRiskAt) + 7);
+      t.assert(riskBadgeSnip.indexOf('&#9888;&#65039;') !== -1 && reqRiskSnip.indexOf('\\u267B') !== -1
+        && riskBadgeSnip.indexOf('\\u267B') === -1,
+        'the per-chip risky-item badge keeps ⚠️ and its glyph differs from the required-layer ♻');
+      const reqRiskCss = readSrc(path.join(__dirname, 'GearOptimizerPanel.css')).slice(
+        readSrc(path.join(__dirname, 'GearOptimizerPanel.css')).indexOf('.cell-req-indicator.req-risk'),
+        readSrc(path.join(__dirname, 'GearOptimizerPanel.css')).indexOf('.cell-req-indicator.req-missing'));
+      t.assert(/top:\s*auto[^}]*bottom:\s*0[^}]*right:\s*0/.test(reqRiskCss),
+        'the required-layer ♻ indicator anchors bottom-right, away from the top-right/equipped corner and the chip’s inline ⚠');
     }
     }
 

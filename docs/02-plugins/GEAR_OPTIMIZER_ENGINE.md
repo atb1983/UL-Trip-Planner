@@ -655,7 +655,10 @@ mismatch rather than a temperature one.
 Every surface that states the reason reads the one decomposition and interpolates
 a single per-axis phrase (`_riskAxes` → `_riskWhy`): the ultralight cell, the ⚠
 badge, the chip's inline suffix, the Recommended reuse cell, its required-layer
-badge, and the compact card's row title. Adding a seventh is a new call into
+badge, and the compact card's row title. The two warning MARKERS are distinct
+(user request 2026-12-16): a risky item's per-chip badge keeps ⚠️ inline on the
+chip, while the required-layer indicator for a risky reuse uses ♻ and anchors
+bottom-right, so the two warnings never share a symbol or a corner. Adding a seventh is a new call into
 `_riskWhy`, not a seventh hardcoded sentence. The Spanish states the reason as its
 own clause (`porque su clasificación es…`) because the same `{why}` lands after a
 subject that is "opción" in one tooltip and "equipo" in another.

@@ -1307,7 +1307,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   /* Required layer met only by REUSE of gear rated for warmer temperatures
      than this trip. Amber, like `.gop-cell-risk` — it is a caveat, not a
      failure, and must not borrow the red "missing" signal or the green
-     "equipped" one. Tokens: --warning / gop amber. */
+     "equipped" one. Tokens: --warning / gop amber.
+     DISTINCT FROM THE CHIP RISK BADGE (user request 2026-12-16): the per-chip
+     `.gop-b-risk` ⚠️ stays inline on the item, while this REQUIRED-LAYER
+     indicator uses ♻ and anchors BOTTOM-right — the two warnings cannot be
+     mistaken for each other or share a corner. */
+  top: auto; bottom: 0; right: 0;
+  font-size: 11px;
   background: rgba(245, 158, 11, 0.14); color: #fcd34d;
   border: 1px dashed rgba(245, 158, 11, 0.5);
 }
