@@ -108,6 +108,20 @@ function tempByKey(k) {
   return null;
 }
 
+// Sort a band list coldest → warmest using the canonical TEMPS order. Keeps
+// the stored order for ties/unknown keys and leaves 'any' lists untouched.
+function sortTempKeys(tempArr) {
+  var arr = Array.isArray(tempArr) ? tempArr.slice() : [];
+  if (arr.indexOf('any') !== -1) return arr;
+  var rows = [];
+  for (var i = 0; i < arr.length; i++) {
+    var norm = normTempKey(arr[i]);
+    rows.push({ raw: arr[i], idx: TEMP_IDX[norm] != null ? TEMP_IDX[norm] : TEMPS.length, i: i });
+  }
+  rows.sort(function (a, b) { return (a.idx - b.idx) || (a.i - b.i); });
+  return rows.map(function (r) { return r.raw; });
+}
+
 // CSS background value for an item's temperature span, derived ONLY from the
 // canonical TEMPS colors — the single source of truth for the temp palette
 // (the optimizer's chip micro-bars and any future surface must not hardcode
@@ -4332,6 +4346,7 @@ var GearKit = {
   TEMP_LEGACY: TEMP_LEGACY,
   normTempKey: normTempKey,
   tempByKey: tempByKey,
+  sortTempKeys: sortTempKeys,
   tempGradient: tempGradient,
   bandForTemp: bandForTemp,
   tempColorForDisplay: tempColorForDisplay,

@@ -3447,3 +3447,24 @@ run();
     'the farther warm pick cannot win even when the nearer item is available');
   console.log('GearKit.tests.js → Ultralight temperature reach is one band');
 })();
+
+// ── TEMPERATURE BAND DISPLAY ORDER — COLDEST TO WARMEST ───────────────────
+// User report 2026-12-16: the item-details chip listed bands in storage order
+// (5–8°C · ≤−5°C · −4–0°C · 1–4°C). The shared sorter reads the canonical TEMPS
+// order so every surface shows the same cold→warm sequence.
+(function () {
+  const kit = loadKit();
+  assert.deepEqual(
+    Array.from(kit.sortTempKeys(['range5_8', 'range_lt0', 'range0_2', 'range2_5'])),
+    ['range_lt0', 'range0_2', 'range2_5', 'range5_8'],
+    'bands sort coldest to warmest (legacy tokens included)');
+  assert.deepEqual(
+    Array.from(kit.sortTempKeys(['gt18', 'range12_15', 'lt0'])),
+    ['lt0', 'range12_15', 'gt18'],
+    'short canonical keys use the same order');
+  assert.deepEqual(
+    Array.from(kit.sortTempKeys(['range8_12', 'any', 'lt0'])),
+    ['range8_12', 'any', 'lt0'],
+    'an any-temp list is left untouched (the chip says Any temp)');
+  console.log('GearKit.tests.js → temperature bands sort coldest to warmest');
+})();

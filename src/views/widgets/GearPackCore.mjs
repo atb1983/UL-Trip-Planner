@@ -8796,7 +8796,10 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   // Human label for the range ('Any temp' / '15–18°C' / '0–2°C · 8–12°C').
   function _tempRangeLabel(keys) {
     var gk = _gk();
-    var arr = Array.isArray(keys) && keys.length ? keys : ['any'];
+    var arr = Array.isArray(keys) && keys.length ? keys.slice() : ['any'];
+    if (arr.indexOf('any') === -1 && gk && typeof gk.sortTempKeys === 'function') {
+      arr = gk.sortTempKeys(arr);
+    }
     if (arr.indexOf('any') !== -1) {
       // `_t`, not `globalT(key, fallback)`: the shell's resolver hands back the
       // KEY when a locale is missing it, and a truthy key sails past `||` — the
