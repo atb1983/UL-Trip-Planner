@@ -3407,3 +3407,43 @@ run();
   'the legacy Essentials › Pack home answers too');
   console.log('GearKit.tests.js → every recommended pack states its capacity and comfort load');
 })();
+
+// ── ULTRALIGHT TEMPERATURE REACH — ONE BAND, NOT FOUR ─────────────────────
+// User request 2026-12-16: a 13–16 / 17–20 / 21 °C+ item is too risky for a
+// ≤−5 °C trip; one band colder or warmer is acceptable (and still flagged),
+// four bands down is not. The engine owns the distance and the owned-slot pick.
+(function () {
+  const kit = loadKit();
+  const warmTee = { name: 'Warm Tee', temp: ['range12_15', 'range15_18', 'gt18'], act: ['running'], wt: '90 g' };
+  const nearTee = { name: 'Light Tee', temp: ['range8_12'], act: ['running'], wt: '90 g' };
+  const anyTee = { name: 'Any Tee', temp: ['any'], act: ['running'], wt: '90 g' };
+
+  assert.equal(kit.tempBandDistance(warmTee, 'lt0'), 5,
+    'a 13–16 °C+ item sits five bands from a ≤−5 °C trip');
+  assert.equal(kit.tempBandDistance(nearTee, 'range5_8'), 1,
+    'a 9–12 °C item sits one band from a 5–8 °C trip');
+  assert.equal(kit.tempBandDistance(anyTee, 'lt0'), 0, 'an any-temp item has no distance');
+  assert.equal(kit.withinBandReach(warmTee, 'lt0'), false,
+    'four+ bands away is refused');
+  assert.equal(kit.withinBandReach(nearTee, 'range5_8'), true,
+    'one band away is allowed');
+  assert.equal(kit.withinBandReach({ temp: ['range2_5'] }, 'range5_8'), true,
+    'one band colder is allowed too');
+
+  const farPick = kit.ownedSlotAnswer([warmTee], {
+    tempKey: 'lt0', actKey: 'running', mode: 'ultralight', required: true, layer: 'active',
+  });
+  assert.equal(farPick, null,
+    'Ultralight refuses the far-off warm pick instead of flagging it as merely risky');
+  const nearPick = kit.ownedSlotAnswer([nearTee], {
+    tempKey: 'range5_8', actKey: 'running', mode: 'ultralight', required: true, layer: 'active',
+  });
+  assert.ok(nearPick && nearPick.item.name === 'Light Tee' && nearPick.risk === true,
+    'Ultralight still takes the ONE-band stretch and flags it as risk (got ' + JSON.stringify(nearPick) + ')');
+  const pickWithBoth = kit.ownedSlotAnswer([warmTee, nearTee], {
+    tempKey: 'range5_8', actKey: 'running', mode: 'ultralight', required: true, layer: 'active',
+  });
+  assert.ok(pickWithBoth && pickWithBoth.item.name === 'Light Tee',
+    'the farther warm pick cannot win even when the nearer item is available');
+  console.log('GearKit.tests.js → Ultralight temperature reach is one band');
+})();

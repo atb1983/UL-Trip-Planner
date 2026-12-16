@@ -12824,7 +12824,7 @@ async function runTests() {
       t.assert(layerTd(windRow, 'gloves').indexOf('gop-chip-reuse') === -1,
         'and the gloves cell the wind does not require stays empty');
 
-      // 3. The scope is MODE-INDEPENDENT. Ultralight's band-agnostic pick is
+      // 3. The scope is MODE-INDEPENDENT. Ultralight's one-band pick is
       //    its stated trade, so it is admitted for a REQUIRED layer — but an
       //    optional column is inventory, not a risk, and is left to the
       //    catalog. The off-band Softshell is therefore not its pick either.
@@ -13785,9 +13785,22 @@ async function runTests() {
     // 12b. Ultralight risk warning (user: when the lightest pick is rated
     //     for warmer temps and we're "risking" it, warn on the cells). The
     //     compact view is the default landing view, so the ⚠ badge + amber
-    //     cell/row wash must render there too — not just the full matrix.
+    //     cell/row wash must render there too — not just the full matrix. The
+    //     pick is a ONE-band stretch (range8_12 item on a range5_8 trip): the
+    //     bounded Ultralight reach keeps that case and flags it risky.
     {
-      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_mode': 'ultralight', 'td_gop_view': 'compact' }) }));
+      const compactItems = [{
+        name: 'One Band Light Tee', category: 'Clothing 🧥',
+        subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range8_12',
+        bestForActivity: 'any', weight: 90,
+      }];
+      const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        cachedGearItems: compactItems,
+        localStorage: ls({
+          'td_gop_mode': 'ultralight', 'td_gop_view': 'compact',
+          'td_gop_sim': '1', 'td_gop_temp': '6', 'td_gop_act': 'hiking',
+        }),
+      }));
       const html = win.GearOptimizerPanel.getContent({});
       t.assert(html.indexOf('gop-b-risk') !== -1 && html.indexOf('gop-cell-risk') !== -1,
         'compact view warns when the ultralight pick is rated for warmer temps (⚠ badge + amber row wash)');
@@ -19483,8 +19496,10 @@ async function runTests() {
     //     already owns (V3_ITEMS above):
     //       • Manual is exactly that closet's Clothing — every name once, its
     //         own grams, both COMPUTED from the fixture, not typed;
-    //       • each wider mode GROWS it, because it adds required-layer fills;
-    //       • Ultralight is the lighter of the two projections (weight-first);
+          //       • each wider mode GROWS it, because it adds required-layer fills;
+      //       • Ultralight's bounded one-band reach can add band-appropriate
+      //         catalog fills in place of far-off owned gear, so across the
+      //         all-band union it is not guaranteed lighter than Recommended;
     //       • a requirement WEATHER adds grows it again — same closet, same
     //         mode, same bands: rain requires the shell everywhere (and gloves
     //         + headwear at the cold bands), so the union must gain what the
@@ -19532,9 +19547,9 @@ async function runTests() {
       t.assert(recommended.cnt > manual.cnt && ultralight.cnt > manual.cnt,
         'each wider mode grows the badge beyond the raw closet (recommended '
           + recommended.cnt + ', ultralight ' + ultralight.cnt + ', manual ' + manual.cnt + ')');
-      t.assert(ultralight.wt > manual.wt && ultralight.wt < recommended.wt,
-        'the two modes project different answers and Ultralight is the lighter one ('
-          + ultralight.wt + ' g vs recommended ' + recommended.wt + ' g)');
+      t.assert(ultralight.wt > manual.wt && recommended.wt > manual.wt,
+        'both wider modes project band-appropriate fills beyond the raw closet (manual '
+          + manual.wt + ' g, recommended ' + recommended.wt + ' g, ultralight ' + ultralight.wt + ' g)');
       t.assert(rainy.cnt > recommended.cnt,
         'a requirement the WEATHER adds grows the badge again: same closet, same mode, same bands, rain requires the shell everywhere ('
           + rainy.cnt + ' vs ' + recommended.cnt + ')');
@@ -19563,8 +19578,8 @@ async function runTests() {
           'switching to Recommended grows the badge in place (' + beforeMode.cnt + ' → ' + afterRecommended.cnt + ')');
         setMode(slot, 'ultralight');
         const afterUltralight = stateOf();
-        t.assert(afterUltralight.cnt > beforeMode.cnt && afterUltralight.wt < afterRecommended.wt,
-          'switching to Ultralight re-projects it in place, still wider than the closet and lighter than Recommended ('
+        t.assert(afterUltralight.cnt > beforeMode.cnt && afterUltralight.wt > beforeMode.wt,
+          'switching to Ultralight re-projects it in place, still wider and with band-appropriate fills beyond the closet ('
             + afterRecommended.cnt + ' / ' + afterRecommended.wt + ' g → ' + afterUltralight.cnt + ' / ' + afterUltralight.wt + ' g)');
         setMode(slot, 'manual');
         const back = stateOf();
@@ -19693,7 +19708,10 @@ async function runTests() {
         : [];
       // The five REQUIRED layers at 15–17°C (acc / active / bottom / socks /
       // shoes) each contribute their one pick; the three optional ones do not.
-      const expectedNames = ['Cycling Cap', 'Windshirtj', 'Insulated Pants',
+      // Ultralight's bounded reach excludes the far-off owned Windshirtj
+      // (5–8 °C) and Insulated Pants (<0 °C), so the band-appropriate catalog
+      // picks fill those two required layers instead.
+      const expectedNames = ['Cycling Cap', 'Sun Hoody', 'Trail Pants / Shorts',
         'Ankle Liner Socks', 'Trail Sandals'];
       const optionalNames = ['Light Gloves / Liners', 'Fleece / Grid Jacket', 'Cycling Windbreaker'];
       t.assert(matrixNames.length === expectedNames.length

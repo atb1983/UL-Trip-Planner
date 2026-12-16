@@ -3137,6 +3137,35 @@ function matchForActivity(item, actKey) {
   return matchAxes(item, 'any', actKey).act;
 }
 
+// How far an item's temperature rating sits from a trip band, in band steps.
+// 0 = it names this band (or is an `any` wildcard); 1 = the next band colder or
+// warmer; 4 = a warm-rated item on a freezing trip. Ultralight may stretch by
+// AT MOST ONE band (user request 2026-12-16: a 13–16 °C / 17–20 °C / 21 °C+ item
+// is too risky for a ≤−5 °C trip — "4 ranges down is too much"; one range away
+// is acceptable and keeps the ⚠ risk flag).
+var ULTRALIGHT_BAND_REACH = 1;
+function tempBandDistance(item, tempKey) {
+  if (!item) return 0;
+  var cellIdx = TEMP_IDX[rowsBandKey(tempKey)];
+  if (cellIdx == null) return 0;
+  var temps = itemAxes(item).temps;
+  var best = null;
+  for (var i = 0; i < temps.length; i++) {
+    var k = normTempKey(temps[i]);
+    if (k === 'any') return 0;
+    var idx = TEMP_IDX[k];
+    if (idx == null) continue;
+    var d = Math.abs(idx - cellIdx);
+    if (best === null || d < best) best = d;
+  }
+  return best === null ? 0 : best;
+}
+
+function withinBandReach(item, tempKey, maxSteps) {
+  var max = maxSteps == null ? ULTRALIGHT_BAND_REACH : maxSteps;
+  return tempBandDistance(item, tempKey) <= max;
+}
+
 // ═══ Shared strategy selection ═══════════════════════════════════════════
 // Which shelter SYSTEM a (mode, band) pair resolves to.
 //
@@ -3408,8 +3437,9 @@ function selectStrategyItems(opts) {
 //     purchase advice;
 //   • footwear is not a band stretch: a warm-rated same-activity shoe is not
 //     the answer for a colder band;
-//   • Ultralight ranks every admitted stand-in (band or activity compatible)
-//     on weight alone, the mode's stated trade.
+//   • Ultralight ranks every admitted stand-in (band or activity compatible,
+//     and at most ONE band away from the trip band) on weight alone — the
+//     mode's stated trade without the four-band-away unsafe pick.
 // `item` is the chosen owned record; `reuse` says it answered by stretching;
 // `risk` says the stretch misses the temperature axis in the warm direction.
 function _offBandWarmRisk(item, tempKey) {
@@ -3457,13 +3487,19 @@ function ownedSlotAnswer(candidates, opts) {
         var uItem = list[ui];
         if (!uItem || hits.indexOf(uItem) !== -1) continue;
         var uax = matchAxes(uItem, tempKey, actKey);
-        if (uax.temp || uax.act) pool.push(uItem);
+        // Ultralight stretches by ONE band at most: a warm-rated item four
+        // bands away is not a "risk" pick, it is the wrong gear (user request
+        // 2026-12-16). The distance check keeps the one-band ⚠ case and drops
+        // the far-off pick so the suggestion / in-band item answers instead.
+        if ((uax.temp || uax.act) && withinBandReach(uItem, tempKey, ULTRALIGHT_BAND_REACH)) pool.push(uItem);
       }
     }
     var ulPick = pickLayerItem(pool, 'ultralight');
     if (!ulPick) return null;
     var ulAx = matchAxes(ulPick, tempKey, actKey);
-    return { item: ulPick, reuse: !ulAx.covers, risk: !ulAx.covers && !ulAx.act };
+    // Any off-condition stretch (one-band temperature or another activity) is a
+    // risk the cell paints with ⚠ — the same `!covers` test `_cellHtml` uses.
+    return { item: ulPick, reuse: !ulAx.covers, risk: !ulAx.covers };
   }
   if (hits.length) {
     var hitPick = pickLayerItem(hits, 'recommended') || hits[0];
@@ -4390,6 +4426,9 @@ var GearKit = {
   matchAxes: matchAxes,
   itemAxes: itemAxes,
   ownedSlotAnswer: ownedSlotAnswer,
+  tempBandDistance: tempBandDistance,
+  withinBandReach: withinBandReach,
+  ULTRALIGHT_BAND_REACH: ULTRALIGHT_BAND_REACH,
   selectStrategyItems: selectStrategyItems,
   // ONE pick rule for a layer — the ranking behind `selectStrategyItems`, the
   // optimizer's cells and the pack's strategy weights. Exporting it is what

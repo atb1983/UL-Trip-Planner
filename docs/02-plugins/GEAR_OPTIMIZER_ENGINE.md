@@ -52,7 +52,7 @@ closet items ──(1) map to layers ──▶ layer × band × activity CELL
                                       direct hit → wildcard → REUSE → catalog suggestion
                                         ▼
      (6) mode priority ───────────── Recommended: 1 best hit per layer
-                                      Ultralight: 1 LIGHTEST pick per layer, band-agnostic
+                                      Ultralight: 1 LIGHTEST pick per layer, one temperature band of reach
                                       Manual:     raw closet only, no reuse, no suggestions
                                         ▼
      (7) every surface reads that ONE verdict (cells, row badge, readiness
@@ -627,22 +627,29 @@ kit?"* — so it deliberately breaks two Recommended rules:
 
 | | Recommended | Ultralight |
 |---|---|---|
-| Band matching | required, except a required-gap reuse | **band-agnostic** on a required layer (a warm-rated pick is allowed, then flagged) |
+| Band matching | required, except a required-gap reuse | **at most one band away** on a required layer (a one-band stretch is allowed, then flagged; a farther pick is excluded and the band answer wins) |
 | Cross-activity borrow | never | **yes**, if temperature-compatible (and flagged) |
 | Per layer | 1 best hit, else the reuse chip | **1 lightest pick**, weight is the ranking |
 | Sleep layer filled by Clothing | no | **yes** (sleep in your hiking clothes) |
-| Off-band pick | offered as the reuse chip for a required gap | shown with a ⚠ risk badge and a red cell wash |
+| Off-band pick | offered as the reuse chip for a required gap | one-band pick shown with a ⚠ risk badge and a red cell wash; farther-off picks are never chosen |
 | Overnight `static` | added | **exempt** (the warm answer stays the day one) |
 | Cook | as required | no stove, no winter fuel → cold-soak container |
+
+The temperature stretch is bounded: Ultralight may reuse an item rated for the
+NEXT band colder or warmer (one step, still flagged as risky), but an item
+rated several bands away (a 13–16 / 17–20 / 21 °C+ garment on a ≤−5 °C trip) is
+refused as the wrong gear. The rule lives in `GearKit.withinBandReach` and is
+read by both the optimizer cells and `GearKit.ownedSlotAnswer`, so the matrix
+and the pack cannot disagree (user request 2026-12-16).
 
 The risk flag is the honesty mechanism: Ultralight never hides that its pick is
 off-condition, and **it always says *which* way it is off**.
 `GearKit.matchAxes(item, tempKey, actKey)` returns the two verdicts separately
 (`{ temp, act, covers }`), and `matchForBandActivity` is exactly
 `matchAxes(...).covers`, so the filter and the explanation cannot disagree. A
-band-agnostic pick from another *activity* (a Cycling Cap standing in for a
-hiking layer) is a routine answer, announced as an activity mismatch rather than
-a temperature one.
+pick from another *activity* within one temperature band (a Cycling Cap
+standing in for a hiking layer) is a routine answer, announced as an activity
+mismatch rather than a temperature one.
 
 Every surface that states the reason reads the one decomposition and interpolates
 a single per-axis phrase (`_riskAxes` → `_riskWhy`): the ultralight cell, the ⚠
@@ -660,7 +667,7 @@ handed to the decomposition has passed at least one axis. The branch stays
 because a decomposition that cannot say "both" names whichever axis it checks
 first.
 
-**The risk is only taken where the trip asks a question.** Both the band-agnostic
+**The risk is only taken where the trip asks a question.** Both the one-band
 pick and the reuse chip are scoped to a layer the scenario REQUIRES (weather and
 trip shape already folded into the requirement spec); an optional column shows
 only what is rated for that band, so a 30 °C clear day leaves Gloves / Static /
@@ -698,7 +705,7 @@ Recommended and Ultralight then ask different questions *within* that scope:
   is excluded: a backpack is chosen by capacity, not by temperature.
 - **Ultralight** — *"what is the lightest thing I own that works here?"* A
   temperature-compatible item from **another activity** (or `any`), plus the
-  band-agnostic lightest pick on a required layer.
+  lightest pick on a required layer within **one band** of the trip band.
 
 Because weather is part of the requirement spec, 30 °C **in the wind or rain**
 still requires a shell and still gets its reuse chip; 30 °C clear does not.
@@ -1534,7 +1541,7 @@ from a different plan than the row it sits on:
 
 What each mode answers was fixed by §5 (the ladder), §7 (the resolver) and §8
 (ultralight priority): `recommended` is the ladder's full requirement with one best
-hit per layer; `ultralight` is one LIGHTEST pick per layer, band-agnostic;
+hit per layer; `ultralight` is one LIGHTEST pick per layer, within one band;
 `manual` is the raw closet with no reuse and no catalogue suggestions.
 
 ### 16.2 What the mode changes on the checklist

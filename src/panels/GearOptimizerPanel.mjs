@@ -1973,6 +1973,38 @@
     return GK ? GK.matchForBandActivity(s, tempKey, actKey) : _matches(s, tempKey, actKey);
   }
 
+  // Ultralight's temperature reach: at most ONE band away from the trip band
+  // (either colder or warmer). A 9–12 °C item is an acceptable ⚠ stretch for a
+  // 5–8 °C trip; a 13–16 / 17–20 / 21 °C+ item on a ≤−5 °C trip is not — that
+  // is the wrong gear, not a light pick (user request 2026-12-16). The engine
+  // owns the distance table (`GearKit.withinBandReach`); the local fallback
+  // only exists for a GearKit-less harness.
+  var _BAND_REACH_ORDER = ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'];
+  var _BAND_REACH_ALIAS = {
+    range_lt0: 'lt0', range_gt18: 'gt18', cold: 'lt0', cool: 'range0_2',
+    moderate: 'range5_8', mild: 'range8_12', warm: 'range15_18', hot: 'gt18'
+  };
+  function _tempWithinBandReach(item, tempKey) {
+    if (GK && typeof GK.withinBandReach === 'function') return GK.withinBandReach(item, tempKey, 1);
+    var cellKey = _BAND_REACH_ALIAS[tempKey] || tempKey;
+    var cellIdx = _BAND_REACH_ORDER.indexOf(cellKey);
+    if (cellIdx === -1) return true;
+    var temps = item && Array.isArray(item.temp) ? item.temp : [];
+    if (!temps.length) {
+      temps = String(item && item.bestForTemp != null ? item.bestForTemp : 'any')
+        .split(/[;|]/).map(function (x) { return x.trim(); }).filter(Boolean);
+    }
+    if (!temps.length) return true;
+    for (var i = 0; i < temps.length; i++) {
+      var k = String(temps[i] || '').trim().toLowerCase();
+      k = _BAND_REACH_ALIAS[k] || k;
+      if (k === 'any') return true;
+      var idx = _BAND_REACH_ORDER.indexOf(k);
+      if (idx !== -1 && Math.abs(idx - cellIdx) <= 1) return true;
+    }
+    return false;
+  }
+
   // WHY a pick is risky, per axis. `_matches` answers a boolean, and every
   // surface that explained a risky pick through it told the user the SAME
   // story: "rated for warmer temperatures". That is not always the reason — a
@@ -2637,12 +2669,13 @@
     // purpose — collapsing them is how a warm-rated shell used to hide the
     // windbreaker advice.
     var blockingReuse = reuse.length > 0 && !reuseRisky;
-    // ULTRALIGHT candidates — the band-AGNOSTIC pick pool. Ultralight is
-    // explicitly a weight-first strategy: it takes the lightest compatible
-    // layer even when that layer is rated for a different band, and the cell
-    // then WARNS about the mismatch rather than hiding the option. So this is
-    // deliberately a wider question than "does this hit the band" and it is
-    // answered here, once, for both the cells and the rail/pack projection.
+    // ULTRALIGHT candidates — the weight-first pick pool, bounded to ONE band
+    // of temperature reach. Ultralight takes the lightest compatible layer
+    // even when it is rated for an adjacent band, and the cell WARNS about that
+    // one-band mismatch. It no longer admits a pick rated four bands away (a
+    // 13–16 °C+ item on a ≤−5 °C trip — user request 2026-12-16): that is the
+    // wrong gear, not a light pick, so the band-appropriate answer wins.
+    // Answered here, once, for both the cells and the rail/pack projection.
     // Folding it into `hits` would quietly change which items Ultralight
     // picks — the rail totals and the pack summary are pinned on it.
     var ultraCands = [];
@@ -2653,8 +2686,8 @@
     // here rather than inlined at each call site — a third copy is what let
     // them drift.
     //
-    // AND both read the SAME requirement scope: the band-agnostic pick is
-    // Ultralight's stated trade, so it is admitted for a REQUIRED layer (the
+    // AND both read the SAME requirement scope: the one-band (or closer) pick
+    // is Ultralight's stated trade, so it is admitted for a REQUIRED layer (the
     // cells and the rail/pack totals scope together), while an optional
     // column offers only what is rated for this cell — inventory, not a
     // risk. Optional columns are therefore left honestly empty when the
@@ -2668,7 +2701,9 @@
         continue;
       }
       var ccAct = cci.act.indexOf('any') !== -1 || cci.act.indexOf(actKey) !== -1;
-      if (ccAct && (scopeAdmits || _matches(cci, tempKey, actKey))) cellCands.push(cci);
+      if (ccAct && (scopeAdmits
+        ? _tempWithinBandReach(cci, tempKey)
+        : _matches(cci, tempKey, actKey))) cellCands.push(cci);
     }
     if (!anyOnly) {
       for (var uc = 0; uc < pool.length; uc++) {
@@ -2676,7 +2711,9 @@
         if (!uci || uci.layer !== layer) continue;
         var uTemp = uci.temp.indexOf('any') !== -1 || uci.temp.indexOf(tempKey) !== -1;
         var uAct = uci.act.indexOf('any') !== -1 || uci.act.indexOf(actKey) !== -1;
-        if (scopeAdmits ? (uTemp || uAct) : (uTemp && uAct)) ultraCands.push(uci);
+        // The off-band stretch is at most ONE band (see `_tempWithinBandReach`).
+        var uReach = _tempWithinBandReach(uci, tempKey);
+        if (scopeAdmits ? (uReach && (uTemp || uAct)) : (uTemp && uAct)) ultraCands.push(uci);
       }
     }
     // WILDCARD PROMOTION when the band has NO rated answer of its own (see
@@ -4746,9 +4783,9 @@
           // Compact rows live at the simulator band (simBand) and read the
           // resolver's SCOPED pools — the same ones the matrix cell uses, so
           // the two views cannot name different picks for the same layer.
-          // The band-agnostic pick is admitted for a REQUIRED layer (where
-          // the ⚠ risk badge + amber row wash must show — user: warn on the
-          // cells in ultralight mode); an optional row offers only what is
+          // The one-band (or closer) pick is admitted for a REQUIRED layer
+          // (where the ⚠ risk badge + amber row wash must show — user: warn on
+          // the cells in ultralight mode); an optional row offers only what is
           // rated for this band, which is inventory rather than a risk.
           var ultraPool = compactCell.cellCands.concat(compactCell.reuse).filter(inColumn);
           var ultraX = compactCell.xReuse.filter(inColumn);
@@ -7306,9 +7343,10 @@
         xReuse = [];
       }
       if (mode === 'ultralight') {
-        // One lightest pick per layer — the resolver's band-agnostic candidate
-        // pool first, then a same-category reuse, a cross-category sleep
-        // reuse, and a suggestion only when the layer has nothing.
+        // One lightest pick per layer — the resolver's candidate pool (bounded
+        // to one band of reach) first, then a same-category reuse, a
+        // cross-category sleep reuse, and a suggestion only when the layer has
+        // nothing.
         var cands = cellR.ultraCands.concat(reuse);
         add(_lightestOf(cands) || _lightestOf(xReuse) || _lightestOf(sugArr));
       } else {
