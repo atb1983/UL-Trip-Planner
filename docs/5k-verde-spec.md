@@ -532,7 +532,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Sync manual con token de campo + CSRF.
 - [x] Reintento automático al volver online (pendingSync en borrador local).
 - [x] Service worker básico de shell estático (`/5k-verde/sw.js`).
-- [ ] Background sync API / cola robusta.
+- [x] Hook de Background Sync API (best-effort) + reintento online.
 - [ ] Tests E2E/manual checklist.
 
 ### PR-5KV-09 — Email y formularios (DOING)

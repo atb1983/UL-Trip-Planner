@@ -36,3 +36,24 @@ test('milestones', () => {
   assert.equal(nextMilestone(11), 25);
   assert.equal(nextMilestone(500), null);
 });
+
+test('golden: PB and age-grade scenarios', () => {
+  // first finish establishes PB but is not flagged as New PB
+  assert.deepEqual(computePb(0, null, 1500), { isPB: false, newPbSeconds: 1500 });
+  // faster than previous PB
+  assert.deepEqual(computePb(5, 1500, 1499), { isPB: true, newPbSeconds: 1499 });
+  // equal is not PB
+  assert.deepEqual(computePb(5, 1500, 1500), { isPB: false, newPbSeconds: 1500 });
+  // slower is not PB
+  assert.deepEqual(computePb(5, 1500, 1501), { isPB: false, newPbSeconds: 1500 });
+
+  // age groups
+  assert.equal(ageGroup('Male', 1985, '2026-06-13'), 'VM40');
+  assert.equal(ageGroup('Female', 1975, '2026-06-13'), 'VW50');
+
+  // age grade is higher for faster times
+  const fast = ageGradePercent('Male', 1990, '2026-06-13', 18 * 60);
+  const slow = ageGradePercent('Male', 1990, '2026-06-13', 30 * 60);
+  assert.ok(fast > slow);
+});
+
