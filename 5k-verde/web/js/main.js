@@ -48,8 +48,8 @@ async function loadHome() {
       const heroLink = $('hero-route-link');
       if (heroLink) heroLink.href = `${courseBase(evSlug)}/`;
       nextEl.innerHTML = ev
-        ? `<h2>Última edición</h2><p><a href="${courseResultsBase(evSlug)}/${String(ev.date).slice(0,10)}/">Edición #${ev.editionNumber}</a> · ${fmtDate(ev.date)} · ${ev.finishersCount} finishers</p>`
-        : '<h2>Próxima convocatoria</h2><p>Aún no hay ediciones publicadas. <a href="/5k-verde/courses">Ver recorridos</a>.</p>';
+        ? `<p class="vk-eyebrow">Última edición</p><h2><a href="${courseResultsBase(evSlug)}/${String(ev.date).slice(0,10)}/">Edición #${ev.editionNumber}</a></h2><p class="vk-help">${fmtDate(ev.date)} · ${ev.finishersCount} finishers · <a href="${courseResultsBase(evSlug)}/${String(ev.date).slice(0,10)}/">Ver resultados</a></p>`
+        : '<p class="vk-eyebrow">Próxima convocatoria</p><h2>Sábados a las 9:00</h2><p class="vk-help">Aún no hay ediciones publicadas. <a href="/5k-verde/courses">Ver recorridos</a>.</p>';
     }
     if (summaryEl) {
       const t = data.totals || {};
@@ -59,7 +59,7 @@ async function loadHome() {
         ['5Ks completados', t.totalFinishes ?? 0],
         ['Récord', fmtTime(t.recordSeconds)],
       ];
-      summaryEl.innerHTML = cards.map(([k,v]) => `<div class="vk-card"><div class="vk-help">${esc(k)}</div><div class="vk-stat-value">${esc(v)}</div></div>`).join('');
+      summaryEl.innerHTML = cards.map(([k,v]) => `<div class="vk-card vk-stat-card"><div class="vk-help">${esc(k)}</div><div class="vk-stat-value">${esc(v)}</div></div>`).join('');
     }
   } catch (e) {
     if (summaryEl) summaryEl.innerHTML = '<div class="vk-card">No se pudo cargar el resumen.</div>';
