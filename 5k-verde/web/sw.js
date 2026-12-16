@@ -1,4 +1,4 @@
-const CACHE = '5k-verde-shell-v4';
+const CACHE = '5k-verde-shell-v5';
 const SHELL = [
   '/5k-verde/',
   '/5k-verde/css/fivek-verde.css',
@@ -7,6 +7,7 @@ const SHELL = [
   '/5k-verde/js/qr.js',
   '/5k-verde/js/course-track.js',
   '/5k-verde/js/simulate-event.js',
+  '/5k-verde/js/field-timing.js',
   '/5k-verde/course',
   '/5k-verde/results/',
   '/5k-verde/admin',

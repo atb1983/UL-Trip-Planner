@@ -182,6 +182,37 @@ test('5K field draft survives reload and syncs after offline retry', async ({ pa
   await expect(page.locator('#draft-msg')).toContainText('Borrador ya sincronizado (idempotente).');
 });
 
+test('5K stopwatch shows split and links pending arrival to a runner', async ({ page }) => {
+  await page.goto(`${base}/5k-verde/admin`);
+  await page.fill('#field-auth-form input[name="pin"]', '1234');
+  await page.click('#field-auth-form button[type="submit"]');
+  await expect(page.locator('#field-tools')).toBeVisible();
+
+  await page.click('#sw-start');
+  await page.waitForTimeout(1050);
+  await page.click('#sw-lap');
+  await expect(page.locator('#sw-split')).toContainText('Llegada #1');
+  await expect(page.locator('#sw-split')).toContainText('Parcial');
+  await expect(page.locator('#finishers-draft table tbody')).toContainText('Pendiente');
+
+  await page.waitForTimeout(1050);
+  await page.click('#sw-lap');
+  await expect(page.locator('#sw-split')).toContainText('Llegada #2');
+  const rows = page.locator('#finishers-draft table tbody tr');
+  await expect(rows).toHaveCount(2);
+
+  await page.fill('#manual-runner', 'A100');
+  await page.click('#manual-add');
+  await expect(rows.first()).toContainText('A100');
+  await expect(rows.nth(1)).toContainText('Pendiente');
+  await expect(page.locator('#sw-split')).toContainText('Llegada #1 asignada a A100');
+  // The first arrival time is kept and linked to the runner.
+  const draft = await page.evaluate(() => JSON.parse(localStorage.getItem('draft_5k_verde_v1')));
+  assert.equal(draft.finishers[0].runnerId, 'A100');
+  assert.equal(draft.finishers[0].position, 1);
+  assert.ok(draft.finishers[1].timeSeconds >= draft.finishers[0].timeSeconds);
+});
+
 test('5K admin can simulate a completed event and submit it', async ({ page }) => {
   await page.goto(`${base}/5k-verde/admin`);
   await expect(page.locator('#field-tools')).toBeHidden();

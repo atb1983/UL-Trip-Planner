@@ -2,6 +2,7 @@ import { filterAndSortFinishers } from './event-table.js';
 import { qrSvgDataUrl, qrPngDataUrl } from './qr.js';
 import { geojsonToLatLngs, parseGpxTrack, decodePolyline, cumulativeDistances, pointAtDistance } from './course-track.js';
 import { buildSimulatedFinishers } from './simulate-event.js';
+import { arrivalSplitSeconds, linkArrivalToRunner } from './field-timing.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -804,7 +805,13 @@ function renderDraft() {
   const host = $('finishers-draft');
   if (!host) return;
   const d = loadDraft();
-  const rows = d.finishers.map((f) => `<tr><td>${f.position}</td><td>${esc(fmtTime(f.timeSeconds))}</td><td>${esc(f.runnerId || 'Unknown')}</td><td>${esc(f.tokenCode || '')}</td><td><button class="vk-btn" type="button" data-remove-pos="${f.position}">Quitar</button></td></tr>`).join('');
+  let previousTime = 0;
+  const rows = d.finishers.map((f) => {
+    const split = arrivalSplitSeconds(f.timeSeconds, previousTime);
+    previousTime = Number(f.timeSeconds) || 0;
+    const runner = String(f.runnerId || '').trim();
+    return `<tr><td>${f.position}</td><td>${esc(fmtTime(f.timeSeconds))}</td><td>${esc(fmtTime(split))}</td><td>${runner ? esc(runner) : 'Pendiente'}</td><td>${esc(f.tokenCode || '')}</td><td><button class="vk-btn" type="button" data-remove-pos="${f.position}">Quitar</button></td></tr>`;
+  }).join('');
   host.innerHTML = `
     <div class="vk-form vk-draft-form">
       <label>Edición #<input id="draft-edition" type="number" min="1" value="${esc(d.editionNumber)}"></label>
@@ -815,7 +822,7 @@ function renderDraft() {
       <div class="vk-actions"><button id="manual-add" class="vk-btn" type="button">Añadir llegada con tiempo actual</button><button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button><button id="clear-draft" class="vk-btn" type="button">Borrar borrador</button></div>
       <p class="vk-help" id="draft-msg"></p>
     </div>
-    <div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Runner</th><th>Token</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5">Sin llegadas.</td></tr>'}</tbody></table></div>`;
+    <div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Parcial</th><th>Runner</th><th>Token</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">Sin llegadas.</td></tr>'}</tbody></table></div>`;
 
   const syncDraftFields = () => {
     const nd = loadDraft();
@@ -834,7 +841,12 @@ function renderDraft() {
     saveDraft(nd); renderDraft();
   }));
 
-  $('manual-add')?.addEventListener('click', () => addFinisher($('manual-runner')?.value?.trim() || '', null));
+  $('manual-add')?.addEventListener('click', () => {
+    const runnerId = $('manual-runner')?.value?.trim() || '';
+    const linked = runnerId ? assignArrival(runnerId, null) : null;
+    if (!linked) addFinisher(runnerId, null);
+    const input = $('manual-runner'); if (input) input.value = '';
+  });
   $('export-wa')?.addEventListener('click', exportWhatsApp);
   $('clear-draft')?.addEventListener('click', () => {
     const btn = $('clear-draft');
@@ -850,14 +862,34 @@ function swFormat(ms) { const total = Math.floor(ms/1000); const m = Math.floor(
 function swTick() { const el = $('stopwatch'); if (el) el.textContent = swFormat(swElapsed + (swStart ? Date.now() - swStart : 0)); }
 function swCurrentSeconds() { return Math.max(0, Math.round((swElapsed + (swStart ? Date.now() - swStart : 0)) / 1000)); }
 
+function showFieldStatus(text) {
+  const splitEl = $('sw-split'); if (splitEl) splitEl.textContent = text;
+  const draftMsg = $('draft-msg'); if (draftMsg) draftMsg.textContent = text;
+}
+
 function addFinisher(runnerId, tokenCode) {
   const d = loadDraft();
   const nextPos = d.finishers.length + 1;
-  const timeSeconds = swCurrentSeconds() || (d.finishers[d.finishers.length - 1]?.timeSeconds || 0);
+  const previous = d.finishers[d.finishers.length - 1]?.timeSeconds || 0;
+  const timeSeconds = swCurrentSeconds() || previous;
+  const split = arrivalSplitSeconds(timeSeconds, previous);
   d.finishers.push({ position: nextPos, runnerId: runnerId || '', tokenCode: tokenCode || '', timeSeconds, isUnknown: !runnerId });
   saveDraft(d);
   renderDraft();
-  const msg = $('draft-msg'); if (msg) msg.textContent = `Llegada #${nextPos} añadida (${fmtTime(timeSeconds)}).`;
+  const label = runnerId ? ` · ${runnerId}` : ' · Pendiente de asignar';
+  showFieldStatus(`Llegada #${nextPos} · Total ${fmtTime(timeSeconds)} · Parcial ${fmtTime(split)}${label}.`);
+}
+
+function assignArrival(runnerId, tokenCode) {
+  const d = loadDraft();
+  const result = linkArrivalToRunner(d.finishers, runnerId, tokenCode);
+  if (!result.assigned) return null;
+  d.finishers = result.finishers;
+  saveDraft(d);
+  renderDraft();
+  const { position, timeSeconds, splitSeconds } = result.assigned;
+  showFieldStatus(`Llegada #${position} asignada a ${runnerId} · Total ${fmtTime(timeSeconds)} · Parcial ${fmtTime(splitSeconds)}.`);
+  return result.assigned;
 }
 
 async function startQrScan() {
@@ -888,7 +920,8 @@ async function startQrScan() {
           seen.add(raw);
           const m = raw.match(/^5KVERDE:(.+)$/i);
           const runnerId = m ? m[1].trim() : raw;
-          addFinisher(runnerId, raw);
+          const linked = assignArrival(runnerId, raw);
+          if (!linked) addFinisher(runnerId, raw);
         }
       } catch {}
       requestAnimationFrame(tick);
