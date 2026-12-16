@@ -67,7 +67,7 @@ function eventDetailDto(ev) {
   };
 }
 
-function runnerDto(u) {
+export function runnerDto(u) {
   if (!u) return null;
   const fullName = [u.firstName, u.lastName].filter(Boolean).join(' ').trim();
   return {

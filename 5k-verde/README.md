@@ -22,8 +22,7 @@ Recorrido actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km), cargado e
 ## Pruebas
 
 ```bash
-node --test 5k-verde/server/index.tests.mjs
-node --test 5k-verde/server/services/*.tests.mjs
-node --test 5k-verde/server/schemas/*.tests.mjs
-node --test 5k-verde/web/js/event-table.tests.mjs
+node --test 5k-verde/server/index.tests.mjs 5k-verde/server/routes/public.routes.tests.mjs 5k-verde/server/services/*.tests.mjs 5k-verde/server/schemas/*.tests.mjs 5k-verde/server/middleware/*.tests.mjs 5k-verde/web/js/*.tests.mjs
 ```
+
+Runbook de despliegue y operación: `docs/runbooks/5k-verde.md`.
