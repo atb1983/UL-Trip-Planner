@@ -738,3 +738,6 @@ body.vk-dialog-open { overflow: hidden; }
 .vk-subnav a { display:inline-flex; align-items:center; min-height:40px; padding:.45rem .9rem; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--green-900); text-decoration:none; font-weight:700; font-size:.92rem; }
 .vk-subnav a:hover { background:var(--brand-soft); }
 .vk-subnav a[aria-current="page"] { background:var(--brand); color:#fff; border-color:var(--brand); }
+.vk-hero--course { grid-template-columns: minmax(0,1.2fr) minmax(0,.8fr); align-items: start; }
+.vk-hero--course .vk-card { box-shadow: var(--shadow); }
+@media (max-width: 700px) { .vk-hero--course { grid-template-columns: 1fr; } }
