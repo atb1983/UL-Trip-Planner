@@ -337,7 +337,7 @@ export function createFieldRoutes(deps = {}) {
       };
       const top = finishers.slice().sort((a,b)=> (a.position||0)-(b.position||0)).slice(0, 10);
       const lines = [];
-      lines.push(`Edición #${ev.editionNumber} de 5K Verde (${date}).`);
+      lines.push(`Edición #${ev.editionNumber} de 5K La Vuelta Verde (${date}).`);
       lines.push('');
       lines.push(`Finishers: ${finishers.length}. Voluntarios: ${Number(ev.volunteersCount) || 0}.`);
       if (male) lines.push(`Primer hombre: ${male.displayNameSnapshot || male.runnerIdSnapshot || '—'} (${fmt(male.timeSeconds)}).`);

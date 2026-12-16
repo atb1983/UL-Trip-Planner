@@ -28,7 +28,7 @@ const schema = new mongoose.Schema({
   draftFingerprint: { type: String, default: null },
   date: { type: Date, required: true },
   timezone: { type: String, default: 'Europe/Madrid' },
-  locationName: { type: String, default: '5K Verde' },
+  locationName: { type: String, default: '5K La Vuelta Verde' },
   distanceKm: { type: Number, default: 5.0 },
   volunteersCount: { type: Number, default: 1, min: 0 },
   recordedByRunnerId: { type: String, default: '' },

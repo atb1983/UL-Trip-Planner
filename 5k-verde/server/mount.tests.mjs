@@ -27,7 +27,7 @@ test('5K API mount applies global CSRF/origin protection and allows public GET',
   await withMountedServer(async (base) => {
     const config = await fetch(`${base}/api/5k-verde/config`);
     assert.equal(config.status, 200);
-    assert.equal((await config.json()).config.eventName, '5K Verde');
+    assert.equal((await config.json()).config.eventName, '5K La Vuelta Verde');
 
     const crossOrigin = await fetch(`${base}/api/5k-verde/auth/register`, {
       method: 'POST',

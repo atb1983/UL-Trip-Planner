@@ -95,14 +95,14 @@ export function buildApplePassJson({ runnerId, env = {} }) {
     passTypeIdentifier,
     teamIdentifier,
     serialNumber: `5kverde-${sanitizeRunnerId(runnerId)}`,
-    organizationName: '5K Verde',
-    description: `Código QR de corredor 5K Verde (${runnerId})`,
+    organizationName: '5K La Vuelta Verde',
+    description: `Código QR de corredor 5K La Vuelta Verde (${runnerId})`,
     foregroundColor: 'rgb(255,255,255)',
     backgroundColor: 'rgb(31,122,69)',
     labelColor: 'rgb(255,255,255)',
     generic: {
       headerFields: [{ key: 'runner', label: 'CORREDOR', value: String(runnerId) }],
-      primaryFields: [{ key: 'event', label: 'EVENTO', value: '5K Verde' }],
+      primaryFields: [{ key: 'event', label: 'EVENTO', value: '5K La Vuelta Verde' }],
       secondaryFields: [{ key: 'when', label: 'CUÁNDO', value: 'Sábados a las 9:00' }],
       auxiliaryFields: [],
       backFields: [
@@ -137,8 +137,8 @@ export function buildGoogleWalletSaveUrl({ runnerId, env = {}, baseUrl = '', now
         genericType: 'GENERIC_TYPE_UNSPECIFIED',
         hexBackgroundColor: PASS_COLOR,
         logo: { sourceUri: { uri: `${base}/assets/favicon.svg` } },
-        cardTitle: { defaultValue: { language: 'es', value: '5K Verde' } },
-        header: { defaultValue: { language: 'es', value: '5K Verde' } },
+        cardTitle: { defaultValue: { language: 'es', value: '5K La Vuelta Verde' } },
+        header: { defaultValue: { language: 'es', value: '5K La Vuelta Verde' } },
         subheader: { defaultValue: { language: 'es', value: `Corredor ${runnerId}` } },
         barcode: { type: 'QR_CODE', value: code, alternateText: code },
         textModulesData: [{

@@ -1,4 +1,4 @@
-// Minimal QR Code encoder for 5K Verde runner codes (version 3-M, byte mode).
+// Minimal QR Code encoder for 5K La Vuelta Verde runner codes (version 3-M, byte mode).
 // Supports up to 42 UTF-8 bytes, which covers "5KVERDE:" + max 20-char runnerId.
 const QR_VERSION = 3;
 const QR_SIZE = 29;
