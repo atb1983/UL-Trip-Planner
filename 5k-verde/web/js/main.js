@@ -67,7 +67,7 @@ async function loadEvents() {
   const tbody = $('events-tbody');
   if (!tbody) return;
   try {
-    const data = await fetchJson('/api/5k-verde/results');
+    const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
     const rows = data.results || [];
     tbody.innerHTML = rows.length ? rows.map((ev) => {
       const date = String(ev.date).slice(0,10);
@@ -359,7 +359,7 @@ async function loadCourse() {
     const courseApi = slug ? `/api/5k-verde/course/${encodeURIComponent(slug)}` : '/api/5k-verde/course';
     const [courseData, resultsData] = await Promise.all([
       fetchJson(courseApi),
-      needResults ? fetchJson('/api/5k-verde/results') : Promise.resolve({ results: [] }),
+      needResults ? fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(slug)}`) : Promise.resolve({ results: [] }),
     ]);
     const cfg = courseData.course || {};
     const overviewTitle = $('course-overview-title');
@@ -1363,6 +1363,7 @@ async function syncDraft({ silent = false } = {}) {
       body: JSON.stringify({
         draftId: d.draftId,
         editionNumber: Number(d.editionNumber),
+        courseSlug: d.courseSlug || d.courseId || currentCourseSlug(),
         date: new Date(String(d.date) + 'T08:00:00Z').toISOString(),
         timezone: 'Europe/Madrid',
         locationName: d.locationName || '5K Verde',

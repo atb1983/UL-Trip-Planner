@@ -136,6 +136,7 @@ export async function syncEventDraft(payload, actor = {}) {
     const { distanceKm, finishers } = buildFinishersForPayload(payload, users);
     existing.date = new Date(payload.date);
     existing.timezone = payload.timezone || existing.timezone || 'Europe/Madrid';
+    existing.courseSlug = payload.courseSlug || existing.courseSlug || 'ciudad-real-playa-park';
     existing.locationName = payload.locationName || existing.locationName;
     existing.distanceKm = distanceKm;
     existing.volunteersCount = payload.volunteersCount ?? existing.volunteersCount ?? 0;
