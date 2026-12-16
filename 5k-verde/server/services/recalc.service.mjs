@@ -1,5 +1,5 @@
-import { FiveKVerdeEvent } from '../models/FiveKVerdeEvent.mjs';
-import { FiveKVerdeUser } from '../models/FiveKVerdeUser.mjs';
+import { eventsRepo } from '../repositories/events.repo.mjs';
+import { usersRepo } from '../repositories/users.repo.mjs';
 import { ageGroup, ageGradePercent, computePb, isFirstTimer } from './stats.service.mjs';
 
 function pacePerKm(timeSeconds, distanceKm) {
@@ -82,15 +82,15 @@ export function recalcStatsFromEvents({ events, users }) {
 }
 
 export async function recalcAllStats() {
-  const events = await FiveKVerdeEvent.find({}).sort({ date: 1, editionNumber: 1 });
-  const users = await FiveKVerdeUser.find({});
+  const events = await eventsRepo.findAllForRecalc();
+  const users = await usersRepo.findAllForRecalc();
   recalcStatsFromEvents({ events, users });
   for (const ev of events) {
     ev.markModified('finishers');
-    await ev.save();
+    await eventsRepo.saveEvent(ev);
   }
   for (const u of users) {
-    await u.save();
+    await usersRepo.saveUser(u);
   }
   return { events: events.length, users: users.length };
 }

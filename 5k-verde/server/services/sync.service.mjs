@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
-import { FiveKVerdeEvent } from '../models/FiveKVerdeEvent.mjs';
-import { FiveKVerdeUser } from '../models/FiveKVerdeUser.mjs';
+import { eventsRepo } from '../repositories/events.repo.mjs';
+import { usersRepo } from '../repositories/users.repo.mjs';
 import { FiveKVerdeAuditLog } from '../models/FiveKVerdeAuditLog.mjs';
 import { recalcAllStats } from './recalc.service.mjs';
 
@@ -102,7 +102,7 @@ export function buildFinisherDocs(finishersInput, usersByNorm, distanceKm) {
 
 export async function syncEventDraft(payload, actor = {}) {
   const editionNumber = Number(payload.editionNumber);
-  const existing = await FiveKVerdeEvent.findOne({ editionNumber });
+  const existing = await eventsRepo.findByEditionNumber(editionNumber);
   if (existing) {
     if (payload.draftId && existing.draftId && existing.draftId === payload.draftId) {
       if (existing.draftFingerprint) {
@@ -122,7 +122,7 @@ export async function syncEventDraft(payload, actor = {}) {
 
   // Reject draftId reuse for a different edition.
   if (payload.draftId) {
-    const draftUsed = await FiveKVerdeEvent.findOne({ draftId: payload.draftId });
+    const draftUsed = await eventsRepo.findByDraftId(payload.draftId);
     if (draftUsed) {
       const err = new Error('DRAFT_CONFLICT');
       err.code = 'DRAFT_CONFLICT';
@@ -132,14 +132,12 @@ export async function syncEventDraft(payload, actor = {}) {
 
   const finishersInput = Array.isArray(payload.finishers) ? payload.finishers : [];
   const runnerIds = assertUniqueFinishers(finishersInput);
-  const users = runnerIds.length
-    ? await FiveKVerdeUser.find({ normalizedRunnerId: { $in: runnerIds } }).lean()
-    : [];
+  const users = await usersRepo.findByNormalizedRunnerIds(runnerIds);
   const byNorm = new Map(users.map((u) => [String(u.normalizedRunnerId), u]));
   const distanceKm = payload.distanceKm || 5;
   const finishers = buildFinisherDocs(finishersInput, byNorm, distanceKm);
 
-  const event = await FiveKVerdeEvent.create({
+  const event = await eventsRepo.createEvent({
     editionNumber,
     draftId: payload.draftId || null,
     draftFingerprint: payload.draftId ? draftFingerprint(payload) : null,
@@ -156,7 +154,7 @@ export async function syncEventDraft(payload, actor = {}) {
 
   // Deterministic recalc keeps out-of-order/late syncs consistent with admin edits.
   await recalcAllStats();
-  const saved = await FiveKVerdeEvent.findOne({ editionNumber }).lean();
+  const saved = await eventsRepo.findByEditionNumberLean(editionNumber);
 
   try {
     await FiveKVerdeAuditLog.create({

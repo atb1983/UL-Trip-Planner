@@ -1,1 +1,62 @@
-export const usersRepo = {};
+import { FiveKVerdeUser } from '../models/FiveKVerdeUser.mjs';
+
+export function createUsersRepo(Model = FiveKVerdeUser) {
+  return {
+    findByNormalizedRunnerId(normalizedRunnerId, projection) {
+      return Model.findOne({ normalizedRunnerId }, projection).lean();
+    },
+    findAuthState(normalizedRunnerId) {
+      return Model.findOne(
+        { normalizedRunnerId },
+        { normalizedRunnerId: 1, sessionVersion: 1 }
+      ).lean();
+    },
+    findByNormalizedRunnerIdWithPassword(normalizedRunnerId) {
+      return Model.findOne({ normalizedRunnerId }).select('+passwordHash');
+    },
+    async createUser(data) {
+      const doc = await Model.create(data);
+      return typeof doc?.toObject === 'function' ? doc.toObject() : doc;
+    },
+    updateProfile(normalizedRunnerId, update) {
+      return Model.findOneAndUpdate(
+        { normalizedRunnerId },
+        { $set: update },
+        { new: true, runValidators: true }
+      ).lean();
+    },
+    findByNormalizedRunnerIds(normalizedRunnerIds, projection) {
+      if (!Array.isArray(normalizedRunnerIds) || !normalizedRunnerIds.length) return Promise.resolve([]);
+      return Model.find({ normalizedRunnerId: { $in: normalizedRunnerIds } }, projection).lean();
+    },
+    listFieldRunners() {
+      return Model.find(
+        {},
+        { runnerId: 1, firstName: 1, lastName: 1, showFullName: 1 }
+      ).sort({ runnerId: 1 }).lean();
+    },
+    countUsers() {
+      return Model.countDocuments({});
+    },
+    findForPasswordReset(or) {
+      return Model.findOne({
+        $or: or,
+        email: { $type: 'string', $ne: '' },
+      }).select('+resetPasswordTokenHash +resetPasswordExpiresAt');
+    },
+    findByResetTokenHash(tokenHash) {
+      return Model.findOne({
+        resetPasswordTokenHash: tokenHash,
+        resetPasswordExpiresAt: { $gt: new Date() },
+      }).select('+passwordHash +resetPasswordTokenHash +resetPasswordExpiresAt');
+    },
+    findAllForRecalc() {
+      return Model.find({});
+    },
+    saveUser(user) {
+      return user.save();
+    },
+  };
+}
+
+export const usersRepo = createUsersRepo();

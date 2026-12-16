@@ -6,7 +6,7 @@ Recorrido actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km por caminos
 
 ## Estructura
 
-- `server/` — rutas Express, schemas Zod, servicios, repositorios (stubs), modelos Mongoose, middleware.
+- `server/` — rutas Express, schemas Zod, servicios, repositorios (`users.repo`, `events.repo`), modelos Mongoose, middleware.
 - `web/` — páginas HTML/CSS/JS del módulo (landing, resultados, recorrido, perfil, campo/admin). Se sirven directamente desde `server/server.js`, sin pipeline Vite.
 - `data/` — datos estáticos (`course-config.json`, `ageGradeStandards.json`).
 
@@ -14,7 +14,7 @@ Recorrido actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km por caminos
 
 - Web: `/5k-verde`
 - API: `/api/5k-verde`
-- Colecciones: `fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`
+- Colecciones: `fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`, `fivek_verde_rate_limits` (opcional)
 - Env: `FIVEK_VERDE_*` (ver spec §11)
 - QR: `5KVERDE:<runnerId>` (SVG/PNG en `/me`; pase Apple Wallet `.pkpass` y enlace Google Wallet si hay credenciales configuradas)
 - Cookie de sesión: `5kverde_session`
@@ -22,7 +22,7 @@ Recorrido actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km por caminos
 ## Pruebas
 
 ```bash
-node --test 5k-verde/server/index.tests.mjs 5k-verde/server/routes/public.routes.tests.mjs 5k-verde/server/services/*.tests.mjs 5k-verde/server/schemas/*.tests.mjs 5k-verde/server/middleware/*.tests.mjs 5k-verde/web/js/*.tests.mjs
+node --test 5k-verde/server/index.tests.mjs 5k-verde/server/routes/*.tests.mjs 5k-verde/server/services/*.tests.mjs 5k-verde/server/schemas/*.tests.mjs 5k-verde/server/middleware/*.tests.mjs 5k-verde/server/repositories/*.tests.mjs 5k-verde/web/js/*.tests.mjs
 ```
 
 Runbook de despliegue y operación: `docs/runbooks/5k-verde.md`.

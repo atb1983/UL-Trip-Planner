@@ -25,12 +25,17 @@ Este documento se ha contrastado con el código real de `5k-verde/`. Resumen:
 - PR-5KV-10: limpieza de buckets caducados en el rate limiter; runbook de despliegue/operación en `docs/runbooks/5k-verde.md`.
 - Tests añadidos: QR, tracks de recorrido, rate limit, DTO público sin PII/secretos, `publicUser` sin campos sensibles.
 
+**Implementado en la continuación de PRs**
+- Repositorios reales `users.repo.mjs` y `events.repo.mjs`, usados por auth, rutas públicas, campo, sync y recálculo, con tests de contrato (modelos falsos).
+- Rate limiter con almacén compartido opcional en Mongo (`FIVEK_VERDE_RATE_LIMIT_STORE=mongo`, colección `fivek_verde_rate_limits`, TTL en `resetAt`, fallback a memoria).
+
 **Pendiente (PR-5KV-14)**
-- Contenido real de patrocinadores, contacto, instalaciones, café, transporte y pasos del recorrido.
+- Contenido real de contacto, instalaciones, café, transporte y pasos del recorrido (primer patrocinador: Cirineos Running Club).
 - Tabla oficial licenciada de age grade (los valores actuales son aproximados y no sirven para producción).
-- Repositorios dedicados (`repositories/*.mjs` son stubs vacíos) y tests de integración con MongoDB real.
+- Tests de integración con MongoDB real y monitorización de abuso.
 - E2E y smoke tests en Render.
-- Rate limiter en memoria por instancia: en varias instancias/procesos hace falta un almacén compartido.
+- Credenciales reales de Apple/Google Wallet y prueba en dispositivos.
+- Revisión legal RGPD/LOPDGDD.
 
 ## 1. Resumen
 
@@ -99,7 +104,7 @@ Express no es `strict routing`: las rutas con y sin barra final resuelven salvo 
 Controles:
 - Búsqueda en vivo (`nombre`, `runnerId`, club) — implementada.
 - Orden: posición, *age grade*, tiempo, posición por género — implementado.
-- Densidad: `Detallada` / `Compacta` — pendiente PR-5KV-13.
+- Densidad: `Detallada` / `Compacta`.
 - Ayuda (`?`) explicando *Age Grade*, hitos, PB y *First Timer* — pendiente PR-5KV-13.
 
 | Columna | Principal | Subdato (vista detallada) |
@@ -463,7 +468,7 @@ Calculada con `birthYear`, `gender` y fecha del evento en la zona horaria del ev
     schemas/                  # auth, profile, sync, course-config (Zod)
     models/                   # FiveKVerdeUser, FiveKVerdeEvent, FiveKVerdeAuditLog
     middleware/               # field-auth.mjs, rate-limit.mjs
-    repositories/             # events.repo.mjs, users.repo.mjs (stubs vacíos, pendiente PR-5KV-14)
+    repositories/             # events.repo.mjs, users.repo.mjs (+ tests de contrato)
     *.tests.mjs               # tests unitarios con node:test
   web/
     *.html                    # páginas públicas, auth, admin
@@ -503,12 +508,16 @@ EMAIL_FROM="5K Verde <no-reply@example.com>"
 # App
 NODE_ENV=production
 APP_BASE_URL=https://trip-dialed-app.onrender.com
+
+# Opcional: rate limits compartidos entre instancias (Mongo TTL)
+FIVEK_VERDE_RATE_LIMIT_STORE=mongo
 ```
 
 Notas:
 - `FIVEK_VERDE_ADMIN_EMAIL` figuraba en versiones anteriores de la spec, pero el código no lo lee; usar `FIVEK_VERDE_VOLUNTEER_EMAIL` (o `ADMIN_EMAIL` como fallback).
 - `FIVEK_VERDE_FIELD_TOKEN_SECRET` cae a `FIVEK_VERDE_JWT_SECRET` si no se define; en producción definir ambos separados.
 - `NODE_ENV=production` es obligatorio para cookie `secure` y Turnstile fail-closed.
+- `FIVEK_VERDE_RATE_LIMIT_STORE=mongo` activa el almacén compartido de rate limits en la colección `fivek_verde_rate_limits`; si no se define, usa memoria por instancia.
 
 ## 12. Plan de rollout recomendado
 
@@ -566,7 +575,8 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] `GET /api/5k-verde/config`, `/summary`, `/results`, `/results/latest`, `/results/:date` (valida fecha real), `/events/:editionNumber`, `/parkrunner/:runnerId`, `/course`.
 - [x] Frontend básico: landing, historial, detalle por fecha, perfil, curso.
 - [x] Búsqueda y orden en vivo en la tabla de detalle (`event-table.js`, con tests).
-- [ ] Densidad `Detallada`/`Compacta`, ayuda `?`, estados vacíos finos y tests E2E.
+- [x] Densidad `Detallada`/`Compacta`, ayuda `?` y estados vacíos.
+- [ ] Tests E2E.
 
 ### PR-5KV-05 — Campo: auth PIN y sincronización idempotente (DONE parcial)
 - [x] Verify PIN voluntario/admin -> token de campo con scope/expiración; PIN comparado en tiempo constante; `env` inyectado.
@@ -618,9 +628,9 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] `sessionVersion` para invalidar sesiones; PIN en tiempo constante; límites de esquema alineados.
 - [x] Tests unitarios de servicios/schemas + smoke test de router (validación/auth sin DB).
 - [x] Rate limiter poda buckets caducados y tiene helper de reset + tests (`rate-limit.tests.mjs`).
+- [x] Rate limiter con almacén compartido opcional en Mongo (`rate-limit-store.mjs`, TTL, fallback a memoria, tests).
 - [x] Runbook de despliegue/env/operación en `docs/runbooks/5k-verde.md`.
-- [ ] Rate limiter con almacén compartido para multi-instancia.
-- [ ] Auditoría completa / logs redactados específicos 5K Verde.
+- [ ] Monitorización de abuso y auditoría completa / logs redactados específicos 5K Verde.
 - [ ] Smoke tests en Render.
 
 ### PR-5KV-11 — Sesión, validación y hardening de auth (DONE)
@@ -652,8 +662,8 @@ Estado: `TODO` / `DOING` / `DONE`.
 ### PR-5KV-14 — Lanzamiento y operación (DOING)
 - [x] Docs de despliegue, variables de entorno y runbook de correcciones (`docs/runbooks/5k-verde.md`).
 - [ ] Tabla de age grade licenciada con fuente/licencia en el repo.
-- [ ] Repositorios reales (`users.repo`, `events.repo`) y tests con MongoDB.
-- [ ] Rate limit compartido/multi-instancia y monitorización de abuso.
+- [x] Repositorios reales (`users.repo`, `events.repo`) con tests de contrato; integración con MongoDB real pendiente.
+- [x] Rate limit compartido opcional (`FIVEK_VERDE_RATE_LIMIT_STORE=mongo`) con tests; monitorización de abuso pendiente.
 - [ ] Tests E2E de campo offline/sync y smoke tests en Render.
 - [ ] Contenido real del recorrido: patrocinadores, contacto, instalaciones, café, transporte y pasos.
 - [ ] Revisión legal RGPD/LOPDGDD, cookies y salvaguarda.

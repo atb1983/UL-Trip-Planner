@@ -2,6 +2,7 @@ import express from 'express';
 import bcrypt from 'bcrypt';
 import { registerSchema, loginSchema, runnerIdSchema } from '../schemas/auth.schemas.mjs';
 import { createSimpleRateLimit } from '../middleware/rate-limit.mjs';
+import { createRateLimitStore } from '../middleware/rate-limit-store.mjs';
 import { verifyTurnstileToken } from '../services/turnstile.service.mjs';
 import { profileUpdateSchema, passwordChangeSchema, forgotPasswordSchema, resetPasswordSchema } from '../schemas/profile.schemas.mjs';
 import {
@@ -16,7 +17,7 @@ import {
   createPasswordResetToken,
   resetPasswordWithToken,
 } from '../services/auth.service.mjs';
-import { FiveKVerdeUser } from '../models/FiveKVerdeUser.mjs';
+import { usersRepo } from '../repositories/users.repo.mjs';
 import { walletAvailability, walletBaseUrl, buildGoogleWalletSaveUrl, createApplePass } from '../services/wallet.service.mjs';
 
 const COOKIE = '5kverde_session';
@@ -37,10 +38,7 @@ function createRequireUser(env) {
     const payload = verifyUserToken(token, env);
     if (!payload?.sub) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
     try {
-      const user = await FiveKVerdeUser.findOne(
-        { normalizedRunnerId: String(payload.sub).toLowerCase() },
-        { normalizedRunnerId: 1, sessionVersion: 1 }
-      ).lean();
+      const user = await usersRepo.findAuthState(String(payload.sub).toLowerCase());
       if (!user || !isTokenValidForUser(payload, user)) {
         return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
       }
@@ -65,15 +63,16 @@ export function createAuthRoutes(deps = {}) {
   const router = express.Router();
   const env = deps.env || process.env;
   const requireUser = createRequireUser(env);
-  const authLimit = createSimpleRateLimit({ windowMs: 60_000, max: 20, keyPrefix: '5kv-auth' });
-  const forgotLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 10, keyPrefix: '5kv-forgot' });
-  const walletLimit = createSimpleRateLimit({ windowMs: 60_000, max: 60, keyPrefix: '5kv-wallet' });
+  const rateStore = createRateLimitStore(env);
+  const authLimit = createSimpleRateLimit({ windowMs: 60_000, max: 20, keyPrefix: '5kv-auth', store: rateStore });
+  const forgotLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 10, keyPrefix: '5kv-forgot', store: rateStore });
+  const walletLimit = createSimpleRateLimit({ windowMs: 60_000, max: 60, keyPrefix: '5kv-wallet', store: rateStore });
 
   router.get('/auth/check-id/:runnerId', authLimit, async (req, res) => {
     const parsed = runnerIdSchema.safeParse(req.params.runnerId);
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_RUNNER_ID' });
     const normalized = parsed.data.toLowerCase();
-    const exists = await FiveKVerdeUser.findOne({ normalizedRunnerId: normalized }).lean();
+    const exists = await usersRepo.findByNormalizedRunnerId(normalized);
     if (!exists) return res.json({ ok: true, available: true, suggestions: [] });
     const base = parsed.data;
     const suggestions = [`${base}5k`, `${base}_verde`, `${base}26`].slice(0, 3);
@@ -207,11 +206,7 @@ export function createAuthRoutes(deps = {}) {
     const update = { ...parsed.data };
     if (update.email === undefined) delete update.email;
     try {
-      const user = await FiveKVerdeUser.findOneAndUpdate(
-        { normalizedRunnerId: String(req.fivekUser.sub).toLowerCase() },
-        { $set: update },
-        { new: true, runValidators: true }
-      ).lean();
+      const user = await usersRepo.updateProfile(String(req.fivekUser.sub).toLowerCase(), update);
       if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       return res.json({ ok: true, user: publicUser(user) });
     } catch {
@@ -222,13 +217,13 @@ export function createAuthRoutes(deps = {}) {
   router.put('/me/password', requireUser, async (req, res) => {
     const parsed = passwordChangeSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
-    const user = await FiveKVerdeUser.findOne({ normalizedRunnerId: String(req.fivekUser.sub).toLowerCase() }).select('+passwordHash');
+    const user = await usersRepo.findByNormalizedRunnerIdWithPassword(String(req.fivekUser.sub).toLowerCase());
     if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
     const ok = await bcrypt.compare(String(parsed.data.currentPassword), String(user.passwordHash || ''));
     if (!ok) return res.status(401).json({ ok: false, error: 'INVALID_CREDENTIALS' });
     user.passwordHash = await bcrypt.hash(String(parsed.data.newPassword), 12);
     user.sessionVersion = Number(user.sessionVersion || 0) + 1;
-    await user.save();
+    await usersRepo.saveUser(user);
     // Re-issue only the current cookie; other sessions carry the old version.
     res.cookie(COOKIE, sessionPayload(user, env), cookieOptions(env));
     return res.json({ ok: true });

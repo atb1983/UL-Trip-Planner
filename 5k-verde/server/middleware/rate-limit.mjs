@@ -15,22 +15,38 @@ export function resetSimpleRateLimits() {
   lastPrune = 0;
 }
 
-export function createSimpleRateLimit({ windowMs = 60_000, max = 30, keyPrefix = 'rl' } = {}) {
+function incrementMemory(key, windowMs, now) {
+  pruneExpired(now);
+  const entry = buckets.get(key);
+  if (!entry || entry.resetAt <= now) {
+    const next = { count: 1, resetAt: now + windowMs };
+    buckets.set(key, next);
+    return next;
+  }
+  entry.count += 1;
+  return entry;
+}
+
+function respondWithLimit(res, next, entry, max, now, windowMs) {
+  if (!entry || entry.count > max) {
+    const resetAt = entry?.resetAt || now + windowMs;
+    res.setHeader('Retry-After', Math.max(1, Math.ceil((resetAt - now) / 1000)));
+    return res.status(429).json({ ok: false, error: 'RATE_LIMITED' });
+  }
+  return next();
+}
+
+export function createSimpleRateLimit({ windowMs = 60_000, max = 30, keyPrefix = 'rl', store = null } = {}) {
   return function rateLimit(req, res, next) {
     const now = Date.now();
-    pruneExpired(now);
     const ip = String(req.ip || req.socket?.remoteAddress || 'unknown');
     const key = `${keyPrefix}:${ip}`;
-    const entry = buckets.get(key);
-    if (!entry || entry.resetAt <= now) {
-      buckets.set(key, { count: 1, resetAt: now + windowMs });
-      return next();
+    if (!store) {
+      return respondWithLimit(res, next, incrementMemory(key, windowMs, now), max, now, windowMs);
     }
-    entry.count += 1;
-    if (entry.count > max) {
-      res.setHeader('Retry-After', Math.ceil((entry.resetAt - now) / 1000));
-      return res.status(429).json({ ok: false, error: 'RATE_LIMITED' });
-    }
-    return next();
+    Promise.resolve()
+      .then(() => store.increment(key, { windowMs, now }))
+      .then((entry) => respondWithLimit(res, next, entry, max, now, windowMs))
+      .catch(() => respondWithLimit(res, next, incrementMemory(key, windowMs, now), max, now, windowMs));
   };
 }

@@ -4,7 +4,7 @@
 
 - Pages: `/5k-verde`
 - API: `/api/5k-verde`
-- Collections: `fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`
+- Collections: `fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`, `fivek_verde_rate_limits` (only with shared limiter store)
 - Course content: `5k-verde/data/course-config.json`
 - Spec: `docs/5k-verde-spec.md`
 
@@ -39,6 +39,9 @@ FIVEK_VERDE_GOOGLE_WALLET_ISSUER_ID=<Google Wallet issuer ID>
 FIVEK_VERDE_GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL=<service account email>
 FIVEK_VERDE_GOOGLE_WALLET_PRIVATE_KEY=<service account private key PEM or base64>
 FIVEK_VERDE_GOOGLE_WALLET_CLASS_ID=<issuerId>.5kverde_runner
+
+# Optional: shared multi-instance rate limits (Mongo TTL collection).
+FIVEK_VERDE_RATE_LIMIT_STORE=mongo
 ```
 
 Notes:
@@ -46,6 +49,7 @@ Notes:
 - If `TURNSTILE_SECRET_KEY` is missing in production, register/forgot-password/volunteer fail closed.
 - `NODE_ENV=production` enables `secure` cookies.
 - Wallet passes are optional. If Apple or Google credentials are missing, the matching button is hidden; `/5k-verde/me` still shows the QR and PNG download. The Google Generic pass class named by `FIVEK_VERDE_GOOGLE_WALLET_CLASS_ID` must exist in Google Wallet Console. Apple signing uses the `openssl` CLI to create the PKCS#7 detached signature.
+- Rate limits use memory per instance by default. Set `FIVEK_VERDE_RATE_LIMIT_STORE=mongo` for a shared Mongo store (`fivek_verde_rate_limits`, TTL on `resetAt`). If Mongo is not connected, the limiter falls back to memory.
 - Rotate PINs and secrets with the process in `docs/runbooks/secret-rotation.md`; existing user sessions become invalid only when a user changes/resets their password (`sessionVersion`).
 
 ## 2. Deploy and smoke check
@@ -57,7 +61,7 @@ Notes:
    - `GET /api/5k-verde/summary` returns `ok: true`.
 3. Open `/5k-verde` and check:
    - Header/footer render, legal links resolve, sponsor area is reserved.
-   - `/5k-verde/course` shows the OSM/Leaflet map and start/finish markers.
+   - `/5k-verde/course` shows the satellite map (Esri/Leaflet), route, km markers, direction arrows and start/finish markers.
    - `/5k-verde/results/` loads history or the empty state.
    - Content shows: Saturdays at 9:00, dirt paths (not a park), car warning, dogs allowed, timed event, and QR print/mobile reminder.
 4. Auth check: register or log in, open `/5k-verde/me`, confirm the QR image and PNG download work. If wallet credentials are configured, confirm the Apple Wallet / Google Wallet buttons appear and test the pass on a real device.
@@ -95,7 +99,7 @@ Check the response `recalc` counts and verify the event page. If audit write fai
 ### Run tests
 
 ```bash
-node --test 5k-verde/server/index.tests.mjs 5k-verde/server/routes/public.routes.tests.mjs 5k-verde/server/services/*.tests.mjs 5k-verde/server/schemas/*.tests.mjs 5k-verde/server/middleware/*.tests.mjs 5k-verde/web/js/*.tests.mjs
+node --test 5k-verde/server/index.tests.mjs 5k-verde/server/routes/*.tests.mjs 5k-verde/server/services/*.tests.mjs 5k-verde/server/schemas/*.tests.mjs 5k-verde/server/middleware/*.tests.mjs 5k-verde/server/repositories/*.tests.mjs 5k-verde/web/js/*.tests.mjs
 npx eslint 5k-verde/server 5k-verde/web/js/main.js 5k-verde/web/js/event-table.js 5k-verde/web/js/qr.js 5k-verde/web/js/course-track.js
 ```
 
@@ -103,15 +107,15 @@ npx eslint 5k-verde/server 5k-verde/web/js/main.js 5k-verde/web/js/event-table.j
 
 - **Suspected PIN leak:** rotate `FIVEK_VERDE_VOLUNTEER_PIN` / `FIVEK_VERDE_ADMIN_PIN` and restart. Field tokens expire after 12 h; for immediate revocation rotate `FIVEK_VERDE_FIELD_TOKEN_SECRET` (all field tokens become invalid).
 - **Suspected user session leak:** ask the user to change their password (or use reset); `sessionVersion` invalidates old cookies. Rotating `FIVEK_VERDE_JWT_SECRET` invalidates all user sessions.
-- **Abuse / rate limiting:** buckets are in memory per instance. Restarting clears them. For multi-instance deployments, move rate limiting to a shared store (Redis/Mongo) before relying on it operationally (PR-5KV-14).
+- **Abuse / rate limiting:** by default buckets are in memory per instance and restarting clears them. Set `FIVEK_VERDE_RATE_LIMIT_STORE=mongo` for multi-instance deployments; the store falls back to memory if Mongo is not connected.
 - **Turnstile outage:** registration/forgot-password/volunteer return generic errors/fail closed; users can still log in and view results.
 - **Bad event data:** use the admin correction route; avoid direct collection edits unless you also run the recalc logic.
 
 ## 5. Known limitations (tracked in PR-5KV-14)
 
 - Age-grade table in `5k-verde/data/ageGradeStandards.json` is approximate; replace with licensed standards before launch.
-- Rate limiter is per-instance and in memory.
-- `5k-verde/server/repositories/*.mjs` are still empty stubs; routes/services read Mongoose models directly.
+- Repositories (`users.repo`, `events.repo`) have contract tests with fake models; real MongoDB integration tests are still pending.
+- Shared rate-limit store needs `FIVEK_VERDE_RATE_LIMIT_STORE=mongo`; abuse monitoring is still pending.
 - Course content fields (facilities, coffee, transport, contact email) still need real values. First sponsor is loaded: Cirineos Running Club (`https://cirineosrunningclub.es/`, local logo `5k-verde/web/assets/logo-cirineos.png`).
 - No end-to-end or Render smoke automation yet.
 - Apple/Google Wallet passes are tested with unit tests only; real Apple certificates and a Google Wallet service account are required for device testing.

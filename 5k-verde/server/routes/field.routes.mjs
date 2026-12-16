@@ -1,13 +1,14 @@
 import express from 'express';
 import { z } from 'zod';
 import { createSimpleRateLimit } from '../middleware/rate-limit.mjs';
+import { createRateLimitStore } from '../middleware/rate-limit-store.mjs';
 import { syncEventSchema, adminEventUpdateSchema } from '../schemas/sync.schemas.mjs';
 import { createFieldAuthMiddleware } from '../middleware/field-auth.mjs';
 import { signFieldToken, verifyPin } from '../services/field-auth.service.mjs';
 import { syncEventDraft, assertUniqueFinishers, buildFinisherDocs } from '../services/sync.service.mjs';
 import { recalcAllStats } from '../services/recalc.service.mjs';
-import { FiveKVerdeEvent } from '../models/FiveKVerdeEvent.mjs';
-import { FiveKVerdeUser } from '../models/FiveKVerdeUser.mjs';
+import { eventsRepo } from '../repositories/events.repo.mjs';
+import { usersRepo } from '../repositories/users.repo.mjs';
 import { FiveKVerdeAuditLog } from '../models/FiveKVerdeAuditLog.mjs';
 
 const verifyPinSchema = z.object({
@@ -19,9 +20,10 @@ export function createFieldRoutes(deps = {}) {
   const router = express.Router();
   const env = deps.env || process.env;
   const { requireFieldAuth, requireAdminFieldAuth } = createFieldAuthMiddleware(env);
-  const pinLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 20, keyPrefix: '5kv-pin' });
-  const syncLimit = createSimpleRateLimit({ windowMs: 60_000, max: 30, keyPrefix: '5kv-sync' });
-  const adminLimit = createSimpleRateLimit({ windowMs: 60_000, max: 20, keyPrefix: '5kv-admin' });
+  const rateStore = createRateLimitStore(env);
+  const pinLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 20, keyPrefix: '5kv-pin', store: rateStore });
+  const syncLimit = createSimpleRateLimit({ windowMs: 60_000, max: 30, keyPrefix: '5kv-sync', store: rateStore });
+  const adminLimit = createSimpleRateLimit({ windowMs: 60_000, max: 20, keyPrefix: '5kv-admin', store: rateStore });
 
   router.post('/volunteer-auth/verify', pinLimit, (req, res) => {
     const parsed = verifyPinSchema.safeParse(req.body || {});
@@ -42,7 +44,7 @@ export function createFieldRoutes(deps = {}) {
 
   router.get('/field/runners', requireFieldAuth, async (_req, res) => {
     try {
-      const users = await FiveKVerdeUser.find({}, { runnerId: 1, firstName: 1, lastName: 1, showFullName: 1 }).sort({ runnerId: 1 }).lean();
+      const users = await usersRepo.listFieldRunners();
       const runners = users.map((u) => {
         const full = [u.firstName, u.lastName].filter(Boolean).join(' ').trim();
         return { runnerId: u.runnerId, displayName: (u.showFullName && full) ? full : `@${u.runnerId}` };
@@ -72,14 +74,12 @@ export function createFieldRoutes(deps = {}) {
     const parsed = adminEventUpdateSchema.safeParse({ ...req.body, editionNumber });
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY', issues: parsed.error.issues?.slice(0, 20) });
     try {
-      const ev = await FiveKVerdeEvent.findOne({ editionNumber });
+      const ev = await eventsRepo.findByEditionNumber(editionNumber);
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
 
       const finishersInput = Array.isArray(parsed.data.finishers) ? parsed.data.finishers : [];
       const runnerIds = assertUniqueFinishers(finishersInput);
-      const users = runnerIds.length
-        ? await FiveKVerdeUser.find({ normalizedRunnerId: { $in: runnerIds } }).lean()
-        : [];
+      const users = await usersRepo.findByNormalizedRunnerIds(runnerIds);
       const byNorm = new Map(users.map((u) => [String(u.normalizedRunnerId), u]));
 
       ev.date = new Date(parsed.data.date);
@@ -90,7 +90,7 @@ export function createFieldRoutes(deps = {}) {
       ev.notes = parsed.data.notes || '';
       ev.finishers = buildFinisherDocs(finishersInput, byNorm, ev.distanceKm);
       ev.status = 'corrected';
-      await ev.save();
+      await eventsRepo.saveEvent(ev);
 
       const stats = await recalcAllStats();
       try {
