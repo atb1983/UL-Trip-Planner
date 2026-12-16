@@ -69,6 +69,27 @@ test('usersRepo finds, creates, and updates runner documents', async () => {
   assert.equal(model.calls.find((c) => c.op === 'create').data.passwordHash, 'hash');
 });
 
+test('usersRepo upsertSimulatedRunner sets simulated once and uses upsert options', async () => {
+  let captured = null;
+  const Model = {
+    findOneAndUpdate(filter, update, options) {
+      captured = { filter, update, options };
+      return { lean: async () => ({ runnerId: 'SIM01', simulated: true }) };
+    },
+  };
+  const repo = createUsersRepo(Model);
+  await repo.upsertSimulatedRunner({
+    runnerId: 'SIM01', normalizedRunnerId: 'sim01', passwordHash: 'hash', simulated: true, gender: 'Female', simulatedBaseRuns: 9,
+  });
+  assert.equal(captured.filter.normalizedRunnerId, 'sim01');
+  assert.equal(captured.filter.simulated, true);
+  assert.equal(captured.update.$set.simulated, true);
+  assert.equal(captured.update.$setOnInsert.simulated, undefined);
+  assert.equal(captured.update.$setOnInsert.passwordHash, 'hash');
+  assert.equal(captured.options.upsert, true);
+  assert.equal(captured.options.returnDocument, 'after');
+});
+
 test('usersRepo handles batch lookups, field runners, reset queries, and saves', async () => {
   const model = fakeModel([
     { runnerId: 'Ana', normalizedRunnerId: 'ana', email: 'ana@example.com' },

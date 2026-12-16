@@ -20,6 +20,9 @@ const verifyPinSchema = z.object({
 const auditQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional().default(50),
 });
+const auditPruneSchema = z.object({
+  olderThanDays: z.coerce.number().int().min(1).max(3650).optional(),
+});
 
 export function createFieldRoutes(deps = {}) {
   const router = express.Router();
@@ -145,6 +148,23 @@ export function createFieldRoutes(deps = {}) {
       }
       logFiveKEvent('field.admin_correct_failed', { code: 'ADMIN_UPDATE_FAILED' });
       return res.status(500).json({ ok: false, error: 'ADMIN_UPDATE_FAILED' });
+    }
+  });
+
+  router.post('/admin/audit-logs/prune', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    const parsed = auditPruneSchema.safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    const envDays = Number(env.FIVEK_VERDE_AUDIT_RETENTION_DAYS);
+    const days = parsed.data.olderThanDays
+      ?? (Number.isInteger(envDays) && envDays >= 1 && envDays <= 3650 ? envDays : 180);
+    try {
+      const result = await auditRepo.pruneOlderThan(days);
+      const deleted = Number(result?.deletedCount || 0);
+      logFiveKEvent('admin.audit_pruned', { days, deleted });
+      return res.json({ ok: true, olderThanDays: days, deleted });
+    } catch {
+      logFiveKEvent('admin.audit_prune_failed', { code: 'AUDIT_PRUNE_FAILED' });
+      return res.status(500).json({ ok: false, error: 'AUDIT_PRUNE_FAILED' });
     }
   });
 

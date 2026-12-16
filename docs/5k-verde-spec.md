@@ -28,6 +28,10 @@ Este documento se ha contrastado con el código real de `5k-verde/`. Resumen:
 **Implementado en la continuación de PRs**
 - Repositorios reales `users.repo.mjs` y `events.repo.mjs`, usados por auth, rutas públicas, campo, sync y recálculo, con tests de contrato (modelos falsos).
 - Rate limiter con almacén compartido opcional en Mongo (`FIVEK_VERDE_RATE_LIMIT_STORE=mongo`, colección `fivek_verde_rate_limits`, TTL en `resetAt`, fallback a memoria).
+- Flujo de campo reorganizado: ficha **Datos del evento** (curso, edición, fecha, voluntarios, notas) que se colapsa al aceptar, pestañas **Cronómetro / Llegadas / Escáner QR**, tabla de llegadas editable (posición, tiempo `mm:ss`/segundos, runner, token), selector de evento/recorrido (`GET /courses`), diálogos compartidos de confirmación/error, sesión con cierre y service worker network-first para HTML/JS y cache-first para CSS.
+- Simulación admin con perfiles `SIM01`–`SIM08` (nombre, género, edad, club, carreras previas, PB e hitos), corrección admin al sobrescribir una edición existente y enlace de filas de auditoría/historial a la página pública del evento.
+- Recuperación de contraseña corregida (esquema de `forgot-password` y host local del enlace), validación de registro sin Turnstile configurado, y nombre del recorrido con enlace en el detalle de evento.
+- Índices finales en modelos 5K (`email`, `simulated`, `date+editionNumber`, `createdAt`, `targetType+targetId`), retención de auditoría configurable (`FIVEK_VERDE_AUDIT_RETENTION_DAYS`) y endpoint admin `POST /admin/audit-logs/prune`.
 
 **Pendiente (PR-5KV-14)**
 - Contenido real de contacto, instalaciones, café, transporte y pasos del recorrido (primer patrocinador: Cirineos Running Club).
@@ -558,7 +562,8 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] DTOs públicos básicos en rutas (sin email ni secretos en perfiles públicos).
 - [x] Tests unitarios de schemas (auth/profile/sync/course-config).
 - [x] Repositorios separados reales (`events.repo.mjs`, `users.repo.mjs`) con tests de contrato.
-- [ ] Índices finales y tests de repos con DB.
+- [x] Índices finales en modelos (`email`, `simulated`, `date+editionNumber`, `createdAt`, `targetType+targetId`) con test.
+- [ ] Tests de repositorio con MongoDB real.
 
 ### PR-5KV-03 — Auth de corredor (DONE parcial)
 - [x] Registro/login/logout con cookie HMAC `HttpOnly` (nombre `5kverde_session`).
@@ -577,6 +582,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Búsqueda y orden en vivo en la tabla de detalle (`event-table.js`, con tests).
 - [x] Densidad `Detallada`/`Compacta`, ayuda `?` y estados vacíos.
 - [x] Tests E2E de tabla de resultados (ayuda, densidad, búsqueda, orden), registro, recorrido con mapa/km/flechas/patrocinador y campo offline/sync (`e2e/fivek-verde.spec.mjs`).
+- [x] `GET /api/5k-verde/courses` y selector de evento/recorrido; nombre del recorrido y enlace en el detalle del evento; filas del historial y auditoría pulsables.
 
 ### PR-5KV-05 — Campo: auth PIN y sincronización idempotente (DONE parcial)
 - [x] Verify PIN voluntario/admin -> token de campo con scope/expiración; PIN comparado en tiempo constante; `env` inyectado.
@@ -585,6 +591,8 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] `PUT /admin/events/:editionNumber` (solo admin) reutiliza el constructor de finishers, marca `corrected`, audita `event.correct` y recalcula.
 - [x] Rate limit en verify PIN, sync (30/min) y admin update (20/min).
 - [x] Tests unitarios de fingerprint/dedupe/normalización y schemas.
+- [x] Admin puede sobrescribir una edición existente desde sync (corrección auditada); voluntarios siguen recibiendo `EDITION_CONFLICT`.
+- [x] `POST /admin/simulate-runners` siembra perfiles `SIM01`–`SIM08` y evita sobrescribir cuentas reales con esos IDs.
 - [ ] Tests de integración de idempotencia/conflictos/permisos con MongoDB real.
 
 ### PR-5KV-06 — Estadísticas y recálculo (DONE parcial)
@@ -616,6 +624,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Limpiar stubs TODO (`stopwatch.js`, `qr-scanner.js`, `middleware/turnstile.mjs`) y cachear los módulos JS en el service worker (v2).
 - [x] Checklist manual de campo offline/sync en `docs/runbooks/5k-verde.md`.
 - [x] E2E automatizado de campo offline/sync y simulación de evento completada por admin (8 corredores ficticios y envío) (`e2e/fivek-verde.spec.mjs`).
+- [x] Ficha de evento colapsable, pestañas Cronómetro/Llegadas/Escáner QR, edición en línea de posición/tiempo/runner/token, diálogos de confirmación/error y service worker con CSS cache-first para evitar FOUC.
 
 ### PR-5KV-09 — Email y formularios (DOING)
 - [x] Hook de email para reset password (usa `emailService` del servidor).
@@ -634,7 +643,8 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Runbook de despliegue/env/operación en `docs/runbooks/5k-verde.md`.
 - [x] Logs operativos 5K redactados (`log.service.mjs`, eventos `5kverde.*`, sin runnerId/email/token) y tests.
 - [x] Bloqueos de rate limit registrados (`5kverde.rate_limit.blocked`) y visor de auditoría admin (`GET /admin/audit-logs` + UI en modo campo).
-- [ ] Alertas/monitorización externa y política de retención de auditoría.
+- [x] Política de retención de auditoría (`FIVEK_VERDE_AUDIT_RETENTION_DAYS`, default 180) y endpoint admin `POST /admin/audit-logs/prune` con test de repositorio.
+- [ ] Alertas/monitorización externa.
 - [x] Script de smoke reutilizable (`scripts/smoke-5k-verde.mjs`, `npm run smoke:5k-verde`) probado en local.
 - [ ] Ejecutar smoke contra Render tras desplegar.
 
@@ -669,7 +679,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [ ] Tabla de age grade licenciada con fuente/licencia en el repo.
 - [x] Repositorios reales (`users.repo`, `events.repo`) con tests de contrato; integración con MongoDB real pendiente.
 - [x] Rate limit compartido opcional (`FIVEK_VERDE_RATE_LIMIT_STORE=mongo`) con tests; monitorización de abuso pendiente.
-- [ ] Tests E2E de campo offline/sync y smoke tests en Render.
+- [x] Tests E2E de campo offline/sync, simulación, reset y recorridos (`e2e/fivek-verde.spec.mjs`); [ ] smoke tests en Render.
 - [ ] Contenido real del recorrido: patrocinadores, contacto, instalaciones, café, transporte y pasos.
 - [ ] Revisión legal RGPD/LOPDGDD, cookies y salvaguarda.
 - [ ] Configurar credenciales reales de Apple Wallet y Google Wallet y probar los pases en dispositivos.

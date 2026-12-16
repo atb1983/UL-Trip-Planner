@@ -42,6 +42,9 @@ FIVEK_VERDE_GOOGLE_WALLET_CLASS_ID=<issuerId>.5kverde_runner
 
 # Optional: shared multi-instance rate limits (Mongo TTL collection).
 FIVEK_VERDE_RATE_LIMIT_STORE=mongo
+
+# Optional: audit retention in days (default 180, used by the prune route).
+FIVEK_VERDE_AUDIT_RETENTION_DAYS=180
 ```
 
 Notes:
@@ -51,6 +54,7 @@ Notes:
 - `NODE_ENV=production` enables `secure` cookies.
 - Wallet passes are optional. If Apple or Google credentials are missing, the matching button is hidden; `/5k-verde/me` still shows the QR and PNG download. The Google Generic pass class named by `FIVEK_VERDE_GOOGLE_WALLET_CLASS_ID` must exist in Google Wallet Console. Apple signing uses the `openssl` CLI to create the PKCS#7 detached signature.
 - Rate limits use memory per instance by default. Set `FIVEK_VERDE_RATE_LIMIT_STORE=mongo` for a shared Mongo store (`fivek_verde_rate_limits`, TTL on `resetAt`). If Mongo is not connected, the limiter falls back to memory.
+- Audit logs are kept indefinitely unless pruned. `FIVEK_VERDE_AUDIT_RETENTION_DAYS` (default 180) sets the retention window for `POST /api/5k-verde/admin/audit-logs/prune`; the endpoint requires an admin field token and CSRF. Run it on a schedule (Render cron job or manual operation); `createdAt` is indexed for pruning.
 - Operational logs use `[OPERATIONAL]` with events `5kverde.*`. They never include runner IDs, emails, tokens, passwords or coordinates. Password reset and volunteer emails are built by `5k-verde/server/services/email.service.mjs` with escaped HTML.
 - Rotate PINs and secrets with the process in `docs/runbooks/secret-rotation.md`; existing user sessions become invalid only when a user changes/resets their password (`sessionVersion`).
 
@@ -119,6 +123,10 @@ npx eslint 5k-verde/server 5k-verde/web/js/main.js 5k-verde/web/js/event-table.j
 ### Review recent audit logs (admin)
 
 Sign in to `/5k-verde/admin` with the admin PIN. The **Auditoría reciente** section shows the latest audit entries (event sync and admin corrections) from `GET /api/5k-verde/admin/audit-logs?limit=20`. The endpoint requires an admin field token and caps `limit` at 100.
+
+### Prune old audit logs (admin)
+
+Use `POST /api/5k-verde/admin/audit-logs/prune` with an admin field token and CSRF token. Send `{ "olderThanDays": 30 }` to override the configured retention window. It returns `{ "ok": true, "olderThanDays": 30, "deleted": N }` and records the safe `5kverde.admin.audit_pruned` operational event. Run it via a Render cron job or manually after reviewing the audit page.
 
 ### Simulate a completed event (admin)
 
