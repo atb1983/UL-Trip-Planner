@@ -41,7 +41,7 @@ Este documento se ha contrastado con el código real de `5k-verde/`. Resumen:
 - Credenciales reales de Apple/Google Wallet y prueba en dispositivos.
 - Revisión legal RGPD/LOPDGDD.
 
-**Pendiente (PR-5KV-15 — multi-recorrido / multi-evento)**
+**Pendiente (PR-5KV-15 — multi-recorrido / multi-evento) (DOING)**
 - Soportar **múltiples recorridos/cursos** (no solo Ciudad Real - Playa Park): modelo/config por curso (`slug`, nombre, ubicación, distancia, mapa, seguridad, instalaciones), páginas y API por slug (`/course/:slug`, `/course/:slug/results/...`), y selector de curso en admin/campo.
 - Asociar cada evento/edición a un `courseSlug`/`courseId` y filtrar resultados/historial por curso; evitar asumir un único curso en UI, enlaces, sync y stats.
 - Índice/listado público de cursos (`/courses` o equivalente) y navegación entre cursos.
