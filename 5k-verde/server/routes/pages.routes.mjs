@@ -66,6 +66,9 @@ export function createPageRoutes(_deps = {}) {
   router.get('/news', (_req, res) => res.redirect(302, `/5k-verde/course/${def()}/news/`));
   router.get('/course/:slug/news', page('news.html'));
   router.get('/course/:slug/news/', page('news.html'));
+  router.get('/walk', (_req, res) => res.redirect(302, `/5k-verde/course/${def()}/walk/`));
+  router.get('/course/:slug/walk', page('walk.html'));
+  router.get('/course/:slug/walk/', page('walk.html'));
   router.get('/about', page('about.html'));
   router.get('/privacy', page('privacy.html'));
   router.get('/cookies', page('cookies.html'));

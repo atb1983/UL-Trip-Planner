@@ -1019,9 +1019,42 @@ function fmtDateTime(iso) {
   return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString('es-ES');
 }
 
+async function loadAdminNews() {
+  const host = $('admin-news-list');
+  if (!host) return;
+  try {
+    const data = await fetchJson(`/api/5k-verde/news?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
+    const posts = Array.isArray(data.posts) ? data.posts : [];
+    if (!posts.length) { host.innerHTML = '<p class="vk-help">No hay noticias.</p>'; return; }
+    host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Fecha</th><th>Título</th><th></th></tr></thead><tbody>${
+      posts.map((p) => `<tr><td>${esc(fmtDate(p.publishedAt))}</td><td>${esc(p.title)}</td><td><button class="vk-btn" type="button" data-news-delete="${esc(p.id)}">Borrar</button></td></tr>`).join('')
+    }</tbody></table></div>`;
+    host.querySelectorAll('[data-news-delete]').forEach((btn) => btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-news-delete');
+      if (!id) return;
+      const ok = await showDialog({ title: 'Borrar noticia', message: 'Se eliminará esta noticia publicada.', confirmText: 'Borrar noticia', danger: true });
+      if (!ok) return;
+      try {
+        const csrf = await getCsrf();
+        const res = await fetch(`/api/5k-verde/admin/news/${encodeURIComponent(id)}`, {
+          method: 'DELETE', credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+        });
+        if (!res.ok) { void showDialog({ title: 'No se pudo borrar', message: 'No se pudo borrar la noticia.', confirmText: 'Aceptar', showCancel: false }); return; }
+        await loadAdminNews();
+      } catch {
+        void showDialog({ title: 'No se pudo borrar', message: 'Comprueba la conexión.', confirmText: 'Aceptar', showCancel: false });
+      }
+    }));
+  } catch {
+    host.innerHTML = '<p class="vk-help">No se pudieron cargar las noticias.</p>';
+  }
+}
+
 async function loadAuditLogs() {
   const host = $('audit-logs');
   if (!host || !(getFieldToken() && getFieldScope() === 'admin')) return;
+  void loadAdminNews();
   const token = getFieldToken();
   const requestId = ++auditRequest;
   host.innerHTML = '<p class="vk-help">Cargando…</p>';
@@ -1733,6 +1766,7 @@ function bindField() {
           return;
         }
         if (msg) msg.textContent = `Informe generado: ${data.post?.title || `Edición #${editionNumber}`}.`;
+        await loadAdminNews();
       } catch {
         if (msg) msg.textContent = 'No se pudo generar el informe.';
       } finally {
