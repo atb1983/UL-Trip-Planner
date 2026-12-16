@@ -8,6 +8,7 @@ import { usersRepo } from '../repositories/users.repo.mjs';
 import { createSimpleRateLimit } from '../middleware/rate-limit.mjs';
 import { createRateLimitStore } from '../middleware/rate-limit-store.mjs';
 import { logFiveKEvent } from '../services/log.service.mjs';
+import { loadCourses } from '../services/courses.service.mjs';
 import { verifyTurnstileToken } from '../services/turnstile.service.mjs';
 import { courseConfigSchema } from '../schemas/course-config.schemas.mjs';
 import { nextMilestone, milestone } from '../services/stats.service.mjs';
@@ -133,6 +134,10 @@ export function createPublicRoutes(deps = {}) {
     } catch (err) {
       res.status(500).json({ ok: false, error: 'SUMMARY_FAILED' });
     }
+  });
+
+  router.get('/courses', (_req, res) => {
+    res.json({ ok: true, courses: loadCourses() });
   });
 
   router.get('/course', (_req, res) => {

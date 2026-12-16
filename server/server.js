@@ -741,9 +741,9 @@ async function setupAuthentication() {
       getDb: () => db,
       ensureAuthenticated: ensureApiAuthenticated,
       env: process.env,
-      sendPasswordResetEmail: async ({ to, runnerId, token }) => {
+      sendPasswordResetEmail: async ({ to, runnerId, token, req }) => {
         if (!to) return;
-        const baseUrl = process.env.APP_BASE_URL || getBaseUrl({});
+        const baseUrl = process.env.APP_BASE_URL || getBaseUrl(req || {});
         const resetUrl = `${baseUrl}/5k-verde/reset-password?token=${encodeURIComponent(token)}`;
         await emailService.send({ to, ...buildPasswordResetEmail({ runnerId, resetUrl }) });
       },

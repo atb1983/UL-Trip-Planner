@@ -24,14 +24,41 @@
   <main class="vk-main" id="main">
     <h1>Modo campo / admin</h1>
     <p class="vk-help">El borrador se guarda en este dispositivo tras cada llegada. Si se pierde la conexión, se reintenta al volver online.</p>
-    <section class="vk-card"><h2>Acceso de campo</h2><form id="field-auth-form" class="vk-form"><label>PIN de voluntario o admin<input name="pin" type="password" autocomplete="current-password" required></label><label>ID operador (opcional)<input name="operatorRunnerId" autocomplete="off"></label><button class="vk-btn vk-btn-primary" type="submit">Entrar en modo campo</button></form><p id="runners-cache-status" class="vk-help" role="status"></p></section>
+    <section class="vk-card" id="field-auth-card"><h2>Acceso de campo</h2><form id="field-auth-form" class="vk-form"><label>PIN de voluntario o admin<input name="pin" type="password" autocomplete="current-password" required></label><label>ID operador (opcional)<input name="operatorRunnerId" autocomplete="off"></label><button class="vk-btn vk-btn-primary" type="submit">Entrar en modo campo</button></form></section>
     <div id="field-tools" hidden>
-      <section class="vk-card"><h2>Cronómetro</h2><div id="stopwatch">00:00</div><p class="vk-help" id="sw-split" role="status" aria-live="polite">Sin llegadas todavía.</p><div class="vk-actions"><button id="sw-start" class="vk-btn vk-btn-primary" type="button">Iniciar</button><button id="sw-lap" class="vk-btn" type="button">Vuelta / Llegada</button><button id="sw-reset" class="vk-btn" type="button">Reiniciar</button></div></section>
-      <section class="vk-card"><h2>Escáner QR</h2><p class="vk-help">Apunta la cámara al QR del corredor (<code>5KVERDE:&lt;runnerId&gt;</code>). También puedes añadir llegadas manualmente.</p><div id="qr-reader"></div></section>
-      <section class="vk-card"><h2>Llegadas / sincronización</h2><datalist id="known-runners"></datalist><div id="finishers-draft"></div><p id="simulate-msg" class="vk-help" role="status"></p><div class="vk-actions"><button id="simulate-event" class="vk-btn" type="button" hidden>Simular evento completado</button><button id="sync-draft" class="vk-btn vk-btn-primary" type="button">Subir / Volcar resultados</button></div></section>
-      <section class="vk-card" id="audit-section" hidden><h2>Auditoría reciente</h2><div id="audit-logs"><p class="vk-help">Cargando…</p></div></section>
+      <div class="vk-session-bar">
+        <div>
+          <p class="vk-help" id="field-session-role" role="status"></p>
+          <p class="vk-help" id="runners-cache-status" role="status"></p>
+        </div>
+        <button id="field-logout" class="vk-btn" type="button">Cerrar sesión de campo</button>
+      </div>
+      <div class="vk-tabs" role="tablist" aria-label="Modo de campo">
+        <button id="tab-field" class="vk-btn vk-tab" type="button" role="tab" aria-selected="true" aria-controls="field-panel">Modo campo</button>
+        <button id="tab-admin" class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-panel" hidden>Admin</button>
+      </div>
+      <div id="field-panel" role="tabpanel" aria-labelledby="tab-field">
+        <section class="vk-card"><h2>Cronómetro y llegada</h2><div id="stopwatch">00:00</div><p class="vk-help" id="sw-split" role="status" aria-live="polite">Sin llegadas todavía.</p><div class="vk-actions"><button id="sw-start" class="vk-btn vk-btn-primary" type="button">Iniciar</button><button id="sw-lap" class="vk-btn" type="button">Vuelta / Llegada</button><button id="sw-reset" class="vk-btn" type="button">Reiniciar cronómetro</button></div></section>
+        <section class="vk-card"><h2>Escáner QR</h2><p class="vk-help">Apunta la cámara al QR del corredor (<code>5KVERDE:&lt;runnerId&gt;</code>). También puedes asignar con el ID manual en el borrador.</p><div id="qr-reader"></div></section>
+        <section class="vk-card"><h2>Llegadas / sincronización</h2><datalist id="known-runners"></datalist><div id="finishers-draft"></div><div class="vk-actions"><button id="sync-draft" class="vk-btn vk-btn-primary" type="button">Subir / Volcar resultados</button></div></section>
+      </div>
+      <div id="admin-panel" role="tabpanel" aria-labelledby="tab-admin" hidden>
+        <section class="vk-card"><h2>Administración</h2><p class="vk-help">Simula un evento completado con 8 corredores ficticios y revisa la auditoría.</p><div class="vk-actions"><button id="simulate-event" class="vk-btn" type="button" hidden>Simular evento completado</button></div><p id="simulate-msg" class="vk-help" role="status"></p></section>
+        <section class="vk-card" id="audit-section"><h2>Auditoría reciente</h2><div id="audit-logs"><p class="vk-help">Cargando…</p></div></section>
+      </div>
     </div>
   </main>
+
+<div id="vk-dialog" class="vk-dialog-backdrop" hidden>
+  <div class="vk-dialog" role="dialog" aria-modal="true" aria-labelledby="vk-dialog-title" aria-describedby="vk-dialog-message" tabindex="-1">
+    <h2 id="vk-dialog-title"></h2>
+    <p id="vk-dialog-message"></p>
+    <div class="vk-actions">
+      <button id="vk-dialog-cancel" class="vk-btn" type="button">Cancelar</button>
+      <button id="vk-dialog-confirm" class="vk-btn vk-btn-primary" type="button">Aceptar</button>
+    </div>
+  </div>
+</div>
 
 <footer class="vk-footer">
   <section class="vk-footer-block" aria-label="Patrocinadores">

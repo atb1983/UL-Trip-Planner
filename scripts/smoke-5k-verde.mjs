@@ -23,6 +23,16 @@ const checks = [
     },
   },
   {
+    name: 'public courses',
+    path: '/api/5k-verde/courses',
+    status: 200,
+    validate: async (res) => {
+      const data = await res.json();
+      if (!data?.ok || !Array.isArray(data.courses) || !data.courses.length) throw new Error('invalid courses payload');
+      if (!data.courses[0]?.id || !data.courses[0]?.name) throw new Error('course option missing');
+    },
+  },
+  {
     name: 'public course',
     path: '/api/5k-verde/course',
     status: 200,

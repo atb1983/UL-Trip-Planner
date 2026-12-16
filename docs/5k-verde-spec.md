@@ -95,7 +95,7 @@ Las URLs siguen estilo parkrun (legibles y compartibles). También se admite des
 13. **`/5k-verde/contact`** — contacto.
 14. **`/5k-verde/safeguarding`** — protección de menores y salvaguarda.
 15. **`/5k-verde/course` (El recorrido / información del evento)** — página pública con información práctica del circuito y de seguridad (ver sección 3.3).
-16. **`/5k-verde/admin`** — UI de campo/admin. **La página por sí sola no es seguridad**; toda acción sensible exige sesión de campo/admin validada por API.
+16. **`/5k-verde/admin`** — UI de campo/admin con tarjeta de acceso oculta tras login, barra de sesión con rol/cierre, pestañas **Modo campo** y **Admin** (solo admin), selector de evento/recorrido (`GET /api/5k-verde/courses`), y diálogos compartidos para confirmaciones y errores. **La página por sí sola no es seguridad**; toda acción sensible exige sesión de campo/admin validada por API.
 
 Express no es `strict routing`: las rutas con y sin barra final resuelven salvo las que tienen ruta explícita (`/me/`, `/my-profile/`). Las páginas se sirven desde `5k-verde/web` con `express.static(..., { index: false })` y el router de páginas.
 

@@ -140,6 +140,7 @@ export function createAuthRoutes(deps = {}) {
           to: result.user.email,
           runnerId: result.user.runnerId,
           token: result.token,
+          req,
         });
       }
     } catch {
