@@ -30,6 +30,14 @@ export function verifyUserToken(token, env) {
   } catch { return null; }
 }
 
+export function isTokenValidForUser(payload, user) {
+  if (!payload || !user) return false;
+  const sub = String(payload.sub || '').toLowerCase();
+  const norm = String(user.normalizedRunnerId || '').toLowerCase();
+  if (!sub || sub !== norm) return false;
+  return Number(payload.sv || 0) === Number(user.sessionVersion || 0);
+}
+
 export function cookieOptions(env) {
   const isProd = String(env.NODE_ENV || '') === 'production';
   return { httpOnly: true, sameSite: 'lax', secure: isProd, path: '/', maxAge: 1000 * 60 * 60 * 24 * 30 };
@@ -108,6 +116,7 @@ export async function resetPasswordWithToken({ token, newPassword }) {
   }).select('+passwordHash +resetPasswordTokenHash +resetPasswordExpiresAt');
   if (!user) return null;
   user.passwordHash = await bcrypt.hash(String(newPassword), 12);
+  user.sessionVersion = Number(user.sessionVersion || 0) + 1;
   user.resetPasswordTokenHash = null;
   user.resetPasswordExpiresAt = null;
   await user.save();

@@ -7,10 +7,18 @@ test('ageOnDate computes age from birth year', () => {
   assert.equal(ageOnDate(null, '2026-06-13'), null);
 });
 
-test('ageGroup returns 5-year band', () => {
-  assert.equal(ageGroup('Male', 1990, '2026-06-13'), 'VM35');
-  assert.equal(ageGroup('Female', 1980, '2026-06-13'), 'VW45');
-  assert.equal(ageGroup('', 2000, '2026-06-13'), 'S25');
+test('ageGroup returns parkrun-style bands', () => {
+  assert.equal(ageGroup('Male', 1990, '2026-06-13'), 'VM35-39');
+  assert.equal(ageGroup('Female', 1980, '2026-06-13'), 'VW45-49');
+  assert.equal(ageGroup('Male', 2018, '2026-06-13'), 'JM10');
+  assert.equal(ageGroup('Female', 2013, '2026-06-13'), 'JW11-14');
+  assert.equal(ageGroup('Male', 2009, '2026-06-13'), 'JM15-17');
+  assert.equal(ageGroup('Male', 2007, '2026-06-13'), 'SM18-19');
+  assert.equal(ageGroup('Female', 2003, '2026-06-13'), 'SW20-24');
+  assert.equal(ageGroup('Male', 1994, '2026-06-13'), 'SM30-34');
+  assert.equal(ageGroup('Female', 1930, '2026-06-13'), 'VW90+');
+  assert.equal(ageGroup('', 2000, '2026-06-13'), '');
+  assert.equal(ageGroup('Other', 2000, '2026-06-13'), '');
 });
 
 test('ageGradePercent returns a positive percentage', () => {
@@ -30,10 +38,12 @@ test('isFirstTimer', () => {
   assert.equal(isFirstTimer(3), false);
 });
 
-test('milestones', () => {
+test('milestones match the published 10/25/50/100/250/500 set', () => {
   assert.equal(milestone(10), 10);
   assert.equal(milestone(11), null);
+  assert.equal(milestone(150), null);
   assert.equal(nextMilestone(11), 25);
+  assert.equal(nextMilestone(100), 250);
   assert.equal(nextMilestone(500), null);
 });
 
@@ -48,8 +58,8 @@ test('golden: PB and age-grade scenarios', () => {
   assert.deepEqual(computePb(5, 1500, 1501), { isPB: false, newPbSeconds: 1500 });
 
   // age groups
-  assert.equal(ageGroup('Male', 1985, '2026-06-13'), 'VM40');
-  assert.equal(ageGroup('Female', 1975, '2026-06-13'), 'VW50');
+  assert.equal(ageGroup('Male', 1985, '2026-06-13'), 'VM40-44');
+  assert.equal(ageGroup('Female', 1975, '2026-06-13'), 'VW50-54');
 
   // age grade is higher for faster times
   const fast = ageGradePercent('Male', 1990, '2026-06-13', 18 * 60);
@@ -62,7 +72,6 @@ test('computeFinisherStats combines age/PB/first-timer', () => {
   assert.equal(r.isFirstTimer, true);
   assert.equal(r.isPB, false);
   assert.equal(r.newPbSeconds, 1320);
-  assert.equal(r.ageGroup, 'VM35');
+  assert.equal(r.ageGroup, 'VM35-39');
   assert.equal(typeof r.ageGrade, 'number');
 });
-

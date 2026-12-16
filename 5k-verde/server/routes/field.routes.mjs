@@ -1,10 +1,14 @@
 import express from 'express';
 import { z } from 'zod';
 import { createSimpleRateLimit } from '../middleware/rate-limit.mjs';
-import { syncEventSchema } from '../schemas/sync.schemas.mjs';
-import { requireFieldAuth, requireAdminFieldAuth } from '../middleware/field-auth.mjs';
+import { syncEventSchema, adminEventUpdateSchema } from '../schemas/sync.schemas.mjs';
+import { createFieldAuthMiddleware } from '../middleware/field-auth.mjs';
 import { signFieldToken, verifyPin } from '../services/field-auth.service.mjs';
-import { syncEventDraft } from '../services/sync.service.mjs';
+import { syncEventDraft, assertUniqueFinishers, buildFinisherDocs } from '../services/sync.service.mjs';
+import { recalcAllStats } from '../services/recalc.service.mjs';
+import { FiveKVerdeEvent } from '../models/FiveKVerdeEvent.mjs';
+import { FiveKVerdeUser } from '../models/FiveKVerdeUser.mjs';
+import { FiveKVerdeAuditLog } from '../models/FiveKVerdeAuditLog.mjs';
 
 const verifyPinSchema = z.object({
   pin: z.string().min(1).max(100),
@@ -14,7 +18,10 @@ const verifyPinSchema = z.object({
 export function createFieldRoutes(deps = {}) {
   const router = express.Router();
   const env = deps.env || process.env;
+  const { requireFieldAuth, requireAdminFieldAuth } = createFieldAuthMiddleware(env);
   const pinLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 20, keyPrefix: '5kv-pin' });
+  const syncLimit = createSimpleRateLimit({ windowMs: 60_000, max: 30, keyPrefix: '5kv-sync' });
+  const adminLimit = createSimpleRateLimit({ windowMs: 60_000, max: 20, keyPrefix: '5kv-admin' });
 
   router.post('/volunteer-auth/verify', pinLimit, (req, res) => {
     const parsed = verifyPinSchema.safeParse(req.body || {});
@@ -28,14 +35,13 @@ export function createFieldRoutes(deps = {}) {
         exp: Date.now() + (1000 * 60 * 60 * 12), // 12h
       }, env);
       return res.json({ ok: true, token, scope: hit.scope, expiresInSeconds: 43200 });
-    } catch (err) {
+    } catch {
       return res.status(500).json({ ok: false, error: 'FIELD_AUTH_CONFIG_ERROR' });
     }
   });
 
   router.get('/field/runners', requireFieldAuth, async (_req, res) => {
     try {
-      const { FiveKVerdeUser } = await import('../models/FiveKVerdeUser.mjs');
       const users = await FiveKVerdeUser.find({}, { runnerId: 1, firstName: 1, lastName: 1, showFullName: 1 }).sort({ runnerId: 1 }).lean();
       const runners = users.map((u) => {
         const full = [u.firstName, u.lastName].filter(Boolean).join(' ').trim();
@@ -47,7 +53,7 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
-  router.post('/field/events/sync', requireFieldAuth, async (req, res) => {
+  router.post('/field/events/sync', requireFieldAuth, syncLimit, async (req, res) => {
     const parsed = syncEventSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY', issues: parsed.error.issues?.slice(0, 20) });
     try {
@@ -60,92 +66,52 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
-  router.put('/admin/events/:editionNumber', requireAdminFieldAuth, async (req, res) => {
+  router.put('/admin/events/:editionNumber', requireAdminFieldAuth, adminLimit, async (req, res) => {
     const editionNumber = Number(req.params.editionNumber);
     if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
-    const parsed = syncEventSchema.safeParse({ ...req.body, editionNumber });
+    const parsed = adminEventUpdateSchema.safeParse({ ...req.body, editionNumber });
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY', issues: parsed.error.issues?.slice(0, 20) });
     try {
-      const { FiveKVerdeEvent } = await import('../models/FiveKVerdeEvent.mjs');
-      const { FiveKVerdeUser } = await import('../models/FiveKVerdeUser.mjs');
-      const { FiveKVerdeAuditLog } = await import('../models/FiveKVerdeAuditLog.mjs');
-      const { recalcAllStats } = await import('../services/recalc.service.mjs');
       const ev = await FiveKVerdeEvent.findOne({ editionNumber });
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
 
-      // Rebuild finishers using same normalization as sync (minimal duplication for admin edit).
       const finishersInput = Array.isArray(parsed.data.finishers) ? parsed.data.finishers : [];
-      const seenPos = new Set();
-      const seenRunner = new Set();
-      for (const f of finishersInput) {
-        if (seenPos.has(f.position)) return res.status(409).json({ ok: false, error: 'DUPLICATE_POSITION' });
-        seenPos.add(f.position);
-        const rid = String(f.runnerId || '').trim().toLowerCase();
-        if (rid) {
-          if (seenRunner.has(rid)) return res.status(409).json({ ok: false, error: 'DUPLICATE_RUNNER' });
-          seenRunner.add(rid);
-        }
-      }
-      const runnerIds = [...seenRunner];
-      const users = runnerIds.length ? await FiveKVerdeUser.find({ normalizedRunnerId: { $in: runnerIds } }).lean() : [];
+      const runnerIds = assertUniqueFinishers(finishersInput);
+      const users = runnerIds.length
+        ? await FiveKVerdeUser.find({ normalizedRunnerId: { $in: runnerIds } }).lean()
+        : [];
       const byNorm = new Map(users.map((u) => [String(u.normalizedRunnerId), u]));
-      const genderTotals = {};
-      for (const f of finishersInput) {
-        const rid = String(f.runnerId || '').trim().toLowerCase();
-        const u = rid ? byNorm.get(rid) : null;
-        const g = u?.gender || '';
-        if (g) genderTotals[g] = (genderTotals[g] || 0) + 1;
-      }
-      const genderSeen = {};
+
       ev.date = new Date(parsed.data.date);
-      ev.timezone = parsed.data.timezone || ev.timezone;
+      ev.timezone = parsed.data.timezone || ev.timezone || 'Europe/Madrid';
       ev.locationName = parsed.data.locationName || ev.locationName;
-      ev.distanceKm = parsed.data.distanceKm || 5;
-      ev.volunteersCount = parsed.data.volunteersCount || 0;
+      ev.distanceKm = parsed.data.distanceKm || ev.distanceKm || 5;
+      ev.volunteersCount = parsed.data.volunteersCount ?? ev.volunteersCount ?? 0;
       ev.notes = parsed.data.notes || '';
-      ev.finishers = finishersInput.slice().sort((a,b)=>a.position-b.position).map((f) => {
-        const rid = String(f.runnerId || '').trim();
-        const norm = rid.toLowerCase();
-        const u = norm ? byNorm.get(norm) : null;
-        const isUnknown = !!f.isUnknown || !u;
-        const gender = u?.gender || '';
-        if (gender) genderSeen[gender] = (genderSeen[gender] || 0) + 1;
-        return {
-          position: f.position,
-          tokenCode: f.tokenCode || '',
-          isUnknown,
-          user: u?._id || null,
-          runnerIdSnapshot: u?.runnerId || (rid || 'Unknown'),
-          displayNameSnapshot: u ? ([u.firstName, u.lastName].filter(Boolean).join(' ').trim() && u.showFullName ? [u.firstName, u.lastName].filter(Boolean).join(' ').trim() : `@${u.runnerId}`) : (rid || 'Unknown'),
-          genderSnapshot: gender,
-          genderPosition: gender ? genderSeen[gender] : null,
-          genderTotal: gender ? (genderTotals[gender] || null) : null,
-          ageGroupSnapshot: '',
-          ageGrade: null,
-          clubSnapshot: u?.club || '',
-          timeSeconds: f.timeSeconds,
-          paceSecondsPerKm: Math.round((Number(f.timeSeconds) || 0) / (Number(parsed.data.distanceKm) || 5)),
-          isPB: false,
-          isFirstTimer: false,
-          userCurrentPBSeconds: null,
-          userTotalRunsAtEvent: 0,
-        };
-      });
+      ev.finishers = buildFinisherDocs(finishersInput, byNorm, ev.distanceKm);
+      ev.status = 'corrected';
       await ev.save();
+
       const stats = await recalcAllStats();
       try {
         await FiveKVerdeAuditLog.create({
           actorType: 'admin',
           actorRunnerId: req.fivekField?.runnerId || '',
-          action: 'event.update',
+          action: 'event.correct',
           targetType: 'event',
           targetId: String(editionNumber),
-          summary: `Admin updated event #${editionNumber}`,
+          summary: `Admin corrected event #${editionNumber}`,
           metadata: { finishers: ev.finishers.length, recalc: stats },
         });
-      } catch {}
+      } catch {
+        // audit failure should not hide the saved event
+      }
       return res.json({ ok: true, event: { editionNumber: ev.editionNumber, date: ev.date }, recalc: stats });
     } catch (err) {
+      const code = String(err?.code || '');
+      if (['DUPLICATE_POSITION', 'DUPLICATE_RUNNER'].includes(code)) {
+        return res.status(409).json({ ok: false, error: code });
+      }
       return res.status(500).json({ ok: false, error: 'ADMIN_UPDATE_FAILED' });
     }
   });

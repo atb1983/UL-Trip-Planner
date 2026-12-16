@@ -4,10 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Historial de eventos · 5K Verde</title>
-  <meta name="description" content="5K Verde — evento comunitario 5K">
+  <meta name="description" content="Historial de ediciones y resultados de 5K Verde">
+  <meta name="theme-color" content="#1f7a45">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/5k-verde/css/fivek-verde.css">
 </head>
 <body>
+  <a class="vk-skip" href="#main">Saltar al contenido</a>
   <header class="vk-header">
     <a class="vk-brand" href="/5k-verde">5K Verde</a>
     <nav class="vk-nav" aria-label="Principal">
@@ -20,9 +23,10 @@
   </header>
   <main class="vk-main" id="main">
     <h1>Historial de eventos</h1>
+    <p class="vk-help">Todas las ediciones publicadas, de la más reciente a la más antigua.</p>
     <div class="vk-table-wrap">
       <table class="vk-table" id="events-table">
-        <thead><tr><th>Event #</th><th>Fecha</th><th>Finishers</th><th>Voluntarios</th><th>Primer hombre</th><th>Primera mujer</th></tr></thead>
+        <thead><tr><th scope="col">Event #</th><th scope="col">Fecha</th><th scope="col">Finishers</th><th scope="col">Voluntarios</th><th scope="col">Primer hombre</th><th scope="col">Primera mujer</th></tr></thead>
         <tbody id="events-tbody"><tr><td colspan="6">Cargando…</td></tr></tbody>
       </table>
     </div>

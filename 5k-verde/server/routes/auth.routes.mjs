@@ -7,6 +7,7 @@ import { profileUpdateSchema, passwordChangeSchema, forgotPasswordSchema, resetP
 import {
   signUserToken,
   verifyUserToken,
+  isTokenValidForUser,
   cookieOptions,
   publicUser,
   registerUser,
@@ -18,6 +19,7 @@ import {
 import { FiveKVerdeUser } from '../models/FiveKVerdeUser.mjs';
 
 const COOKIE = '5kverde_session';
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
 
 function getCookie(req, name) {
   const header = String(req.headers?.cookie || '');
@@ -28,17 +30,40 @@ function getCookie(req, name) {
   return '';
 }
 
-function requireUser(req, res, next) {
-  const token = getCookie(req, COOKIE);
-  const payload = verifyUserToken(token, process.env);
-  if (!payload?.sub) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
-  req.fivekUser = payload;
-  return next();
+function createRequireUser(env) {
+  return async function requireUser(req, res, next) {
+    const token = getCookie(req, COOKIE);
+    const payload = verifyUserToken(token, env);
+    if (!payload?.sub) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
+    try {
+      const user = await FiveKVerdeUser.findOne(
+        { normalizedRunnerId: String(payload.sub).toLowerCase() },
+        { normalizedRunnerId: 1, sessionVersion: 1 }
+      ).lean();
+      if (!user || !isTokenValidForUser(payload, user)) {
+        return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
+      }
+    } catch {
+      return res.status(500).json({ ok: false, error: 'AUTH_CHECK_FAILED' });
+    }
+    req.fivekUser = payload;
+    return next();
+  };
+}
+
+function sessionPayload(user, env) {
+  return signUserToken({
+    sub: user.normalizedRunnerId,
+    runnerId: user.runnerId,
+    sv: Number(user.sessionVersion || 0),
+    exp: Date.now() + SESSION_TTL_MS,
+  }, env);
 }
 
 export function createAuthRoutes(deps = {}) {
   const router = express.Router();
   const env = deps.env || process.env;
+  const requireUser = createRequireUser(env);
   const authLimit = createSimpleRateLimit({ windowMs: 60_000, max: 20, keyPrefix: '5kv-auth' });
   const forgotLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 10, keyPrefix: '5kv-forgot' });
 
@@ -60,8 +85,7 @@ export function createAuthRoutes(deps = {}) {
     if (!turnstile.ok) return res.status(400).json({ ok: false, error: 'TURNSTILE_FAILED' });
     try {
       const user = await registerUser(parsed.data);
-      const token = signUserToken({ sub: user.normalizedRunnerId, runnerId: user.runnerId, exp: Date.now() + (1000 * 60 * 60 * 24 * 30) }, env);
-      res.cookie(COOKIE, token, cookieOptions(env));
+      res.cookie(COOKIE, sessionPayload(user, env), cookieOptions(env));
       return res.status(201).json({ ok: true, user: publicUser(user) });
     } catch (err) {
       if (err?.code === 'RUNNER_ID_TAKEN') return res.status(409).json({ ok: false, error: 'RUNNER_ID_TAKEN' });
@@ -76,8 +100,7 @@ export function createAuthRoutes(deps = {}) {
     try {
       const user = await authenticateUser(parsed.data);
       if (!user) return res.status(401).json({ ok: false, error: 'INVALID_CREDENTIALS' });
-      const token = signUserToken({ sub: user.normalizedRunnerId, runnerId: user.runnerId, exp: Date.now() + (1000 * 60 * 60 * 24 * 30) }, env);
-      res.cookie(COOKIE, token, cookieOptions(env));
+      res.cookie(COOKIE, sessionPayload(user, env), cookieOptions(env));
       return res.json({ ok: true, user: publicUser(user) });
     } catch (err) {
       if (String(err?.message) === 'JWT_SECRET_MISSING') return res.status(500).json({ ok: false, error: 'AUTH_CONFIG_ERROR' });
@@ -98,7 +121,7 @@ export function createAuthRoutes(deps = {}) {
     if (!turnstile.ok) return res.status(200).json({ ok: true });
     try {
       const result = await createPasswordResetToken(parsed.data);
-      if (result?.token && typeof deps.sendPasswordResetEmail === 'function') {
+      if (result?.token && result?.user?.email && typeof deps.sendPasswordResetEmail === 'function') {
         await deps.sendPasswordResetEmail({
           to: result.user.email,
           runnerId: result.user.runnerId,
@@ -134,13 +157,17 @@ export function createAuthRoutes(deps = {}) {
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
     const update = { ...parsed.data };
     if (update.email === undefined) delete update.email;
-    const user = await FiveKVerdeUser.findOneAndUpdate(
-      { normalizedRunnerId: String(req.fivekUser.sub).toLowerCase() },
-      { $set: update },
-      { new: true }
-    ).lean();
-    if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
-    res.json({ ok: true, user: publicUser(user) });
+    try {
+      const user = await FiveKVerdeUser.findOneAndUpdate(
+        { normalizedRunnerId: String(req.fivekUser.sub).toLowerCase() },
+        { $set: update },
+        { new: true, runValidators: true }
+      ).lean();
+      if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      return res.json({ ok: true, user: publicUser(user) });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'PROFILE_UPDATE_FAILED' });
+    }
   });
 
   router.put('/me/password', requireUser, async (req, res) => {
@@ -151,8 +178,11 @@ export function createAuthRoutes(deps = {}) {
     const ok = await bcrypt.compare(String(parsed.data.currentPassword), String(user.passwordHash || ''));
     if (!ok) return res.status(401).json({ ok: false, error: 'INVALID_CREDENTIALS' });
     user.passwordHash = await bcrypt.hash(String(parsed.data.newPassword), 12);
+    user.sessionVersion = Number(user.sessionVersion || 0) + 1;
     await user.save();
-    res.json({ ok: true });
+    // Re-issue only the current cookie; other sessions carry the old version.
+    res.cookie(COOKIE, sessionPayload(user, env), cookieOptions(env));
+    return res.json({ ok: true });
   });
 
   return router;

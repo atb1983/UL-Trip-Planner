@@ -1,9 +1,12 @@
+import { filterAndSortFinishers } from './event-table.js';
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtTime = (sec) => {
   if (typeof sec !== 'number' || !Number.isFinite(sec)) return '—';
-  const m = Math.floor(sec / 60);
-  const s = Math.round(sec % 60);
+  const total = Math.round(sec);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
   return `${m}:${String(s).padStart(2,'0')}`;
 };
 const fmtDate = (iso) => {
@@ -40,7 +43,7 @@ async function loadHome() {
         ['5Ks completados', t.totalFinishes ?? 0],
         ['Récord', fmtTime(t.recordSeconds)],
       ];
-      summaryEl.innerHTML = cards.map(([k,v]) => `<div class="vk-card"><div class="vk-help">${esc(k)}</div><div style="font-size:28px;font-weight:800">${esc(v)}</div></div>`).join('');
+      summaryEl.innerHTML = cards.map(([k,v]) => `<div class="vk-card"><div class="vk-help">${esc(k)}</div><div class="vk-stat-value">${esc(v)}</div></div>`).join('');
     }
   } catch (e) {
     if (summaryEl) summaryEl.innerHTML = '<div class="vk-card">No se pudo cargar el resumen.</div>';
@@ -64,6 +67,27 @@ async function loadEvents() {
   }
 }
 
+let _eventFinishers = [];
+function renderEventRows(tbody) {
+  if (!tbody) return;
+  const query = $('results-search')?.value || '';
+  const sort = $('results-sort')?.value || 'position';
+  const rows = filterAndSortFinishers(_eventFinishers, { query, sort });
+  tbody.innerHTML = rows.length ? rows.map((f) => {
+    const name = f.runnerId ? `<a href="/5k-verde/parkrunner/${encodeURIComponent(f.runnerId)}/">${esc(f.displayName)}</a>` : esc(f.displayName);
+    const badges = `${f.isFirstTimer ? ' <span class="vk-badge">First Timer!</span>' : ''}${f.isPB ? ' <span class="vk-badge">New PB!</span>' : ''}`;
+    const gender = f.gender ? `${esc(f.gender)}${f.genderPosition ? ` (${f.genderPosition}/${f.genderTotal || '?'})` : ''}` : '—';
+    const age = f.ageGroup ? `${esc(f.ageGroup)}${f.ageGrade ? ` · ${Number(f.ageGrade).toFixed(2)}%` : ''}` : '—';
+    return `<tr><td>${f.position}</td><td>${name}${badges}<div class="vk-sub">${f.userTotalRunsAtEvent || 0} carreras</div></td><td>${gender}</td><td>${age}</td><td>${esc(f.club || '—')}</td><td>${fmtTime(f.timeSeconds)}</td></tr>`;
+  }).join('') : '<tr><td colspan="6">No hay resultados.</td></tr>';
+}
+
+function applyTableDensity() {
+  const table = $('results-table');
+  const density = $('results-density')?.value || 'detailed';
+  if (table) table.classList.toggle('vk-table--compact', density === 'compact');
+}
+
 async function loadEventDetail() {
   const tbody = $('results-tbody');
   const title = $('event-title');
@@ -76,18 +100,15 @@ async function loadEventDetail() {
   else if (last === 'latest') url = '/api/5k-verde/results/latest';
   else if (prev === 'events' && /^\d+$/.test(last)) url = `/api/5k-verde/events/${last}`;
   if (!url) return;
+  $('results-search')?.addEventListener('input', () => renderEventRows(tbody));
+  $('results-sort')?.addEventListener('change', () => renderEventRows(tbody));
+  $('results-density')?.addEventListener('change', () => applyTableDensity());
   try {
     const data = await fetchJson(url);
     const ev = data.event;
     title.textContent = `5K Verde #${ev.editionNumber} · ${fmtDate(ev.date)}`;
-    const rows = ev.finishers || [];
-    tbody.innerHTML = rows.length ? rows.map((f) => {
-      const name = f.runnerId ? `<a href="/5k-verde/parkrunner/${encodeURIComponent(f.runnerId)}/">${esc(f.displayName)}</a>` : esc(f.displayName);
-      const badges = `${f.isFirstTimer ? ' <span class="vk-badge">First Timer!</span>' : ''}${f.isPB ? ' <span class="vk-badge">New PB!</span>' : ''}`;
-      const gender = f.gender ? `${esc(f.gender)}${f.genderPosition ? ` (${f.genderPosition}/${f.genderTotal || '?'})` : ''}` : '—';
-      const age = f.ageGroup ? `${esc(f.ageGroup)}${f.ageGrade ? ` · ${Number(f.ageGrade).toFixed(2)}%` : ''}` : '—';
-      return `<tr><td>${f.position}</td><td>${name}${badges}<div class="vk-help">${f.userTotalRunsAtEvent || 0} finishes</div></td><td>${gender}</td><td>${age}</td><td>${esc(f.club || '—')}</td><td>${fmtTime(f.timeSeconds)}</td></tr>`;
-    }).join('') : '<tr><td colspan="6">No hay resultados.</td></tr>';
+    _eventFinishers = ev.finishers || [];
+    renderEventRows(tbody);
   } catch {
     title.textContent = 'Evento no encontrado';
     tbody.innerHTML = '<tr><td colspan="6">No se pudo cargar el evento.</td></tr>';
@@ -115,7 +136,7 @@ async function loadRunner() {
       ];
       if (r.nextMilestone) cards.push(['Próximo hito', r.nextMilestone]);
       if (r.milestone) cards.push(['Hito', r.milestone]);
-      summary.innerHTML = cards.map(([k,v]) => `<div class="vk-card"><div class="vk-help">${esc(k)}</div><div style="font-size:24px;font-weight:800">${esc(v)}</div></div>`).join('');
+      summary.innerHTML = cards.map(([k,v]) => `<div class="vk-card"><div class="vk-help">${esc(k)}</div><div class="vk-stat-value">${esc(v)}</div></div>`).join('');
     }
     const rows = data.history || [];
     tbody.innerHTML = rows.length ? rows.map((h) => `<tr><td>${esc(fmtDate(h.date))}</td><td><a href="/5k-verde/results/${String(h.date).slice(0,10)}/">#${h.editionNumber}</a></td><td>${h.position ?? '—'}</td><td>${fmtTime(h.timeSeconds)}</td><td>${h.ageGrade ? Number(h.ageGrade).toFixed(2)+'%' : '—'}</td><td>${h.isPB ? 'PB' : ''}</td></tr>`).join('') : '<tr><td colspan="6">Sin historial.</td></tr>';
@@ -172,6 +193,18 @@ async function loadCourse() {
       fetchJson('/api/5k-verde/results'),
     ]);
     const cfg = courseData.course || {};
+    const overviewTitle = $('course-overview-title');
+    const overviewText = $('course-overview-text');
+    if (overviewTitle && cfg.course?.name) overviewTitle.textContent = cfg.course.name;
+    if (overviewText && cfg.course) {
+      const c = cfg.course;
+      const parts = [];
+      if (c.distanceKm) parts.push(`${c.distanceKm} km`);
+      if (c.laps) parts.push(c.laps === 1 ? 'una sola vuelta' : `${c.laps} vueltas`);
+      if (c.terrain) parts.push(c.terrain);
+      if (c.surface) parts.push(c.surface);
+      if (parts.length) overviewText.textContent = parts.join(' · ');
+    }
     initCourseMap(cfg);
     if (safetyList) safetyList.innerHTML = ((cfg.safety && cfg.safety.bullets) || []).map((b) => `<li>${esc(b)}</li>`).join('') || '<li>Pendiente de confirmar.</li>';
     const steps = $('course-steps');
@@ -183,9 +216,18 @@ async function loadCourse() {
       const gt = cfg.gettingThere || {};
       const parts = [];
       if (gt.start) parts.push(`<p><strong>Punto de salida:</strong> ${esc(gt.start)}</p>`);
-      if (Array.isArray(gt.onFoot) && gt.onFoot.length) parts.push(`<p><strong>A pie:</strong> ${esc(gt.onFoot.join(' '))}</p>`);
+      if (Array.isArray(gt.publicTransport) && gt.publicTransport.length) parts.push(`<p><strong>Transporte público:</strong> ${esc(gt.publicTransport.join(' '))}</p>`);
+      if (Array.isArray(gt.onFoot) && gt.onFoot.length) parts.push(`<p><strong>A pie / bici:</strong> ${esc(gt.onFoot.join(' '))}</p>`);
       if (Array.isArray(gt.byCar) && gt.byCar.length) parts.push(`<p><strong>En coche:</strong> ${esc(gt.byCar.join(' '))}</p>`);
       getting.innerHTML = parts.join('') || '<p>Pendiente de confirmar.</p>';
+    }
+    const coffee = $('post-run-coffee');
+    if (coffee) {
+      const pc = cfg.postRunCoffee || {};
+      const pieces = [];
+      if (pc.name) pieces.push(`<p><strong>${esc(pc.name)}</strong></p>`);
+      if (pc.text) pieces.push(`<p>${esc(pc.text)}</p>`);
+      coffee.innerHTML = pieces.join('') || '<p class="vk-help">Pendiente de confirmar.</p>';
     }
     const rows = resultsData.results || [];
     if (historyBody) {
@@ -286,7 +328,7 @@ function bindAuth() {
   }
   const login = $('login-form');
   if (login) {
-    const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'login-msg'; login.appendChild(msg);
+    const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'login-msg'; msg.setAttribute('role', 'status'); login.appendChild(msg);
     login.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(login);
@@ -301,7 +343,7 @@ function bindAuth() {
   }
   const forgot = $('forgot-form');
   if (forgot) {
-    const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'forgot-msg'; forgot.appendChild(msg);
+    const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'forgot-msg'; msg.setAttribute('role', 'status'); forgot.appendChild(msg);
     forgot.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(forgot);
@@ -313,7 +355,7 @@ function bindAuth() {
   }
   const reset = $('reset-form');
   if (reset) {
-    const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'reset-msg'; reset.appendChild(msg);
+    const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'reset-msg'; msg.setAttribute('role', 'status'); reset.appendChild(msg);
     reset.addEventListener('submit', async (e) => {
       e.preventDefault();
       const token = new URLSearchParams(location.search).get('token') || '';
@@ -327,7 +369,7 @@ function bindAuth() {
   }
   const volunteer = $('volunteer-form');
   if (volunteer) {
-    const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'volunteer-msg'; volunteer.appendChild(msg);
+    const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'volunteer-msg'; msg.setAttribute('role', 'status'); volunteer.appendChild(msg);
     volunteer.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(volunteer);
@@ -353,6 +395,14 @@ async function loadProfile() {
     const data = await fetchJson('/api/5k-verde/me', { credentials: 'same-origin' });
     const u = data.user || {};
     title.textContent = `Mi perfil (${u.runnerId || ''})`;
+    const qrEl = $('my-qr');
+    if (qrEl) {
+      qrEl.textContent = '';
+      const code = document.createElement('code');
+      code.className = 'vk-runner-code';
+      code.textContent = `5KVERDE:${u.runnerId || ''}`;
+      qrEl.appendChild(code);
+    }
     const set = (id, val) => { const el = $(id); if (el && val !== undefined && val !== null) el.value = String(val); };
     set('profile-first', u.firstName || ''); set('profile-last', u.lastName || ''); set('profile-email', u.email || '');
     set('profile-club', u.club || ''); set('profile-gender', u.gender || ''); set('profile-birth-year', u.birthYear || '');
@@ -416,7 +466,7 @@ function renderDraft() {
   const d = loadDraft();
   const rows = d.finishers.map((f) => `<tr><td>${f.position}</td><td>${esc(fmtTime(f.timeSeconds))}</td><td>${esc(f.runnerId || 'Unknown')}</td><td>${esc(f.tokenCode || '')}</td><td><button class="vk-btn" type="button" data-remove-pos="${f.position}">Quitar</button></td></tr>`).join('');
   host.innerHTML = `
-    <div class="vk-form" style="margin-bottom:12px">
+    <div class="vk-form vk-draft-form">
       <label>Edición #<input id="draft-edition" type="number" min="1" value="${esc(d.editionNumber)}"></label>
       <label>Fecha<input id="draft-date" type="date" value="${esc(String(d.date).slice(0,10))}"></label>
       <label>Voluntarios<input id="draft-vols" type="number" min="0" value="${esc(d.volunteersCount || 0)}"></label>
@@ -560,7 +610,7 @@ async function syncDraft({ silent = false } = {}) {
 function bindField() {
   const authForm = $('field-auth-form');
   if (authForm) {
-    const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'field-auth-msg'; authForm.appendChild(msg);
+    const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'field-auth-msg'; msg.setAttribute('role', 'status'); authForm.appendChild(msg);
     authForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(authForm);
@@ -619,7 +669,7 @@ async function loadFooter() {
     if (sponsors && Array.isArray(footer.sponsors) && footer.sponsors.length) {
       sponsors.innerHTML = footer.sponsors.map((sp) => {
         const name = esc(sp.name || 'Sponsor');
-        const logo = sp.logoUrl ? `<img src="${esc(sp.logoUrl)}" alt="${name}" style="max-height:48px">` : name;
+        const logo = sp.logoUrl ? `<img src="${esc(sp.logoUrl)}" alt="${name}">` : name;
         return sp.url ? `<a href="${esc(sp.url)}" target="_blank" rel="noopener noreferrer">${logo}</a>` : `<span>${logo}</span>`;
       }).join('');
     }

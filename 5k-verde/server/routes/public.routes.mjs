@@ -9,6 +9,7 @@ import { createSimpleRateLimit } from '../middleware/rate-limit.mjs';
 import { verifyTurnstileToken } from '../services/turnstile.service.mjs';
 import { courseConfigSchema } from '../schemas/course-config.schemas.mjs';
 import { nextMilestone, milestone } from '../services/stats.service.mjs';
+import { isValidCalendarDate } from '../schemas/sync.schemas.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const courseConfigPath = path.resolve(__dirname, '../../data/course-config.json');
@@ -154,7 +155,7 @@ export function createPublicRoutes(deps = {}) {
   router.get('/results/:date', async (req, res) => {
     try {
       const date = String(req.params.date || '');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ ok: false, error: 'INVALID_DATE' });
+      if (!isValidCalendarDate(date)) return res.status(400).json({ ok: false, error: 'INVALID_DATE' });
       const start = new Date(date + 'T00:00:00.000Z');
       const end = new Date(date + 'T23:59:59.999Z');
       const ev = await FiveKVerdeEvent.findOne({ date: { $gte: start, $lte: end } }).lean();

@@ -1,16 +1,15 @@
 import { z } from 'zod';
 
-const emptyToUndefined = (v) => (v === '' ? undefined : v);
+const emptyToNull = (v) => (v === '' ? null : v);
 
 export const profileUpdateSchema = z.object({
-  email: z.preprocess(emptyToUndefined, z.string().trim().email().max(200).optional()),
-  firstName: z.string().trim().max(80).optional(),
-  lastName: z.string().trim().max(80).optional(),
+  email: z.preprocess(emptyToNull, z.string().trim().email().max(254).nullable().optional()),
+  firstName: z.string().trim().max(60).optional(),
+  lastName: z.string().trim().max(60).optional(),
   showFullName: z.boolean().optional(),
-  club: z.string().trim().max(120).optional(),
+  club: z.string().trim().max(80).optional(),
   gender: z.enum(['Male', 'Female', 'Other', '']).optional(),
   birthYear: z.number().int().min(1900).max(2100).nullable().optional(),
-  marketingOptIn: z.boolean().optional(),
 }).strict();
 
 export const passwordChangeSchema = z.object({
@@ -21,7 +20,7 @@ export const passwordChangeSchema = z.object({
 export const forgotPasswordSchema = z.object({
   identifier: z.string().trim().min(1).max(254),
   runnerId: z.string().trim().min(1).max(20).optional(),
-  email: z.string().trim().email().max(200).optional(),
+  email: z.string().trim().email().max(254).optional(),
 }).passthrough();
 
 export const resetPasswordSchema = z.object({

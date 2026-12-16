@@ -4,10 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Detalle del evento · 5K Verde</title>
-  <meta name="description" content="5K Verde — evento comunitario 5K">
+  <meta name="description" content="Resultados de una edición de 5K Verde">
+  <meta name="theme-color" content="#1f7a45">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/5k-verde/css/fivek-verde.css">
 </head>
 <body>
+  <a class="vk-skip" href="#main">Saltar al contenido</a>
   <header class="vk-header">
     <a class="vk-brand" href="/5k-verde">5K Verde</a>
     <nav class="vk-nav" aria-label="Principal">
@@ -19,20 +22,33 @@
     </nav>
   </header>
   <main class="vk-main" id="main">
-    <p><a href="/5k-verde/results/">← Historial de eventos</a></p>
+    <p><a class="vk-btn" href="/5k-verde/results/">← Historial de eventos</a></p>
     <h1 id="event-title">Evento</h1>
-    <div class="vk-toolbar">
-      <input id="results-search" type="search" placeholder="Buscar por nombre, ID o club" aria-label="Buscar">
-      <select id="results-sort" aria-label="Ordenar">
-        <option value="position">Posición</option>
-        <option value="ageGrade">Age Grade</option>
-        <option value="time">Tiempo</option>
-        <option value="genderPosition">Posición por género</option>
+    <details class="vk-help-box">
+      <summary>Ayuda: Age Grade, PB, First Timer e hitos</summary>
+      <ul>
+        <li><strong>Age Grade:</strong> porcentaje relativo a la marca estándar de tu edad y género.</li>
+        <li><strong>New PB:</strong> marca personal mejorada respecto a ediciones anteriores.</li>
+        <li><strong>First Timer:</strong> primera participación completada en 5K Verde.</li>
+        <li><strong>Hitos:</strong> 10, 25, 50, 100, 250 y 500 carreras completadas.</li>
+      </ul>
+    </details>
+    <div class="vk-toolbar" role="search" aria-label="Filtrar y ordenar resultados">
+      <input id="results-search" type="search" placeholder="Buscar por nombre, ID o club" aria-label="Buscar por nombre, ID o club">
+      <select id="results-sort" aria-label="Ordenar resultados">
+        <option value="position">Orden: posición</option>
+        <option value="ageGrade">Orden: Age Grade</option>
+        <option value="time">Orden: tiempo</option>
+        <option value="genderPosition">Orden: posición por género</option>
+      </select>
+      <select id="results-density" aria-label="Densidad de la tabla">
+        <option value="detailed">Vista detallada</option>
+        <option value="compact">Vista compacta</option>
       </select>
     </div>
-    <div class="vk-table-wrap">
+    <div class="vk-table-wrap" id="results-table-wrap">
       <table class="vk-table" id="results-table">
-        <thead><tr><th>Posición</th><th>Corredor</th><th>Género</th><th>Categoría</th><th>Club</th><th>Tiempo</th></tr></thead>
+        <thead><tr><th scope="col">Posición</th><th scope="col">Corredor</th><th scope="col">Género</th><th scope="col">Categoría</th><th scope="col">Club</th><th scope="col">Tiempo</th></tr></thead>
         <tbody id="results-tbody"><tr><td colspan="6">Cargando…</td></tr></tbody>
       </table>
     </div>

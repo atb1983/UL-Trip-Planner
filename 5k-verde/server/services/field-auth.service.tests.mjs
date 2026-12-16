@@ -21,4 +21,6 @@ test('verifyPin distinguishes admin and volunteer', () => {
   assert.deepEqual(verifyPin('admin-pin', env2), { scope: 'admin' });
   assert.deepEqual(verifyPin('vol-pin', env2), { scope: 'volunteer' });
   assert.equal(verifyPin('nope', env2), null);
+  assert.equal(verifyPin('', env2), null);
+  assert.equal(verifyPin('x', {}), null);
 });

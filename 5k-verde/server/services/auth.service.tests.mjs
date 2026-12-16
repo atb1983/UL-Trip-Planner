@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { signUserToken, verifyUserToken, publicUser } from './auth.service.mjs';
+import { signUserToken, verifyUserToken, isTokenValidForUser, publicUser } from './auth.service.mjs';
 
 const env = { FIVEK_VERDE_JWT_SECRET: 'jwt-secret-test-1234567890' };
 
@@ -15,6 +15,15 @@ test('verifyUserToken rejects tampered/expired token', () => {
   const token = signUserToken({ sub: 'runner1', runnerId: 'Runner1', exp: Date.now() - 1000 }, env);
   assert.equal(verifyUserToken(token, env), null);
   assert.equal(verifyUserToken('x.y', env), null);
+});
+
+test('isTokenValidForUser checks runner and sessionVersion', () => {
+  const user = { normalizedRunnerId: 'runner1', sessionVersion: 2 };
+  assert.equal(isTokenValidForUser({ sub: 'runner1', sv: 2 }, user), true);
+  assert.equal(isTokenValidForUser({ sub: 'runner1', sv: 1 }, user), false);
+  assert.equal(isTokenValidForUser({ sub: 'runner1' }, user), false);
+  assert.equal(isTokenValidForUser({ sub: 'other', sv: 2 }, user), false);
+  assert.equal(isTokenValidForUser({ sub: 'runner1', sv: 0 }, { normalizedRunnerId: 'runner1', sessionVersion: 0 }), true);
 });
 
 test('publicUser masks/shape output', () => {

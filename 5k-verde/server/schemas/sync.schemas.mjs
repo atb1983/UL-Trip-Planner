@@ -1,5 +1,27 @@
 import { z } from 'zod';
 
+export function isValidCalendarDate(dateStr) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))) return false;
+  const d = new Date(`${dateStr}T00:00:00.000Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === dateStr;
+}
+
+export function isValidEventDate(value) {
+  const s = String(value || '').trim();
+  const m = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2}))?$/.exec(s);
+  if (!m) return false;
+  if (!isValidCalendarDate(m[1])) return false;
+  if (m[2] !== undefined) {
+    const hh = Number(m[2]);
+    const mm = Number(m[3]);
+    const ss = m[4] !== undefined ? Number(m[4]) : 0;
+    if (hh > 23 || mm > 59 || ss > 59) return false;
+  }
+  return !Number.isNaN(Date.parse(s));
+}
+
+const eventDateSchema = z.string().trim().refine(isValidEventDate, { message: 'INVALID_DATE' });
+
 export const finisherSchema = z.object({
   position: z.number().int().min(1),
   tokenCode: z.string().max(20).optional().default(''),
@@ -8,12 +30,24 @@ export const finisherSchema = z.object({
   timeSeconds: z.number().int().min(0).max(60 * 60 * 24),
 });
 
-export const syncEventSchema = z.object({
-  draftId: z.string().min(1).max(100),
+const eventPayloadFields = {
   editionNumber: z.number().int().min(1),
-  date: z.string().min(1),
+  date: eventDateSchema,
+  timezone: z.string().trim().min(1).max(64).optional().default('Europe/Madrid'),
+  locationName: z.string().trim().max(120).optional().default('5K Verde'),
+  distanceKm: z.number().positive().max(100).optional().default(5),
   volunteersCount: z.number().int().min(0).max(500).optional().default(0),
-  recordedByRunnerId: z.string().max(20).optional().default(''),
+  recordedByRunnerId: z.string().trim().max(20).optional().default(''),
   notes: z.string().max(1000).optional().default(''),
   finishers: z.array(finisherSchema).max(5000),
+};
+
+export const syncEventSchema = z.object({
+  draftId: z.string().trim().min(1).max(100),
+  ...eventPayloadFields,
+});
+
+export const adminEventUpdateSchema = z.object({
+  draftId: z.string().trim().min(1).max(100).optional(),
+  ...eventPayloadFields,
 });

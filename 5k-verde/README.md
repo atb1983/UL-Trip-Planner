@@ -2,16 +2,28 @@
 
 Módulo de evento comunitario 5K (Trip Dialed) — spec en `docs/5k-verde-spec.md`.
 
+Recorrido actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km), cargado en `data/course-config.json` como GeoJSON a partir del GPX `propuesta 1.gpx`.
+
 ## Estructura
 
-- `server/` — rutas Express, schemas Zod, servicios, repositorios, modelos Mongoose, middleware.
-- `web/` — páginas HTML/CSS/JS del módulo (landing, resultados, recorrido, perfil, campo/admin).
-- `data/` — datos estáticos (p. ej. tabla age grade).
+- `server/` — rutas Express, schemas Zod, servicios, repositorios (stubs), modelos Mongoose, middleware.
+- `web/` — páginas HTML/CSS/JS del módulo (landing, resultados, recorrido, perfil, campo/admin). Se sirven directamente desde `server/server.js`, sin pipeline Vite.
+- `data/` — datos estáticos (`course-config.json`, `ageGradeStandards.json`).
 
 ## Slugs técnicos
 
 - Web: `/5k-verde`
 - API: `/api/5k-verde`
 - Colecciones: `fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`
-- Env: `FIVEK_VERDE_*`
+- Env: `FIVEK_VERDE_*` (ver spec §11)
 - QR: `5KVERDE:<runnerId>`
+- Cookie de sesión: `5kverde_session`
+
+## Pruebas
+
+```bash
+node --test 5k-verde/server/index.tests.mjs
+node --test 5k-verde/server/services/*.tests.mjs
+node --test 5k-verde/server/schemas/*.tests.mjs
+node --test 5k-verde/web/js/event-table.tests.mjs
+```
