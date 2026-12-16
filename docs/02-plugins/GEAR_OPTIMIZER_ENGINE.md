@@ -615,8 +615,9 @@ Two deliberate separations:
 
 - **Drawing ≠ covering.** A wildcard that is not redrawn still counts as
   coverage, so a cell can look empty while the row badge says "covered".
-- **Risk ≠ blocking.** A warm-rated reuse still covers but is flagged ⚠️ and does
-  NOT suppress the better suggestion beside it; only a *safe* reuse does.
+- **Risk ≠ blocking.** A warm-rated reuse still covers but is flagged ⚠️. Any
+  owned reuse (safe or risky) suppresses the catalogue placeholder for that
+  layer — a filled slot does not also show a NOT-IN-CLOSET suggestion.
 
 ---
 
@@ -710,21 +711,22 @@ Recommended and Ultralight then ask different questions *within* that scope:
 Because weather is part of the requirement spec, 30 °C **in the wind or rain**
 still requires a shell and still gets its reuse chip; 30 °C clear does not.
 
-A safe reuse **suppresses** the catalogue suggestion for that layer (your gear is
-the better answer); a risky one does not, and both are read AFTER the scope — so
-the two gates stay separate on purpose: the scope asks *"does this trip ask for
-the layer?"*, the suppression asks *"is my own gear already the better answer to
-it?"*.
+Any owned reuse — safe or risky — **suppresses** the catalogue suggestion for
+that layer (user request 2026-12-16: an owned reusable neck warmer means the
+Buff / Neck Gaiter placeholder must not also appear). A risky reuse still shows
+the ⚠ warning and red wash, but it is the cell's answer and the placeholder is
+not drawn beside it. Both gates stay read AFTER the scope: the scope asks *"does
+this trip ask for the layer?"*, the suppression asks *"does my own gear already
+answer it?"*.
 
 **The projection consumers read the same pick the cell draws.** `_cellHtml` keeps
-its recommended reuse (the dashed chip) and lets a safe one suppress the chip
-beside it; `_tablePackItems` is the ONE projection the category rail's badge +
-weight, the Pack Summary and the Ultralight ⇄ Recommended compare column all
-read, and it must not re-ask that question — a required layer with no in-band hit
-is answered by the owned off-band item, and only a RISKY reuse leaves room for
-the catalogue chip. **A surface that disagrees with the cell is the bug, not the
-engine**; pinned and mutation-proved by
-`src/panels/GearOptimizerPanel.recommended-reuse.tests.js`.
+its recommended reuse (the dashed chip) and suppresses the suggestion beside it;
+`_tablePackItems` is the ONE projection the category rail's badge + weight, the
+Pack Summary and the Ultralight ⇄ Recommended compare column all read, and it
+must not re-ask that question — a required layer with no in-band hit is answered
+by the owned off-band item, with no catalogue chip beside it. **A surface that
+disagrees with the cell is the bug, not the engine**; pinned and mutation-proved
+by `src/panels/GearOptimizerPanel.recommended-reuse.tests.js`.
 
 ---
 
@@ -766,7 +768,7 @@ the wind A/B that proves the scope is alive) in `src/panels/panel-content.tests.
 | A hazard trigger's threshold or wiring | `weatherTriggers` in the fixture; the disposition table in §6 |
 | What fills a cell | `_resolveCell` + `_reuseInfo` in the panel |
 | Anything a surface displays | surfaces read the resolver; if a display disagrees, the bug is in that surface |
-| What the rail badge/weight, Pack Summary and compare column PROJECT (vs. what a cell draws) | `_tablePackItems` — it must keep the recommended pick `_cellHtml` draws (hit > owned off-band reuse > catalogue chip; a SAFE reuse suppresses the chip) |
+| What the rail badge/weight, Pack Summary and compare column PROJECT (vs. what a cell draws) | `_tablePackItems` — it must keep the recommended pick `_cellHtml` draws (hit > owned off-band reuse > catalogue chip; any owned reuse suppresses the chip) |
 | The pack's role vocabulary (`_layer`) | it mirrors `GearKit.layerFor`: keywords match the SUB half of the stored `Category>Sub`; `GearPackCore.tests.js` pins 31 canonical cases + 2 declared divergences |
 | Spec ↔ engine drift | `GearKit.tests.js` |
 | Tier + trigger per requirement | `GearKit.TIER` + `tierForReason` + `reasons`/`tiers`; pins in `GearKit.tests.js` and `GearPackCore.tests.js` |
