@@ -522,7 +522,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [ ] Config de course/footer (JSON/BD) validada por Zod.
 - [ ] OpenStreetMap/Leaflet + polyline + marcadores + fallback.
 - [ ] Footer global (patrocinadores, legal ES, redes).
-- [ ] Páginas cookies/contact/safeguarding con contenido real.
+- [x] Páginas legales/contacto/safeguarding con contenido base ES (revisar legalmente antes de producción).
 - [ ] Tests de render/config.
 
 ### PR-5KV-08 — UI de campo offline (DOING)
@@ -541,8 +541,9 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Endpoint voluntariado con Turnstile/rate limit (envío email configurable).
 - [ ] Tests de no fuga de tokens/PII.
 
-### PR-5KV-10 — Hardening y lanzamiento
-- [ ] Rate limits, CSRF/origin, headers, logs redactados.
-- [ ] Auditoría completa.
+### PR-5KV-10 — Hardening y lanzamiento (DOING)
+- [x] Rate limits básicos, CSRF/origin heredado de `/api`, validación Zod.
+- [x] Tests unitarios de servicios/schemas (auth/field/stats/recalc/config/sync).
+- [ ] Auditoría completa / logs redactados específicos 5K Verde.
 - [ ] Docs de despliegue/env/operación.
 - [ ] Smoke tests en Render.
