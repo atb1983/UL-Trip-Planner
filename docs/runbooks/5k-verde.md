@@ -50,7 +50,7 @@ FIVEK_VERDE_AUDIT_RETENTION_DAYS=180
 Notes:
 - `FIVEK_VERDE_ADMIN_EMAIL` is not read; use `FIVEK_VERDE_VOLUNTEER_EMAIL` (fallback: `ADMIN_EMAIL`).
 - Field login needs `FIVEK_VERDE_VOLUNTEER_PIN` and/or `FIVEK_VERDE_ADMIN_PIN`. If both are missing, `/api/5k-verde/volunteer-auth/verify` returns `503 FIELD_AUTH_NOT_CONFIGURED` and the page shows that message. Add a PIN to `.env` and restart the server.
-- If `TURNSTILE_SECRET_KEY` or `TURNSTILE_SITE_KEY` is missing in production, register/forgot-password/volunteer fail closed. In local development, Turnstile is skipped when either half is missing because no widget can render.
+- If `TURNSTILE_SECRET_KEY` or `TURNSTILE_SITE_KEY` is missing in production, register/forgot-password/volunteer fail closed. In local development, if the secret is set but `TURNSTILE_SITE_KEY` is missing, `/api/5k-verde/config` exposes Cloudflare's test site key (`1x00000000000000000000AA`) so the widget renders, and server verification is skipped for that half-configured development mode. Production requires both real keys.
 - `NODE_ENV=production` enables `secure` cookies.
 - Wallet passes are optional. If Apple or Google credentials are missing, the matching button is hidden; `/5k-verde/me` still shows the QR and PNG download. The Google Generic pass class named by `FIVEK_VERDE_GOOGLE_WALLET_CLASS_ID` must exist in Google Wallet Console. Apple signing uses the `openssl` CLI to create the PKCS#7 detached signature.
 - Rate limits use memory per instance by default. Set `FIVEK_VERDE_RATE_LIMIT_STORE=mongo` for a shared Mongo store (`fivek_verde_rate_limits`, TTL on `resetAt`). If Mongo is not connected, the limiter falls back to memory.
@@ -115,10 +115,16 @@ Selectable events/courses for the field draft live in `5k-verde/data/courses.jso
 
 ```bash
 node --test 5k-verde/server/*.tests.mjs 5k-verde/server/routes/*.tests.mjs 5k-verde/server/services/*.tests.mjs 5k-verde/server/schemas/*.tests.mjs 5k-verde/server/middleware/*.tests.mjs 5k-verde/server/repositories/*.tests.mjs 5k-verde/web/js/*.tests.mjs
+# Optional real MongoDB integration tests (uses a temporary database and clears its documents):
+FIVEK_VERDE_TEST_MONGO_URI="$MONGO_URI" node --test 5k-verde/server/integration.mongo.tests.mjs
 npx playwright test e2e/fivek-verde.spec.mjs --project=chromium-desktop
 node scripts/smoke-5k-verde.mjs http://localhost:3000
 npx eslint 5k-verde/server 5k-verde/web/js/main.js 5k-verde/web/js/event-table.js 5k-verde/web/js/qr.js 5k-verde/web/js/course-track.js
 ```
+
+### Health and monitoring
+
+`GET /api/5k-verde/health` returns `{ "ok": true, "service": "5k-verde", "db": "connected|disconnected|..." }` without secrets. Configure the external uptime monitor (Render or your provider) to alert when this endpoint is non-200 or when `db` is not `connected`; external alert delivery itself is provider configuration.
 
 ### Review recent audit logs (admin)
 
@@ -163,8 +169,8 @@ Run on a phone against a test event before relying on the field UI:
 ## 5. Known limitations (tracked in PR-5KV-14)
 
 - Age-grade table in `5k-verde/data/ageGradeStandards.json` is approximate; replace with licensed standards before launch.
-- Repositories (`users.repo`, `events.repo`) have contract tests with fake models; real MongoDB integration tests are still pending.
-- Shared rate-limit store needs `FIVEK_VERDE_RATE_LIMIT_STORE=mongo`. Rate-limit blocks are logged as `5kverde.rate_limit.blocked`; external alerting and audit-log retention policy are still pending.
+- Repositories (`users.repo`, `events.repo`) have contract tests plus opt-in real MongoDB integration tests (`FIVEK_VERDE_TEST_MONGO_URI=... node --test 5k-verde/server/integration.mongo.tests.mjs`).
+- Shared rate-limit store needs `FIVEK_VERDE_RATE_LIMIT_STORE=mongo`. Rate-limit blocks are logged as `5kverde.rate_limit.blocked`. Audit retention is implemented (`POST /api/5k-verde/admin/audit-logs/prune`); external alert delivery still needs provider configuration using `GET /api/5k-verde/health`.
 - Course content fields (facilities, coffee, transport, contact email) still need real values. First sponsor is loaded: Cirineos Running Club (`https://cirineosrunningclub.es/`, local logo `5k-verde/web/assets/logo-cirineos.png`).
-- E2E covers results, registration, course, field offline/sync and the admin event simulation (`e2e/fivek-verde.spec.mjs`). Run the Render smoke check with `FIVEK_VERDE_BASE_URL=https://trip-dialed-app.onrender.com node scripts/smoke-5k-verde.mjs`; it has not been run against Render yet.
+- E2E covers results, registration, course, field offline/sync and the admin event simulation (`e2e/fivek-verde.spec.mjs`). Render smoke was run on 2026-12-16 against `https://trip-dialed-app.onrender.com`: 11/13 passed; `/api/5k-verde/health` and `/api/5k-verde/courses` returned 404 because the current deployment predates them. Rerun it after deploying this commit.
 - Apple/Google Wallet passes are tested with unit tests only; real Apple certificates and a Google Wallet service account are required for device testing.
