@@ -731,6 +731,21 @@ async function setupAuthentication() {
     console.warn('[PUSH] routes unavailable:', err && err.message ? err.message : err);
   }
 
+  // 5K Verde (community 5K module). API is under /api for CSRF/origin middleware; pages are public.
+  try {
+    const fiveKVerdeUrl = require('url').pathToFileURL(path.join(__dirname, '../5k-verde/server/index.mjs')).href;
+    const { createFiveKVerdeApiRouter, createFiveKVerdePagesRouter } = await import(fiveKVerdeUrl);
+    app.use('/api/5k-verde', createFiveKVerdeApiRouter({
+      getDb: () => db,
+      ensureAuthenticated: ensureApiAuthenticated,
+      env: process.env,
+    }));
+    app.use('/5k-verde', express.static(path.join(__dirname, '../5k-verde/web'), { index: false }));
+    app.use('/5k-verde', createFiveKVerdePagesRouter({}));
+  } catch (err) {
+    console.warn('[5KVERDE] routes unavailable:', err && err.message ? err.message : err);
+  }
+
   bootLog('AUTH', 'Authentication routes configured');
   // A secret without a site key makes every sign-in fail for a reason the
   // response never names (see turnstileConfigWarning). Say it at boot, once.
