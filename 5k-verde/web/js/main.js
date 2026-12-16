@@ -107,8 +107,15 @@ async function loadRunner() {
     const r = data.runner;
     title.textContent = r.displayName;
     if (summary) {
-      summary.innerHTML = [['Carreras', r.totalRuns], ['Mejor tiempo', fmtTime(r.pbSeconds)], ['Mejor posición', r.bestPosition ?? '—'], ['Mejor age grade', r.bestAgeGrade ? `${Number(r.bestAgeGrade).toFixed(2)}%` : '—']]
-        .map(([k,v]) => `<div class="vk-card"><div class="vk-help">${esc(k)}</div><div style="font-size:24px;font-weight:800">${esc(v)}</div></div>`).join('');
+      const cards = [
+        ['Carreras', r.totalRuns],
+        ['Mejor tiempo', fmtTime(r.pbSeconds)],
+        ['Mejor posición', r.bestPosition ?? '—'],
+        ['Mejor age grade', r.bestAgeGrade ? `${Number(r.bestAgeGrade).toFixed(2)}%` : '—'],
+      ];
+      if (r.nextMilestone) cards.push(['Próximo hito', r.nextMilestone]);
+      if (r.milestone) cards.push(['Hito', r.milestone]);
+      summary.innerHTML = cards.map(([k,v]) => `<div class="vk-card"><div class="vk-help">${esc(k)}</div><div style="font-size:24px;font-weight:800">${esc(v)}</div></div>`).join('');
     }
     const rows = data.history || [];
     tbody.innerHTML = rows.length ? rows.map((h) => `<tr><td>${esc(fmtDate(h.date))}</td><td><a href="/5k-verde/results/${String(h.date).slice(0,10)}/">#${h.editionNumber}</a></td><td>${h.position ?? '—'}</td><td>${fmtTime(h.timeSeconds)}</td><td>${h.ageGrade ? Number(h.ageGrade).toFixed(2)+'%' : '—'}</td><td>${h.isPB ? 'PB' : ''}</td></tr>`).join('') : '<tr><td colspan="6">Sin historial.</td></tr>';

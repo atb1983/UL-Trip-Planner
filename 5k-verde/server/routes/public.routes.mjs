@@ -8,6 +8,7 @@ import { FiveKVerdeUser } from '../models/FiveKVerdeUser.mjs';
 import { createSimpleRateLimit } from '../middleware/rate-limit.mjs';
 import { verifyTurnstileToken } from '../services/turnstile.service.mjs';
 import { courseConfigSchema } from '../schemas/course-config.schemas.mjs';
+import { nextMilestone, milestone } from '../services/stats.service.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const courseConfigPath = path.resolve(__dirname, '../../data/course-config.json');
@@ -77,6 +78,8 @@ function runnerDto(u) {
     pbEventNumber: u.pbEventNumber ?? null,
     bestPosition: u.bestPosition ?? null,
     bestAgeGrade: u.bestAgeGrade ?? null,
+    milestone: milestone(u.totalRuns || 0),
+    nextMilestone: nextMilestone(u.totalRuns || 0),
   };
 }
 

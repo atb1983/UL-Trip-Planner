@@ -50,8 +50,14 @@ export function isFirstTimer(totalRunsBeforeThisEvent) {
 }
 
 export function milestone(totalRuns) {
-  const milestones = new Set([10, 25, 50, 100, 150, 200, 250]);
+  const milestones = new Set([10, 25, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500]);
   return milestones.has(Number(totalRuns)) ? Number(totalRuns) : null;
+}
+
+export function nextMilestone(totalRuns) {
+  const milestones = [10, 25, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500];
+  const n = Number(totalRuns || 0);
+  return milestones.find((m) => m > n) || null;
 }
 
 export function computePb(totalRunsBeforeThisEvent, previousPbSeconds, timeSeconds) {
