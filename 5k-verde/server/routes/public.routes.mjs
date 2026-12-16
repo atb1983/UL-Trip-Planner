@@ -61,6 +61,7 @@ function eventDto(ev) {
   const female = finishers.find((f) => f.genderSnapshot === 'Female' && f.genderPosition === 1);
   return {
     editionNumber: ev.editionNumber,
+    courseSlug: ev.courseSlug || 'ciudad-real-playa-park',
     date: ev.date,
     timezone: ev.timezone || 'Europe/Madrid',
     locationName: ev.locationName || '5K Verde',

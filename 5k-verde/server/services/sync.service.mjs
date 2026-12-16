@@ -181,6 +181,7 @@ export async function syncEventDraft(payload, actor = {}) {
 
   const event = await eventsRepo.createEvent({
     editionNumber,
+    courseSlug: payload.courseSlug || 'ciudad-real-playa-park',
     draftId: payload.draftId || null,
     draftFingerprint: payload.draftId ? draftFingerprint(payload) : null,
     date: new Date(payload.date),
