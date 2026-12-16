@@ -14,12 +14,9 @@ function safeName(user) {
   return user?.runnerId ? `@${user.runnerId}` : 'Unknown';
 }
 
-export async function recalcAllStats() {
-  const events = await FiveKVerdeEvent.find({}).sort({ date: 1, editionNumber: 1 });
-  const users = await FiveKVerdeUser.find({});
-  const byId = new Map(users.map((u) => [String(u._id), u]));
+export function recalcStatsFromEvents({ events, users }) {
+  const byId = new Map(users.map((u) => [String(u._id || u.id), u]));
 
-  // reset aggregates
   for (const u of users) {
     u.totalRuns = 0;
     u.pbSeconds = null;
@@ -28,8 +25,13 @@ export async function recalcAllStats() {
     u.bestAgeGrade = null;
   }
 
-  for (const ev of events) {
-    // recompute gender totals/positions based on snapshots/user gender
+  const sorted = [...events].sort((a, b) => {
+    const da = new Date(a.date).getTime() - new Date(b.date).getTime();
+    if (da !== 0) return da;
+    return Number(a.editionNumber || 0) - Number(b.editionNumber || 0);
+  });
+
+  for (const ev of sorted) {
     const genderTotals = {};
     for (const f of ev.finishers || []) {
       const g = f.genderSnapshot || (f.user ? byId.get(String(f.user))?.gender : '') || '';
@@ -74,13 +76,21 @@ export async function recalcAllStats() {
         f.userTotalRunsAtEvent = 0;
       }
     }
+  }
+
+  return { events: sorted, users };
+}
+
+export async function recalcAllStats() {
+  const events = await FiveKVerdeEvent.find({}).sort({ date: 1, editionNumber: 1 });
+  const users = await FiveKVerdeUser.find({});
+  recalcStatsFromEvents({ events, users });
+  for (const ev of events) {
     ev.markModified('finishers');
     await ev.save();
   }
-
   for (const u of users) {
     await u.save();
   }
-
   return { events: events.length, users: users.length };
 }
