@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 const schema = new mongoose.Schema({
+  courseSlug: { type: String, default: 'ciudad-real-playa-park', trim: true, index: true },
   title: { type: String, required: true, trim: true, maxlength: 200 },
   body: { type: String, default: '', trim: true, maxlength: 20000 },
   kind: { type: String, enum: ['report', 'notice'], default: 'notice' },
