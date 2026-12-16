@@ -4335,6 +4335,25 @@
       var displayName = String(name || '');
       if (item.hydKey === 'tabs' && !/\sx\d+$/i.test(displayName)) displayName = displayName + ' x1';
       if (item.isMeal && qty > 1) displayName = displayName + ' x' + qty;
+      if (item.hydKey === 'water') {
+        try {
+          var manualW = (_packAdjust && _packAdjust.water != null) ? Number(_packAdjust.water) : null;
+          var hasManualW = (manualW != null && isFinite(manualW) && manualW > 0);
+          if (!hasManualW) {
+            var rowsAll = _adjustedDerivedRows() || [];
+            var baseLw = Number(item.weight) / 1000 || 0;
+            var extraLw = 0;
+            for (var rjw = 0; rjw < rowsAll.length; rjw++) {
+              var rk2w = String((rowsAll[rjw] && rowsAll[rjw]._hydKey) || '');
+              if (rk2w !== 'cookWater' && rk2w !== 'petWater') continue;
+              extraLw += (Number(rowsAll[rjw].weight) / 1000) || 0;
+            }
+            var totalLw = Math.round((baseLw + extraLw) * 100) / 100;
+            var baseLabelW = String(item.item || '').trim() || _rowBaseLabel({ name: name, item: item.item });
+            if (baseLabelW && totalLw > 0) displayName = baseLabelW + ' ' + totalLw.toFixed(1) + 'L';
+          }
+        } catch (_) {}
+      }
       var isSub = item.hydKey === 'petWater';
       var doneCount = 0;
       if (qty > 1) {
