@@ -7,13 +7,22 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const webDir = path.resolve(__dirname, '../../web');
 const courseConfigPath = path.resolve(__dirname, '../../data/course-config.json');
 
+function readCourseConfig() {
+  try { return JSON.parse(fs.readFileSync(courseConfigPath, 'utf8')); } catch { return null; }
+}
+
 function defaultCourseSlug() {
-  try {
-    const raw = JSON.parse(fs.readFileSync(courseConfigPath, 'utf8'));
-    const slug = String(raw?.defaultCourseSlug || '').trim();
-    if (slug) return slug;
-  } catch { /* fallback */ }
-  return 'ciudad-real-playa-park';
+  const raw = readCourseConfig();
+  const slug = String(raw?.defaultCourseSlug || '').trim();
+  if (slug) return slug;
+  const first = Array.isArray(raw?.courses) ? raw.courses[0] : null;
+  return String(first?.course?.slug || first?.slug || 'ciudad-real-playa-park').trim() || 'ciudad-real-playa-park';
+}
+
+function configuredCourses() {
+  const raw = readCourseConfig();
+  const list = Array.isArray(raw?.courses) ? raw.courses : [];
+  return list.map((c) => ({ slug: String(c?.course?.slug || c?.slug || '').trim(), name: String(c?.course?.name || c?.name || '').trim() })).filter((c) => c.slug);
 }
 
 export function createPageRoutes(_deps = {}) {
@@ -34,7 +43,13 @@ export function createPageRoutes(_deps = {}) {
   router.get('/course/:slug/results/latest', page('event-detail.html'));
   router.get('/course/:slug/results/:date', page('event-detail.html'));
   router.get('/course/:slug/results/:date/', page('event-detail.html'));
-  router.get('/courses', page('courses.html'));
+  router.get('/courses', (req, res) => {
+    const courses = configuredCourses();
+    if (req.query?.all !== '1' && courses.length === 1) {
+      return res.redirect(302, `/5k-verde/course/${encodeURIComponent(courses[0].slug)}/`);
+    }
+    return res.sendFile(path.join(webDir, 'courses.html'));
+  });
   router.get('/parkrunner/:runnerId', page('runner-profile.html'));
   router.get('/runners/:runnerId', (req, res) => res.redirect(301, `/5k-verde/parkrunner/${encodeURIComponent(req.params.runnerId)}/`));
   router.get('/me', page('me.html'));
