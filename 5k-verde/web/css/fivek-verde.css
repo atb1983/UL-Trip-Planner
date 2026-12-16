@@ -457,6 +457,22 @@ a:hover { color: var(--green-950); }
 }
 .vk-map .leaflet-container { font: inherit; }
 .vk-map:fullscreen { width: 100vw; height: 100vh; border-radius: 0; border: 0; }
+.vk-km-marker { background: transparent; border: 0; }
+.vk-km-marker span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #1f7a45;
+  background: #ffffff;
+  color: #16603a;
+  font-size: 0.68rem;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.vk-route-arrow { background: transparent; border: 0; }
+.vk-route-arrow svg { display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55)); }
 .vk-map-fallback-img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .vk-map-fallback { margin: 0; padding: 1.25rem; }
 
