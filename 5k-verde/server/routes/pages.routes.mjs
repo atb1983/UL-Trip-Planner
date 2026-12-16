@@ -22,6 +22,7 @@ export function createPageRoutes(_deps = {}) {
   router.get('/course/:slug/results/latest', page('event-detail.html'));
   router.get('/course/:slug/results/:date', page('event-detail.html'));
   router.get('/course/:slug/results/:date/', page('event-detail.html'));
+  router.get('/courses', page('courses.html'));
   router.get('/parkrunner/:runnerId', page('runner-profile.html'));
   router.get('/runners/:runnerId', (req, res) => res.redirect(301, `/5k-verde/parkrunner/${encodeURIComponent(req.params.runnerId)}/`));
   router.get('/me', page('me.html'));

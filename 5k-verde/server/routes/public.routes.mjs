@@ -187,10 +187,6 @@ export function createPublicRoutes(deps = {}) {
   });
 
   router.get('/courses', (_req, res) => {
-    res.json({ ok: true, courses: loadCourses() });
-  });
-
-  router.get('/courses', (_req, res) => {
     const { defaultCourseSlug, courses } = listCourseConfigs();
     res.json({
       ok: true,
@@ -226,9 +222,14 @@ export function createPublicRoutes(deps = {}) {
     }
   });
 
-  router.get('/results/latest', async (_req, res) => {
+  router.get('/results/latest', async (req, res) => {
     try {
-      const ev = await eventsRepo.findLatestLean();
+      const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase();
+      let ev = await eventsRepo.findLatestLean();
+      if (courseSlug) {
+        const events = await eventsRepo.listEventsLean();
+        ev = events.find((e) => String(e.courseSlug || 'ciudad-real-playa-park').toLowerCase() === courseSlug) || null;
+      }
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       res.json({ ok: true, event: eventDetailDto(ev) });
     } catch {
@@ -244,6 +245,10 @@ export function createPublicRoutes(deps = {}) {
       const end = new Date(date + 'T23:59:59.999Z');
       const ev = await eventsRepo.findByDateRange(start, end);
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase();
+      if (courseSlug && String(ev.courseSlug || 'ciudad-real-playa-park').toLowerCase() !== courseSlug) {
+        return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      }
       res.json({ ok: true, event: eventDetailDto(ev) });
     } catch {
       res.status(500).json({ ok: false, error: 'RESULT_FAILED' });

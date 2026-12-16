@@ -119,8 +119,9 @@ async function loadEventDetail() {
   const last = parts[parts.length - 1] || '';
   const prev = parts[parts.length - 2] || '';
   let url = null;
-  if (prev === 'results' && /^\d{4}-\d{2}-\d{2}$/.test(last)) url = `/api/5k-verde/results/${last}`;
-  else if (last === 'latest') url = '/api/5k-verde/results/latest';
+  const slugQ = `?courseSlug=${encodeURIComponent(currentCourseSlug())}`;
+  if (prev === 'results' && /^\d{4}-\d{2}-\d{2}$/.test(last)) url = `/api/5k-verde/results/${last}${slugQ}`;
+  else if (last === 'latest') url = `/api/5k-verde/results/latest${slugQ}`;
   else if (prev === 'events' && /^\d+$/.test(last)) url = `/api/5k-verde/events/${last}`;
   if (!url) return;
   $('results-search')?.addEventListener('input', () => renderEventRows(tbody));
@@ -1530,6 +1531,24 @@ function bindField() {
   if (d.pendingSync && navigator.onLine) syncDraft({ silent: true });
 }
 
+async function loadCourses() {
+  const host = $('courses-list');
+  if (!host) return;
+  try {
+    const data = await fetchJson('/api/5k-verde/courses');
+    const courses = Array.isArray(data.courses) ? data.courses : [];
+    if (!courses.length) { host.innerHTML = '<div class="vk-card"><p class="vk-help">No hay recorridos todavía.</p></div>'; return; }
+    host.innerHTML = courses.map((c) => {
+      const slug = esc(c.slug || c.id || '');
+      const name = esc(c.name || c.locationName || 'Recorrido');
+      const km = c.distanceKm ? `${esc(c.distanceKm)} km` : '5 km';
+      return `<article class="vk-card"><h2>${name}</h2><p class="vk-help">${km}</p><div class="vk-actions"><a class="vk-btn vk-btn-primary" href="/5k-verde/course/${slug}/">Ver recorrido</a><a class="vk-btn" href="/5k-verde/course/${slug}/results/">Resultados</a></div></article>`;
+    }).join('');
+  } catch {
+    host.innerHTML = '<div class="vk-card"><p class="vk-help">No se pudieron cargar los recorridos.</p></div>';
+  }
+}
+
 async function loadFooter() {
   try {
     const data = await fetchJson('/api/5k-verde/course');
@@ -1574,6 +1593,7 @@ loadEvents();
 loadEventDetail();
 loadRunner();
 loadCourse();
+loadCourses();
 updateAccountNav();
 loadProfile();
 loadFooter();
