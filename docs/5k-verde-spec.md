@@ -470,3 +470,74 @@ APP_BASE_URL=https://trip-dialed-app.onrender.com
 - Una corrección admin recalcula estadísticas afectadas y deja registro de auditoría.
 - No hay fugas de secretos/tokens/PII en logs ni en DTOs públicos.
 - Todos los endpoints mutantes están validados, con rate limit y CSRF/origin cuando aplica.
+
+## 14. PRs para completar el spec
+
+Estado: `TODO` / `DOING` / `DONE`.
+
+### PR-5KV-01 — Base de módulo y rutas (DONE parcial)
+- [x] Carpeta `5k-verde/` (server/web/data) y spec en `docs/`.
+- [x] Router API+pages montado en `server/server.js`.
+- [x] Rutas estilo parkrun: `/results/`, `/results/latest/`, `/results/:date/`, `/parkrunner/:runnerId/`.
+- [ ] Tests de integración de montaje/rutas.
+
+### PR-5KV-02 — Modelos, esquemas y repositorios
+- [ ] Modelos Mongoose finales (`fivek_verde_users/events/audit_logs`) + índices.
+- [ ] Esquemas Zod (auth, profile, sync, volunteer, course config, params).
+- [ ] Repositorios con DTOs públicos (sin secretos/PII).
+- [ ] Tests unitarios de schemas/repos.
+
+### PR-5KV-03 — Auth de corredor
+- [ ] Registro/login/logout con cookie JWT HttpOnly.
+- [ ] `check-id` con rate limit y sugerencias.
+- [ ] Perfil `/me` + cambio de contraseña.
+- [ ] Reset password (token hasheado, TTL 1h, un solo uso, respuesta genérica).
+- [ ] Turnstile + CSRF/origin + rate limits.
+- [ ] Tests de auth/CSRF/rate limit.
+
+### PR-5KV-04 — API pública y páginas de resultados
+- [ ] `GET /api/5k-verde/summary`.
+- [ ] `GET /api/5k-verde/results`, `/results/latest`, `/results/:date`.
+- [ ] `GET /api/5k-verde/parkrunner/:runnerId`.
+- [ ] `GET /api/5k-verde/course`.
+- [ ] Frontend: landing, historial, detalle por fecha, perfil, curso (render real).
+- [ ] Tests de DTO público y formatos.
+
+### PR-5KV-05 — Campo: auth PIN y sincronización idempotente
+- [ ] Verify PIN voluntario/admin -> token de campo con scope/expiración.
+- [ ] `POST /field/events/sync` idempotente (`draftId`), validación y dedupe.
+- [ ] `PUT /admin/events/:editionNumber` (solo admin) + auditoría.
+- [ ] `GET /field/runners` cache ligera.
+- [ ] Tests de idempotencia/conflictos/permisos.
+
+### PR-5KV-06 — Estadísticas y recálculo
+- [ ] Age group / age grade (tabla con fuente/licencia).
+- [ ] PB, First Timer, milestones, posiciones por género.
+- [ ] Recalculo determinista desde edición corregida en adelante.
+- [ ] Tests golden de cálculo/recalculo.
+
+### PR-5KV-07 — Página de recorrido, mapa y footer
+- [ ] Config de course/footer (JSON/BD) validada por Zod.
+- [ ] Google Maps + polyline + marcadores + fallback.
+- [ ] Footer global (patrocinadores, legal ES, redes).
+- [ ] Páginas cookies/contact/safeguarding con contenido real.
+- [ ] Tests de render/config.
+
+### PR-5KV-08 — UI de campo offline
+- [ ] Cronómetro/laps/local draft (`draft_5k_verde_v1`).
+- [ ] Escáner QR `5KVERDE:<runnerId>`.
+- [ ] Cola de sync/reintento.
+- [ ] Export WhatsApp.
+- [ ] Tests E2E/manual checklist.
+
+### PR-5KV-09 — Email y formularios
+- [ ] Servicio email (reset password, voluntariado).
+- [ ] Forgot/reset UI + tokens.
+- [ ] Formulario voluntariado con Turnstile/rate limit.
+- [ ] Tests de no fuga de tokens/PII.
+
+### PR-5KV-10 — Hardening y lanzamiento
+- [ ] Rate limits, CSRF/origin, headers, logs redactados.
+- [ ] Auditoría completa.
+- [ ] Docs de despliegue/env/operación.
+- [ ] Smoke tests en Render.
