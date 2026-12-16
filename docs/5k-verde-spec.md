@@ -576,7 +576,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Frontend básico: landing, historial, detalle por fecha, perfil, curso.
 - [x] Búsqueda y orden en vivo en la tabla de detalle (`event-table.js`, con tests).
 - [x] Densidad `Detallada`/`Compacta`, ayuda `?` y estados vacíos.
-- [x] Tests E2E de tabla de resultados (ayuda, densidad, búsqueda, orden), registro y recorrido con mapa/km/flechas/patrocinador (`e2e/fivek-verde.spec.mjs`).
+- [x] Tests E2E de tabla de resultados (ayuda, densidad, búsqueda, orden), registro, recorrido con mapa/km/flechas/patrocinador y campo offline/sync (`e2e/fivek-verde.spec.mjs`).
 
 ### PR-5KV-05 — Campo: auth PIN y sincronización idempotente (DONE parcial)
 - [x] Verify PIN voluntario/admin -> token de campo con scope/expiración; PIN comparado en tiempo constante; `env` inyectado.
@@ -615,7 +615,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] QR visible/descargable en `/5k-verde/me` (`qr.js`, SVG y PNG).
 - [x] Limpiar stubs TODO (`stopwatch.js`, `qr-scanner.js`, `middleware/turnstile.mjs`) y cachear los módulos JS en el service worker (v2).
 - [x] Checklist manual de campo offline/sync en `docs/runbooks/5k-verde.md`.
-- [ ] E2E automatizado de campo offline/sync.
+- [x] E2E automatizado de campo offline/sync y simulación de evento completada por admin (8 corredores ficticios y envío) (`e2e/fivek-verde.spec.mjs`).
 
 ### PR-5KV-09 — Email y formularios (DOING)
 - [x] Hook de email para reset password (usa `emailService` del servidor).
@@ -634,7 +634,8 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Runbook de despliegue/env/operación en `docs/runbooks/5k-verde.md`.
 - [x] Logs operativos 5K redactados (`log.service.mjs`, eventos `5kverde.*`, sin runnerId/email/token) y tests.
 - [ ] Monitorización de abuso y auditoría completa.
-- [ ] Smoke tests en Render.
+- [x] Script de smoke reutilizable (`scripts/smoke-5k-verde.mjs`, `npm run smoke:5k-verde`) probado en local.
+- [ ] Ejecutar smoke contra Render tras desplegar.
 
 ### PR-5KV-11 — Sesión, validación y hardening de auth (DONE)
 - [x] `sessionVersion` en `FiveKVerdeUser` y en el token de usuario; `requireUser` verifica versión y `env` inyectado.
