@@ -48,9 +48,12 @@ Este documento se ha contrastado con el código real de `5k-verde/`. Resumen:
 - Compatibilidad: eventos sin `courseSlug` usan el curso por defecto en lectura/UI; sync nuevo guarda `courseSlug`.
 
 **Seguimiento (post PR-5KV-15)**
-- Selector de curso completo en admin/campo (UI avanzada).
-- Backfill DB opcional para eventos antiguos sin `courseSlug`.
-- Unificar navegación/branding cuando haya más de un curso publicado.
+- [x] Selector de curso en campo/admin usa `courseSlug` y persiste en borrador/sync.
+- [x] Redirects genéricos usan `defaultCourseSlug` de config; nav incluye Recorridos.
+- [x] Script de backfill opcional: `5k-verde/scripts/backfill-course-slug.mjs`.
+- [ ] Selector/admin UI avanzada multi-curso (cuando haya más de un curso publicado).
+- [ ] Ejecutar backfill en BD real si existen eventos antiguos sin `courseSlug`.
+- [ ] Branding/navegación específica por curso cuando haya más de un curso publicado.
 
 
 ## 1. Resumen
