@@ -4184,9 +4184,27 @@
         seen[n] = true;
         var qty = 1;
         var hk = String(row._hydKey || '');
+        var totalMl = 0;
         if (hk === 'tabs' || hk === 'electrolytes' || /electrolyte|\btab\b/i.test(n)) {
           var mTabs = n.match(/\sx(\d+)\s*$/i);
           qty = mTabs ? Math.max(1, parseInt(mTabs[1], 10)) : 1;
+        } else if (hk === 'water' || hk === 'petWater') {
+          var ml = Math.round(Number(row.weight) || 0);
+          if (hk === 'water') {
+            var manualW = (_packAdjust && _packAdjust.water != null) ? Number(_packAdjust.water) : null;
+            var hasManualW = (manualW != null && isFinite(manualW) && manualW > 0);
+            if (!hasManualW) {
+              var extraMl = 0;
+              for (var rj2 = 0; rj2 < rows.length; rj2++) {
+                var rk3 = String((rows[rj2] && rows[rj2]._hydKey) || '');
+                if (rk3 !== 'cookWater' && rk3 !== 'petWater') continue;
+                extraMl += Math.round(Number(rows[rj2].weight) || 0);
+              }
+              ml = ml + extraMl;
+            }
+          }
+          totalMl = ml;
+          if (ml > 0) qty = Math.max(1, Math.ceil(ml / 250));
         }
         items.push({
           name: n,
@@ -4195,7 +4213,8 @@
           hydKey: String(row._hydKey || ''),
           item: String(row.item || row.name || ''),
           weight: row.weight,
-          qty: qty
+          qty: qty,
+          totalMl: totalMl
         });
       }
     }
@@ -4401,6 +4420,13 @@
         rowActs = '';
       }
       var unitPips = '';
+      var unitsLabel = doneCount + '/' + qty;
+      if (qty > 1 && (item.hydKey === 'water' || item.hydKey === 'petWater') && Number(item.totalMl) > 0) {
+        var stepMl = 250;
+        var doneMl = Math.min(Number(item.totalMl), doneCount * stepMl);
+        var fmtL = function (ml) { return (ml / 1000).toFixed(2).replace(/\.?0+$/, '') + 'L'; };
+        unitsLabel = fmtL(doneMl) + ' / ' + fmtL(Number(item.totalMl));
+      }
       if (qty > 1) {
         for (var u = 1; u <= qty; u++) {
           var uDone = (state[name] === true) || (state[name + '::__u' + u] === true);
@@ -4417,7 +4443,7 @@
           ? '<div class="hnp-consumption-toggle hnp-consumption-toggle--multi">' +
               '<span class="hnp-consume-emoji" aria-hidden="true">' + _esc(ico) + '</span>' +
               '<span class="hnp-consume-label">' + _esc(displayName) + '</span>' +
-              '<span class="hnp-consume-units" aria-label="' + _esc(String(doneCount) + ' / ' + String(qty)) + '">' + doneCount + '/' + qty + '</span>' +
+              '<span class="hnp-consume-units" aria-label="' + _esc(unitsLabel) + '">' + _esc(unitsLabel) + '</span>' +
               '<span class="hnp-consume-pips">' + unitPips + '</span>' +
             '</div>'
           : '<button type="button" class="hnp-consumption-toggle" ' +
