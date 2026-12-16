@@ -29,14 +29,17 @@ const newsPostSchema = z.object({
   body: z.string().trim().max(20000).optional().default(''),
   kind: z.enum(['report', 'notice']).optional().default('notice'),
   editionNumber: z.number().int().min(1).optional().nullable(),
+  courseSlug: z.string().trim().min(1).max(80).optional().default('ciudad-real-playa-park'),
   published: z.boolean().optional().default(true),
 });
 const newsStatusSchema = z.object({
   state: z.enum(['normal', 'ongoing', 'cancelled']),
   message: z.string().trim().max(500).optional().default(''),
+  courseSlug: z.string().trim().min(1).max(80).optional().default('ciudad-real-playa-park'),
 });
 const generateReportSchema = z.object({
   editionNumber: z.number().int().min(1),
+  courseSlug: z.string().trim().min(1).max(80).optional(),
 });
 
 export function createFieldRoutes(deps = {}) {
@@ -275,6 +278,7 @@ export function createFieldRoutes(deps = {}) {
         state: parsed.data.state,
         message: parsed.data.state === 'normal' ? '' : (parsed.data.message || ''),
         updatedByRunnerId: req.fivekField?.runnerId || '',
+        courseSlug: parsed.data.courseSlug,
       });
       return res.json({ ok: true, status: { state: status.state, message: status.message || '', updatedAt: status.updatedAt || null } });
     } catch {
@@ -290,6 +294,7 @@ export function createFieldRoutes(deps = {}) {
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       const finishers = Array.isArray(ev.finishers) ? ev.finishers : [];
       const date = new Date(ev.date).toISOString().slice(0, 10);
+      const courseSlug = parsed.data.courseSlug || ev.courseSlug || 'ciudad-real-playa-park';
       const male = finishers.find((f) => f.genderSnapshot === 'Male' && f.genderPosition === 1);
       const female = finishers.find((f) => f.genderSnapshot === 'Female' && f.genderPosition === 1);
       const fmt = (sec) => {
@@ -320,6 +325,7 @@ export function createFieldRoutes(deps = {}) {
         body: lines.join('\n'),
         kind: 'report',
         editionNumber: ev.editionNumber,
+        courseSlug,
         published: true,
         publishedAt: new Date(),
         authorRunnerId: req.fivekField?.runnerId || '',

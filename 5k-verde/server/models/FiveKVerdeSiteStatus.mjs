@@ -7,4 +7,6 @@ const schema = new mongoose.Schema({
   updatedByRunnerId: { type: String, default: '' },
 }, { timestamps: true });
 
+schema.index({ key: 1, courseSlug: 1 }, { unique: true });
+
 export const FiveKVerdeSiteStatus = mongoose.models.FiveKVerdeSiteStatus || mongoose.model('FiveKVerdeSiteStatus', schema, 'fivek_verde_site_status');

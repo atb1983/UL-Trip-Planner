@@ -71,7 +71,7 @@ async function loadNews() {
   if (!host) return;
   const statusEl = $('news-status');
   try {
-    const data = await fetchJson('/api/5k-verde/news');
+    const data = await fetchJson(`/api/5k-verde/news?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
     const st = data.status || { state: 'normal', message: '' };
     if (statusEl) {
       if (st.state === 'cancelled') {
@@ -444,7 +444,7 @@ async function loadCourse() {
       const when = next.toLocaleDateString('es-ES', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
       let text = `Próximo 5K Verde: ${when} a las 9:00.`;
       try {
-        const news = await fetchJson('/api/5k-verde/news');
+        const news = await fetchJson(`/api/5k-verde/news?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
         const st = news.status || {};
         if (st.state === 'cancelled') text = `Próximo 5K Verde (${when} 9:00): CANCELADO. ${st.message || ''}`.trim();
         else if (st.state === 'ongoing') text = `Evento en curso. ${st.message || ''}`.trim();
@@ -1680,7 +1680,7 @@ function bindField() {
           method: 'PUT',
           credentials: 'same-origin',
           headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
-          body: JSON.stringify({ state, message }),
+          body: JSON.stringify({ state, message, courseSlug: currentCourseSlug() }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) { if (msg) msg.textContent = 'No se pudo guardar el estado.'; return; }
@@ -1706,7 +1706,7 @@ function bindField() {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
-          body: JSON.stringify({ editionNumber }),
+          body: JSON.stringify({ editionNumber, courseSlug: currentCourseSlug() }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {

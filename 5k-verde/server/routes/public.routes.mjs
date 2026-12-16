@@ -187,14 +187,16 @@ export function createPublicRoutes(deps = {}) {
     }
   });
 
-  router.get('/news', async (_req, res) => {
+  router.get('/news', async (req, res) => {
     try {
+      const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase() || 'ciudad-real-playa-park';
       const [posts, status] = await Promise.all([
-        newsRepo.listPublished(30),
-        newsRepo.getStatus(),
+        newsRepo.listPublished(30, courseSlug),
+        newsRepo.getStatus(courseSlug),
       ]);
       res.json({
         ok: true,
+        courseSlug,
         status: {
           state: status?.state || 'normal',
           message: status?.message || '',
@@ -206,6 +208,7 @@ export function createPublicRoutes(deps = {}) {
           body: p.body,
           kind: p.kind || 'notice',
           editionNumber: p.editionNumber ?? null,
+          courseSlug: p.courseSlug || courseSlug,
           publishedAt: p.publishedAt || p.createdAt || null,
         })),
       });
