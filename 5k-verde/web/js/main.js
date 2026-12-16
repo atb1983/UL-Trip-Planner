@@ -523,7 +523,7 @@ async function syncDraft({ silent = false } = {}) {
   const token = getFieldToken();
   const msg = $('draft-msg');
   if (!token) { if (!silent && msg) msg.textContent = 'Primero autentica con PIN.'; return { ok: false, reason: 'auth' }; }
-  if (!navigator.onLine) { if (!silent && msg) msg.textContent = 'Sin conexión. Se reintentará al volver online.'; d.pendingSync = true; saveDraft(d); return { ok: false, reason: 'offline' }; }
+  if (!navigator.onLine) { if (!silent && msg) msg.textContent = 'Sin conexión. Se reintentará al volver online.'; d.pendingSync = true; saveDraft(d); try { const reg = await navigator.serviceWorker?.ready; await reg?.sync?.register('5k-verde-sync'); } catch {} return { ok: false, reason: 'offline' }; }
   const csrf = await getCsrf();
   try {
     const res = await fetch('/api/5k-verde/field/events/sync', {
@@ -596,6 +596,12 @@ function bindField() {
   window.addEventListener('online', () => {
     const d = loadDraft();
     if (d.pendingSync) syncDraft({ silent: false });
+  });
+  navigator.serviceWorker?.addEventListener?.('message', (event) => {
+    if (event?.data?.type === '5k-verde-sync') {
+      const d = loadDraft();
+      if (d.pendingSync) syncDraft({ silent: true });
+    }
   });
   renderDraft();
   startQrScan();
