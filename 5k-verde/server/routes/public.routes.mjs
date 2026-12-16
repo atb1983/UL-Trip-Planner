@@ -65,7 +65,7 @@ function eventDto(ev) {
     courseSlug: ev.courseSlug || 'ciudad-real-playa-park',
     date: ev.date,
     timezone: ev.timezone || 'Europe/Madrid',
-    locationName: ev.locationName || '5K Verde',
+    locationName: ev.locationName || '5K La Vuelta Verde',
     distanceKm: ev.distanceKm || 5,
     volunteersCount: ev.volunteersCount || 0,
     finishersCount: finishers.length,
@@ -154,7 +154,7 @@ export function createPublicRoutes(deps = {}) {
       ok: true,
       config: {
         turnstileSiteKey,
-        eventName: '5K Verde',
+        eventName: '5K La Vuelta Verde',
       },
     });
   });
@@ -225,7 +225,7 @@ export function createPublicRoutes(deps = {}) {
       courses: courses.map((c) => ({
         id: c?.course?.slug || '',
         slug: c?.course?.slug || '',
-        name: c?.course?.name || c?.course?.slug || '5K Verde',
+        name: c?.course?.name || c?.course?.slug || '5K La Vuelta Verde',
         distanceKm: c?.course?.distanceKm || 5,
         locationName: c?.course?.name || '',
       })),
@@ -310,7 +310,7 @@ export function createPublicRoutes(deps = {}) {
         return {
           editionNumber: ev.editionNumber,
           date: ev.date,
-          locationName: ev.locationName || '5K Verde',
+          locationName: ev.locationName || '5K La Vuelta Verde',
           position: f?.position ?? null,
           timeSeconds: f?.timeSeconds ?? null,
           ageGrade: f?.ageGrade ?? null,

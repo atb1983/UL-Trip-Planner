@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>El recorrido · 5K Verde</title>
-  <meta name="description" content="Recorrido 5K Verde por caminos de tierra en Ciudad Real - Playa Park: mapa, seguridad y cómo llegar. Sábados a las 9:00">
+  <title>El recorrido · 5K La Vuelta Verde</title>
+  <meta name="description" content="Recorrido 5K La Vuelta Verde por caminos de tierra en Ciudad Real - Playa Park: mapa, seguridad y cómo llegar. Sábados a las 9:00">
   <meta name="theme-color" content="#1f7a45">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
@@ -13,14 +13,14 @@
 <body>
   <a class="vk-skip" href="#main">Saltar al contenido</a>
   <header class="vk-header">
-    <a class="vk-brand" href="/5k-verde">5K Verde</a>
+    <a class="vk-brand" href="/5k-verde">5K La Vuelta Verde</a>
     <nav class="vk-nav" aria-label="Principal">
       <a href="/5k-verde/courses">Recorridos</a>
       <a href="/5k-verde/walk">Walk</a>
       <a href="/5k-verde/news">Noticias</a>
       <a href="/5k-verde/results/">Resultados</a>
       <a href="/5k-verde/volunteer">Voluntariado</a>
-      <a href="/5k-verde/about">Sobre 5K Verde</a>
+      <a href="/5k-verde/about">Sobre 5K La Vuelta Verde</a>
       <a href="/5k-verde/me" class="vk-nav-account">Mi perfil</a>
     </nav>
   </header>
@@ -36,7 +36,7 @@
 
     <section class="vk-card" id="course-info"><h2>Información práctica</h2>
       <div class="vk-faq">
-        <div><h3>¿Qué es <span id="course-info-name">5K Verde</span>?</h3><p class="vk-help">Un evento comunitario gratuito de 5 km. Puedes caminar, trotar, correr, ser voluntario o animar. Tú eliges el ritmo.</p></div>
+        <div><h3>¿Qué es <span id="course-info-name">5K La Vuelta Verde</span>?</h3><p class="vk-help">Un evento comunitario gratuito de 5 km. Puedes caminar, trotar, correr, ser voluntario o animar. Tú eliges el ritmo.</p></div>
         <div><h3>¿Cuándo es?</h3><p class="vk-help">Todos los sábados a las 9:00.</p></div>
         <div><h3>¿Dónde es?</h3><p class="vk-help" id="course-info-where">Consulta el mapa y la sección “Cómo llegar”.</p></div>
         <div><h3>¿Cuánto cuesta?</h3><p class="vk-help">Nada, es gratis. Regístrate una vez antes de venir y lleva tu código QR (impreso o en el móvil). Si olvidas el QR, no se podrá registrar tu tiempo.</p></div>
@@ -49,8 +49,8 @@
 
     <section class="vk-card" id="course-next"><h2>Próximo evento</h2><p id="course-next-text" class="vk-help">Cargando…</p></section>
 
-    <section class="vk-card" id="course-walk-link"><h2>5K Verde Walk</h2><p class="vk-help">¿Prefieres caminar? Caminar también es participar.</p><div class="vk-actions"><a class="vk-btn" href="/5k-verde/walk">Ver 5K Verde Walk</a></div></section>
-    <section class="vk-card" id="course-map"><h2>Mapa del recorrido</h2><div id="course-map-canvas" class="vk-map" role="region" aria-label="Mapa del recorrido 5K Verde por caminos de tierra en Ciudad Real - Playa Park"></div><div class="vk-actions"><a id="course-map-osm-link" class="vk-btn" href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer">Abrir en OpenStreetMap</a><button id="course-map-fullscreen" class="vk-btn" type="button">Pantalla completa</button></div></section>
+    <section class="vk-card" id="course-walk-link"><h2>5K La Vuelta Verde Walk</h2><p class="vk-help">¿Prefieres caminar? Caminar también es participar.</p><div class="vk-actions"><a class="vk-btn" href="/5k-verde/walk">Ver 5K La Vuelta Verde Walk</a></div></section>
+    <section class="vk-card" id="course-map"><h2>Mapa del recorrido</h2><div id="course-map-canvas" class="vk-map" role="region" aria-label="Mapa del recorrido 5K La Vuelta Verde por caminos de tierra en Ciudad Real - Playa Park"></div><div class="vk-actions"><a id="course-map-osm-link" class="vk-btn" href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer">Abrir en OpenStreetMap</a><button id="course-map-fullscreen" class="vk-btn" type="button">Pantalla completa</button></div></section>
     <section class="vk-card" id="course-description"><h2>Descripción del recorrido</h2><ol id="course-steps"></ol></section>
     <section class="vk-card" id="course-safety"><h2>Seguridad del evento</h2><ul id="safety-list"></ul><div class="vk-actions"><a class="vk-btn" href="/5k-verde/volunteer">Quiero ser voluntario</a></div></section>
     <section class="vk-card" id="course-getting-there"><h2>Cómo llegar</h2><div id="getting-there"></div></section>
@@ -79,7 +79,7 @@
     <a href="#" data-social="x" target="_blank" rel="noopener noreferrer">X</a>
     <a href="#" data-social="youtube" target="_blank" rel="noopener noreferrer">YouTube</a>
   </nav>
-  <p class="vk-footer-note">© <span id="vk-year"></span> 5K Verde. Iniciativa comunitaria independiente, no afiliada a parkrun.</p>
+  <p class="vk-footer-note">© <span id="vk-year"></span> 5K La Vuelta Verde. Iniciativa comunitaria independiente, no afiliada a parkrun.</p>
 </footer>
 <script src="/vendor/leaflet/leaflet.js" defer></script>
 <script src="/5k-verde/js/main.js" type="module"></script>

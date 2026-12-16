@@ -24,5 +24,5 @@ test('volunteer email escapes name, email and multiline message', () => {
   assert.ok(msg.html.includes('Hola<br>&lt;script&gt;alert(1)&lt;/script&gt;'));
   assert.ok(msg.text.includes('Nombre: <b>Ana</b>'));
   assert.ok(msg.text.includes('Hola\n<script>alert(1)</script>'));
-  assert.equal(msg.subject, 'Nuevo voluntario 5K Verde');
+  assert.equal(msg.subject, 'Nuevo voluntario 5K La Vuelta Verde');
 });

@@ -194,11 +194,11 @@ async function loadEventDetail() {
   try {
     const data = await fetchJson(url);
     const ev = data.event;
-    title.textContent = `5K Verde #${ev.editionNumber} · ${fmtDate(ev.date)}`;
+    title.textContent = `5K La Vuelta Verde #${ev.editionNumber} · ${fmtDate(ev.date)}`;
     const courseName = $('event-course-name');
     if (courseName) {
       const distance = Number(ev.distanceKm) > 0 ? ` (${Number(ev.distanceKm)} km)` : '';
-      courseName.textContent = `${ev.locationName || '5K Verde'}${distance}`;
+      courseName.textContent = `${ev.locationName || '5K La Vuelta Verde'}${distance}`;
     }
     const courseLink = $('event-course-link');
     if (courseLink) courseLink.setAttribute('href', '/5k-verde/course');
@@ -238,7 +238,7 @@ async function loadRunner() {
     const rows = data.history || [];
     tbody.innerHTML = rows.length ? rows.map((h) => {
       const pb = h.isPB ? '<span class="vk-badge vk-badge--pb">Mejor marca</span>' : '';
-      const course = esc(h.locationName || '5K Verde');
+      const course = esc(h.locationName || '5K La Vuelta Verde');
       return `<tr><td>${esc(fmtDate(h.date))}</td><td><a href="/5k-verde/results/${String(h.date).slice(0,10)}/">#${h.editionNumber}</a></td><td><a href="/5k-verde/course">${course}</a></td><td>${h.position ?? '—'}</td><td>${fmtTime(h.timeSeconds)}</td><td>${h.ageGrade ? Number(h.ageGrade).toFixed(2)+'%' : '—'}</td><td>${pb}</td></tr>`;
     }).join('') : '<tr><td colspan="7">Sin historial.</td></tr>';
   } catch {
@@ -308,9 +308,9 @@ function renderHeroRoutePreview(el, cfg) {
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Vista previa del recorrido de 5K Verde');
+  svg.setAttribute('aria-label', 'Vista previa del recorrido de 5K La Vuelta Verde');
   const title = document.createElementNS(ns, 'title');
-  title.textContent = 'Recorrido 5K Verde';
+  title.textContent = 'Recorrido 5K La Vuelta Verde';
   svg.appendChild(title);
   const path = document.createElementNS(ns, 'path');
   path.setAttribute('d', d);
@@ -460,11 +460,11 @@ async function loadCourse() {
       next.setHours(9,0,0,0);
       next.setDate(now.getDate() + daysUntilSat);
       const when = next.toLocaleDateString('es-ES', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
-      let text = `Próximo 5K Verde: ${when} a las 9:00.`;
+      let text = `Próximo 5K La Vuelta Verde: ${when} a las 9:00.`;
       try {
         const news = await fetchJson(`/api/5k-verde/news?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
         const st = news.status || {};
-        if (st.state === 'cancelled') text = `Próximo 5K Verde (${when} 9:00): CANCELADO. ${st.message || ''}`.trim();
+        if (st.state === 'cancelled') text = `Próximo 5K La Vuelta Verde (${when} 9:00): CANCELADO. ${st.message || ''}`.trim();
         else if (st.state === 'ongoing') text = `Evento en curso. ${st.message || ''}`.trim();
       } catch { /* keep default */ }
       nextText.textContent = text;
@@ -881,7 +881,7 @@ const DRAFT_KEY = 'draft_5k_verde_v1';
 let fieldCourses = [];
 
 function loadDraft() {
-  const empty = { draftId: `draft_${Date.now()}`, editionNumber: 1, date: new Date().toISOString().slice(0,10), courseSlug: currentCourseSlug(), courseId: '', locationName: '5K Verde', distanceKm: 5, volunteersCount: 0, notes: '', finishers: [] };
+  const empty = { draftId: `draft_${Date.now()}`, editionNumber: 1, date: new Date().toISOString().slice(0,10), courseSlug: currentCourseSlug(), courseId: '', locationName: '5K La Vuelta Verde', distanceKm: 5, volunteersCount: 0, notes: '', finishers: [] };
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return empty;
@@ -931,7 +931,7 @@ async function loadFieldCourses() {
       d.locationName = match.locationName;
       d.distanceKm = match.distanceKm;
       saveDraft(d);
-    } else if (!d.courseSlug && !d.courseId && (!d.locationName || d.locationName === '5K Verde')) {
+    } else if (!d.courseSlug && !d.courseId && (!d.locationName || d.locationName === '5K La Vuelta Verde')) {
       const first = fieldCourses[0];
       d.courseSlug = first.slug || first.id; d.courseId = first.id;
       d.locationName = first.locationName;
@@ -1162,7 +1162,7 @@ function applySimulatedEvent() {
   draft.pendingSync = false;
   delete draft.lastSyncedAt;
   draft.eventConfirmed = true;
-  draft.locationName = draft.locationName || '5K Verde';
+  draft.locationName = draft.locationName || '5K La Vuelta Verde';
   if (!String(draft.notes || '').includes('Evento simulado')) {
     draft.notes = [draft.notes, 'Evento simulado (datos de prueba)'].filter(Boolean).join(' · ');
   }
@@ -1260,7 +1260,7 @@ function applyEventMode(d) {
   const text = $('event-summary-text');
   if (text) {
     const distance = Number(d.distanceKm) > 0 ? ` (${Number(d.distanceKm)} km)` : '';
-    text.textContent = `${d.locationName || '5K Verde'}${distance} · Edición #${d.editionNumber || 1} · ${fmtDate(d.date)} · ${Number(d.volunteersCount) || 0} voluntarios`;
+    text.textContent = `${d.locationName || '5K La Vuelta Verde'}${distance} · Edición #${d.editionNumber || 1} · ${fmtDate(d.date)} · ${Number(d.volunteersCount) || 0} voluntarios`;
   }
 }
 
@@ -1492,7 +1492,7 @@ async function startQrScan() {
 
 function exportWhatsApp() {
   const d = loadDraft();
-  const lines = [`5K Verde #${d.editionNumber} (${d.date})`, `Finishers: ${d.finishers.length}`, ''];
+  const lines = [`5K La Vuelta Verde #${d.editionNumber} (${d.date})`, `Finishers: ${d.finishers.length}`, ''];
   for (const f of d.finishers) lines.push(`${f.position}. ${fmtTime(f.timeSeconds)} ${f.runnerId || 'Unknown'}`);
   const text = lines.join('\n');
   const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
@@ -1518,7 +1518,7 @@ async function syncDraft({ silent = false } = {}) {
         simulated: !!d.simulated,
         date: new Date(String(d.date) + 'T08:00:00Z').toISOString(),
         timezone: 'Europe/Madrid',
-        locationName: d.locationName || '5K Verde',
+        locationName: d.locationName || '5K La Vuelta Verde',
         distanceKm: Number(d.distanceKm || 5),
         volunteersCount: Number(d.volunteersCount || 0),
         notes: d.notes || '',

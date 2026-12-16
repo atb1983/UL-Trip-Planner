@@ -1,5 +1,5 @@
 /**
- * Stats for 5K Verde.
+ * Stats for 5K La Vuelta Verde.
  * Age-grade standards are loaded from data/ageGradeStandards.json. The
  * current values are approximate and must be replaced with licensed
  * standards before production launch (PR-5KV-14).

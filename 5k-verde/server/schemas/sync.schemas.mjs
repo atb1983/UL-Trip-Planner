@@ -36,7 +36,7 @@ const eventPayloadFields = {
   simulated: z.boolean().optional().default(false),
   date: eventDateSchema,
   timezone: z.string().trim().min(1).max(64).optional().default('Europe/Madrid'),
-  locationName: z.string().trim().max(120).optional().default('5K Verde'),
+  locationName: z.string().trim().max(120).optional().default('5K La Vuelta Verde'),
   distanceKm: z.number().positive().max(100).optional().default(5),
   volunteersCount: z.number().int().min(0).max(500).optional().default(0),
   recordedByRunnerId: z.string().trim().max(20).optional().default(''),

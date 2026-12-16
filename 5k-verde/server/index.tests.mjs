@@ -19,7 +19,7 @@ async function withServer(run, env = { NODE_ENV: 'test' }) {
   }
 }
 
-test('5K Verde router validates bad payloads without DB', async () => {
+test('5K La Vuelta Verde router validates bad payloads without DB', async () => {
   await withServer(async (base) => {
     const health = await fetch(`${base}/api/5k-verde/health`);
     assert.equal(health.status, 200);
