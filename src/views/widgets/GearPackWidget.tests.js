@@ -11398,6 +11398,50 @@ async function runTests() {
       'and a CTA press applies that list (got ' + sb.storage['td_gear_pack_strategy'] + ')');
   });
 
+  await tester.group('an apply press paints a busy spinner before the list write runs (2026-12-16)', (t) => {
+    // User request: "add some loading indicator when we apply the
+    // recommendations or ultralight strategy. so we don\u00b4t block the ui ux".
+    const sb = buildSandbox({
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      storage: Object.assign({ 'td_gear_pack_strategy': 'manual' }, TRIP_WEATHER),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const frames = [];
+    sb.sandbox.window.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
+    const attrs = {};
+    const classes = new Set();
+    const label = { textContent: 'Add 20 recommended gear rows' };
+    const pressed = {
+      disabled: false,
+      getAttribute: (k) => (k === 'data-gp-af-apply' ? 'recommended' : (attrs[k] || null)),
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      removeAttribute: (k) => { delete attrs[k]; },
+      classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) },
+      querySelector: (sel) => (sel === '.gp-af-opt-t' ? label : null),
+    };
+    slot._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? pressed : null) },
+    });
+    t.assert(sb.storage['td_gear_pack_strategy'] === 'manual',
+      'the list write waits for the paint frame instead of blocking the click');
+    t.assert(pressed.disabled === true && attrs['aria-busy'] === 'true',
+      'the pressed button is disabled and aria-busy while it waits');
+    t.assert(classes.has('is-applying'), 'and wears the spinner state class');
+    t.assert(label.textContent === 'Applying\u2026',
+      'the button label states that work is in progress (got ' + label.textContent + ')');
+    t.assert(frames.length > 0, 'a paint frame was requested');
+    while (frames.length) frames.shift()();
+    t.assert(sb.storage['td_gear_pack_strategy'] === 'recommended',
+      'and once the frame runs the list is applied');
+    t.assert(/\.gp-af-opt\.is-applying \.gp-af-opt-ico::after/.test(mjsSrc)
+      && /@keyframes gp-af-spin/.test(mjsSrc)
+      && /prefers-reduced-motion: reduce[^\n]*gp-af-opt\.is-applying/.test(mjsSrc),
+      'the spinner CSS ships with a reduced-motion fallback');
+  });
+
   await tester.group('a retired stage key is cleared and applies nothing', (t) => {
     // `td_gp_staged_strategy` held a pick waiting for a second press. The menu's
     // rows apply now (2026-12-01), so the key is retired: a mount removes it

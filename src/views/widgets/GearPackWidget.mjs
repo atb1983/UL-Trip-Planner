@@ -2704,16 +2704,92 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return added;
   }
 
-  function _gpApplyStrategyConfirmed(slotEl, props, mode) {
+  // TRUE while an apply press is in flight. The press paints a busy state on
+  // the sheet button, then waits one frame before the list write + full-card
+  // re-mount (user request 2026-12-16: "add some loading indicator when we
+  // apply the recommendations or ultralight strategy. so we don't block the
+  // ui ux"). A host without rAF (Node suites) runs the work immediately so the
+  // synchronous press contract stays intact.
+  var _gpApplyingStrategy = false;
+  function _gpAfterPaint(fn) {
+    var w = typeof window !== 'undefined' ? window : null;
+    if (!w || typeof w.requestAnimationFrame !== 'function') { fn(); return; }
+    try {
+      w.requestAnimationFrame(function () {
+        try { w.requestAnimationFrame(fn); } catch (_) { fn(); }
+      });
+    } catch (_) { fn(); }
+  }
+  function _gpSetApplyBusy(slotEl, pressed, mode, busy) {
+    var list = [];
+    try {
+      if (slotEl && typeof slotEl.querySelectorAll === 'function') {
+        list = slotEl.querySelectorAll('[data-gp-af-apply]') || [];
+      }
+    } catch (_) { list = []; }
+    var found = false;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] === pressed) found = true;
+    }
+    if (pressed && !found) list = Array.prototype.slice.call(list).concat([pressed]);
+    for (var j = 0; j < list.length; j++) {
+      var b = list[j];
+      if (!b) continue;
+      var isPressed = b === pressed || (b.getAttribute && b.getAttribute('data-gp-af-apply') === mode && pressed && pressed.getAttribute && pressed.getAttribute('data-gp-af-apply') === mode);
+      if (busy) {
+        try { b._gpWasDisabled = !!b.disabled; b.disabled = true; } catch (_) {}
+        try { if (b.setAttribute) { b.setAttribute('aria-disabled', 'true'); if (isPressed) b.setAttribute('aria-busy', 'true'); } } catch (_) {}
+        if (isPressed && b.classList) b.classList.add('is-applying');
+        if (isPressed && typeof b.querySelector === 'function') {
+          try {
+            var t = b.querySelector('.gp-af-opt-t');
+            if (t && t.textContent !== _tGp('widget.gearpack.autofill.applying', 'Applying\u2026')) {
+              b._gpPrevLabel = t.textContent;
+              t.textContent = _tGp('widget.gearpack.autofill.applying', 'Applying\u2026');
+            }
+          } catch (_) {}
+        }
+      } else {
+        // Only undo buttons this busy pass disabled. A re-render replaces the
+        // sheet before the restore runs, and an untracked new button must keep
+        // its own disabled state.
+        if (b !== pressed && !Object.prototype.hasOwnProperty.call(b, '_gpWasDisabled')) continue;
+        try { b.disabled = !!b._gpWasDisabled; delete b._gpWasDisabled; } catch (_) {}
+        try {
+          if (b.removeAttribute) b.removeAttribute('aria-busy');
+          else if (b.setAttribute) b.setAttribute('aria-busy', 'false');
+          if (b.setAttribute) b.setAttribute('aria-disabled', b.disabled ? 'true' : 'false');
+        } catch (_) {}
+        if (b.classList) b.classList.remove('is-applying');
+        if (typeof b.querySelector === 'function' && typeof b._gpPrevLabel === 'string') {
+          try {
+            var tr = b.querySelector('.gp-af-opt-t');
+            if (tr) tr.textContent = b._gpPrevLabel;
+          } catch (_) {}
+          delete b._gpPrevLabel;
+        }
+      }
+    }
+  }
+  function _gpApplyStrategyConfirmed(slotEl, props, mode, pressedBtn) {
+    if (_gpApplyingStrategy) return;
+    _gpApplyingStrategy = true;
+    _gpSetApplyBusy(slotEl, pressedBtn, mode, true);
     var apply = function () {
-      var added = _gpSwitchModeWithList(mode);
-      _applyPackStrategy(slotEl, props, mode, added);
+      try {
+        var added = _gpSwitchModeWithList(mode);
+        _applyPackStrategy(slotEl, props, mode, added);
+      } finally {
+        _gpApplyingStrategy = false;
+        _gpSetApplyBusy(slotEl, pressedBtn, mode, false);
+        try { _closeAfPop(slotEl, false); } catch (_) {}
+      }
     };
     // NO CONFIRM (user direction 2026-12-01). The dialog existed because the
     // press UNPACKED the whole checklist — a destructive act worth a question.
     // It now replaces the previous autofill's rows and leaves the user's own
     // rows exactly as they are, so there is nothing to warn about.
-    apply();
+    _gpAfterPaint(apply);
   }
 
   /**
@@ -10937,8 +11013,7 @@ function mountGearPackWidget(slotEl, props) {
         var afSheetMode = afSheetApply.getAttribute('data-gp-af-apply');
         if ((afSheetMode === 'recommended' || afSheetMode === 'ultralight') && hasWeather) {
           try { _gpSetAutofillPref('mode', afSheetMode); } catch (_) {}
-          _closeAfPop(slotEl, false);
-          _gpApplyStrategyConfirmed(slotEl, props, afSheetMode);
+          _gpApplyStrategyConfirmed(slotEl, props, afSheetMode, afSheetApply);
         }
         return;
       }
@@ -14379,6 +14454,14 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-af-opt--ultralight:hover:not([disabled]) { border-color:rgba(52,211,153,0.62); background:rgba(52,211,153,0.16); } ' +
       '.gp-af-opt:focus-visible { outline:2px solid var(--accent,#7dd3fc); outline-offset:2px; } ' +
       '.gp-af-opt[disabled] { opacity:0.45; cursor:not-allowed; } ' +
+      // The pressed apply row shows a spinner and a busy label while the pack
+      // rebuilds; reduced motion keeps the label but stops the rotation.
+      '.gp-af-opt.is-applying { cursor:progress; opacity:0.9; } ' +
+      '.gp-af-opt.is-applying .gp-af-opt-ico { position:relative; } ' +
+      '.gp-af-opt.is-applying .gp-af-opt-ico > * { visibility:hidden; } ' +
+      '.gp-af-opt.is-applying .gp-af-opt-ico::after { content:""; width:14px; height:14px; border-radius:50%; border:2px solid currentColor; border-top-color:transparent; animation:gp-af-spin 0.8s linear infinite; } ' +
+      '@keyframes gp-af-spin { to { transform:rotate(360deg); } } ' +
+      '@media (prefers-reduced-motion: reduce) { .gp-af-opt.is-applying .gp-af-opt-ico::after { animation:none; } } ' +
       '.gp-af-opt-ico { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:8px; background:rgba(125,211,252,0.16); color:#bae6fd; box-shadow:inset 0 0 0 1px rgba(125,211,252,0.24); font-size:15px; } ' +
       '.gp-af-opt--ultralight .gp-af-opt-ico { background:rgba(52,211,153,0.16); color:#a7f3d0; box-shadow:inset 0 0 0 1px rgba(52,211,153,0.26); } ' +
       '.gp-af-opt-body { display:grid; gap:3px; min-width:0; } ' +
