@@ -5,7 +5,7 @@ export const registerSchema = z.object({
   runnerId: runnerIdSchema,
   password: z.string().min(8).max(200),
   acceptTerms: z.literal(true),
-  turnstileToken: z.string().min(1),
+  turnstileToken: z.string().max(2048).optional().default(''),
 });
 export const loginSchema = z.object({
   runnerId: runnerIdSchema,
