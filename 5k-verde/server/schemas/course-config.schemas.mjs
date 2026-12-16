@@ -4,6 +4,7 @@ const latLng = z.object({ lat: z.number(), lng: z.number(), label: z.string().op
 
 export const courseConfigSchema = z.object({
   course: z.object({
+    name: z.string().optional(),
     distanceKm: z.number().positive().optional(),
     laps: z.number().int().positive().optional(),
     terrain: z.string().optional(),

@@ -6,18 +6,25 @@ function getBearer(req) {
   return '';
 }
 
-export function requireFieldAuth(req, res, next) {
-  const token = getBearer(req);
-  const payload = verifyFieldToken(token, process.env);
-  if (!payload) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
-  req.fivekField = payload;
-  return next();
+export function createFieldAuthMiddleware(env) {
+  const resolveEnv = () => env || process.env;
+  function requireFieldAuth(req, res, next) {
+    const token = getBearer(req);
+    const payload = verifyFieldToken(token, resolveEnv());
+    if (!payload) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
+    req.fivekField = payload;
+    return next();
+  }
+  function requireAdminFieldAuth(req, res, next) {
+    const token = getBearer(req);
+    const payload = verifyFieldToken(token, resolveEnv());
+    if (!payload || payload.scope !== 'admin') return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
+    req.fivekField = payload;
+    return next();
+  }
+  return { requireFieldAuth, requireAdminFieldAuth };
 }
 
-export function requireAdminFieldAuth(req, res, next) {
-  const token = getBearer(req);
-  const payload = verifyFieldToken(token, process.env);
-  if (!payload || payload.scope !== 'admin') return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
-  req.fivekField = payload;
-  return next();
-}
+const defaultAuth = createFieldAuthMiddleware();
+export const requireFieldAuth = defaultAuth.requireFieldAuth;
+export const requireAdminFieldAuth = defaultAuth.requireAdminFieldAuth;

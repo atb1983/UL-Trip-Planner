@@ -4,6 +4,7 @@ const schema = new mongoose.Schema({
   runnerId: { type: String, required: true, unique: true, trim: true, minlength: 3, maxlength: 20, match: /^[a-zA-Z0-9_-]+$/ },
   normalizedRunnerId: { type: String, required: true, unique: true, lowercase: true, trim: true },
   passwordHash: { type: String, required: true, select: false },
+  sessionVersion: { type: Number, default: 0 },
   firstName: { type: String, default: '', trim: true, maxlength: 60 },
   lastName: { type: String, default: '', trim: true, maxlength: 60 },
   showFullName: { type: Boolean, default: true },

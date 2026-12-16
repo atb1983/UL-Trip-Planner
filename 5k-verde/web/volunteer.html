@@ -4,10 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Voluntariado · 5K Verde</title>
-  <meta name="description" content="5K Verde — evento comunitario 5K">
+  <meta name="description" content="Únete al equipo de voluntarios de 5K Verde">
+  <meta name="theme-color" content="#1f7a45">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/5k-verde/css/fivek-verde.css">
 </head>
 <body>
+  <a class="vk-skip" href="#main">Saltar al contenido</a>
   <header class="vk-header">
     <a class="vk-brand" href="/5k-verde">5K Verde</a>
     <nav class="vk-nav" aria-label="Principal">
@@ -20,8 +23,8 @@
   </header>
   <main class="vk-main" id="main">
     <h1>Voluntariado</h1>
-    <p>5K Verde lo organizan voluntarios. Puedes ayudar en cronometraje, fichas, escaneo QR o cierre.</p>
-    <form id="volunteer-form" class="vk-form vk-card"><label>Nombre<input name="name" required></label><label>Contacto (email o teléfono)<input name="contact" required></label><label>Mensaje<textarea name="message" rows="4"></textarea></label><div id="turnstile-volunteer"></div><button class="vk-btn vk-btn-primary" type="submit">Quiero ayudar</button></form>
+    <p>5K Verde lo organizan voluntarios. Puedes ayudar en cronometraje, fichas, escaneo QR, cierre de recorrido o logística.</p>
+    <form id="volunteer-form" class="vk-form vk-card"><label>Nombre<input name="name" autocomplete="name" required></label><label>Contacto (email o teléfono)<input name="contact" autocomplete="email" required></label><label>Mensaje<textarea name="message" rows="4" placeholder="Cuéntanos en qué te gustaría ayudar"></textarea></label><div id="turnstile-volunteer"></div><button class="vk-btn vk-btn-primary" type="submit">Quiero ayudar</button></form>
   </main>
 
 <footer class="vk-footer">

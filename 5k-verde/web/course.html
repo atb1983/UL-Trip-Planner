@@ -4,11 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>El recorrido · 5K Verde</title>
-  <meta name="description" content="5K Verde — evento comunitario 5K">
+  <meta name="description" content="Recorrido 5K Verde en Ciudad Real - Playa Park: mapa, seguridad y cómo llegar">
+  <meta name="theme-color" content="#1f7a45">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/5k-verde/css/fivek-verde.css">
 </head>
 <body>
+  <a class="vk-skip" href="#main">Saltar al contenido</a>
   <header class="vk-header">
     <a class="vk-brand" href="/5k-verde">5K Verde</a>
     <nav class="vk-nav" aria-label="Principal">
@@ -21,12 +24,14 @@
   </header>
   <main class="vk-main" id="main">
     <h1>El recorrido</h1>
-    <section class="vk-card" id="course-overview"><h2>El recorrido</h2><p>5 km, una sola vuelta, en zona verde.</p></section>
-    <section class="vk-card" id="course-map"><h2>Mapa del recorrido</h2><div id="course-map-canvas" class="vk-map" aria-label="Mapa del recorrido"></div><p class="vk-help"><a id="course-map-osm-link" href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer">Abrir en OpenStreetMap</a></p></section>
+    <section class="vk-card" id="course-overview"><h2 id="course-overview-title">El recorrido</h2><p id="course-overview-text">5 km, una sola vuelta, en zona verde.</p></section>
+    <section class="vk-card" id="course-map"><h2>Mapa del recorrido</h2><div id="course-map-canvas" class="vk-map" role="region" aria-label="Mapa del recorrido 5K Verde en Ciudad Real - Playa Park"></div><p class="vk-help"><a id="course-map-osm-link" href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer">Abrir en OpenStreetMap</a></p></section>
     <section class="vk-card" id="course-description"><h2>Descripción del recorrido</h2><ol id="course-steps"></ol></section>
-    <section class="vk-card" id="course-safety"><h2>Seguridad del evento</h2><ul id="safety-list"></ul></section>
+    <section class="vk-card" id="course-safety"><h2>Seguridad del evento</h2><ul id="safety-list"></ul><div class="vk-actions"><a class="vk-btn" href="/5k-verde/volunteer">Quiero ser voluntario</a></div></section>
     <section class="vk-card" id="course-getting-there"><h2>Cómo llegar</h2><div id="getting-there"></div></section>
     <section class="vk-card" id="course-facilities"><h2>Instalaciones</h2><ul id="facilities-list"></ul></section>
+    <section class="vk-card" id="course-coffee"><h2>Café después de correr</h2><div id="post-run-coffee"><p class="vk-help">Cargando…</p></div></section>
+    <section class="vk-card" id="course-age-grading"><h2>Age Grading</h2><p class="vk-help">El age grade compara tu tiempo con un estándar de referencia para tu edad y género: cuanto más cerca del 100 %, mejor es tu marca relativa. Se calcula automáticamente con tu año de nacimiento y género en tu perfil.</p></section>
     <section class="vk-card" id="latest-results"><h2>Últimos resultados</h2><div id="latest-results-body">Cargando…</div></section>
     <section class="vk-card" id="event-history"><h2>Historial de eventos</h2><div id="event-history-body">Cargando…</div></section>
   </main>

@@ -1,8 +1,9 @@
 {
   "course": {
+    "name": "Ciudad Real - Playa Park",
     "distanceKm": 5,
     "laps": 1,
-    "terrain": "Parque urbano",
+    "terrain": "Parque urbano (Playa Park, Ciudad Real)",
     "surface": "Caminos asfaltados y de tierra compacta",
     "notes": [
       "Algunas zonas pueden acumular barro, hojas o charcos después de lluvia.",
@@ -20,21 +21,56 @@
   },
   "map": {
     "imageUrl": "",
-    "alt": "Mapa del recorrido 5K Verde",
+    "alt": "Mapa del recorrido 5K Verde en Playa Park, Ciudad Real",
     "externalRouteUrl": "",
     "osm": {
       "enabled": true,
-      "center": { "lat": 40.4168, "lng": -3.7038 },
+      "center": { "lat": 38.993747, "lng": -3.90962 },
       "zoom": 15,
-      "start": { "lat": 0, "lng": 0, "label": "Salida" },
-      "finish": { "lat": 0, "lng": 0, "label": "Meta" },
-      "track": { "format": "geojson", "data": null }
+      "start": { "lat": 38.987832, "lng": -3.914529, "label": "Salida / Meta" },
+      "finish": { "lat": 38.987949, "lng": -3.914605, "label": "Meta" },
+      "track": {
+        "format": "geojson",
+        "source": "propuesta 1.gpx (Garmin Connect, 5,02 km, 171 puntos, simplificado a 27 puntos)",
+        "data": {
+          "type": "LineString",
+          "coordinates": [
+            [-3.914529, 38.987832],
+            [-3.917034, 38.99138],
+            [-3.916883, 38.991401],
+            [-3.916154, 38.990436],
+            [-3.91521, 38.990457],
+            [-3.910747, 38.992045],
+            [-3.909009, 38.992453],
+            [-3.905897, 38.994083],
+            [-3.904953, 38.994427],
+            [-3.900833, 38.9955],
+            [-3.901906, 38.997045],
+            [-3.902292, 38.997431],
+            [-3.902614, 38.999662],
+            [-3.906198, 38.998868],
+            [-3.909588, 38.998332],
+            [-3.915832, 38.996937],
+            [-3.917291, 38.99683],
+            [-3.918321, 38.996122],
+            [-3.918365, 38.996354],
+            [-3.918407, 38.996015],
+            [-3.918214, 38.99477],
+            [-3.917592, 38.993719],
+            [-3.917205, 38.99226],
+            [-3.916862, 38.991594],
+            [-3.916883, 38.991401],
+            [-3.917034, 38.99138],
+            [-3.914605, 38.987949]
+          ]
+        }
+      }
     }
   },
-  "description": { "steps": ["Salida desde el punto de encuentro.", "Completa una vuelta al recorrido señalizado.", "Entrada a meta en la misma zona de salida."] },
+  "description": { "steps": ["Salida y meta en la zona de encuentro de Playa Park.", "Completa una vuelta al recorrido señalizado.", "Entrada a meta en la misma zona de salida."] },
   "facilities": { "bullets": ["Pendiente de confirmar baños, agua y guarda-bicis."] },
   "gettingThere": {
-    "start": "Pendiente de confirmar.",
+    "start": "Playa Park, Ciudad Real. Pendiente de confirmar punto exacto de encuentro.",
     "publicTransport": [],
     "onFoot": [],
     "byCar": []
@@ -44,6 +80,6 @@
     "sponsors": [],
     "contact": { "email": "", "formUrl": "/5k-verde/contact" },
     "social": { "instagram": "", "facebook": "", "x": "", "youtube": "" },
-    "legal": { "locality": "", "province": "España" }
+    "legal": { "locality": "Ciudad Real", "province": "España" }
   }
 }

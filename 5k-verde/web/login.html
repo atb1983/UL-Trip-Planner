@@ -4,10 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Iniciar sesión · 5K Verde</title>
-  <meta name="description" content="5K Verde — evento comunitario 5K">
+  <meta name="description" content="Inicia sesión en tu cuenta de 5K Verde">
+  <meta name="theme-color" content="#1f7a45">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/5k-verde/css/fivek-verde.css">
 </head>
 <body>
+  <a class="vk-skip" href="#main">Saltar al contenido</a>
   <header class="vk-header">
     <a class="vk-brand" href="/5k-verde">5K Verde</a>
     <nav class="vk-nav" aria-label="Principal">
@@ -20,7 +23,7 @@
   </header>
   <main class="vk-main" id="main">
     <h1>Iniciar sesión</h1>
-    <form id="login-form" class="vk-form vk-card"><label>ID de corredor<input name="runnerId" required></label><label>Contraseña<input name="password" type="password" required></label><button class="vk-btn vk-btn-primary" type="submit">Entrar</button><p><a href="/5k-verde/forgot-password">¿Olvidaste tu contraseña?</a></p></form>
+    <form id="login-form" class="vk-form vk-card"><label>ID de corredor<input name="runnerId" autocomplete="username" required></label><label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label><button class="vk-btn vk-btn-primary" type="submit">Entrar</button><p class="vk-help">¿Aún no tienes cuenta? <a href="/5k-verde/register">Regístrate</a> · <a href="/5k-verde/forgot-password">¿Olvidaste tu contraseña?</a></p></form>
   </main>
 
 <footer class="vk-footer">

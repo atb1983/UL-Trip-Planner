@@ -24,6 +24,7 @@ const finisherSchema = new mongoose.Schema({
 const schema = new mongoose.Schema({
   editionNumber: { type: Number, required: true, unique: true, min: 1 },
   draftId: { type: String, default: null, index: true },
+  draftFingerprint: { type: String, default: null },
   date: { type: Date, required: true },
   timezone: { type: String, default: 'Europe/Madrid' },
   locationName: { type: String, default: '5K Verde' },

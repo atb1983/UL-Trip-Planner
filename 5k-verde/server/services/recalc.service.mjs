@@ -50,8 +50,8 @@ export function recalcStatsFromEvents({ events, users }) {
         f.genderPosition = null;
         f.genderTotal = null;
       }
-      f.ageGroupSnapshot = u ? ageGroup(gender, u.birthYear, ev.date) : (f.ageGroupSnapshot || '');
-      f.ageGrade = u ? ageGradePercent(gender, u.birthYear, ev.date, f.timeSeconds) : null;
+      f.ageGroupSnapshot = u ? ageGroup(gender, u.birthYear, ev.date, ev.timezone) : (f.ageGroupSnapshot || '');
+      f.ageGrade = u ? ageGradePercent(gender, u.birthYear, ev.date, f.timeSeconds, ev.timezone) : null;
       f.clubSnapshot = u?.club || '';
       f.paceSecondsPerKm = pacePerKm(f.timeSeconds, ev.distanceKm || 5);
       if (u) {

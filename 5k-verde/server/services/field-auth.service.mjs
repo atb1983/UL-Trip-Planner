@@ -40,11 +40,18 @@ export function verifyFieldToken(token, env) {
   }
 }
 
+function timingSafeEqualText(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
 export function verifyPin(pin, env) {
   const input = String(pin || '');
+  if (!input) return null;
   const volunteer = String(env.FIVEK_VERDE_VOLUNTEER_PIN || '');
   const admin = String(env.FIVEK_VERDE_ADMIN_PIN || '');
-  if (admin && input && input === admin) return { scope: 'admin' };
-  if (volunteer && input && input === volunteer) return { scope: 'volunteer' };
+  if (admin && timingSafeEqualText(input, admin)) return { scope: 'admin' };
+  if (volunteer && timingSafeEqualText(input, volunteer)) return { scope: 'volunteer' };
   return null;
 }
