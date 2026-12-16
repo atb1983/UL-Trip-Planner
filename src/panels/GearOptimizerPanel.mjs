@@ -3769,7 +3769,7 @@
       reqBadgeNorm = onlySuggestion
         ? '<span class="cell-req-indicator req-missing" title="' + _t('panel.gearOptimizer.reqNotInCloset', 'Required layer — not in your closet') + '">\u26A0\uFE0F</span>'
         : ((_mode === 'recommended' && reuseRisky)
-          ? '<span class="cell-req-indicator req-risk" title="' + _riskTitleEsc(_t('panel.gearOptimizer.reuseRiskTitle', 'Required layer — only reused gear, and it is {why}'), reuseRiskAxes) + '">\u26A0\uFE0F</span>'
+          ? '<span class="cell-req-indicator req-risk" title="' + _riskTitleEsc(_t('panel.gearOptimizer.reuseRiskTitle', 'Required layer — only reused gear, and it is {why}'), reuseRiskAxes) + '">\u267B</span>'
           : '<span class="cell-req-indicator req-filled" title="' + _t('panel.gearOptimizer.reqEquipped', 'Required layer (Equipped)') + '">\u2713</span>');
     }
     var whyIconNorm = _cellWhyIcon(resolved.reqReason);
