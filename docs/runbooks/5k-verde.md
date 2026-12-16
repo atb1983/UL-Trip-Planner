@@ -55,6 +55,12 @@ Notes:
 
 ## 2. Deploy and smoke check
 
+Run the reusable smoke check after deploy (or against a local server):
+
+```bash
+node scripts/smoke-5k-verde.mjs https://trip-dialed-app.onrender.com
+```
+
 1. Deploy the app normally (Render build + release).
 2. Check API health:
    - `GET /api/5k-verde/config` returns `ok: true` and only `turnstileSiteKey` + `eventName`.
@@ -102,8 +108,17 @@ Check the response `recalc` counts and verify the event page. If audit write fai
 ```bash
 node --test 5k-verde/server/*.tests.mjs 5k-verde/server/routes/*.tests.mjs 5k-verde/server/services/*.tests.mjs 5k-verde/server/schemas/*.tests.mjs 5k-verde/server/middleware/*.tests.mjs 5k-verde/server/repositories/*.tests.mjs 5k-verde/web/js/*.tests.mjs
 npx playwright test e2e/fivek-verde.spec.mjs --project=chromium-desktop
+node scripts/smoke-5k-verde.mjs http://localhost:3000
 npx eslint 5k-verde/server 5k-verde/web/js/main.js 5k-verde/web/js/event-table.js 5k-verde/web/js/qr.js 5k-verde/web/js/course-track.js
 ```
+
+### Simulate a completed event (admin)
+
+1. Open `/5k-verde/admin` and sign in with the admin PIN (`scope: admin`).
+2. Click **Simular evento completado** and then **Confirmar simulación**.
+3. The draft gets 8 fictional finishers (`SIM01`–`SIM08`) with times from 18:30 to 29:00, a new `draftId`, and a note saying it is simulated.
+4. Review or change the edition number and date in the draft, then click **Subir / Volcar resultados**.
+5. Synthetic IDs do not match real accounts, so real runner stats and PBs are not changed. The event still becomes published in the results list, so use a test edition and correct or remove it if needed.
 
 ### Field offline/sync checklist (manual)
 
@@ -120,6 +135,7 @@ Run on a phone against a test event before relying on the field UI:
 
 - **Suspected PIN leak:** rotate `FIVEK_VERDE_VOLUNTEER_PIN` / `FIVEK_VERDE_ADMIN_PIN` and restart. Field tokens expire after 12 h; for immediate revocation rotate `FIVEK_VERDE_FIELD_TOKEN_SECRET` (all field tokens become invalid).
 - **Suspected user session leak:** ask the user to change their password (or use reset); `sessionVersion` invalidates old cookies. Rotating `FIVEK_VERDE_JWT_SECRET` invalidates all user sessions.
+- **Accidental simulated event:** admin simulation publishes an event with fictional runners `SIM01`–`SIM08`. Use an admin correction to fix its data, or remove it with the normal maintenance procedure for test events.
 - **Abuse / rate limiting:** by default buckets are in memory per instance and restarting clears them. Set `FIVEK_VERDE_RATE_LIMIT_STORE=mongo` for multi-instance deployments; the store falls back to memory if Mongo is not connected.
 - **Turnstile outage:** registration/forgot-password/volunteer return generic errors/fail closed; users can still log in and view results.
 - **Bad event data:** use the admin correction route; avoid direct collection edits unless you also run the recalc logic.
@@ -130,5 +146,5 @@ Run on a phone against a test event before relying on the field UI:
 - Repositories (`users.repo`, `events.repo`) have contract tests with fake models; real MongoDB integration tests are still pending.
 - Shared rate-limit store needs `FIVEK_VERDE_RATE_LIMIT_STORE=mongo`; abuse monitoring is still pending.
 - Course content fields (facilities, coffee, transport, contact email) still need real values. First sponsor is loaded: Cirineos Running Club (`https://cirineosrunningclub.es/`, local logo `5k-verde/web/assets/logo-cirineos.png`).
-- E2E covers results, registration and course pages (`e2e/fivek-verde.spec.mjs`); field offline/sync E2E and Render smoke automation remain pending.
+- E2E covers results, registration, course, field offline/sync and the admin event simulation (`e2e/fivek-verde.spec.mjs`). Run the Render smoke check with `FIVEK_VERDE_BASE_URL=https://trip-dialed-app.onrender.com node scripts/smoke-5k-verde.mjs`; it has not been run against Render yet.
 - Apple/Google Wallet passes are tested with unit tests only; real Apple certificates and a Google Wallet service account are required for device testing.

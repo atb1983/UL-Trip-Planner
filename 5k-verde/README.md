@@ -6,7 +6,8 @@ Recorrido actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km por caminos
 
 ## Estructura
 
-- `server/` — rutas Express, schemas Zod, servicios, repositorios (`users.repo`, `events.repo`), modelos Mongoose, middleware.
+- `server/` — rutas Express, schemas Zod, servicios (auth, sync, wallet, email, logs redactados), repositorios (`users.repo`, `events.repo`), modelos Mongoose, middleware.
+- `web/js/simulate-event.js` — genera 8 corredores ficticios (`SIM01`–`SIM08`) para la simulación de evento completada del admin.
 - `web/` — páginas HTML/CSS/JS del módulo (landing, resultados, recorrido, perfil, campo/admin). Se sirven directamente desde `server/server.js`, sin pipeline Vite.
 - `data/` — datos estáticos (`course-config.json`, `ageGradeStandards.json`).
 

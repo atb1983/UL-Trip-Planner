@@ -115,6 +115,7 @@
     "migrate:gear-vocabulary": "node scripts/migrate-gear-vocabulary.mjs",
     "migrate:favourite-places": "node scripts/migrate-favourite-places.mjs",
     "sync:styles": "node scripts/rebuild-styles.mjs",
+    "smoke:5k-verde": "node scripts/smoke-5k-verde.mjs",
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install",
     "test:e2e:harness": "node e2e/harness.mjs",

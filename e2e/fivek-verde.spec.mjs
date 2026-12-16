@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import express from 'express';
 import path from 'node:path';
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createPageRoutes } from '../5k-verde/server/routes/pages.routes.mjs';
@@ -50,6 +51,27 @@ function createFixtureApp() {
   app.post('/api/5k-verde/auth/register', (req, res) => {
     if (req.body?.runnerId === 'taken') return res.status(409).json({ ok: false, error: 'RUNNER_ID_TAKEN' });
     return res.status(201).json({ ok: true, user: { runnerId: req.body?.runnerId || '' } });
+  });
+  app.post('/api/5k-verde/volunteer-auth/verify', (req, res) => {
+    if (req.body?.pin === '9999') return res.json({ ok: true, token: 'admin-token', scope: 'admin', expiresInSeconds: 43200 });
+    if (req.body?.pin !== '1234') return res.status(401).json({ ok: false, error: 'INVALID_PIN' });
+    return res.json({ ok: true, token: 'field-token', scope: 'volunteer', expiresInSeconds: 43200 });
+  });
+  app.get('/api/5k-verde/field/runners', (req, res) => {
+    if (!['Bearer field-token', 'Bearer admin-token'].includes(req.headers.authorization)) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
+    return res.json({ ok: true, runners: [{ runnerId: 'A100', displayName: 'Ana Uno' }] });
+  });
+  const syncedDrafts = new Set();
+  app.post('/api/5k-verde/field/events/sync', (req, res) => {
+    if (!['Bearer field-token', 'Bearer admin-token'].includes(req.headers.authorization)) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
+    const draftId = String(req.body?.draftId || '');
+    const idempotent = syncedDrafts.has(draftId);
+    syncedDrafts.add(draftId);
+    return res.status(idempotent ? 200 : 201).json({
+      ok: true,
+      idempotent,
+      event: { editionNumber: req.body?.editionNumber, date: req.body?.date },
+    });
   });
   app.use('/vendor', express.static(path.join(ROOT, 'public', 'vendor')));
   app.use('/5k-verde', express.static(WEB_DIR, { index: false }));
@@ -105,6 +127,61 @@ test('5K registration requires terms and shows RUNNER_ID_TAKEN error', async ({ 
   await page.click('#register-form button[type="submit"]');
   await expect(page.locator('#register-status')).toBeVisible();
   await expect(page.locator('#register-status')).toContainText('Ese ID de corredor ya existe');
+});
+
+test('5K field draft survives reload and syncs after offline retry', async ({ page }) => {
+  await page.goto(`${base}/5k-verde/admin`);
+  await page.fill('#field-auth-form input[name="pin"]', '1234');
+  await page.click('#field-auth-form button[type="submit"]');
+  await expect(page.locator('#field-auth-msg')).toContainText('Acceso concedido');
+  await expect(page.locator('#runners-cache-status')).toContainText('1 corredores en caché');
+  await expect(page.locator('#simulate-event')).toBeHidden();
+
+  await page.fill('#manual-runner', 'A100');
+  await page.click('#manual-add');
+  await expect(page.locator('#finishers-draft table tbody tr')).toHaveCount(1);
+  await expect(page.locator('#finishers-draft')).toContainText('A100');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('draft_5k_verde_v1')));
+  assert.equal(saved.finishers.length, 1);
+
+  await page.reload();
+  await expect(page.locator('#finishers-draft')).toContainText('A100');
+
+  await page.context().setOffline(true);
+  await page.click('#sync-draft');
+  await expect(page.locator('#draft-msg')).toContainText('Sin conexión');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('draft_5k_verde_v1')).pendingSync)).toBe(true);
+
+  await page.context().setOffline(false);
+  await expect(page.locator('#draft-msg')).toContainText('Resultados sincronizados correctamente.');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('draft_5k_verde_v1')).pendingSync)).toBe(false);
+
+  await page.click('#sync-draft');
+  await expect(page.locator('#draft-msg')).toContainText('Borrador ya sincronizado (idempotente).');
+});
+
+test('5K admin can simulate a completed event and submit it', async ({ page }) => {
+  await page.goto(`${base}/5k-verde/admin`);
+  await page.fill('#field-auth-form input[name="pin"]', '9999');
+  await page.click('#field-auth-form button[type="submit"]');
+  await expect(page.locator('#field-auth-msg')).toContainText('Acceso concedido (admin)');
+  await expect(page.locator('#simulate-event')).toBeVisible();
+
+  await page.click('#simulate-event');
+  await expect(page.locator('#simulate-event')).toHaveText('Confirmar simulación');
+  await page.click('#simulate-event');
+  await expect(page.locator('#finishers-draft table tbody tr')).toHaveCount(8);
+  await expect(page.locator('#finishers-draft')).toContainText('SIM01');
+  await expect(page.locator('#simulate-msg')).toContainText('8 corredores ficticios');
+
+  const draft = await page.evaluate(() => JSON.parse(localStorage.getItem('draft_5k_verde_v1')));
+  assert.equal(draft.finishers.length, 8);
+  assert.ok(draft.draftId.startsWith('draft_sim_'));
+  assert.match(draft.notes, /Evento simulado/);
+  assert.deepEqual(draft.finishers.map((f) => f.timeSeconds), [1110, 1200, 1295, 1380, 1475, 1560, 1655, 1740]);
+
+  await page.click('#sync-draft');
+  await expect(page.locator('#draft-msg')).toContainText('Resultados sincronizados correctamente.');
 });
 
 test('5K course page renders map, km markers, direction arrows and sponsor', async ({ page }) => {

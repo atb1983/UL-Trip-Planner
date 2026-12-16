@@ -1,6 +1,7 @@
 import { filterAndSortFinishers } from './event-table.js';
 import { qrSvgDataUrl, qrPngDataUrl } from './qr.js';
 import { geojsonToLatLngs, parseGpxTrack, decodePolyline, cumulativeDistances, pointAtDistance } from './course-track.js';
+import { buildSimulatedFinishers } from './simulate-event.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -653,6 +654,7 @@ async function loadProfile() {
 }
 
 const FIELD_TOKEN_KEY = '5kverde_field_token';
+const FIELD_SCOPE_KEY = '5kverde_field_scope';
 const RUNNERS_CACHE_KEY = '5kverde_runners_cache';
 const DRAFT_KEY = 'draft_5k_verde_v1';
 
@@ -669,7 +671,39 @@ function loadDraft() {
 }
 function saveDraft(d) { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); }
 function getFieldToken() { return sessionStorage.getItem(FIELD_TOKEN_KEY) || ''; }
-function setFieldToken(t) { if (t) sessionStorage.setItem(FIELD_TOKEN_KEY, t); else sessionStorage.removeItem(FIELD_TOKEN_KEY); }
+function getFieldScope() { return sessionStorage.getItem(FIELD_SCOPE_KEY) || ''; }
+function setFieldToken(t, scope = '') {
+  if (t) {
+    sessionStorage.setItem(FIELD_TOKEN_KEY, t);
+    if (scope) sessionStorage.setItem(FIELD_SCOPE_KEY, scope);
+  } else {
+    sessionStorage.removeItem(FIELD_TOKEN_KEY);
+    sessionStorage.removeItem(FIELD_SCOPE_KEY);
+  }
+}
+
+function updateSimulateButton() {
+  const btn = $('simulate-event');
+  if (!btn) return;
+  btn.hidden = !(getFieldToken() && getFieldScope() === 'admin');
+}
+
+function applySimulatedEvent() {
+  const draft = loadDraft();
+  const finishers = buildSimulatedFinishers();
+  draft.draftId = `draft_sim_${Date.now()}`;
+  draft.finishers = finishers;
+  draft.pendingSync = false;
+  delete draft.lastSyncedAt;
+  draft.locationName = draft.locationName || '5K Verde';
+  if (!String(draft.notes || '').includes('Evento simulado')) {
+    draft.notes = [draft.notes, 'Evento simulado (datos de prueba)'].filter(Boolean).join(' · ');
+  }
+  saveDraft(draft);
+  renderDraft();
+  const msg = $('simulate-msg');
+  if (msg) msg.textContent = `Simulación creada: ${finishers.length} corredores ficticios (SIM01–SIM08). Revisa edición/fecha y pulsa Subir / Volcar resultados.`;
+}
 
 function readRunnersCache() {
   try {
@@ -887,7 +921,8 @@ function bindField() {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'AUTH_FAILED');
-        setFieldToken(data.token);
+        setFieldToken(data.token, data.scope);
+        updateSimulateButton();
         msg.textContent = `Acceso concedido (${data.scope}).`;
         await refreshRunnersCache();
       } catch (err) {
@@ -908,6 +943,23 @@ function bindField() {
     swTick();
   }
   $('sync-draft')?.addEventListener('click', () => syncDraft());
+  const simulateBtn = $('simulate-event');
+  if (simulateBtn) {
+    simulateBtn.addEventListener('click', () => {
+      if (simulateBtn.dataset.armed !== '1') {
+        simulateBtn.dataset.armed = '1';
+        simulateBtn.textContent = 'Confirmar simulación';
+        setTimeout(() => {
+          if (simulateBtn) { simulateBtn.dataset.armed = ''; simulateBtn.textContent = 'Simular evento completado'; }
+        }, 4000);
+        return;
+      }
+      simulateBtn.dataset.armed = '';
+      simulateBtn.textContent = 'Simular evento completado';
+      applySimulatedEvent();
+    });
+  }
+  updateSimulateButton();
   window.addEventListener('online', () => {
     const d = loadDraft();
     if (d.pendingSync) syncDraft({ silent: false });

@@ -339,7 +339,7 @@ a:hover { color: var(--green-950); }
   font-weight: 600;
   line-height: 1.4;
 }
-.vk-alert[hidden] { display: none; }
+.vk-alert[hidden], .vk-btn[hidden] { display: none; }
 .vk-draft-form { margin-bottom: 0.75rem; }
 
 /* Toolbar, tables & badges */
