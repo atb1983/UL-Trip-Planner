@@ -287,7 +287,26 @@ a:hover { color: var(--green-950); }
 .vk-dialog p { white-space: pre-line; }
 body.vk-dialog-open { overflow: hidden; }
 .vk-row-link { cursor: pointer; }
-.vk-row-link:hover td { background: rgba(31, 122, 69, 0.06); }
+.vk-row-link td { transition: background-color 0.12s ease; }
+.vk-row-link:hover td, .vk-row-link:focus-within td { background: rgba(31, 122, 69, 0.08); }
+.vk-row-link:active td { background: rgba(31, 122, 69, 0.14); }
+.vk-row-link td:first-child a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .vk-row-link td { transition: none; } }
+.vk-cell-input {
+  width: 100%;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+.vk-cell-input--pos { min-width: 56px; max-width: 72px; }
+.vk-cell-input--time { min-width: 80px; max-width: 100px; }
+.vk-cell-input--token { min-width: 140px; }
+.vk-cell-input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .vk-actions {
   display: flex;
   flex-wrap: wrap;

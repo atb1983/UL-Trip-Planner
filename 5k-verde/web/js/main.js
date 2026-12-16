@@ -2,7 +2,7 @@ import { filterAndSortFinishers } from './event-table.js';
 import { qrSvgDataUrl, qrPngDataUrl } from './qr.js';
 import { geojsonToLatLngs, parseGpxTrack, decodePolyline, cumulativeDistances, pointAtDistance } from './course-track.js';
 import { buildSimulatedFinishers } from './simulate-event.js';
-import { arrivalSplitSeconds, linkArrivalToRunner } from './field-timing.js';
+import { parseTimeInput, arrivalSplitSeconds, linkArrivalToRunner } from './field-timing.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -62,10 +62,17 @@ async function loadEvents() {
     const rows = data.results || [];
     tbody.innerHTML = rows.length ? rows.map((ev) => {
       const date = String(ev.date).slice(0,10);
+      const url = `/5k-verde/results/${date}/`;
       const male = ev.maleFirstFinisher ? `${esc(ev.maleFirstFinisher.name)} ${fmtTime(ev.maleFirstFinisher.timeSeconds)}` : '—';
       const female = ev.femaleFirstFinisher ? `${esc(ev.femaleFirstFinisher.name)} ${fmtTime(ev.femaleFirstFinisher.timeSeconds)}` : '—';
-      return `<tr><td><a href="/5k-verde/results/${esc(date)}/">${ev.editionNumber}</a></td><td>${esc(fmtDate(ev.date))}</td><td>${ev.finishersCount}</td><td>${ev.volunteersCount}</td><td>${male}</td><td>${female}</td></tr>`;
+      return `<tr class="vk-row-link" data-event-url="${esc(url)}"><td><a href="${esc(url)}">${ev.editionNumber}</a></td><td>${esc(fmtDate(ev.date))}</td><td>${ev.finishersCount}</td><td>${ev.volunteersCount}</td><td>${male}</td><td>${female}</td></tr>`;
     }).join('') : '<tr><td colspan="6">No hay eventos todavía.</td></tr>';
+    tbody.querySelectorAll('tr[data-event-url]').forEach((row) => {
+      row.addEventListener('click', (event) => {
+        if (event.target.closest('a, button')) return;
+        row.querySelector('a')?.click();
+      });
+    });
   } catch {
     tbody.innerHTML = '<tr><td colspan="6">No se pudo cargar el historial.</td></tr>';
   }
@@ -393,24 +400,28 @@ async function getCsrf() {
 }
 
 let _turnstileSiteKey = null;
+let _turnstilePromise = null;
 let _turnstileWidgets = new Map();
 async function ensureTurnstile() {
-  if (_turnstileSiteKey === null) {
-    try {
-      const data = await fetchJson('/api/5k-verde/config');
-      _turnstileSiteKey = data?.config?.turnstileSiteKey || '';
-    } catch { _turnstileSiteKey = ''; }
+  if (!_turnstilePromise) {
+    _turnstilePromise = (async () => {
+      try {
+        const data = await fetchJson('/api/5k-verde/config');
+        _turnstileSiteKey = data?.config?.turnstileSiteKey || '';
+      } catch { _turnstileSiteKey = ''; }
+      if (!_turnstileSiteKey) return '';
+      if (!window.turnstile) {
+        await new Promise((resolve) => {
+          const s = document.createElement('script');
+          s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+          s.async = true; s.onload = resolve; s.onerror = resolve;
+          document.head.appendChild(s);
+        });
+      }
+      return _turnstileSiteKey;
+    })();
   }
-  if (!_turnstileSiteKey) return '';
-  if (!window.turnstile) {
-    await new Promise((resolve) => {
-      const s = document.createElement('script');
-      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-      s.async = true; s.defer = true; s.onload = resolve; s.onerror = resolve;
-      document.head.appendChild(s);
-    });
-  }
-  return _turnstileSiteKey;
+  return _turnstilePromise;
 }
 async function renderTurnstile(containerId) {
   const key = await ensureTurnstile();
@@ -929,6 +940,7 @@ function applySimulatedEvent() {
   draft.finishers = finishers;
   draft.pendingSync = false;
   delete draft.lastSyncedAt;
+  draft.eventConfirmed = true;
   draft.locationName = draft.locationName || '5K Verde';
   if (!String(draft.notes || '').includes('Evento simulado')) {
     draft.notes = [draft.notes, 'Evento simulado (datos de prueba)'].filter(Boolean).join(' · ');
@@ -939,6 +951,7 @@ function applySimulatedEvent() {
   const msg = $('simulate-msg');
   if (msg) msg.textContent = text;
   setFieldTab('field');
+  setFieldSubTab('arrivals');
   const draftMsg = $('draft-msg');
   if (draftMsg) draftMsg.textContent = text;
 }
@@ -996,38 +1009,59 @@ async function refreshRunnersCache() {
   updateRunnersCacheStatus();
 }
 
-function renderDraft() {
-  const host = $('finishers-draft');
-  if (!host) return;
-  const d = loadDraft();
-  const pending = d.finishers.filter((f) => !String(f.runnerId || '').trim()).length;
-  let previousTime = 0;
-  const rows = d.finishers.map((f) => {
-    const split = arrivalSplitSeconds(f.timeSeconds, previousTime);
-    previousTime = Number(f.timeSeconds) || 0;
-    const runner = String(f.runnerId || '').trim();
-    return `<tr><td>${f.position}</td><td>${esc(fmtTime(f.timeSeconds))}</td><td>${esc(fmtTime(split))}</td><td>${runner ? esc(runner) : 'Pendiente'}</td><td>${esc(f.tokenCode || '')}</td><td><button class="vk-btn" type="button" data-remove-pos="${f.position}">Quitar</button></td></tr>`;
-  }).join('');
-  const selectedCourse = fieldCourses.find((c) => c.id === d.courseId)
+function selectedCourseFor(d) {
+  const match = fieldCourses.find((c) => c.id === d.courseId)
     || fieldCourses.find((c) => c.name === d.locationName || c.locationName === d.locationName);
+  if (match) return match;
+  if (!d.courseId && fieldCourses.length) return fieldCourses[0];
+  return null;
+}
+
+function setFieldSubTab(tab) {
+  const active = ['timer', 'arrivals', 'scanner'].includes(tab) ? tab : 'timer';
+  const map = { timer: 'timer-panel', arrivals: 'arrivals-panel', scanner: 'scanner-panel' };
+  for (const key of Object.keys(map)) {
+    const panel = $(map[key]);
+    const btn = $(`tab-${key}`);
+    if (panel) panel.hidden = key !== active;
+    if (btn) btn.setAttribute('aria-selected', String(key === active));
+  }
+}
+
+function applyEventMode(d) {
+  const confirmed = !!d.eventConfirmed;
+  const formWrap = $('event-setup-form-wrap');
+  if (formWrap) formWrap.hidden = confirmed;
+  const summary = $('event-setup-summary');
+  if (summary) summary.hidden = !confirmed;
+  const mode = $('field-mode');
+  if (mode) mode.hidden = !confirmed;
+  const text = $('event-summary-text');
+  if (text) {
+    const distance = Number(d.distanceKm) > 0 ? ` (${Number(d.distanceKm)} km)` : '';
+    text.textContent = `${d.locationName || '5K Verde'}${distance} · Edición #${d.editionNumber || 1} · ${fmtDate(d.date)} · ${Number(d.volunteersCount) || 0} voluntarios`;
+  }
+}
+
+function renderEventSetup(d) {
+  const host = $('event-setup-fields');
+  if (!host) return;
+  const selectedCourse = selectedCourseFor(d);
   const courseOptions = fieldCourses.length
     ? `${selectedCourse ? '' : '<option value="">Selecciona recorrido</option>'}${fieldCourses.map((c) => `<option value="${esc(c.id)}"${c.id === selectedCourse?.id ? ' selected' : ''}>${esc(c.name)} · ${esc(c.distanceKm)} km</option>`).join('')}`
     : `<option value="">${esc(d.locationName || 'Recorrido actual')}</option>`;
   host.innerHTML = `
     <div class="vk-form vk-draft-form">
       <label>Evento / recorrido<select id="draft-course">${courseOptions}</select></label>
-      <label>Edición #<input id="draft-edition" type="number" min="1" value="${esc(d.editionNumber)}"></label>
-      <label>Fecha<input id="draft-date" type="date" value="${esc(String(d.date).slice(0,10))}"></label>
+      <label>Edición #<input id="draft-edition" type="number" min="1" value="${esc(d.editionNumber || 1)}"></label>
+      <label>Fecha<input id="draft-date" type="date" value="${esc(String(d.date || '').slice(0,10))}"></label>
       <label>Voluntarios<input id="draft-vols" type="number" min="0" value="${esc(d.volunteersCount || 0)}"></label>
       <label>Notas<textarea id="draft-notes" rows="2">${esc(d.notes || '')}</textarea></label>
-      <label>Asignar / añadir corredor (runnerId o vacío=Unknown)<input id="manual-runner" list="known-runners" placeholder="A1002966"></label>
-      <div class="vk-actions"><button id="manual-add" class="vk-btn" type="button">Asignar / añadir llegada</button><button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button><button id="clear-draft" class="vk-btn" type="button">Borrar borrador</button></div>
-      <p class="vk-help" id="draft-msg"></p>
-    </div>
-    <p class="vk-help" id="pending-summary">${pending ? `${pending} llegada(s) pendiente(s) de asignar. Escanea el QR o escribe el ID para asignarlas en orden.` : 'Todas las llegadas están asignadas.'}</p>
-    <div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Parcial</th><th>Runner</th><th>Token</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">Sin llegadas.</td></tr>'}</tbody></table></div>`;
+      <div class="vk-actions"><button id="event-accept" class="vk-btn vk-btn-primary" type="button">Guardar y pasar a modo campo</button></div>
+      <p id="event-setup-msg" class="vk-help" role="status"></p>
+    </div>`;
 
-  const syncDraftFields = () => {
+  const syncEventFields = () => {
     const nd = loadDraft();
     const course = fieldCourses.find((c) => c.id === $('draft-course')?.value);
     if (course) {
@@ -1037,37 +1071,112 @@ function renderDraft() {
     }
     nd.editionNumber = Number($('draft-edition')?.value || nd.editionNumber);
     nd.date = $('draft-date')?.value || nd.date;
-    nd.volunteersCount = Number($('draft-vols')?.value || 0);
+    nd.volunteersCount = Math.max(0, Number($('draft-vols')?.value || 0));
     nd.notes = $('draft-notes')?.value || '';
     saveDraft(nd);
   };
-  ['draft-course','draft-edition','draft-date','draft-vols','draft-notes'].forEach((id) => $(id)?.addEventListener('change', syncDraftFields));
+  ['draft-course', 'draft-edition', 'draft-date', 'draft-vols', 'draft-notes'].forEach((id) => $(id)?.addEventListener('change', syncEventFields));
+  $('event-accept')?.addEventListener('click', () => {
+    syncEventFields();
+    acceptEventSetup();
+  });
+}
+
+function acceptEventSetup() {
+  const nd = loadDraft();
+  const course = fieldCourses.find((c) => c.id === $('draft-course')?.value);
+  if (course) {
+    nd.courseId = course.id;
+    nd.locationName = course.locationName;
+    nd.distanceKm = course.distanceKm;
+  }
+  if (!nd.courseId && !nd.locationName) {
+    void showDialog({ title: 'Falta el recorrido', message: 'Selecciona un evento/recorrido antes de entrar en modo campo.', confirmText: 'Aceptar', showCancel: false });
+    return;
+  }
+  const edition = Number($('draft-edition')?.value || nd.editionNumber);
+  if (!Number.isInteger(edition) || edition < 1) {
+    void showDialog({ title: 'Edición inválida', message: 'El número de edición debe ser un entero mayor que 0.', confirmText: 'Aceptar', showCancel: false });
+    return;
+  }
+  const date = String($('draft-date')?.value || nd.date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    void showDialog({ title: 'Fecha inválida', message: 'Selecciona una fecha válida para el evento.', confirmText: 'Aceptar', showCancel: false });
+    return;
+  }
+  nd.editionNumber = edition;
+  nd.date = date;
+  nd.volunteersCount = Math.max(0, Number($('draft-vols')?.value || 0));
+  nd.notes = $('draft-notes')?.value || '';
+  nd.eventConfirmed = true;
+  saveDraft(nd);
+  renderDraft();
+  setFieldSubTab('timer');
+}
+
+function renderArrivalTable(d) {
+  const host = $('finishers-draft');
+  if (!host) return;
+  const pending = d.finishers.filter((f) => !String(f.runnerId || '').trim()).length;
+  let previousTime = 0;
+  const rows = d.finishers.map((f, index) => {
+    const split = arrivalSplitSeconds(f.timeSeconds, previousTime);
+    previousTime = Number(f.timeSeconds) || 0;
+    const runner = String(f.runnerId || '').trim();
+    return `<tr data-row-index="${index}"><td><input class="vk-cell-input vk-cell-input--pos" type="number" min="1" max="${Math.max(1, d.finishers.length)}" value="${esc(f.position)}" data-edit-field="position" aria-label="Posición llegada ${index + 1}"></td><td><input class="vk-cell-input vk-cell-input--time" type="text" inputmode="numeric" value="${esc(fmtTime(Number(f.timeSeconds) || 0))}" data-edit-field="timeSeconds" aria-label="Tiempo llegada ${index + 1}"></td><td>${esc(fmtTime(split))}</td><td><input class="vk-cell-input" type="text" list="known-runners" value="${esc(runner)}" placeholder="Pendiente" data-edit-field="runnerId" aria-label="Corredor llegada ${index + 1}"></td><td><input class="vk-cell-input vk-cell-input--token" type="text" value="${esc(f.tokenCode || '')}" data-edit-field="tokenCode" aria-label="Token llegada ${index + 1}"></td><td><button class="vk-btn" type="button" data-remove-pos="${f.position}">Quitar</button></td></tr>`;
+  }).join('');
+  host.innerHTML = `<p class="vk-help" id="pending-summary">${pending ? `${pending} llegada(s) pendiente(s) de asignar. Escanea el QR o escribe el ID para asignarlas en orden.` : 'Todas las llegadas están asignadas.'}</p><div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Parcial</th><th>Runner</th><th>Token</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">Sin llegadas.</td></tr>'}</tbody></table></div>`;
+
+  host.querySelectorAll('[data-edit-field]').forEach((input) => input.addEventListener('change', () => {
+    const tr = input.closest('tr');
+    const index = Number(tr?.dataset.rowIndex);
+    const field = input.getAttribute('data-edit-field');
+    const nd = loadDraft();
+    const f = nd.finishers[index];
+    if (!f) return;
+    if (field === 'position') {
+      const newPos = Number(input.value);
+      if (!Number.isInteger(newPos) || newPos < 1 || newPos > nd.finishers.length) {
+        void showDialog({ title: 'Posición inválida', message: `Elige una posición entre 1 y ${nd.finishers.length}.`, confirmText: 'Aceptar', showCancel: false });
+        renderDraft();
+        return;
+      }
+      const [item] = nd.finishers.splice(index, 1);
+      nd.finishers.splice(newPos - 1, 0, item);
+      nd.finishers = nd.finishers.map((row, i) => ({ ...row, position: i + 1 }));
+    } else if (field === 'timeSeconds') {
+      const seconds = parseTimeInput(input.value);
+      if (seconds === null) {
+        void showDialog({ title: 'Tiempo inválido', message: 'Escribe el tiempo como mm:ss (por ejemplo 18:30) o en segundos.', confirmText: 'Aceptar', showCancel: false });
+        renderDraft();
+        return;
+      }
+      f.timeSeconds = seconds;
+    } else if (field === 'runnerId') {
+      const runnerId = input.value.trim();
+      f.runnerId = runnerId;
+      f.isUnknown = !runnerId;
+    } else if (field === 'tokenCode') {
+      f.tokenCode = input.value.trim();
+    }
+    saveDraft(nd);
+    renderDraft();
+  }));
 
   host.querySelectorAll('[data-remove-pos]').forEach((btn) => btn.addEventListener('click', () => {
     const pos = Number(btn.getAttribute('data-remove-pos'));
     const nd = loadDraft();
     nd.finishers = nd.finishers.filter((f) => f.position !== pos).map((f, i) => ({ ...f, position: i + 1 }));
-    saveDraft(nd); renderDraft();
-  }));
-
-  $('manual-add')?.addEventListener('click', () => {
-    const runnerId = $('manual-runner')?.value?.trim() || '';
-    const linked = runnerId ? assignArrival(runnerId, null) : null;
-    if (!linked) addFinisher(runnerId, null);
-    const input = $('manual-runner'); if (input) input.value = '';
-  });
-  $('export-wa')?.addEventListener('click', exportWhatsApp);
-  $('clear-draft')?.addEventListener('click', async () => {
-    const ok = await showDialog({
-      title: 'Borrar borrador',
-      message: 'Se borrarán todas las llegadas y datos del borrador guardado en este dispositivo. Esta acción no se puede deshacer.',
-      confirmText: 'Borrar borrador',
-      danger: true,
-    });
-    if (!ok) return;
-    localStorage.removeItem(DRAFT_KEY);
+    saveDraft(nd);
     renderDraft();
-  });
+  }));
+}
+
+function renderDraft() {
+  const d = loadDraft();
+  applyEventMode(d);
+  renderEventSetup(d);
+  renderArrivalTable(d);
 }
 
 let swStart = 0;
@@ -1258,6 +1367,35 @@ function bindField() {
   $('tab-admin')?.addEventListener('click', () => {
     setFieldTab('admin');
     loadAuditLogs();
+  });
+  $('tab-timer')?.addEventListener('click', () => setFieldSubTab('timer'));
+  $('tab-arrivals')?.addEventListener('click', () => setFieldSubTab('arrivals'));
+  $('tab-scanner')?.addEventListener('click', () => setFieldSubTab('scanner'));
+  $('event-edit')?.addEventListener('click', () => {
+    const nd = loadDraft();
+    nd.eventConfirmed = false;
+    saveDraft(nd);
+    renderDraft();
+  });
+  $('manual-add')?.addEventListener('click', () => {
+    const runnerId = $('manual-runner')?.value?.trim() || '';
+    const linked = runnerId ? assignArrival(runnerId, null) : null;
+    if (!linked) addFinisher(runnerId, null);
+    const input = $('manual-runner');
+    if (input) input.value = '';
+  });
+  $('export-wa')?.addEventListener('click', exportWhatsApp);
+  $('clear-draft')?.addEventListener('click', async () => {
+    const ok = await showDialog({
+      title: 'Borrar borrador',
+      message: 'Se borrarán todas las llegadas y datos del borrador guardado en este dispositivo. Esta acción no se puede deshacer.',
+      confirmText: 'Borrar borrador',
+      danger: true,
+    });
+    if (!ok) return;
+    localStorage.removeItem(DRAFT_KEY);
+    renderDraft();
+    setFieldSubTab('timer');
   });
   if ($('stopwatch')) {
     $('sw-start')?.addEventListener('click', () => {

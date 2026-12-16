@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arrivalSplitSeconds, linkArrivalToRunner } from './field-timing.js';
+import { parseTimeInput, arrivalSplitSeconds, linkArrivalToRunner } from './field-timing.js';
+
+test('parseTimeInput accepts mm:ss, h:mm:ss and plain seconds', () => {
+  assert.equal(parseTimeInput('18:30'), 1110);
+  assert.equal(parseTimeInput('1:05'), 65);
+  assert.equal(parseTimeInput('1:02:03'), 3723);
+  assert.equal(parseTimeInput('90'), 90);
+  assert.equal(parseTimeInput(''), null);
+  assert.equal(parseTimeInput('18:99'), null);
+  assert.equal(parseTimeInput('abc'), null);
+  assert.equal(parseTimeInput('-5'), null);
+});
 
 test('arrivalSplitSeconds returns the gap from the previous arrival', () => {
   assert.equal(arrivalSplitSeconds(11, 7), 4);
