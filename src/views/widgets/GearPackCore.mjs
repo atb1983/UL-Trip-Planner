@@ -2597,8 +2597,44 @@ function _ghostRow(name, entry) {
   // contradict it. The two length rules themselves are disjoint (at least 18h
   // is never at most 6h), so this only ever decides the marker-vs-length case;
   // a real multi-day or multi-night plan is untouched.
+  var _shapeFactsCacheKey = '';
+  var _shapeFactsCacheVal = null;
   function _tripShapeFacts(draft) {
     var sources = _shapeSources(draft);
+    // The shape answer is asked of every category × every row × every pass in
+    // one render, and each ask used to re-derive it (including the dark-window
+    // sun check). Cache the last answer on the fields that decide it — the
+    // shape vocabulary, the length fields, the start clock and the sun window —
+    // so a single render computes it once and a real draft/forecast edit still
+    // recomputes.
+    var _dkWx = _darkWeatherPayload();
+    var _dkDay = (_dkWx && Array.isArray(_dkWx.days) && _dkWx.days.length) ? _dkWx.days[0] : null;
+    var _dkCur = (_dkWx && _dkWx.current && typeof _dkWx.current === 'object') ? _dkWx.current : null;
+    var _shapeKey = '';
+    try {
+      for (var _ski = 0; _ski < sources.length; _ski++) {
+        var _sks = sources[_ski] || {};
+        _shapeKey += [_sks.durationSource, _sks.tripType, _sks.duration, _sks.isOvernight,
+          _sks.stayOvernight, _sks.overnight, _sks.nights, _sks.durationDays,
+          _sks.durationHours, _sks.durationMinutes, _sks.startDate, _sks.session].join('~') + '|';
+      }
+      _shapeKey += [
+        _dkWx && _dkWx.sunriseMin, _dkWx && _dkWx.sunrise, _dkWx && _dkWx.sunriseRaw,
+        _dkWx && _dkWx.sunsetMin, _dkWx && _dkWx.sunset, _dkWx && _dkWx.sunsetRaw,
+        _dkCur && _dkCur.sunrise, _dkCur && _dkCur.sunriseRaw,
+        _dkCur && _dkCur.sunset, _dkCur && _dkCur.sunsetRaw,
+        _dkDay && _dkDay.sunrise, _dkDay && _dkDay.sunriseRaw,
+        _dkDay && _dkDay.sunset, _dkDay && _dkDay.sunsetRaw
+      ].join('~');
+    } catch (_) { _shapeKey = ''; }
+    if (_shapeFactsCacheVal && _shapeKey && _shapeKey === _shapeFactsCacheKey) {
+      return {
+        shape: _shapeFactsCacheVal.shape,
+        overnight: _shapeFactsCacheVal.overnight,
+        quick: _shapeFactsCacheVal.quick,
+        known: _shapeFactsCacheVal.known
+      };
+    }
     var quick = false;
     for (var j = 0; j < sources.length; j++) {
       if (_lengthIsQuick(sources[j])) { quick = true; break; }
@@ -2650,7 +2686,17 @@ function _ghostRow(name, entry) {
       var dark = _tripDarkWindow(sources[0] || null);
       if (dark && dark.dark === true) shape = 'day-dark';
     }
-    return { shape: shape, overnight: overnight, quick: quick, known: known };
+    var _shapeFacts = { shape: shape, overnight: overnight, quick: quick, known: known };
+    if (_shapeKey) {
+      _shapeFactsCacheKey = _shapeKey;
+      _shapeFactsCacheVal = _shapeFacts;
+    }
+    return {
+      shape: _shapeFacts.shape,
+      overnight: _shapeFacts.overnight,
+      quick: _shapeFacts.quick,
+      known: _shapeFacts.known
+    };
   }
 
   // The forecast payload the dark window is measured on: the shared "now"

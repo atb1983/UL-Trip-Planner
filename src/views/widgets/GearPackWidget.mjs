@@ -113,7 +113,7 @@ function _gpRoleKey(row, cls) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _accessorySubForName, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackChecklistBatch, gearPackDropClosetItem, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackHydrationKeyForName, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackSetPlanSectionPacked, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackRememberPlanRows, gearPackSetPlanMirror, gearPackPlanMirrorRows, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackPickTier, _getPackPicks, strategyPickRows, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, LAYER_CLS_SUB, _satisfiesLayer, _mergeGhostRows, _rememberBrokenPhoto, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackStripWaterShareRows, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights, _strategyModeDelta, gearPackPurgePlanChecklistRows } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _accessorySubForName, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackChecklistBatch, gearPackDropClosetItem, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackHydrationKeyForName, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackSetPlanSectionPacked, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackRememberPlanRows, gearPackSetPlanMirror, gearPackPlanMirrorRows, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackPickTier, _getPackPicks, strategyPickRows, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, LAYER_CLS_SUB, _satisfiesLayer, _mergeGhostRows, _rememberBrokenPhoto, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackStripWaterShareRows, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeDelta, gearPackPurgePlanChecklistRows } from '/js/widgets/GearPackCore.mjs';
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA, _locSuggestName } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -2689,18 +2689,19 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     var modes = ['recommended', 'ultralight'];
     for (var i = 0; i < modes.length; i++) {
       var mode = modes[i];
-      var raw = null;
-      try { raw = strategyPickRows(mode); } catch (_) { raw = null; }
-      if (!raw || !raw.length) { try { delete _gpSheetLists[mode]; } catch (_) {} continue; }
+      // ONE engine scan per mode: `_gpStrategyRows` already calls
+      // `strategyPickRows`, and the sheet used to call it a second time here
+      // (plus `_strategyModeWeights` called it twice more per render).
       var built = null;
       try { built = _gpStrategyRows(mode); } catch (_) { built = null; }
+      if (!built || !built.names) { try { delete _gpSheetLists[mode]; } catch (_) {} continue; }
       // THE SHEET'S OWN LIST, KEPT FOR ITS PRESS (user report 2026-12-15: "it
       // says that it will add 20 items but I see one more that it is added").
       // The preview and the count are built here; the press re-read the same
       // function, so anything that moved between the paint and the click (a
       // re-render, a present row turning into an offer row) made the press
       // write a row the sheet never promised. The press writes THIS list.
-      try { if (built && built.names) _gpSheetLists[mode] = built; else delete _gpSheetLists[mode]; } catch (_) {}
+      try { _gpSheetLists[mode] = built; } catch (_) {}
       if (!base[mode]) base[mode] = {};
       base[mode].items = built && built.names ? built.names.length : 0;
       // …AND THE WEIGHT IS THE WEIGHT OF THOSE ROWS. The engine model sums every
@@ -8331,8 +8332,15 @@ function mountGearPackWidget(slotEl, props) {
     // — the same contract the Gear Optimizer applies to its own item photos.
     // `error` does not bubble, so this is capture-phase and introduces no
     // inline `onerror` (AGENTS.md §3.6). Bound to the SLOT and not to the rows,
-    // because quick-add results are re-rendered on every keystroke.
-    slotEl.addEventListener('error', function (ev) {
+    // because quick-add results are re-rendered on every keystroke. ONE
+    // listener per slot: every re-render used to add another one and they all
+    // piled up for the rest of the session.
+    try {
+      if (slotEl.__gpErrorHandler && typeof slotEl.removeEventListener === 'function') {
+        slotEl.removeEventListener('error', slotEl.__gpErrorHandler, true);
+      }
+    } catch (_) { /* a slot without removeEventListener keeps its old handler */ }
+    var _gpErrorHandler = function (ev) {
       var img = ev && ev.target;
       if (!img || !img.getAttribute || img.getAttribute('data-visual-fallback') == null) return;
       var fallback = img.getAttribute('data-visual-fallback') || '\u{1F4E6}';
@@ -8347,7 +8355,9 @@ function mountGearPackWidget(slotEl, props) {
       if (typeof img.remove === 'function') img.remove();
       else if (typeof host.removeChild === 'function') host.removeChild(img);
       host.textContent = fallback;
-    }, true);
+    };
+    slotEl.__gpErrorHandler = _gpErrorHandler;
+    slotEl.addEventListener('error', _gpErrorHandler, true);
     // This slot's live mount record: its props (so the weight picker's confirm
     // re-renders THIS surface, never another)', and the category tab the user
     // chose last (kept across the re-mount every pack mutation triggers).
@@ -10277,10 +10287,12 @@ function mountGearPackWidget(slotEl, props) {
     } catch (_) { _gpOfferExtraRows = []; _gpOfferExtraMode = ''; }
     var stratWts = null;
     if (!pcNoWx) {
-      try { stratWts = _strategyModeWeights(); } catch (_) { stratWts = null; }
-      // …and the COUNT on each row is the list its press writes (`_gpOfferCounts`),
-      // not the weight model's own tally: one list, one number.
-      try { stratWts = _gpOfferCounts(stratWts); } catch (_) {}
+      // ONE pass for both modes. The sheet states the count and the carried
+      // weight of the list its press writes, so `_gpOfferCounts` fills both
+      // directly; calling `_strategyModeWeights` first only scanned the engine
+      // lists again for figures this overwrote (user report 2026-12-16: the
+      // checklist is slow to pack/unpack/delete).
+      try { stratWts = _gpOfferCounts({ recommended: {}, ultralight: {} }); } catch (_) { stratWts = null; }
     }
     // `cls` lets the apply sheet print the SAME sentence in its own span
     // classes, so the settings menu's `.gp-strat-net` count stays one per row.
