@@ -6,6 +6,15 @@ import { parseTimeInput, arrivalSplitSeconds, linkArrivalToRunner } from './fiel
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEFAULT_COURSE_SLUG = 'ciudad-real-playa-park';
+function currentCourseSlug() {
+  const parts = location.pathname.split('/').filter(Boolean);
+  const i = parts.indexOf('course');
+  if (i >= 0 && parts[i + 1]) return parts[i + 1];
+  return DEFAULT_COURSE_SLUG;
+}
+function courseBase(slug = currentCourseSlug()) { return `/5k-verde/course/${encodeURIComponent(slug)}`; }
+function courseResultsBase(slug = currentCourseSlug()) { return `${courseBase(slug)}/results`; }
 const fmtTime = (sec) => {
   if (typeof sec !== 'number' || !Number.isFinite(sec)) return '—';
   const total = Math.round(sec);
@@ -36,7 +45,7 @@ async function loadHome() {
     if (nextEl) {
       const ev = data.latest;
       nextEl.innerHTML = ev
-        ? `<h2>Última edición</h2><p><a href="/5k-verde/results/${String(ev.date).slice(0,10)}/">Edición #${ev.editionNumber}</a> · ${fmtDate(ev.date)} · ${ev.finishersCount} finishers</p>`
+        ? `<h2>Última edición</h2><p><a href="${courseResultsBase()}/${String(ev.date).slice(0,10)}/">Edición #${ev.editionNumber}</a> · ${fmtDate(ev.date)} · ${ev.finishersCount} finishers</p>`
         : '<h2>Próxima convocatoria</h2><p>Todavía no hay ediciones publicadas.</p>';
     }
     if (summaryEl) {
@@ -346,8 +355,10 @@ async function loadCourse() {
   if (!latestBody && !historyBody && !safetyList && !mapEl && !heroPreview) return;
   try {
     const needResults = Boolean(latestBody || historyBody);
+    const slug = currentCourseSlug();
+    const courseApi = slug ? `/api/5k-verde/course/${encodeURIComponent(slug)}` : '/api/5k-verde/course';
     const [courseData, resultsData] = await Promise.all([
-      fetchJson('/api/5k-verde/course'),
+      fetchJson(courseApi),
       needResults ? fetchJson('/api/5k-verde/results') : Promise.resolve({ results: [] }),
     ]);
     const cfg = courseData.course || {};

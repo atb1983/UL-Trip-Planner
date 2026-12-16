@@ -160,6 +160,16 @@ export function createPublicRoutes(deps = {}) {
     res.json({ ok: true, course: loadCourseConfig() });
   });
 
+  router.get('/course/:slug', (req, res) => {
+    const cfg = loadCourseConfig();
+    const slug = String(req.params.slug || '').trim().toLowerCase();
+    const cfgSlug = String(cfg?.course?.slug || '').trim().toLowerCase();
+    if (slug && cfgSlug && slug !== cfgSlug) {
+      return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+    }
+    res.json({ ok: true, course: cfg });
+  });
+
   router.get('/results', async (_req, res) => {
     try {
       const events = await eventsRepo.listEventsLean();
