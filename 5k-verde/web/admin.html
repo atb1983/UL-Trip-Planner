@@ -25,10 +25,12 @@
     <h1>Modo campo / admin</h1>
     <p class="vk-help">El borrador se guarda en este dispositivo tras cada llegada. Si se pierde la conexión, se reintenta al volver online.</p>
     <section class="vk-card"><h2>Acceso de campo</h2><form id="field-auth-form" class="vk-form"><label>PIN de voluntario o admin<input name="pin" type="password" autocomplete="current-password" required></label><label>ID operador (opcional)<input name="operatorRunnerId" autocomplete="off"></label><button class="vk-btn vk-btn-primary" type="submit">Entrar en modo campo</button></form><p id="runners-cache-status" class="vk-help" role="status"></p></section>
-    <section class="vk-card"><h2>Cronómetro</h2><div id="stopwatch">00:00</div><div class="vk-actions"><button id="sw-start" class="vk-btn vk-btn-primary" type="button">Iniciar</button><button id="sw-lap" class="vk-btn" type="button">Vuelta / Llegada</button><button id="sw-reset" class="vk-btn" type="button">Reiniciar</button></div></section>
-    <section class="vk-card"><h2>Escáner QR</h2><p class="vk-help">Apunta la cámara al QR del corredor (<code>5KVERDE:&lt;runnerId&gt;</code>). También puedes añadir llegadas manualmente.</p><div id="qr-reader"></div></section>
-    <section class="vk-card"><h2>Llegadas / sincronización</h2><datalist id="known-runners"></datalist><div id="finishers-draft"></div><p id="simulate-msg" class="vk-help" role="status"></p><div class="vk-actions"><button id="simulate-event" class="vk-btn" type="button" hidden>Simular evento completado</button><button id="sync-draft" class="vk-btn vk-btn-primary" type="button">Subir / Volcar resultados</button></div></section>
-    <section class="vk-card" id="audit-section" hidden><h2>Auditoría reciente</h2><div id="audit-logs"><p class="vk-help">Cargando…</p></div></section>
+    <div id="field-tools" hidden>
+      <section class="vk-card"><h2>Cronómetro</h2><div id="stopwatch">00:00</div><div class="vk-actions"><button id="sw-start" class="vk-btn vk-btn-primary" type="button">Iniciar</button><button id="sw-lap" class="vk-btn" type="button">Vuelta / Llegada</button><button id="sw-reset" class="vk-btn" type="button">Reiniciar</button></div></section>
+      <section class="vk-card"><h2>Escáner QR</h2><p class="vk-help">Apunta la cámara al QR del corredor (<code>5KVERDE:&lt;runnerId&gt;</code>). También puedes añadir llegadas manualmente.</p><div id="qr-reader"></div></section>
+      <section class="vk-card"><h2>Llegadas / sincronización</h2><datalist id="known-runners"></datalist><div id="finishers-draft"></div><p id="simulate-msg" class="vk-help" role="status"></p><div class="vk-actions"><button id="simulate-event" class="vk-btn" type="button" hidden>Simular evento completado</button><button id="sync-draft" class="vk-btn vk-btn-primary" type="button">Subir / Volcar resultados</button></div></section>
+      <section class="vk-card" id="audit-section" hidden><h2>Auditoría reciente</h2><div id="audit-logs"><p class="vk-help">Cargando…</p></div></section>
+    </div>
   </main>
 
 <footer class="vk-footer">

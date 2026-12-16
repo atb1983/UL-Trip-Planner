@@ -148,9 +148,13 @@ test('5K registration requires terms and shows RUNNER_ID_TAKEN error', async ({ 
 
 test('5K field draft survives reload and syncs after offline retry', async ({ page }) => {
   await page.goto(`${base}/5k-verde/admin`);
+  await expect(page.locator('#field-tools')).toBeHidden();
+  await expect(page.locator('#stopwatch')).toBeHidden();
   await page.fill('#field-auth-form input[name="pin"]', '1234');
   await page.click('#field-auth-form button[type="submit"]');
   await expect(page.locator('#field-auth-msg')).toContainText('Acceso concedido');
+  await expect(page.locator('#field-tools')).toBeVisible();
+  await expect(page.locator('#stopwatch')).toBeVisible();
   await expect(page.locator('#runners-cache-status')).toContainText('1 corredores en caché');
   await expect(page.locator('#simulate-event')).toBeHidden();
   await expect(page.locator('#audit-section')).toBeHidden();
@@ -180,9 +184,11 @@ test('5K field draft survives reload and syncs after offline retry', async ({ pa
 
 test('5K admin can simulate a completed event and submit it', async ({ page }) => {
   await page.goto(`${base}/5k-verde/admin`);
+  await expect(page.locator('#field-tools')).toBeHidden();
   await page.fill('#field-auth-form input[name="pin"]', '9999');
   await page.click('#field-auth-form button[type="submit"]');
   await expect(page.locator('#field-auth-msg')).toContainText('Acceso concedido (admin)');
+  await expect(page.locator('#field-tools')).toBeVisible();
   await expect(page.locator('#simulate-event')).toBeVisible();
 
   await page.click('#simulate-event');
