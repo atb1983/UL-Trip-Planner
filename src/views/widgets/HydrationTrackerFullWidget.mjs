@@ -1694,6 +1694,10 @@
     // `applyPlanAdjust`): the headline states the load the trip really carries.
     var _tripAdjust = readPlanAdjust(_getDraft({})) || {};
     var result = applyPlanAdjust(calculateScenario(_withCarriedWater(scenario)), _tripAdjust);
+    var _hydResultSig = function (res) {
+      try { return JSON.stringify(res || null) || ''; } catch (_) { return ''; }
+    };
+    var _lastHydDispatchSig = _hydResultSig(result);
     // Single source of truth bridge: announce the computed scenario so the
     // Gear Pack checklist can sync its derived Water/Food/Electrolytes rows.
     _dispatchHydrationChanged(result);
@@ -1734,11 +1738,16 @@
           resultEl.parentNode.replaceChild(nextEl, resultEl);
         }
       }
-      // Announce the recomputed scenario to the Gear Pack checklist. The trip
-      // estimate is the thing being announced here; the DASHBOARD scenario is
-      // announced by the service itself (`writeDashboardScenario`), so this
-      // body never speaks for a scenario it does not own.
-      _dispatchHydrationChanged(nextResult);
+      // Announce the recomputed scenario to the Gear Pack checklist only when
+      // the plan actually changed. A checklist write (packing a tent, Pack All)
+      // re-enters here through `td:gear-closet-changed`; re-announcing the same
+      // plan made every Gear Pack listener remount its whole card, so one bulk
+      // press re-rendered it several times for no new plan.
+      var nextSig = _hydResultSig(nextResult);
+      if (!nextSig || nextSig !== _lastHydDispatchSig) {
+        if (nextSig) _lastHydDispatchSig = nextSig;
+        _dispatchHydrationChanged(nextResult);
+      }
     }
 
     // Emits the canonical hydration result on a document-level event so the

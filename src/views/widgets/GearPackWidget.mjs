@@ -249,6 +249,11 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   var _gpHydLastResult = null;
   var _gpHydResultSig = null;
   var _gpHydLastResultTrip = false;
+  // The last plan announcement that actually caused a repaint. Every pack
+  // mutation makes the hydration planner re-announce its recomputed plan even
+  // when the plan did not change, and remounting a 150 KB pack card for the
+  // same plan made every bulk press seconds long.
+  var _gpHydEventSig = '';
   // Was that announcement a TRIP's plan? The planner marks one (`detail.trip`),
   // because the pack may not state a simulated plan for a running trip even when
   // the announcement arrived from a dashboard-shaped surface (user instruction
@@ -273,11 +278,23 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     } catch (_) { return null; }
   }
   function _gpHydOnChange(e) {
-    if (e && e.detail && e.detail.result) {
-      _gpHydLastResult = e.detail.result;
-      _gpHydLastResultTrip = !!(e.detail && e.detail.trip);
+    var detail = (e && e.detail && typeof e.detail === 'object') ? e.detail : null;
+    if (detail && detail.result) {
+      _gpHydLastResult = detail.result;
+      _gpHydLastResultTrip = !!detail.trip;
       _gpHydResultSig = _gpHydScenarioSig();
     }
+    var eventSig = '';
+    try {
+      eventSig = JSON.stringify({
+        trip: !!(detail && detail.trip),
+        scenario: _gpHydScenarioSig(),
+        result: (detail && detail.result) || null,
+        patch: (detail && detail.scenario) || null
+      }) || '';
+    } catch (_) { eventSig = ''; }
+    if (eventSig && eventSig === _gpHydEventSig) return;
+    _gpHydEventSig = eventSig || null;
     var live = _gpLiveMounts();
     for (var i = 0; i < live.length; i++) {
       try { mountGearPackWidget(live[i].slot, live[i].props || {}); } catch (_) { /* best-effort */ }
@@ -5012,7 +5029,14 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     var main = null;
     try { main = _gearPackEditModalController.main(); } catch (_) {}
     if (!main || !_gpMountEntry(main, false)) return false;
+    // The modal already painted this list generation (its own footer/companions
+    // refresh, or `onContentChange` after a mode render). Re-refreshing the same
+    // generation mounted the weight and advice cards a second time for one
+    // press.
+    var gen = gearPackListGeneration();
+    try { if (main.__gpCompanionsGen === gen) return false; } catch (_) {}
     try { _gearPackEditModalController.refresh(); } catch (_) {}
+    try { main.__gpCompanionsGen = gen; } catch (_) {}
     return true;
   }
 
@@ -5034,10 +5058,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     if (_gpInEditPackModalRender) return 0;
     var modalOpen = false;
     var modalMain = null;
+    var modalSlot = null;
     try {
       modalOpen = _gearPackEditModalController.isOpen() === true;
-      if (modalOpen) modalMain = _gearPackEditModalController.main();
-    } catch (_) { modalOpen = false; modalMain = null; }
+      if (modalOpen) {
+        modalMain = _gearPackEditModalController.main();
+        var modalSession = (typeof _gearPackEditModalController.session === 'function')
+          ? _gearPackEditModalController.session() : null;
+        modalSlot = (modalSession && modalSession.slot) || null;
+      }
+    } catch (_) { modalOpen = false; modalMain = null; modalSlot = null; }
     var live = _gpLiveMounts();
     var mounted = 0;
     for (var i = 0; i < live.length; i++) {
@@ -5056,6 +5086,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // refresh a second time for one delivery.
       if (modalOpen) {
         if (modalMain && slot === modalMain) continue;
+        // The card behind the modal is remounted by the controller's
+        // `afterClose`; repainting it under the full-screen dialog is wasted.
+        if (modalSlot && slot === modalSlot) continue;
         try {
           if (typeof _gearPackEditModalController.ownsSlot === 'function'
             && _gearPackEditModalController.ownsSlot(slot)) continue;
@@ -15456,6 +15489,10 @@ function mountGearPackWidget(slotEl, props) {
             };
           } catch (_) {}
         }
+      }
+      var paintedMain = element.querySelector ? element.querySelector('[data-gp-em-main]') : null;
+      if (paintedMain) {
+        try { paintedMain.__gpCompanionsGen = gearPackListGeneration(); } catch (_) {}
       }
     },
     // The header action cluster's ONE dispatch (the host binds it once,
