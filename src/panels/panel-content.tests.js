@@ -13955,14 +13955,14 @@ async function runTests() {
       const indRule = gopCss.slice(gopCss.indexOf('\n.cell-req-indicator {'), gopCss.indexOf('.cell-req-indicator.req-filled'));
       t.assert(/position:\s*absolute/.test(indRule) && /top:\s*0/.test(indRule) && /right:\s*0/.test(indRule),
         '...and the indicator keeps the same absolute top-right position it always had');
-      // The VALUE, not just the property: `padding-right: 0` satisfies a bare
-      // match while putting the badge straight back on top of the chip.
-      const badgeClear = /\.gop-cell:has\(>\s*\.cell-req-indicator\)\s*>\s*\.gop-cell-chips\s*\{[^}]*padding-right\s*:\s*(\d+)px/.exec(gopCss);
-      t.assert(badgeClear !== null && Number(badgeClear[1]) >= 14,
-        'the 14px badge gets at least its own width of clearance on the RIGHT, and only on the cells that render one (got '
-        + (badgeClear ? badgeClear[1] : 'none') + 'px)');
+      // The badge is a pure overlay on the cell/chip (user request: combine the
+      // required-layer indicator with the `.gop-chip` — just an overlay on top
+      // of the cell). No clearance rule may put the layout back aside for it.
+      const badgeClear = /\.gop-cell:has\(>\s*\.cell-req-indicator\)\s*>\s*\.gop-cell-chips/.exec(gopCss);
+      t.assert(badgeClear === null,
+        'the required-layer badge is a pure OVERLAY — the chips row reserves NO right padding for it');
       t.assert(!/^\.gop-cell-chips\s*\{[^}]*padding-right/m.test(gopCss),
-        '...and that clearance is NOT unconditional — a cell with no badge reserves nothing');
+        '...and the chips row reserves no right padding for the badge at all');
       t.assert(/\.gop-cell\.gop-cell-empty\s*\{[^}]*\}/.test(gopCss)
         && !/\.gop-cell\.gop-cell-empty\s*\{[^}]*padding-top/.test(gopCss),
         'the empty cell stops mirroring a clearance that no longer exists, which is what grew it to 38px');

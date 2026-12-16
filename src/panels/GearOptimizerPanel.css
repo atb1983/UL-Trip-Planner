@@ -879,11 +879,11 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   /* Fill the cell so a lone chip can expand to the available width. */
   width: 100%;
 }
-/* The badge is 14px wide at the cell's top-right; the chips stop just short of
-   it, and ONLY on the cells that actually render one — the same conditional
-   clearance the top-left `?` uses via `data-why`. Without it the badge, now
-   6px lower relative to the chip, clipped the item name ("Down Parka"). */
-.gop-cell:has(> .cell-req-indicator) > .gop-cell-chips { padding-right: 16px; }
+/* The badge is a plain OVERLAY on the cell/chip (user request: combine the
+   required-layer indicator with the `.gop-chip` — it is just an overlay on top
+   of the cell). The chips row reserves NO right padding for it: the chip fills
+   the cell and the badge paints over its top-right corner, the same way the
+   why-control overlays the top-left corner. */
 .gop-cell-chips::-webkit-scrollbar { height: 4px; }
 .gop-cell-chips::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 99px; }
 .gop-cell-chips::-webkit-scrollbar-track { background: transparent; }
