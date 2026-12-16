@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 
 const schema = new mongoose.Schema({
-  key: { type: String, required: true, unique: true, default: 'event_status' },
+  key: { type: String, required: true, default: 'event_status' },
   state: { type: String, enum: ['normal', 'ongoing', 'cancelled'], default: 'normal' },
   message: { type: String, default: '', trim: true, maxlength: 500 },
   updatedByRunnerId: { type: String, default: '' },
