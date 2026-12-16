@@ -2200,10 +2200,23 @@ function _ghostRow(name, entry) {
       // Re-sync the Active Trip chrome (stepper badge, deploy-row confirm
       // CTA) so the invalidation is visible immediately. Guarded for
       // non-AT / early-boot contexts where the canvas isn't mounted yet.
-      if (typeof window.globalUpdateTripUI === 'function') {
+      // Prefer the narrow chrome passes: `globalUpdateTripUI` also remounts
+      // the Gear Pack slot and re-hydrates every card, which turned one pack
+      // edit into a whole-screen repaint. Fall back to it when the narrow
+      // seams are absent (older host / tests).
+      if (typeof window !== 'undefined') {
         var c = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('shell-canvas') : null;
         if (c) {
-          try { window.globalUpdateTripUI(c); } catch (_) {}
+          var synced = false;
+          try {
+            if (typeof window.atHydrateStepper === 'function') { window.atHydrateStepper(c); synced = true; }
+            if (typeof window.atHydrateDeployBtn === 'function') { window.atHydrateDeployBtn(c); synced = true; }
+            if (typeof window.atHydrateHeroTools === 'function') { window.atHydrateHeroTools(c); synced = true; }
+            if (typeof window.atApplyStepWidgetLayout === 'function') { window.atApplyStepWidgetLayout(c); synced = true; }
+          } catch (_) { synced = false; }
+          if (!synced && typeof window.globalUpdateTripUI === 'function') {
+            try { window.globalUpdateTripUI(c); } catch (_) {}
+          }
         }
       }
     } catch (_) {}
