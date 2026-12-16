@@ -480,6 +480,21 @@
               return state[String(dateISO)][key];
             } catch (_) { return undefined; }
           },
+          setConsumption: function (dateISO, itemName, consumed) {
+            if (!dateISO || !itemName) return undefined;
+            try {
+              var raw = window.localStorage.getItem(LS_KEY);
+              var state = raw ? JSON.parse(raw) : {};
+              if (!state[String(dateISO)] || typeof state[String(dateISO)] !== 'object') state[String(dateISO)] = {};
+              var key = String(itemName).trim();
+              state[String(dateISO)][key] = consumed === true;
+              window.localStorage.setItem(LS_KEY, JSON.stringify(state));
+              if (typeof window.dispatchEvent === 'function' && typeof window.CustomEvent === 'function') {
+                window.dispatchEvent(new window.CustomEvent('td:hnp-consumption-changed'));
+              }
+              return state[String(dateISO)][key];
+            } catch (_) { return undefined; }
+          },
           getConsumptionCount: function (dateISO) {
             var day = this.getConsumption(dateISO);
             var c = 0, t = 0;
@@ -4167,13 +4182,19 @@
       var n = String(row.name);
       if (!seen[n]) {
         seen[n] = true;
+        var qty = 1;
+        if (String(row._hydKey || '') === 'tabs') {
+          var mTabs = n.match(/\sx(\d+)\s*$/i);
+          qty = mTabs ? Math.max(1, parseInt(mTabs[1], 10)) : 1;
+        }
         items.push({
           name: n,
           icon: '',
           isMeal: false,
           hydKey: String(row._hydKey || ''),
           item: String(row.item || row.name || ''),
-          weight: row.weight
+          weight: row.weight,
+          qty: qty
         });
       }
     }
@@ -4253,6 +4274,24 @@
     return (n >= 1 && n <= win.days) ? n : 0;
   }
 
+  function _consumeItemQty(item) {
+    var q = Number(item && item.qty);
+    return (q > 1) ? Math.round(q) : 1;
+  }
+  function _consumeItemDoneCount(state, item) {
+    var name = String(item && item.name || '');
+    var qty = _consumeItemQty(item);
+    if (state[name] === true) return qty;
+    if (qty <= 1) return state[name] === true ? 1 : 0;
+    var n = 0;
+    for (var i = 1; i <= qty; i++) if (state[name + '::__u' + i] === true) n++;
+    return n;
+  }
+  function _consumeItemIsDone(state, item) {
+    var qty = _consumeItemQty(item);
+    return _consumeItemDoneCount(state, item) >= qty;
+  }
+
   /** The day's items bucketed by category, in the card's own category order. */
   function _consumeGroupedItems(dateISO) {
     var items = _consumeItems(dateISO) || [];
@@ -4292,10 +4331,20 @@
         ? _t('panel.hydrationNutrition.consumeUnmarkAria', 'Mark {item} as not consumed today').replace('{item}', name)
         : _t('panel.hydrationNutrition.consumeAria', 'Mark {item} consumed today').replace('{item}', name);
       var detailLabel = _t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name);
+      var qty = (Number(item.qty) > 1) ? Math.round(Number(item.qty)) : 1;
       var displayName = String(name || '');
       if (item.hydKey === 'tabs' && !/\sx\d+$/i.test(displayName)) displayName = displayName + ' x1';
-      if (item.isMeal && Number(item.qty) > 1) displayName = displayName + ' x' + Math.round(Number(item.qty));
+      if (item.isMeal && qty > 1) displayName = displayName + ' x' + qty;
       var isSub = item.hydKey === 'petWater';
+      var doneCount = 0;
+      if (qty > 1) {
+        if (state[name] === true) doneCount = qty;
+        else { for (var ui = 1; ui <= qty; ui++) if (state[name + '::__u' + ui] === true) doneCount++; }
+      } else {
+        doneCount = state[name] === true ? 1 : 0;
+      }
+      var pressed = doneCount >= qty;
+      var partial = qty > 1 && doneCount > 0 && doneCount < qty;
       // Every row is a door to what the row IS (user request: "we need a way to
       // see the item details and the cooking step by step directly. maybe add a
       // couple of buttons in that row"). A MEAL opens its recipe, gets a second
@@ -4330,14 +4379,33 @@
       } else {
         rowActs = '';
       }
-      lis += '<li class="hnp-consumption-item' + (pressed ? ' is-done' : '') + (isSub ? ' hnp-consumption-item--sub' : '') + '" data-hnp-consume-item="' + _esc(name) + '"' + (isSub ? ' data-hnp-consume-sub="1"' : '') + '>' +
-        '<button type="button" class="hnp-consumption-toggle" ' +
-        'data-hnp-consume="item:' + _esc(name) + '" aria-pressed="' + (pressed ? 'true' : 'false') + '"' +
-        ' aria-label="' + _esc(aria) + '">' +
-        '<span class="hnp-consume-check" aria-hidden="true"></span>' +
-        '<span class="hnp-consume-emoji" aria-hidden="true">' + _esc(ico) + '</span>' +
-        '<span class="hnp-consume-label">' + _esc(displayName) + '</span>' +
-        '</button>' +
+      var unitPips = '';
+      if (qty > 1) {
+        for (var u = 1; u <= qty; u++) {
+          var uDone = (state[name] === true) || (state[name + '::__u' + u] === true);
+          var uAria = uDone
+            ? _t('panel.hydrationNutrition.consumeUnmarkUnitAria', 'Mark {item} unit {n} as not consumed').replace('{item}', name).replace('{n}', String(u))
+            : _t('panel.hydrationNutrition.consumeMarkUnitAria', 'Mark {item} unit {n} as consumed').replace('{item}', name).replace('{n}', String(u));
+          unitPips += '<button type="button" class="hnp-consume-pip' + (uDone ? ' is-on' : '') + '" data-hnp-consume="u:' + u + ':' + qty + ':' + _esc(name) + '" aria-pressed="' + (uDone ? 'true' : 'false') + '" aria-label="' + _esc(uAria) + '" title="' + _esc(uAria) + '">' +
+            '<span class="hnp-consume-pip-check" aria-hidden="true"></span>' +
+            '</button>';
+        }
+      }
+      lis += '<li class="hnp-consumption-item' + (pressed ? ' is-done' : '') + (partial ? ' is-partial' : '') + (isSub ? ' hnp-consumption-item--sub' : '') + '" data-hnp-consume-item="' + _esc(name) + '"' + (isSub ? ' data-hnp-consume-sub="1"' : '') + '>' +
+        (qty > 1
+          ? '<div class="hnp-consumption-toggle hnp-consumption-toggle--multi">' +
+              '<span class="hnp-consume-emoji" aria-hidden="true">' + _esc(ico) + '</span>' +
+              '<span class="hnp-consume-label">' + _esc(displayName) + '</span>' +
+              '<span class="hnp-consume-units" aria-label="' + _esc(String(doneCount) + ' / ' + String(qty)) + '">' + doneCount + '/' + qty + '</span>' +
+              '<span class="hnp-consume-pips">' + unitPips + '</span>' +
+            '</div>'
+          : '<button type="button" class="hnp-consumption-toggle" ' +
+              'data-hnp-consume="item:' + _esc(name) + '" aria-pressed="' + (pressed ? 'true' : 'false') + '"' +
+              ' aria-label="' + _esc(aria) + '">' +
+              '<span class="hnp-consume-check" aria-hidden="true"></span>' +
+              '<span class="hnp-consume-emoji" aria-hidden="true">' + _esc(ico) + '</span>' +
+              '<span class="hnp-consume-label">' + _esc(displayName) + '</span>' +
+            '</button>') +
         (pressed ? '<span class="hnp-consume-state">' + _esc(doneLabel) + '</span>' : '') +
         rowActs +
         '</li>';
@@ -4356,7 +4424,7 @@
   function _consumeGroupHtml(cat, items, state) {
     if (!items.length) return '';
     var done = 0;
-    for (var i = 0; i < items.length; i++) if (state[items[i].name] === true) done++;
+    for (var i = 0; i < items.length; i++) if (_consumeItemIsDone(state, items[i])) done++;
     var total = items.length;
     var pct = Math.round((done / total) * 100);
     var allDone = done === total;
@@ -4525,7 +4593,7 @@
       var cat = _CONSUME_CATEGORIES[c];
       var items = grouped[cat.key] || [];
       total += items.length;
-      for (var i = 0; i < items.length; i++) if (state[items[i].name] === true) done++;
+      for (var i = 0; i < items.length; i++) if (_consumeItemIsDone(state, items[i])) done++;
       groupsHtml += _consumeGroupHtml(cat, items, state);
     }
     // The ⋯ menu's grouping: "Trip days" replaces the categories with one row
@@ -10859,7 +10927,7 @@
     if (!store) return 0;
     var date = _consumeDateIso();
     var grouped = _consumeGroupedItems(date) || {};
-    var names = [];
+    var items = [];
     var seen = {};
     for (var g in grouped) {
       if (!Object.prototype.hasOwnProperty.call(grouped, g)) continue;
@@ -10868,13 +10936,13 @@
         var rowName = rows[i] && rows[i].name;
         if (!rowName || seen[rowName]) continue;
         seen[rowName] = true;
-        names.push(rowName);
+        items.push(rows[i]);
       }
     }
     var state = {};
     try { state = store.getConsumption(date) || {}; } catch (_) { state = {}; }
     var moved = 0;
-    for (var n = 0; n < names.length; n++) if ((state[names[n]] === true) !== want) moved++;
+    for (var n = 0; n < items.length; n++) if (_consumeItemIsDone(state, items[n]) !== want) moved++;
     // Nothing disagrees with the request: writing would be a no-op persist and a
     // needless event, so the press is reported as the no-change it is.
     if (!moved) return 0;
@@ -10888,15 +10956,29 @@
         for (var dk in prev) {
           if (Object.prototype.hasOwnProperty.call(prev, dk)) day[dk] = prev[dk] === true;
         }
-        for (var w = 0; w < names.length; w++) day[names[w]] = want;
+        for (var w = 0; w < items.length; w++) {
+          var nm = String(items[w].name || '');
+          var qn = _consumeItemQty(items[w]);
+          day[nm] = want;
+          for (var uk = 1; uk <= qn; uk++) { delete day[nm + '::__u' + uk]; }
+        }
         doc[date] = day;
         store.setConsumptionState(doc);
         wrote = true;
       } catch (_) { wrote = false; }
     }
     if (!wrote) {
-      for (var t = 0; t < names.length; t++) {
-        if ((state[names[t]] === true) !== want) store.toggleConsumption(date, names[t]);
+      for (var t = 0; t < items.length; t++) {
+        var nm2 = String(items[t].name || '');
+        var qn2 = _consumeItemQty(items[t]);
+        if (_consumeItemIsDone(state, items[t]) !== want) {
+          if (typeof store.setConsumption === 'function') {
+            store.setConsumption(date, nm2, want);
+            for (var uk2 = 1; uk2 <= qn2; uk2++) store.setConsumption(date, nm2 + '::__u' + uk2, false);
+          } else {
+            store.toggleConsumption(date, nm2);
+          }
+        }
       }
     }
     return moved;
@@ -13806,16 +13888,16 @@
         var dayAllStore = _consumeStore();
         if (dayAllStore) {
           var dayAllGrouped = _consumeGroupedItems(dayAllDate);
-          var dayNames = [];
+          var dayAllItems = [];
           for (var dg in dayAllGrouped) {
             if (!Object.prototype.hasOwnProperty.call(dayAllGrouped, dg)) continue;
             var dgItems = dayAllGrouped[dg] || [];
-            for (var dgi = 0; dgi < dgItems.length; dgi++) dayNames.push(dgItems[dgi].name);
+            for (var dgi = 0; dgi < dgItems.length; dgi++) dayAllItems.push(dgItems[dgi]);
           }
           var dayAllState = dayAllStore.getConsumption(dayAllDate) || {};
-          var dayAllDone = dayNames.length > 0;
-          for (var dgn = 0; dgn < dayNames.length; dgn++) {
-            if (dayAllState[dayNames[dgn]] !== true) dayAllDone = false;
+          var dayAllDone = dayAllItems.length > 0;
+          for (var dgn = 0; dgn < dayAllItems.length; dgn++) {
+            if (!_consumeItemIsDone(dayAllState, dayAllItems[dgn])) dayAllDone = false;
           }
         var dayWant = !dayAllDone;
         // ONE writer for the whole day: this hero control and the foot's Log
@@ -13825,9 +13907,9 @@
           // A tap that cannot be persisted must SAY so: a control that silently
           // does nothing is indistinguishable from a broken one.
           var dayAfter = dayAllStore.getConsumption(dayAllDate) || {};
-          var dayLanded = dayNames.length > 0;
-          for (var dcl = 0; dcl < dayNames.length; dcl++) {
-            if ((dayAfter[dayNames[dcl]] === true) !== dayWant) dayLanded = false;
+          var dayLanded = dayAllItems.length > 0;
+          for (var dcl = 0; dcl < dayAllItems.length; dcl++) {
+            if (_consumeItemIsDone(dayAfter, dayAllItems[dcl]) !== dayWant) dayLanded = false;
           }
           if (!dayLanded && typeof window.globalShowToast === 'function') {
             try { window.globalShowToast(_t('panel.hydrationNutrition.consumeSaveFailed', 'Could not save the log — storage is unavailable in this browser.'), 'warning'); } catch (_) {}
@@ -13851,12 +13933,19 @@
           var groupState = groupStore.getConsumption(groupDate) || {};
           var groupDone = groupItems.length > 0;
           for (var gi = 0; gi < groupItems.length; gi++) {
-            if (groupState[groupItems[gi].name] !== true) groupDone = false;
+            if (!_consumeItemIsDone(groupState, groupItems[gi])) groupDone = false;
           }
           var want = !groupDone;
           for (var gj = 0; gj < groupItems.length; gj++) {
-            if ((groupState[groupItems[gj].name] === true) !== want) {
-              groupStore.toggleConsumption(groupDate, groupItems[gj].name);
+            if (_consumeItemIsDone(groupState, groupItems[gj]) !== want) {
+              var gName = String(groupItems[gj].name || '');
+              var gQty = _consumeItemQty(groupItems[gj]);
+              if (typeof groupStore.setConsumption === 'function') {
+                groupStore.setConsumption(groupDate, gName, want);
+                for (var guk = 1; guk <= gQty; guk++) groupStore.setConsumption(groupDate, gName + '::__u' + guk, false);
+              } else {
+                groupStore.toggleConsumption(groupDate, gName);
+              }
             }
           }
           refresh();
@@ -13884,6 +13973,37 @@
             var nowOn = (store.getConsumption(dateISO) || {})[itemName] === true;
             if (nowOn === wasOn && typeof window.globalShowToast === 'function') {
               try { window.globalShowToast(_t('panel.hydrationNutrition.consumeSaveFailed', 'Could not save the log — storage is unavailable in this browser.'), 'warning'); } catch (_) {}
+            }
+          }
+          refresh();
+        }
+        if (attr && attr.indexOf('u:') === 0) {
+          var rest = attr.slice(2);
+          var p1 = rest.indexOf(':');
+          var p2 = rest.indexOf(':', p1 + 1);
+          var idx = parseInt(rest.slice(0, p1), 10);
+          var qn = parseInt(rest.slice(p1 + 1, p2), 10);
+          var itemNameU = rest.slice(p2 + 1);
+          var dateISOU = _consumeDateIso();
+          var storeU = _consumeStore();
+          if (storeU && itemNameU && idx > 0 && qn > 1) {
+            var dayState = storeU.getConsumption(dateISOU) || {};
+            var legacyAll = dayState[itemNameU] === true;
+            var wasDone = legacyAll || dayState[itemNameU + '::__u' + idx] === true;
+            var nextDone = !wasDone;
+            if (typeof storeU.setConsumption === 'function') {
+              if (legacyAll) {
+                for (var ei = 1; ei <= qn; ei++) storeU.setConsumption(dateISOU, itemNameU + '::__u' + ei, true);
+                storeU.setConsumption(dateISOU, itemNameU, false);
+              }
+              storeU.setConsumption(dateISOU, itemNameU + '::__u' + idx, nextDone);
+              var dayAfterU = storeU.getConsumption(dateISOU) || {};
+              var allNow = true;
+              for (var ai = 1; ai <= qn; ai++) { if (dayAfterU[itemNameU + '::__u' + ai] !== true) { allNow = false; break; } }
+              storeU.setConsumption(dateISOU, itemNameU, allNow);
+              if (allNow) { for (var ci = 1; ci <= qn; ci++) storeU.setConsumption(dateISOU, itemNameU + '::__u' + ci, false); }
+            } else {
+              storeU.toggleConsumption(dateISOU, itemNameU);
             }
           }
           refresh();

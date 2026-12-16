@@ -1632,6 +1632,15 @@ button.hnp-chosen-warn.hnp-warn-cta{width:100%;justify-content:space-between;ali
 .hnp-consumption-item.is-done{border-color:rgba(52,211,153,.32);background:rgba(52,211,153,.09)}
 .hnp-consumption-item--sub{margin-left:18px;border-left:2px solid rgba(56,189,248,.24);border-radius:0 10px 10px 0;background:rgba(56,189,248,.03)}
 .hnp-consumption-item--sub .hnp-consume-label{font-size:11px;color:var(--text-secondary,#94a3b8)}
+.hnp-consumption-toggle--multi{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.hnp-consume-units{flex:0 0 auto;margin-left:auto;font-size:11px;font-weight:700;color:var(--text-tertiary,#94a3b8);font-variant-numeric:tabular-nums}
+.hnp-consume-pips{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;margin-left:8px}
+.hnp-consume-pip{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;border:1.5px solid rgba(148,163,184,.45);background:rgba(255,255,255,.03);padding:0;cursor:pointer;color:transparent;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.hnp-consume-pip:hover{border-color:rgba(56,189,248,.5);background:rgba(56,189,248,.08)}
+.hnp-consume-pip-check{width:8px;height:5px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg) scale(.8);opacity:0;transition:opacity .15s ease,transform .15s ease}
+.hnp-consume-pip.is-on{border-color:var(--success,#34d399);background:rgba(52,211,153,.18);color:var(--success,#34d399)}
+.hnp-consume-pip.is-on .hnp-consume-pip-check{opacity:1;transform:rotate(-45deg) scale(1)}
+.hnp-consumption-item.is-partial{border-color:rgba(56,189,248,.28);background:rgba(56,189,248,.05)}
 /* `flex:1 1 auto`, not `width:100%`: the row now carries the state chip and the
    meal's recipe button BESIDE the toggle, and a full-width toggle would push
    them out of the row. The toggle keeps every pixel of the leftover width, so
