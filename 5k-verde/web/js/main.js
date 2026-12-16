@@ -41,7 +41,7 @@ async function loadHome() {
   const nextEl = $('next-event');
   if (!summaryEl && !nextEl) return;
   try {
-    const data = await fetchJson('/api/5k-verde/summary');
+    const data = await fetchJson(`/api/5k-verde/summary?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
     if (nextEl) {
       const ev = data.latest;
       nextEl.innerHTML = ev
