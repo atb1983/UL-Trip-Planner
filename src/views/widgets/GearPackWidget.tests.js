@@ -26614,6 +26614,98 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the card after the press does not draw the belt row');
   });
 
+  await tester.group('the autofill weight line is the carried (Packable Base) weight of the rows it names (2026-12-16)', (t) => {
+    // User report 2026-12-16: the sheet said "≈ 3.35 kg carried" (or 3.50 kg)
+    // while the Weight Breakdown showed BPW 1.91 kg for the same rows. The line
+    // summed every row's catalogue weight — worn garments included and typed
+    // row overrides ignored. It now states the carried bucket only, with each
+    // row's resolved weight (closet/override, else catalogue).
+    const CLOSET = [
+      { name: 'Backpack Black/Blue Aonijie Running 18L Fastpacking', category: 'Backpack', subcategory: 'Backpack>Pack', weight: 450, bestForTemp: 'any' },
+      { name: 'Grey Nike Dri-FIT ADV TechKnit Ultra short-sleeve running shirt performance', category: 'Clothing', subcategory: 'Clothing>Active Layer', weight: 113, bestForTemp: '9-12', bestForActivity: 'running' },
+      { name: 'Black Green ASICS Stripe Knee Tight (3/4-length running tights) in black with neon/lime green tights', category: 'Clothing', subcategory: 'Clothing>Bottoms', weight: 100, bestForTemp: '5-8' },
+      { name: 'Flip-Flops - Homemade red shoes', category: 'Clothing', subcategory: 'Clothing>Shoes', weight: 60, bestForTemp: 'any' },
+      { name: 'Back and Yellow  Running Socks', category: 'Clothing', subcategory: 'Clothing>Socks', weight: 33, bestForTemp: '9-12' },
+      { name: 'Water Filter System', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Filter', weight: 81, bestForTemp: 'any' },
+      { name: 'Water Pouch 250ml', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Bottle', weight: 16, bestForTemp: 'any' },
+      { name: 'Watch Garmin 255', category: 'Essentials', subcategory: 'Essentials>Navigation', weight: 49, bestForTemp: 'any' },
+      { name: 'Emergency Whistle Black', category: 'Essentials', subcategory: 'Essentials>First Aid', weight: 19, bestForTemp: 'any' },
+      { name: 'Lips sunprotection bar', category: 'Essentials', subcategory: 'Essentials>Sun Protection', weight: 14, bestForTemp: 'any' },
+      { name: 'Backpack Naturehike - Rain Cover', category: 'Backpack', subcategory: 'Backpack>Waterproof Cover', weight: 30, bestForTemp: 'any' },
+    ];
+    const storage = {
+      'td_gear_pack_strategy': 'recommended',
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 13, tempHigh: 15, activity: 'running', nights: 0 }),
+      'td_weather_current': JSON.stringify({ temp: 14, feels_like: 13, weather: [{ main: 'Clear' }], wind: { speed: 2 }, rain: { '1h': 0 } }),
+      'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 13, max: 15 } }], hourly: [] }),
+      'td_gear_pack_weight_overrides': JSON.stringify({ 'Backpack Black/Blue Aonijie Running 18L Fastpacking': 325, 'Watch Garmin 255': 100 }),
+      'td_gear_checklist': JSON.stringify({ 'Backpack Naturehike - Rain Cover': false }),
+      'td_gear_pack_picks': JSON.stringify({ 'backpacknaturehikeraincover': 'optional' }),
+    };
+    const sb = buildSandbox({ gear: CLOSET.map((c) => Object.assign({}, c)), storage });
+    sb.sandbox.window.__userIdentity = { isDeveloper: true };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    const built = sb.sandbox._gpStrategyRows('recommended');
+    t.assert(!!(built && built.names && built.names.length), 'precondition: the list resolves');
+    const norm = (n) => String(n).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const byNorm = {};
+    for (const c of CLOSET) byNorm[norm(c.name)] = c;
+    let totalAll = 0;
+    let expectedCarry = 0;
+    let wornCount = 0;
+    for (const nm of built.names) {
+      const meta = built.ghostMeta[nm] || {};
+      const item = byNorm[norm(nm)] || { name: nm, weight: meta.weight };
+      let w = Number(item.weight) || 0;
+      if (norm(nm) === norm('Backpack Black/Blue Aonijie Running 18L Fastpacking')) w = 325;
+      if (norm(nm) === norm('Watch Garmin 255')) w = 100;
+      let ca = 'carry';
+      try {
+        ca = byNorm[norm(nm)]
+          ? sb.sandbox._rowCountsAs(nm, item)
+          : sb.sandbox._rowCountsAs(nm, { name: nm },
+            { hasClosetMatch: false, layerCls: meta.layer });
+      } catch (_) { ca = 'carry'; }
+      totalAll += w;
+      if (ca === 'carry') expectedCarry += w; else wornCount++;
+    }
+    t.assert(wornCount > 0 && totalAll > expectedCarry,
+      'precondition: the list carries worn rows beside carried rows (worn ' + wornCount
+        + ', all ' + totalAll + ' g, carried ' + expectedCarry + ' g)');
+    const fmt = (g) => (g >= 1000 ? (g / 1000).toFixed(2) + ' kg' : Math.round(g) + ' g');
+    const net = (/<span class="gp-af-net">≈ ([^<]+)<\/span>/.exec(html) || [])[1] || '';
+    const wantNet = fmt(expectedCarry) + ' carried';
+    t.assert(net === wantNet,
+      'the sheet states the carried weight only, with overrides applied (got "' + net
+        + '", expected "' + wantNet + '" — all rows sum to ' + fmt(totalAll) + ')');
+    t.assert(net !== fmt(totalAll) + ' carried',
+      'and it is not the sum of every row including worn garments (got "' + net + '")');
+    const listed = [...html.matchAll(/class="gp-af-dev-meta">([^<]*)</g)].map((m) => m[1]);
+    t.assert(listed.some((m) => m.indexOf('325 g') !== -1),
+      'the preview uses the row\u2019s resolved weight, not the catalogue weight (got: ' + JSON.stringify(listed.slice(0, 4)) + ')');
+    t.assert(listed.some((m) => m.indexOf('100 g') !== -1),
+      'and the typed override moves the preview weight too');
+    // OPTIONAL PICK: the present optional row is part of the list, preview,
+    // count and carried weight — not left out because it is already present.
+    t.assert(built.names.indexOf('Backpack Naturehike - Rain Cover') !== -1,
+      'a present optional pick is a member of the list (got: ' + JSON.stringify(built.names) + ')');
+    const previewBlock = html.slice(html.indexOf('id="gp-af-dev-list-recommended"'), html.indexOf('</ol>', html.indexOf('id="gp-af-dev-list-recommended"')));
+    t.assert(previewBlock.indexOf('Backpack Naturehike - Rain Cover') !== -1,
+      'and the preview names it');
+    const promised = Number((html.match(/Add (\d+) recommended gear rows/) || [])[1]);
+    t.assert(promised === built.names.length,
+      'the CTA count is the list\u2019s own length (promised ' + promised + ', list ' + built.names.length + ')');
+    sb.sandbox._gpSwitchModeWithList('recommended');
+    const written = Object.keys(JSON.parse(storage['td_gear_checklist'] || '{}'));
+    t.assert(written.indexOf('Backpack Naturehike - Rain Cover') !== -1,
+      'and the press keeps the optional pick on the checklist');
+    t.assert(written.length === built.names.length,
+      'the press writes the exact list the sheet named (wrote ' + written.length + ', list ' + built.names.length + ')');
+  });
+
   return tester.report();
 }
 

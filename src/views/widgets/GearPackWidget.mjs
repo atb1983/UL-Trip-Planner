@@ -2596,11 +2596,62 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * Returns `{ items: [{ name, meta }], title }` or null (not a developer, or
    * no list for these conditions).
    */
+  // The rows the autofill list will put on the checklist, resolved to the
+  // facts the Weight Breakdown reads: the owned closet row (with any typed
+  // weight override) or the catalogue fallback, plus the row's Counts-As.
+  // A list's weight line is the CARRIED weight (Packable Base), not the sum of
+  // every row it names: worn garments and consumables belong to their own
+  // buckets, and an override the user typed on a row must move the line too
+  // (user report 2026-12-16: the sheet said ~3.50 kg carried while the Weight
+  // Breakdown's BPW for the same rows read 1.91 kg).
+  function _gpOfferItemIndex() {
+    var idx = {};
+    var add = function (list) {
+      if (!list || !list.length) return;
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        if (!it) continue;
+        var nm = it.name || it.item || it._name || '';
+        var key = nm ? _normGearName(nm) : '';
+        if (key && !idx[key]) idx[key] = it;
+      }
+    };
+    try { add(_getOwnedClosetItems() || []); } catch (_) {}
+    try { add(_getGearItems() || []); } catch (_) {}
+    return idx;
+  }
+  function _gpOfferRowFacts(name, meta, itemByIdx) {
+    var key = _normGearName(name);
+    var item = itemByIdx && key ? itemByIdx[key] : null;
+    var m = meta || {};
+    var layerCls = m.layer ? String(m.layer) : '';
+    var sub = layerCls ? (GP_LAYER_SUB[layerCls] || '') : '';
+    var row = item || {
+      name: name,
+      item: name,
+      category: m.category ? String(m.category) : '',
+      subcategory: sub || undefined,
+      weight: (m.weight == null || m.weight === '') ? 0 : m.weight
+    };
+    var weight = 0;
+    try { weight = Number(gearResolvedWeight(row)) || 0; } catch (_) { weight = 0; }
+    if (!weight && !item) weight = Number(m.weight) || 0;
+    var countsAs = 'carry';
+    try {
+      countsAs = item
+        ? (_rowCountsAs(name, item) || 'carry')
+        : (_rowCountsAs(name, { name: name, subcategory: sub || undefined },
+          { hasClosetMatch: false, layerCls: layerCls }) || 'carry');
+    } catch (_) { countsAs = 'carry'; }
+    return { weight: weight, countsAs: countsAs, item: row };
+  }
+
   function _gpStrategyDevPreview(mode) {
     if (!_gpIsDevUser()) return null;
     var built = null;
     try { built = _gpStrategyRows(mode); } catch (_) { built = null; }
     if (!built || !built.names || !built.names.length) return null;
+    var itemIdx = _gpOfferItemIndex();
     var items = [];
     var lines = [];
     for (var i = 0; i < built.names.length; i++) {
@@ -2609,7 +2660,8 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var cat = meta.category ? String(meta.category) : '';
       var sub = meta.layer ? (GP_LAYER_SUB[meta.layer] || '') : '';
       var where = (cat && sub) ? (cat + ' \u203A ' + sub) : (cat || sub);
-      var wt = (meta.weight == null || meta.weight === '') ? '--' : _fmtWt(meta.weight);
+      var facts = _gpOfferRowFacts(name, meta, itemIdx);
+      var wt = (meta.weight == null && meta.weight !== 0 && !facts.weight) ? '--' : _fmtWt(facts.weight);
       var filed = where ? (where + ' \u00B7 ' + wt) : wt;
       items.push({ name: name, meta: filed });
       lines.push((i + 1) + '. ' + name + ' \u2014 ' + filed);
@@ -2657,9 +2709,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // be weighed into the line under the promise either.
       if (built && built.names) {
         var carry = 0;
+        var factsIdx = _gpOfferItemIndex();
         for (var wi = 0; wi < built.names.length; wi++) {
-          var wmeta = built.ghostMeta[built.names[wi]];
-          if (wmeta) carry += Number(wmeta.weight) || 0;
+          var wName = built.names[wi];
+          var wmeta = built.ghostMeta[wName] || {};
+          var wfacts = _gpOfferRowFacts(wName, wmeta, factsIdx);
+          // The sheet's line is the CARRIED (Packable Base) weight, the same
+          // bucket the Weight Breakdown's BPW hero prints: worn rows and
+          // consumables are counted in their own bars, never in "carried"
+          // (user report 2026-12-16: ~3.50 kg shown beside a 1.91 kg BPW).
+          if (wfacts.countsAs === 'carry') carry += wfacts.weight;
         }
         base[mode].carryG = carry;
         base[mode].totalG = carry + (Number(base[mode].consumG) || 0);
@@ -10183,23 +10242,35 @@ function mountGearPackWidget(slotEl, props) {
       // the Waist Black Sport Belt, OPTIONAL, made the sheet say 21 while the
       // preview the user counts lists 20).
       var _oeOpt = _tierWord('OPTIONAL');
-      var _oePresent = {};
-      try { _oePresent = _checklistPresentSet(packed) || {}; } catch (_) { _oePresent = {}; }
       for (var _oe = 0; _oe < filtered.length; _oe++) {
         var _oeRow = filtered[_oe];
         if (!_oeRow || _oeRow._ghost || _oeRow._derivedHydration || _oeRow._planSource) continue;
         var _oeTier = _oeRow._badge;
-        if (_oeTier !== _oeRec && !(_oeTier === _oeOpt && _oeRow._pick === true)) continue;
         var _oeName = _oeRow._name || _oeRow.name || _oeRow.item;
         if (!_oeName) continue;
-        try { if (_packedKeyHas(_oePresent, _oeName)) continue; } catch (_) {}
+        // A ROW THE LIST OWNS IS PART OF THE LIST EVEN WHEN IT IS ALREADY ON
+        // THE CHECKLIST: the sheet states every row the card draws as this
+        // list's (including its OPTIONAL picks), so the count, the preview,
+        // the carried weight and the checklist after the press are one set
+        // (user report 2026-12-16: 20 promised while the checklist held 22
+        // rows, with the two optional picks left out). A plain OPTIONAL
+        // alternative with no pick — a compatible extra the list never chose
+        // — is still not an offer.
+        var _oePickTier = '';
+        try { _oePickTier = gearPackPickTier(_oeName); } catch (_) { _oePickTier = ''; }
+        var _oeListRow = _oeTier === _oeRec
+          || (_oeTier === _oeOpt && _oeRow._pick === true)
+          || _oeRow._recPick === true
+          || _oePickTier === _oeRec
+          || _oePickTier === _oeOpt;
+        if (!_oeListRow) continue;
         _gpOfferExtraRows.push({
           name: _oeName,
           cat: _oeRow._displayCategory || _catOfItem(_oeRow),
           wt: Number(_oeRow.weight) || 0,
           layerCls: _layer(_oeRow).cls,
           must: false,
-          tier: _oeTier
+          tier: _oePickTier || _oeTier
         });
       }
       _gpOfferExtraMode = currentStrategy;
