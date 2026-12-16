@@ -12,6 +12,7 @@ import { usersRepo } from '../repositories/users.repo.mjs';
 import { auditRepo } from '../repositories/audit.repo.mjs';
 import { logFiveKEvent } from '../services/log.service.mjs';
 import { seedSimulatedRunners } from '../services/simulate.service.mjs';
+import { newsRepo } from '../repositories/news.repo.mjs';
 
 const verifyPinSchema = z.object({
   pin: z.string().min(1).max(100),
@@ -22,6 +23,20 @@ const auditQuerySchema = z.object({
 });
 const auditPruneSchema = z.object({
   olderThanDays: z.coerce.number().int().min(1).max(3650).optional(),
+});
+const newsPostSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  body: z.string().trim().max(20000).optional().default(''),
+  kind: z.enum(['report', 'notice']).optional().default('notice'),
+  editionNumber: z.number().int().min(1).optional().nullable(),
+  published: z.boolean().optional().default(true),
+});
+const newsStatusSchema = z.object({
+  state: z.enum(['normal', 'ongoing', 'cancelled']),
+  message: z.string().trim().max(500).optional().default(''),
+});
+const generateReportSchema = z.object({
+  editionNumber: z.number().int().min(1),
 });
 
 export function createFieldRoutes(deps = {}) {
@@ -222,6 +237,96 @@ export function createFieldRoutes(deps = {}) {
     } catch {
       logFiveKEvent('field.admin_delete_simulated_users_failed', { code: 'ADMIN_DELETE_SIMULATED_USERS_FAILED' });
       return res.status(500).json({ ok: false, error: 'ADMIN_DELETE_SIMULATED_USERS_FAILED' });
+    }
+  });
+
+  router.post('/admin/news', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    const parsed = newsPostSchema.safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    try {
+      const post = await newsRepo.createPost({
+        ...parsed.data,
+        authorRunnerId: req.fivekField?.runnerId || '',
+        publishedAt: parsed.data.published ? new Date() : null,
+      });
+      return res.status(201).json({ ok: true, post: { id: String(post._id), title: post.title } });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'NEWS_CREATE_FAILED' });
+    }
+  });
+
+  router.delete('/admin/news/:id', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    const id = String(req.params.id || '').trim();
+    if (!/^[a-fA-F0-9]{24}$/.test(id)) return res.status(400).json({ ok: false, error: 'INVALID_ID' });
+    try {
+      const deleted = await newsRepo.deletePost(id);
+      if (!deleted) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      return res.json({ ok: true });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'NEWS_DELETE_FAILED' });
+    }
+  });
+
+  router.put('/admin/status', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    const parsed = newsStatusSchema.safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    try {
+      const status = await newsRepo.upsertStatus({
+        state: parsed.data.state,
+        message: parsed.data.state === 'normal' ? '' : (parsed.data.message || ''),
+        updatedByRunnerId: req.fivekField?.runnerId || '',
+      });
+      return res.json({ ok: true, status: { state: status.state, message: status.message || '', updatedAt: status.updatedAt || null } });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'STATUS_UPDATE_FAILED' });
+    }
+  });
+
+  router.post('/admin/news/generate-report', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    const parsed = generateReportSchema.safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    try {
+      const ev = await eventsRepo.findByEditionNumberLean(parsed.data.editionNumber);
+      if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      const finishers = Array.isArray(ev.finishers) ? ev.finishers : [];
+      const date = new Date(ev.date).toISOString().slice(0, 10);
+      const male = finishers.find((f) => f.genderSnapshot === 'Male' && f.genderPosition === 1);
+      const female = finishers.find((f) => f.genderSnapshot === 'Female' && f.genderPosition === 1);
+      const fmt = (sec) => {
+        const total = Math.round(Number(sec) || 0);
+        const m = Math.floor(total / 60);
+        const s = total % 60;
+        return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+      };
+      const top = finishers.slice().sort((a,b)=> (a.position||0)-(b.position||0)).slice(0, 10);
+      const lines = [];
+      lines.push(`Edición #${ev.editionNumber} de 5K Verde (${date}).`);
+      lines.push('');
+      lines.push(`Finishers: ${finishers.length}. Voluntarios: ${Number(ev.volunteersCount) || 0}.`);
+      if (male) lines.push(`Primer hombre: ${male.displayNameSnapshot || male.runnerIdSnapshot || '—'} (${fmt(male.timeSeconds)}).`);
+      if (female) lines.push(`Primera mujer: ${female.displayNameSnapshot || female.runnerIdSnapshot || '—'} (${fmt(female.timeSeconds)}).`);
+      if (top.length) {
+        lines.push('');
+        lines.push('Top 10:');
+        for (const f of top) {
+          lines.push(`${f.position}. ${f.displayNameSnapshot || f.runnerIdSnapshot || 'Unknown'} — ${fmt(f.timeSeconds)}`);
+        }
+      }
+      lines.push('');
+      lines.push('Gracias a todas las personas que participaron y al equipo voluntario.');
+      const title = `Informe de carrera — Edición #${ev.editionNumber} (${date})`;
+      const post = await newsRepo.createPost({
+        title,
+        body: lines.join('\n'),
+        kind: 'report',
+        editionNumber: ev.editionNumber,
+        published: true,
+        publishedAt: new Date(),
+        authorRunnerId: req.fivekField?.runnerId || '',
+      });
+      return res.status(201).json({ ok: true, post: { id: String(post._id), title: post.title, editionNumber: ev.editionNumber } });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'REPORT_GENERATE_FAILED' });
     }
   });
 

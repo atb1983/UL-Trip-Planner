@@ -66,6 +66,49 @@ async function loadHome() {
   }
 }
 
+async function loadNews() {
+  const host = $('news-list');
+  if (!host) return;
+  const statusEl = $('news-status');
+  try {
+    const data = await fetchJson('/api/5k-verde/news');
+    const st = data.status || { state: 'normal', message: '' };
+    if (statusEl) {
+      if (st.state === 'cancelled') {
+        statusEl.hidden = false;
+        statusEl.className = 'vk-card vk-status vk-status--cancelled';
+        statusEl.innerHTML = `<h2>Evento cancelado</h2><p>${esc(st.message || 'El próximo evento está cancelado.')}</p>`;
+      } else if (st.state === 'ongoing') {
+        statusEl.hidden = false;
+        statusEl.className = 'vk-card vk-status vk-status--ongoing';
+        statusEl.innerHTML = `<h2>Evento en curso</h2><p>${esc(st.message || 'El evento está en curso ahora mismo.')}</p>`;
+      } else {
+        statusEl.hidden = true;
+        statusEl.innerHTML = '';
+      }
+    }
+    const posts = Array.isArray(data.posts) ? data.posts : [];
+    if (!posts.length) {
+      host.innerHTML = '<div class="vk-card"><p class="vk-help">Todavía no hay noticias.</p></div>';
+      return;
+    }
+    host.innerHTML = posts.map((p) => {
+      const date = p.publishedAt ? fmtDate(p.publishedAt) : '';
+      const tag = p.kind === 'report' ? 'Informe de carrera' : 'Aviso';
+      const body = esc(p.body || '').replace(/\n/g, '<br>');
+      const editionLink = p.editionNumber ? ` · <a href="/5k-verde/events/${p.editionNumber}">Edición #${esc(p.editionNumber)}</a>` : '';
+      return `<article class="vk-card vk-news-post">
+        <p class="vk-eyebrow">${esc(tag)}</p>
+        <h2>${esc(p.title)}</h2>
+        <p class="vk-help">${esc(date)}${editionLink}</p>
+        <div class="vk-news-body">${body}</div>
+      </article>`;
+    }).join('');
+  } catch {
+    host.innerHTML = '<div class="vk-card"><p class="vk-help">No se pudieron cargar las noticias.</p></div>';
+  }
+}
+
 async function loadEvents() {
   const tbody = $('events-tbody');
   if (!tbody) return;
@@ -377,6 +420,36 @@ async function loadCourse() {
       if (c.terrain) parts.push(c.terrain);
       if (c.surface) parts.push(c.surface);
       if (parts.length) overviewText.textContent = parts.join(' · ');
+    }
+    const infoName = $('course-info-name');
+    if (infoName && cfg.course?.name) infoName.textContent = cfg.course.name;
+    const infoWhere = $('course-info-where');
+    if (infoWhere) {
+      const start = cfg.gettingThere?.start || cfg.course?.name || '';
+      infoWhere.textContent = start ? `${start}. Consulta el mapa y “Cómo llegar” para más detalles.` : 'Consulta el mapa y la sección “Cómo llegar”.';
+    }
+    const infoCoffee = $('course-info-coffee');
+    if (infoCoffee) {
+      const coffee = cfg.postRunCoffee?.name ? `${cfg.postRunCoffee.name}. ${cfg.postRunCoffee.text || ''}`.trim() : (cfg.postRunCoffee?.text || '');
+      infoCoffee.textContent = coffee || 'Consulta la información del recorrido para el punto de encuentro después del 5K.';
+    }
+    const nextText = $('course-next-text');
+    if (nextText) {
+      const now = new Date();
+      const day = now.getDay(); // 0 Sun ... 6 Sat
+      const daysUntilSat = (6 - day + 7) % 7 || 7;
+      const next = new Date(now);
+      next.setHours(9,0,0,0);
+      next.setDate(now.getDate() + daysUntilSat);
+      const when = next.toLocaleDateString('es-ES', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+      let text = `Próximo 5K Verde: ${when} a las 9:00.`;
+      try {
+        const news = await fetchJson('/api/5k-verde/news');
+        const st = news.status || {};
+        if (st.state === 'cancelled') text = `Próximo 5K Verde (${when} 9:00): CANCELADO. ${st.message || ''}`.trim();
+        else if (st.state === 'ongoing') text = `Evento en curso. ${st.message || ''}`.trim();
+      } catch { /* keep default */ }
+      nextText.textContent = text;
     }
     initCourseMap(cfg);
     renderHeroRoutePreview(heroPreview, cfg);
@@ -1593,6 +1666,61 @@ function bindField() {
       }
     });
   }
+
+  const newsStatusSave = $('news-status-save');
+  if (newsStatusSave) {
+    newsStatusSave.addEventListener('click', async () => {
+      const msg = $('news-status-msg');
+      const state = $('news-status-state')?.value || 'normal';
+      const message = $('news-status-message')?.value || '';
+      try {
+        newsStatusSave.disabled = true;
+        const csrf = await getCsrf();
+        const res = await fetch('/api/5k-verde/admin/status', {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+          body: JSON.stringify({ state, message }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { if (msg) msg.textContent = 'No se pudo guardar el estado.'; return; }
+        if (msg) msg.textContent = state === 'normal' ? 'Estado normal guardado.' : 'Aviso publicado en Noticias.';
+      } catch {
+        if (msg) msg.textContent = 'No se pudo guardar el estado.';
+      } finally {
+        newsStatusSave.disabled = false;
+      }
+    });
+  }
+
+  const newsReportGenerate = $('news-report-generate');
+  if (newsReportGenerate) {
+    newsReportGenerate.addEventListener('click', async () => {
+      const msg = $('news-report-msg');
+      const editionNumber = Number($('news-report-edition')?.value);
+      if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'Indica un número de edición válido.'; return; }
+      try {
+        newsReportGenerate.disabled = true;
+        const csrf = await getCsrf();
+        const res = await fetch('/api/5k-verde/admin/news/generate-report', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+          body: JSON.stringify({ editionNumber }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (msg) msg.textContent = data.error === 'NOT_FOUND' ? `No se encontró la edición #${editionNumber}.` : 'No se pudo generar el informe.';
+          return;
+        }
+        if (msg) msg.textContent = `Informe generado: ${data.post?.title || `Edición #${editionNumber}`}.`;
+      } catch {
+        if (msg) msg.textContent = 'No se pudo generar el informe.';
+      } finally {
+        newsReportGenerate.disabled = false;
+      }
+    });
+  }
   updateFieldTools();
   window.addEventListener('online', () => {
     const d = loadDraft();
@@ -1679,6 +1807,7 @@ loadEventDetail();
 loadRunner();
 loadCourse();
 loadCourses();
+loadNews();
 updateAccountNav();
 loadProfile();
 loadFooter();

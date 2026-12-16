@@ -703,3 +703,16 @@ body.vk-dialog-open { overflow: hidden; }
 .vk-divider{border:0;border-top:1px solid #dbe7dc;margin:20px 0}
 .vk-qr-box{margin:12px 0}
 @media (max-width: 720px){.vk-form-grid{grid-template-columns:1fr}.vk-profile-head{flex-direction:column;align-items:stretch}}
+
+/* News */
+.vk-news-body { white-space: normal; line-height: 1.7; }
+.vk-news-post h2 { margin-bottom: 0.25rem; }
+.vk-status h2 { margin-bottom: 0.35rem; }
+.vk-status--ongoing { border-left: 6px solid #1f7a45; background: #eef8f1; }
+.vk-status--cancelled { border-left: 6px solid #b42318; background: #fdf3f2; }
+.vk-status--cancelled h2 { color: #912018; }
+
+/* Course FAQ */
+.vk-faq { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px,100%), 1fr)); gap: 1rem; }
+.vk-faq h3 { margin-bottom: 0.25rem; font-size: 1rem; }
+.vk-faq p { margin: 0; }
