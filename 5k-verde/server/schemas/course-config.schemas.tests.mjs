@@ -12,5 +12,6 @@ test('course-config.json validates against schema', () => {
   const raw = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   const parsed = courseConfigSchema.safeParse(raw);
   assert.equal(parsed.success, true);
-  assert.equal(parsed.data.map?.osm?.enabled, true);
+  const course = Array.isArray(raw?.courses) ? raw.courses[0] : raw;
+  assert.equal(course?.map?.osm?.enabled, true);
 });

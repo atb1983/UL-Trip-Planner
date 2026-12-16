@@ -16,7 +16,7 @@ Este documento se ha contrastado con el código real de `5k-verde/`. Resumen:
 - Categorías de edad con formato tipo parkrun (`JM10`, `SM20-24`, `VM35-39`, `VW45-49`, `VW90+`), hitos `10/25/50/100/250/500` y tabla de age grade movida a `5k-verde/data/ageGradeStandards.json` (valores aproximados, pendiente tabla licenciada).
 - La tabla de resultados del evento tiene búsqueda, orden en vivo y densidad detallada/compacta (`5k-verde/web/js/event-table.js`); la página de detalle incluye ayuda desplegable.
 - UI/UX renovada: CSS responsive propio (`5k-verde/web/css/fivek-verde.css`), skip links, foco visible, botones/controles de 44 px, navegación móvil desplazable, footer oscuro accesible, tarjetas de estadísticas y formularios con autocompletado/estados accesibles.
-- El recorrido real está cargado en `5k-verde/data/course-config.json`: **Ciudad Real - Playa Park**, una vuelta de ~5,02 km por caminos de tierra (GPX Garmin Connect de 171 puntos simplificado a 27 puntos GeoJSON), con salida/meta y centro del mapa. El contenido indica evento cada sábado a las 9:00, cronometrado, aviso de coches y perros permitidos.
+- El recorrido real está cargado en `5k-verde/data/course-config.json`: **Ciudad Real - Playa Park**, una vuelta de ~5,02 km por caminos de tierra (GPX Garmin Connect de 171 puntos simplificado a 27 puntos GeoJSON), con salida/meta y centro del mapa. El contenido indica evento cada sábado a las 9:00, cronometrado, aviso de coches y perros permitidos. **Siguiente paso:** soportar varios recorridos (PR-5KV-15).
 
 **Implementado en la continuación de PRs**
 - QR local sin dependencias en `5k-verde/web/js/qr.js` (versión 3-M, modo byte, hasta 42 bytes): `/5k-verde/me` muestra el QR SVG, permite descargar PNG y ofrece pase Apple Wallet (`.pkpass`) o enlace Google Wallet cuando hay credenciales configuradas (`wallet.service.mjs` + tests).
@@ -41,11 +41,17 @@ Este documento se ha contrastado con el código real de `5k-verde/`. Resumen:
 - Credenciales reales de Apple/Google Wallet y prueba en dispositivos.
 - Revisión legal RGPD/LOPDGDD.
 
+**Pendiente (PR-5KV-15 — multi-recorrido / multi-evento)**
+- Soportar **múltiples recorridos/cursos** (no solo Ciudad Real - Playa Park): modelo/config por curso (`slug`, nombre, ubicación, distancia, mapa, seguridad, instalaciones), páginas y API por slug (`/course/:slug`, `/course/:slug/results/...`), y selector de curso en admin/campo.
+- Asociar cada evento/edición a un `courseSlug`/`courseId` y filtrar resultados/historial por curso; evitar asumir un único curso en UI, enlaces, sync y stats.
+- Índice/listado público de cursos (`/courses` o equivalente) y navegación entre cursos.
+- Migración compatible: eventos existentes sin `courseSlug` se asignan al curso por defecto.
+
 ## 1. Resumen
 
 **5K Verde** es un módulo web (con cliente de campo opcional en Android/Capacitor) integrado en **Trip Dialed** (`https://trip-dialed-app.onrender.com/5k-verde`). Permite organizar, cronometrar, escanear, publicar y consultar resultados de un evento comunitario gratuito, semanal, **cada sábado a las 9:00**, de **5 km por caminos de tierra** (recorrido de **una sola vuelta**), cronometrado, con aviso de coches y perros permitidos.
 
-Evento de referencia actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km por caminos de tierra; no es un parque asfaltado).
+Evento/recorrido de referencia actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km por caminos de tierra; no es un parque asfaltado). La plataforma debe soportar **múltiples recorridos/eventos** (PR-5KV-15), no solo este.
 
 ### 1.1 Principios del producto
 
