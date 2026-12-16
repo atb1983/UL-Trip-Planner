@@ -24,13 +24,16 @@
     </nav>
   </header>
   <main class="vk-main" id="main">
-    <div class="vk-profile-head">
-      <div>
-        <h1 id="profile-title">Mi perfil</h1>
-        <p class="vk-help" id="profile-subtitle">Gestiona tu QR, tus datos y tu cuenta.</p>
+    <section class="vk-card vk-profile-hero">
+      <div class="vk-profile-head">
+        <div>
+          <p class="vk-eyebrow">Tu cuenta</p>
+          <h1 id="profile-title">Mi perfil</h1>
+          <p class="vk-help" id="profile-subtitle">Gestiona tu QR, tus datos y tu cuenta.</p>
+        </div>
+        <a id="profile-public-link" class="vk-btn" href="/5k-verde/results/">Ver perfil público</a>
       </div>
-      <a id="profile-public-link" class="vk-btn" href="/5k-verde/course/ciudad-real-playa-park/results/">Ver perfil público</a>
-    </div>
+    </section>
 
     <div class="vk-tabs" role="tablist" aria-label="Secciones de perfil">
       <button class="vk-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="tab-qr" data-tab="qr">Mi QR</button>
@@ -39,13 +42,17 @@
     </div>
 
     <section class="vk-card vk-tab-panel is-active" id="tab-qr" role="tabpanel" data-tab-panel="qr">
-      <h2>Mi código QR</h2>
-      <p class="vk-help">Tu código de corredor para meta. Puedes imprimir el QR, llevarlo en el móvil o guardarlo en Apple Wallet / Google Wallet. Si no puedes mostrarlo, dicta tu ID.</p>
-      <div id="my-qr" class="vk-qr-box"><p class="vk-help">Cargando…</p></div>
-      <div class="vk-actions">
-        <button id="download-qr" class="vk-btn" type="button" disabled>Descargar QR PNG</button>
+      <div class="vk-profile-qr-layout">
+        <div>
+          <h2>Mi código QR</h2>
+          <p class="vk-help">Muestra este código en meta para registrar tu resultado. Puedes imprimirlo, llevarlo en el móvil o guardarlo en tu cartera digital.</p>
+          <div class="vk-actions">
+            <button id="download-qr" class="vk-btn" type="button" disabled>Descargar QR PNG</button>
+          </div>
+          <div id="wallet-actions" class="vk-actions" aria-live="polite"></div>
+        </div>
+        <div id="my-qr" class="vk-qr-box"><p class="vk-help">Cargando…</p></div>
       </div>
-      <div id="wallet-actions" class="vk-actions" aria-live="polite"></div>
     </section>
 
     <section class="vk-card vk-tab-panel" id="tab-datos" role="tabpanel" data-tab-panel="datos" hidden>
