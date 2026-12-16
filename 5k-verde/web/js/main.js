@@ -86,12 +86,13 @@ function renderEventRows(tbody) {
   const rows = filterAndSortFinishers(_eventFinishers, { query, sort });
   tbody.innerHTML = rows.length ? rows.map((f) => {
     const name = f.runnerId ? `<a href="/5k-verde/parkrunner/${encodeURIComponent(f.runnerId)}/">${esc(f.displayName)}</a>` : esc(f.displayName);
-    const badges = `${f.isFirstTimer ? ' <span class="vk-badge">First Timer!</span>' : ''}${f.isPB ? ' <span class="vk-badge">New PB!</span>' : ''}`;
+    const totalRuns = Number(f.userTotalRunsAtEvent || 0);
+    const milestones = new Set([10,25,50,100,150,200,250,300,350,400,450,500]);
+    const milestone = milestones.has(totalRuns) ? ` <span class="vk-badge vk-badge--milestone">Hito ${totalRuns}</span>` : '';
+    const badges = `${f.isFirstTimer ? ' <span class="vk-badge vk-badge--first">First timer</span>' : ''}${f.isPB ? ' <span class="vk-badge vk-badge--pb">PB</span>' : ''}${milestone}`;
     const gender = f.gender ? `${esc(f.gender)}${f.genderPosition ? ` (${f.genderPosition}/${f.genderTotal || '?'})` : ''}` : '—';
     const age = f.ageGroup ? `${esc(f.ageGroup)}${f.ageGrade ? ` · ${Number(f.ageGrade).toFixed(2)}%` : ''}` : '—';
-    const totalRuns = Number(f.userTotalRunsAtEvent || 0);
-    const milestone = [10, 25, 50, 100, 250, 500].includes(totalRuns) ? ` <span class="vk-badge">Hito ${totalRuns}</span>` : '';
-    return `<tr><td>${f.position}</td><td>${name}${badges}${milestone}<div class="vk-sub">${totalRuns} carreras</div></td><td>${gender}</td><td>${age}</td><td>${esc(f.club || '—')}</td><td>${fmtTime(f.timeSeconds)}</td></tr>`;
+    return `<tr><td>${f.position}</td><td>${name}${badges}<div class="vk-sub">${totalRuns} ${totalRuns === 1 ? 'carrera' : 'carreras'}</div></td><td>${gender}</td><td>${age}</td><td>${esc(f.club || '—')}</td><td>${fmtTime(f.timeSeconds)}</td></tr>`;
   }).join('') : '<tr><td colspan="6">No hay resultados.</td></tr>';
 }
 
@@ -669,6 +670,26 @@ async function loadProfile() {
     if (subtitle) subtitle.textContent = u.runnerId ? `ID ${u.runnerId} · ${u.email || 'Sin email'}` : 'Gestiona tu QR, tus datos y tu cuenta.';
     const pub = $('profile-public-link');
     if (pub && u.runnerId) pub.href = `/5k-verde/parkrunner/${encodeURIComponent(u.runnerId)}/`;
+
+    // Google Wallet (useful for Android app / web)
+    const walletHost = $('wallet-actions');
+    if (walletHost) {
+      walletHost.innerHTML = '';
+      try {
+        const w = await fetchJson('/api/5k-verde/me/wallet/google', { credentials: 'same-origin' });
+        if (w?.ok && w.saveUrl) {
+          const a = document.createElement('a');
+          a.className = 'vk-btn vk-btn-primary';
+          a.href = w.saveUrl;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = 'Añadir a Google Wallet';
+          walletHost.appendChild(a);
+        }
+      } catch {
+        // Not configured or unavailable; hide silently.
+      }
+    }
     const qrEl = $('my-qr');
     if (qrEl && u.runnerId) {
       qrEl.textContent = '';

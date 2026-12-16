@@ -525,7 +525,11 @@ body.vk-dialog-open { overflow: hidden; }
   font-size: 0.72rem;
   font-weight: 800;
   white-space: nowrap;
+  vertical-align: middle;
 }
+.vk-badge--pb { background: #fff3cd; color: #8a5a00; border: 1px solid #f2d98a; }
+.vk-badge--first { background: #e7f3ff; color: #0b5aa5; border: 1px solid #bfdcff; }
+.vk-badge--milestone { background: #eaf7ee; color: #1f6a3a; border: 1px solid #bfe0c9; }
 
 /* Map */
 .vk-map {
