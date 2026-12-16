@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { createFiveKVerdeApiRouter } from './index.mjs';
 
-async function withServer(run) {
+async function withServer(run, env = { NODE_ENV: 'test' }) {
   const app = express();
   app.use(express.json());
-  app.use('/api/5k-verde', createFiveKVerdeApiRouter({ env: { NODE_ENV: 'test' } }));
+  app.use('/api/5k-verde', createFiveKVerdeApiRouter({ env }));
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
@@ -21,6 +21,13 @@ async function withServer(run) {
 
 test('5K Verde router validates bad payloads without DB', async () => {
   await withServer(async (base) => {
+    const health = await fetch(`${base}/api/5k-verde/health`);
+    assert.equal(health.status, 200);
+    const healthBody = await health.json();
+    assert.equal(healthBody.ok, true);
+    assert.equal(healthBody.service, '5k-verde');
+    assert.equal(typeof healthBody.db, 'string');
+    assert.equal(healthBody.secret, undefined);
     const reg = await fetch(`${base}/api/5k-verde/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     assert.equal(reg.status, 400);
 
@@ -52,4 +59,17 @@ test('5K Verde router validates bad payloads without DB', async () => {
     const audit = await fetch(`${base}/api/5k-verde/admin/audit-logs`);
     assert.equal(audit.status, 401);
   });
+});
+
+test('5K config exposes a visible dev Turnstile test site key when only the secret is set', async () => {
+  await withServer(async (base) => {
+    const res = await fetch(`${base}/api/5k-verde/config`);
+    const body = await res.json();
+    assert.equal(body.config.turnstileSiteKey, '1x00000000000000000000AA');
+  }, { NODE_ENV: 'development', TURNSTILE_SECRET_KEY: 'secret-only' });
+  await withServer(async (base) => {
+    const res = await fetch(`${base}/api/5k-verde/config`);
+    const body = await res.json();
+    assert.equal(body.config.turnstileSiteKey, null);
+  }, { NODE_ENV: 'production' });
 });

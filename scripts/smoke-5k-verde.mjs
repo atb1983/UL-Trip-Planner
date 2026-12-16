@@ -14,6 +14,15 @@ async function request(path, options = {}) {
 
 const checks = [
   {
+    name: 'public health',
+    path: '/api/5k-verde/health',
+    status: 200,
+    validate: async (res) => {
+      const data = await res.json();
+      if (!data?.ok || data?.service !== '5k-verde') throw new Error('invalid health payload');
+    },
+  },
+  {
     name: 'public config',
     path: '/api/5k-verde/config',
     status: 200,

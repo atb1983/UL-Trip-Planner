@@ -1,5 +1,6 @@
 import express from 'express';
 import fs from 'node:fs';
+import mongoose from 'mongoose';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -104,11 +105,26 @@ export function createPublicRoutes(deps = {}) {
     onLimited: () => logFiveKEvent('rate_limit.blocked', { code: 'RATE_LIMITED' }),
   });
 
+  router.get('/health', (_req, res) => {
+    const dbStates = ['disconnected', 'connected', 'connecting', 'disconnecting'];
+    res.json({
+      ok: true,
+      service: '5k-verde',
+      db: dbStates[mongoose.connection.readyState] || 'unknown',
+    });
+  });
+
   router.get('/config', (_req, res) => {
+    const isProd = String(env.NODE_ENV || '') === 'production';
+    const configuredSiteKey = String(env.TURNSTILE_SITE_KEY || '').trim();
+    const hasSecret = Boolean(String(env.TURNSTILE_SECRET_KEY || '').trim());
+    // Local development with only the secret set gets the visible Cloudflare test widget;
+    // server verification is skipped in that half-configured development mode.
+    const turnstileSiteKey = configuredSiteKey || (!isProd && hasSecret ? '1x00000000000000000000AA' : null);
     res.json({
       ok: true,
       config: {
-        turnstileSiteKey: String(env.TURNSTILE_SITE_KEY || '').trim() || null,
+        turnstileSiteKey,
         eventName: '5K Verde',
       },
     });

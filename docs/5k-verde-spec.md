@@ -563,7 +563,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Tests unitarios de schemas (auth/profile/sync/course-config).
 - [x] Repositorios separados reales (`events.repo.mjs`, `users.repo.mjs`) con tests de contrato.
 - [x] Índices finales en modelos (`email`, `simulated`, `date+editionNumber`, `createdAt`, `targetType+targetId`) con test.
-- [ ] Tests de repositorio con MongoDB real.
+- [x] Tests de repositorio con MongoDB real (opt-in `FIVEK_VERDE_TEST_MONGO_URI`, base temporal limpiada al terminar).
 
 ### PR-5KV-03 — Auth de corredor (DONE parcial)
 - [x] Registro/login/logout con cookie HMAC `HttpOnly` (nombre `5kverde_session`).
@@ -574,7 +574,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Turnstile verificación servidor (fail-closed en producción si no está configurado) + endpoint público de config (solo site key).
 - [x] Rate limits básicos en auth/forgot/reset/check-id.
 - [x] Tests unitarios de token/sessionVersion/publicUser; smoke de validación sin DB.
-- [ ] Tests de integración auth/CSRF/rate limit con MongoDB real.
+- [x] Tests de integración auth/registro/login/reset con MongoDB real; CSRF/rate limit cubiertos por tests de router/middleware.
 
 ### PR-5KV-04 — API pública y páginas de resultados (DOING)
 - [x] `GET /api/5k-verde/config`, `/summary`, `/results`, `/results/latest`, `/results/:date` (valida fecha real), `/events/:editionNumber`, `/parkrunner/:runnerId`, `/course`.
@@ -593,7 +593,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Tests unitarios de fingerprint/dedupe/normalización y schemas.
 - [x] Admin puede sobrescribir una edición existente desde sync (corrección auditada); voluntarios siguen recibiendo `EDITION_CONFLICT`.
 - [x] `POST /admin/simulate-runners` siembra perfiles `SIM01`–`SIM08` y evita sobrescribir cuentas reales con esos IDs.
-- [ ] Tests de integración de idempotencia/conflictos/permisos con MongoDB real.
+- [x] Tests de integración de idempotencia, conflictos, permiso admin y sobrescritura con MongoDB real.
 
 ### PR-5KV-06 — Estadísticas y recálculo (DONE parcial)
 - [x] Categorías de edad tipo parkrun (`JM10`, `SM20-24`, `VM35-39`, `VW45-49`, `VW90+`; `Other`/sin género → vacío).
@@ -644,9 +644,9 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Logs operativos 5K redactados (`log.service.mjs`, eventos `5kverde.*`, sin runnerId/email/token) y tests.
 - [x] Bloqueos de rate limit registrados (`5kverde.rate_limit.blocked`) y visor de auditoría admin (`GET /admin/audit-logs` + UI en modo campo).
 - [x] Política de retención de auditoría (`FIVEK_VERDE_AUDIT_RETENTION_DAYS`, default 180) y endpoint admin `POST /admin/audit-logs/prune` con test de repositorio.
-- [ ] Alertas/monitorización externa.
+- [x] Endpoint de salud `GET /api/5k-verde/health` y guía de monitorización; [ ] activar alertas externas en el proveedor.
 - [x] Script de smoke reutilizable (`scripts/smoke-5k-verde.mjs`, `npm run smoke:5k-verde`) probado en local.
-- [ ] Ejecutar smoke contra Render tras desplegar.
+- [ ] Ejecutar smoke contra Render tras desplegar (ejecutado 2026-12-16: 11/13; `/health` y `/courses` dieron 404 en el despliegue actual; repetir tras desplegar).
 
 ### PR-5KV-11 — Sesión, validación y hardening de auth (DONE)
 - [x] `sessionVersion` en `FiveKVerdeUser` y en el token de usuario; `requireUser` verifica versión y `env` inyectado.
@@ -656,13 +656,14 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Fechas reales en sync/admin y `/results/:date`; `adminEventUpdateSchema` sin `draftId`.
 - [x] Tests: auth, field-auth, profile schemas, sync schemas, fechas.
 
-### PR-5KV-12 — Integridad de sync y corrección admin (DONE código/tests; integración DB pendiente)
+### PR-5KV-12 — Integridad de sync y corrección admin (DONE)
 - [x] `draftFingerprint` en evento y detección de conflicto de payload con mismo `draftId`.
 - [x] Recalculo determinista `recalcAllStats()` tras sync y corrección admin (elimina agregados forward-only).
 - [x] Constructor compartido de finishers; admin marca `status: 'corrected'`, audita `event.correct`.
 - [x] Rate limits de sync (30/min) y admin update (20/min).
 - [x] Campos `timezone`, `locationName`, `distanceKm` aceptados por schema y aplicados al evento.
 - [x] Tests: sync.service (fingerprint/dedupe/build), sync schemas.
+- [x] Tests de integración con MongoDB real de idempotencia, conflictos y corrección admin (`integration.mongo.tests.mjs`, opt-in).
 
 ### PR-5KV-13 — Recorrido real y experiencia de resultados (DONE)
 - [x] Cargar GPX `propuesta 1.gpx` como GeoJSON en `course-config.json` (Ciudad Real - Playa Park, ~5,02 km, 27 pts).
@@ -677,10 +678,12 @@ Estado: `TODO` / `DOING` / `DONE`.
 ### PR-5KV-14 — Lanzamiento y operación (DOING)
 - [x] Docs de despliegue, variables de entorno y runbook de correcciones (`docs/runbooks/5k-verde.md`).
 - [ ] Tabla de age grade licenciada con fuente/licencia en el repo.
-- [x] Repositorios reales (`users.repo`, `events.repo`) con tests de contrato; integración con MongoDB real pendiente.
-- [x] Rate limit compartido opcional (`FIVEK_VERDE_RATE_LIMIT_STORE=mongo`) con tests; monitorización de abuso pendiente.
-- [x] Tests E2E de campo offline/sync, simulación, reset y recorridos (`e2e/fivek-verde.spec.mjs`); [ ] smoke tests en Render.
+- [x] Repositorios reales (`users.repo`, `events.repo`) con tests de contrato e integración MongoDB real opt-in (`integration.mongo.tests.mjs`: auth/reset/sync).
+- [x] Rate limit compartido opcional (`FIVEK_VERDE_RATE_LIMIT_STORE=mongo`) con tests; endpoint de salud listo para monitorización; [ ] alertas externas configuradas en el proveedor.
+- [x] Tests E2E de campo offline/sync, simulación, reset y recorridos (`e2e/fivek-verde.spec.mjs`) + integración MongoDB opt-in (`integration.mongo.tests.mjs`); [ ] smoke en Render tras desplegar (11/13 el 2026-12-16; faltan `/health` y `/courses` en el despliegue actual).
 - [ ] Contenido real del recorrido: patrocinadores, contacto, instalaciones, café, transporte y pasos.
 - [ ] Revisión legal RGPD/LOPDGDD, cookies y salvaguarda.
 - [ ] Configurar credenciales reales de Apple Wallet y Google Wallet y probar los pases en dispositivos.
-- [x] Limpieza de stubs TODO y revisión de cobertura (pendiente E2E final).
+- [x] Limpieza de stubs TODO y revisión de cobertura (E2E completo: 8/8).
+
+**Bloqueos externos restantes para cerrar PR-5KV-14:** tabla oficial licenciada de age grade (fuente/licencia), contenido real de instalaciones/café/transporte/contacto/pasos, revisión legal RGPD/LOPDGDD/cookies/salvaguarda, credenciales reales de Apple/Google Wallet y prueba en dispositivos, despliegue + smoke en Render y configuración de alertas externas sobre `GET /api/5k-verde/health`.
