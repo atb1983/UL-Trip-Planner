@@ -4294,6 +4294,7 @@
       var detailLabel = _t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name);
       var displayName = String(name || '');
       if (item.hydKey === 'tabs' && !/\sx\d+$/i.test(displayName)) displayName = displayName + ' x1';
+      if (item.isMeal && Number(item.qty) > 1) displayName = displayName + ' x' + Math.round(Number(item.qty));
       var isSub = item.hydKey === 'petWater';
       // Every row is a door to what the row IS (user request: "we need a way to
       // see the item details and the cooking step by step directly. maybe add a
