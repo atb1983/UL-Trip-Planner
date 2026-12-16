@@ -420,18 +420,41 @@ function bindAuth() {
   renderTurnstile('turnstile-volunteer');
   const reg = $('register-form');
   if (reg) {
+    const alertEl = $('register-status');
+    const showRegisterError = (text) => {
+      if (!alertEl) return;
+      alertEl.textContent = text;
+      alertEl.hidden = false;
+    };
     reg.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const msg = $('runner-id-status');
+      if (alertEl) { alertEl.textContent = ''; alertEl.hidden = true; }
       const fd = new FormData(reg);
+      const runnerId = String(fd.get('runnerId') || '').trim();
+      const password = String(fd.get('password') || '');
+      const acceptTerms = Boolean(fd.get('acceptTerms'));
+      if (!acceptTerms) {
+        showRegisterError('Debes aceptar los Términos y la Privacidad para crear la cuenta.');
+        return;
+      }
       try {
-        const runnerId = String(fd.get('runnerId') || '').trim();
-        const password = String(fd.get('password') || '');
-        const out = await postApi('/api/5k-verde/auth/register', { runnerId, password, turnstileToken: turnstileToken('turnstile-register') });
-        if (msg) msg.textContent = `Cuenta creada: ${out.user?.displayName || runnerId}`;
+        await postApi('/api/5k-verde/auth/register', {
+          runnerId,
+          password,
+          acceptTerms,
+          turnstileToken: turnstileToken('turnstile-register'),
+        });
         location.href = '/5k-verde/me/';
       } catch (err) {
-        if (msg) msg.textContent = err?.data?.error === 'RUNNER_ID_TAKEN' ? 'Ese ID ya existe.' : 'No se pudo registrar.';
+        const code = err?.data?.error || '';
+        let message = 'No se pudo registrar. Inténtalo de nuevo.';
+        if (code === 'RUNNER_ID_TAKEN') message = 'Ese ID de corredor ya existe. Prueba con otro.';
+        else if (code === 'TURNSTILE_FAILED') message = 'No se pudo completar la verificación anti-bots. Recarga la página e inténtalo de nuevo.';
+        else if (code === 'INVALID_BODY') message = 'Revisa el ID (3–20 letras, números, guion o guion bajo) y la contraseña (mínimo 8 caracteres).';
+        else if (code === 'AUTH_CONFIG_ERROR') message = 'El registro no está configurado correctamente en el servidor.';
+        else if (err?.status === 429) message = 'Demasiados intentos. Espera un poco y vuelve a probar.';
+        else if (!navigator.onLine) message = 'Sin conexión. Revisa tu internet e inténtalo de nuevo.';
+        showRegisterError(message);
       }
     });
   }
