@@ -483,7 +483,7 @@ a:hover { color: var(--green-950); }
   border: 1px dashed rgba(217, 242, 226, 0.22);
   border-radius: 12px;
 }
-.vk-sponsors img { max-height: 48px; width: auto; border-radius: 4px; }
+.vk-sponsors img { max-height: 56px; width: auto; border-radius: 8px; background: #fff; padding: 4px 6px; }
 .vk-footer-links, .vk-footer-social {
   display: flex;
   flex-wrap: wrap;
