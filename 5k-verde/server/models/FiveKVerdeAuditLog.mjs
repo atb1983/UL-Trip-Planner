@@ -1,0 +1,13 @@
+import mongoose from 'mongoose';
+
+const schema = new mongoose.Schema({
+  actorType: { type: String, enum: ['volunteer', 'admin', 'system'], required: true },
+  actorRunnerId: { type: String, default: '' },
+  action: { type: String, required: true },
+  targetType: { type: String, default: '' },
+  targetId: { type: String, default: '' },
+  summary: { type: String, default: '' },
+  metadata: { type: Object, default: {} },
+}, { timestamps: { createdAt: true, updatedAt: false } });
+
+export const FiveKVerdeAuditLog = mongoose.models.FiveKVerdeAuditLog || mongoose.model('FiveKVerdeAuditLog', schema, 'fivek_verde_audit_logs');
