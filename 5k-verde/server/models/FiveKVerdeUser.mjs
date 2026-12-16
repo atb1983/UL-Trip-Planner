@@ -1,0 +1,23 @@
+import mongoose from 'mongoose';
+
+const schema = new mongoose.Schema({
+  runnerId: { type: String, required: true, unique: true, trim: true, minlength: 3, maxlength: 20, match: /^[a-zA-Z0-9_-]+$/ },
+  normalizedRunnerId: { type: String, required: true, unique: true, lowercase: true, trim: true },
+  passwordHash: { type: String, required: true, select: false },
+  firstName: { type: String, default: '', trim: true, maxlength: 60 },
+  lastName: { type: String, default: '', trim: true, maxlength: 60 },
+  showFullName: { type: Boolean, default: true },
+  email: { type: String, default: null, trim: true, lowercase: true, maxlength: 254 },
+  club: { type: String, default: '', trim: true, maxlength: 80 },
+  gender: { type: String, enum: ['Male', 'Female', 'Other', ''], default: '' },
+  birthYear: { type: Number, min: 1900, max: 2100, default: null },
+  totalRuns: { type: Number, default: 0 },
+  pbSeconds: { type: Number, default: null },
+  pbEventNumber: { type: Number, default: null },
+  bestPosition: { type: Number, default: null },
+  bestAgeGrade: { type: Number, default: null },
+  resetPasswordTokenHash: { type: String, default: null, select: false },
+  resetPasswordExpiresAt: { type: Date, default: null, select: false },
+}, { timestamps: true });
+
+export const FiveKVerdeUser = mongoose.models.FiveKVerdeUser || mongoose.model('FiveKVerdeUser', schema, 'fivek_verde_users');

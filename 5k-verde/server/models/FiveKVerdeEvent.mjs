@@ -1,0 +1,38 @@
+import mongoose from 'mongoose';
+
+const finisherSchema = new mongoose.Schema({
+  position: { type: Number, required: true, min: 1 },
+  tokenCode: { type: String, default: '' },
+  isUnknown: { type: Boolean, default: false },
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'FiveKVerdeUser', default: null },
+  runnerIdSnapshot: { type: String, default: 'Unknown' },
+  displayNameSnapshot: { type: String, default: 'Unknown' },
+  genderSnapshot: { type: String, default: '' },
+  genderPosition: { type: Number, default: null },
+  genderTotal: { type: Number, default: null },
+  ageGroupSnapshot: { type: String, default: '' },
+  ageGrade: { type: Number, default: null },
+  clubSnapshot: { type: String, default: '' },
+  timeSeconds: { type: Number, required: true, min: 0 },
+  paceSecondsPerKm: { type: Number, required: true, min: 0 },
+  isPB: { type: Boolean, default: false },
+  isFirstTimer: { type: Boolean, default: false },
+  userCurrentPBSeconds: { type: Number, default: null },
+  userTotalRunsAtEvent: { type: Number, default: 0 },
+}, { _id: false });
+
+const schema = new mongoose.Schema({
+  editionNumber: { type: Number, required: true, unique: true, min: 1 },
+  draftId: { type: String, default: null, index: true },
+  date: { type: Date, required: true },
+  timezone: { type: String, default: 'Europe/Madrid' },
+  locationName: { type: String, default: '5K Verde' },
+  distanceKm: { type: Number, default: 5.0 },
+  volunteersCount: { type: Number, default: 1, min: 0 },
+  recordedByRunnerId: { type: String, default: '' },
+  notes: { type: String, default: '', maxlength: 1000 },
+  finishers: [finisherSchema],
+  status: { type: String, enum: ['published', 'corrected'], default: 'published' },
+}, { timestamps: true });
+
+export const FiveKVerdeEvent = mongoose.models.FiveKVerdeEvent || mongoose.model('FiveKVerdeEvent', schema, 'fivek_verde_events');
