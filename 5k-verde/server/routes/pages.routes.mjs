@@ -16,9 +16,12 @@ export function createPageRoutes(_deps = {}) {
   router.get('/events/:editionNumber', page('event-detail.html'));
   router.get('/course', (_req, res) => res.redirect(302, '/5k-verde/course/ciudad-real-playa-park/'));
   router.get('/course/:slug', page('course.html'));
+  router.get('/course/:slug/', page('course.html'));
   router.get('/course/:slug/results', page('events.html'));
+  router.get('/course/:slug/results/', page('events.html'));
   router.get('/course/:slug/results/latest', page('event-detail.html'));
   router.get('/course/:slug/results/:date', page('event-detail.html'));
+  router.get('/course/:slug/results/:date/', page('event-detail.html'));
   router.get('/parkrunner/:runnerId', page('runner-profile.html'));
   router.get('/runners/:runnerId', (req, res) => res.redirect(301, `/5k-verde/parkrunner/${encodeURIComponent(req.params.runnerId)}/`));
   router.get('/me', page('me.html'));
