@@ -128,12 +128,14 @@ Sign in to `/5k-verde/admin` with the admin PIN. The **Auditoría reciente** sec
 
 Run on a phone against a test event before relying on the field UI:
 
-1. Open `/5k-verde/admin` and confirm the timer, lap button and local draft load without console errors.
-2. Turn on airplane mode. Add a runner by QR or manual ID, record a finish and confirm the draft shows `pendingSync`.
-3. Reload the page while offline and confirm the draft is still present.
-4. Turn off airplane mode. Confirm the pending sync retries and the event appears in `/5k-verde/results`.
-5. Replay the same draft or tap sync again and confirm the event is idempotent (no duplicate edition).
-6. Confirm a second phone cannot overwrite the same edition with a different draft (`EDITION_CONFLICT` / `DRAFT_CONFLICT`).
+1. Open `/5k-verde/admin`, sign in with a field PIN, and confirm the timer and local draft load without console errors. Field tools stay hidden until login.
+2. Start the stopwatch and press **Vuelta / Llegada** at each arrival. The stopwatch shows `Llegada #N`, total time and split (parcial), and the draft shows a `Pendiente` row.
+3. Scan a runner QR or enter a runner ID: it links the earliest `Pendiente` arrival to that runner and keeps its time. With no pending arrival, it adds a new arrival at the current time.
+4. Turn on airplane mode, record an arrival and confirm the draft shows `pendingSync`.
+5. Reload the page while offline and confirm the draft is still present.
+6. Turn off airplane mode. Confirm the pending sync retries and the event appears in `/5k-verde/results`.
+7. Replay the same draft or tap sync again and confirm the event is idempotent (no duplicate edition).
+8. Confirm a second phone cannot overwrite the same edition with a different draft (`EDITION_CONFLICT` / `DRAFT_CONFLICT`).
 
 ## 4. Incident response
 
