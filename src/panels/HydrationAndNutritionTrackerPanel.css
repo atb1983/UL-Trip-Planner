@@ -1547,6 +1547,7 @@ button.hnp-chosen-warn.hnp-warn-cta{width:100%;justify-content:space-between;ali
    the same three things the other two tabs open with, so they belong in the one
    hero that follows the tab. The old in-card `.hnp-consume-hero*` block went
    with them; its classes are not rendered anywhere. */
+.hnp-consume-markall{display:inline-flex;align-items:center;gap:6px;vertical-align:middle}
 .hnp-consume-markall.is-all{border-color:rgba(52,211,153,.42);background:rgba(52,211,153,.14);color:#d1fae5}
 
 .hnp-consumption-group{margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,.16)}
@@ -1629,6 +1630,8 @@ button.hnp-chosen-warn.hnp-warn-cta{width:100%;justify-content:space-between;ali
 .hnp-consumption-item{display:flex;align-items:center;border-radius:10px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
 .hnp-consumption-item:hover{background:rgba(255,255,255,.06);border-color:rgba(56,189,248,.28)}
 .hnp-consumption-item.is-done{border-color:rgba(52,211,153,.32);background:rgba(52,211,153,.09)}
+.hnp-consumption-item--sub{margin-left:18px;border-left:2px solid rgba(56,189,248,.24);border-radius:0 10px 10px 0;background:rgba(56,189,248,.03)}
+.hnp-consumption-item--sub .hnp-consume-label{font-size:11px;color:var(--text-secondary,#94a3b8)}
 /* `flex:1 1 auto`, not `width:100%`: the row now carries the state chip and the
    meal's recipe button BESIDE the toggle, and a full-width toggle would push
    them out of the row. The toggle keeps every pixel of the leftover width, so
