@@ -752,6 +752,16 @@ async function setupAuthentication() {
           text: `Hola ${runnerId || ''},\n\nRestablece tu contraseña (caduca en 1 hora): ${resetUrl}\n\nSi no lo solicitaste, ignora este mensaje.`,
         });
       },
+      sendVolunteerEmail: async ({ name, email, message }) => {
+        const admin = process.env.FIVEK_VERDE_VOLUNTEER_EMAIL || process.env.ADMIN_EMAIL || '';
+        if (!admin) return;
+        await emailService.send({
+          to: admin,
+          subject: 'Nuevo voluntario 5K Verde',
+          html: `<p><strong>Nombre:</strong> ${emailService.escapeHtml(name)}</p><p><strong>Email:</strong> ${emailService.escapeHtml(email)}</p><p><strong>Mensaje:</strong></p><p>${emailService.escapeHtml(message).replace(/\n/g, '<br>')}</p>`,
+          text: `Nombre: ${name}\nEmail: ${email}\n\n${message}`,
+        });
+      },
     }));
     app.use('/5k-verde', express.static(path.join(__dirname, '../5k-verde/web'), { index: false }));
     app.use('/5k-verde', createFiveKVerdePagesRouter({}));
