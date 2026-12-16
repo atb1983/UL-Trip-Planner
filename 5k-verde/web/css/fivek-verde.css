@@ -492,7 +492,7 @@ body.vk-dialog-open { overflow: hidden; }
   padding: 0.8rem 1rem;
   border-bottom: 1px solid var(--line);
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
 }
 .vk-table thead th {
   position: sticky;
