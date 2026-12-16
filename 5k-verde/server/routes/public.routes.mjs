@@ -7,12 +7,17 @@ import { FiveKVerdeEvent } from '../models/FiveKVerdeEvent.mjs';
 import { FiveKVerdeUser } from '../models/FiveKVerdeUser.mjs';
 import { createSimpleRateLimit } from '../middleware/rate-limit.mjs';
 import { verifyTurnstileToken } from '../services/turnstile.service.mjs';
+import { courseConfigSchema } from '../schemas/course-config.schemas.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const courseConfigPath = path.resolve(__dirname, '../../data/course-config.json');
 
 function loadCourseConfig() {
-  try { return JSON.parse(fs.readFileSync(courseConfigPath, 'utf8')); }
+  try {
+    const raw = JSON.parse(fs.readFileSync(courseConfigPath, 'utf8'));
+    const parsed = courseConfigSchema.safeParse(raw);
+    return parsed.success ? parsed.data : raw;
+  }
   catch { return { course: {}, safety: {}, map: {}, description: {}, facilities: {}, gettingThere: {}, postRunCoffee: {}, footer: { sponsors: [], social: {} } }; }
 }
 
