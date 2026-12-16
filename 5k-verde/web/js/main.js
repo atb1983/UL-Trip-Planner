@@ -632,7 +632,9 @@ async function loadFooter() {
     });
     const contact = footer.contact || {};
     if (contact.email) {
-      document.querySelectorAll('a[href="/5k-verde/contact"]').forEach((a) => { if (!a.dataset.fixed) a.href = `mailto:${contact.email}`; });
+      const emailEl = $('contact-email');
+      if (emailEl) { emailEl.textContent = ''; const a = document.createElement('a'); a.href = `mailto:${contact.email}`; a.textContent = contact.email; emailEl.appendChild(a); }
+      document.querySelectorAll('a[href="/5k-verde/contact"]').forEach((a) => { if (!a.dataset.fixed && a.closest('.vk-footer')) a.href = `mailto:${contact.email}`; });
     }
   } catch {}
 }
