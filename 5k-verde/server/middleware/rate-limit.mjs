@@ -27,8 +27,9 @@ function incrementMemory(key, windowMs, now) {
   return entry;
 }
 
-function respondWithLimit(res, next, entry, max, now, windowMs) {
+function respondWithLimit(res, next, entry, max, now, windowMs, onLimited) {
   if (!entry || entry.count > max) {
+    try { onLimited?.(); } catch {}
     const resetAt = entry?.resetAt || now + windowMs;
     res.setHeader('Retry-After', Math.max(1, Math.ceil((resetAt - now) / 1000)));
     return res.status(429).json({ ok: false, error: 'RATE_LIMITED' });
@@ -36,17 +37,17 @@ function respondWithLimit(res, next, entry, max, now, windowMs) {
   return next();
 }
 
-export function createSimpleRateLimit({ windowMs = 60_000, max = 30, keyPrefix = 'rl', store = null } = {}) {
+export function createSimpleRateLimit({ windowMs = 60_000, max = 30, keyPrefix = 'rl', store = null, onLimited = null } = {}) {
   return function rateLimit(req, res, next) {
     const now = Date.now();
     const ip = String(req.ip || req.socket?.remoteAddress || 'unknown');
     const key = `${keyPrefix}:${ip}`;
     if (!store) {
-      return respondWithLimit(res, next, incrementMemory(key, windowMs, now), max, now, windowMs);
+      return respondWithLimit(res, next, incrementMemory(key, windowMs, now), max, now, windowMs, onLimited);
     }
     Promise.resolve()
       .then(() => store.increment(key, { windowMs, now }))
-      .then((entry) => respondWithLimit(res, next, entry, max, now, windowMs))
-      .catch(() => respondWithLimit(res, next, incrementMemory(key, windowMs, now), max, now, windowMs));
+      .then((entry) => respondWithLimit(res, next, entry, max, now, windowMs, onLimited))
+      .catch(() => respondWithLimit(res, next, incrementMemory(key, windowMs, now), max, now, windowMs, onLimited));
   };
 }

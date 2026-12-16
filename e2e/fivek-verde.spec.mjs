@@ -62,16 +62,33 @@ function createFixtureApp() {
     return res.json({ ok: true, runners: [{ runnerId: 'A100', displayName: 'Ana Uno' }] });
   });
   const syncedDrafts = new Set();
+  const auditLogs = [
+    { id: 'audit-1', createdAt: '2026-01-03T10:00:00.000Z', actorType: 'admin', action: 'event.correct', targetId: '41', summary: 'Admin corrected event #41' },
+  ];
   app.post('/api/5k-verde/field/events/sync', (req, res) => {
     if (!['Bearer field-token', 'Bearer admin-token'].includes(req.headers.authorization)) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
     const draftId = String(req.body?.draftId || '');
     const idempotent = syncedDrafts.has(draftId);
     syncedDrafts.add(draftId);
+    if (!idempotent) {
+      auditLogs.unshift({
+        id: `audit-${auditLogs.length + 1}`,
+        createdAt: new Date().toISOString(),
+        actorType: 'admin',
+        action: 'event.sync',
+        targetId: String(req.body?.editionNumber || ''),
+        summary: `Synced event #${req.body?.editionNumber || ''}`,
+      });
+    }
     return res.status(idempotent ? 200 : 201).json({
       ok: true,
       idempotent,
       event: { editionNumber: req.body?.editionNumber, date: req.body?.date },
     });
+  });
+  app.get('/api/5k-verde/admin/audit-logs', (req, res) => {
+    if (req.headers.authorization !== 'Bearer admin-token') return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
+    return res.json({ ok: true, logs: auditLogs });
   });
   app.use('/vendor', express.static(path.join(ROOT, 'public', 'vendor')));
   app.use('/5k-verde', express.static(WEB_DIR, { index: false }));
@@ -136,6 +153,7 @@ test('5K field draft survives reload and syncs after offline retry', async ({ pa
   await expect(page.locator('#field-auth-msg')).toContainText('Acceso concedido');
   await expect(page.locator('#runners-cache-status')).toContainText('1 corredores en caché');
   await expect(page.locator('#simulate-event')).toBeHidden();
+  await expect(page.locator('#audit-section')).toBeHidden();
 
   await page.fill('#manual-runner', 'A100');
   await page.click('#manual-add');
@@ -173,6 +191,8 @@ test('5K admin can simulate a completed event and submit it', async ({ page }) =
   await expect(page.locator('#finishers-draft table tbody tr')).toHaveCount(8);
   await expect(page.locator('#finishers-draft')).toContainText('SIM01');
   await expect(page.locator('#simulate-msg')).toContainText('8 corredores ficticios');
+  await expect(page.locator('#audit-section')).toBeVisible();
+  await expect(page.locator('#audit-logs')).toContainText('Admin corrected event #41');
 
   const draft = await page.evaluate(() => JSON.parse(localStorage.getItem('draft_5k_verde_v1')));
   assert.equal(draft.finishers.length, 8);
@@ -182,6 +202,7 @@ test('5K admin can simulate a completed event and submit it', async ({ page }) =
 
   await page.click('#sync-draft');
   await expect(page.locator('#draft-msg')).toContainText('Resultados sincronizados correctamente.');
+  await expect(page.locator('#audit-logs')).toContainText('Synced event #1');
 });
 
 test('5K course page renders map, km markers, direction arrows and sponsor', async ({ page }) => {

@@ -65,9 +65,10 @@ export function createAuthRoutes(deps = {}) {
   const env = deps.env || process.env;
   const requireUser = createRequireUser(env);
   const rateStore = createRateLimitStore(env);
-  const authLimit = createSimpleRateLimit({ windowMs: 60_000, max: 20, keyPrefix: '5kv-auth', store: rateStore });
-  const forgotLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 10, keyPrefix: '5kv-forgot', store: rateStore });
-  const walletLimit = createSimpleRateLimit({ windowMs: 60_000, max: 60, keyPrefix: '5kv-wallet', store: rateStore });
+  const onRateLimited = () => logFiveKEvent('rate_limit.blocked', { code: 'RATE_LIMITED' });
+  const authLimit = createSimpleRateLimit({ windowMs: 60_000, max: 20, keyPrefix: '5kv-auth', store: rateStore, onLimited: onRateLimited });
+  const forgotLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 10, keyPrefix: '5kv-forgot', store: rateStore, onLimited: onRateLimited });
+  const walletLimit = createSimpleRateLimit({ windowMs: 60_000, max: 60, keyPrefix: '5kv-wallet', store: rateStore, onLimited: onRateLimited });
 
   router.get('/auth/check-id/:runnerId', authLimit, async (req, res) => {
     const parsed = runnerIdSchema.safeParse(req.params.runnerId);

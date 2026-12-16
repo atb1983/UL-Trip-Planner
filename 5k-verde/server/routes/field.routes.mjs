@@ -9,12 +9,15 @@ import { syncEventDraft, assertUniqueFinishers, buildFinisherDocs } from '../ser
 import { recalcAllStats } from '../services/recalc.service.mjs';
 import { eventsRepo } from '../repositories/events.repo.mjs';
 import { usersRepo } from '../repositories/users.repo.mjs';
-import { FiveKVerdeAuditLog } from '../models/FiveKVerdeAuditLog.mjs';
+import { auditRepo } from '../repositories/audit.repo.mjs';
 import { logFiveKEvent } from '../services/log.service.mjs';
 
 const verifyPinSchema = z.object({
   pin: z.string().min(1).max(100),
   operatorRunnerId: z.string().trim().max(20).optional().default(''),
+});
+const auditQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).optional().default(50),
 });
 
 export function createFieldRoutes(deps = {}) {
@@ -22,9 +25,10 @@ export function createFieldRoutes(deps = {}) {
   const env = deps.env || process.env;
   const { requireFieldAuth, requireAdminFieldAuth } = createFieldAuthMiddleware(env);
   const rateStore = createRateLimitStore(env);
-  const pinLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 20, keyPrefix: '5kv-pin', store: rateStore });
-  const syncLimit = createSimpleRateLimit({ windowMs: 60_000, max: 30, keyPrefix: '5kv-sync', store: rateStore });
-  const adminLimit = createSimpleRateLimit({ windowMs: 60_000, max: 20, keyPrefix: '5kv-admin', store: rateStore });
+  const onRateLimited = () => logFiveKEvent('rate_limit.blocked', { code: 'RATE_LIMITED' });
+  const pinLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 20, keyPrefix: '5kv-pin', store: rateStore, onLimited: onRateLimited });
+  const syncLimit = createSimpleRateLimit({ windowMs: 60_000, max: 30, keyPrefix: '5kv-sync', store: rateStore, onLimited: onRateLimited });
+  const adminLimit = createSimpleRateLimit({ windowMs: 60_000, max: 20, keyPrefix: '5kv-admin', store: rateStore, onLimited: onRateLimited });
 
   router.post('/volunteer-auth/verify', pinLimit, (req, res) => {
     const parsed = verifyPinSchema.safeParse(req.body || {});
@@ -103,7 +107,7 @@ export function createFieldRoutes(deps = {}) {
 
       const stats = await recalcAllStats();
       try {
-        await FiveKVerdeAuditLog.create({
+        await auditRepo.createLog({
           actorType: 'admin',
           actorRunnerId: req.fivekField?.runnerId || '',
           action: 'event.correct',
@@ -125,6 +129,31 @@ export function createFieldRoutes(deps = {}) {
       }
       logFiveKEvent('field.admin_correct_failed', { code: 'ADMIN_UPDATE_FAILED' });
       return res.status(500).json({ ok: false, error: 'ADMIN_UPDATE_FAILED' });
+    }
+  });
+
+  router.get('/admin/audit-logs', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    const parsed = auditQuerySchema.safeParse(req.query || {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_QUERY' });
+    try {
+      const logs = await auditRepo.listRecent(parsed.data.limit);
+      return res.json({
+        ok: true,
+        logs: logs.map((log) => ({
+          id: String(log._id || ''),
+          createdAt: log.createdAt || null,
+          actorType: log.actorType || '',
+          actorRunnerId: log.actorRunnerId || '',
+          action: log.action || '',
+          targetType: log.targetType || '',
+          targetId: log.targetId || '',
+          summary: log.summary || '',
+          metadata: log.metadata || {},
+        })),
+      });
+    } catch {
+      logFiveKEvent('admin.audit_failed', { code: 'AUDIT_LOGS_FAILED' });
+      return res.status(500).json({ ok: false, error: 'AUDIT_LOGS_FAILED' });
     }
   });
 
