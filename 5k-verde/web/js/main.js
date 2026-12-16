@@ -647,7 +647,7 @@ function bindAuth() {
       e.preventDefault();
       if (alertEl) { alertEl.textContent = ''; alertEl.hidden = true; }
       const fd = new FormData(reg);
-      const runnerId = String(fd.get('runnerId') || '').trim();
+      const email = String(fd.get('email') || '').trim();
       const password = String(fd.get('password') || '');
       const acceptTerms = Boolean(fd.get('acceptTerms'));
       if (!acceptTerms) {
@@ -656,7 +656,7 @@ function bindAuth() {
       }
       try {
         await postApi('/api/5k-verde/auth/register', {
-          runnerId,
+          email,
           password,
           acceptTerms,
           turnstileToken: turnstileToken('turnstile-register'),
@@ -665,9 +665,10 @@ function bindAuth() {
       } catch (err) {
         const code = err?.data?.error || '';
         let message = 'No se pudo registrar. Inténtalo de nuevo.';
-        if (code === 'RUNNER_ID_TAKEN') message = 'Ese ID de corredor ya existe. Prueba con otro.';
+        if (code === 'EMAIL_TAKEN') message = 'Ese email ya tiene cuenta. Prueba a iniciar sesión.';
+        else if (code === 'RUNNER_ID_TAKEN') message = 'No se pudo generar tu ID. Inténtalo de nuevo.';
         else if (code === 'TURNSTILE_FAILED') message = 'No se pudo completar la verificación anti-bots. Recarga la página e inténtalo de nuevo.';
-        else if (code === 'INVALID_BODY') message = 'Revisa el ID (3–20 letras, números, guion o guion bajo) y la contraseña (mínimo 8 caracteres).';
+        else if (code === 'INVALID_BODY') message = 'Revisa el email y la contraseña (mínimo 8 caracteres).';
         else if (code === 'AUTH_CONFIG_ERROR') message = 'El registro no está configurado correctamente en el servidor.';
         else if (err?.status === 429) message = 'Demasiados intentos. Espera un poco y vuelve a probar.';
         else if (!navigator.onLine) message = 'Sin conexión. Revisa tu internet e inténtalo de nuevo.';
@@ -682,12 +683,12 @@ function bindAuth() {
       e.preventDefault();
       const fd = new FormData(login);
       try {
-        const runnerId = String(fd.get('runnerId') || fd.get('id') || $('login-id')?.value || '').trim();
+        const email = String(fd.get('email') || '').trim();
         const password = String(fd.get('password') || $('login-password')?.value || '');
-        await postApi('/api/5k-verde/auth/login', { runnerId, password });
+        await postApi('/api/5k-verde/auth/login', { email, password });
         msg.textContent = 'Sesión iniciada.';
         location.href = '/5k-verde/me/';
-      } catch { msg.textContent = 'Credenciales inválidas.'; }
+      } catch { msg.textContent = 'Email o contraseña incorrectos.'; }
     });
   }
   const forgot = $('forgot-form');

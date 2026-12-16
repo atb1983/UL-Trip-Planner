@@ -91,7 +91,7 @@ export function createAuthRoutes(deps = {}) {
       res.cookie(COOKIE, sessionPayload(user, env), cookieOptions(env));
       return res.status(201).json({ ok: true, user: publicUser(user) });
     } catch (err) {
-      if (err?.code === 'RUNNER_ID_TAKEN') return res.status(409).json({ ok: false, error: 'RUNNER_ID_TAKEN' });
+      if (err?.code === 'EMAIL_TAKEN') return res.status(409).json({ ok: false, error: 'EMAIL_TAKEN' });
       if (String(err?.message) === 'JWT_SECRET_MISSING') {
         logFiveKEvent('auth.register_failed', { code: 'AUTH_CONFIG_ERROR' });
         return res.status(500).json({ ok: false, error: 'AUTH_CONFIG_ERROR' });

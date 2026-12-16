@@ -61,21 +61,40 @@ export function publicUser(u) {
   };
 }
 
-export async function registerUser({ runnerId, password }) {
-  const normalizedRunnerId = String(runnerId).trim().toLowerCase();
-  const exists = await usersRepo.findByNormalizedRunnerId(normalizedRunnerId);
-  if (exists) { const err = new Error('RUNNER_ID_TAKEN'); err.code = 'RUNNER_ID_TAKEN'; throw err; }
-  const passwordHash = await bcrypt.hash(String(password), 12);
-  return usersRepo.createUser({ runnerId: String(runnerId).trim(), normalizedRunnerId, passwordHash });
+function generateRunnerId() {
+  // Short, human-friendly ID. Collision checked by caller.
+  const n = crypto.randomInt(100000, 999999);
+  return `V${n}`;
 }
 
-export async function authenticateUser({ runnerId, password }) {
-  const normalizedRunnerId = String(runnerId).trim().toLowerCase();
-  const user = await usersRepo.findByNormalizedRunnerIdWithPassword(normalizedRunnerId);
+async function allocateRunnerId() {
+  for (let i = 0; i < 20; i++) {
+    const runnerId = generateRunnerId();
+    const exists = await usersRepo.findByNormalizedRunnerId(runnerId.toLowerCase());
+    if (!exists) return runnerId;
+  }
+  const err = new Error('RUNNER_ID_ALLOC_FAILED');
+  err.code = 'RUNNER_ID_ALLOC_FAILED';
+  throw err;
+}
+
+export async function registerUser({ email, password }) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const exists = await usersRepo.findByEmail(normalizedEmail);
+  if (exists) { const err = new Error('EMAIL_TAKEN'); err.code = 'EMAIL_TAKEN'; throw err; }
+  const runnerId = await allocateRunnerId();
+  const normalizedRunnerId = runnerId.toLowerCase();
+  const passwordHash = await bcrypt.hash(String(password), 12);
+  return usersRepo.createUser({ runnerId, normalizedRunnerId, email: normalizedEmail, passwordHash });
+}
+
+export async function authenticateUser({ email, password }) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const user = await usersRepo.findByEmailWithPassword(normalizedEmail);
   if (!user) return null;
   const ok = await bcrypt.compare(String(password), String(user.passwordHash || ''));
   if (!ok) return null;
-  return user.toObject();
+  return typeof user.toObject === 'function' ? user.toObject() : user;
 }
 
 export async function getUserByRunnerId(runnerId) {
