@@ -530,7 +530,8 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Escáner QR `5KVERDE:<runnerId>` (BarcodeDetector, fallback manual).
 - [x] Export WhatsApp.
 - [x] Sync manual con token de campo + CSRF.
-- [ ] Cola de reintento offline automática / background sync.
+- [x] Reintento automático al volver online (pendingSync en borrador local).
+- [ ] Cola de reintento background sync / service worker.
 - [ ] Tests E2E/manual checklist.
 
 ### PR-5KV-09 — Email y formularios (DOING)
