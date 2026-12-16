@@ -4,6 +4,7 @@ import { registerSchema, loginSchema, runnerIdSchema } from '../schemas/auth.sch
 import { createSimpleRateLimit } from '../middleware/rate-limit.mjs';
 import { createRateLimitStore } from '../middleware/rate-limit-store.mjs';
 import { verifyTurnstileToken } from '../services/turnstile.service.mjs';
+import { buildGoogleWalletSaveUrl, walletAvailability, walletBaseUrl, createApplePass } from '../services/wallet.service.mjs';
 import { profileUpdateSchema, passwordChangeSchema, forgotPasswordSchema, resetPasswordSchema } from '../schemas/profile.schemas.mjs';
 import {
   signUserToken,
@@ -18,7 +19,6 @@ import {
   resetPasswordWithToken,
 } from '../services/auth.service.mjs';
 import { usersRepo } from '../repositories/users.repo.mjs';
-import { walletAvailability, walletBaseUrl, buildGoogleWalletSaveUrl, createApplePass } from '../services/wallet.service.mjs';
 import { logFiveKEvent } from '../services/log.service.mjs';
 
 const COOKIE = '5kverde_session';
@@ -172,19 +172,14 @@ export function createAuthRoutes(deps = {}) {
     res.json({ ok: true, user: publicUser(user) });
   });
 
-  router.get('/me/wallet', requireUser, walletLimit, async (req, res) => {
-    let user;
-    try {
-      user = await getUserByRunnerId(req.fivekUser.sub);
-    } catch {
-      return res.status(500).json({ ok: false, error: 'WALLET_LOOKUP_FAILED' });
-    }
-    if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+  router.get('/me/wallet', requireUser, authLimit, async (req, res) => {
     const availability = walletAvailability(env);
     let googleUrl = '';
     if (availability.google) {
       try {
-        googleUrl = buildGoogleWalletSaveUrl({ runnerId: user.runnerId, env, baseUrl: walletBaseUrl(req, env) }) || '';
+        const user = await getUserByRunnerId(req.fivekUser.sub);
+        if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+        googleUrl = buildGoogleWalletSaveUrl({ runnerId: user.runnerId, env, baseUrl: walletBaseUrl(req, env) });
       } catch {
         googleUrl = '';
       }
@@ -196,18 +191,29 @@ export function createAuthRoutes(deps = {}) {
     });
   });
 
-  router.get('/me/wallet/apple.pkpass', requireUser, walletLimit, async (req, res) => {
-    if (!walletAvailability(env).apple) {
-      return res.status(503).json({ ok: false, error: 'WALLET_APPLE_NOT_CONFIGURED' });
+  router.get('/me/wallet/google', requireUser, authLimit, async (req, res) => {
+    const availability = walletAvailability(env);
+    if (!availability.google) {
+      return res.status(503).json({ ok: false, error: 'GOOGLE_WALLET_NOT_CONFIGURED' });
     }
-    let user;
     try {
-      user = await getUserByRunnerId(req.fivekUser.sub);
-    } catch {
-      return res.status(500).json({ ok: false, error: 'WALLET_LOOKUP_FAILED' });
+      const user = await getUserByRunnerId(req.fivekUser.sub);
+      if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      const saveUrl = buildGoogleWalletSaveUrl({ runnerId: user.runnerId, env, baseUrl: walletBaseUrl(req, env) });
+      return res.json({ ok: true, saveUrl });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: 'GOOGLE_WALLET_FAILED' });
     }
-    if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+  });
+
+  router.get('/me/wallet/apple.pkpass', requireUser, authLimit, async (req, res) => {
+    const availability = walletAvailability(env);
+    if (!availability.apple) {
+      return res.status(503).json({ ok: false, error: 'APPLE_WALLET_NOT_CONFIGURED' });
+    }
     try {
+      const user = await getUserByRunnerId(req.fivekUser.sub);
+      if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       const pass = await createApplePass({ runnerId: user.runnerId, env, baseUrl: walletBaseUrl(req, env) });
       const safeId = String(user.runnerId || 'runner').replace(/[^a-zA-Z0-9_-]/g, '');
       res.set('Content-Type', 'application/vnd.apple.pkpass');
@@ -215,8 +221,12 @@ export function createAuthRoutes(deps = {}) {
       res.set('Cache-Control', 'no-store');
       return res.send(pass);
     } catch {
-      return res.status(500).json({ ok: false, error: 'WALLET_PASS_FAILED' });
+      return res.status(500).json({ ok: false, error: 'APPLE_WALLET_FAILED' });
     }
+  });
+
+  router.get('/me/wallet/apple.pkpass', requireUser, authLimit, async (_req, res) => {
+    return res.status(503).json({ ok: false, error: 'APPLE_WALLET_NOT_CONFIGURED' });
   });
 
   router.put('/me', requireUser, async (req, res) => {
