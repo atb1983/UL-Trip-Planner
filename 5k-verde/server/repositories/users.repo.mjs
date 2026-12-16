@@ -70,6 +70,10 @@ export function createUsersRepo(Model = FiveKVerdeUser) {
     deleteSimulatedUsers() {
       return Model.deleteMany({ simulated: true });
     },
+    findByIdsWithEmail(ids) {
+      if (!Array.isArray(ids) || !ids.length) return Promise.resolve([]);
+      return Model.find({ _id: { $in: ids }, email: { $type: 'string', $ne: '' } }, { runnerId: 1, firstName: 1, lastName: 1, showFullName: 1, email: 1 }).lean();
+    },
   };
 }
 
