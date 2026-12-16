@@ -550,14 +550,14 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Router API+pages montado en `server/server.js`.
 - [x] Rutas estilo parkrun: `/results/`, `/results/latest/`, `/results/:date/`, `/parkrunner/:runnerId/`.
 - [x] Smoke test de router (validación/auth sin DB) en `5k-verde/server/index.tests.mjs`.
-- [ ] Test de integración de montaje con middleware global CSRF/sesión.
+- [x] Test de montaje con middleware global CSRF/origin (`mount.tests.mjs`); sesión completa con MongoDB real pendiente en PR-5KV-03.
 
 ### PR-5KV-02 — Modelos, esquemas y repositorios (DOING)
 - [x] Modelos Mongoose base (`fivek_verde_users/events/audit_logs`), con `sessionVersion` y `draftFingerprint`.
 - [x] Esquemas Zod auth, profile, sync/admin, course-config; límites alineados con el modelo; fechas reales.
 - [x] DTOs públicos básicos en rutas (sin email ni secretos en perfiles públicos).
 - [x] Tests unitarios de schemas (auth/profile/sync/course-config).
-- [ ] Repositorios separados reales (`events.repo.mjs`, `users.repo.mjs` son stubs vacíos).
+- [x] Repositorios separados reales (`events.repo.mjs`, `users.repo.mjs`) con tests de contrato.
 - [ ] Índices finales y tests de repos con DB.
 
 ### PR-5KV-03 — Auth de corredor (DONE parcial)
@@ -621,7 +621,8 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Forgot/reset UI + tokens; invalida sesiones al resetear.
 - [x] Endpoint voluntariado con Turnstile/rate limit (envío email configurable; `FIVEK_VERDE_VOLUNTEER_EMAIL`/`ADMIN_EMAIL`).
 - [x] Tests de no fuga en DTOs: `publicUser` y `runnerDto` ocultan hashes, tokens, `sessionVersion`, email público y campos internos.
-- [ ] Tests de redacción de logs y configuración real de remitente/destinatario + plantilla definitiva.
+- [x] Plantillas de email 5K (`email.service.mjs`) con escape HTML/texto y tests; logs operativos `5kverde.*` redactados (`log.service.mjs` + tests).
+- [ ] Configuración real de remitente/destinatario y plantilla definitiva con contenido real.
 
 ### PR-5KV-10 — Hardening y lanzamiento (DOING)
 - [x] CSRF/origin heredado del middleware global `/api`; rate limits básicos + sync/admin; validación Zod.
@@ -630,7 +631,8 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Rate limiter poda buckets caducados y tiene helper de reset + tests (`rate-limit.tests.mjs`).
 - [x] Rate limiter con almacén compartido opcional en Mongo (`rate-limit-store.mjs`, TTL, fallback a memoria, tests).
 - [x] Runbook de despliegue/env/operación en `docs/runbooks/5k-verde.md`.
-- [ ] Monitorización de abuso y auditoría completa / logs redactados específicos 5K Verde.
+- [x] Logs operativos 5K redactados (`log.service.mjs`, eventos `5kverde.*`, sin runnerId/email/token) y tests.
+- [ ] Monitorización de abuso y auditoría completa.
 - [ ] Smoke tests en Render.
 
 ### PR-5KV-11 — Sesión, validación y hardening de auth (DONE)

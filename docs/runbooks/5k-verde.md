@@ -50,6 +50,7 @@ Notes:
 - `NODE_ENV=production` enables `secure` cookies.
 - Wallet passes are optional. If Apple or Google credentials are missing, the matching button is hidden; `/5k-verde/me` still shows the QR and PNG download. The Google Generic pass class named by `FIVEK_VERDE_GOOGLE_WALLET_CLASS_ID` must exist in Google Wallet Console. Apple signing uses the `openssl` CLI to create the PKCS#7 detached signature.
 - Rate limits use memory per instance by default. Set `FIVEK_VERDE_RATE_LIMIT_STORE=mongo` for a shared Mongo store (`fivek_verde_rate_limits`, TTL on `resetAt`). If Mongo is not connected, the limiter falls back to memory.
+- Operational logs use `[OPERATIONAL]` with events `5kverde.*`. They never include runner IDs, emails, tokens, passwords or coordinates. Password reset and volunteer emails are built by `5k-verde/server/services/email.service.mjs` with escaped HTML.
 - Rotate PINs and secrets with the process in `docs/runbooks/secret-rotation.md`; existing user sessions become invalid only when a user changes/resets their password (`sessionVersion`).
 
 ## 2. Deploy and smoke check
@@ -99,7 +100,7 @@ Check the response `recalc` counts and verify the event page. If audit write fai
 ### Run tests
 
 ```bash
-node --test 5k-verde/server/index.tests.mjs 5k-verde/server/routes/*.tests.mjs 5k-verde/server/services/*.tests.mjs 5k-verde/server/schemas/*.tests.mjs 5k-verde/server/middleware/*.tests.mjs 5k-verde/server/repositories/*.tests.mjs 5k-verde/web/js/*.tests.mjs
+node --test 5k-verde/server/*.tests.mjs 5k-verde/server/routes/*.tests.mjs 5k-verde/server/services/*.tests.mjs 5k-verde/server/schemas/*.tests.mjs 5k-verde/server/middleware/*.tests.mjs 5k-verde/server/repositories/*.tests.mjs 5k-verde/web/js/*.tests.mjs
 npx eslint 5k-verde/server 5k-verde/web/js/main.js 5k-verde/web/js/event-table.js 5k-verde/web/js/qr.js 5k-verde/web/js/course-track.js
 ```
 

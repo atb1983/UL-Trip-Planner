@@ -10,6 +10,7 @@ import { recalcAllStats } from '../services/recalc.service.mjs';
 import { eventsRepo } from '../repositories/events.repo.mjs';
 import { usersRepo } from '../repositories/users.repo.mjs';
 import { FiveKVerdeAuditLog } from '../models/FiveKVerdeAuditLog.mjs';
+import { logFiveKEvent } from '../services/log.service.mjs';
 
 const verifyPinSchema = z.object({
   pin: z.string().min(1).max(100),
@@ -51,6 +52,7 @@ export function createFieldRoutes(deps = {}) {
       });
       res.json({ ok: true, runners });
     } catch {
+      logFiveKEvent('field.runners_failed', { code: 'RUNNERS_FAILED' });
       res.status(500).json({ ok: false, error: 'RUNNERS_FAILED' });
     }
   });
@@ -60,9 +62,16 @@ export function createFieldRoutes(deps = {}) {
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY', issues: parsed.error.issues?.slice(0, 20) });
     try {
       const result = await syncEventDraft(parsed.data, req.fivekField || {});
+      logFiveKEvent('field.sync_ok', {
+        editionNumber: result.event.editionNumber,
+        idempotent: !!result.idempotent,
+        finishers: Array.isArray(parsed.data.finishers) ? parsed.data.finishers.length : 0,
+      });
       return res.status(result.idempotent ? 200 : 201).json({ ok: true, idempotent: result.idempotent, event: { editionNumber: result.event.editionNumber, date: result.event.date } });
     } catch (err) {
       const code = String(err?.code || err?.message || 'SYNC_FAILED');
+      const safeCode = ['EDITION_CONFLICT', 'DRAFT_CONFLICT', 'DUPLICATE_POSITION', 'DUPLICATE_RUNNER'].includes(code) ? code : 'SYNC_FAILED';
+      logFiveKEvent('field.sync_failed', { code: safeCode });
       const status = ['EDITION_CONFLICT', 'DRAFT_CONFLICT', 'DUPLICATE_POSITION', 'DUPLICATE_RUNNER'].includes(code) ? 409 : 500;
       return res.status(status).json({ ok: false, error: code });
     }
@@ -106,12 +115,15 @@ export function createFieldRoutes(deps = {}) {
       } catch {
         // audit failure should not hide the saved event
       }
+      logFiveKEvent('field.admin_correct_ok', { editionNumber, finishers: ev.finishers.length });
       return res.json({ ok: true, event: { editionNumber: ev.editionNumber, date: ev.date }, recalc: stats });
     } catch (err) {
       const code = String(err?.code || '');
       if (['DUPLICATE_POSITION', 'DUPLICATE_RUNNER'].includes(code)) {
+        logFiveKEvent('field.admin_correct_failed', { code });
         return res.status(409).json({ ok: false, error: code });
       }
+      logFiveKEvent('field.admin_correct_failed', { code: 'ADMIN_UPDATE_FAILED' });
       return res.status(500).json({ ok: false, error: 'ADMIN_UPDATE_FAILED' });
     }
   });

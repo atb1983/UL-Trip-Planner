@@ -734,7 +734,9 @@ async function setupAuthentication() {
   // 5K Verde (community 5K module). API is under /api for CSRF/origin middleware; pages are public.
   try {
     const fiveKVerdeUrl = require('url').pathToFileURL(path.join(__dirname, '../5k-verde/server/index.mjs')).href;
+    const fiveKVerdeEmailUrl = require('url').pathToFileURL(path.join(__dirname, '../5k-verde/server/services/email.service.mjs')).href;
     const { createFiveKVerdeApiRouter, createFiveKVerdePagesRouter } = await import(fiveKVerdeUrl);
+    const { buildPasswordResetEmail, buildVolunteerEmail } = await import(fiveKVerdeEmailUrl);
     app.use('/api/5k-verde', createFiveKVerdeApiRouter({
       getDb: () => db,
       ensureAuthenticated: ensureApiAuthenticated,
@@ -743,24 +745,12 @@ async function setupAuthentication() {
         if (!to) return;
         const baseUrl = process.env.APP_BASE_URL || getBaseUrl({});
         const resetUrl = `${baseUrl}/5k-verde/reset-password?token=${encodeURIComponent(token)}`;
-        const safeId = emailService.escapeHtml(runnerId || '');
-        const safeUrl = emailService.escapeHtml(resetUrl);
-        await emailService.send({
-          to,
-          subject: 'Restablece tu contraseña de 5K Verde',
-          html: `<p>Hola ${safeId},</p><p>Usa este enlace para restablecer tu contraseña (caduca en 1 hora):</p><p><a href="${safeUrl}">${safeUrl}</a></p><p>Si no lo solicitaste, ignora este mensaje.</p>`,
-          text: `Hola ${runnerId || ''},\n\nRestablece tu contraseña (caduca en 1 hora): ${resetUrl}\n\nSi no lo solicitaste, ignora este mensaje.`,
-        });
+        await emailService.send({ to, ...buildPasswordResetEmail({ runnerId, resetUrl }) });
       },
       sendVolunteerEmail: async ({ name, email, message }) => {
         const admin = process.env.FIVEK_VERDE_VOLUNTEER_EMAIL || process.env.ADMIN_EMAIL || '';
         if (!admin) return;
-        await emailService.send({
-          to: admin,
-          subject: 'Nuevo voluntario 5K Verde',
-          html: `<p><strong>Nombre:</strong> ${emailService.escapeHtml(name)}</p><p><strong>Email:</strong> ${emailService.escapeHtml(email)}</p><p><strong>Mensaje:</strong></p><p>${emailService.escapeHtml(message).replace(/\n/g, '<br>')}</p>`,
-          text: `Nombre: ${name}\nEmail: ${email}\n\n${message}`,
-        });
+        await emailService.send({ to: admin, ...buildVolunteerEmail({ name, email, message }) });
       },
     }));
     app.use('/5k-verde', express.static(path.join(__dirname, '../5k-verde/web'), { index: false }));
