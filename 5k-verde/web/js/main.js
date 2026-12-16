@@ -344,9 +344,207 @@ async function loadProfile() {
   if (logout) logout.addEventListener('click', async () => { try { await postApi('/api/5k-verde/auth/logout', {}); } catch {} location.href = '/5k-verde/'; });
 }
 
+const FIELD_TOKEN_KEY = '5kverde_field_token';
+const DRAFT_KEY = 'draft_5k_verde_v1';
+
+function loadDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return { draftId: `draft_${Date.now()}`, editionNumber: 1, date: new Date().toISOString().slice(0,10), locationName: '5K Verde', distanceKm: 5, volunteersCount: 0, notes: '', finishers: [] };
+    const d = JSON.parse(raw);
+    if (!d || !Array.isArray(d.finishers)) throw new Error('bad');
+    return d;
+  } catch {
+    return { draftId: `draft_${Date.now()}`, editionNumber: 1, date: new Date().toISOString().slice(0,10), locationName: '5K Verde', distanceKm: 5, volunteersCount: 0, notes: '', finishers: [] };
+  }
+}
+function saveDraft(d) { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); }
+function getFieldToken() { return sessionStorage.getItem(FIELD_TOKEN_KEY) || ''; }
+function setFieldToken(t) { if (t) sessionStorage.setItem(FIELD_TOKEN_KEY, t); else sessionStorage.removeItem(FIELD_TOKEN_KEY); }
+
+function renderDraft() {
+  const host = $('finishers-draft');
+  if (!host) return;
+  const d = loadDraft();
+  const rows = d.finishers.map((f) => `<tr><td>${f.position}</td><td>${esc(fmtTime(f.timeSeconds))}</td><td>${esc(f.runnerId || 'Unknown')}</td><td>${esc(f.tokenCode || '')}</td><td><button class="vk-btn" type="button" data-remove-pos="${f.position}">Quitar</button></td></tr>`).join('');
+  host.innerHTML = `
+    <div class="vk-form" style="margin-bottom:12px">
+      <label>Edición #<input id="draft-edition" type="number" min="1" value="${esc(d.editionNumber)}"></label>
+      <label>Fecha<input id="draft-date" type="date" value="${esc(String(d.date).slice(0,10))}"></label>
+      <label>Voluntarios<input id="draft-vols" type="number" min="0" value="${esc(d.volunteersCount || 0)}"></label>
+      <label>Notas<textarea id="draft-notes" rows="2">${esc(d.notes || '')}</textarea></label>
+      <label>Añadir llegada manual (runnerId o vacío=Unknown)<input id="manual-runner" placeholder="A1002966"></label>
+      <div class="vk-actions"><button id="manual-add" class="vk-btn" type="button">Añadir llegada con tiempo actual</button><button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button><button id="clear-draft" class="vk-btn" type="button">Borrar borrador</button></div>
+      <p class="vk-help" id="draft-msg"></p>
+    </div>
+    <div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Runner</th><th>Token</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5">Sin llegadas.</td></tr>'}</tbody></table></div>`;
+
+  const syncDraftFields = () => {
+    const nd = loadDraft();
+    nd.editionNumber = Number($('draft-edition')?.value || nd.editionNumber);
+    nd.date = $('draft-date')?.value || nd.date;
+    nd.volunteersCount = Number($('draft-vols')?.value || 0);
+    nd.notes = $('draft-notes')?.value || '';
+    saveDraft(nd);
+  };
+  ['draft-edition','draft-date','draft-vols','draft-notes'].forEach((id) => $(id)?.addEventListener('change', syncDraftFields));
+
+  host.querySelectorAll('[data-remove-pos]').forEach((btn) => btn.addEventListener('click', () => {
+    const pos = Number(btn.getAttribute('data-remove-pos'));
+    const nd = loadDraft();
+    nd.finishers = nd.finishers.filter((f) => f.position !== pos).map((f, i) => ({ ...f, position: i + 1 }));
+    saveDraft(nd); renderDraft();
+  }));
+
+  $('manual-add')?.addEventListener('click', () => addFinisher($('manual-runner')?.value?.trim() || '', null));
+  $('export-wa')?.addEventListener('click', exportWhatsApp);
+  $('clear-draft')?.addEventListener('click', () => {
+    const btn = $('clear-draft');
+    if (btn && btn.dataset.armed !== '1') { btn.dataset.armed = '1'; btn.textContent = 'Confirmar borrado'; setTimeout(() => { if (btn) { btn.dataset.armed=''; btn.textContent='Borrar borrador'; } }, 3000); return; }
+    localStorage.removeItem(DRAFT_KEY); renderDraft();
+  });
+}
+
+let swStart = 0;
+let swElapsed = 0;
+let swTimer = null;
+function swFormat(ms) { const total = Math.floor(ms/1000); const m = Math.floor(total/60); const s = total%60; return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; }
+function swTick() { const el = $('stopwatch'); if (el) el.textContent = swFormat(swElapsed + (swStart ? Date.now() - swStart : 0)); }
+function swCurrentSeconds() { return Math.max(0, Math.round((swElapsed + (swStart ? Date.now() - swStart : 0)) / 1000)); }
+
+function addFinisher(runnerId, tokenCode) {
+  const d = loadDraft();
+  const nextPos = d.finishers.length + 1;
+  const timeSeconds = swCurrentSeconds() || (d.finishers[d.finishers.length - 1]?.timeSeconds || 0);
+  d.finishers.push({ position: nextPos, runnerId: runnerId || '', tokenCode: tokenCode || '', timeSeconds, isUnknown: !runnerId });
+  saveDraft(d);
+  renderDraft();
+  const msg = $('draft-msg'); if (msg) msg.textContent = `Llegada #${nextPos} añadida (${fmtTime(timeSeconds)}).`;
+}
+
+async function startQrScan() {
+  const host = $('qr-reader');
+  if (!host || !('BarcodeDetector' in window)) {
+    if (host) host.innerHTML = '<p class="vk-help">Escáner QR no soportado en este navegador. Usa entrada manual.</p>';
+    return;
+  }
+  try {
+    const detector = new BarcodeDetector({ formats: ['qr_code'] });
+    const video = document.createElement('video');
+    video.setAttribute('playsinline', 'true');
+    video.style.width = '100%';
+    video.style.maxWidth = '420px';
+    host.innerHTML = '';
+    host.appendChild(video);
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    video.srcObject = stream;
+    await video.play();
+    const seen = new Set();
+    const tick = async () => {
+      if (!video.srcObject) return;
+      try {
+        const codes = await detector.detect(video);
+        for (const code of codes) {
+          const raw = String(code.rawValue || '').trim();
+          if (!raw || seen.has(raw)) continue;
+          seen.add(raw);
+          const m = raw.match(/^5KVERDE:(.+)$/i);
+          const runnerId = m ? m[1].trim() : raw;
+          addFinisher(runnerId, raw);
+        }
+      } catch {}
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  } catch {
+    host.innerHTML = '<p class="vk-help">No se pudo iniciar la cámara. Usa entrada manual.</p>';
+  }
+}
+
+function exportWhatsApp() {
+  const d = loadDraft();
+  const lines = [`5K Verde #${d.editionNumber} (${d.date})`, `Finishers: ${d.finishers.length}`, ''];
+  for (const f of d.finishers) lines.push(`${f.position}. ${fmtTime(f.timeSeconds)} ${f.runnerId || 'Unknown'}`);
+  const text = lines.join('\n');
+  const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  window.open(url, '_blank', 'noopener');
+}
+
+async function syncDraft() {
+  const d = loadDraft();
+  const token = getFieldToken();
+  const msg = $('draft-msg');
+  if (!token) { if (msg) msg.textContent = 'Primero autentica con PIN.'; return; }
+  const csrf = await getCsrf();
+  try {
+    const res = await fetch('/api/5k-verde/field/events/sync', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify({
+        draftId: d.draftId,
+        editionNumber: Number(d.editionNumber),
+        date: new Date(String(d.date) + 'T08:00:00Z').toISOString(),
+        timezone: 'Europe/Madrid',
+        locationName: d.locationName || '5K Verde',
+        distanceKm: Number(d.distanceKm || 5),
+        volunteersCount: Number(d.volunteersCount || 0),
+        notes: d.notes || '',
+        finishers: d.finishers.map((f) => ({ position: f.position, runnerId: f.runnerId || undefined, tokenCode: f.tokenCode || undefined, isUnknown: !!f.isUnknown || !f.runnerId, timeSeconds: Number(f.timeSeconds) })),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (msg) msg.textContent = data.idempotent ? 'Borrador ya sincronizado (idempotente).' : 'Resultados sincronizados correctamente.';
+  } catch (err) {
+    if (msg) msg.textContent = `No se pudo sincronizar: ${err?.message || 'error'}. El borrador sigue en local.`;
+  }
+}
+
+function bindField() {
+  const authForm = $('field-auth-form');
+  if (authForm) {
+    const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'field-auth-msg'; authForm.appendChild(msg);
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(authForm);
+      const csrf = await getCsrf();
+      try {
+        const res = await fetch('/api/5k-verde/volunteer-auth/verify', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+          body: JSON.stringify({ pin: String(fd.get('pin') || ''), operatorRunnerId: String(fd.get('operatorRunnerId') || '') }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'AUTH_FAILED');
+        setFieldToken(data.token);
+        msg.textContent = `Acceso concedido (${data.scope}).`;
+      } catch (err) {
+        msg.textContent = 'PIN inválido o error de acceso.';
+      }
+    });
+  }
+  if ($('stopwatch')) {
+    $('sw-start')?.addEventListener('click', () => {
+      if (swStart) { swElapsed += Date.now() - swStart; swStart = 0; $('sw-start').textContent = 'Start'; }
+      else { swStart = Date.now(); $('sw-start').textContent = 'Pause'; }
+      if (swTimer) clearInterval(swTimer);
+      swTimer = setInterval(swTick, 250);
+      swTick();
+    });
+    $('sw-lap')?.addEventListener('click', () => addFinisher('', null));
+    $('sw-reset')?.addEventListener('click', () => { swStart = 0; swElapsed = 0; swTick(); const b=$('sw-start'); if (b) b.textContent='Start'; });
+    swTick();
+  }
+  $('sync-draft')?.addEventListener('click', syncDraft);
+  renderDraft();
+  startQrScan();
+}
+
 const year = $('vk-year');
 if (year) year.textContent = String(new Date().getFullYear());
 bindAuth();
+bindField();
 loadHome();
 loadEvents();
 loadEventDetail();
