@@ -207,6 +207,43 @@ async function getCsrf() {
   } catch { return ''; }
 }
 
+let _turnstileSiteKey = null;
+let _turnstileWidgets = new Map();
+async function ensureTurnstile() {
+  if (_turnstileSiteKey === null) {
+    try {
+      const data = await fetchJson('/api/5k-verde/config');
+      _turnstileSiteKey = data?.config?.turnstileSiteKey || '';
+    } catch { _turnstileSiteKey = ''; }
+  }
+  if (!_turnstileSiteKey) return '';
+  if (!window.turnstile) {
+    await new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      s.async = true; s.defer = true; s.onload = resolve; s.onerror = resolve;
+      document.head.appendChild(s);
+    });
+  }
+  return _turnstileSiteKey;
+}
+async function renderTurnstile(containerId) {
+  const key = await ensureTurnstile();
+  const el = $(containerId);
+  if (!key || !el || !window.turnstile || _turnstileWidgets.has(containerId)) return;
+  try {
+    const id = window.turnstile.render(el, { sitekey: key, theme: 'light' });
+    _turnstileWidgets.set(containerId, id);
+  } catch {}
+}
+function turnstileToken(containerId) {
+  const id = _turnstileWidgets.get(containerId);
+  if (id != null && window.turnstile) {
+    try { return window.turnstile.getResponse(id) || ''; } catch { return ''; }
+  }
+  return '';
+}
+
 async function postApi(url, body) {
   const csrf = await getCsrf();
   return fetchJson(url, {
@@ -227,6 +264,9 @@ async function putApi(url, body) {
 }
 
 function bindAuth() {
+  renderTurnstile('turnstile-register');
+  renderTurnstile('turnstile-forgot');
+  renderTurnstile('turnstile-volunteer');
   const reg = $('register-form');
   if (reg) {
     reg.addEventListener('submit', async (e) => {
@@ -236,7 +276,7 @@ function bindAuth() {
       try {
         const runnerId = String(fd.get('runnerId') || '').trim();
         const password = String(fd.get('password') || '');
-        const out = await postApi('/api/5k-verde/auth/register', { runnerId, password });
+        const out = await postApi('/api/5k-verde/auth/register', { runnerId, password, turnstileToken: turnstileToken('turnstile-register') });
         if (msg) msg.textContent = `Cuenta creada: ${out.user?.displayName || runnerId}`;
         location.href = '/5k-verde/me/';
       } catch (err) {
@@ -266,7 +306,7 @@ function bindAuth() {
       e.preventDefault();
       const fd = new FormData(forgot);
       try {
-        await postApi('/api/5k-verde/auth/forgot-password', { runnerId: String(fd.get('runnerId') || '').trim(), email: String(fd.get('email') || '').trim() });
+        await postApi('/api/5k-verde/auth/forgot-password', { runnerId: String(fd.get('runnerId') || '').trim(), email: String(fd.get('email') || '').trim(), identifier: String(fd.get('identifier') || '').trim(), turnstileToken: turnstileToken('turnstile-forgot') });
       } catch {}
       msg.textContent = 'Si los datos coinciden, recibirás un email con instrucciones.';
     });
@@ -296,6 +336,7 @@ function bindAuth() {
           name: String(fd.get('name') || '').trim(),
           contact: String(fd.get('contact') || fd.get('email') || '').trim(),
           message: String(fd.get('message') || '').trim(),
+          turnstileToken: turnstileToken('turnstile-volunteer'),
         });
         msg.textContent = 'Gracias. Hemos recibido tu mensaje.';
         volunteer.reset();

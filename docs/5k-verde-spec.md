@@ -490,7 +490,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] `check-id` con sugerencias básicas.
 - [x] Perfil `/me` + cambio de contraseña.
 - [x] Reset password (token hasheado, TTL 1h, un solo uso, respuesta genérica; envío email pendiente de cablear).
-- [x] Turnstile verificación servidor (fail-closed en producción si no está configurado).
+- [x] Turnstile verificación servidor (fail-closed en producción si no está configurado) + endpoint público de config (solo site key).
 - [x] Rate limits básicos en auth/forgot/reset/check-id.
 - [ ] Tests de auth/CSRF/rate limit.
 
