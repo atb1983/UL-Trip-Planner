@@ -192,6 +192,7 @@ export function createPublicRoutes(deps = {}) {
       ok: true,
       defaultCourseSlug,
       courses: courses.map((c) => ({
+        id: c?.course?.slug || '',
         slug: c?.course?.slug || '',
         name: c?.course?.name || c?.course?.slug || '5K Verde',
         distanceKm: c?.course?.distanceKm || 5,

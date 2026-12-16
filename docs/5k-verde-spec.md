@@ -41,11 +41,17 @@ Este documento se ha contrastado con el código real de `5k-verde/`. Resumen:
 - Credenciales reales de Apple/Google Wallet y prueba en dispositivos.
 - Revisión legal RGPD/LOPDGDD.
 
-**Pendiente (PR-5KV-15 — multi-recorrido / multi-evento) (DOING)**
-- Soportar **múltiples recorridos/cursos** (no solo Ciudad Real - Playa Park): modelo/config por curso (`slug`, nombre, ubicación, distancia, mapa, seguridad, instalaciones), páginas y API por slug (`/course/:slug`, `/course/:slug/results/...`), y selector de curso en admin/campo.
-- Asociar cada evento/edición a un `courseSlug`/`courseId` y filtrar resultados/historial por curso; evitar asumir un único curso en UI, enlaces, sync y stats.
-- Índice/listado público de cursos (`/courses` o equivalente) y navegación entre cursos.
-- Migración compatible: eventos existentes sin `courseSlug` se asignan al curso por defecto.
+**Completado (PR-5KV-15 — multi-recorrido / multi-evento)**
+- Config multi-curso (`course-config.json` con `defaultCourseSlug` + `courses[]`) y API por slug (`/api/5k-verde/courses`, `/api/5k-verde/course/:slug`).
+- `courseSlug` en modelo/sync/DTO/API de eventos; filtros por curso en results/summary/latest.
+- Rutas canónicas por curso (`/course/:slug`, `/course/:slug/results/...`) y página `/courses`.
+- Compatibilidad: eventos sin `courseSlug` usan el curso por defecto en lectura/UI; sync nuevo guarda `courseSlug`.
+
+**Seguimiento (post PR-5KV-15)**
+- Selector de curso completo en admin/campo (UI avanzada).
+- Backfill DB opcional para eventos antiguos sin `courseSlug`.
+- Unificar navegación/branding cuando haya más de un curso publicado.
+
 
 ## 1. Resumen
 
