@@ -786,7 +786,7 @@ const DRAFT_KEY = 'draft_5k_verde_v1';
 let fieldCourses = [];
 
 function loadDraft() {
-  const empty = { draftId: `draft_${Date.now()}`, editionNumber: 1, date: new Date().toISOString().slice(0,10), courseId: '', locationName: '5K Verde', distanceKm: 5, volunteersCount: 0, notes: '', finishers: [] };
+  const empty = { draftId: `draft_${Date.now()}`, editionNumber: 1, date: new Date().toISOString().slice(0,10), courseSlug: currentCourseSlug(), courseId: '', locationName: '5K Verde', distanceKm: 5, volunteersCount: 0, notes: '', finishers: [] };
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return empty;
@@ -832,13 +832,13 @@ async function loadFieldCourses() {
     const match = fieldCourses.find((c) => c.id === d.courseId)
       || fieldCourses.find((c) => c.name === d.locationName || c.locationName === d.locationName);
     if (match) {
-      d.courseId = match.id;
+      d.courseSlug = match.slug || match.id; d.courseId = match.id;
       d.locationName = match.locationName;
       d.distanceKm = match.distanceKm;
       saveDraft(d);
-    } else if (!d.courseId && (!d.locationName || d.locationName === '5K Verde')) {
+    } else if (!d.courseSlug && !d.courseId && (!d.locationName || d.locationName === '5K Verde')) {
       const first = fieldCourses[0];
-      d.courseId = first.id;
+      d.courseSlug = first.slug || first.id; d.courseId = first.id;
       d.locationName = first.locationName;
       d.distanceKm = first.distanceKm;
       saveDraft(d);
