@@ -158,14 +158,20 @@ export function createPublicRoutes(deps = {}) {
     });
   });
 
-  router.get('/summary', async (_req, res) => {
+  router.get('/summary', async (req, res) => {
     try {
-      const [latest, totalEvents, totalRunners] = await Promise.all([
-        eventsRepo.findLatestLean(),
-        eventsRepo.countEvents(),
-        usersRepo.countUsers(),
-      ]);
-      const all = await eventsRepo.findAllTimeSeconds();
+      const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase();
+      let latest = await eventsRepo.findLatestLean();
+      let all = await eventsRepo.findAllTimeSeconds();
+      let totalEvents = await eventsRepo.countEvents();
+      if (courseSlug) {
+        const allEvents = await eventsRepo.listEventsLean();
+        const filtered = allEvents.filter((ev) => String(ev.courseSlug || 'ciudad-real-playa-park').toLowerCase() === courseSlug);
+        latest = filtered[0] || null;
+        totalEvents = filtered.length;
+        all = filtered.map((ev) => ({ finishers: ev.finishers || [] }));
+      }
+      const totalRunners = await usersRepo.countUsers();
       let totalFinishes = 0;
       let recordSeconds = null;
       for (const ev of all) {
