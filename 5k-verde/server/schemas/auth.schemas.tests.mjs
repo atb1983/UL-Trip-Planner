@@ -23,5 +23,5 @@ test('registerSchema rejects invalid email, passwords and missing terms', () => 
 
 test('loginSchema accepts email and password', () => {
   assert.equal(loginSchema.safeParse({ email: 'runner@example.com', password: 'secret' }).success, true);
-  assert.equal(loginSchema.safeParse({ email: 'bad', password: 'secret' }).success, false);
+  assert.equal(loginSchema.safeParse({ email: 'ab', password: 'secret' }).success, false);
 });

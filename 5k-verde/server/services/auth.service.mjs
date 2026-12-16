@@ -89,8 +89,15 @@ export async function registerUser({ email, password }) {
 }
 
 export async function authenticateUser({ email, password }) {
-  const normalizedEmail = String(email || '').trim().toLowerCase();
-  const user = await usersRepo.findByEmailWithPassword(normalizedEmail);
+  const identifier = String(email || '').trim().toLowerCase();
+  let user = null;
+  if (identifier.includes('@')) {
+    user = await usersRepo.findByEmailWithPassword(identifier);
+  }
+  // Fallback for legacy accounts without email (runnerId login).
+  if (!user) {
+    user = await usersRepo.findByNormalizedRunnerIdWithPassword(identifier);
+  }
   if (!user) return null;
   const ok = await bcrypt.compare(String(password), String(user.passwordHash || ''));
   if (!ok) return null;
