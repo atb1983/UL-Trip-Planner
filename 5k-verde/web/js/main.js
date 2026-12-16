@@ -1,6 +1,6 @@
 import { filterAndSortFinishers } from './event-table.js';
 import { qrSvgDataUrl, qrPngDataUrl } from './qr.js';
-import { geojsonToLatLngs, parseGpxTrack, decodePolyline } from './course-track.js';
+import { geojsonToLatLngs, parseGpxTrack, decodePolyline, cumulativeDistances, pointAtDistance } from './course-track.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -257,17 +257,40 @@ function initCourseMap(cfg) {
   const center = osm.center || { lat: 40.4168, lng: -3.7038 };
   const zoom = osm.zoom || 15;
   const map = window.L.map(el, { scrollWheelZoom: false }).setView([center.lat, center.lng], zoom);
-  window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19,
-    attribution: '&copy; OpenStreetMap contributors'
+    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
   }).addTo(map);
   document.addEventListener('fullscreenchange', () => map.invalidateSize());
   const bounds = [];
   const points = trackToLatLngs(osm.track);
   if (points.length >= 2) {
     try {
-      const line = window.L.polyline(points, { color: '#1f6a3a', weight: 5, opacity: 0.9 }).addTo(map);
+      window.L.polyline(points, { color: '#0b2a1b', weight: 9, opacity: 0.8 }).addTo(map);
+      const line = window.L.polyline(points, { color: '#b7ff4a', weight: 4.5, opacity: 0.98 }).addTo(map);
       if (line.getBounds && line.getBounds().isValid()) bounds.push(line.getBounds());
+      const cum = cumulativeDistances(points);
+      const total = cum[cum.length - 1] || 0;
+      const kmIcon = (km) => window.L.divIcon({
+        className: 'vk-km-marker',
+        html: `<span>${km}K</span>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
+      });
+      const arrowIcon = (bearing) => window.L.divIcon({
+        className: 'vk-route-arrow',
+        html: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2L20 21L12 16L4 21Z" fill="#ffffff" stroke="#16603a" stroke-width="2" stroke-linejoin="round" transform="rotate(${Number(bearing).toFixed(0)} 12 12)"/></svg>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9],
+      });
+      for (let km = 1; km * 1000 < total - 10; km++) {
+        const at = pointAtDistance(points, cum, km * 1000);
+        if (at) window.L.marker(at.point, { icon: kmIcon(km), interactive: false, keyboard: false }).addTo(map);
+      }
+      for (let dist = 300; dist < total - 80; dist += 500) {
+        const at = pointAtDistance(points, cum, dist);
+        if (at) window.L.marker(at.point, { icon: arrowIcon(at.bearing), interactive: false, keyboard: false }).addTo(map);
+      }
     } catch {}
   }
   const addMarker = (pt, label) => {
