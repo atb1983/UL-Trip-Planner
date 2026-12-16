@@ -7,6 +7,7 @@ import { eventsRepo } from '../repositories/events.repo.mjs';
 import { usersRepo } from '../repositories/users.repo.mjs';
 import { createSimpleRateLimit } from '../middleware/rate-limit.mjs';
 import { createRateLimitStore } from '../middleware/rate-limit-store.mjs';
+import { logFiveKEvent } from '../services/log.service.mjs';
 import { verifyTurnstileToken } from '../services/turnstile.service.mjs';
 import { courseConfigSchema } from '../schemas/course-config.schemas.mjs';
 import { nextMilestone, milestone } from '../services/stats.service.mjs';
@@ -216,8 +217,10 @@ export function createPublicRoutes(deps = {}) {
           message: parsed.data.message || '',
         });
       }
+      logFiveKEvent('volunteer.submitted', { submitted: true });
       return res.json({ ok: true });
     } catch {
+      logFiveKEvent('volunteer.failed', { code: 'VOLUNTEER_FAILED' });
       return res.status(500).json({ ok: false, error: 'VOLUNTEER_FAILED' });
     }
   });

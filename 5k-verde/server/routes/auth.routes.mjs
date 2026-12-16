@@ -19,6 +19,7 @@ import {
 } from '../services/auth.service.mjs';
 import { usersRepo } from '../repositories/users.repo.mjs';
 import { walletAvailability, walletBaseUrl, buildGoogleWalletSaveUrl, createApplePass } from '../services/wallet.service.mjs';
+import { logFiveKEvent } from '../services/log.service.mjs';
 
 const COOKIE = '5kverde_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
@@ -90,7 +91,11 @@ export function createAuthRoutes(deps = {}) {
       return res.status(201).json({ ok: true, user: publicUser(user) });
     } catch (err) {
       if (err?.code === 'RUNNER_ID_TAKEN') return res.status(409).json({ ok: false, error: 'RUNNER_ID_TAKEN' });
-      if (String(err?.message) === 'JWT_SECRET_MISSING') return res.status(500).json({ ok: false, error: 'AUTH_CONFIG_ERROR' });
+      if (String(err?.message) === 'JWT_SECRET_MISSING') {
+        logFiveKEvent('auth.register_failed', { code: 'AUTH_CONFIG_ERROR' });
+        return res.status(500).json({ ok: false, error: 'AUTH_CONFIG_ERROR' });
+      }
+      logFiveKEvent('auth.register_failed', { code: 'REGISTER_FAILED' });
       return res.status(500).json({ ok: false, error: 'REGISTER_FAILED' });
     }
   });
@@ -100,11 +105,18 @@ export function createAuthRoutes(deps = {}) {
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
     try {
       const user = await authenticateUser(parsed.data);
-      if (!user) return res.status(401).json({ ok: false, error: 'INVALID_CREDENTIALS' });
+      if (!user) {
+        logFiveKEvent('auth.login_rejected', { code: 'INVALID_CREDENTIALS' });
+        return res.status(401).json({ ok: false, error: 'INVALID_CREDENTIALS' });
+      }
       res.cookie(COOKIE, sessionPayload(user, env), cookieOptions(env));
       return res.json({ ok: true, user: publicUser(user) });
     } catch (err) {
-      if (String(err?.message) === 'JWT_SECRET_MISSING') return res.status(500).json({ ok: false, error: 'AUTH_CONFIG_ERROR' });
+      if (String(err?.message) === 'JWT_SECRET_MISSING') {
+        logFiveKEvent('auth.login_failed', { code: 'AUTH_CONFIG_ERROR' });
+        return res.status(500).json({ ok: false, error: 'AUTH_CONFIG_ERROR' });
+      }
+      logFiveKEvent('auth.login_failed', { code: 'LOGIN_FAILED' });
       return res.status(500).json({ ok: false, error: 'LOGIN_FAILED' });
     }
   });
@@ -130,7 +142,8 @@ export function createAuthRoutes(deps = {}) {
         });
       }
     } catch {
-      // swallow - generic response
+      // swallow - generic response; log only a safe code
+      logFiveKEvent('auth.reset_email_failed', { code: 'SEND_FAILED' });
     }
     return res.status(200).json({ ok: true });
   });
@@ -140,9 +153,13 @@ export function createAuthRoutes(deps = {}) {
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
     try {
       const user = await resetPasswordWithToken(parsed.data);
-      if (!user) return res.status(400).json({ ok: false, error: 'INVALID_OR_EXPIRED_TOKEN' });
+      if (!user) {
+        logFiveKEvent('auth.reset_rejected', { code: 'INVALID_OR_EXPIRED_TOKEN' });
+        return res.status(400).json({ ok: false, error: 'INVALID_OR_EXPIRED_TOKEN' });
+      }
       return res.json({ ok: true });
     } catch {
+      logFiveKEvent('auth.reset_failed', { code: 'RESET_FAILED' });
       return res.status(500).json({ ok: false, error: 'RESET_FAILED' });
     }
   });
