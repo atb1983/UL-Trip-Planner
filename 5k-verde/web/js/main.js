@@ -111,6 +111,13 @@ async function loadEventDetail() {
     const data = await fetchJson(url);
     const ev = data.event;
     title.textContent = `5K Verde #${ev.editionNumber} · ${fmtDate(ev.date)}`;
+    const courseName = $('event-course-name');
+    if (courseName) {
+      const distance = Number(ev.distanceKm) > 0 ? ` (${Number(ev.distanceKm)} km)` : '';
+      courseName.textContent = `${ev.locationName || '5K Verde'}${distance}`;
+    }
+    const courseLink = $('event-course-link');
+    if (courseLink) courseLink.setAttribute('href', '/5k-verde/course');
     _eventFinishers = ev.finishers || [];
     renderEventRows(tbody);
   } catch {

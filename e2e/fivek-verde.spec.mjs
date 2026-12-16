@@ -46,7 +46,7 @@ function createFixtureApp() {
   app.get('/api/5k-verde/results', (_req, res) => res.json({ ok: true, results: EVENT_SUMMARY }));
   app.get('/api/5k-verde/results/:date', (req, res) => {
     if (req.params.date !== '2026-01-03') return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
-    return res.json({ ok: true, event: { editionNumber: 42, date: '2026-01-03T09:00:00.000Z', finishers: FINISHERS } });
+    return res.json({ ok: true, event: { editionNumber: 42, date: '2026-01-03T09:00:00.000Z', locationName: 'Ciudad Real - Playa Park', distanceKm: 5, finishers: FINISHERS } });
   });
   app.get('/api/auth/csrf', (_req, res) => res.json({ token: 'e2e-csrf-token' }));
   app.post('/api/5k-verde/auth/register', (req, res) => {
@@ -121,6 +121,9 @@ test.use({ serviceWorkers: 'block' });
 test('5K event detail supports help, compact density, search and time sorting', async ({ page }) => {
   await page.goto(`${base}/5k-verde/results/2026-01-03/`);
   await expect(page.locator('#event-title')).toContainText('#42');
+  await expect(page.locator('#event-course-name')).toContainText('Ciudad Real - Playa Park (5 km)');
+  await expect(page.locator('#event-course-link')).toHaveText('Ver recorrido');
+  await expect(page.locator('#event-course-link')).toHaveAttribute('href', '/5k-verde/course');
   await expect(page.locator('#results-tbody tr')).toHaveCount(3);
   await expect(page.locator('#results-tbody')).toContainText('Ana Uno');
 
