@@ -11,6 +11,7 @@ import { eventsRepo } from '../repositories/events.repo.mjs';
 import { usersRepo } from '../repositories/users.repo.mjs';
 import { auditRepo } from '../repositories/audit.repo.mjs';
 import { logFiveKEvent } from '../services/log.service.mjs';
+import { seedSimulatedRunners } from '../services/simulate.service.mjs';
 
 const verifyPinSchema = z.object({
   pin: z.string().min(1).max(100),
@@ -75,13 +76,24 @@ export function createFieldRoutes(deps = {}) {
         idempotent: !!result.idempotent,
         finishers: Array.isArray(parsed.data.finishers) ? parsed.data.finishers.length : 0,
       });
-      return res.status(result.idempotent ? 200 : 201).json({ ok: true, idempotent: result.idempotent, event: { editionNumber: result.event.editionNumber, date: result.event.date } });
+      return res.status(result.idempotent || result.corrected ? 200 : 201).json({ ok: true, idempotent: result.idempotent, corrected: !!result.corrected, event: { editionNumber: result.event.editionNumber, date: result.event.date } });
     } catch (err) {
       const code = String(err?.code || err?.message || 'SYNC_FAILED');
       const safeCode = ['EDITION_CONFLICT', 'DRAFT_CONFLICT', 'DUPLICATE_POSITION', 'DUPLICATE_RUNNER'].includes(code) ? code : 'SYNC_FAILED';
       logFiveKEvent('field.sync_failed', { code: safeCode });
       const status = ['EDITION_CONFLICT', 'DRAFT_CONFLICT', 'DUPLICATE_POSITION', 'DUPLICATE_RUNNER'].includes(code) ? 409 : 500;
       return res.status(status).json({ ok: false, error: code });
+    }
+  });
+
+  router.post('/admin/simulate-runners', requireAdminFieldAuth, adminLimit, async (_req, res) => {
+    try {
+      const result = await seedSimulatedRunners();
+      return res.json({ ok: true, runners: result.runners });
+    } catch (err) {
+      if (err?.code === 'SIM_ID_CONFLICT') return res.status(409).json({ ok: false, error: 'SIM_ID_CONFLICT' });
+      logFiveKEvent('admin.simulate_runners_failed', { code: 'SIMULATE_RUNNERS_FAILED' });
+      return res.status(500).json({ ok: false, error: 'SIMULATE_RUNNERS_FAILED' });
     }
   });
 
@@ -118,7 +130,7 @@ export function createFieldRoutes(deps = {}) {
           targetType: 'event',
           targetId: String(editionNumber),
           summary: `Admin corrected event #${editionNumber}`,
-          metadata: { finishers: ev.finishers.length, recalc: stats },
+          metadata: { finishers: ev.finishers.length, recalc: stats, eventDate: ev.date.toISOString().slice(0, 10) },
         });
       } catch {
         // audit failure should not hide the saved event
@@ -141,19 +153,33 @@ export function createFieldRoutes(deps = {}) {
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_QUERY' });
     try {
       const logs = await auditRepo.listRecent(parsed.data.limit);
+      const validDate = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? String(value) : null);
+      const missingEditions = [...new Set(logs
+        .filter((log) => log.targetType === 'event' && /^\d+$/.test(String(log.targetId || '')) && !validDate(log.metadata?.eventDate))
+        .map((log) => Number(log.targetId)))];
+      const events = missingEditions.length
+        ? await Promise.all(missingEditions.map((edition) => eventsRepo.findByEditionNumberLean(edition).catch(() => null)))
+        : [];
+      const dateByEdition = new Map(events.filter(Boolean).map((ev) => [Number(ev.editionNumber), new Date(ev.date).toISOString().slice(0, 10)]));
       return res.json({
         ok: true,
-        logs: logs.map((log) => ({
-          id: String(log._id || ''),
-          createdAt: log.createdAt || null,
-          actorType: log.actorType || '',
-          actorRunnerId: log.actorRunnerId || '',
-          action: log.action || '',
-          targetType: log.targetType || '',
-          targetId: log.targetId || '',
-          summary: log.summary || '',
-          metadata: log.metadata || {},
-        })),
+        logs: logs.map((log) => {
+          const eventDate = validDate(log.metadata?.eventDate)
+            || (log.targetType === 'event' ? dateByEdition.get(Number(log.targetId)) : null);
+          return {
+            id: String(log._id || ''),
+            createdAt: log.createdAt || null,
+            actorType: log.actorType || '',
+            actorRunnerId: log.actorRunnerId || '',
+            action: log.action || '',
+            targetType: log.targetType || '',
+            targetId: log.targetId || '',
+            summary: log.summary || '',
+            metadata: log.metadata || {},
+            eventDate: eventDate || null,
+            url: eventDate ? `/5k-verde/results/${eventDate}/` : null,
+          };
+        }),
       });
     } catch {
       logFiveKEvent('admin.audit_failed', { code: 'AUDIT_LOGS_FAILED' });

@@ -18,6 +18,17 @@ export function createUsersRepo(Model = FiveKVerdeUser) {
       const doc = await Model.create(data);
       return typeof doc?.toObject === 'function' ? doc.toObject() : doc;
     },
+    upsertSimulatedRunner(data) {
+      const { runnerId, normalizedRunnerId, passwordHash, ...profile } = data;
+      return Model.findOneAndUpdate(
+        { normalizedRunnerId, simulated: true },
+        {
+          $set: profile,
+          $setOnInsert: { runnerId, normalizedRunnerId, passwordHash, simulated: true },
+        },
+        { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+      ).lean();
+    },
     updateProfile(normalizedRunnerId, update) {
       return Model.findOneAndUpdate(
         { normalizedRunnerId },

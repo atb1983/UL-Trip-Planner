@@ -18,8 +18,8 @@ export function recalcStatsFromEvents({ events, users }) {
   const byId = new Map(users.map((u) => [String(u._id || u.id), u]));
 
   for (const u of users) {
-    u.totalRuns = 0;
-    u.pbSeconds = null;
+    u.totalRuns = Number(u.simulatedBaseRuns || 0);
+    u.pbSeconds = typeof u.simulatedBasePbSeconds === 'number' ? u.simulatedBasePbSeconds : null;
     u.pbEventNumber = null;
     u.bestPosition = null;
     u.bestAgeGrade = null;

@@ -82,7 +82,9 @@ function renderEventRows(tbody) {
     const badges = `${f.isFirstTimer ? ' <span class="vk-badge">First Timer!</span>' : ''}${f.isPB ? ' <span class="vk-badge">New PB!</span>' : ''}`;
     const gender = f.gender ? `${esc(f.gender)}${f.genderPosition ? ` (${f.genderPosition}/${f.genderTotal || '?'})` : ''}` : '—';
     const age = f.ageGroup ? `${esc(f.ageGroup)}${f.ageGrade ? ` · ${Number(f.ageGrade).toFixed(2)}%` : ''}` : '—';
-    return `<tr><td>${f.position}</td><td>${name}${badges}<div class="vk-sub">${f.userTotalRunsAtEvent || 0} carreras</div></td><td>${gender}</td><td>${age}</td><td>${esc(f.club || '—')}</td><td>${fmtTime(f.timeSeconds)}</td></tr>`;
+    const totalRuns = Number(f.userTotalRunsAtEvent || 0);
+    const milestone = [10, 25, 50, 100, 250, 500].includes(totalRuns) ? ` <span class="vk-badge">Hito ${totalRuns}</span>` : '';
+    return `<tr><td>${f.position}</td><td>${name}${badges}${milestone}<div class="vk-sub">${totalRuns} carreras</div></td><td>${gender}</td><td>${age}</td><td>${esc(f.club || '—')}</td><td>${fmtTime(f.timeSeconds)}</td></tr>`;
   }).join('') : '<tr><td colspan="6">No hay resultados.</td></tr>';
 }
 
@@ -712,6 +714,20 @@ function loadDraft() {
   }
 }
 
+async function seedSimulatedRunners() {
+  const token = getFieldToken();
+  const csrf = await getCsrf();
+  const res = await fetch('/api/5k-verde/admin/simulate-runners', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, Authorization: `Bearer ${token}` },
+    body: JSON.stringify({}),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
 async function loadFieldCourses() {
   if (!$('field-auth-form')) return;
   try {
@@ -843,7 +859,19 @@ async function loadAuditLogs() {
       host.innerHTML = '<p class="vk-help">Sin registros de auditoría.</p>';
       return;
     }
-    host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Fecha</th><th>Acción</th><th>Resumen</th></tr></thead><tbody>${logs.map((log) => `<tr><td>${esc(fmtDateTime(log.createdAt))}</td><td>${esc(log.action || '—')}</td><td>${esc(log.summary || log.targetId || '—')}</td></tr>`).join('')}</tbody></table></div>`;
+    const rows = logs.map((log) => {
+      const url = typeof log.url === 'string' && /^\/5k-verde\/results\/\d{4}-\d{2}-\d{2}\/$/.test(log.url) ? log.url : '';
+      const summary = esc(log.summary || log.targetId || '—');
+      const summaryCell = url ? `<a href="${esc(url)}">${summary}</a>` : summary;
+      return `<tr${url ? ` class="vk-row-link" data-audit-url="${esc(url)}"` : ''}><td>${esc(fmtDateTime(log.createdAt))}</td><td>${esc(log.action || '—')}</td><td>${summaryCell}</td></tr>`;
+    }).join('');
+    host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Fecha</th><th>Acción</th><th>Resumen</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    host.querySelectorAll('tr[data-audit-url]').forEach((row) => {
+      row.addEventListener('click', (event) => {
+        if (event.target.closest('a, button')) return;
+        row.querySelector('a')?.click();
+      });
+    });
   } catch {
     if (requestId === auditRequest) host.innerHTML = '<p class="vk-help">No se pudo cargar la auditoría.</p>';
   }
@@ -1168,7 +1196,11 @@ async function syncDraft({ silent = false } = {}) {
     d.pendingSync = false;
     d.lastSyncedAt = new Date().toISOString();
     saveDraft(d);
-    if (msg) msg.textContent = data.idempotent ? 'Borrador ya sincronizado (idempotente).' : 'Resultados sincronizados correctamente.';
+    if (msg) msg.textContent = data.idempotent
+      ? 'Borrador ya sincronizado (idempotente).'
+      : data.corrected
+        ? 'Evento existente actualizado correctamente.'
+        : 'Resultados sincronizados correctamente.';
     if (getFieldScope() === 'admin') loadAuditLogs();
     return { ok: true };
   } catch (err) {
@@ -1245,12 +1277,23 @@ function bindField() {
     simulateBtn.addEventListener('click', async () => {
       const ok = await showDialog({
         title: 'Simular evento completado',
-        message: 'Se reemplazará el borrador actual por 8 corredores ficticios (SIM01–SIM08) con tiempos de prueba. Después podrás revisar edición, fecha y recorrido antes de subir el evento.',
+        message: 'Se reemplazará el borrador actual por 8 corredores ficticios (SIM01–SIM08) con perfiles de prueba: género, edad, categoría, club, marcas y hitos. Después podrás revisar edición, fecha y recorrido antes de subir el evento.',
         confirmText: 'Simular evento',
         danger: true,
       });
       if (!ok) return;
-      applySimulatedEvent();
+      try {
+        simulateBtn.disabled = true;
+        await seedSimulatedRunners();
+        applySimulatedEvent();
+      } catch (err) {
+        const text = String(err?.message || '') === 'SIM_ID_CONFLICT'
+          ? 'Los IDs SIM01–SIM08 ya existen como cuentas reales. Cambia esos IDs antes de simular.'
+          : 'No se pudieron preparar los corredores simulados. Comprueba la conexión e inténtalo de nuevo.';
+        void showDialog({ title: 'No se pudo simular', message: text, confirmText: 'Aceptar', showCancel: false });
+      } finally {
+        simulateBtn.disabled = false;
+      }
     });
   }
   updateFieldTools();

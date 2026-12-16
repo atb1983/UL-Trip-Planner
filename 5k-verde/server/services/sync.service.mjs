@@ -100,24 +100,68 @@ export function buildFinisherDocs(finishersInput, usersByNorm, distanceKm) {
     });
 }
 
+function buildFinishersForPayload(payload, users) {
+  const finishersInput = Array.isArray(payload.finishers) ? payload.finishers : [];
+  const byNorm = new Map(users.map((u) => [String(u.normalizedRunnerId), u]));
+  const distanceKm = payload.distanceKm || 5;
+  return { distanceKm, finishers: buildFinisherDocs(finishersInput, byNorm, distanceKm) };
+}
+
 export async function syncEventDraft(payload, actor = {}) {
   const editionNumber = Number(payload.editionNumber);
   const existing = await eventsRepo.findByEditionNumber(editionNumber);
+
   if (existing) {
-    if (payload.draftId && existing.draftId && existing.draftId === payload.draftId) {
-      if (existing.draftFingerprint) {
-        const incoming = draftFingerprint(payload);
-        if (existing.draftFingerprint !== incoming) {
-          const err = new Error('DRAFT_CONFLICT');
-          err.code = 'DRAFT_CONFLICT';
-          throw err;
-        }
+    const sameDraft = Boolean(payload.draftId && existing.draftId && existing.draftId === payload.draftId);
+    if (sameDraft && existing.draftFingerprint) {
+      const incoming = draftFingerprint(payload);
+      if (existing.draftFingerprint === incoming) return { event: existing.toObject(), idempotent: true };
+      if (actor.scope !== 'admin') {
+        const err = new Error('DRAFT_CONFLICT');
+        err.code = 'DRAFT_CONFLICT';
+        throw err;
       }
+    } else if (!sameDraft && actor.scope !== 'admin') {
+      const err = new Error('EDITION_CONFLICT');
+      err.code = 'EDITION_CONFLICT';
+      throw err;
+    } else if (sameDraft && !existing.draftFingerprint) {
       return { event: existing.toObject(), idempotent: true };
     }
-    const err = new Error('EDITION_CONFLICT');
-    err.code = 'EDITION_CONFLICT';
-    throw err;
+
+    // Admins may correct an existing edition from the field draft; volunteers stay protected.
+    const finishersInput = Array.isArray(payload.finishers) ? payload.finishers : [];
+    const runnerIds = assertUniqueFinishers(finishersInput);
+    const users = await usersRepo.findByNormalizedRunnerIds(runnerIds);
+    const { distanceKm, finishers } = buildFinishersForPayload(payload, users);
+    existing.date = new Date(payload.date);
+    existing.timezone = payload.timezone || existing.timezone || 'Europe/Madrid';
+    existing.locationName = payload.locationName || existing.locationName;
+    existing.distanceKm = distanceKm;
+    existing.volunteersCount = payload.volunteersCount ?? existing.volunteersCount ?? 0;
+    existing.recordedByRunnerId = payload.recordedByRunnerId || actor.runnerId || existing.recordedByRunnerId || '';
+    existing.notes = payload.notes || '';
+    existing.draftId = payload.draftId || existing.draftId || null;
+    existing.draftFingerprint = payload.draftId ? draftFingerprint(payload) : existing.draftFingerprint;
+    existing.finishers = finishers;
+    existing.status = 'corrected';
+    await eventsRepo.saveEvent(existing);
+    await recalcAllStats();
+    const saved = await eventsRepo.findByEditionNumberLean(editionNumber);
+    try {
+      await FiveKVerdeAuditLog.create({
+        actorType: 'admin',
+        actorRunnerId: actor.runnerId || '',
+        action: 'event.correct',
+        targetType: 'event',
+        targetId: String(editionNumber),
+        summary: `Admin corrected event #${editionNumber}`,
+        metadata: { finishers: finishers.length, eventDate: new Date(payload.date).toISOString().slice(0, 10), via: 'sync' },
+      });
+    } catch {
+      // audit failure should not hide the saved event
+    }
+    return { event: saved || existing.toObject(), idempotent: false, corrected: true };
   }
 
   // Reject draftId reuse for a different edition.
@@ -133,9 +177,7 @@ export async function syncEventDraft(payload, actor = {}) {
   const finishersInput = Array.isArray(payload.finishers) ? payload.finishers : [];
   const runnerIds = assertUniqueFinishers(finishersInput);
   const users = await usersRepo.findByNormalizedRunnerIds(runnerIds);
-  const byNorm = new Map(users.map((u) => [String(u.normalizedRunnerId), u]));
-  const distanceKm = payload.distanceKm || 5;
-  const finishers = buildFinisherDocs(finishersInput, byNorm, distanceKm);
+  const { distanceKm, finishers } = buildFinishersForPayload(payload, users);
 
   const event = await eventsRepo.createEvent({
     editionNumber,
@@ -164,7 +206,7 @@ export async function syncEventDraft(payload, actor = {}) {
       targetType: 'event',
       targetId: String(event.editionNumber),
       summary: `Synced event #${event.editionNumber}`,
-      metadata: { draftId: payload.draftId || null, finishers: finishers.length },
+      metadata: { draftId: payload.draftId || null, finishers: finishers.length, eventDate: new Date(event.date).toISOString().slice(0, 10) },
     });
   } catch {
     // audit failure should not hide the saved event

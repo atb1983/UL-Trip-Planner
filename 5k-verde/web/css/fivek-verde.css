@@ -286,6 +286,8 @@ a:hover { color: var(--green-950); }
 .vk-dialog h2 { margin-top: 0; }
 .vk-dialog p { white-space: pre-line; }
 body.vk-dialog-open { overflow: hidden; }
+.vk-row-link { cursor: pointer; }
+.vk-row-link:hover td { background: rgba(31, 122, 69, 0.06); }
 .vk-actions {
   display: flex;
   flex-wrap: wrap;
