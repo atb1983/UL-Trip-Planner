@@ -30,6 +30,10 @@ test('5K Verde router validates bad payloads without DB', async () => {
     const pin = await fetch(`${base}/api/5k-verde/volunteer-auth/verify`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     assert.equal(pin.status, 400);
 
+    const unconfiguredPin = await fetch(`${base}/api/5k-verde/volunteer-auth/verify`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: '1234' }) });
+    assert.equal(unconfiguredPin.status, 503);
+    assert.equal((await unconfiguredPin.json()).error, 'FIELD_AUTH_NOT_CONFIGURED');
+
     const vol = await fetch(`${base}/api/5k-verde/volunteer`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     assert.equal(vol.status, 400);
 
