@@ -36,4 +36,6 @@ const schema = new mongoose.Schema({
   status: { type: String, enum: ['published', 'corrected'], default: 'published' },
 }, { timestamps: true });
 
+schema.index({ date: -1, editionNumber: -1 });
+
 export const FiveKVerdeEvent = mongoose.models.FiveKVerdeEvent || mongoose.model('FiveKVerdeEvent', schema, 'fivek_verde_events');

@@ -24,4 +24,7 @@ const schema = new mongoose.Schema({
   resetPasswordExpiresAt: { type: Date, default: null, select: false },
 }, { timestamps: true });
 
+schema.index({ email: 1 });
+schema.index({ simulated: 1 });
+
 export const FiveKVerdeUser = mongoose.models.FiveKVerdeUser || mongoose.model('FiveKVerdeUser', schema, 'fivek_verde_users');

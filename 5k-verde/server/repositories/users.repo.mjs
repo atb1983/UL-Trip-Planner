@@ -24,9 +24,9 @@ export function createUsersRepo(Model = FiveKVerdeUser) {
         { normalizedRunnerId, simulated: true },
         {
           $set: profile,
-          $setOnInsert: { runnerId, normalizedRunnerId, passwordHash, simulated: true },
+          $setOnInsert: { runnerId, normalizedRunnerId, passwordHash },
         },
-        { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+        { upsert: true, returnDocument: 'after', runValidators: true, setDefaultsOnInsert: true }
       ).lean();
     },
     updateProfile(normalizedRunnerId, update) {

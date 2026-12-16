@@ -10,4 +10,7 @@ const schema = new mongoose.Schema({
   metadata: { type: Object, default: {} },
 }, { timestamps: { createdAt: true, updatedAt: false } });
 
+schema.index({ createdAt: -1 });
+schema.index({ targetType: 1, targetId: 1 });
+
 export const FiveKVerdeAuditLog = mongoose.models.FiveKVerdeAuditLog || mongoose.model('FiveKVerdeAuditLog', schema, 'fivek_verde_audit_logs');
