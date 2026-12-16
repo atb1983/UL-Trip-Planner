@@ -124,51 +124,48 @@ function catalogChipFor(html, layer) {
   return at === -1 ? null : html.slice(at, at + 120);
 }
 
-test('recommended: a required layer with no in-band hit answers with the OWNED off-band item — in the cell and in the pack summary', () => {
+test('recommended (safe mode): a required layer with no in-band hit is a GAP — the owned off-band item is not reused', () => {
   const html = render([HOODY, PARKA]);
 
-  const reuse = reuseChipFor(html, 'static');
-  assert.ok(reuse !== null,
-    'the required Camp layer is drawn with the owned off-band item as a reuse chip');
-  assert.equal(reuse.name, 'Down Parka',
-    'that reuse chip names the owned item, not a catalog pick');
-  // Every band either hits the owned item (bands 0–2 / <0) or reuses it, and a
-  // SAFE reuse blocks the purchase chip in `_cellHtml` — so the catalog chip
-  // for this layer must appear nowhere in the table.
-  assert.equal(catalogChipFor(html, 'static'), null,
-    'a SAFE reuse blocks the catalog chip for its layer everywhere in the table');
+  assert.equal(reuseChipFor(html, 'static'), null,
+    'the off-band Down Parka is not drawn as a reuse chip in Recommended');
+  assert.ok(catalogChipFor(html, 'static') !== null,
+    'the catalog gap suggestion answers the slot instead');
 
   const names = summaryNames(html);
   assert.ok(Array.isArray(names) && names.length > 0,
     'the Pack Summary rendered no item list — nothing was compared');
-  assert.ok(names.indexOf('Down Parka') !== -1,
-    'the Pack Summary carries the same owned item the cell shows (got ' + JSON.stringify(names) + ')');
-  assert.ok(names.indexOf(CATALOG_PICK) === -1,
-    'and not the NOT-IN-CLOSET catalog pick that reuse replaces (got ' + JSON.stringify(names) + ')');
+  assert.ok(names.indexOf(CATALOG_PICK) !== -1,
+    'the Pack Summary names the catalog gap pick (got ' + JSON.stringify(names) + ')');
+  assert.ok(names.indexOf('Down Parka') === -1,
+    'and does not pack the off-band owned item (got ' + JSON.stringify(names) + ')');
 });
 
-test('recommended: without the owned item the SAME slot is the catalog pick and the pack weighs less — so the half above cannot pass by projection being empty', () => {
+test('recommended (safe mode): owning an off-band item changes neither the answer nor the weight — no band jumping', () => {
   const withParka = render([HOODY, PARKA]);
   const without = render([HOODY]);
 
-  // The cell half of the same two-sided claim: with nothing owned the slot is
-  // a genuine gap, so the catalog chip is drawn there.
-  assert.ok(catalogChipFor(without, 'static') !== null,
-    'with nothing owned for the layer the cell draws the catalog chip');
-  assert.equal(catalogChipFor(withParka, 'static'), null,
-    'owning the item is what removes that chip');
+  assert.ok(catalogChipFor(withParka, 'static') !== null
+    && catalogChipFor(without, 'static') !== null,
+    'both closets draw the same catalog gap chip for the off-band Camp layer');
+  assert.equal(reuseChipFor(withParka, 'static'), null,
+    'and neither draws the off-band parka as a reuse');
 
+  const withNames = summaryNames(withParka);
   const withoutNames = summaryNames(without);
+  assert.ok(Array.isArray(withNames) && withNames.indexOf(CATALOG_PICK) !== -1,
+    'the summary with the off-band parka names the catalog pick (got ' + JSON.stringify(withNames) + ')');
   assert.ok(Array.isArray(withoutNames) && withoutNames.indexOf(CATALOG_PICK) !== -1,
-    'with nothing owned for the layer the summary names the catalog pick (got '
-      + JSON.stringify(withoutNames) + ')');
+    'and so does the summary without it (got ' + JSON.stringify(withoutNames) + ')');
+  assert.ok(withNames.indexOf('Down Parka') === -1,
+    'the off-band parka is never packed in Recommended');
 
   const wWith = summaryWeightG(withParka);
   const wWithout = summaryWeightG(without);
   assert.ok(wWith !== null && wWithout !== null,
     'the summary weight readout did not render (got ' + wWith + ' / ' + wWithout + ')');
-  assert.ok(wWith > wWithout,
-    'the owned item is what the simulator packs, so the same weather weighs more with it (got '
+  assert.equal(wWith, wWithout,
+    'the off-band owned item adds no weight, because it is not part of the answer (got '
       + wWith + ' g vs ' + wWithout + ' g)');
 });
 
@@ -267,12 +264,12 @@ test('one source of truth: the pack strategy pick and the matrix cell name the S
     'and the wrong-activity Trekking shoes are not drawn for this trip');
 
   const stat = packPickFor('insulation', 'static');
-  assert.ok(stat && stat.name === 'Black and Blue Gloves Thick Winter Fleece Very Warm' && stat.reuse === true,
-    'the pack answers the required Static slot with the same band-matched reuse the matrix does (got ' + JSON.stringify(stat) + ')');
-  const staticReuse = reuseChipFor(html, 'static');
-  assert.ok(staticReuse !== null, 'the matrix draws the Static cell as a reuse chip');
-  assert.equal(staticReuse.name, stat.name,
-    'the matrix Static reuse names the same item the pack pick names');
+  assert.equal(stat, null,
+    'Recommended refuses the band-matched wrong-activity Static reuse — the pack has no owned answer for that slot');
+  assert.equal(reuseChipFor(html, 'static'), null,
+    'and the matrix draws no Static reuse chip either');
+  assert.match(html, /data-chip-sug="[^"]+" data-chip-layer="static"/,
+    'the catalog gap suggestion answers the Static cell instead of borrowed gear');
 });
 
 /** The cold-band pair from the report: an owned head hat covers `acc`, an
@@ -329,14 +326,12 @@ test('one source of truth: cold-band Neck and any-temp Shoes match between the m
     'and does not draw it as a reuse chip');
 
   const neck = packPickForCold('accessory', 'acc', 'Neck');
-  assert.ok(neck && neck.name === 'Blue Neck Warmer Merino' && neck.reuse === true,
-    'the pack answers the Neck slot with the owned warm-rated neck warmer as reuse (got ' + JSON.stringify(neck) + ')');
-  const neckReuse = reuseChipFor(html, 'acc');
-  assert.ok(neckReuse !== null, 'the matrix Neck cell draws its reuse chip');
-  assert.equal(neckReuse.name, neck.name,
-    'the matrix Neck reuse names the same item the pack pick names');
-  assert.equal(html.indexOf('data-chip-sug="Buff / Neck Gaiter"'), -1,
-    'and the owned reuse suppresses the Buff / Neck Gaiter placeholder suggestion');
+  assert.equal(neck, null,
+    'Recommended refuses the warm-rated off-band Neck reuse — the pack has no owned answer for it');
+  assert.equal(reuseChipFor(html, 'acc'), null,
+    'and the matrix Neck cell draws no reuse chip for the warm-rated neck warmer');
+  assert.ok(html.indexOf('data-chip-sug="Buff / Neck Gaiter"') !== -1,
+    'the catalog Buff / Neck Gaiter suggestion answers the cold Neck gap');
 });
 
 /** Render one trip band in Ultralight table view. */

@@ -118,11 +118,11 @@ export const HARNESS_END = '// ─── Test runner';
 /** One temperature per BAND (GearKit.TEMPS), not "a few": a band nobody swept
  *  is a band where a surface can leak.
  *  lt0 / range0_2 / range2_5 / range5_8 / range8_12 / range12_15 / range15_18 / gt18 */
-export const TEMPS = [-2, 1, 4, 7, 10, 13, 16, 19, 22];
-/** Ultralight is swept on the cold / mid / warm band only: same catalog, a
- *  different pick policy, and the full axis for both modes doubles the panel
- *  mounts for very little extra coverage. */
-export const ULTRALIGHT_TEMPS = [-2, 10, 22];
+export const TEMPS = [-6, -2, 1, 4, 7, 10, 13, 16, 19, 22];
+/** Both modes are swept on EVERY band now: a one-band stretch exists only at an
+ *  adjacent band (a three-band sample missed the boundary cases where the
+ *  flexible Ultralight policy differs from the strict Recommended one). */
+export const ULTRALIGHT_TEMPS = TEMPS;
 export const SHAPES = ['day', 'overnight', 'multi'];
 
 /**
@@ -248,12 +248,13 @@ export const MIN_PLANNED_CATEGORIES = 8;
  *  report agreement. A floor larger than zero because "the pack agrees with the
  *  optimizer" is trivially true of no rows: a `_recChecklistName` that came back
  *  empty, a closet the promotion no longer reads, or a fixture that stopped
- *  asking for an owned item would all make the half a rubber stamp. The fixture
- *  yields 108 owned rows today and the sweep COMPARES 72 of them (the rest are
- *  the documented exemptions: the token-vs-forecast split, the pack detector's
- *  lack of a mode), so the floor of 60 has room to fall while still failing a
- *  sweep that stopped comparing. */
-export const MIN_OWNED_ROWS = 60;
+ *  asking for an owned item would all make the half a rubber stamp. Under
+ *  strict Recommended (no off-band owned promotion; user direction 2026-12-16)
+ *  and the per-mode Ultralight sweep, the fixture compares 72 owned rows today
+ *  (the rest are the documented token-vs-forecast magnitude exemptions). The
+ *  floor of 48 has room to fall while still failing a sweep that stopped
+ *  comparing. */
+export const MIN_OWNED_ROWS = 48;
 
 /** The closet both surfaces are given: owned Clothing layers (so the
  *  owned-vs-suggested interaction is exercised) and nothing else — the other
@@ -439,11 +440,10 @@ export function compareScenario(input) {
   // (§12b/§12c: food and water are a load, not gear). `siblingExempt` marks a
   // scenario where the two surfaces were never given the same question: the
   // pack's detector has NO mode input (its own contract is the recommended
-  // plan, see the header), so an Ultralight scenario compares the ultralight
-  // panel against the recommended pack; and a bare weather TOKEN on the
-  // simulator side vs the forecast NUMBERS the pack gets is the documented
-  // magnitude split. A surface cannot be asked to match an answer for an input
-  // it never received.
+  // plan, see the header), so both modes now receive the same mode and are
+  // compared; only a bare weather TOKEN on the simulator side vs the forecast
+  // NUMBERS the pack gets remains exempt as the documented magnitude split. A
+  // surface cannot be asked to match an answer for an input it never received.
   const packOwned = input.packOwned || [];
   const packPacked = input.packPacked || [];
   const panelAnswerNames = input.panelAnswerNames || [];
@@ -786,11 +786,8 @@ export function packRowsFor(sb, scenario) {
   // The pack's default mode is `recommended` (an absent key resolves to it), but
   // this sweep is still a RECOMMENDED-mode parity claim stated explicitly - it
   // asks whether the rows the pack names are the ones the engine recommends for
-  // that scenario - so it states the mode it audits. Without it the audit
-  // compared a weather-independent list against a per-scenario plan and
-  // reported 48 phantom findings (every scenario naming the trip's own
-  // Insulation row, which no plan for that band contains).
-  sb.__store.td_gear_pack_strategy = 'recommended';
+  // that scenario - so it states the mode it audits (recommended or ultralight).
+  sb.__store.td_gear_pack_strategy = scenario.mode;
   sb.__wx = {
     tempLow: scenario.temp, tempHigh: scenario.temp + 8,
     rain: scenario.weather.rainPercent, windKmh: scenario.weather.windKmh,
@@ -930,9 +927,10 @@ export async function runGearParityAudit() {
     const planPanel = GK.strategyPlan(scenario.mode, {
       tempKey: band, activity: ACTIVITY, shape: scenario.shape, weather: panelCatalogInput,
     });
-    // The pack's mandatory detector has no mode input, so its own contract is
-    // the recommended plan.
-    const planPack = GK.strategyPlan('recommended', {
+    // The pack's detector reads the SAME mode from `td_gear_pack_strategy`
+    // (set per scenario in `packRowsFor`), so both modes are compared like for
+    // like now that Recommended is strict and Ultralight is the flexible mode.
+    const planPack = GK.strategyPlan(scenario.mode, {
       tempKey: band, activity: ACTIVITY, shape: scenario.shape,
       weather: { rainPercent: scenario.weather.rainPercent, windKmh: scenario.weather.windKmh },
     });
@@ -949,14 +947,11 @@ export async function runGearParityAudit() {
     const packPacked = packPackedNamesFor(pack, scenario);
     const packOwned = packPackedNamesFor(pack, scenario, true);
     const packedEntries = packPackedEntriesFor(pack, scenario);
-    // Why the sibling half may be skipped for this scenario — both are inputs
-    // the two surfaces were never given in common: the pack's detector has no
-    // mode (it answers the RECOMMENDED plan while an Ultralight scenario asks
-    // the panel the ultralight question), and a bare weather TOKEN on the
-    // simulator side vs the forecast NUMBERS the pack gets is the documented
-    // magnitude split.
-    const siblingExempt = scenario.mode !== 'recommended'
-      || (planNames.join('|') !== packPlanNames.join('|') && !scenario.weather.structured);
+    // The ONLY remaining sibling exemption is the documented magnitude split:
+    // a bare weather TOKEN on the simulator side vs the forecast NUMBERS the
+    // pack gets. Ultralight is compared like any other mode now that the pack
+    // is handed the scenario's mode.
+    const siblingExempt = (planNames.join('|') !== packPlanNames.join('|') && !scenario.weather.structured);
     // The requirement scope for the PANEL's own input (its ladder reads the
     // token — never the raw numbers — so a severity pick promotes the ANSWER
     // without moving a requirement; the pack passes the forecast numbers). The
@@ -967,7 +962,7 @@ export async function runGearParityAudit() {
     // against the strategy projection instead (see the header + the helper).
     const isKitCat = !!(GK.isKit && GK.isKit(scenario.cat));
     const panelSpec = isKitCat ? null
-      : GK.requiredLayersForMode(scenario.cat, band, panelLadderToken, scenario.mode, scenario.shape);
+      : GK.requiredLayersForMode(scenario.cat, band, panelLadderToken, scenario.mode, scenario.shape, ACTIVITY);
     const kitPairs = isKitCat ? kitProjectionFor(GK, planPanel, scenario.cat) : null;
     if (kitPairs) kitChecked++;
 
@@ -978,7 +973,7 @@ export async function runGearParityAudit() {
     // satisfied by ONE member, so every member being unrendered is the finding,
     // while one member answering is enough.
     const absenceSpec = panelSpec
-      || GK.requiredLayersForMode(scenario.cat, band, panelLadderToken, scenario.mode, scenario.shape);
+      || GK.requiredLayersForMode(scenario.cat, band, panelLadderToken, scenario.mode, scenario.shape, ACTIVITY);
     // One entry per REQUIREMENT: a plain layer, or an `anyOf` group kept whole
     // (the group is satisfied by one member, so it is checked as one).
     const requiredLayers = (absenceSpec.req || []).map((l) => [l].concat());

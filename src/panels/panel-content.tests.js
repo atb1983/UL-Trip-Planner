@@ -12811,17 +12811,17 @@ async function runTests() {
         'the row badge still reads 5/5 required layers and names none of the optional ones (got: "' + warmBadge + '")');
 
       // 2. The scope is the REQUIREMENT, and weather is part of it: 30 °C in
-      //    the WIND requires a shell, so that cell is a real gap and the very
-      //    cold-rated Softshell IS offered there as a dashed, ⚠-flagged reuse
-      //    chip. The gloves cell, which the wind does not require, stays
-      //    empty — the same rule, one cell over. This pair is also what proves
-      //    the fill is alive and not silently deleted: the same closet answers
-      //    in one cell and stays quiet in the other.
+      //    the WIND requires a shell, so that cell is a real gap. Recommended
+      //    is the SAFE mode: the off-band cold-rated Softshell is not reused,
+      //    and the catalog suggestion answers the wind Shell gap. The gloves
+      //    cell, which the wind does not require, stays empty.
       const windRow = rowAt(warmHtml({ td_gop_weather: 'wind' }), 'gt18', 'walk');
       const windShell = layerTd(windRow, 'shell');
-      t.assert(windShell !== '' && windShell.indexOf('gop-chip-reuse') !== -1 && windShell.indexOf('Softshell') !== -1,
-        '30 °C in the WIND still needs a shell, so the reuse chip is offered there');
-      t.assert(layerTd(windRow, 'gloves').indexOf('gop-chip-reuse') === -1,
+      t.assert(windShell !== '' && windShell.indexOf('data-chip-sug=') !== -1
+        && windShell.indexOf('gop-chip-reuse') === -1 && windShell.indexOf('Softshell') === -1,
+        '30 °C in the WIND needs a shell; the catalog suggestion answers it, not the off-band reuse');
+      t.assert(layerTd(windRow, 'gloves').indexOf('gop-chip-reuse') === -1
+        && layerTd(windRow, 'gloves').indexOf('data-chip-sug=') === -1,
         'and the gloves cell the wind does not require stays empty');
 
       // 3. The scope is MODE-INDEPENDENT. Ultralight's one-band pick is
@@ -13922,28 +13922,32 @@ async function runTests() {
         'a pick rated for the activity never blames that activity'
         + ' — ' + JSON.stringify(cyclingCol));
 
-    // 12d. The RECOMMENDED reuse path carries the same two tooltips, and it is
-    //      a different gate: Recommended reuse is SAME-ACTIVITY by admission,
-    //      so its mismatch is the temperature by construction. The change here
-    //      is that the axis is now READ off the item that raised the risk
-    //      (captured in the resolver beside the flag) rather than assumed by
-    //      the mode — so a cell cannot blame a temperature while the engine
-    //      reports otherwise.
+    // 12d. The ULTRALIGHT risky-reuse path carries the same tooltips now that
+    //      Recommended is the safe mode (no reuse). Ultralight is the flexible
+    //      mode, so its one-band risky reuse states the temperature axis and
+    //      the required-layer indicator uses ♻ (bottom-right), not ⚠.
     {
-      const normHtml = axisHtml([SUN_HAT], { td_gop_mode: 'recommended', td_gop_act: 'hiking', td_gop_temp: '0' });
-      const normTitles = riskTitlesOf(normHtml);
-      t.assert(normTitles.some((s) => s.indexOf('Reuse — this layer is covered by gear that is') === 0),
-        'a risky same-activity reuse states the reuse reason on the cell'
-        + ' — ' + JSON.stringify(normTitles));
-      t.assert(normTitles.some((s) => s.indexOf('Required layer — only reused gear') === 0),
-        '...and the required-layer ⚠ badge beside it states the same reason');
-      t.assert(normTitles.every((s) => s.indexOf('another activity') === -1)
-        && normTitles.some((s) => s.indexOf('warmer temperatures') !== -1),
-        'and it names the temperature, which is the axis this gate can actually miss'
-        + ' — ' + JSON.stringify(normTitles));
-      t.assert(normHtml.indexOf('cell-req-indicator req-risk') !== -1,
-        'a required layer met only by risky reuse still shows the warning badge, not a green ✓');
-      const reqRiskHtml = (normHtml.match(/<span class="cell-req-indicator req-risk"[^>]*>([^<]*)<\/span>/) || [])[1] || '';
+      const WARM_ONE_BAND = {
+        name: 'Warm One Band Shell', category: 'Clothing \u{1F9E5}', subcategory: 'Clothing \u{1F9E5}>Shell',
+        bestForTemp: 'range12_15', bestForActivity: 'hiking', weight: 200,
+      };
+      const ultraRiskHtml = axisHtml([WARM_ONE_BAND], {
+        td_gop_mode: 'ultralight', td_gop_act: 'hiking', td_gop_temp: '10',
+        td_gop_sim: '1', td_gop_weather: 'clear', td_gop_style: 'overnight',
+      });
+      const riskTitles = riskTitlesOf(ultraRiskHtml);
+      t.assert(riskTitles.length >= 3,
+        'the risky reuse states its reason on the cell, the chip badge and the required indicator (got '
+        + JSON.stringify(riskTitles) + ')');
+      t.assert(riskTitles.every((s) => s.indexOf('another activity') === -1)
+        && riskTitles.some((s) => s.indexOf('warmer temperatures') !== -1),
+        'and it names the temperature, the axis this one-band stretch misses'
+        + ' — ' + JSON.stringify(riskTitles));
+      t.assert(ultraRiskHtml.indexOf('cell-req-indicator req-risk') !== -1,
+        'a required layer met only by risky reuse shows the warning indicator, not a green ✓');
+      t.assert(ultraRiskHtml.indexOf('cell-req-indicator req-filled') === -1,
+        'and never the green equipped tick beside the risky pick');
+      const reqRiskHtml = (ultraRiskHtml.match(/<span class="cell-req-indicator req-risk"[^>]*>([^<]*)<\/span>/) || [])[1] || '';
       t.assert(reqRiskHtml.indexOf('♻') !== -1 && reqRiskHtml.indexOf('⚠') === -1,
         'the required-layer risky-reuse indicator uses ♻, distinct from the chip risk badge ⚠ (user request 2026-12-16)');
       const panelSrc = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'));
@@ -17539,7 +17543,7 @@ async function runTests() {
       'All Activities is the active chip when the stored value is all');
   });
 
-  await tester.group('GearOptimizerPanel: the reuse chip prefers the band-matched stretch', (t) => {
+  await tester.group('GearOptimizerPanel: Recommended (safe mode) does not reuse off-band accessories', (t) => {
     const BEANIE = { id: 'h1', name: 'Blue Hat Bennie - Merino', category: 'Clothing \ud83e\udde5', subcategory: 'Clothing \ud83e\udde5>Accessories', bestForTemp: 'range15_18;range15_18', bestForActivity: 'any', weight: 38 };
     const CAP = { id: 'c1', name: 'Cap Trekking Gray', category: 'Clothing \ud83e\udde5', subcategory: 'Clothing \ud83e\udde5>Accessories', bestForTemp: 'range_gt18;range15_18;range15_18', bestForActivity: 'hiking;walking', weight: 51 };
     const render = (items) => {
@@ -17568,22 +17572,20 @@ async function runTests() {
       return at === -1 ? '' : html.slice(at, html.indexOf('</table>', at));
     };
 
-    // Both stretches available: the cap's temperature wins over the beanie's
-    // activity wildcard.
+    // Recommended is the SAFE mode: neither off-band accessory is borrowed.
     const both = matrixOf(render([BEANIE, CAP]));
     t.assert(both !== '', 'precondition: the matrix renders at >20 degC running');
-    t.assert(both.indexOf('gop-chip-reuse') !== -1,
-      'with a canonical reuse present the cell draws a reuse chip');
-    t.assert(both.indexOf('Cap Trekking Gray') !== -1,
-      'the band-matched cap is the item reused (got ' + (both.match(/gop-c-name">([^<]*)</) || [])[1] + ')');
-    t.assert(both.indexOf('Blue Hat Bennie') === -1,
-      'not the beanie rated for a colder band');
+    t.assert(both.indexOf('gop-chip-reuse') === -1,
+      'with off-band accessories available the cell still draws no reuse chip');
+    t.assert(both.indexOf('Cap Trekking Gray') === -1
+      && both.indexOf('Blue Hat Bennie') === -1,
+      'neither the band-matched cap nor the colder beanie is reused in Recommended');
+    t.assert(both.indexOf('data-chip-sug=') !== -1,
+      'the catalog gap suggestion answers the accessory slot instead');
 
-    // Alone, a wrong-activity cap is NOT a reuse: it stays purchase advice, the
-    // contract the snow/cycling-shell fixture pins.
     const alone = matrixOf(render([CAP]));
     t.assert(alone.indexOf('Cap Trekking Gray') === -1,
-      'a band-matched but wrong-activity item alone is not promoted to reuse');
+      'a band-matched wrong-activity item alone is never pulled into Recommended');
   });
 
   await tester.group('GearOptimizerPanel: the pack projection packs what the matrix draws', (t) => {
@@ -19270,48 +19272,39 @@ async function runTests() {
         return { slot, html: String(slot.innerHTML) };
       };
 
-      // (a) COLD-rated same-activity shell: reuse, no warning.
+      // (a) Off-band same-activity shell (colder OR warmer): Recommended is the
+      //     SAFE mode, so it is NOT reused — the catalog gap suggestion answers
+      //     the slot and the readiness score gives no reuse credit.
       const coldReuse = mountSnow(body({ name: 'Cold Shell', temp: 'lt0', act: 'hiking' }));
       const coldCell = tdAround(coldReuse.html, 'Cold Shell');
-      t.assert(coldCell !== '' && coldCell.indexOf('gop-chip-reuse') !== -1,
-        'a cold-rated same-activity shell is reused in Recommended');
-      t.assert(coldCell.indexOf('req-risk') === -1 && coldCell.indexOf('gop-cell-risk') === -1,
-        'a cold-rated reuse carries no risk warning (over-insulated is not a hazard)');
-      t.assert(coldCell.indexOf('req-filled') !== -1,
-        'and it still reads as an equipped required layer');
+      t.assert(coldReuse.html.indexOf('Cold Shell') === -1,
+        'a cold-rated off-band shell is not drawn in Recommended');
+      t.assert(coldReuse.html.indexOf('gop-chip-reuse') === -1,
+        'Recommended draws no reuse chip for the off-band shell');
+      t.assert(coldReuse.html.indexOf('data-chip-sug=') !== -1,
+        'the catalog gap suggestion fills the required Shell slot instead');
       const coldGauge = coldReuse.slot.querySelector('#radial-gauge-val');
-      // Comparative, not absolute: the SAME closet with the shell re-rated for
-      // this band becomes a direct hit and must read 100%, while the off-band
-      // (reused) version reads lower. An absolute "!= 100%" would also pass
-      // for the wrong reason, and would not catch the penalty being removed.
       const onBand = mountSnow(body({ name: 'Cold Shell', temp: 'range15_18', act: 'hiking' }));
       const onBandGauge = onBand.slot.querySelector('#radial-gauge-val');
       const onBandCell = tdAround(onBand.html, 'Cold Shell');
       const pct = (el) => (el && el.textContent ? parseInt(el.textContent, 10) : NaN);
-      t.assert(onBandCell.indexOf('gop-chip-reuse') === -1,
+      t.assert(onBandCell.indexOf('Cold Shell') !== -1
+        && onBandCell.indexOf('gop-chip-reuse') === -1,
         'the on-band shell is a direct hit, not a reuse');
-      // Absolute 100% is no longer reachable from a clothing-only closet: the
-      // score counts every category the trip plans. The claim here is the REUSE
-      // penalty, so it is pinned comparatively — the on-band pack must outscore
-      // the same pack meeting that layer by reuse.
       t.assert(pct(onBandGauge) > pct(coldGauge),
-        'a direct hit outscores the same layer met by reuse (got '
+        'a direct hit outscores the gap left by refusing the off-band shell (got '
           + (onBandGauge && onBandGauge.textContent) + ' vs ' + (coldGauge && coldGauge.textContent) + ')');
-      t.assert(coldReuse.html.indexOf('by reuse') !== -1,
-        'the row badge tooltip says how many layers are met by reuse');
+      t.assert(coldReuse.html.indexOf('by reuse') === -1,
+        'the row badge does not claim a layer is met by reuse in Recommended');
 
-      // (b) WARM-rated same-activity shell: reuse, flagged, and the catalog
-      //     placeholder is suppressed because the slot is already answered.
+      // (b) WARM-rated same-activity shell: also refused in Recommended.
       const warmReuse = mountSnow(body({ name: 'Warm Shell', temp: 'gt18', act: 'hiking' }));
-      const warmCell = tdAround(warmReuse.html, 'Warm Shell');
-      t.assert(warmCell !== '' && warmCell.indexOf('gop-chip-reuse') !== -1,
-        'a warm-rated same-activity shell is reused too');
-      t.assert(warmCell.indexOf('gop-cell-risk') !== -1 && warmCell.indexOf('req-risk') !== -1,
-        'but it is flagged: the cell takes the risk treatment and a warning indicator');
-      t.assert(warmCell.indexOf('req-filled') === -1,
-        'a risky reuse never claims the green "equipped" tick');
-      t.assert(warmCell.indexOf('gop-chip-sug') === -1,
-        'an owned reuse suppresses the catalog placeholder beside it');
+      t.assert(warmReuse.html.indexOf('Warm Shell') === -1,
+        'a warm-rated off-band shell is not drawn in Recommended');
+      const warmSlot = tdAround(warmReuse.html, 'data-chip-sug=');
+      t.assert(warmSlot !== '' && warmSlot.indexOf('gop-chip-reuse') === -1
+        && warmSlot.indexOf('gop-cell-risk') === -1 && warmSlot.indexOf('req-risk') === -1,
+        'the cell shows the catalog gap suggestion with no reuse or risk treatment');
 
       // (c) WRONG activity is never borrowed in Recommended.
       const wrongAct = mountSnow(body({ name: 'Cycling Shell', temp: 'lt0', act: 'cycling' }));
@@ -19322,10 +19315,9 @@ async function runTests() {
       t.assert(wrongGauge !== null && wrongGauge.textContent !== '100%',
         'and it earns no coverage credit (got ' + (wrongGauge && wrongGauge.textContent) + ')');
 
-      // (d) A risky reuse is still the cell's answer: at 5 degC in wind the
-      //     owned Warm Shell fills the shell slot, so the NOT-IN-CLOSET
-      //     Windbreaker placeholder is not drawn beside it (user request
-      //     2026-12-16).
+      // (d) At 5 degC in wind the owned Warm Shell is off-band: Recommended
+      //     does not reuse it, so the wind-specific catalog pick answers the
+      //     Shell slot.
       const windWin = loadPanel('GearOptimizerPanel.mjs', base({
         localStorage: ls({
           'td_gop_view': 'table', 'td_gop_mode': 'recommended', 'td_gop_sim': '1',
@@ -19342,13 +19334,14 @@ async function runTests() {
         ],
       }));
       const windSlot = mount(windWin);
-      const windCell = tdAround(String(windSlot.innerHTML), 'Warm Shell');
-      t.assert(windCell !== '',
-        'the warm-rated shell is still shown at 5 degC');
-      t.assert(windCell.indexOf('Windbreaker') === -1 && windCell.indexOf('gop-chip-sug') === -1,
-        'the owned reuse suppresses the catalog placeholder beside it');
-      t.assert(windCell.indexOf('gop-cell-risk') !== -1,
-        'and the cell is still flagged as a risky reuse');
+      const windHtml = String(windSlot.innerHTML);
+      t.assert(windHtml.indexOf('Warm Shell') === -1,
+        'the off-band Warm Shell is not drawn in Recommended');
+      const windCell = tdAround(windHtml, 'Windbreaker');
+      t.assert(windCell !== '' && windCell.indexOf('gop-chip-sug') !== -1,
+        'the catalog Windbreaker suggestion answers the wind Shell gap');
+      t.assert(windCell.indexOf('gop-chip-reuse') === -1 && windCell.indexOf('gop-cell-risk') === -1,
+        'with no reuse chip or risk treatment in Recommended');
     }
 
     // 2. Quick filters (each scenario starts from a fresh mount so the
@@ -20433,15 +20426,12 @@ async function runTests() {
       { id: '3', name: 'Quilt', weight: 500, category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
     ];
     const summaryBody = (extra) => {
-      // The simulator's temperature is 1 °C — INSIDE the fixture Quilt's own band
-      // (`bestForTemp: 'range0_2'` = 0–2 °C). It was -2 °C, which maps to the
-      // `lt0` band, so the quilt was correctly filtered out by TEMPERATURE while
-      // this group asserted its presence and blamed shape gating: two failures
-      // that no pack code could have fixed. The contract under test — an
-      // overnight pack carries Sleep/Shelter and a sim-off day fastpack does not
-      // — is unchanged; only the fixture now sits in the band it describes.
+      // The simulator's temperature is 0 °C — INSIDE the fixture Quilt's own band
+      // (`bestForTemp: 'range0_2'` = −4–0 °C; 1 °C is the `range2_5` band).
+      // Recommended is strict now, so an off-band quilt is no longer reused
+      // through; the fixture must sit in the band it describes.
       const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing',
-        'td_gop_mode': 'recommended', 'td_gop_temp': '1' }, extra || {});
+        'td_gop_mode': 'recommended', 'td_gop_temp': '0' }, extra || {});
       const win = loadPanel('GearOptimizerPanel.mjs', {
         localStorage: { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} },
         cachedGearItems: TRIP_CLOSET,

@@ -3431,15 +3431,18 @@ function selectStrategyItems(opts) {
 // Order, once:
 //   • direct hits (the item covers both axes — an any-temp wildcard covers
 //     every band) win outright; no reuse or purchase advice competes;
-//   • a REQUIRED layer with no hit takes a canonical reuse (same activity, off
-//     band) and PREFERS a band-matched wrong-activity item when one exists —
-//     "a better stretch, never a new one": a wrong-activity item alone stays
-//     purchase advice;
+//   • RECOMMENDED IS THE SAFE MODE (user direction 2026-12-16): no off-band
+//     and no wrong-activity reuse. A required layer with no direct hit is a
+//     genuine gap and the catalog suggestion answers it. The ONE exception is
+//     an owned pack (`carry`): a pack is chosen by capacity, not by an
+//     insulation rating, so an off-band same-activity pack may still answer;
 //   • footwear is not a band stretch: a warm-rated same-activity shoe is not
-//     the answer for a colder band;
-//   • Ultralight ranks every admitted stand-in (band or activity compatible,
-//     and at most ONE band away from the trip band) on weight alone — the
-//     mode's stated trade without the four-band-away unsafe pick.
+//     the answer for a colder band (this also applies to Ultralight's one-band
+//     reach through its own risk check);
+//   • Ultralight is the flexible/risky mode: it ranks every admitted stand-in
+//     (band or activity compatible, and at most ONE band away from the trip
+//     band) on weight alone — the mode's stated trade without the
+//     four-band-away unsafe pick.
 // `item` is the chosen owned record; `reuse` says it answered by stretching;
 // `risk` says the stretch misses the temperature axis in the warm direction.
 function _offBandWarmRisk(item, tempKey) {
@@ -3506,9 +3509,12 @@ function ownedSlotAnswer(candidates, opts) {
     return hitPick ? { item: hitPick, reuse: false, risk: false } : null;
   }
   if (!required) return null;
-  // A BETTER STRETCH, NEVER A NEW ONE: a band-matched wrong-activity item is
-  // only preferred when the layer ALREADY has a canonical reuse. Alone it
-  // stays purchase advice — the contract the snow / cycling-shell fixture pins.
+  // RECOMMENDED IS SAFE: no reuse at all, except an owned pack (capacity, not
+  // insulation). Everything else falls through to the catalog gap suggestion /
+  // missing row — less flexible, but never a risky or under-insulated pick.
+  if (layer !== 'carry') return null;
+  // A pack still needs a same-activity (or any-activity) rating; the fallback
+  // keeps the old canonical-first preference for the carry role only.
   if (!canonical.length) return null;
   var fromBand = bandReuse.length > 0;
   var reusePool = fromBand ? bandReuse : canonical;

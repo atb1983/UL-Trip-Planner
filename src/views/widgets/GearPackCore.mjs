@@ -11171,6 +11171,43 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
           }
         } catch (_) { /* the engine keeps the answer */ }
         if (!kSugs.length) continue;
+        // THE OPTIMIZER'S OWN SHELTER-SYSTEM CHOICE (engine owns it): a live
+        // scenario picks ONE tent/tarp/bivy body via `shelterSystemForBand`; the
+        // detector must not pack the losing alternative too (12 Ultralight
+        // parity sections at 15–18 °C, where the optimizer answers Tarp and the
+        // pack packed UL Trekking Pole Tent).
+        if (kcCat === 'Shelter' && typeof gk.shelterSystemForBand === 'function') {
+          var shelterPick = gk.shelterSystemForBand(kitBand, gearMode);
+          if (shelterPick) {
+            kSugs = kSugs.filter(function (sug) {
+              if (!sug) return false;
+              if (sug.layer !== 'tent' && sug.layer !== 'tarp' && sug.layer !== 'bivy') return true;
+              return sug.layer === shelterPick;
+            });
+            if (!kSugs.length) continue;
+          }
+        }
+        // A MATRIX CATEGORY OFFERS ONLY THE LAYERS IT ASKS FOR. Sleep's
+        // catalogue block also carries sleep clothing suggestions (top,
+        // bottom, accessory) that Ultralight's ladder drops (`req` is pad/bag
+        // only) and the optimizer therefore never answers; the pack detector
+        // used to pack those dropped clothing rows anyway (216 parity findings
+        // on the Ultralight sweep, 2026-12-16). `req` + `optional` is the same
+        // set the optimizer's matrix/kits render.
+        if (kcPlan && kcPlan.required) {
+          var offeredLayers = (kcPlan.required.req || []).slice();
+          var offeredOptional = kcPlan.required.optional || [];
+          for (var olo = 0; olo < offeredOptional.length; olo++) {
+            if (offeredLayers.indexOf(offeredOptional[olo]) === -1) offeredLayers.push(offeredOptional[olo]);
+          }
+          var isMatrixCat = !(gk.isKit && gk.isKit(kcCat));
+          if (isMatrixCat) {
+            kSugs = kSugs.filter(function (sug) {
+              return sug && offeredLayers.indexOf(sug.layer) !== -1;
+            });
+            if (!kSugs.length) continue;
+          }
+        }
         // Collect every role this category offers. Nothing is drawn here —
         // see the render pass after the loop.
         for (var ksj = 0; ksj < kSugs.length; ksj++) {
@@ -11182,7 +11219,18 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
             kitWinnerOrder.push(ks.layer);
             continue;
           }
-          if (_kitRoleScore(ks) > _kitRoleScore(cur.sug)) {
+          // TWO ALTERNATIVES IN ONE CATEGORY ARE RANKED BY THE ENGINE, NOT BY
+          // ARRAY ORDER. The catalogue lists regular and Ultralight rows for
+          // the same layer (Trekking Poles vs UL Carbon Trekking Poles), and
+          // taking the first one made a pack switched to Ultralight still pack
+          // the regular row while the optimizer named the lightest — 378
+          // parity findings (user direction 2026-12-16: same gear from both).
+          if (cur.cat === kcCat) {
+            var betterKit = _pickFromGroup([cur.sug, ks], gearMode);
+            if (betterKit && betterKit !== cur.sug) {
+              kitWinners[ks.layer] = { cat: kcCat, plan: kcPlan, sug: betterKit };
+            }
+          } else if (_kitRoleScore(ks) > _kitRoleScore(cur.sug)) {
             kitWinners[ks.layer] = { cat: kcCat, plan: kcPlan, sug: ks };
           }
         }
@@ -11333,22 +11381,28 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
         var oit = owned[oi];
         var oname = (oit.name || oit.item || '');
         if (!oname || inTrip[oname]) continue;
-        // The stand-in must be for THIS trip's ACTIVITY, never for a different
-        // one. `_satisfiesLayer` below tests layer/name only (band is
-        // consulted for headwear, activity never), so a cold-band,
-        // cycling-rated bottom was offered as the answer to a walking day
-        // trip's bottom layer — displayed and PACKED as "Cycling Tights" while
-        // the row's own `data-gp-missing` still said Trail Pants / Shorts and
-        // the optimizer named the catalog pick (user report). The BAND is
-        // deliberately not part of this test: an off-band item of the right
-        // activity IS the user's own risky reuse, the optimizer lists it as
-        // that layer's answer, and the parity sweep's sibling half compares the
-        // two surfaces on exactly those rows. Items with no rating read 'any'
-        // on both axes, so an ordinary owned t-shirt is unaffected. No plan (no
-        // GearKit / no trip context) keeps the historical match rather than
-        // claiming the closet is empty.
-        if (plan && gk && typeof gk.matchForActivity === 'function'
-            && !gk.matchForActivity(oit, plan.actKey)) continue;
+        // THE STAND-IN OBEYS THE MODE'S OWN POLICY (user direction 2026-12-16):
+        // Recommended is the SAFE mode, so an owned item answers only when it
+        // matches BOTH trip axes (exact band/any × activity/any) — no off-band
+        // substitution (the Down Parka at 1–13 °C gap was the parity sweep's
+        // finding). Ultralight is the flexible mode: same activity or same
+        // temp, within ONE band of reach. No plan (no GearKit / no trip
+        // context) keeps the historical match rather than claiming the closet
+        // is empty.
+        if (plan && gk) {
+          if (typeof gk.matchForActivity === 'function'
+              && !gk.matchForActivity(oit, plan.actKey)) continue;
+          if (typeof gk.matchAxes === 'function') {
+            var ownAx = gk.matchAxes(oit, plan.bandKey, plan.actKey);
+            if (gearMode === 'recommended') {
+              if (!ownAx || !ownAx.covers) continue;
+            } else if (gearMode === 'ultralight') {
+              var ownReach = typeof gk.withinBandReach === 'function'
+                ? gk.withinBandReach(oit, plan.bandKey) : true;
+              if (!ownAx || !((ownAx.temp || ownAx.act) && ownReach)) continue;
+            }
+          }
+        }
         // Band-aware accessory match: the same band rank that decided the
         // acc requirement (warm hat vs any headwear) decides what satisfies it.
         if (!(_satisfiesLayer(oit, mm._layer.cls, rank, mm.category)
@@ -11376,6 +11430,41 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
         if (_isSampleClosetItem(oit)) score -= 2;
         if (wantWt > 0) score -= Math.min(1, Math.abs(gotWt - wantWt) / wantWt);
         if (score > bestScore) { bestScore = score; bestMatch = oit; }
+      }
+      if (!bestMatch && gearMode === 'ultralight' && mm.category === 'Sleep' && plan && gk) {
+        // ULTRALIGHT CROSS-CATEGORY SLEEP REUSE — the optimizer's Sleep cell
+        // borrows temp-compatible Clothing (`active`/`static` → top, `bottom` →
+        // bottom, `acc` → accessories) when the closet has no Sleep item of
+        // its own (panel `_sleepReuseCandidates`). The detector did not model
+        // that path, so the pack named the purchase row while the optimizer
+        // answered with the user's parka (12 all-temp parity findings on the
+        // full Ultralight sweep, 2026-12-16). Same temp-compatibility gate.
+        // 'static' is the GearKit layer name; the pack's own classifier calls
+        // the same Clothing insulation role 'insulation' (Down Parka).
+        var sleepFrom = { top: ['active', 'static', 'insulation'], bottom: ['bottom'], acc: ['acc'] }[mm._layer.cls] || [];
+        if (sleepFrom.length) {
+          var bestX = null;
+          var bestXScore = -Infinity;
+          for (var xi = 0; xi < owned.length; xi++) {
+            var xit = owned[xi];
+            var xname = (xit.name || xit.item || '');
+            if (!xname || inTrip[xname]) continue;
+            var xLayerOk = false;
+            for (var xl = 0; xl < sleepFrom.length; xl++) {
+              if (_satisfiesLayer(xit, sleepFrom[xl])) { xLayerOk = true; break; }
+            }
+            if (!xLayerOk) continue;
+            if (typeof gk.matchForBandActivity === 'function'
+                && !gk.matchForBandActivity(xit, plan.bandKey, 'any')) continue;
+            var xWt = Number(xit.weight);
+            if (!isFinite(xWt) || xWt <= 0) continue;
+            var xScore = 0;
+            if (_isSampleClosetItem(xit)) xScore -= 2;
+            xScore -= xWt / 1000;
+            if (xScore > bestXScore) { bestXScore = xScore; bestX = xit; }
+          }
+          if (bestX) bestMatch = bestX;
+        }
       }
       if (bestMatch) mm._closetMatch = bestMatch;
     }
