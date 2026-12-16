@@ -732,3 +732,9 @@ body.vk-dialog-open { overflow: hidden; }
   .vk-hero-badges { gap: .4rem; }
   .vk-badge { font-size: .82rem; padding: .4rem .65rem; }
 }
+
+/* Course subnav */
+.vk-subnav { display:flex; flex-wrap:wrap; gap:.5rem; margin: .25rem 0 1rem; }
+.vk-subnav a { display:inline-flex; align-items:center; min-height:40px; padding:.45rem .9rem; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--green-900); text-decoration:none; font-weight:700; font-size:.92rem; }
+.vk-subnav a:hover { background:var(--brand-soft); }
+.vk-subnav a[aria-current="page"] { background:var(--brand); color:#fff; border-color:var(--brand); }
