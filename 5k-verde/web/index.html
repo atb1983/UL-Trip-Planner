@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Inicio · 5K Verde</title>
-  <meta name="description" content="5K Verde — evento comunitario 5K gratuito cada sábado a las 9:00 en Ciudad Real - Playa Park, por caminos de tierra">
+  <title>5K Verde</title>
+  <meta name="description" content="5K Verde — eventos comunitarios gratuitos de 5 km. Corre, trota o camina, registra tu tiempo y consulta tus resultados.">
   <meta name="theme-color" content="#1f7a45">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/5k-verde/css/fivek-verde.css">
@@ -24,41 +24,43 @@
   <main class="vk-main" id="main">
     <section class="vk-hero">
       <div class="vk-hero-copy">
-        <p class="vk-eyebrow">Evento comunitario semanal · Sábados a las 9:00 · Ciudad Real - Playa Park</p>
+        <p class="vk-eyebrow">Eventos comunitarios gratuitos · 5 km · Abiertos a todos</p>
         <h1>5K Verde</h1>
-        <p>Un 5K gratuito, abierto y cronometrado por caminos de tierra. Corre, trota o camina a tu ritmo. Puedes venir con tu perro. Precaución: pueden haber coches en la zona.</p>
+        <p>Corre, trota o camina 5 km a tu ritmo. Regístrate una vez, lleva tu QR y consulta tus tiempos, resultados e historial.</p>
         <div class="vk-actions">
           <a class="vk-btn vk-btn-primary" href="/5k-verde/register">Crear cuenta y obtener mi QR</a>
+          <a class="vk-btn" href="/5k-verde/courses">Ver recorridos</a>
           <a class="vk-btn" href="/5k-verde/results/latest/">Últimos resultados</a>
-          <a class="vk-btn" href="/5k-verde/volunteer">Ser voluntario</a>
         </div>
       </div>
-      <a class="vk-hero-route" href="/5k-verde/course/ciudad-real-playa-park/" aria-label="Ver el recorrido completo de 5K Verde">
+      <a class="vk-hero-route" id="hero-route-link" href="/5k-verde/courses" aria-label="Ver recorridos de 5K Verde">
         <div id="hero-route-preview" class="vk-hero-route-canvas"><p class="vk-help">Cargando recorrido…</p></div>
-        <span class="vk-hero-route-cta">Ver el recorrido completo →</span>
+        <span class="vk-hero-route-cta">Ver recorridos →</span>
       </a>
     </section>
-    <section class="vk-card" id="event-info" aria-labelledby="event-info-title">
-      <h2 id="event-info-title">Información del evento</h2>
-      <ul>
-        <li><strong>Cuándo:</strong> todos los sábados a las 9:00.</li>
-        <li><strong>Dónde:</strong> Ciudad Real - Playa Park. El recorrido son caminos de tierra, no un parque asfaltado.</li>
-        <li><strong>Cronometrado:</strong> sí. Tu tiempo se registra al escanear tu QR en meta.</li>
-        <li><strong>Perros:</strong> puedes ir con tu perro. Llévalo controlado y recoge sus residuos.</li>
-        <li><strong>Precaución:</strong> pueden haber coches en la zona. Ten cuidado.</li>
-        <li><strong>QR:</strong> los participantes deben imprimir su código QR o llevarlo en el móvil. También puedes guardarlo en Apple Wallet o Google Wallet.</li>
-      </ul>
-    </section>
-    <section class="vk-card" id="next-event"><h2>Próxima convocatoria</h2><p>Cargando…</p></section>
+
+    <section class="vk-card" id="next-event"><h2>Última edición</h2><p>Cargando…</p></section>
     <section class="vk-grid" id="summary-counters" aria-label="Contadores"></section>
+
     <section class="vk-card" aria-labelledby="how-title">
       <h2 id="how-title">Cómo funciona</h2>
       <div class="vk-grid">
-        <div class="vk-card"><h3>1. Regístrate una vez</h3><p class="vk-help">Elige tu ID de corredor y guarda tu QR en el móvil, en Apple Wallet o Google Wallet, o imprímelo.</p></div>
-        <div class="vk-card"><h3>2. Ven a Playa Park</h3><p class="vk-help">Cada sábado a las 9:00. Recorrido de una vuelta (~5 km) por caminos de tierra, con salida y meta en la zona de encuentro. Cuidado con los coches.</p></div>
+        <div class="vk-card"><h3>1. Regístrate una vez</h3><p class="vk-help">Elige tu ID de corredor y guarda tu QR en el móvil, en Apple/Google Wallet o imprímelo.</p></div>
+        <div class="vk-card"><h3>2. Ven a un recorrido</h3><p class="vk-help">Elige un recorrido 5K Verde, llega a la hora indicada y participa a tu ritmo: correr, trotar o caminar.</p></div>
         <div class="vk-card"><h3>3. Consulta tu resultado</h3><p class="vk-help">Tiempo, posición, categoría, age grade, PB e historial en tu perfil.</p></div>
       </div>
-      <div class="vk-actions"><a class="vk-btn" href="/5k-verde/course/ciudad-real-playa-park/">Ver el recorrido y cómo llegar</a></div>
+      <div class="vk-actions"><a class="vk-btn" href="/5k-verde/courses">Ver recorridos</a><a class="vk-btn" href="/5k-verde/volunteer">Ser voluntario</a></div>
+    </section>
+
+    <section class="vk-card" id="event-info" aria-labelledby="event-info-title">
+      <h2 id="event-info-title">Qué es 5K Verde</h2>
+      <ul>
+        <li><strong>Comunitario y gratuito:</strong> eventos de 5 km abiertos a cualquier ritmo.</li>
+        <li><strong>Tu QR personal:</strong> regístrate una vez y úsalo en cada evento.</li>
+        <li><strong>Resultados públicos:</strong> tiempos, posiciones, historial y estadísticas por corredor.</li>
+        <li><strong>Recorridos locales:</strong> cada recorrido tiene su mapa, seguridad y detalles prácticos.</li>
+      </ul>
+      <p class="vk-help">Cada recorrido puede tener horario y normas específicas. Revisa la página del recorrido antes de asistir.</p>
     </section>
   </main>
 
@@ -83,6 +85,5 @@
   <p class="vk-footer-note">© <span id="vk-year"></span> 5K Verde. Iniciativa comunitaria independiente, no afiliada a parkrun.</p>
 </footer>
 <script src="/5k-verde/js/main.js" type="module"></script>
-
 </body>
 </html>
