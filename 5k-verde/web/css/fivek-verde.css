@@ -741,3 +741,10 @@ body.vk-dialog-open { overflow: hidden; }
 .vk-hero--course { grid-template-columns: minmax(0,1.2fr) minmax(0,.8fr); align-items: start; }
 .vk-hero--course .vk-card { box-shadow: var(--shadow); }
 @media (max-width: 700px) { .vk-hero--course { grid-template-columns: 1fr; } }
+/* Profile */
+.vk-profile-hero { margin-top: 0; }
+.vk-profile-head { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap; }
+.vk-profile-qr-layout { display:grid; grid-template-columns: minmax(0,1fr) minmax(220px, 320px); gap:1.5rem; align-items:start; }
+.vk-qr-box { display:grid; place-items:center; padding:1rem; border:1px solid var(--line); border-radius:16px; background:linear-gradient(180deg,#fff,#f7fbf8); min-height:240px; }
+.vk-qr-box img, .vk-qr-box canvas, .vk-qr-box svg { max-width:100%; height:auto; }
+@media (max-width: 700px) { .vk-profile-qr-layout { grid-template-columns: 1fr; } }
