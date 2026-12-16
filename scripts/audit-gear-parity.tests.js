@@ -150,10 +150,11 @@ class SimpleTester {
         `${temp}°C resolves to a declared band`);
     }
 
-    // Ultralight is the subset axis, and it must still reach both ends of the
-    // ladder — otherwise the mode is only covered in the middle.
-    t.assert(ULTRALIGHT_TEMPS.every((temp) => TEMPS.indexOf(temp) !== -1),
-      'the ultralight temperatures are part of the recommended axis, not a parallel list');
+    // Both modes walk the full ladder now: a one-band Ultralight stretch only
+    // shows at adjacent bands, so every band is swept in both modes.
+    t.assert(ULTRALIGHT_TEMPS.every((temp) => TEMPS.indexOf(temp) !== -1)
+      && ULTRALIGHT_TEMPS.length === TEMPS.length,
+      'the ultralight temperatures cover the full recommended axis, not a subset');
     const ultraBands = ULTRALIGHT_TEMPS.map((temp) => GK.bandForTemp(temp));
     t.assert(ultraBands.indexOf(bands[0]) !== -1 && ultraBands.indexOf(bands[bands.length - 1]) !== -1,
       `ultralight reaches both ends of the ladder (${ultraBands.join(', ')})`);

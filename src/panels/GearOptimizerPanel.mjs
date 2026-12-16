@@ -2120,6 +2120,10 @@
       return null;
     }
     if (_mode !== 'recommended') return null;
+    // Recommended is the SAFE mode (user direction 2026-12-16): off-band and
+    // wrong-activity reuse are not offered; only an owned pack (capacity, not
+    // insulation) may still answer a slot off-band.
+    if (!carryLayer) return null;
     // The pinned any-temperature row is the wildcard row; reuse there would
     // be meaningless (a 'any' item is already a direct hit).
     if (anyOnly) return null;
@@ -2128,20 +2132,9 @@
     // A band match is an ordinary direct hit, never a reuse.
     if (hasAny || tempOf.indexOf(tempKey) !== -1) return null;
     // A pack cannot under-insulate, so its off-band reuse is never a risk.
-    // Reporting one here would keep the catalog's purchase chip beside the
-    // pack the user already owns — the contradiction this fixes.
-    if (carryLayer) return { risk: false };
-    // Off-band reuse is allowed in BOTH directions; only the warm-rated one
-    // can under-insulate, so only that one is flagged.
-    var cellIdx = TEMP_IDX[tempKey];
-    var coldest = null;
-    for (var i = 0; i < tempOf.length; i++) {
-      var idx = TEMP_IDX[tempOf[i]];
-      if (idx == null) continue;
-      if (coldest === null || idx < coldest) coldest = idx;
-    }
-    if (cellIdx == null || coldest === null) return { risk: false };
-    return { risk: coldest > cellIdx };
+    // Non-carry layers return null above: Recommended is strict now and only
+    // the carry layer keeps its off-band same-activity reuse.
+    return { risk: false };
   }
 
   // ═══ A BAND-MATCHED REUSE — the other direction of a stretch ═══════════
@@ -2163,18 +2156,11 @@
   // coverage it did not have and the drawn chip and `covered` cannot disagree.
   // A wrong-activity item standing alone (a Cycling Shell for a hike) stays
   // purchase advice, which is the contract the snow fixture pins.
-  function _bandReuseInfo(item, tempKey, actKey) {
-    if (!item || !item.layer) return null;
-    // Same exclusion as `_reuseInfo`: a pack is chosen by capacity, not rated.
-    if (item.layer === 'carry') return null;
-    if (_mode !== 'recommended') return null;
-    if (!actKey || actKey === 'any') return null;
-    var tempOf = item.temp || [];
-    var actOf = item.act || [];
-    // A HIT is a hit: both axes fit, and the direct-hit branch owns this item.
-    if (actOf.indexOf('any') !== -1 || actOf.indexOf(actKey) !== -1) return null;
-    if (tempOf.indexOf('any') === -1 && tempOf.indexOf(tempKey) === -1) return null;
-    return { risk: false };
+  function _bandReuseInfo() {
+    // Recommended is the safe mode now: a wrong-activity item never answers a
+    // layer there (user direction 2026-12-16). Ultralight still admits its
+    // own wrong-activity/adjacent-band picks through `ultraCands`.
+    return null;
   }
 
   // ═══ THE cell resolver ═══════════════════════════════════════════════
@@ -3685,7 +3671,9 @@
       var reqBadgeUl = (_showGaps && isReq && resolved.reqTier === _tierRec() && !anyOnly)
         ? (isSug
           ? '<span class="cell-req-indicator req-missing" title="' + _t('panel.gearOptimizer.reqNotInCloset', 'Required layer — not in your closet') + '">\u26A0\uFE0F</span>'
-          : '<span class="cell-req-indicator req-filled" title="' + _t('panel.gearOptimizer.reqEquipped', 'Required layer (Equipped)') + '">\u2713</span>')
+          : (risk
+            ? '<span class="cell-req-indicator req-risk" title="' + _riskTitleEsc(_t('panel.gearOptimizer.reuseRiskTitle', 'Required layer — only reused gear, and it is {why}'), riskAxes) + '">\u267B</span>'
+            : '<span class="cell-req-indicator req-filled" title="' + _t('panel.gearOptimizer.reqEquipped', 'Required layer (Equipped)') + '">\u2713</span>'))
         : '';
       // Cell-level ultralight risk warning (user: when the lightest pick is
       // rated for warmer temps and we're "risking" it, warn on the cell —

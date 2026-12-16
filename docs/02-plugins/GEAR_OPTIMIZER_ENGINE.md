@@ -615,9 +615,13 @@ Two deliberate separations:
 
 - **Drawing ≠ covering.** A wildcard that is not redrawn still counts as
   coverage, so a cell can look empty while the row badge says "covered".
-- **Risk ≠ blocking.** A warm-rated reuse still covers but is flagged ⚠️. Any
-  owned reuse (safe or risky) suppresses the catalogue placeholder for that
-  layer — a filled slot does not also show a NOT-IN-CLOSET suggestion.
+- **Risk ≠ blocking, but risk is Ultralight-only.** Ultralight's one-band or
+  cross-activity pick still covers but is flagged ⚠️. Recommended is strict:
+  an owned item answers only when it matches the trip's band and activity (the
+  `carry` layer is the capacity exception), so there is no risky Recommended
+  reuse. Any owned reuse (Recommended in-band, or Ultralight safe/risky)
+  suppresses the catalogue placeholder — a filled slot does not also show a
+  NOT-IN-CLOSET suggestion.
 
 ---
 
@@ -628,11 +632,11 @@ kit?"* — so it deliberately breaks two Recommended rules:
 
 | | Recommended | Ultralight |
 |---|---|---|
-| Band matching | required, except a required-gap reuse | **at most one band away** on a required layer (a one-band stretch is allowed, then flagged; a farther pick is excluded and the band answer wins) |
+| Band matching | required (exact band, or `any`; no off-band owned reuse) | **at most one band away** on a required layer (a one-band stretch is allowed, then flagged; a farther pick is excluded and the band answer wins) |
 | Cross-activity borrow | never | **yes**, if temperature-compatible (and flagged) |
 | Per layer | 1 best hit, else the reuse chip | **1 lightest pick**, weight is the ranking |
 | Sleep layer filled by Clothing | no | **yes** (sleep in your hiking clothes) |
-| Off-band pick | offered as the reuse chip for a required gap | one-band pick shown with a ⚠ risk badge and a red cell wash; farther-off picks are never chosen |
+| Off-band pick | never (Suggested catalog gap-fill instead) | one-band pick shown with a ⚠ risk badge and a red cell wash; farther-off picks are never chosen |
 | Overnight `static` | added | **exempt** (the warm answer stays the day one) |
 | Cook | as required | no stove, no winter fuel → cold-soak container |
 
@@ -703,33 +707,38 @@ required (pinned by `10c-6`).
 
 Recommended and Ultralight then ask different questions *within* that scope:
 
-- **Recommended** — *"do I own this layer at all, even off-band?"* An item of
-  the **same activity** whose band rating misses this cell. Never a
-  cross-activity borrow — a cycling shell is not a hiking layer. The pack layer
-  is excluded: a backpack is chosen by capacity, not by temperature.
+- **Recommended** — *"do I already own gear rated for this exact trip?"* Only
+  an item matching the trip's band and activity (either may be `any`). An
+  off-band owned item is not reused: the cell shows the band-appropriate
+  catalogue suggestion instead. Never a cross-activity borrow — a cycling shell
+  is not a hiking layer. The pack layer is excluded: a backpack is chosen by
+  capacity, not by temperature (`carry` may reuse an owned off-band bag of the
+  same activity).
 - **Ultralight** — *"what is the lightest thing I own that works here?"* A
   temperature-compatible item from **another activity** (or `any`), plus the
-  lightest pick on a required layer within **one band** of the trip band.
+  lightest pick on a required layer within **one band** of the trip band; Sleep
+  layers may borrow Clothing (`active`/`static` → top, `bottom` → bottom, `acc` →
+  accessories).
 
 Because weather is part of the requirement spec, 30 °C **in the wind or rain**
-still requires a shell and still gets its reuse chip; 30 °C clear does not.
+still requires a shell and gets its in-band reuse chip or catalogue suggestion;
+30 °C clear does not.
 
-Any owned reuse — safe or risky — **suppresses** the catalogue suggestion for
-that layer (user request 2026-12-16: an owned reusable neck warmer means the
-Buff / Neck Gaiter placeholder must not also appear). A risky reuse still shows
-the ⚠ warning and red wash, but it is the cell's answer and the placeholder is
-not drawn beside it. Both gates stay read AFTER the scope: the scope asks *"does
-this trip ask for the layer?"*, the suppression asks *"does my own gear already
-answer it?"*.
+Any owned reuse — Recommended in-band, or Ultralight safe/risky — **suppresses**
+the catalogue suggestion for that layer (user request 2026-12-16: an owned
+reusable neck warmer means the Buff / Neck Gaiter placeholder must not also
+appear). A risky Ultralight reuse still shows the ⚠ warning and red wash, but it
+is the cell's answer and the placeholder is not drawn beside it. Both gates stay
+read AFTER the scope: the scope asks *"does this trip ask for the layer?"*, the
+suppression asks *"does my own gear already answer it?"*.
 
-**The projection consumers read the same pick the cell draws.** `_cellHtml` keeps
-its recommended reuse (the dashed chip) and suppresses the suggestion beside it;
-`_tablePackItems` is the ONE projection the category rail's badge + weight, the
-Pack Summary and the Ultralight ⇄ Recommended compare column all read, and it
-must not re-ask that question — a required layer with no in-band hit is answered
-by the owned off-band item, with no catalogue chip beside it. **A surface that
-disagrees with the cell is the bug, not the engine**; pinned and mutation-proved
-by `src/panels/GearOptimizerPanel.recommended-reuse.tests.js`.
+**The projection consumers read the same pick the cell draws.** `_cellHtml`
+suppresses the suggestion beside an owned reuse and, in Recommended, does not
+substitute off-band owned gear; `_tablePackItems` is the ONE projection the
+category rail's badge + weight, the Pack Summary and the Ultralight ⇄
+Recommended compare column all read, and it must not re-ask that question. **A
+surface that disagrees with the cell is the bug, not the engine**; pinned and
+mutation-proved by `src/panels/GearOptimizerPanel.recommended-reuse.tests.js`.
 
 ---
 
@@ -771,7 +780,7 @@ the wind A/B that proves the scope is alive) in `src/panels/panel-content.tests.
 | A hazard trigger's threshold or wiring | `weatherTriggers` in the fixture; the disposition table in §6 |
 | What fills a cell | `_resolveCell` + `_reuseInfo` in the panel |
 | Anything a surface displays | surfaces read the resolver; if a display disagrees, the bug is in that surface |
-| What the rail badge/weight, Pack Summary and compare column PROJECT (vs. what a cell draws) | `_tablePackItems` — it must keep the recommended pick `_cellHtml` draws (hit > owned off-band reuse > catalogue chip; any owned reuse suppresses the chip) |
+| What the rail badge/weight, Pack Summary and compare column PROJECT (vs. what a cell draws) | `_tablePackItems` — it must keep the recommended pick `_cellHtml` draws (Recommended: in-band hit > catalogue chip; Ultralight: lightest closet/one-band pick > catalogue chip; any owned reuse suppresses the chip) |
 | The pack's role vocabulary (`_layer`) | it mirrors `GearKit.layerFor`: keywords match the SUB half of the stored `Category>Sub`; `GearPackCore.tests.js` pins 31 canonical cases + 2 declared divergences |
 | Spec ↔ engine drift | `GearKit.tests.js` |
 | Tier + trigger per requirement | `GearKit.TIER` + `tierForReason` + `reasons`/`tiers`; pins in `GearKit.tests.js` and `GearPackCore.tests.js` |
@@ -780,8 +789,8 @@ the wind A/B that proves the scope is alive) in `src/panels/panel-content.tests.
 | Pack ⇄ optimizer drift under the SAME conditions | `GearPackCore.tests.js` (band × weather × shape × mode grid) and the mounted-panel group in `panel-content.tests.js` |
 | The requirement scope, weather exception, ultralight's exemption, empty optional column | `10c-3` / `10c-4` in `panel-content.tests.js` |
 | The scope reaching the CATALOGUE chip | `10c-6` — one cell (17 °C cycling), clear vs wind, one catalogue entry |
-| **Any surface naming something the engine does not recommend — the CLASS, not an instance** | `npm run audit:gear-parity`. It mounts the real panel and the pack's own detector over 7 categories × 3 shapes × every band × clear/rain/wind + three severity picks × recommended/ultralight — 1584 scenarios. The layer half splits by category: MATRIX categories (Clothing, Companion, Sleep) against the requirement spec (`layerAdmitted`), KIT categories against the engine's strategy projection (`kitProjectionFor` → `selectStrategyItems`), and the pack's rows stay name-compared (`_layer.cls` is a presentation mapping). Self-test `scripts/audit-gear-parity.tests.js`. |
-| **The two surfaces naming the SAME item for the same weather** | the SIBLING half of `audit:gear-parity`: every row the pack PACKS because the user OWNS it (`_recChecklistName`) must be named by the simulator's own summary for the same input. Recommended-only (the pack's detector has no mode input). It fails on the OWNED class only — a catalogue-pick difference is REPORTED (`pickDiffs`), because the detector picks one item per layer by its own rule. |
+| **Any surface naming something the engine does not recommend — the CLASS, not an instance** | `npm run audit:gear-parity`. It mounts the real panel and the pack's own detector over 8 categories × 3 shapes × every band × clear/rain/wind + three severity picks × recommended/ultralight — 2880 scenarios. The layer half splits by category: MATRIX categories (Clothing, Companion, Sleep) against the requirement spec (`layerAdmitted`), KIT categories against the engine's strategy projection (`kitProjectionFor` → `selectStrategyItems`), and the pack's rows stay name-compared (`_layer.cls` is a presentation mapping). Self-test `scripts/audit-gear-parity.tests.js`. |
+| **The two surfaces naming the SAME item for the same weather** | the SIBLING half of `audit:gear-parity`: every row the pack PACKS because the user OWNS it (`_recChecklistName`) must be named by the simulator's own summary for the same input. Compared per mode (the pack detector reads `td_gear_pack_strategy`): Recommended exact band × activity, Ultralight one-band/cross-activity plus Sleep cross-category reuse, and kit picks ranked by the engine's mode projection. It fails on the OWNED class only — a catalogue-pick difference is REPORTED (`pickDiffs`); unrecorded pick sections fail the gate. |
 | Sleep clothing: ladder from 2–5 °C down, all three at every band overnight | `6` / `6b` in `panel-content.tests.js`; `STRATEGY_SHAPE_POLICY` |
 | The category rail's counter + weight | `_railViewItems` / `_catRailHtml`; `2c` in `panel-content.tests.js` — pinned as RELATIONS against the test's own closet, never as a hardcoded total |
 | Water/food rates, length floor, no-double-count, derived pack | `GearKit.consumableLoad`; `7c` / `7d`; §12 |
@@ -923,23 +932,24 @@ nothing here is a roadmap item.
   failed.** The detector picks one item per layer from `SUGGEST` for the trip it
   was handed, while the widget projects its rows through `selectStrategyItems`
   before painting, so a raw detector row and a simulated cell can legitimately name
-  different catalogue items (306 such picks today; `acc` is the clearest — the
-  detector reaches for `Warm Beanie` where the engine's projection answers `Buff`).
+  different catalogue items; the detector now ranks same-layer kit alternatives
+  with `_pickFromGroup` (mode projection), which closed the Ultralight pick drift.
   What may NOT differ is an item the user OWNS. The owned half is a hard failure
-  (`_recChecklistName`) and Recommended-only, because the pack's detector has no
-  mode input. Do not close the reported count by teaching the pack the engine's
-  pick policy: the detector's rule is the pack's own subject.
+  (`_recChecklistName`) in BOTH modes: the detector obeys the mode's own policy
+  (Recommended exact band × activity; Ultralight one-band or cross-activity plus
+  Sleep cross-category reuse), the same rule `GearKit.ownedSlotAnswer` gives the
+  optimizer.
 - **The pack's projections take the trip's SHAPE and the trip's ACTIVITY, and
   nothing wider.** `selectStrategyItems` accepts `shape` and skips a role the
   trip's shape removes (`shapeTrimmedLayers`), so a day trip's owned stove and
   cookware are not re-selected as recommendations the ladder and the catalogue both
   dropped; an ABSENT shape stays NO TRIP, not a day trip, so a caller with nothing
   to project is unchanged. The stand-in a missing row attaches to an owned item is
-  gated by the ACTIVITY axis alone (`matchForActivity`): an item rated for another
-  activity is never this trip's answer, while an off-BAND item of the right
-  activity is the optimizer's own risky reuse and stays the stand-in — so widening
-  this gate to band × activity shrinks the sweep's sample (72 → 24 owned rows) and
-  fails its anti-no-op floor.
+  gated by the same mode policy as the optimizer: Recommended requires both band
+  and activity (`matchAxes.covers`), Ultralight admits one-band/cross-activity
+  reach. Under strict Recommended the sweep compares 72 owned rows today (the rest
+  are the documented token-vs-forecast magnitude exemptions), and the anti-no-op
+  floor is 48.
 - **`_shapeOk` still has a no-GearKit mirror** (the `shapes` field on a
   suggestion), deliberately: it mirrors a FIELD the catalogue already carries
   rather than re-deriving a policy table, so the two answers cannot diverge in the

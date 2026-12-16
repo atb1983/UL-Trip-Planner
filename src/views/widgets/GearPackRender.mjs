@@ -687,6 +687,15 @@ function _planMirrorRowHtml(entry) {
   var name = String(entry.name || '').trim();
   if (!name) return '';
   var grams = Math.max(0, Number(entry.grams) || 0);
+  // HOW MANY of it the plan picked (user report 2026-12-16: the mirrored
+  // "Baked oat flapjack" row weighed 480 g for 4 servings but never said x4).
+  // Same rule and wording as the checklist row: a single serving prints
+  // nothing, a count > 1 prints the × n chip beside the name.
+  var qty = Math.round(Number(entry.qty) || 0);
+  var qtyHtml = qty > 1
+    ? ' <span class="gp-qty" title="' + _esc(_gprT('widget.gearpack.qtyChipTip', 'This row carries {n} servings — change the amount in the meal planner').replace('{n}', String(qty)))
+      + '" aria-label="' + _esc(_gprT('widget.gearpack.qtyChipAria', '{n} servings').replace('{n}', String(qty))) + '">&times;&nbsp;' + qty + '</span>'
+    : '';
   var note = entry.gather ? String(entry.gather) : '';
   var noteUnit = String(entry.gatherUnit || 'L');
   // THE PLAN'S OWN ICON WHEN IT HAS ONE (the meal's 🍳, the tabs' 🧂, the
@@ -699,7 +708,7 @@ function _planMirrorRowHtml(entry) {
     + (entry.hydKey ? ' data-gp-plan-hyd="' + _esc(entry.hydKey) + '"' : '') + '>'
     + '<span class="gp-plan-mirror-row-ico" aria-hidden="true">' + glyph + '</span>'
     + '<span class="gp-plan-mirror-row-body">'
-      + '<span class="gp-plan-mirror-row-name">' + _esc(name) + '</span>'
+      + '<span class="gp-plan-mirror-row-name">' + _esc(name) + qtyHtml + '</span>'
       + (note
         // AMBER, BECAUSE IT IS WORK STILL TO DO (user request 2026-12-12: "it
         // should be tinted yellow"). The neutral note states a fact ("Part of
@@ -1545,6 +1554,7 @@ function _tierWord(which) {
         name: name,
         icon: String(row.icon || ''),
         grams: grams,
+        qty: Math.round(Number(row.qty) || 0),
         hydKey: hydKey,
         glyph: _planMirrorGlyph(hydKey)
       };
@@ -3729,6 +3739,7 @@ function _buildFilterBar(categorized, rowCounts, activeFilter) {
             // pack's recorded icon left every meal on the generic bowl.
             icon: String(g.icon || g.emoji || '').trim() || _planRowIcon(g) || '',
             grams: planGrams,
+            qty: _planRowQty(g),
             gather: planGather ? planGather.g : '',
             gatherUnit: planGather ? planGather.u : 'L',
             hydKey: planHydKey,
@@ -3939,6 +3950,7 @@ function _buildFilterBar(categorized, rowCounts, activeFilter) {
           name: mName,
           icon: String(mr.icon || ''),
           grams: Math.round(Number(mr.grams) || 0),
+          qty: Math.round(Number(mr.qty) || 0),
           gather: mr.gather ? String(mr.gather) : '',
           gatherUnit: mr.gatherUnit || 'L',
           hydKey: mHydKey,
@@ -3972,9 +3984,11 @@ function _buildFilterBar(categorized, rowCounts, activeFilter) {
         // (a plan row derived this paint is the current statement).
         if (!_readablePlanName(_prev) && _readablePlanName(_row)) {
           if (!Number(_prev.grams) && Number(_row.grams)) _row.grams = Number(_row.grams);
+          if (!Number(_prev.qty) && Number(_row.qty)) _row.qty = Number(_row.qty);
           _kept[_at] = _row;
         } else if (!Number(_prev.grams) && Number(_row.grams)) {
           _prev.grams = Number(_row.grams);
+          if (!Number(_prev.qty) && Number(_row.qty)) _prev.qty = Number(_row.qty);
         }
       }
       planHydList = _kept;

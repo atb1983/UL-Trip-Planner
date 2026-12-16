@@ -6192,10 +6192,15 @@ async function runTests() {
     });
     const reuseRow = sbr.sandbox._ownedRowForSlot('Clothing', 'shell', planR,
       'recommended', 'shell', true);
-    t.assert(reuseRow && reuseRow.item && reuseRow.item.name === 'My Hiking Shell'
-      && reuseRow.reuse === true,
-      'a required layer takes the user\'s off-activity item, marked risky (got '
+    t.assert(reuseRow === null,
+      'strict Recommended refuses an off-activity item — it names no risky reuse (got '
         + JSON.stringify(reuseRow && { name: reuseRow.item && reuseRow.item.name, reuse: reuseRow.reuse }) + ')');
+    const riskyUl = sbr.sandbox._ownedRowForSlot('Clothing', 'shell', planR,
+      'ultralight', 'shell', true);
+    t.assert(riskyUl && riskyUl.item && riskyUl.item.name === 'My Hiking Shell'
+      && riskyUl.reuse === true,
+      'while Ultralight takes the band-matched off-activity item, marked risky (got '
+        + JSON.stringify(riskyUl && { name: riskyUl.item && riskyUl.item.name, reuse: riskyUl.reuse }) + ')');
     // AN ULTRA-ONLY ROW IS NOT THE RECOMMENDED ANSWER (user direction
     // 2026-12-01: "apply recommendations autofill should trigger the
     // recommendations (normal ones). but don't add the ultralight
@@ -6377,16 +6382,16 @@ async function runTests() {
     });
     const static5 = sb.sandbox._ownedRowForSlot('Clothing', 'insulation', plan5,
       'recommended', 'static', true);
-    t.assert(static5 && static5.item && static5.item.name === 'Black and Blue Gloves Thick Winter Fleece Very Warm',
-      '5–8 °C takes the lighter static pick the optimizer draws (got '
+    t.assert(static5 === null,
+      'strict Recommended refuses an off-band static reuse at 5–8 °C (got '
         + JSON.stringify(static5 && static5.item && static5.item.name) + ')');
     const plan4 = sb.sandbox.GearKit.strategyPlan('recommended', {
       tempLow: 4, tempHigh: 4, tempKey: 'range2_5', activity: 'running', shape: 'overnight',
     });
     const static4 = sb.sandbox._ownedRowForSlot('Clothing', 'insulation', plan4,
       'recommended', 'static', true);
-    t.assert(static4 && static4.item && static4.item.name === 'Polar Fleeze Orange DARE2B Freehand Fleece Freethink Lightweight',
-      '1–4 °C takes the Polar fleece (got '
+    t.assert(static4 === null,
+      'strict Recommended refuses an off-band static reuse at 1–4 °C (got '
         + JSON.stringify(static4 && static4.item && static4.item.name) + ')');
   });
 
@@ -22003,10 +22008,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(dayHtml.indexOf('data-gp-item="UL Cook Pot + Pan"') === -1,
       'a day trip does not carry the owned cookware');
 
-    // CONTROL — the same trip with an owned bottom rated for the RIGHT
-    // activity but a COLDER band. That reuse is deliberate (the optimizer
-    // names the user's own off-band item for a required layer), so the stand-in
-    // must still attach: the fix is the activity axis, not "never substitute".
+    // CONTROL — strict Recommended refuses an owned bottom rated for the RIGHT
+    // activity but a COLDER band too (user direction 2026-12-16): off-band
+    // owned gear is no longer the stand-in; the band-appropriate catalog pick
+    // answers the row instead.
     const offBandSb = buildSandbox({ gear: [], storage: {
       // PR-GP-3: stated, not inherited from the default.
       'td_gear_pack_strategy': 'recommended',
@@ -22018,8 +22023,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     vm.runInContext(stripEsm(mjsSrc), offBandSb.sandbox);
     const offBandSlot = buildMockSlot();
     offBandSb.sandbox.window.mountGearPackWidget(offBandSlot);
-    t.assert(offBandSlot._innerHTML.indexOf('Cold Hiking Trousers') !== -1,
-      'control: an off-BAND bottom rated for the trip\'s own activity is still the stand-in (the deliberate risky reuse)');
+    t.assert(offBandSlot._innerHTML.indexOf('Cold Hiking Trousers') === -1,
+      'control: strict Recommended does not substitute an off-band bottom even for the right activity');
 
     // CONTROL — overnight: the same closet keeps the kitchen, so "not
     // selected" above is the SHAPE's answer, not a stove exclusion.
@@ -25885,6 +25890,25 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
   // started yet (`_gpInTrip()` false → `{ sandbox: true }`), so a pack that
   // showed the trip's water showed the what-if's meals — or, when the what-if
   // had none, no Meals block at all beside water rows that were there.
+  await tester.group('a mirrored plan meal states its serving count (user report 2026-12-16)', (t) => {
+    const sb = buildSandbox({ storage: { 'td_gear_pack_strategy': 'recommended' } });
+    const html = String(sb.sandbox._planMirrorRowHtml({
+      name: 'Baked oat flapjack', grams: 480, qty: 4, icon: '\uD83C\uDF70',
+    }) || '');
+    t.assert(html.indexOf('data-gp-plan-row="Baked oat flapjack"') !== -1,
+      'the mirrored meal row is named (got ' + html.slice(0, 180) + ')');
+    t.assert(html.indexOf('<span class="gp-qty"') !== -1
+      && html.indexOf('&times;&nbsp;4</span>') !== -1,
+      'and it states \u00d74 beside the name, like the 480 g / 4-servings planner row');
+    t.assert(html.indexOf('>480 g</span>') !== -1,
+      'beside the 480 g weight the plan stated');
+    const single = String(sb.sandbox._planMirrorRowHtml({
+      name: 'Baked oat flapjack', grams: 120, qty: 1, icon: '\uD83C\uDF70',
+    }) || '');
+    t.assert(single.indexOf('gp-qty') === -1,
+      'a single serving prints no count chip (got ' + single.slice(0, 180) + ')');
+  });
+
   await tester.group('the plan band reads its meals from the plan it is drawing', (t) => {
     const mealBriefSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'MealPlanBrief.mjs'), 'utf8');
     const sb = buildSandbox({ storage: {
