@@ -18,9 +18,13 @@ export function createPageRoutes(_deps = {}) {
   router.get('/parkrunner/:runnerId', page('runner-profile.html'));
   router.get('/runners/:runnerId', (req, res) => res.redirect(301, `/5k-verde/parkrunner/${encodeURIComponent(req.params.runnerId)}/`));
   router.get('/me', page('me.html'));
+  router.get('/me/', page('me.html'));
+  router.get('/my-profile', page('me.html'));
+  router.get('/my-profile/', page('me.html'));
   router.get('/login', page('login.html'));
   router.get('/register', page('register.html'));
   router.get('/forgot-password', page('forgot-password.html'));
+  router.get('/reset-password', page('reset-password.html'));
   router.get('/reset-password/:token', page('reset-password.html'));
   router.get('/volunteer', page('volunteer.html'));
   router.get('/admin', page('admin.html'));

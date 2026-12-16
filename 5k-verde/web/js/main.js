@@ -142,10 +142,146 @@ async function loadCourse() {
   }
 }
 
+async function getCsrf() {
+  try {
+    const data = await fetchJson('/api/auth/csrf', { credentials: 'same-origin' });
+    return data.csrfToken || data.token || '';
+  } catch { return ''; }
+}
+
+async function postApi(url, body) {
+  const csrf = await getCsrf();
+  return fetchJson(url, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+    body: JSON.stringify(body || {}),
+  });
+}
+async function putApi(url, body) {
+  const csrf = await getCsrf();
+  return fetchJson(url, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+    body: JSON.stringify(body || {}),
+  });
+}
+
+function bindAuth() {
+  const reg = $('register-form');
+  if (reg) {
+    reg.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = $('runner-id-status');
+      const fd = new FormData(reg);
+      try {
+        const runnerId = String(fd.get('runnerId') || '').trim();
+        const password = String(fd.get('password') || '');
+        const out = await postApi('/api/5k-verde/auth/register', { runnerId, password });
+        if (msg) msg.textContent = `Cuenta creada: ${out.user?.displayName || runnerId}`;
+        location.href = '/5k-verde/me/';
+      } catch (err) {
+        if (msg) msg.textContent = err?.data?.error === 'RUNNER_ID_TAKEN' ? 'Ese ID ya existe.' : 'No se pudo registrar.';
+      }
+    });
+  }
+  const login = $('login-form');
+  if (login) {
+    const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'login-msg'; login.appendChild(msg);
+    login.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(login);
+      try {
+        const runnerId = String(fd.get('runnerId') || fd.get('id') || $('login-id')?.value || '').trim();
+        const password = String(fd.get('password') || $('login-password')?.value || '');
+        await postApi('/api/5k-verde/auth/login', { runnerId, password });
+        msg.textContent = 'Sesión iniciada.';
+        location.href = '/5k-verde/me/';
+      } catch { msg.textContent = 'Credenciales inválidas.'; }
+    });
+  }
+  const forgot = $('forgot-form');
+  if (forgot) {
+    const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'forgot-msg'; forgot.appendChild(msg);
+    forgot.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(forgot);
+      try {
+        await postApi('/api/5k-verde/auth/forgot-password', { runnerId: String(fd.get('runnerId') || '').trim(), email: String(fd.get('email') || '').trim() });
+      } catch {}
+      msg.textContent = 'Si los datos coinciden, recibirás un email con instrucciones.';
+    });
+  }
+  const reset = $('reset-form');
+  if (reset) {
+    const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'reset-msg'; reset.appendChild(msg);
+    reset.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const token = new URLSearchParams(location.search).get('token') || '';
+      const fd = new FormData(reset);
+      const newPassword = String(fd.get('password') || fd.get('newPassword') || $('reset-password')?.value || '');
+      try {
+        await postApi('/api/5k-verde/auth/reset-password', { token, newPassword });
+        msg.textContent = 'Contraseña actualizada. Ya puedes iniciar sesión.';
+      } catch { msg.textContent = 'No se pudo restablecer la contraseña (enlace inválido o caducado).'; }
+    });
+  }
+}
+
+async function loadProfile() {
+  const form = $('profile-form');
+  const title = $('profile-title');
+  if (!form || !title) return;
+  try {
+    const data = await fetchJson('/api/5k-verde/me', { credentials: 'same-origin' });
+    const u = data.user || {};
+    title.textContent = `Mi perfil (${u.runnerId || ''})`;
+    const set = (id, val) => { const el = $(id); if (el && val !== undefined && val !== null) el.value = String(val); };
+    set('profile-first', u.firstName || ''); set('profile-last', u.lastName || ''); set('profile-email', u.email || '');
+    set('profile-club', u.club || ''); set('profile-gender', u.gender || ''); set('profile-birth-year', u.birthYear || '');
+    const show = $('profile-show-full'); if (show) show.checked = !!u.showFullName;
+  } catch {
+    title.textContent = 'Mi perfil';
+    const msg = $('profile-msg'); if (msg) msg.textContent = 'Inicia sesión para ver tu perfil.';
+  }
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('profile-msg');
+    try {
+      const body = {
+        firstName: $('profile-first')?.value.trim() || '',
+        lastName: $('profile-last')?.value.trim() || '',
+        email: $('profile-email')?.value.trim() || '',
+        club: $('profile-club')?.value.trim() || '',
+        gender: $('profile-gender')?.value || '',
+        birthYear: $('profile-birth-year')?.value ? Number($('profile-birth-year').value) : null,
+        showFullName: !!$('profile-show-full')?.checked,
+      };
+      await putApi('/api/5k-verde/me', body);
+      if (msg) msg.textContent = 'Perfil guardado.';
+    } catch { if (msg) msg.textContent = 'No se pudo guardar el perfil.'; }
+  });
+  const pw = $('password-form');
+  if (pw) pw.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('password-msg');
+    try {
+      await putApi('/api/5k-verde/me/password', { currentPassword: $('current-password').value, newPassword: $('new-password').value });
+      if (msg) msg.textContent = 'Contraseña actualizada.';
+      pw.reset();
+    } catch { if (msg) msg.textContent = 'No se pudo cambiar la contraseña.'; }
+  });
+  const logout = $('logout-btn');
+  if (logout) logout.addEventListener('click', async () => { try { await postApi('/api/5k-verde/auth/logout', {}); } catch {} location.href = '/5k-verde/'; });
+}
+
 const year = $('vk-year');
 if (year) year.textContent = String(new Date().getFullYear());
+bindAuth();
 loadHome();
 loadEvents();
 loadEventDetail();
 loadRunner();
 loadCourse();
+loadProfile();

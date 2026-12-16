@@ -485,12 +485,12 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [ ] Índices finales y repositorios separados.
 - [ ] Tests unitarios de schemas/repos.
 
-### PR-5KV-03 — Auth de corredor
-- [ ] Registro/login/logout con cookie JWT HttpOnly.
-- [ ] `check-id` con rate limit y sugerencias.
-- [ ] Perfil `/me` + cambio de contraseña.
-- [ ] Reset password (token hasheado, TTL 1h, un solo uso, respuesta genérica).
-- [ ] Turnstile + CSRF/origin + rate limits.
+### PR-5KV-03 — Auth de corredor (DOING)
+- [x] Registro/login/logout con cookie JWT HttpOnly (HMAC signed token).
+- [x] `check-id` con sugerencias básicas.
+- [x] Perfil `/me` + cambio de contraseña.
+- [x] Reset password (token hasheado, TTL 1h, un solo uso, respuesta genérica; envío email pendiente de cablear).
+- [ ] Turnstile + rate limits dedicados.
 - [ ] Tests de auth/CSRF/rate limit.
 
 ### PR-5KV-04 — API pública y páginas de resultados (DOING)
