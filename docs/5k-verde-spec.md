@@ -116,12 +116,12 @@ Secciones:
 - **Age Grading**
   - Explicación breve de para qué sirve y enlace a página de soporte/explicación.
 - **Mapa del recorrido**
-  - **Vista Google Maps embebida** con el trazado del evento (polyline) sobre el mapa.
+  - **Vista de mapa OpenStreetMap + Leaflet** (reusar el stack de mapas existente en Trip Dialer) con el trazado del evento (polyline/GeoJSON) sobre el mapa.
   - Marcadores: salida, llegada y puntos clave opcionales (puentes, giros, avituallamiento).
-  - Controles: zoom, pantalla completa, “abrir en Google Maps”.
+  - Controles: zoom, encuadre al trazado, pantalla completa, “abrir en OpenStreetMap”.
   - Fuente del trazado: GeoJSON/GPX/KML o polyline codificada en la configuración del evento (validada por Zod).
-  - Fallback: imagen/mapa estático + descripción textual si no hay API key o falla la carga.
-  - La API key de Google Maps se configura por entorno (restringida por dominio/referrer HTTP); nunca hardcodeada en el repo.
+  - Fallback: imagen/mapa estático + descripción textual si falla la carga del mapa.
+  - Sin API key de Google; tiles/config según la política existente del proyecto.
 - **Descripción del recorrido**
   - Pasos numerados/viñetas ("gira a la derecha...", "cruza el puente...", "segunda vuelta...").
   - Puntos de referencia claros (puertas, puentes, parque infantil, carretera).
@@ -185,13 +185,13 @@ Pie de página común en todas las páginas `/5k-verde/*`, con contenido configu
   safety: { bullets: [] },
   map: {
     imageUrl: '', alt: '', externalRouteUrl: '',
-    googleMaps: {
+    osm: {
       enabled: true,
-      center: { lat: 0, lng: 0 },
+      center: { lat: 40.4168, lng: -3.7038 },
       zoom: 15,
       start: { lat: 0, lng: 0, label: 'Salida' },
       finish: { lat: 0, lng: 0, label: 'Meta' },
-      track: { format: 'geojson', data: null } // geojson | gpx | kml | encoded_polyline
+      track: { format: 'geojson', data: null } // geojson | gpx | encoded_polyline
     }
   },
   description: { steps: [] },
@@ -443,9 +443,6 @@ EMAIL_PROVIDER=resend
 EMAIL_API_KEY=replace-with-email-api-key
 EMAIL_FROM="5K Verde <no-reply@example.com>"
 
-# Maps
-GOOGLE_MAPS_API_KEY=replace-with-google-maps-browser-key
-
 # App
 APP_BASE_URL=https://trip-dialed-app.onrender.com
 ```
@@ -464,7 +461,7 @@ APP_BASE_URL=https://trip-dialed-app.onrender.com
 - La sync es idempotente y rechaza duplicados/payloads conflictivos.
 - La página pública del evento muestra posiciones, posiciones por género, categoría/*age grade*, PB/*First Timer* correctos.
 - Existe una página pública del recorrido con mapa, descripción, seguridad y cómo llegar.
-- La vista del recorrido muestra Google Maps con el trazado del evento (o fallback estático si no hay mapa disponible).
+- La vista del recorrido muestra OpenStreetMap/Leaflet con el trazado del evento (o fallback estático si no hay mapa disponible).
 - La página del recorrido incluye últimos resultados y acceso al historial de eventos.
 - Todas las páginas públicas incluyen footer global con patrocinadores, enlaces legales/contacto (adaptados a España) y redes sociales.
 - Una corrección admin recalcula estadísticas afectadas y deja registro de auditoría.
@@ -519,7 +516,7 @@ Estado: `TODO` / `DOING` / `DONE`.
 
 ### PR-5KV-07 — Página de recorrido, mapa y footer
 - [ ] Config de course/footer (JSON/BD) validada por Zod.
-- [ ] Google Maps + polyline + marcadores + fallback.
+- [ ] OpenStreetMap/Leaflet + polyline + marcadores + fallback.
 - [ ] Footer global (patrocinadores, legal ES, redes).
 - [ ] Páginas cookies/contact/safeguarding con contenido real.
 - [ ] Tests de render/config.
