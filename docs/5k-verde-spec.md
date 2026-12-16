@@ -55,6 +55,12 @@ Este documento se ha contrastado con el código real de `5k-verde/`. Resumen:
 - [ ] Ejecutar backfill en BD real si existen eventos antiguos sin `courseSlug`.
 - [ ] Branding/navegación específica por curso cuando haya más de un curso publicado.
 
+**Completado (Noticias / informes admin)**
+- [x] Página `/5k-verde/news` con avisos publicados e informe de carrera.
+- [x] Estado fijo de evento en Noticias: `normal` / `en curso` / `cancelado` con mensaje (admin).
+- [x] Admin puede generar informe desde edición publicada (`POST /api/5k-verde/admin/news/generate-report`).
+- [x] Admin puede eliminar solo datos simulados (eventos/usuarios), nunca reales.
+
 
 ## 1. Resumen
 
