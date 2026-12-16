@@ -209,9 +209,11 @@ export function createPublicRoutes(deps = {}) {
     res.json({ ok: true, course: cfg });
   });
 
-  router.get('/results', async (_req, res) => {
+  router.get('/results', async (req, res) => {
     try {
-      const events = await eventsRepo.listEventsLean();
+      const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase();
+      let events = await eventsRepo.listEventsLean();
+      if (courseSlug) events = events.filter((ev) => String(ev.courseSlug || 'ciudad-real-playa-park').toLowerCase() === courseSlug);
       res.json({ ok: true, results: events.map(eventDto) });
     } catch {
       res.status(500).json({ ok: false, error: 'RESULTS_FAILED' });
