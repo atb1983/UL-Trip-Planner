@@ -72,6 +72,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
             // below re-mounts the card every few minutes while deployed.
             '<span class="ov-range-chip ov-live-chip" id="ov-score-live" data-bind="ov-score-live"' +
             ' title="' + _t('widget.score.liveTooltip', 'This score refreshed against the latest conditions') + '" hidden></span>' +
+            '<span class="ov-range-chip ov-stale-chip" id="ov-score-stale" data-bind="ov-score-stale" hidden>' + _t('widget.score.stale.badge', 'Stale') + '</span>' +
           '</div>' +
           '<div class="ov-scorecard-advice" id="ov-scorecard-advice" data-bind="ov-scorecard-advice">' + _t('widget.score.loading', 'Loading score…') + '</div>' +
           '<div class="ov-scorecard-sub" id="ov-scorecard-sub" data-bind="ov-scorecard-sub">--</div>' +
@@ -872,6 +873,14 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
       }
 
     // ── Populate UI with computed score ───────────────────────
+    var scoreStale = !!(scoreInfo && scoreInfo.stale === true);
+    try {
+      var staleEl = slotEl.querySelector('#ov-score-stale');
+      if (staleEl) {
+        staleEl.textContent = scoreStale ? _t('widget.score.stale.badge', 'Stale') : '';
+        staleEl.hidden = !scoreStale;
+      }
+    } catch (_) {}
 
     // Dial
     setBind(slotEl, 'ov-scorecard-num', score);
@@ -892,9 +901,11 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     var advice = score >= 80 ? _t('widget.score.verdict.great', 'Well dialed')
       : (score >= 60 ? _t('widget.score.verdict.ok', 'Some caution needed')
       : '\u26A0\uFE0F ' + _t('widget.score.verdict.tough', 'Challenging conditions'));
-    var adviceSub = score >= 80 ? _t('widget.score.advice.great', 'Strong readiness. No major concerns.')
+    var adviceSub = scoreStale
+      ? _t('widget.score.stale.sub', 'The trip window has passed. Showing the score saved from the last forecast.')
+      : (score >= 80 ? _t('widget.score.advice.great', 'Strong readiness. No major concerns.')
       : (score >= 60 ? _t('widget.score.advice.ok', 'Good conditions, but review weather advisories.')
-      : _t('widget.score.advice.tough', 'Difficult conditions — consider postponing or adjusting route.'));
+      : _t('widget.score.advice.tough', 'Difficult conditions — consider postponing or adjusting route.')));
     setBind(slotEl, 'ov-scorecard-advice', advice);
     setBind(slotEl, 'ov-scorecard-sub', adviceSub);
 

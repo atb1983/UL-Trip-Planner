@@ -2085,12 +2085,14 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
   var deductions = [];
   var scoreUnavailable = false;
   var scoreReason = null;
+  var scoreStale = false;
   if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
     try {
       var res = window.atComputeTripScore(draft);
       if (res && typeof res.score === 'number') {
         score = Math.round(res.score);
         deductions = Array.isArray(res.deductions) ? res.deductions : [];
+        scoreStale = res.stale === true;
       } else {
         // Canonical says NO forecast (score:null — weather plugin off or no
         // data). Per user request 2026-09 the score must not be fabricated
@@ -2122,6 +2124,7 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
   }
 
   var badgeEl = scoreCard.querySelector('#td-env-score-badge');
+  var staleEl = scoreCard.querySelector('#td-env-score-stale');
   var numEl = scoreCard.querySelector('#td-env-score-num');
   var dialEl = scoreCard.querySelector('#td-env-score-dial');
   var verdictEl = scoreCard.querySelector('#td-env-score-verdict');
@@ -2130,6 +2133,7 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
   // No forecast → no fabricated score (user request 2026-09): the card
   // shows an honest unavailable state instead of a made-up number.
   if (scoreUnavailable) {
+    if (staleEl) staleEl.hidden = true;
     if (badgeEl) {
       badgeEl.textContent = '—';
       // No number, no grade: the badge drops back to the neutral tone.
@@ -2159,6 +2163,10 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
     return;
   }
 
+  if (staleEl) {
+    staleEl.textContent = scoreStale ? tdI18nText('widget.score.stale.badge', 'Stale') : '';
+    staleEl.hidden = !scoreStale;
+  }
   if (badgeEl) badgeEl.textContent = score + '/100';
 
   if (numEl) numEl.textContent = String(score);
@@ -2189,7 +2197,11 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
     verdictEl.style.color = dialColor;
   }
 
-  if (subEl) subEl.textContent = adviceSub;
+  if (subEl) {
+    subEl.textContent = scoreStale
+      ? tdI18nText('widget.score.stale.sub', 'The trip window has passed. Showing the score saved from the last forecast.')
+      : adviceSub;
+  }
 
   var esc = function (s) {
     return String(s == null ? '' : s)

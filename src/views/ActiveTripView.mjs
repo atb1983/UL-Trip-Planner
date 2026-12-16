@@ -42,6 +42,11 @@ var AT_JOURNAL_KEY = 'td_active_trip_journal';
 // migrates any legacy array found there to this key on first read.
 var AT_JOURNAL_NOTES_KEY = 'td_active_trip_journal_notes';
 var AT_CONFIRM_STATE_KEY = 'td_active_trip_confirm_state';
+// Last successful trip-score result for the CURRENT trip (keyed by its plan
+// identity). When the trip window has passed and no live forecast remains,
+// score surfaces fall back to this stored result and label it stale instead
+// of showing an empty score. Cleared with the rest of the per-trip state.
+var AT_TRIP_SCORE_SNAPSHOT_KEY = 'td_trip_score_snapshot';
 // Persisted "LOG MY TRIP" flag: a live trip whose Trail & Depart step has
 // been marked done (user tapped LOG MY TRIP) resumes on the JOURNAL step
 // after a reload instead of reverting to the Trail step. Mirrors the
@@ -139,6 +144,7 @@ var AT_ACTIVE_TRIP_KEYS = [
   'td_hnp_frozen_plan',       // HydrationScenario: the plan this trip started with
   'td_hnp_plan_adjust',       // HydrationScenario: this trip's stepped amounts
   'td_hydration_scenario',    // the simulator's dialled patch (read by every card)
+  AT_TRIP_SCORE_SNAPSHOT_KEY, // stored trip-score fallback for a passed window
 ];
 // Canonical overview-section collapse persistence (mirrors the dashboard's
 // td_dw_section_collapse). {focus, secondary} booleans; applied + wired by
@@ -4668,6 +4674,117 @@ function atTripScoreVerdict(score) {
     : _atT('at.score.eval.tough', 'Challenging conditions — Difficult conditions, consider postponing or adjusting route.'));
 }
 
+// Stable identity for the trip's score snapshot: the plan fields that define
+// what was graded (window, place, activity, effort, forecast source). A stored
+// score is only reused when this identity matches, so another trip's score
+// can never appear on this one.
+function atTripScoreSnapshotId(draft) {
+  try {
+    if (!draft || !draft.startDate) return '';
+    var days = Number(draft.durationDays);
+    if (!(isFinite(days) && days > 0)) {
+      var hours = Number(draft.durationHours);
+      days = (isFinite(hours) && hours > 0) ? hours / 24 : 1;
+    }
+    var place = '';
+    if (typeof draft.originLat === 'number' && typeof draft.originLon === 'number'
+        && isFinite(draft.originLat) && isFinite(draft.originLon)) {
+      place = Number(draft.originLat).toFixed(4) + ',' + Number(draft.originLon).toFixed(4);
+    } else {
+      place = String(draft.origin || draft.originName || '');
+    }
+    var effort = '';
+    try { effort = effortGradeOf(draft); } catch (_) { effort = draft.intensity || ''; }
+    return [
+      String(draft.startDate), String(days), place,
+      String(draft.activity || 'hike'), String(draft.forecastSource || 'live'),
+      String(effort || '')
+    ].join('|');
+  } catch (_) { return ''; }
+}
+
+function atWriteTripScoreSnapshot(draft, info) {
+  try {
+    if (!info || typeof info.score !== 'number' || !isFinite(info.score)) return;
+    var id = atTripScoreSnapshotId(draft);
+    if (!id) return;
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    var payload = {
+      v: 1,
+      id: id,
+      score: info.score,
+      deductions: Array.isArray(info.deductions) ? info.deductions : [],
+      hasLiveWeather: !!info.hasLiveWeather,
+      pitchBlend: info.pitchBlend || null,
+      worst: info.worst || null,
+      savedAt: Date.now()
+    };
+    window.localStorage.setItem(AT_TRIP_SCORE_SNAPSHOT_KEY, JSON.stringify(payload));
+  } catch (_) { /* storage unavailable — scoring still works live */ }
+}
+
+function atReadTripScoreSnapshot(draft) {
+  try {
+    var id = atTripScoreSnapshotId(draft);
+    if (!id) return null;
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    var raw = window.localStorage.getItem(AT_TRIP_SCORE_SNAPSHOT_KEY);
+    if (!raw) return null;
+    var snap = JSON.parse(raw);
+    if (!snap || typeof snap !== 'object' || snap.id !== id) return null;
+    if (typeof snap.score !== 'number' || !isFinite(snap.score)) return null;
+    return snap;
+  } catch (_) { return null; }
+}
+
+// Stored score for a COMPLETED trip: the archive entry's score, but only when
+// the entry names the same trip start as the draft being shown.
+function atReadArchivedTripScoreForDraft(draft) {
+  try {
+    if (!draft || !draft.startDate) return null;
+    if (typeof window === 'undefined') return null;
+    if (typeof atDeriveTripState === 'function' && atDeriveTripState() !== 'complete') return null;
+    if (typeof atReadLatestArchivedTrip !== 'function') return null;
+    var entry = atReadLatestArchivedTrip();
+    if (!entry || typeof entry.score !== 'number' || !isFinite(entry.score)) return null;
+    var startMs = Date.parse(draft.startDate);
+    var entryStart = Number(entry.startTs);
+    if (!isFinite(entryStart) || entryStart <= 0) {
+      var mp = (entry.missionParams && typeof entry.missionParams === 'object') ? entry.missionParams : {};
+      entryStart = mp.startDate ? Date.parse(mp.startDate) : NaN;
+    }
+    if (isFinite(startMs) && isFinite(entryStart) && Math.abs(startMs - entryStart) > 60000) return null;
+    return {
+      id: atTripScoreSnapshotId(draft),
+      score: entry.score,
+      deductions: Array.isArray(entry.deductions) ? entry.deductions : [],
+      pitchBlend: null,
+      worst: null,
+      savedAt: Number(entry.completedAt) || Number(entry.timestamp) || 0
+    };
+  } catch (_) { return null; }
+}
+
+// True once the trip's planned window is behind us — the condition under
+// which a live forecast no longer covers the trip and a stored score is the
+// honest fallback.
+function atTripScoreWindowEnded(draft) {
+  try {
+    if (!draft || !draft.startDate) return false;
+    var startMs = Date.parse(draft.startDate);
+    if (!isFinite(startMs) || startMs <= 0) return false;
+    var endMs = 0;
+    try { if (typeof atTripEndMs === 'function') endMs = atTripEndMs(draft); } catch (_) {}
+    if (!isFinite(endMs) || endMs <= 0) {
+      var days = Number(draft.durationDays);
+      var hours = Number(draft.durationHours);
+      if (isFinite(days) && days > 0) endMs = startMs + days * 86400000;
+      else if (isFinite(hours) && hours > 0) endMs = startMs + hours * 3600000;
+    }
+    return endMs > 0 && Date.now() > endMs;
+  } catch (_) { return false; }
+}
+
 /**
  * The canonical trip score.
  *
@@ -5328,7 +5445,28 @@ function atComputeTripScore(draft, wxOverride) {
   // 2026-11: 100/100 beside an 87% rain peak). Report the gap instead. The
   // worst-hour line and the blend above stay computed — they are per-hour and
   // per-night facts about the payload, not a claim about the ring.
+  // No live score (past window or no forecast in the window): reuse the
+  // trip's last stored score when it belongs to THIS plan, and mark it stale
+  // so every surface labels it instead of showing an empty score.
+  function _staleFallback() {
+    if (!_windowUnanswered && !atTripScoreWindowEnded(draft)) return null;
+    var snap = atReadTripScoreSnapshot(draft) || atReadArchivedTripScoreForDraft(draft);
+    if (!snap) return null;
+    return {
+      score: snap.score,
+      deductions: Array.isArray(snap.deductions) ? snap.deductions : deductions,
+      hasLiveWeather: false,
+      pitchBlend: snap.pitchBlend || _pitchBlend || null,
+      worst: snap.worst || _worstMoment || null,
+      stale: true,
+      staleSavedAt: snap.savedAt || 0,
+      noWindowForecast: _windowUnanswered
+    };
+  }
+
   if (_windowUnanswered) {
+    var _staleWin = _staleFallback();
+    if (_staleWin) return _staleWin;
     return {
       score: null,
       deductions: deductions,
@@ -5340,7 +5478,7 @@ function atComputeTripScore(draft, wxOverride) {
   }
 
   if (hasLive) {
-    return {
+    var _liveResult = {
       score: weatherScore,
       deductions: deductions,
       hasLiveWeather: true,
@@ -5349,7 +5487,12 @@ function atComputeTripScore(draft, wxOverride) {
       // or null when no hourly row crosses a threshold.
       worst: _worstMoment
     };
+    atWriteTripScoreSnapshot(draft, _liveResult);
+    return _liveResult;
   }
+
+  var _staleNoLive = _staleFallback();
+  if (_staleNoLive) return _staleNoLive;
 
   // No live/demo weather payload (weather plugin off or no data returned):
   // the aggregate score cannot be trusted — the old intensity-only heuristic

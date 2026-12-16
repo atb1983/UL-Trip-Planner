@@ -1048,6 +1048,27 @@ async function runTests() {
       'the refresh tick is gated on the trip actually being on trail');
   });
 
+  await tester.group('stored score on a passed window shows the score with a Stale chip', (t) => {
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test City","startDate":"2020-01-01T08:00:00","durationDays":1}' },
+      atComputeTripScore: function () {
+        return { score: 81, hasLiveWeather: false, stale: true, deductions: [] };
+      },
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot, { draft: { origin: 'Test City', startDate: '2020-01-01T08:00:00', durationDays: 1 } });
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '81',
+      'stored score is shown instead of an empty state');
+    const chip = slot.querySelector('#ov-score-stale');
+    t.assert(chip && chip.hidden === false, 'stale chip is visible');
+    t.assert(slot._textByFingerprint['#ov-score-stale'] === 'Stale',
+      'stale chip reads Stale');
+    t.assert(/trip window has passed/i.test(slot._textByFingerprint['data-bind="ov-scorecard-sub"'] || ''),
+      'sub explains the trip window has passed');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);

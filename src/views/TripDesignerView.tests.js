@@ -18878,6 +18878,30 @@ async function runTests() {
     }
   });
 
+  await tester.group('Conditions score card: stored score on a passed window shows a Stale chip', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.startDate = '2020-01-01T08:00:00';
+    sb.sandbox.window.localStorage.removeItem('plugin_insights');
+    sb.sandbox.window.atComputeTripScore = function () {
+      return { score: 81, stale: true, hasLiveWeather: false,
+        deductions: [{ icon: '\uD83D\uDCA8', label: 'Wind impact', val: 10, pct: 50 }] };
+    };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const badgeEl = sb.canvas.querySelector('#td-env-score-badge');
+    t.assert(badgeEl && badgeEl.textContent === '81/100',
+      'stored score renders as the numeric badge (got ' + (badgeEl && badgeEl.textContent) + ')');
+    const staleEl = sb.canvas.querySelector('#td-env-score-stale');
+    t.assert(staleEl && staleEl.hidden === false && staleEl.textContent === 'Stale',
+      'stale chip is visible and reads Stale');
+    const subEl = sb.canvas.querySelector('#td-env-score-sub');
+    t.assert(subEl && /trip window has passed/i.test(subEl.textContent || ''),
+      'sub explains the trip window has passed');
+  });
+
   // Group 15b3 — the five BANDS (user request 2026-09: "create a mockup v2 of
   // this … better distributed and without duplicating info"). The card's body
   // is five bands with one subject each, and three rules keep them honest:

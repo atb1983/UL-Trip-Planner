@@ -29040,6 +29040,39 @@ tester.group('Hero progress — the bar lives beside the CTA, only on trail', fu
   win.RouteUiHelpers = prevRU;
 });
 
+tester.group('Trip score stale fallback: stored score only for the same trip', function () {
+  const sc = makeScoreSandbox({});
+  const draft = {
+    origin: 'Mock City', intensity: 'mod', activity: 'hike',
+    startDate: new Date(Date.now() - 3 * 86400000).toISOString(),
+    durationDays: 1
+  };
+  const live = sc.sb.window.atComputeTripScore(draft);
+  tester.assert(live && typeof live.score === 'number' && live.stale !== true,
+    'precondition: live score computed and stored for the trip');
+  // The live forecast is gone (the trip window is in the past).
+  sc.sb.window.__tdWeatherService.getWeatherData = function () { return null; };
+  const stale = sc.sb.window.atComputeTripScore(draft);
+  tester.assert(stale && stale.score === live.score && stale.stale === true,
+    'past window without a live forecast returns the stored score flagged stale (got '
+      + JSON.stringify(stale && { score: stale.score, stale: stale.stale }) + ')');
+  tester.assert(stale && Array.isArray(stale.deductions)
+      && stale.deductions.length === (live.deductions || []).length,
+    'stored score carries its original deduction breakdown');
+  const other = sc.sb.window.atComputeTripScore({
+    origin: 'Toledo', intensity: 'mod', activity: 'hike',
+    startDate: draft.startDate, durationDays: 1
+  });
+  tester.assert(other && other.score === null && other.stale !== true,
+    'a different trip with the same window never reuses this trip\u2019s stored score');
+  const future = sc.sb.window.atComputeTripScore({
+    origin: 'Mock City', intensity: 'mod', activity: 'hike',
+    startDate: new Date(Date.now() + 3 * 86400000).toISOString(), durationDays: 1
+  });
+  tester.assert(future && future.score === null && future.stale !== true,
+    'no stored score for a different trip with no forecast');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {

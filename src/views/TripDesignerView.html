@@ -2186,6 +2186,20 @@
     align-items: center;
     gap: 5px;
   }
+  .td-score-stale-chip {
+    font-family: 'Sora', system-ui, sans-serif;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 99px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--warning, #f59e0b);
+    background: color-mix(in srgb, var(--warning, #f59e0b) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--warning, #f59e0b) 38%, transparent);
+  }
+  .td-score-stale-chip[hidden] { display: none; }
   .td-score-val-badge {
     font-family: 'Sora', system-ui, sans-serif;
     font-size: 10px;
