@@ -1890,6 +1890,11 @@ function updateFieldStepper(draft) {
 
 function renderDraft() {
   const d = loadDraft();
+  // Recover in-progress drafts: if data already exists, don't lock the user at step 1.
+  if (!d.eventConfirmed && (d.lastSyncedAt || d.pendingSync || (Array.isArray(d.finishers) && d.finishers.length > 0))) {
+    d.eventConfirmed = true;
+    saveDraft(d);
+  }
   applyEventMode(d);
   renderEventSetup(d);
   renderArrivalTable(d);
