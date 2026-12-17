@@ -829,22 +829,25 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 }
 .vk-help-box {
   margin: 0 0 1rem;
-  padding: 0.85rem 1rem;
-  background: var(--surface);
+  padding: .45rem .75rem;
+  background: transparent;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 10px;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
 }
 .vk-help-box summary {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  min-height: 44px;
   cursor: pointer;
-  color: var(--green-900);
-  font-weight: 700;
+  color: var(--muted);
+  font-weight: 600;
+  list-style: none;
 }
+.vk-help-box summary::-webkit-details-marker { display: none; }
+.vk-help-box[open] { padding: .75rem 1rem; background: var(--surface); }
+.vk-help-box[open] summary { color: var(--green-900); margin-bottom: .35rem; }
 .vk-help-box ul { margin: 0.25rem 0 0; }
 
 .vk-table-wrap {
