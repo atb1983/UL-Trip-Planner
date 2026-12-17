@@ -78,7 +78,7 @@ function milestoneBadge(n, opts = {}) {
   const num = Number(n);
   if (!Number.isFinite(num)) return esc(n);
   const cls = opts.className ? ` ${opts.className}` : '';
-  return `<span class="vk-badge vk-badge--milestone vk-milestone--${num}${cls}" data-milestone="${num}" title="Hito ${num}" aria-label="Hito ${num}"><svg class="vk-milestone-svg" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="20" r="17" class="vk-milestone-fill"></circle><circle cx="20" cy="20" r="17" class="vk-milestone-ring"></circle><text x="20" y="21" text-anchor="middle" dominant-baseline="central" class="vk-milestone-text">${num}</text></svg></span>`;
+  return `<span class="vk-badge vk-badge--milestone vk-milestone--${num}${cls}" data-milestone="${num}" title="Hito ${num}" aria-label="Hito ${num}"><svg class="vk-milestone-svg" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="20" r="17" class="vk-milestone-fill"></circle><circle cx="20" cy="20" r="17" class="vk-milestone-ring"></circle><text x="20" y="20" text-anchor="middle" dominant-baseline="central" class="vk-milestone-text">${num}</text></svg></span>`;
 }
 function statCard(label, value, opts = {}) {
   const val = opts.html ? String(value ?? '') : esc(value);
