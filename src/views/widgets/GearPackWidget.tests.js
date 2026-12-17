@@ -10180,7 +10180,7 @@ async function runTests() {
     /* And the resolver PREFERS the stored choice over the item's own field —
        that order is the fix, not a detail: reading the item first is exactly how
        a ghost came back as Carry. */
-    t.assert(/function _countsAs\(name, item\)[\s\S]{0,700}?if \(stored === true \|\| stored === 'worn'\) return 'worn';[\s\S]{0,300}?if \(stored === 'consumable'\) return 'consumable';[\s\S]{0,300}?_wtType\(item\)/.test(coreSrc),
+    t.assert(/function _countsAs\(name, item(?:, [^)]+)?\)[\s\S]{0,700}?if \(stored === true \|\| stored === 'worn'\) return 'worn';[\s\S]{0,300}?if \(stored === 'consumable'\) return 'consumable';[\s\S]{0,300}?_wtType\(item\)/.test(coreSrc),
       '_countsAs reads the STORED choice first and the item weightType only as a fallback');
     /* The pill writes through the one writer. The old handler wrote the worn
        map AND `window.lastApiResult.totalList[].weightType`, i.e. it persisted
