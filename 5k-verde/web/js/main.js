@@ -2267,10 +2267,7 @@ function renderAdminPublishSummary() {
   if (postActions) {
     const lockedPost = !d.publishedAt;
     postActions.classList.toggle('is-locked', lockedPost);
-    postActions.removeAttribute('aria-disabled');
     postActions.querySelectorAll('button, select, input, textarea').forEach((el) => {
-      // Report and email actions use the selected published edition, not the local draft.
-      if (['admin-publish-edition', 'publish-generate-report', 'publish-send-emails'].includes(el.id)) return;
       el.disabled = lockedPost;
     });
     postActions.querySelectorAll('[data-publish-lock-note]').forEach((n) => n.remove());
@@ -3445,38 +3442,42 @@ function bindField() {
 
   $('publish-generate-report')?.addEventListener('click', async () => {
     const msg = $('publish-post-msg');
-    const editionNumber = Number($('admin-publish-edition')?.value);
-    if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'Selecciona una edición publicada.'; return; }
+    const d = loadDraft();
+    const editionNumber = Number($('admin-publish-edition')?.value || d.editionNumber);
+    const courseSlug = adminCourseSlug() || d.courseSlug || '';
+    if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'No hay edición publicada seleccionada.'; return; }
     try {
       const csrf = await getCsrf();
       const res = await fetch('/api/5k-verde/admin/news/generate-report', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
-        body: JSON.stringify({ editionNumber, courseSlug: adminCourseSlug() }),
+        body: JSON.stringify({ editionNumber, courseSlug }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 || data.error === 'UNAUTHORIZED') { setFieldToken('', ''); if (msg) msg.textContent = 'Sesión caducada. Vuelve a iniciar sesión como admin.'; return; }
       if (!res.ok) { if (msg) msg.textContent = data.error === 'NOT_FOUND' ? 'Sube los resultados antes de generar el informe.' : 'No se pudo generar el informe.'; return; }
-      markPostAction(adminCourseSlug() || '', editionNumber, 'report');
+      markPostAction(courseSlug, editionNumber, 'report');
       if (msg) msg.textContent = `Informe generado: ${data.post?.title || `Edición #${editionNumber}`}.`;
       void renderAdminPublishedList(_adminPendingEventsCache);
     } catch { if (msg) msg.textContent = 'No se pudo generar el informe.'; }
   });
   $('publish-send-emails')?.addEventListener('click', async () => {
     const msg = $('publish-post-msg');
-    const editionNumber = Number($('admin-publish-edition')?.value);
-    if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'Selecciona una edición publicada.'; return; }
+    const d = loadDraft();
+    const editionNumber = Number($('admin-publish-edition')?.value || d.editionNumber);
+    const courseSlug = adminCourseSlug() || d.courseSlug || '';
+    if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'No hay edición publicada seleccionada.'; return; }
     try {
       const csrf = await getCsrf();
       const res = await fetch('/api/5k-verde/admin/events/notify-results', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
-        body: JSON.stringify({ editionNumber, courseSlug: adminCourseSlug() }),
+        body: JSON.stringify({ editionNumber, courseSlug }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 || data.error === 'UNAUTHORIZED') { setFieldToken('', ''); if (msg) msg.textContent = 'Sesión caducada. Vuelve a iniciar sesión como admin.'; return; }
       if (!res.ok) { if (msg) msg.textContent = data.error === 'NOT_FOUND' ? 'Sube los resultados antes de enviar emails.' : 'No se pudieron enviar los emails.'; return; }
-      markPostAction(adminCourseSlug() || '', editionNumber, 'emails');
+      markPostAction(courseSlug, editionNumber, 'emails');
       if (msg) msg.textContent = `Emails enviados: ${Number(data.sent) || 0}.`;
       void renderAdminPublishedList(_adminPendingEventsCache);
     } catch { if (msg) msg.textContent = 'No se pudieron enviar los emails.'; }
