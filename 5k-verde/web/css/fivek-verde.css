@@ -1390,7 +1390,7 @@ body.vk-dialog-open { overflow: hidden; }
 .vk-dialog-field label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: .35rem; }
 .vk-dialog-field input, .vk-dialog-field textarea { width: 100%; box-sizing: border-box; }
 .vk-dialog-field textarea { min-height: 220px; resize: vertical; font: inherit; line-height: 1.4; }
-.vk-dialog-preview { background: var(--surface-muted, #f6f8f6); border: 1px solid var(--line, #d7e2d8); border-radius: 10px; padding: .75rem; max-height: 240px; overflow: auto; white-space: pre-wrap; font-size: .9rem; }
+.vk-dialog-preview { background: var(--surface-2, var(--bg-muted, #f6f8f6)); border: 1px solid var(--border, var(--line, #d7e2d8)); border-radius: 10px; padding: .75rem; max-height: 240px; overflow: auto; white-space: pre-wrap; font-size: .9rem; color: var(--text, inherit); }
 .vk-recipient-list { margin: .5rem 0 0; padding-left: 1.1rem; max-height: 180px; overflow: auto; }
 .vk-recipient-list li { margin: .2rem 0; font-size: .9rem; }
 
