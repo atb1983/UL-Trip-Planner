@@ -1892,12 +1892,24 @@ function renderAdminPublishSummary() {
   const date = String(d.date || '').slice(0, 10);
   const course = d.locationName || '5K La Vuelta Verde';
   const reviewed = !!lastPublishPackage && lastPublishPackage.draftSignature === publishDraftSignature(d);
+  const status = d.publishedAt ? 'Publicado' : (d.lastSyncedAt ? 'Pendiente de aprobación admin' : (d.pendingSync ? 'Pendiente de envío' : 'Borrador local'));
+  const statusClass = d.publishedAt ? 'is-ok' : (d.lastSyncedAt || d.pendingSync ? 'is-warn' : '');
   host.innerHTML = `
-    <p><strong>Recorrido:</strong> ${esc(course)}</p>
-    <p><strong>Edición:</strong> #${esc(d.editionNumber || '—')} · <strong>Fecha:</strong> ${esc(date || '—')}</p>
-    <p><strong>Llegadas:</strong> ${total} · <strong>Asignadas:</strong> ${assigned} · <strong>Pendientes:</strong> ${pending} · <strong>Sin QR/desconocidos:</strong> ${unknown}</p>
-    <p><strong>Estado:</strong> ${d.lastSyncedAt ? 'Subido/publicado' : (d.pendingSync ? 'Pendiente de sync' : 'Borrador local')}</p>
-    <p class="vk-help"><strong>Revisión:</strong> ${reviewed ? 'paquete preparado.' : 'pendiente.'}</p>
+    <div class="vk-publish-summary-top">
+      <div>
+        <p class="vk-kicker">Evento</p>
+        <h3 style="margin:.15rem 0;">${esc(course)} · Edición #${esc(d.editionNumber || '—')}</h3>
+        <p class="vk-help">${esc(date || 'Sin fecha')} · ${esc(Number(d.volunteersCount) || 0)} voluntarios</p>
+      </div>
+      <span class="vk-recap-pill ${statusClass}">${esc(status)}</span>
+    </div>
+    <div class="vk-publish-stats">
+      <div class="vk-publish-stat"><span>Llegadas</span><strong>${total}</strong></div>
+      <div class="vk-publish-stat"><span>Asignadas</span><strong>${assigned}</strong></div>
+      <div class="vk-publish-stat"><span>Pendientes</span><strong>${pending}</strong></div>
+      <div class="vk-publish-stat"><span>Sin QR/desc.</span><strong>${unknown}</strong></div>
+    </div>
+    <p class="vk-help" style="margin-top:.75rem;"><strong>Revisión:</strong> ${reviewed ? 'paquete preparado' : 'pendiente'}${d.lastSyncedAt ? ` · <strong>Enviado:</strong> ${esc(fmtDateTime(d.lastSyncedAt))}` : ''}</p>
   `;
   const view = $('publish-view-results');
   if (view) {
