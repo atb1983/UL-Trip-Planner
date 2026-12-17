@@ -638,7 +638,8 @@ a.vk-event-stat-name:hover { color: var(--brand); text-decoration: underline; }
 /* Tabs */
 .vk-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0 0 1rem; }
 .vk-tabs--mode { margin-bottom: 1rem; }
-.vk-tabs--admin { margin-top: 0.25rem; align-items: center; }
+.vk-tabs--admin { margin-top: 0.25rem; align-items: center; overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+.vk-tabs--admin .vk-tab { white-space: nowrap; flex: 0 0 auto; }
 .vk-tabs-sep { width: 1px; align-self: stretch; background: var(--border, #d7e2d8); margin: .2rem .35rem; flex: 0 0 1px; }
 .vk-tab {
   appearance: none;
@@ -1374,6 +1375,8 @@ th.is-sorted .vk-sort-btn[data-dir="asc"]::after { -webkit-mask-image: url("data
 }
 .vk-dialog {
   width: min(100%, 480px);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
   padding: 1.25rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -1569,8 +1572,10 @@ body.vk-dialog-open { overflow: hidden; }
   .vk-main { width: min(100% - 1.5rem, var(--maxw)); }
   .vk-hero { grid-template-columns: 1fr; }
   .vk-hero-route { max-width: 360px; }
-  .vk-toolbar { flex-direction: column; align-items: stretch; }
-  .vk-toolbar input, .vk-toolbar select { flex-basis: auto; width: 100%; }
+  .vk-toolbar { align-items: center; }
+  .vk-toolbar input, .vk-toolbar select { flex-basis: 100%; width: 100%; }
+  .vk-toolbar .vk-segmented { flex: 1 1 220px; width: auto; }
+  .vk-toolbar .vk-segmented-btn { flex: 1 1 0; justify-content: center; }
   .vk-actions .vk-btn { flex: 1 1 auto; }
   .vk-form { max-width: 100%; }
   .vk-footer { padding-top: 1.5rem; }
