@@ -203,30 +203,39 @@
             </section>
 
             <section class="vk-card vk-publish-block">
-              <h3>2. Validar y publicar</h3>
-              <p class="vk-help">Comprueba avisos (pendientes, tiempos, duplicados). Si todo está bien, publica.</p>
+              <h3>2. Validar</h3>
+              <p class="vk-help">Comprueba avisos (pendientes, tiempos, duplicados) antes de publicar.</p>
               <div id="publish-review-box" class="vk-card" style="margin:.75rem 0;" hidden></div>
               <div class="vk-actions">
                 <button id="admin-publish-review" class="vk-btn" type="button">Validar datos</button>
-                <button id="publish-upload" class="vk-btn vk-btn-primary" type="button" disabled>Publicar en la web</button>
               </div>
               <p id="publish-msg" class="vk-help" role="status"></p>
             </section>
           </div>
 
-          <div id="publish-admin-actions" class="vk-card vk-publish-block" style="margin-top:.75rem;">
-            <h3>3. Después de publicar</h3>
-            <p class="vk-help">Acciones sobre la edición publicada.</p>
-            <div class="vk-form" style="max-width:420px;">
-              <label>Edición<select id="admin-publish-edition"><option value="">Selecciona una edición…</option></select></label>
+          <div class="vk-publish-grid" style="margin-top:.75rem;">
+            <section class="vk-card vk-publish-block">
+              <h3>3. Publicar</h3>
+              <p class="vk-help">Publica la edición validada en la web.</p>
+              <div class="vk-actions">
+                <button id="publish-upload" class="vk-btn vk-btn-primary" type="button" disabled>Publicar en la web</button>
+                <a id="publish-view-results" class="vk-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Ver resultados</a>
+              </div>
+            </section>
+
+            <div id="publish-admin-actions" class="vk-card vk-publish-block">
+              <h3>4. Después de publicar</h3>
+              <p class="vk-help">Acciones sobre la edición publicada.</p>
+              <div class="vk-form" style="max-width:420px;">
+                <label>Edición<select id="admin-publish-edition"><option value="">Selecciona una edición…</option></select></label>
+              </div>
+              <div class="vk-actions">
+                <button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button>
+                <button id="publish-generate-report" class="vk-btn" type="button">Generar informe</button>
+                <button id="publish-send-emails" class="vk-btn" type="button">Enviar emails a finishers</button>
+              </div>
+              <p id="publish-post-msg" class="vk-help" role="status"></p>
             </div>
-            <div class="vk-actions">
-              <a id="publish-view-results" class="vk-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Ver resultados</a>
-              <button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button>
-              <button id="publish-generate-report" class="vk-btn" type="button">Generar informe</button>
-              <button id="publish-send-emails" class="vk-btn" type="button">Enviar emails a finishers</button>
-            </div>
-            <p id="publish-post-msg" class="vk-help" role="status"></p>
           </div>
         </section>
         </div>
