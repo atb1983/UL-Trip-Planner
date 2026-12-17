@@ -1207,6 +1207,11 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 .vk-publish-status.is-ok { border-color: rgba(31,122,69,.28); background: rgba(31,122,69,.08); }
 .vk-publish-status.is-warn { border-color: rgba(180,120,20,.28); background: rgba(180,120,20,.08); }
 .vk-publish-actions { margin-top: 1rem; }
+.vk-publish-details-summary { cursor: pointer; list-style: none; }
+.vk-publish-details-summary::-webkit-details-marker { display: none; }
+.vk-publish-details-summary::after { content: '+'; float: right; color: var(--muted); font-size: 1.1rem; line-height: 1; }
+details[open] > .vk-publish-details-summary::after { content: '−'; }
+.vk-publish-details-body { margin-top: .85rem; }
 .vk-publish-title { margin: 0.15rem 0; }
 .vk-publish-meta { margin-top: 0.75rem; }
 .vk-publish-summary-top { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }

@@ -252,17 +252,20 @@
               </section>
             </div>
 
-            <div class="vk-publish-grid">
-              <section class="vk-card vk-publish-block" id="publish-pending-server">
-                <h3>Pendientes de revisión (servidor)</h3>
-                <p class="vk-help">Quedadas enviadas por voluntarios que esperan aprobación.</p>
+            <details class="vk-card vk-publish-block vk-publish-details" id="publish-pending-server">
+              <summary class="vk-publish-details-summary">
+                <span><strong>Pendientes de revisión (servidor)</strong><span class="vk-help" style="display:block;margin:.2rem 0 0;">Quedadas enviadas por voluntarios desde otros dispositivos.</span></span>
+              </summary>
+              <div class="vk-publish-details-body">
                 <div class="vk-actions">
                   <button id="admin-load-pending" class="vk-btn" type="button">Cargar pendientes</button>
                 </div>
                 <div id="admin-pending-list" class="vk-publish-results" style="margin-top:.75rem;"></div>
                 <p id="admin-pending-msg" class="vk-help" role="status"></p>
-              </section>
+              </div>
+            </details>
 
+            <div class="vk-publish-grid">
               <section class="vk-card vk-publish-block" id="publish-step-3">
                 <h3>3. Publicar</h3>
                 <p class="vk-help">Publica la edición validada en la web.</p>
