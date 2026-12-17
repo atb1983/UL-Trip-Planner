@@ -920,8 +920,8 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
     font-weight: 700;
     text-align: left;
   }
-  .vk-table--stack td:last-child { justify-content: flex-end; padding-top: 0.5rem; }
-  .vk-table--stack td:last-child::before { content: ''; }
+  .vk-table--stack td[data-label=""]::before,
+  .vk-table--stack td:not([data-label])::before { content: ''; }
 }
 .vk-row-link td:first-child a {
   display: inline-flex;
