@@ -3409,6 +3409,26 @@ function bindField() {
     });
   }
 
+  const recalcBtn = $('recalc-stats-btn');
+  if (recalcBtn) {
+    recalcBtn.addEventListener('click', async () => {
+      const msg = $('recalc-stats-msg');
+      try {
+        recalcBtn.disabled = true;
+        if (msg) msg.textContent = 'Recalculando…';
+        const res = await fetch('/api/5k-verde/admin/recalc-stats', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${getFieldToken()}` },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { if (msg) msg.textContent = data.error === 'UNAUTHORIZED' ? 'Sesión caducada. Vuelve a iniciar sesión.' : 'No se pudo recalcular.'; return; }
+        const r = data.recalc || {};
+        if (msg) msg.textContent = `Recalculado: ${r.events ?? 0} quedadas, ${r.users ?? 0} usuarios.`;
+      } catch { if (msg) msg.textContent = 'No se pudo recalcular.'; }
+      finally { recalcBtn.disabled = false; }
+    });
+  }
+
   const newsManualPublish = $('news-manual-publish');
   if (newsManualPublish) {
     newsManualPublish.addEventListener('click', async () => {
@@ -3463,6 +3483,25 @@ function bindField() {
   if (d.pendingSync && navigator.onLine) syncDraft({ silent: true });
 }
 
+function renderCourseCardMap(el, cfg) {
+  if (!el) return;
+  const mapCfg = cfg.map || {};
+  const lat = Number(mapCfg.centerLat);
+  const lon = Number(mapCfg.centerLon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || typeof L === 'undefined') {
+    el.classList.add('is-empty');
+    return;
+  }
+  const map = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, keyboard: false }).setView([lat, lon], Number(mapCfg.zoom) || 14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+  const coords = Array.isArray(cfg?.coordinates) ? cfg.coordinates.map((p) => [Number(p[0]), Number(p[1])]).filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])) : [];
+  if (coords.length) {
+    const line = L.polyline(coords, { color: '#1f7a45', weight: 4, opacity: 0.9 }).addTo(map);
+    map.fitBounds(line.getBounds().pad(0.15));
+  }
+  setTimeout(() => map.invalidateSize(), 60);
+}
+
 async function loadCourses() {
   const host = $('courses-list');
   if (!host) return;
@@ -3474,8 +3513,28 @@ async function loadCourses() {
       const slug = esc(c.slug || c.id || '');
       const name = esc(c.name || c.locationName || 'Recorrido');
       const km = c.distanceKm ? `${esc(c.distanceKm)} km` : '5 km';
-      return `<article class="vk-card"><p class="vk-eyebrow">Recorrido</p><h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15"/><path d="M15 6v15"/></svg></span>${name}</h2><p class="vk-help">${km}</p><div class="vk-actions"><a class="vk-btn vk-btn-primary" href="/5k-verde/course/${slug}/"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>Ver recorrido</a><a class="vk-btn" href="/5k-verde/course/${slug}/results/"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16v-5"/><path d="M12 16V8"/><path d="M17 16v-3"/></svg>Resultados</a></div></article>`;
+      return `<article class="vk-card vk-course-card">
+        <div class="vk-course-card-map" id="course-map-${slug}" aria-label="Mapa de ${name}" role="img"></div>
+        <div class="vk-course-card-body">
+          <p class="vk-eyebrow">Recorrido</p>
+          <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15"/><path d="M15 6v15"/></svg></span>${name}</h2>
+          <p class="vk-help">${km} · Caminos de tierra</p>
+          <div class="vk-actions"><a class="vk-btn vk-btn-primary" href="/5k-verde/course/${slug}/"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>Ver recorrido</a><a class="vk-btn" href="/5k-verde/course/${slug}/results/"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16v-5"/><path d="M12 16V8"/><path d="M17 16v-3"/></svg>Resultados</a></div>
+        </div>
+      </article>`;
     }).join('');
+
+    for (const c of courses) {
+      const slug = String(c.slug || c.id || '').trim();
+      const el = document.getElementById(`course-map-${slug}`);
+      if (!el) continue;
+      try {
+        const detail = await fetchJson(`/api/5k-verde/course?courseSlug=${encodeURIComponent(slug)}`);
+        renderCourseCardMap(el, detail.course || {});
+      } catch {
+        el.classList.add('is-empty');
+      }
+    }
   } catch {
     host.innerHTML = '<div class="vk-card"><p class="vk-help">No se pudieron cargar los recorridos.</p></div>';
   }
