@@ -1408,15 +1408,20 @@ function acceptEventSetup() {
 function renderArrivalTable(d) {
   const host = $('finishers-draft');
   if (!host) return;
-  const pending = d.finishers.filter((f) => !String(f.runnerId || '').trim()).length;
+  const pending = d.finishers.filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length;
   let previousTime = 0;
   const rows = d.finishers.map((f, index) => {
     const split = arrivalSplitSeconds(f.timeSeconds, previousTime);
     previousTime = Number(f.timeSeconds) || 0;
     const runner = String(f.runnerId || '').trim();
-    return `<tr data-row-index="${index}"><td><input class="vk-cell-input vk-cell-input--pos" type="number" min="1" max="${Math.max(1, d.finishers.length)}" value="${esc(f.position)}" data-edit-field="position" aria-label="Posición llegada ${index + 1}"></td><td><input class="vk-cell-input vk-cell-input--time" type="text" inputmode="numeric" value="${esc(fmtTime(Number(f.timeSeconds) || 0))}" data-edit-field="timeSeconds" aria-label="Tiempo llegada ${index + 1}"></td><td>${esc(fmtTime(split))}</td><td><input class="vk-cell-input" type="text" list="known-runners" value="${esc(runner)}" placeholder="Pendiente" data-edit-field="runnerId" aria-label="Corredor llegada ${index + 1}"></td><td><input class="vk-cell-input vk-cell-input--token" type="text" value="${esc(f.tokenCode || '')}" data-edit-field="tokenCode" aria-label="Token llegada ${index + 1}"></td><td><button class="vk-btn" type="button" data-remove-pos="${f.position}">Quitar</button></td></tr>`;
+    const isNoQr = !runner && !!f.noQr;
+    const unknownBtn = (!runner && !isNoQr) ? `<button class="vk-btn" type="button" data-mark-unknown="${index}">Sin QR</button>` : '';
+    const runnerCell = isNoQr
+      ? `<span class="vk-help">Sin QR / desconocido <button class="vk-btn" type="button" data-unmark-unknown="${index}" style="padding:.2rem .5rem;min-height:32px;">Deshacer</button></span>`
+      : `<input class="vk-cell-input" type="text" list="known-runners" value="${esc(runner)}" placeholder="Pendiente" data-edit-field="runnerId" aria-label="Corredor llegada ${index + 1}">`;
+    return `<tr data-row-index="${index}"><td><input class="vk-cell-input vk-cell-input--pos" type="number" min="1" max="${Math.max(1, d.finishers.length)}" value="${esc(f.position)}" data-edit-field="position" aria-label="Posición llegada ${index + 1}"></td><td><input class="vk-cell-input vk-cell-input--time" type="text" inputmode="numeric" value="${esc(fmtTime(Number(f.timeSeconds) || 0))}" data-edit-field="timeSeconds" aria-label="Tiempo llegada ${index + 1}"></td><td>${esc(fmtTime(split))}</td><td>${runnerCell}</td><td><input class="vk-cell-input vk-cell-input--token" type="text" value="${esc(f.tokenCode || '')}" data-edit-field="tokenCode" aria-label="Token llegada ${index + 1}"></td><td><div class="vk-actions" style="gap:.35rem;flex-wrap:nowrap;">${unknownBtn}<button class="vk-btn" type="button" data-remove-pos="${f.position}">Quitar</button></div></td></tr>`;
   }).join('');
-  host.innerHTML = `<p class="vk-help" id="pending-summary">${pending ? `${pending} llegada(s) pendiente(s) de asignar. Escanea el QR o escribe el ID para asignarlas en orden.` : 'Todas las llegadas están asignadas.'}</p><div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Parcial</th><th>Runner</th><th>Token</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">Sin llegadas.</td></tr>'}</tbody></table></div>`;
+  host.innerHTML = `<p class="vk-help" id="pending-summary">${pending ? `${pending} llegada(s) pendiente(s) de asignar. Escanea el QR o escribe el ID; si no tiene QR, marca “Sin QR”.` : 'Todas las llegadas están asignadas o marcadas como sin QR.'}</p><div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Parcial</th><th>Runner</th><th>Token</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">Sin llegadas.</td></tr>'}</tbody></table></div>`;
 
   host.querySelectorAll('[data-edit-field]').forEach((input) => input.addEventListener('change', () => {
     const tr = input.closest('tr');
@@ -1450,6 +1455,30 @@ function renderArrivalTable(d) {
     } else if (field === 'tokenCode') {
       f.tokenCode = input.value.trim();
     }
+    saveDraft(nd);
+    renderDraft();
+  }));
+
+  host.querySelectorAll('[data-mark-unknown]').forEach((btn) => btn.addEventListener('click', () => {
+    const index = Number(btn.getAttribute('data-mark-unknown'));
+    const nd = loadDraft();
+    const f = nd.finishers[index];
+    if (!f) return;
+    f.runnerId = '';
+    f.isUnknown = true;
+    f.noQr = true;
+    saveDraft(nd);
+    renderDraft();
+  }));
+
+  host.querySelectorAll('[data-unmark-unknown]').forEach((btn) => btn.addEventListener('click', () => {
+    const index = Number(btn.getAttribute('data-unmark-unknown'));
+    const nd = loadDraft();
+    const f = nd.finishers[index];
+    if (!f) return;
+    f.noQr = false;
+    f.isUnknown = true;
+    f.runnerId = '';
     saveDraft(nd);
     renderDraft();
   }));
@@ -1547,7 +1576,9 @@ async function startQrScan() {
           const m = raw.match(/^5KVERDE:(.+)$/i);
           const runnerId = m ? m[1].trim() : raw;
           const linked = assignArrival(runnerId, raw);
-          if (!linked) addFinisher(runnerId, raw);
+          if (!linked) {
+            showFieldStatus(`No hay llegada pendiente para ${runnerId}. Pulsa “Llegada” en el cronómetro primero.`);
+          }
         }
       } catch {}
       requestAnimationFrame(tick);
