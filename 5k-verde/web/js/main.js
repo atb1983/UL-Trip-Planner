@@ -2045,7 +2045,7 @@ function renderAdminPublishSummary() {
   host.innerHTML = `
     <div class="vk-publish-summary-top">
       <div>
-        <p class="vk-kicker">Evento</p>
+        <p class="vk-kicker">Quedada</p>
         <h3 class="vk-publish-title">${esc(course)} · Edición #${esc(d.editionNumber || '—')}</h3>
         <p class="vk-help">${esc(date || 'Sin fecha')} · ${esc(Number(d.volunteersCount) || 0)} voluntarios</p>
       </div>
