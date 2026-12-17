@@ -2176,6 +2176,19 @@ function renderPublishSummary() {
   if (adminReviewBtn) adminReviewBtn.disabled = !!d.publishedAt;
   const submitReviewBtn = $('publish-submit-review');
   if (submitReviewBtn) submitReviewBtn.hidden = isDraftCaptureBlocked(d) || !!d.publishedAt;
+  const adminPublishEdition = $('admin-publish-edition');
+  if (adminPublishEdition && !adminPublishEdition.value && d.editionNumber) {
+    const val = String(Number(d.editionNumber) || '');
+    const existing = Array.from(adminPublishEdition.options || []).find((o) => o.value === val);
+    if (!existing && val) {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = `#${val}${date ? ` · ${fmtDate(d.date)}` : ''}`;
+      opt.dataset.date = date || '';
+      adminPublishEdition.appendChild(opt);
+    }
+    if (val) adminPublishEdition.value = val;
+  }
   const publishMsg = $('publish-msg');
   if (publishMsg && d.publishedAt) {
     publishMsg.innerHTML = `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Publicado</span> <span>Los resultados ya están en la web.</span>`;
