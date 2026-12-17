@@ -1368,14 +1368,15 @@ function selectedCourseFor(d) {
 }
 
 function setFieldSubTab(tab) {
-  const active = ['timer', 'arrivals', 'scanner'].includes(tab) ? tab : 'timer';
-  const map = { timer: 'timer-panel', arrivals: 'arrivals-panel', scanner: 'scanner-panel' };
+  const active = ['timer', 'arrivals', 'scanner', 'publish'].includes(tab) ? tab : 'timer';
+  const map = { timer: 'timer-panel', arrivals: 'arrivals-panel', scanner: 'scanner-panel', publish: 'publish-panel' };
   for (const key of Object.keys(map)) {
     const panel = $(map[key]);
     const btn = $(`tab-${key}`);
     if (panel) panel.hidden = key !== active;
     if (btn) btn.setAttribute('aria-selected', String(key === active));
   }
+  if (active === 'publish') renderPublishSummary();
   updateFieldStepper();
 }
 
@@ -1580,6 +1581,31 @@ function renderArrivalTable(d) {
   }));
 }
 
+function renderPublishSummary() {
+  const host = $('publish-summary');
+  if (!host) return;
+  const d = loadDraft();
+  const total = Array.isArray(d.finishers) ? d.finishers.length : 0;
+  const pending = (d.finishers || []).filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length;
+  const unknown = (d.finishers || []).filter((f) => !!f.noQr || (!!f.isUnknown && !String(f.runnerId || '').trim())).length;
+  const assigned = total - pending;
+  const date = String(d.date || '').slice(0, 10);
+  const course = d.locationName || '5K La Vuelta Verde';
+  host.innerHTML = `
+    <p><strong>Recorrido:</strong> ${esc(course)}</p>
+    <p><strong>Edición:</strong> #${esc(d.editionNumber || '—')} · <strong>Fecha:</strong> ${esc(date || '—')}</p>
+    <p><strong>Voluntarios:</strong> ${esc(d.volunteersCount || 0)} · <strong>Llegadas:</strong> ${total}</p>
+    <p><strong>Asignadas:</strong> ${assigned} · <strong>Pendientes:</strong> ${pending} · <strong>Sin QR/desconocidos:</strong> ${unknown}</p>
+    ${pending > 0 ? '<p class="vk-help">Hay llegadas pendientes. Puedes subir igual, pero es mejor asignarlas o marcarlas como “Sin QR”.</p>' : '<p class="vk-help">Listo para publicar.</p>'}
+  `;
+  const view = $('publish-view-results');
+  if (view) {
+    const href = `${courseResultsBase(d.courseSlug || currentCourseSlug())}/${encodeURIComponent(date)}/`;
+    view.href = href;
+    view.hidden = !d.lastSyncedAt;
+  }
+}
+
 function updateFieldStepper(draft) {
   const d = draft || loadDraft();
   const confirmed = !!d.eventConfirmed;
@@ -1599,6 +1625,7 @@ function renderDraft() {
   applyEventMode(d);
   renderEventSetup(d);
   renderArrivalTable(d);
+  renderPublishSummary();
   updateFieldStepper(d);
 }
 
@@ -1799,6 +1826,7 @@ function bindField() {
   $('tab-timer')?.addEventListener('click', () => setFieldSubTab('timer'));
   $('tab-arrivals')?.addEventListener('click', () => setFieldSubTab('arrivals'));
   $('tab-scanner')?.addEventListener('click', () => setFieldSubTab('scanner'));
+  $('tab-publish')?.addEventListener('click', () => setFieldSubTab('publish'));
   $('event-edit')?.addEventListener('click', () => {
     const nd = loadDraft();
     nd.eventConfirmed = false;
@@ -1838,6 +1866,50 @@ function bindField() {
     swTick();
   }
   $('sync-draft')?.addEventListener('click', () => syncDraft());
+  $('publish-upload')?.addEventListener('click', async () => {
+    const msg = $('publish-msg');
+    const btn = $('publish-upload');
+    if (btn) btn.disabled = true;
+    if (msg) msg.textContent = 'Subiendo resultados…';
+    const result = await syncDraft({ silent: false });
+    renderPublishSummary();
+    if (msg) msg.textContent = result?.ok ? 'Resultados subidos correctamente.' : (result?.reason === 'offline' ? 'Sin conexión: se reintentará al volver online.' : 'No se pudo subir. Revisa el estado.');
+    if (btn) btn.disabled = false;
+  });
+  $('publish-generate-report')?.addEventListener('click', async () => {
+    const msg = $('publish-post-msg');
+    const d = loadDraft();
+    const editionNumber = Number(d.editionNumber);
+    if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'Edición inválida.'; return; }
+    try {
+      const csrf = await getCsrf();
+      const res = await fetch('/api/5k-verde/admin/news/generate-report', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+        body: JSON.stringify({ editionNumber, courseSlug: d.courseSlug || adminCourseSlug() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { if (msg) msg.textContent = data.error === 'NOT_FOUND' ? 'Sube los resultados antes de generar el informe.' : 'No se pudo generar el informe.'; return; }
+      if (msg) msg.textContent = `Informe generado: ${data.post?.title || `Edición #${editionNumber}`}.`;
+    } catch { if (msg) msg.textContent = 'No se pudo generar el informe.'; }
+  });
+  $('publish-send-emails')?.addEventListener('click', async () => {
+    const msg = $('publish-post-msg');
+    const d = loadDraft();
+    const editionNumber = Number(d.editionNumber);
+    if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'Edición inválida.'; return; }
+    try {
+      const csrf = await getCsrf();
+      const res = await fetch('/api/5k-verde/admin/events/notify-results', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+        body: JSON.stringify({ editionNumber, courseSlug: d.courseSlug || adminCourseSlug() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { if (msg) msg.textContent = data.error === 'NOT_FOUND' ? 'Sube los resultados antes de enviar emails.' : 'No se pudieron enviar los emails.'; return; }
+      if (msg) msg.textContent = `Emails enviados: ${Number(data.sent) || 0}.`;
+    } catch { if (msg) msg.textContent = 'No se pudieron enviar los emails.'; }
+  });
   const simulateBtn = $('simulate-event');
   if (simulateBtn) {
     simulateBtn.addEventListener('click', async () => {

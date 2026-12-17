@@ -433,6 +433,32 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
+  router.post('/admin/events/notify-results', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    const editionNumber = Number(req.body?.editionNumber);
+    if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
+    const courseSlug = String(req.body?.courseSlug || '').trim().toLowerCase();
+    try {
+      const ev = await eventsRepo.findByEditionNumberLean(editionNumber, courseSlug);
+      if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      const result = await notifyFinishersResultsReady(ev, { simulated: !!ev.simulated });
+      logFiveKEvent('field.results_email_manual', { editionNumber, sent: result?.sent || 0 });
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'event.notify_results',
+          targetType: 'event',
+          targetId: String(editionNumber),
+          summary: `Admin sent results emails for event #${editionNumber} (${result?.sent || 0})`,
+          metadata: { courseSlug: ev.courseSlug || courseSlug || '', editionNumber, sent: result?.sent || 0 },
+        });
+      } catch { /* ignore */ }
+      return res.json({ ok: true, sent: result?.sent || 0 });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'NOTIFY_RESULTS_FAILED' });
+    }
+  });
+
   router.post('/admin/news/generate-report', requireAdminFieldAuth, adminLimit, async (req, res) => {
     const parsed = generateReportSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
