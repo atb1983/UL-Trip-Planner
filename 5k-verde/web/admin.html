@@ -24,29 +24,46 @@
       <a href="/5k-verde/me" class="vk-nav-account">Mi perfil</a>
     </nav>
   </header>
+
   <main class="vk-main" id="main">
-    <h1>Panel de campo</h1>
-    <p class="vk-help">Cronometra, asigna corredores y sube resultados. El borrador se guarda en este dispositivo.</p>
-    <section class="vk-card" id="field-auth-card"><h2>Acceso</h2><form id="field-auth-form" class="vk-form"><label>PIN de voluntario o admin<input name="pin" type="password" autocomplete="current-password" required></label><label>ID operador (opcional)<input name="operatorRunnerId" autocomplete="off"></label><button class="vk-btn vk-btn-primary" type="submit">Entrar</button></form></section>
-    <div id="field-tools" hidden>
+    <div class="vk-page-head">
+      <p class="vk-eyebrow">Operaciones</p>
+      <h1>Panel de campo</h1>
+      <p class="vk-help">Cronometra, asigna corredores y sube resultados. El borrador se guarda en este dispositivo.</p>
+    </div>
+
+    <section class="vk-card vk-auth-card" id="field-auth-card">
+      <h2>Acceso</h2>
+      <p class="vk-help">Introduce el PIN de voluntariado o administración para continuar.</p>
+      <form id="field-auth-form" class="vk-form">
+        <label>PIN de voluntario o admin<input name="pin" type="password" autocomplete="current-password" required></label>
+        <label>ID operador (opcional)<input name="operatorRunnerId" autocomplete="off"></label>
+        <button class="vk-btn vk-btn-primary" type="submit">Entrar</button>
+      </form>
+    </section>
+
+    <div id="field-tools" class="vk-admin-shell" hidden>
       <div class="vk-session-bar">
-        <div>
-          <p class="vk-help" id="field-session-role" role="status"></p>
+        <div class="vk-session-info">
+          <p class="vk-help vk-session-role" id="field-session-role" role="status"></p>
           <p class="vk-help" id="runners-cache-status" role="status"></p>
         </div>
         <button id="field-logout" class="vk-btn" type="button">Cerrar sesión</button>
       </div>
-      <div class="vk-tabs" role="tablist" aria-label="Modo">
-        <button id="tab-field" class="vk-btn vk-tab" type="button" role="tab" aria-selected="true" aria-controls="field-panel">Campo</button>
-        <button id="tab-admin" class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-panel" hidden>Admin</button>
+
+      <div class="vk-tabs vk-tabs--mode" role="tablist" aria-label="Modo">
+        <button id="tab-field" class="vk-tab" type="button" role="tab" aria-selected="true" aria-controls="field-panel" tabindex="0">Campo</button>
+        <button id="tab-admin" class="vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-panel" hidden tabindex="-1">Admin</button>
       </div>
-      <div id="field-panel" role="tabpanel" aria-labelledby="tab-field">
+
+      <div id="field-panel" class="vk-admin-panel" role="tabpanel" aria-labelledby="tab-field" tabindex="0">
         <div class="vk-stepper" aria-label="Pasos de campo">
           <button class="vk-step is-active" data-step="1" type="button"><span class="vk-step-num">1</span><span class="vk-step-title">Datos</span><small>Recorrido y edición</small></button>
           <button class="vk-step" data-step="2" type="button"><span class="vk-step-num">2</span><span class="vk-step-title">Cronómetro</span><small>Marca llegadas</small></button>
           <button class="vk-step" data-step="3" type="button"><span class="vk-step-num">3</span><span class="vk-step-title">Asignar</span><small>QR o ID</small></button>
           <button class="vk-step" data-step="4" type="button"><span class="vk-step-num">4</span><span class="vk-step-title">Publicar</span><small>Revisar y subir</small></button>
         </div>
+
         <section class="vk-card" id="event-setup-card">
           <div id="event-setup-summary" hidden>
             <h2>Evento</h2>
@@ -64,8 +81,9 @@
             <div id="event-setup-fields"></div>
           </div>
         </section>
+
         <div id="field-mode" hidden>
-          <div id="timer-panel" role="tabpanel" aria-labelledby="tab-timer">
+          <div id="timer-panel" role="tabpanel" aria-label="Cronómetro">
             <section class="vk-card vk-timer-card">
               <div class="vk-timer-head">
                 <div>
@@ -87,31 +105,40 @@
               </div>
             </section>
           </div>
-          <div id="arrivals-panel" role="tabpanel" aria-labelledby="tab-arrivals" hidden>
-            <section class="vk-card"><h2>Llegadas</h2>
+
+          <div id="arrivals-panel" role="tabpanel" aria-label="Llegadas" hidden>
+            <section class="vk-card">
+              <h2>Llegadas</h2>
               <datalist id="known-runners"></datalist>
-              <label>Runner ID (opcional; vacío = desconocido)<input id="manual-runner" list="known-runners" placeholder="A1002966"></label>
-              <div class="vk-actions"><button id="manual-add" class="vk-btn" type="button">Asignar llegada</button><button id="open-scanner" class="vk-btn" type="button">Escáner QR</button></div>
+              <div class="vk-form vk-form--wide">
+                <label>Runner ID (opcional; vacío = desconocido)<input id="manual-runner" list="known-runners" placeholder="A1002966" autocomplete="off"></label>
+              </div>
+              <div class="vk-actions">
+                <button id="manual-add" class="vk-btn" type="button">Asignar llegada</button>
+                <button id="open-scanner" class="vk-btn" type="button">Escáner QR</button>
+              </div>
               <p id="manual-add-hint" class="vk-help" role="status"></p>
               <div id="finishers-draft"></div>
               <p id="draft-msg" class="vk-help" role="status"></p>
               <div class="vk-actions"><button id="sync-draft" class="vk-btn vk-btn-primary" type="button">Completar y revisar</button></div>
             </section>
           </div>
-          <div id="scanner-panel" role="tabpanel" aria-labelledby="tab-scanner" hidden>
+
+          <div id="scanner-panel" role="tabpanel" aria-label="Escáner QR" hidden>
             <section class="vk-card">
               <h2>Escáner QR</h2>
               <p class="vk-help">Apunta la cámara al QR del corredor (<code>5KVERDE:&lt;runnerId&gt;</code>). También puedes asignar con el ID manual en Llegadas.</p>
               <div id="qr-reader"></div>
-              <div class="vk-actions" style="margin-top:.75rem;"><button id="scanner-back-arrivals" class="vk-btn" type="button">Volver a llegadas</button></div>
+              <div class="vk-actions vk-actions--tight"><button id="scanner-back-arrivals" class="vk-btn" type="button">Volver a llegadas</button></div>
             </section>
           </div>
-          <div id="publish-panel" role="tabpanel" aria-labelledby="tab-publish" hidden>
+
+          <div id="publish-panel" role="tabpanel" aria-label="Revisar y enviar" hidden>
             <section class="vk-card">
               <h2>Revisar y enviar</h2>
               <p class="vk-help" id="publish-intro">Revisa el resumen y envíalo al admin para revisión.</p>
-              <div id="publish-summary" class="vk-card" style="margin:.75rem 0;"></div>
-              <div id="publish-review-box" class="vk-card" style="margin:.75rem 0;" hidden></div>
+              <div id="publish-summary" class="vk-card vk-card--inset"></div>
+              <div id="publish-review-box" class="vk-card vk-card--inset" hidden></div>
               <div class="vk-actions">
                 <button id="publish-review" class="vk-btn vk-btn-primary" type="button">Todo correcto: enviar al admin para revisión</button>
                 <button id="publish-download" class="vk-btn" type="button" disabled>Descargar JSON</button>
@@ -121,200 +148,201 @@
           </div>
         </div>
       </div>
-      <div id="admin-panel" role="tabpanel" aria-labelledby="tab-admin" hidden>
-        <section class="vk-card">
+
+      <div id="admin-panel" class="vk-admin-panel" role="tabpanel" aria-labelledby="tab-admin" hidden>
+        <section class="vk-card vk-admin-course-card">
           <h2>Recorrido</h2>
-          <p class="vk-help">Todas las acciones de noticias y simulación usan este recorrido.</p>
-          <div class="vk-form">
+          <p class="vk-help">Todas las acciones de administración usan este recorrido.</p>
+          <div class="vk-form vk-form--wide">
             <label>Recorrido activo<select id="admin-course-slug"></select></label>
-            <p class="vk-help">Estado del recorrido: <span id="admin-course-status-badge" class="vk-badge">Normal</span></p>
-            <p id="admin-pending-approval" class="vk-help" hidden></p>
           </div>
+          <p class="vk-help vk-status-line">Estado del recorrido: <span id="admin-course-status-badge" class="vk-badge">Normal</span></p>
+          <p id="admin-pending-approval" class="vk-help" hidden></p>
         </section>
 
-        <div class="vk-tabs" role="tablist" aria-label="Secciones de administración">
-          <button class="vk-btn vk-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="admin-tab-news" data-admin-tab="news">Noticias</button>
-          <button class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-tab-publish" data-admin-tab="publish">Publicación</button>
-          <button class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-tab-sim" data-admin-tab="sim">Simulación</button>
-          <button class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-tab-maint" data-admin-tab="maint">Mantenimiento</button>
-          <button class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-tab-audit" data-admin-tab="audit">Auditoría</button>
+        <div class="vk-tabs vk-tabs--admin" role="tablist" aria-label="Secciones de administración">
+          <button id="admin-tab-btn-news" class="vk-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="admin-tab-news" data-admin-tab="news" tabindex="0">Noticias</button>
+          <button id="admin-tab-btn-publish" class="vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-tab-publish" data-admin-tab="publish" tabindex="-1">Publicación</button>
+          <button id="admin-tab-btn-sim" class="vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-tab-sim" data-admin-tab="sim" tabindex="-1">Simulación</button>
+          <button id="admin-tab-btn-maint" class="vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-tab-maint" data-admin-tab="maint" tabindex="-1">Mantenimiento</button>
+          <button id="admin-tab-btn-audit" class="vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-tab-audit" data-admin-tab="audit" tabindex="-1">Auditoría</button>
         </div>
 
-        <div id="admin-tab-news" data-admin-panel="news">
-        <section class="vk-card">
-          <h2>Estado del recorrido</h2>
-          <p class="vk-help">Aviso público para el recorrido seleccionado (normal, en curso o cancelado). <a id="admin-course-view-link" href="/5k-verde/course/ciudad-real-playa-park/" target="_blank" rel="noopener noreferrer">Ver página del recorrido</a></p>
-          <div class="vk-form">
-            <label>Estado del recorrido<select id="news-status-state"><option value="normal">Normal (sin aviso)</option><option value="ongoing">Evento en curso</option><option value="cancelled">Evento cancelado</option></select></label>
-            <label>Mensaje (opcional)<input id="news-status-message" maxlength="500" placeholder="Ej. Cancelado por lluvia fuerte"></label>
-            <div class="vk-actions"><button id="news-status-save" class="vk-btn vk-btn-primary" type="button">Guardar estado del recorrido</button></div>
-            <p id="news-status-msg" class="vk-help" role="status"></p>
-          </div>
+        <div id="admin-tab-news" class="vk-admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-btn-news" data-admin-panel="news">
+          <section class="vk-card">
+            <h2>Estado del recorrido</h2>
+            <p class="vk-help">Aviso público para el recorrido seleccionado (normal, en curso o cancelado). <a id="admin-course-view-link" href="/5k-verde/course/ciudad-real-playa-park/" target="_blank" rel="noopener noreferrer">Ver página del recorrido</a></p>
+            <div class="vk-form">
+              <label>Estado del recorrido<select id="news-status-state"><option value="normal">Normal (sin aviso)</option><option value="ongoing">Evento en curso</option><option value="cancelled">Evento cancelado</option></select></label>
+              <label>Mensaje (opcional)<input id="news-status-message" maxlength="500" placeholder="Ej. Cancelado por lluvia fuerte"></label>
+              <div class="vk-actions"><button id="news-status-save" class="vk-btn vk-btn-primary" type="button">Guardar estado del recorrido</button></div>
+              <p id="news-status-msg" class="vk-help" role="status"></p>
+            </div>
+          </section>
 
-          <hr style="border:none;border-top:1px solid var(--line);margin:1rem 0;">
+          <section class="vk-card">
+            <h2>Estado de un evento (fecha)</h2>
+            <p class="vk-help">Funciona para eventos futuros o ya creados. Usa la fecha del evento.</p>
+            <div class="vk-form">
+              <label>Fecha del evento<input id="event-status-date" type="date"></label>
+              <label>Edición (opcional)<select id="event-status-edition"><option value="">Sin edición / futura</option></select></label>
+              <label>Estado del evento<select id="event-status-state"><option value="normal">Normal</option><option value="warning">Aviso</option><option value="cancelled">Cancelado</option></select></label>
+              <label>Mensaje (opcional)<input id="event-status-message" maxlength="500" placeholder="Ej. Salida retrasada 10 min"></label>
+              <div class="vk-actions"><button id="event-status-save" class="vk-btn" type="button">Guardar estado del evento</button></div>
+              <p id="event-status-msg" class="vk-help" role="status"></p>
+            </div>
+          </section>
 
-          <h3>Estado de un evento (fecha)</h3>
-          <p class="vk-help">Funciona para eventos futuros o ya creados. Usa la fecha del evento.</p>
-          <div class="vk-form">
-            <label>Fecha del evento<input id="event-status-date" type="date"></label>
-            <label>Edición (opcional)<select id="event-status-edition"><option value="">Sin edición / futura</option></select></label>
-            <label>Estado del evento<select id="event-status-state"><option value="normal">Normal</option><option value="warning">Aviso</option><option value="cancelled">Cancelado</option></select></label>
-            <label>Mensaje (opcional)<input id="event-status-message" maxlength="500" placeholder="Ej. Salida retrasada 10 min"></label>
-            <div class="vk-actions"><button id="event-status-save" class="vk-btn" type="button">Guardar estado del evento</button></div>
-            <p id="event-status-msg" class="vk-help" role="status"></p>
-          </div>
-        </section>
+          <section class="vk-card">
+            <h2>Noticias</h2>
+            <p class="vk-help">Publica noticias manuales o genera informes de carrera. <a id="admin-news-view-link" href="/5k-verde/news" target="_blank" rel="noopener noreferrer">Ver página de noticias</a></p>
 
-        <section class="vk-card">
-          <h2>Noticias</h2>
-          <p class="vk-help">Publica noticias manuales o genera informes de carrera. <a id="admin-news-view-link" href="/5k-verde/news" target="_blank" rel="noopener noreferrer">Ver página de noticias</a></p>
+            <h3>Publicar noticia manual</h3>
+            <div class="vk-form">
+              <label>Título<input id="news-manual-title" maxlength="200" placeholder="Ej. Próximo 5K el sábado"></label>
+              <label>Texto<textarea id="news-manual-body" rows="3" maxlength="20000" placeholder="Escribe la noticia o aviso…"></textarea></label>
+              <div class="vk-actions"><button id="news-manual-publish" class="vk-btn vk-btn-primary" type="button">Publicar noticia</button></div>
+              <p id="news-manual-msg" class="vk-help" role="status"></p>
+            </div>
 
-          <h3>Publicar noticia manual</h3>
-          <div class="vk-form">
-            <label>Título<input id="news-manual-title" maxlength="200" placeholder="Ej. Próximo 5K el sábado"></label>
-            <label>Texto<textarea id="news-manual-body" rows="3" maxlength="20000" placeholder="Escribe la noticia o aviso…"></textarea></label>
-            <div class="vk-actions"><button id="news-manual-publish" class="vk-btn vk-btn-primary" type="button">Publicar noticia</button></div>
-            <p id="news-manual-msg" class="vk-help" role="status"></p>
-          </div>
+            <hr class="vk-divider">
 
-
-          <h3>Noticias publicadas (gestionar)</h3>
-          <div id="admin-news-list"><p class="vk-help">Cargando…</p></div>
-        </section>
+            <h3>Noticias publicadas (gestionar)</h3>
+            <div id="admin-news-list"><p class="vk-help">Cargando…</p></div>
+          </section>
         </div>
 
-        <div id="admin-tab-publish" data-admin-panel="publish" hidden>
-        <section class="vk-card">
-          <div class="vk-publish-head">
-            <div>
+        <div id="admin-tab-publish" class="vk-admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-btn-publish" data-admin-panel="publish" hidden>
+          <section class="vk-card">
+            <div class="vk-publish-head">
               <p class="vk-kicker">Revisión admin</p>
               <h2>Publicación y revisión</h2>
               <p class="vk-help">Revisa el borrador enviado en este dispositivo, valida los datos y publica cuando esté listo.</p>
             </div>
-          </div>
 
-          <div id="admin-publish-summary" class="vk-card vk-publish-summary" style="margin:.75rem 0;"><p class="vk-help">Cargando resumen…</p></div>
+            <div id="admin-publish-summary" class="vk-card vk-publish-summary vk-card--inset"><p class="vk-help">Cargando resumen…</p></div>
 
-          <div class="vk-publish-grid">
-            <section class="vk-card vk-publish-block">
-              <h3>1. Revisar datos</h3>
-              <p class="vk-help">Comprueba llegadas, tiempos y corredores antes de publicar.</p>
-              <div id="admin-publish-results" class="vk-publish-results"></div>
-            </section>
+            <div class="vk-publish-grid">
+              <section class="vk-card vk-publish-block">
+                <h3>1. Revisar datos</h3>
+                <p class="vk-help">Comprueba llegadas, tiempos y corredores antes de publicar.</p>
+                <div id="admin-publish-results" class="vk-publish-results"></div>
+              </section>
 
-            <section class="vk-card vk-publish-block">
-              <h3>2. Validar</h3>
-              <p class="vk-help">Comprueba avisos (pendientes, tiempos, duplicados) antes de publicar.</p>
-              <div id="publish-review-box" class="vk-card" style="margin:.75rem 0;" hidden></div>
-              <div class="vk-actions">
-                <button id="admin-publish-review" class="vk-btn" type="button">Validar datos</button>
-                <button id="admin-go-publish" class="vk-btn vk-btn-primary" type="button" hidden>Ir a Publicar (paso 3)</button>
-              </div>
-              <p id="publish-msg" class="vk-help" role="status"></p>
-            </section>
-          </div>
-
-          <div class="vk-publish-grid" style="margin-top:.75rem;">
-            <section class="vk-card vk-publish-block" id="publish-step-3">
-              <h3>3. Publicar</h3>
-              <p class="vk-help">Publica la edición validada en la web.</p>
-              <div class="vk-actions">
-                <button id="publish-upload" class="vk-btn vk-btn-primary" type="button" disabled>Publicar en la web</button>
-                <a id="publish-view-results" class="vk-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Ver resultados</a>
-              </div>
-            </section>
-
-            <div id="publish-admin-actions" class="vk-card vk-publish-block">
-              <h3>4. Después de publicar</h3>
-              <p class="vk-help">Acciones sobre la edición publicada.</p>
-              <div class="vk-form" style="max-width:420px;">
-                <label>Edición<select id="admin-publish-edition"><option value="">Selecciona una edición…</option></select></label>
-              </div>
-              <div class="vk-actions">
-                <button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button>
-                <button id="publish-generate-report" class="vk-btn" type="button">Generar informe</button>
-                <button id="publish-send-emails" class="vk-btn" type="button">Enviar emails a finishers</button>
-              </div>
-              <p id="publish-post-msg" class="vk-help" role="status"></p>
+              <section class="vk-card vk-publish-block">
+                <h3>2. Validar</h3>
+                <p class="vk-help">Comprueba avisos (pendientes, tiempos, duplicados) antes de publicar.</p>
+                <div id="admin-publish-review-box" class="vk-card vk-card--inset" hidden></div>
+                <div class="vk-actions">
+                  <button id="admin-publish-review" class="vk-btn" type="button">Validar datos</button>
+                  <button id="admin-go-publish" class="vk-btn vk-btn-primary" type="button" hidden>Ir a publicar</button>
+                </div>
+                <p id="admin-publish-msg" class="vk-help" role="status"></p>
+              </section>
             </div>
-          </div>
-        </section>
-        </div>
 
-        <div id="admin-tab-sim" data-admin-panel="sim" hidden>
-        <section class="vk-card">
-          <h2>Simulación</h2>
-          <p class="vk-help">Genera un evento completado simulado (borrador local con 8 corredores ficticios) para revisarlo antes de publicar.</p>
-          <div class="vk-actions"><button id="simulate-event" class="vk-btn" type="button" hidden>Simular evento completado</button></div>
-          <p id="simulate-msg" class="vk-help" role="status"></p>
-          <div id="simulate-event-summary" class="vk-card" style="margin:.75rem 0;" hidden></div>
+            <div class="vk-publish-grid">
+              <section class="vk-card vk-publish-block" id="publish-step-3">
+                <h3>3. Publicar</h3>
+                <p class="vk-help">Publica la edición validada en la web.</p>
+                <div class="vk-actions">
+                  <button id="publish-upload" class="vk-btn vk-btn-primary" type="button" disabled>Publicar en la web</button>
+                  <a id="publish-view-results" class="vk-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Ver resultados</a>
+                </div>
+              </section>
 
-          <hr style="border:none;border-top:1px solid var(--line);margin:1rem 0;">
-
-          <h3>Datos simulados</h3>
-          <p class="vk-help">Los borrados solo afectan datos simulados.</p>
-          <div class="vk-form">
-            <label>Edición simulada<select id="delete-sim-event-edition"><option value="">Selecciona una edición…</option></select></label>
-            <div class="vk-actions">
-              <button id="delete-sim-event-btn" class="vk-btn" type="button">Eliminar evento simulado</button>
-              <button id="delete-sim-users-btn" class="vk-btn" type="button">Eliminar usuarios simulados</button>
+              <div id="publish-admin-actions" class="vk-card vk-publish-block">
+                <h3>4. Después de publicar</h3>
+                <p class="vk-help">Acciones sobre la edición publicada.</p>
+                <div class="vk-form vk-form--medium">
+                  <label>Edición<select id="admin-publish-edition"><option value="">Selecciona una edición…</option></select></label>
+                </div>
+                <div class="vk-actions">
+                  <button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button>
+                  <button id="publish-generate-report" class="vk-btn" type="button">Generar informe</button>
+                  <button id="publish-send-emails" class="vk-btn" type="button">Enviar emails a finishers</button>
+                </div>
+                <p id="publish-post-msg" class="vk-help" role="status"></p>
+              </div>
             </div>
-            <p id="delete-sim-msg" class="vk-help" role="status"></p>
-          </div>
-        </section>
+          </section>
         </div>
 
-        <div id="admin-tab-maint" data-admin-panel="maint" hidden>
-        <section class="vk-card">
-          <h2>Mantenimiento</h2>
-          <p class="vk-help">Copia de seguridad y limpieza de datos de prueba.</p>
+        <div id="admin-tab-sim" class="vk-admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-btn-sim" data-admin-panel="sim" hidden>
+          <section class="vk-card">
+            <h2>Simulación</h2>
+            <p class="vk-help">Genera un evento completado simulado (borrador local con 8 corredores ficticios) para revisarlo antes de publicar.</p>
+            <div class="vk-actions"><button id="simulate-event" class="vk-btn" type="button" hidden>Simular evento completado</button></div>
+            <p id="simulate-msg" class="vk-help" role="status"></p>
+            <div id="simulate-event-summary" class="vk-card vk-card--inset" hidden></div>
 
-          <h3>Backup</h3>
-          <p class="vk-help">Descarga una copia JSON de las colecciones 5K (sin contraseñas ni tokens).</p>
-          <div class="vk-actions"><button id="backup-download-btn" class="vk-btn" type="button">Descargar backup 5K</button></div>
-          <p id="backup-msg" class="vk-help" role="status"></p>
-        </section>
+            <hr class="vk-divider">
+
+            <h3>Datos simulados</h3>
+            <p class="vk-help">Los borrados solo afectan datos simulados.</p>
+            <div class="vk-form">
+              <label>Edición simulada<select id="delete-sim-event-edition"><option value="">Selecciona una edición…</option></select></label>
+              <div class="vk-actions">
+                <button id="delete-sim-event-btn" class="vk-btn" type="button">Eliminar evento simulado</button>
+                <button id="delete-sim-users-btn" class="vk-btn" type="button">Eliminar usuarios simulados</button>
+              </div>
+              <p id="delete-sim-msg" class="vk-help" role="status"></p>
+            </div>
+          </section>
         </div>
 
-        <div id="admin-tab-audit" data-admin-panel="audit" hidden>
-        <section class="vk-card" id="audit-section"><h2>Auditoría reciente</h2><div id="audit-logs"><p class="vk-help">Cargando…</p></div></section>
+        <div id="admin-tab-maint" class="vk-admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-btn-maint" data-admin-panel="maint" hidden>
+          <section class="vk-card">
+            <h2>Mantenimiento</h2>
+            <p class="vk-help">Copia de seguridad y limpieza de datos de prueba.</p>
+            <h3>Backup</h3>
+            <p class="vk-help">Descarga una copia JSON de las colecciones 5K (sin contraseñas ni tokens).</p>
+            <div class="vk-actions"><button id="backup-download-btn" class="vk-btn" type="button">Descargar backup 5K</button></div>
+            <p id="backup-msg" class="vk-help" role="status"></p>
+          </section>
+        </div>
+
+        <div id="admin-tab-audit" class="vk-admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-btn-audit" data-admin-panel="audit" hidden>
+          <section class="vk-card" id="audit-section">
+            <h2>Auditoría reciente</h2>
+            <div id="audit-logs"><p class="vk-help">Cargando…</p></div>
+          </section>
         </div>
       </div>
     </div>
   </main>
 
-<div id="vk-dialog" class="vk-dialog-backdrop" hidden>
-  <div class="vk-dialog" role="dialog" aria-modal="true" aria-labelledby="vk-dialog-title" aria-describedby="vk-dialog-message" tabindex="-1">
-    <h2 id="vk-dialog-title"></h2>
-    <p id="vk-dialog-message"></p>
-    <div class="vk-actions">
-      <button id="vk-dialog-cancel" class="vk-btn" type="button">Cancelar</button>
-      <button id="vk-dialog-confirm" class="vk-btn vk-btn-primary" type="button">Aceptar</button>
+  <div id="vk-dialog" class="vk-dialog-backdrop" hidden>
+    <div class="vk-dialog" role="dialog" aria-modal="true" aria-labelledby="vk-dialog-title" aria-describedby="vk-dialog-message" tabindex="-1">
+      <h2 id="vk-dialog-title"></h2>
+      <p id="vk-dialog-message"></p>
+      <div class="vk-actions">
+        <button id="vk-dialog-cancel" class="vk-btn" type="button">Cancelar</button>
+        <button id="vk-dialog-confirm" class="vk-btn vk-btn-primary" type="button">Aceptar</button>
+      </div>
     </div>
   </div>
-</div>
 
-<footer class="vk-footer">
-  <section class="vk-footer-block" aria-label="Patrocinadores">
-    <p class="vk-footer-title">Colaboran</p>
-    <div class="vk-sponsors" id="vk-sponsors"><!-- logos configurables --></div>
-  </section>
-  <nav class="vk-footer-links" aria-label="Enlaces legales">
-    <a href="/5k-verde/contact">Contacto</a>
-    <a href="/5k-verde/privacy">Privacidad</a>
-    <a href="/5k-verde/cookies">Cookies</a>
-    <a href="/5k-verde/terms">Términos y condiciones</a>
-    <a href="/5k-verde/safeguarding">Protección de menores y salvaguarda</a>
-  </nav>
-  <nav class="vk-footer-social" aria-label="Redes sociales">
-    <a href="#" data-social="instagram" target="_blank" rel="noopener noreferrer">Instagram</a>
-    <a href="#" data-social="facebook" target="_blank" rel="noopener noreferrer">Facebook</a>
-    <a href="#" data-social="x" target="_blank" rel="noopener noreferrer">X</a>
-    <a href="#" data-social="youtube" target="_blank" rel="noopener noreferrer">YouTube</a>
-  </nav>
-  <p class="vk-footer-note">© <span id="vk-year"></span> 5K La Vuelta Verde. Iniciativa comunitaria independiente, no afiliada a parkrun.</p>
-</footer>
-<script src="/5k-verde/js/main.js" type="module"></script>
-
+  <footer class="vk-footer">
+    <section class="vk-footer-block" aria-label="Patrocinadores">
+      <p class="vk-footer-title">Colaboran</p>
+      <div class="vk-sponsors" id="vk-sponsors"><!-- logos configurables --></div>
+    </section>
+    <nav class="vk-footer-links" aria-label="Enlaces legales">
+      <a href="/5k-verde/contact">Contacto</a>
+      <a href="/5k-verde/privacy">Privacidad</a>
+      <a href="/5k-verde/cookies">Cookies</a>
+      <a href="/5k-verde/terms">Términos y condiciones</a>
+      <a href="/5k-verde/safeguarding">Protección de menores y salvaguarda</a>
+    </nav>
+    <nav class="vk-footer-social" aria-label="Redes sociales">
+      <a href="#" data-social="instagram" target="_blank" rel="noopener noreferrer">Instagram</a>
+      <a href="#" data-social="facebook" target="_blank" rel="noopener noreferrer">Facebook</a>
+      <a href="#" data-social="x" target="_blank" rel="noopener noreferrer">X</a>
+      <a href="#" data-social="youtube" target="_blank" rel="noopener noreferrer">YouTube</a>
+    </nav>
+    <p class="vk-footer-note">© <span id="vk-year"></span> 5K La Vuelta Verde. Iniciativa comunitaria independiente, no afiliada a parkrun.</p>
+  </footer>
+  <script src="/5k-verde/js/main.js" type="module"></script>
 </body>
 </html>
