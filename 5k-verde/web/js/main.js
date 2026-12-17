@@ -1769,6 +1769,7 @@ function invalidatePublishReview() {
   if (download) download.disabled = true;
   const upload = $('publish-upload');
   if (upload) upload.disabled = true;
+  const go = $('admin-go-publish'); if (go) go.hidden = true;
   const msg = $('publish-msg');
   if (msg && !/(subidos correctamente|enviados para revisión)/.test(msg.textContent || '')) msg.textContent = 'Prepara la revisión antes de enviar.';
 }
@@ -2516,8 +2517,13 @@ function bindField() {
     renderDraft();
     setFieldSubTab('publish');
   });
+  $('admin-go-publish')?.addEventListener('click', () => {
+    $('publish-step-3')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('publish-upload')?.focus?.({ preventScroll: true });
+  });
   $('admin-publish-review')?.addEventListener('click', () => {
     const msg = $('publish-msg');
+    const go = $('admin-go-publish');
     const pkg = buildPublishPackage();
     lastPublishPackage = pkg;
     renderPublishReview(pkg);
@@ -2530,13 +2536,15 @@ function bindField() {
       renderPublishSummary();
       renderAdminPublishSummary();
       const upload = $('publish-upload'); if (upload) upload.disabled = true;
+      if (go) go.hidden = true;
       if (msg) msg.innerHTML = `<span class="vk-recap-pill is-warn">❌ No se puede publicar</span> ${esc(blocking.join(' '))}`;
       return;
     }
     const upload = $('publish-upload'); if (upload) upload.disabled = !!loadDraft().publishedAt;
+    if (go) go.hidden = !!loadDraft().publishedAt;
     if (msg) msg.innerHTML = pkg.warnings.length
-      ? `<span class="vk-recap-pill is-warn">⚠️ Validado con ${pkg.warnings.length} aviso(s)</span> Revisa los avisos antes de publicar. Ya puedes publicar en el paso 3.`
-      : `<span class="vk-recap-pill is-ok">✅ Todo validado y correcto</span> Ya puedes publicar en el paso 3.`;
+      ? `<span class="vk-recap-pill is-warn">⚠️ Validado con ${pkg.warnings.length} aviso(s)</span> Revisa los avisos antes de publicar.`
+      : `<span class="vk-recap-pill is-ok">✅ Todo validado y correcto</span> Puedes publicar.`;
   });
   $('publish-review')?.addEventListener('click', async () => {
     const msg = $('publish-msg');
