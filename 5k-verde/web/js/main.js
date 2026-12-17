@@ -1458,7 +1458,11 @@ function renderEventSetup(d) {
       <label>Recorrido<select id="draft-course">${courseOptions}</select></label>
       <p class="vk-help">Estado del recorrido: <span id="draft-course-status-badge" class="vk-badge">Normal</span></p>
       <div class="vk-draft-grid">
-        <label>Edición #<input id="draft-edition" type="number" min="1" value="${esc(d.editionNumber || 1)}"></label>
+        <div class="vk-field">
+          <label for="draft-edition">Edición #</label>
+          <input id="draft-edition" type="number" min="1" value="${esc(d.editionNumber || 1)}" aria-describedby="draft-edition-error">
+          <p id="draft-edition-error" class="vk-field-error" role="status" aria-live="polite"></p>
+        </div>
         <label>Fecha<input id="draft-date" type="date" value="${esc(String(d.date || '').slice(0,10))}"></label>
         <label>Voluntarios<input id="draft-vols" type="number" min="0" value="${esc(d.volunteersCount || 0)}"></label>
       </div>
@@ -1467,18 +1471,32 @@ function renderEventSetup(d) {
       <p id="event-setup-msg" class="vk-help" role="status"></p>
     </div>`;
 
-  const refreshEditionWarning = async () => {
+  let editionWarnToken = 0;
+  const setEditionError = (text) => {
+    const err = $('draft-edition-error');
+    const input = $('draft-edition');
+    const accept = $('event-accept');
     const msg = $('event-setup-msg');
+    if (err) err.textContent = text || '';
+    if (input) {
+      input.classList.toggle('is-invalid', !!text);
+      input.setAttribute('aria-invalid', text ? 'true' : 'false');
+    }
+    if (accept) accept.disabled = !!text;
+    if (msg && (text || msg.textContent.startsWith('La edición'))) msg.textContent = '';
+  };
+  const refreshEditionWarning = async () => {
     const courseSlug = $('draft-course')?.value || d.courseSlug || currentCourseSlug();
     const edition = Number($('draft-edition')?.value);
-    if (!msg) return;
-    if (!Number.isInteger(edition) || edition < 1) { msg.textContent = 'La edición debe ser un número mayor que 0.'; return; }
+    const token = ++editionWarnToken;
+    if (!Number.isInteger(edition) || edition < 1) { setEditionError('La edición debe ser un número mayor que 0.'); return; }
     const existing = await loadCourseEditionNumbers(courseSlug);
+    if (token !== editionWarnToken) return;
     if (existing.includes(edition)) {
-      msg.textContent = `La edición #${edition} ya existe para este recorrido. Elige otra edición para no sobrescribirla.`;
+      setEditionError(`La edición #${edition} ya existe para este recorrido. Elige otra edición.`);
       return;
     }
-    if (msg.textContent.startsWith('La edición #') || msg.textContent.startsWith('La edición debe')) msg.textContent = '';
+    setEditionError('');
   };
   const syncEventFields = () => {
     const nd = loadDraft();
