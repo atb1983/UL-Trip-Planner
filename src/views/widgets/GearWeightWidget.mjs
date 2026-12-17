@@ -26,7 +26,7 @@
 // mutate the SAME pack state the Gear Pack widget reads. The two actions use
 // Core's canonical mutation transition rather than rebuilding checklist maps
 // in this side-card event handler.
-import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, _checklistPresentSet, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey, _isCarryItem, _rowCountsAs, gearPackWeightOverridesMap, gearPackWornStateMap, packCapacityL, gearResolvedWeight, gearPackPlanMirrorRows, gearPackIsPlanRow, gearPackIsHydrationPlanName, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
+import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, gearPackWithReadCache, _normGearName, _packedKeySet, _packedKeyHas, _checklistPresentSet, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey, _isCarryItem, _rowCountsAs, gearPackWeightOverridesMap, gearPackWornStateMap, packCapacityL, gearResolvedWeight, gearPackPlanMirrorRows, gearPackIsPlanRow, gearPackIsHydrationPlanName, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
@@ -589,6 +589,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
   }
 
   function mountGearWeightWidget(slotEl, props) {
+    return gearPackWithReadCache(function () { return _mountGearWeightWidgetInner(slotEl, props); });
+  }
+  function _mountGearWeightWidgetInner(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
 
