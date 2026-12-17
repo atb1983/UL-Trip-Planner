@@ -1051,7 +1051,12 @@ function showDialog({ title, message, confirmText = 'Aceptar', cancelText = 'Can
   if (!titleEl || !msgEl || !confirmBtn || !cancelBtn) return Promise.resolve(false);
   const previousFocus = document.activeElement;
   titleEl.textContent = title || '';
-  msgEl.textContent = message || '';
+  const details = Array.isArray(arguments[0]?.details) ? arguments[0].details.filter(Boolean) : [];
+  if (details.length) {
+    msgEl.innerHTML = `${esc(message || '')}<ul class="vk-dialog-warnings">${details.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>`;
+  } else {
+    msgEl.textContent = message || '';
+  }
   confirmBtn.textContent = confirmText;
   confirmBtn.className = danger ? 'vk-btn vk-btn-primary' : 'vk-btn vk-btn-primary';
   cancelBtn.textContent = cancelText;
@@ -1480,7 +1485,10 @@ function renderEventSetup(d) {
         <label>Voluntarios<input id="draft-vols" type="number" min="0" value="${esc(d.volunteersCount || 0)}"></label>
       </div>
       <label>Notas (opcional)<textarea id="draft-notes" rows="2" placeholder="Ej. Evento normal, clima suave…">${esc(d.notes || '')}</textarea></label>
-      <div class="vk-actions"><button id="event-accept" class="vk-btn vk-btn-primary" type="button">Guardar y pasar a modo campo</button></div>
+      <div class="vk-actions">
+        <button id="event-accept" class="vk-btn vk-btn-primary" type="button">Guardar y pasar a modo campo</button>
+        <button class="vk-btn" type="button" data-clear-draft>Borrar borrador</button>
+      </div>
       <p id="event-setup-msg" class="vk-help" role="status"></p>
     </div>`;
 
@@ -1777,13 +1785,13 @@ function renderPublishReview(pkg) {
   if (!box) return;
   if (!pkg) { box.hidden = true; box.innerHTML = ''; return; }
   const warningHtml = pkg.warnings.length
-    ? `<ul style="margin:.5rem 0;padding-left:1.2rem;">${pkg.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`
+    ? `<ul class="vk-warning-list">${pkg.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`
     : '<p class="vk-help">Sin avisos.</p>';
   const sample = (pkg.payload.finishers || []).slice(0, 8).map((f) => `<tr><td>${esc(f.position)}</td><td>${esc(fmtTime(Number(f.timeSeconds) || 0))}</td><td>${esc(f.runnerId || (f.isUnknown ? 'Desconocido' : 'Pendiente'))}</td></tr>`).join('');
   box.hidden = false;
   box.innerHTML = `
     <p><strong>Paquete preparado:</strong> ${esc(pkg.generatedAt)}</p>
-    <p><strong>Avisos:</strong> ${pkg.warnings.length}</p>
+    <p><strong>Avisos:</strong> ${pkg.warnings.length ? `<span class="vk-warning-count">${pkg.warnings.length}</span>` : '0'}</p>
     ${warningHtml}
     <p><strong>Muestra (primeras 8 llegadas):</strong></p>
     <div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Runner</th></tr></thead><tbody>${sample || '<tr><td colspan="3">Sin llegadas.</td></tr>'}</tbody></table></div>
@@ -2175,7 +2183,9 @@ function bindField() {
     if (input) input.value = '';
   });
   $('export-wa')?.addEventListener('click', exportWhatsApp);
-  $('clear-draft')?.addEventListener('click', async () => {
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-clear-draft]');
+    if (!btn) return;
     const d = loadDraft();
     const count = Array.isArray(d.finishers) ? d.finishers.length : 0;
     const ok = await showDialog({
@@ -2260,8 +2270,9 @@ function bindField() {
     const ok = await showDialog({
       title: 'Enviar para revisión',
       message: warningCount
-        ? `Vas a enviar la edición #${pkg.editionNumber} para revisión del admin con ${warningCount} aviso(s). ¿Continuar?`
+        ? `Vas a enviar la edición #${pkg.editionNumber} para revisión del admin con ${warningCount} aviso(s):`
         : `Vas a enviar la edición #${pkg.editionNumber} (${pkg.date}) para revisión del admin. ¿Continuar?`,
+      details: warningCount ? pkg.warnings : [],
       confirmText: 'Enviar',
       cancelText: 'Cancelar',
     });
