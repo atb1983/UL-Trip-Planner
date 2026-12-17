@@ -1130,18 +1130,20 @@ async function loadAdminSimEvents() {
   try {
     const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(adminCourseSlug())}`);
     const events = Array.isArray(data.results) ? data.results : [];
-    const fill = (sel, placeholder) => {
+    const fill = (sel, placeholder, filterFn = null) => {
       if (!sel || sel.tagName !== 'SELECT') return;
       const current = sel.value;
-      sel.innerHTML = `<option value="">${esc(placeholder)}</option>` + events.map((ev) => {
+      const list = filterFn ? events.filter(filterFn) : events;
+      sel.innerHTML = `<option value="">${esc(placeholder)}</option>` + list.map((ev) => {
         const n = Number(ev.editionNumber);
         const date = fmtDate(ev.date);
         const st = ev.publicStatus && ev.publicStatus !== 'normal' ? ` · ${ev.publicStatus}` : '';
-        return `<option value="${esc(n)}">#${esc(n)} · ${esc(date)} (${esc(ev.finishersCount ?? 0)} finishers)${esc(st)}</option>`;
+        const sim = ev.simulated ? ' · SIM' : '';
+        return `<option value="${esc(n)}">#${esc(n)} · ${esc(date)} (${esc(ev.finishersCount ?? 0)} finishers)${esc(st)}${esc(sim)}</option>`;
       }).join('');
-      if (current) sel.value = current;
+      if (current && Array.from(sel.options).some((o) => o.value === current)) sel.value = current;
     };
-    fill(simSel, 'Selecciona una edición…');
+    fill(simSel, 'Selecciona una edición simulada…', (ev) => !!ev.simulated);
     fill(reportSel, 'Selecciona una edición…');
     fill(eventStatusSel, 'Selecciona una edición…');
   } catch {
