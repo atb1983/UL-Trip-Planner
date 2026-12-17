@@ -1183,10 +1183,9 @@ async function loadAdminCourses() {
 
 async function loadAdminSimEvents() {
   const simSel = $('delete-sim-event-edition');
-  const reportSel = $('news-report-edition');
   const eventStatusSel = $('event-status-edition');
   const adminPublishSel = $('admin-publish-edition');
-  if ((!simSel || simSel.tagName !== 'SELECT') && (!reportSel || reportSel.tagName !== 'SELECT') && (!eventStatusSel || eventStatusSel.tagName !== 'SELECT') && (!adminPublishSel || adminPublishSel.tagName !== 'SELECT')) return;
+  if ((!simSel || simSel.tagName !== 'SELECT') && (!eventStatusSel || eventStatusSel.tagName !== 'SELECT') && (!adminPublishSel || adminPublishSel.tagName !== 'SELECT')) return;
   try {
     const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(adminCourseSlug())}`);
     const events = Array.isArray(data.results) ? data.results : [];
@@ -3157,35 +3156,7 @@ function bindField() {
     });
   }
 
-  const newsReportGenerate = $('news-report-generate');
-  if (newsReportGenerate) {
-    newsReportGenerate.addEventListener('click', async () => {
-      const msg = $('news-report-msg');
-      const editionNumber = Number($('news-report-edition')?.value);
-      if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'Indica un número de edición válido.'; return; }
-      try {
-        newsReportGenerate.disabled = true;
-        const csrf = await getCsrf();
-        const res = await fetch('/api/5k-verde/admin/news/generate-report', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
-          body: JSON.stringify({ editionNumber, courseSlug: adminCourseSlug() }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          if (msg) msg.textContent = data.error === 'NOT_FOUND' ? `No se encontró la edición #${editionNumber}.` : 'No se pudo generar el informe.';
-          return;
-        }
-        if (msg) msg.textContent = `Informe generado: ${data.post?.title || `Edición #${editionNumber}`}.`;
-        await loadAdminNews();
-      } catch {
-        if (msg) msg.textContent = 'No se pudo generar el informe.';
-      } finally {
-        newsReportGenerate.disabled = false;
-      }
-    });
-  }
+
   updateFieldTools();
   window.addEventListener('online', () => {
     const d = loadDraft();
