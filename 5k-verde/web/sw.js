@@ -8,6 +8,8 @@ const SHELL = [
   '/5k-verde/js/course-track.js',
   '/5k-verde/js/simulate-event.js',
   '/5k-verde/js/field-timing.js',
+  '/5k-verde/vendor/leaflet/leaflet.css',
+  '/5k-verde/vendor/leaflet/leaflet.js',
   '/5k-verde/course',
   '/5k-verde/results/',
   '/5k-verde/admin',

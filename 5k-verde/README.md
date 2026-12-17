@@ -21,6 +21,20 @@ Recorrido actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km por caminos
 - QR: `5KVERDE:<runnerId>` (SVG/PNG en `/me`; pase Apple Wallet `.pkpass` y enlace Google Wallet si hay credenciales configuradas)
 - Cookie de sesión: `5kverde_session`
 
+## Modo independiente
+
+El módulo se puede servir sin Trip Dialed:
+
+```bash
+node 5k-verde/server/standalone.mjs
+```
+
+- Usa su propio `.env` y su propia conexión MongoDB (`5k-verde`).
+- Los assets (Leaflet, logo, Wallet) viven dentro de `5k-verde/web/`.
+- Incluye su propia ruta `/api/auth/csrf` para el cliente.
+- Los logs son locales (`server/services/log.service.mjs`), sin importar Trip Dialed.
+- `sendPasswordResetEmail` y `sendVolunteerEmail` siguen como funciones vacías en `standalone.mjs` hasta conectar un proveedor de correo.
+
 ## Pruebas
 
 ```bash
