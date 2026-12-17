@@ -1860,9 +1860,9 @@ function renderArrivalTable(d) {
     previousTime = Number(f.timeSeconds) || 0;
     const runner = String(f.runnerId || '').trim();
     const isNoQr = !runner && !!f.noQr;
-    const unknownBtn = (!runner && !isNoQr) ? `<button class="vk-btn" type="button" data-mark-unknown="${index}">Sin QR</button>` : '';
+    const unknownBtn = (!runner && !isNoQr) ? `<button class="vk-btn vk-btn--sm" type="button" data-mark-unknown="${index}">Sin QR</button>` : '';
     const runnerCell = isNoQr
-      ? `<span class="vk-help">Sin QR / desconocido ${locked ? '' : `<button class="vk-btn" type="button" data-unmark-unknown="${index}">Deshacer</button>`}</span>`
+      ? `<span class="vk-arrivals-noqr">Sin QR / desconocido ${locked ? '' : `<button class="vk-btn vk-btn--sm" type="button" data-unmark-unknown="${index}">Deshacer</button>`}</span>`
       : (locked
         ? `<span>${esc(runner || 'Pendiente')}</span>`
         : `<input class="vk-cell-input" type="text" list="known-runners" value="${esc(runner)}" placeholder="Pendiente" data-edit-field="runnerId" aria-label="Corredor llegada ${index + 1}">`);
@@ -1872,10 +1872,13 @@ function renderArrivalTable(d) {
     const tokenCell = locked
       ? esc(f.tokenCode || '—')
       : `<input class="vk-cell-input vk-cell-input--token" type="text" value="${esc(f.tokenCode || '')}" data-edit-field="tokenCode" aria-label="Token llegada ${index + 1}">`;
-    const actions = locked ? '—' : `<div class="vk-table-actions">${unknownBtn}<button class="vk-btn" type="button" data-remove-pos="${f.position}">Quitar</button></div>`;
+    const actions = locked ? '—' : `<div class="vk-table-actions">${unknownBtn}<button class="vk-btn vk-btn--sm vk-btn--danger-outline" type="button" data-remove-pos="${f.position}">Quitar</button></div>`;
     return `<tr data-row-index="${index}"><td>${esc(f.position)}</td><td>${timeCell}</td><td>${esc(fmtTime(split))}</td><td>${runnerCell}</td><td>${tokenCell}</td><td>${actions}</td></tr>`;
   }).join('');
-  host.innerHTML = `<p class="vk-help" id="pending-summary">${pending ? `${pending} llegada(s) pendiente(s) de asignar. Escanea el QR o escribe el ID; si no tiene QR, marca “Sin QR”.` : 'Todas las llegadas están asignadas o marcadas como sin QR.'}</p><div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Parcial</th><th>Runner</th><th>Token</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">Sin llegadas.</td></tr>'}</tbody></table></div>`;
+  const pendingMsg = pending
+    ? `<span class="vk-arrivals-pending"><strong>${pending}</strong> pendiente${pending === 1 ? '' : 's'} de asignar</span> <span class="vk-arrivals-pending-hint">Escanea el QR o escribe el ID. Si no tiene QR, marca “Sin QR”.</span>`
+    : `<span class="vk-arrivals-pending is-done">Todas las llegadas están asignadas o marcadas como sin QR.</span>`;
+  host.innerHTML = `<p class="vk-help vk-arrivals-summary" id="pending-summary">${pendingMsg}</p><div class="vk-table-wrap"><table class="vk-table vk-arrivals-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Parcial</th><th>Runner</th><th>Token</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">Sin llegadas.</td></tr>'}</tbody></table></div>`;
 
   host.querySelectorAll('[data-edit-field]').forEach((input) => input.addEventListener('change', () => {
     const tr = input.closest('tr');

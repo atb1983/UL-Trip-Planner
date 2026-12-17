@@ -111,19 +111,28 @@
 
           <div id="arrivals-panel" role="tabpanel" aria-label="Llegadas" hidden>
             <section class="vk-card">
-              <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/></svg></span>Llegadas</h2>
+              <div class="vk-arrivals-head">
+                <div>
+                  <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/></svg></span>Llegadas</h2>
+                  <p id="manual-add-hint" class="vk-help vk-arrivals-next" role="status"></p>
+                </div>
+              </div>
               <datalist id="known-runners"></datalist>
-              <div class="vk-form vk-form--wide">
-                <label>Runner ID (opcional; vacío = desconocido)<input id="manual-runner" list="known-runners" placeholder="A1002966" autocomplete="off"></label>
+              <div class="vk-arrivals-assign">
+                <label class="vk-arrivals-assign-field">
+                  <span class="vk-arrivals-label">Asignar runner (opcional)</span>
+                  <input id="manual-runner" list="known-runners" placeholder="ID runner, ej. A1002966" autocomplete="off">
+                </label>
+                <div class="vk-arrivals-assign-actions">
+                  <button id="manual-add" class="vk-btn vk-btn-primary" type="button"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>Asignar</button>
+                  <button id="open-scanner" class="vk-btn" type="button"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>Escanear QR</button>
+                </div>
               </div>
-              <div class="vk-actions">
-                <button id="manual-add" class="vk-btn" type="button"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>Asignar llegada</button>
-                <button id="open-scanner" class="vk-btn" type="button"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>Escáner QR</button>
-              </div>
-              <p id="manual-add-hint" class="vk-help" role="status"></p>
               <div id="finishers-draft"></div>
-              <p id="draft-msg" class="vk-help" role="status"></p>
-              <div class="vk-actions"><button id="sync-draft" class="vk-btn vk-btn-primary" type="button"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>Completar y revisar</button></div>
+              <p id="draft-msg" class="vk-help vk-arrivals-draft-msg" role="status"></p>
+              <div class="vk-actions vk-arrivals-footer">
+                <button id="sync-draft" class="vk-btn vk-btn-primary" type="button"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>Completar y revisar</button>
+              </div>
             </section>
           </div>
 
