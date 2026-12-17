@@ -237,8 +237,14 @@
               <p class="vk-help">Revisa el borrador enviado en este dispositivo, valida los datos y publica cuando esté listo.</p>
             </div>
 
+            <div class="vk-actions" style="margin:.75rem 0;">
+              <button id="admin-publish-open-review" class="vk-btn vk-btn-primary" type="button">Revisar</button>
+              <button id="admin-publish-back" class="vk-btn" type="button" hidden>Volver</button>
+            </div>
+
             <div id="admin-pending-inline" class="vk-card vk-publish-block vk-card--inset" hidden></div>
 
+            <div id="admin-publish-detail" hidden>
             <div id="admin-publish-summary" class="vk-card vk-publish-summary vk-card--inset"><p class="vk-help">Cargando resumen…</p></div>
 
             <div class="vk-publish-grid">
@@ -258,13 +264,6 @@
                 </div>
                 <p id="admin-publish-msg" class="vk-publish-status" role="status" aria-live="polite"></p>
               </section>
-            </div>
-
-            <div id="publish-pending-server" hidden>
-              <span id="admin-pending-count" class="vk-badge" style="display:none"></span>
-              <button id="admin-load-pending" class="vk-btn" type="button" hidden>Cargar pendientes</button>
-              <div id="admin-pending-list" class="vk-publish-results" hidden></div>
-              <p id="admin-pending-msg" class="vk-help" role="status" hidden></p>
             </div>
 
             <div class="vk-publish-grid">
@@ -290,6 +289,13 @@
                 </div>
                 <p id="publish-post-msg" class="vk-help" role="status"></p>
               </div>
+            </div>
+            </div>
+            <div id="publish-pending-server" hidden>
+              <span id="admin-pending-count" class="vk-badge" style="display:none"></span>
+              <button id="admin-load-pending" class="vk-btn" type="button" hidden>Cargar pendientes</button>
+              <div id="admin-pending-list" class="vk-publish-results" hidden></div>
+              <p id="admin-pending-msg" class="vk-help" role="status" hidden></p>
             </div>
           </section>
         </div>
