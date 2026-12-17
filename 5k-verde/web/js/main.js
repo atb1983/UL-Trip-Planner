@@ -1285,6 +1285,39 @@ function updateFieldTools() {
   if (isAdmin) loadAuditLogs();
 }
 
+function renderSimulatedEventSummary() {
+  const host = $('simulate-event-summary');
+  if (!host) return;
+  const d = loadDraft();
+  const isSim = !!d?.simulated || String(d?.draftId || '').startsWith('draft_sim_');
+  if (!isSim || !Array.isArray(d.finishers) || d.finishers.length === 0) {
+    host.hidden = true;
+    host.innerHTML = '';
+    return;
+  }
+  const date = String(d.date || '').slice(0, 10);
+  const total = d.finishers.length;
+  const pending = d.finishers.filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length;
+  const unknown = d.finishers.filter((f) => !!f.noQr || (!!f.isUnknown && !String(f.runnerId || '').trim())).length;
+  const published = !!d.lastSyncedAt;
+  const resultsHref = `${courseResultsBase(d.courseSlug || currentCourseSlug())}/${encodeURIComponent(date)}/`;
+  host.hidden = false;
+  host.innerHTML = `
+    <p><strong>Evento simulado:</strong> #${esc(d.editionNumber || '—')} · ${esc(d.locationName || 'Recorrido')}</p>
+    <p><strong>Fecha:</strong> ${esc(date || '—')} · <strong>Llegadas:</strong> ${total} · <strong>Pendientes:</strong> ${pending} · <strong>Sin QR/desconocidos:</strong> ${unknown}</p>
+    <p><strong>Estado:</strong> ${published ? 'Publicado/subido' : 'Borrador local (no publicado)'}</p>
+    <div class="vk-actions" style="margin-top:.5rem;">
+      <button id="sim-open-review" class="vk-btn" type="button">Abrir resumen/revisión</button>
+      ${published ? `<a class="vk-btn" href="${esc(resultsHref)}" target="_blank" rel="noopener noreferrer">Ver resultados</a>` : ''}
+    </div>
+  `;
+  host.querySelector('#sim-open-review')?.addEventListener('click', () => {
+    setFieldTab('field');
+    renderPublishSummary();
+    setFieldSubTab('publish');
+  });
+}
+
 function applySimulatedEvent() {
   const draft = loadDraft();
   const finishers = buildSimulatedFinishers();
@@ -1786,6 +1819,7 @@ function renderDraft() {
   renderEventSetup(d);
   renderArrivalTable(d);
   renderPublishSummary();
+  renderSimulatedEventSummary();
   updateFieldStepper(d);
 }
 
@@ -1920,6 +1954,9 @@ async function syncDraft({ silent = false } = {}) {
     d.lastSyncedAt = new Date().toISOString();
     delete fieldCourseEvents[String(d.courseSlug || d.courseId || '').trim().toLowerCase()];
     saveDraft(d);
+    renderSimulatedEventSummary();
+    renderPublishSummary();
+    updateFieldStepper(d);
     if (msg) msg.textContent = data.idempotent
       ? 'Borrador ya sincronizado (idempotente).'
       : data.corrected
