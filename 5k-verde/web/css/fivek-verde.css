@@ -1515,6 +1515,7 @@ body.vk-dialog-open { overflow: hidden; }
 }
 .vk-sponsors:empty { display: none; }
 .vk-sponsors img { max-height: 56px; width: auto; padding: 4px 6px; border-radius: 8px; background: #ffffff; }
+.vk-sponsors img[src*="trip-dialer-logo"] { width: 56px; height: 56px; min-width: 56px; padding: 4px; object-fit: contain; }
 .vk-footer-links, .vk-footer-social {
   display: flex;
   flex-wrap: wrap;
