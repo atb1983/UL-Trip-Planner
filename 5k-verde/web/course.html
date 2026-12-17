@@ -16,7 +16,7 @@
   <header class="vk-header">
     <a class="vk-brand" href="/5k-verde" aria-label="5K La Vuelta Verde"><img class="vk-brand-mark" src="/5k-verde/img/logo.svg" alt="" width="36" height="36" aria-hidden="true"><span>La Vuelta Verde</span></a>
     <nav class="vk-nav" aria-label="Principal">
-      <a href="/5k-verde/courses">Recorridos</a>
+      <a href="/5k-verde/courses" aria-current="page">Recorridos</a>
       <a href="/5k-verde/walk">Walk</a>
       <a href="/5k-verde/news">Noticias</a>
       <a href="/5k-verde/results/">Resultados</a>
@@ -38,7 +38,7 @@
     <section class="vk-hero vk-hero--course" id="course-overview">
       <div class="vk-hero-copy">
         <p class="vk-eyebrow">Recorrido oficial · Sábados 9:00</p>
-        <h2 id="course-overview-title" style="margin:0 0 .5rem;font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.1;letter-spacing:-.02em;">El recorrido</h2>
+        <h2 id="course-overview-title" class="vk-hero-title">El recorrido</h2>
         <p id="course-overview-text">5 km, una sola vuelta, por caminos de tierra. Cada sábado a las 9:00.</p>
         <div class="vk-hero-badges" aria-label="Datos rápidos">
           <span class="vk-badge"><strong>5 km</strong></span>
@@ -47,18 +47,18 @@
         </div>
         <p class="vk-help">Precaución: pueden haber coches en la zona. Puedes ir con tu perro.</p>
       </div>
-      <div class="vk-card vk-card--glass" style="margin:0;">
+      <div class="vk-card vk-card--glass vk-card--flush">
         <p class="vk-eyebrow">Próximo evento</p>
-        <p id="course-next-text" style="margin:0;font-size:1.05rem;font-weight:700;color:var(--green-900);">Cargando…</p>
-        <div class="vk-actions" style="margin-top:.9rem;"><a class="vk-btn vk-btn-primary" href="/5k-verde/register">Registrarme</a><a class="vk-btn" href="/5k-verde/results/latest/">Últimos resultados</a></div>
+        <p id="course-next-text" class="vk-next-event-text">Cargando…</p>
+        <div class="vk-actions vk-actions--tight"><a class="vk-btn vk-btn-primary" href="/5k-verde/register">Registrarme</a><a class="vk-btn" href="/5k-verde/results/latest/">Últimos resultados</a></div>
       </div>
     </section>
 
     <section class="vk-card" id="course-map"><h2>Mapa del recorrido</h2><div id="course-map-canvas" class="vk-map" role="region" aria-label="Mapa del recorrido 5K La Vuelta Verde por caminos de tierra en Ciudad Real - Playa Park"></div><div class="vk-actions"><a id="course-map-osm-link" class="vk-btn" href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer">Abrir en OpenStreetMap</a><button id="course-map-fullscreen" class="vk-btn" type="button">Pantalla completa</button></div></section>
 
     <section class="vk-grid">
-      <section class="vk-card" id="course-description" style="margin:0;"><h2>Descripción del recorrido</h2><ol id="course-steps"></ol></section>
-      <section class="vk-card" id="course-getting-there" style="margin:0;"><h2>Cómo llegar</h2><div id="getting-there"></div></section>
+      <section class="vk-card" id="course-description"><h2>Descripción del recorrido</h2><ol id="course-steps"></ol></section>
+      <section class="vk-card" id="course-getting-there"><h2>Cómo llegar</h2><div id="getting-there"></div></section>
     </section>
 
     <section class="vk-card" id="course-info"><h2>Información práctica</h2>
@@ -75,9 +75,9 @@
     </section>
 
     <section class="vk-grid">
-      <section class="vk-card" id="course-facilities" style="margin:0;"><h2>Instalaciones</h2><ul id="facilities-list"></ul></section>
-      <section class="vk-card" id="course-coffee" style="margin:0;"><h2>Café después de correr</h2><div id="post-run-coffee"><p class="vk-help">Cargando…</p></div></section>
-      <section class="vk-card" style="margin:0;"><h2>Antes de venir</h2><ul><li>Lleva tu <strong>QR</strong> (móvil o impreso).</li><li>Trae agua: no hay fuente en el recorrido.</li><li>Calzado cómodo para caminos de tierra.</li><li>Si vienes con perro, llévalo controlado.</li><li>Llega con unos minutos de margen antes de las 9:00.</li></ul></section>
+      <section class="vk-card" id="course-facilities"><h2>Instalaciones</h2><ul id="facilities-list"></ul></section>
+      <section class="vk-card" id="course-coffee"><h2>Café después de correr</h2><div id="post-run-coffee"><p class="vk-help">Cargando…</p></div></section>
+      <section class="vk-card"><h2>Antes de venir</h2><ul><li>Lleva tu <strong>QR</strong> (móvil o impreso).</li><li>Trae agua: no hay fuente en el recorrido.</li><li>Calzado cómodo para caminos de tierra.</li><li>Si vienes con perro, llévalo controlado.</li><li>Llega con unos minutos de margen antes de las 9:00.</li></ul></section>
     </section>
 
     <section class="vk-card" id="course-safety"><h2>Seguridad del evento</h2><ul id="safety-list"></ul><div class="vk-actions"><a class="vk-btn" href="/5k-verde/volunteer">Quiero ser voluntario</a><a class="vk-btn" href="/5k-verde/walk">5K La Vuelta Verde Walk</a></div></section>
