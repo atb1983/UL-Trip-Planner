@@ -29,8 +29,8 @@ export function createPageRoutes(_deps = {}) {
   const router = express.Router();
   const page = (file) => (_req, res) => res.sendFile(path.join(webDir, file));
   const def = () => encodeURIComponent(defaultCourseSlug());
-  // Landing = default course page (single-course phase).
-  router.get('/', (_req, res) => res.redirect(302, `/5k-verde/course/${def()}/`));
+  // Landing = the 5K home page. The course page is one click away.
+  router.get('/', page('index.html'));
   router.get('/results', (_req, res) => res.redirect(302, `/5k-verde/course/${def()}/results/`));
   router.get('/results/latest', (_req, res) => res.redirect(302, `/5k-verde/course/${def()}/results/latest`));
   router.get('/results/:date', (req, res) => res.redirect(302, `/5k-verde/course/${def()}/results/${encodeURIComponent(req.params.date)}/`));
