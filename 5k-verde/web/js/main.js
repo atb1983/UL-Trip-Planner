@@ -2072,10 +2072,10 @@ function renderAdminPublishSummary() {
     <div class="vk-publish-stats">
       <div class="vk-publish-stat"><span>Llegadas</span><strong>${total}</strong></div>
       <div class="vk-publish-stat"><span>Asignadas</span><strong>${assigned}</strong></div>
-      <div class="vk-publish-stat"><span>Pendientes</span><strong>${pending}</strong></div>
-      <div class="vk-publish-stat"><span>Sin QR/desc.</span><strong>${unknown}</strong></div>
+      <div class="vk-publish-stat"><span>Sin asignar</span><strong>${pending}</strong></div>
+      <div class="vk-publish-stat"><span>Sin QR / desc.</span><strong>${unknown}</strong></div>
     </div>
-    <p class="vk-help vk-publish-meta"><strong>Validación:</strong> ${reviewed ? 'lista' : 'pendiente'}${d.lastSyncedAt ? ` · <strong>Enviado:</strong> ${esc(fmtDateTime(d.lastSyncedAt))}` : ''}</p>
+    <p class="vk-help vk-publish-meta"><strong>Validación:</strong> ${d.publishedAt ? 'publicada' : (reviewed ? 'lista' : 'pendiente')}${d.lastSyncedAt ? ` · <strong>${d.publishedAt ? 'Publicado' : 'Enviado'}:</strong> ${esc(fmtDateTime(d.publishedAt || d.lastSyncedAt))}` : ''}</p>
   `;
   const view = $('publish-view-results');
   if (view) {
@@ -2155,8 +2155,8 @@ function renderPublishSummary() {
     <div class="vk-publish-stats">
       <div class="vk-publish-stat"><span>Llegadas</span><strong>${total}</strong></div>
       <div class="vk-publish-stat"><span>Asignadas</span><strong>${assigned}</strong></div>
-      <div class="vk-publish-stat"><span>Pendientes</span><strong>${pending}</strong></div>
-      <div class="vk-publish-stat"><span>Sin QR / desconocidos</span><strong>${unknown}</strong></div>
+      <div class="vk-publish-stat"><span>Sin asignar</span><strong>${pending}</strong></div>
+      <div class="vk-publish-stat"><span>Sin QR / desc.</span><strong>${unknown}</strong></div>
     </div>
     <p class="vk-help vk-publish-note">${esc(note)}</p>
   `;
