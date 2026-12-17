@@ -1343,6 +1343,7 @@ function setFieldSubTab(tab) {
     if (panel) panel.hidden = key !== active;
     if (btn) btn.setAttribute('aria-selected', String(key === active));
   }
+  updateFieldStepper();
 }
 
 function applyEventMode(d) {
@@ -1543,11 +1544,26 @@ function renderArrivalTable(d) {
   }));
 }
 
+function updateFieldStepper(draft) {
+  const d = draft || loadDraft();
+  const confirmed = !!d.eventConfirmed;
+  const hasFinishers = Array.isArray(d.finishers) && d.finishers.length > 0;
+  const synced = !!d.lastSyncedAt && !d.pendingSync;
+  const pending = Array.isArray(d.finishers) ? d.finishers.filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length : 0;
+  const activeSub = !confirmed ? 1 : (!hasFinishers ? 2 : (pending > 0 ? 3 : 4));
+  document.querySelectorAll('[data-step]').forEach((el) => {
+    const n = Number(el.dataset.step);
+    el.classList.toggle('is-active', n === activeSub);
+    el.classList.toggle('is-done', n < activeSub || (n === 4 && synced));
+  });
+}
+
 function renderDraft() {
   const d = loadDraft();
   applyEventMode(d);
   renderEventSetup(d);
   renderArrivalTable(d);
+  updateFieldStepper(d);
 }
 
 let swStart = 0;
