@@ -306,6 +306,40 @@ function applyTableDensity(density) {
   });
 }
 
+function renderEventStats(ev, finishers) {
+  const host = $('event-stats');
+  if (!host) return;
+  const list = Array.isArray(finishers) ? finishers : [];
+  if (!list.length) { host.innerHTML = ''; host.hidden = true; return; }
+  host.hidden = false;
+  const total = list.length;
+  const pbs = list.filter((f) => f.isPB).length;
+  const firstTimers = list.filter((f) => f.isFirstTimer).length;
+  const first = list[0] || null;
+  const firstMale = list.find((f) => f.gender === 'Male') || null;
+  const firstFemale = list.find((f) => f.gender === 'Female') || null;
+  const nameLink = (f) => {
+    if (!f) return '<span class="vk-event-stat-na">—</span>';
+    const name = esc(f.displayName || (f.runnerId ? `@${f.runnerId}` : 'Unknown'));
+    const time = fmtTime(f.timeSeconds);
+    if (f.runnerId) return `<a class="vk-event-stat-name" href="/5k-verde/parkrunner/${encodeURIComponent(f.runnerId)}/">${name}</a><span class="vk-event-stat-time">${esc(time)}</span>`;
+    return `<span class="vk-event-stat-name">${name}</span><span class="vk-event-stat-time">${esc(time)}</span>`;
+  };
+  const cards = [
+    { label: 'Participantes', value: String(total), icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
+    { label: 'Primero/a', value: nameLink(first), raw: true, icon: '<path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/>' },
+    { label: 'Primer hombre', value: nameLink(firstMale), raw: true, icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/>' },
+    { label: 'Primera mujer', value: nameLink(firstFemale), raw: true, icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/>' },
+    { label: 'Mejores marcas', value: String(pbs), icon: '<path d="M13 2L3 14h9l-1 8 10-12h-9z"/>' },
+    { label: 'Primera vez', value: String(firstTimers), icon: '<path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="M4.93 19.07l2.83-2.83"/><path d="M16.24 7.76l2.83-2.83"/>' },
+  ];
+  host.innerHTML = cards.map((c) => `
+    <div class="vk-card vk-stat-card vk-event-stat">
+      <div class="vk-stat-label"><span class="vk-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${c.icon}</svg></span><span>${esc(c.label)}</span></div>
+      <div class="vk-stat-value${c.raw ? ' vk-stat-value--text' : ''}">${c.raw ? c.value : esc(c.value)}</div>
+    </div>`).join('');
+}
+
 async function loadEventDetail() {
   const tbody = $('results-tbody');
   const title = $('event-title');
@@ -355,6 +389,7 @@ async function loadEventDetail() {
     const courseLink = $('event-course-link');
     if (courseLink) courseLink.setAttribute('href', '/5k-verde/course');
     _eventFinishers = ev.finishers || [];
+    renderEventStats(ev, _eventFinishers);
     renderEventRows(tbody);
   } catch {
     title.textContent = 'Quedada no encontrada';
