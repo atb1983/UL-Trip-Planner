@@ -1819,17 +1819,20 @@ function renderEventSetup(d) {
     if (!Number.isInteger(edition) || edition < 1) { setEditionError('La edición debe ser un número mayor que 0.'); return { ok: false }; }
     const existing = await loadCourseEditionNumbers(courseSlug);
     if (token !== editionWarnToken) return { ok: false, stale: true };
+    const nd0 = loadDraft();
+    const fresh = !nd0.lastSyncedAt && !nd0.publishedAt && !nd0.submittedForReviewAt && !(Array.isArray(nd0.finishers) && nd0.finishers.length > 0);
+    const nextAvailable = Math.max(0, ...existing) + 1;
+    const shouldBump = autoFix && fresh && Number.isFinite(nextAvailable) && nextAvailable > 0 && (existing.includes(edition) || edition < nextAvailable);
+    if (shouldBump) {
+      edition = nextAvailable;
+      if (input) input.value = String(nextAvailable);
+      const nd = loadDraft();
+      nd.editionNumber = nextAvailable;
+      saveDraft(nd);
+      setEditionError('');
+      return { ok: true, autoFixed: true, edition: nextAvailable };
+    }
     if (existing.includes(edition)) {
-      if (autoFix) {
-        const next = Math.max(0, ...existing) + 1;
-        edition = next;
-        if (input) input.value = String(next);
-        const nd = loadDraft();
-        nd.editionNumber = next;
-        saveDraft(nd);
-        setEditionError('');
-        return { ok: true, autoFixed: true, edition: next };
-      }
       setEditionError(`La edición #${edition} ya existe. Elige otra.`);
       return { ok: false };
     }
