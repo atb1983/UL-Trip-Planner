@@ -44,27 +44,26 @@ test.after(async () => {
 });
 
 test('auth registration, login and one-time password reset work with MongoDB', { skip }, async () => {
-  const created = await registerUser({ runnerId: 'IntRunner', password: 'password123' });
-  assert.equal(created.runnerId, 'IntRunner');
-  assert.equal((await authenticateUser({ runnerId: 'intrunner', password: 'password123' }))?.runnerId, 'IntRunner');
-  assert.equal(await authenticateUser({ runnerId: 'IntRunner', password: 'wrongpass1' }), null);
-  await usersRepo.updateProfile('intrunner', { email: 'int@example.com' });
+  const created = await registerUser({ email: 'int@example.com', password: 'password123' });
+  assert.match(created.runnerId, /^V\d+$/);
+  assert.equal((await authenticateUser({ email: 'int@example.com', password: 'password123' }))?.runnerId, created.runnerId);
+  assert.equal(await authenticateUser({ email: 'int@example.com', password: 'wrongpass1' }), null);
 
-  const issued = await createPasswordResetToken({ identifier: 'IntRunner' });
+  const issued = await createPasswordResetToken({ identifier: created.runnerId });
   assert.ok(issued?.token);
-  const stored = await usersRepo.findByNormalizedRunnerId('intrunner');
+  const stored = await usersRepo.findByNormalizedRunnerId(created.runnerId.toLowerCase());
   assert.ok(stored);
   assert.equal(stored.resetPasswordTokenHash, undefined); // select: false in default reads
 
   const reset = await resetPasswordWithToken({ token: issued.token, newPassword: 'newpass123' });
   assert.equal(reset.sessionVersion, 1);
-  assert.equal(await authenticateUser({ runnerId: 'IntRunner', password: 'password123' }), null);
-  assert.equal((await authenticateUser({ runnerId: 'IntRunner', password: 'newpass123' }))?.runnerId, 'IntRunner');
+  assert.equal(await authenticateUser({ email: 'int@example.com', password: 'password123' }), null);
+  assert.equal((await authenticateUser({ email: 'int@example.com', password: 'newpass123' }))?.runnerId, created.runnerId);
   assert.equal(await resetPasswordWithToken({ token: issued.token, newPassword: 'again1234' }), null);
 });
 
 test('sync idempotency, conflicts and admin overwrite work with MongoDB', { skip }, async () => {
-  await registerUser({ runnerId: 'SyncRunner', password: 'password123' });
+  const runner = await registerUser({ email: 'sync@example.com', password: 'password123' });
   const payload = {
     draftId: 'int-draft-1',
     editionNumber: 9001,
@@ -74,7 +73,7 @@ test('sync idempotency, conflicts and admin overwrite work with MongoDB', { skip
     distanceKm: 5,
     volunteersCount: 2,
     notes: 'integration test',
-    finishers: [{ position: 1, runnerId: 'SyncRunner', timeSeconds: 1200 }],
+    finishers: [{ position: 1, runnerId: runner.runnerId, timeSeconds: 1200 }],
   };
 
   const first = await syncEventDraft(payload, { scope: 'volunteer', runnerId: 'V1' });
@@ -83,24 +82,34 @@ test('sync idempotency, conflicts and admin overwrite work with MongoDB', { skip
   assert.equal(again.idempotent, true);
 
   const changed = { ...payload, finishers: [{ ...payload.finishers[0], timeSeconds: 1250 }] };
-  await assert.rejects(() => syncEventDraft(changed, { scope: 'volunteer', runnerId: 'V1' }), (err) => err.code === 'DRAFT_CONFLICT');
+  // A volunteer may update the same pending draft.
+  const pendingUpdate = await syncEventDraft(changed, { scope: 'volunteer', runnerId: 'V1' });
+  assert.equal(pendingUpdate.corrected, false);
+  assert.equal(pendingUpdate.pendingReview, true);
+
   await assert.rejects(
     () => syncEventDraft({ ...payload, draftId: 'int-draft-2' }, { scope: 'volunteer', runnerId: 'V1' }),
     (err) => err.code === 'EDITION_CONFLICT'
   );
 
-  const corrected = await syncEventDraft(changed, { scope: 'admin', runnerId: 'A1' });
+  // Simulate an already published event, then let the admin correct it.
+  const pendingEvent = await eventsRepo.findByEditionNumber(9001);
+  pendingEvent.status = 'published';
+  await eventsRepo.saveEvent(pendingEvent);
+
+  const adminChanged = { ...payload, finishers: [{ ...payload.finishers[0], timeSeconds: 1260 }] };
+  const corrected = await syncEventDraft(adminChanged, { scope: 'admin', runnerId: 'A1' });
   assert.equal(corrected.corrected, true);
   const stored = await eventsRepo.findByEditionNumberLean(9001);
   assert.equal(stored.status, 'corrected');
-  assert.equal(stored.finishers[0].timeSeconds, 1250);
+  assert.equal(stored.finishers[0].timeSeconds, 1260);
   assert.ok(stored.finishers[0].user);
   assert.equal(stored.finishers[0].genderSnapshot, '');
-  const runner = await usersRepo.findByNormalizedRunnerId('syncrunner');
-  assert.equal(runner.totalRuns, 1);
+  const updatedRunner = await usersRepo.findByNormalizedRunnerId(runner.runnerId.toLowerCase());
+  assert.equal(updatedRunner.totalRuns, 1);
 
   const logs = await auditRepo.listRecent(10);
-  assert.ok(logs.some((log) => log.action === 'event.sync'));
+  assert.ok(logs.some((log) => log.action === 'event.submit_review'));
   assert.ok(logs.some((log) => log.action === 'event.correct'));
   assert.equal((await auditRepo.pruneOlderThan(3650)).deletedCount, 0);
 });
