@@ -1848,9 +1848,9 @@ function updateFieldStepper(draft) {
   document.querySelectorAll('[data-step]').forEach((el) => {
     const n = Number(el.dataset.step);
     const locked = (n > 1 && !confirmed) || (n === 4 && !hasFinishers);
-    el.classList.toggle('is-active', n === activeSub);
-    el.classList.toggle('is-done', n < activeSub || (n === 4 && synced));
+    el.classList.toggle('is-done', !locked && (n < activeSub || (n === 4 && synced)));
     el.classList.toggle('is-locked', locked);
+    if (locked) el.classList.remove('is-current');
     if ('disabled' in el) el.disabled = locked;
     el.setAttribute('aria-disabled', locked ? 'true' : 'false');
     if (locked) el.title = 'Completa el paso anterior primero';
@@ -1858,6 +1858,11 @@ function updateFieldStepper(draft) {
     const small = el.querySelector('small');
     if (small) small.textContent = locked ? 'Bloqueado' : (stepHints[n] || small.textContent);
   });
+  // Keep a current marker if none is set.
+  if (!document.querySelector('.vk-stepper .vk-step.is-current:not(.is-locked)')) {
+    const current = document.querySelector(`.vk-stepper .vk-step[data-step="${activeSub}"]`);
+    if (current && !current.classList.contains('is-locked')) current.classList.add('is-current');
+  }
 }
 
 function renderDraft() {
