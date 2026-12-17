@@ -118,8 +118,8 @@ async function loadHome() {
       const heroLink = $('hero-route-link');
       if (heroLink) heroLink.href = `${courseBase(evSlug)}/`;
       nextEl.innerHTML = ev
-        ? `<p class="vk-eyebrow">Última edición</p><h2><a href="${courseResultsBase(evSlug)}/${String(ev.date).slice(0,10)}/">Edición #${ev.editionNumber}</a></h2><p class="vk-help">${fmtDate(ev.date)} · ${ev.finishersCount} finishers · <a href="${courseResultsBase(evSlug)}/${String(ev.date).slice(0,10)}/">Ver resultados</a></p>`
-        : '<p class="vk-eyebrow">Próxima convocatoria</p><h2>Sábados a las 9:00</h2><p class="vk-help">Aún no hay ediciones publicadas. <a href="/5k-verde/courses">Ver recorridos</a>.</p>';
+        ? `<p class="vk-eyebrow"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a2 2 0 0 0 2 4h1"/><path d="M17 6h3a2 2 0 0 1-2 4h-1"/></svg>Última edición</p><h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a2 2 0 0 0 2 4h1"/><path d="M17 6h3a2 2 0 0 1-2 4h-1"/></svg></span><a href="${courseResultsBase(evSlug)}/${String(ev.date).slice(0,10)}/">Edición #${ev.editionNumber}</a></h2><p class="vk-help">${fmtDate(ev.date)} · ${ev.finishersCount} finishers · <a href="${courseResultsBase(evSlug)}/${String(ev.date).slice(0,10)}/">Ver resultados</a></p>`
+        : '<p class="vk-eyebrow"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>Próxima convocatoria</p><h2>Sábados a las 9:00</h2><p class="vk-help">Aún no hay ediciones publicadas. <a href="/5k-verde/courses">Ver recorridos</a>.</p>';
     }
     if (summaryEl) {
       const t = data.totals || {};
@@ -1197,9 +1197,10 @@ async function loadAdminSimEvents() {
       sel.innerHTML = `<option value="">${esc(placeholder)}</option>` + list.map((ev) => {
         const n = Number(ev.editionNumber);
         const date = fmtDate(ev.date);
+        const isoDate = String(ev.date || '').slice(0, 10);
         const st = ev.publicStatus && ev.publicStatus !== 'normal' ? ` · ${ev.publicStatus}` : '';
         const sim = ev.simulated ? ' · SIM' : '';
-        return `<option value="${esc(n)}">#${esc(n)} · ${esc(date)} (${esc(ev.finishersCount ?? 0)} finishers)${esc(st)}${esc(sim)}</option>`;
+        return `<option value="${esc(n)}" data-date="${esc(isoDate)}">#${esc(n)} · ${esc(date)} (${esc(ev.finishersCount ?? 0)} finishers)${esc(st)}${esc(sim)}</option>`;
       }).join('');
       if (current && Array.from(sel.options).some((o) => o.value === current)) sel.value = current;
     };
@@ -1259,6 +1260,22 @@ async function loadAdminNews() {
   }
 }
 
+const AUDIT_ACTION_LABELS = {
+  'event.sync': 'Evento sincronizado',
+  'event.correct': 'Evento corregido',
+  'event.status_change': 'Estado de evento',
+  'event.delete_simulated': 'Evento simulado eliminado',
+  'event.notify_results': 'Emails enviados',
+  'course.status_change': 'Estado del recorrido',
+  'news.create': 'Noticia publicada',
+  'news.delete': 'Noticia borrada',
+  'news.generate_report': 'Informe generado',
+  'users.delete_simulated': 'Usuarios simulados borrados',
+  'admin.backup_export': 'Backup exportado',
+  'admin.audit_pruned': 'Auditoría depurada',
+  'admin.simulate_runners': 'Corredores simulados creados',
+};
+
 async function loadAuditLogs() {
   const host = $('audit-logs');
   if (!host || !(getFieldToken() && getFieldScope() === 'admin')) return;
@@ -1283,7 +1300,8 @@ async function loadAuditLogs() {
       const url = typeof log.url === 'string' && /^\/5k-verde\/results\/\d{4}-\d{2}-\d{2}\/$/.test(log.url) ? log.url : '';
       const summary = esc(log.summary || log.targetId || '—');
       const summaryCell = url ? `<a href="${esc(url)}">${summary}</a>` : summary;
-      return `<tr${url ? ` class="vk-row-link" data-audit-url="${esc(url)}"` : ''}><td data-label="Fecha">${esc(fmtDateTime(log.createdAt))}</td><td data-label="Acción">${esc(log.action || '—')}</td><td data-label="Resumen">${summaryCell}</td></tr>`;
+      const actionLabel = AUDIT_ACTION_LABELS[log.action] || log.action || '—';
+      return `<tr${url ? ` class="vk-row-link" data-audit-url="${esc(url)}"` : ''}><td data-label="Fecha">${esc(fmtDateTime(log.createdAt))}</td><td data-label="Acción">${esc(actionLabel)}</td><td data-label="Resumen">${summaryCell}</td></tr>`;
     }).join('');
     host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Fecha</th><th scope="col">Acción</th><th scope="col">Resumen</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     host.querySelectorAll('tr[data-audit-url]').forEach((row) => {
@@ -2052,9 +2070,10 @@ function renderAdminPublishSummary() {
   if (postActions) {
     const lockedPost = !d.publishedAt;
     postActions.classList.toggle('is-locked', lockedPost);
-    postActions.setAttribute('aria-disabled', String(lockedPost));
+    postActions.removeAttribute('aria-disabled');
     postActions.querySelectorAll('button, select, input, textarea').forEach((el) => {
-      if (el.id === 'admin-publish-edition') return; // allow selecting edition to view
+      // Report and email actions use the selected published edition, not the local draft.
+      if (['admin-publish-edition', 'publish-generate-report', 'publish-send-emails'].includes(el.id)) return;
       el.disabled = lockedPost;
     });
     const postNote = postActions.querySelector('[data-publish-lock-note]');
@@ -2063,7 +2082,7 @@ function renderAdminPublishSummary() {
         const note = document.createElement('p');
         note.className = 'vk-help';
         note.dataset.publishLockNote = '1';
-        note.innerHTML = '<span class="vk-recap-pill is-warn">Bloqueado</span> Publica la edición (paso 3) para habilitar estas acciones.';
+        note.innerHTML = '<span class="vk-recap-pill is-warn">Borrador local</span> Exportar WhatsApp usa el borrador local. Informe y emails usan la edición seleccionada.';
         postActions.insertBefore(note, postActions.querySelector('.vk-form') || postActions.firstChild);
       }
     } else if (postNote) {
@@ -2740,10 +2759,8 @@ function bindField() {
   });
   $('publish-generate-report')?.addEventListener('click', async () => {
     const msg = $('publish-post-msg');
-    const d = loadDraft();
-    const selected = Number($('admin-publish-edition')?.value);
-    const editionNumber = Number.isInteger(selected) && selected > 0 ? selected : Number(d.editionNumber);
-    if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'Edición inválida.'; return; }
+    const editionNumber = Number($('admin-publish-edition')?.value);
+    if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'Selecciona una edición publicada.'; return; }
     try {
       const csrf = await getCsrf();
       const res = await fetch('/api/5k-verde/admin/news/generate-report', {
@@ -2758,10 +2775,8 @@ function bindField() {
   });
   $('publish-send-emails')?.addEventListener('click', async () => {
     const msg = $('publish-post-msg');
-    const d = loadDraft();
-    const selected = Number($('admin-publish-edition')?.value);
-    const editionNumber = Number.isInteger(selected) && selected > 0 ? selected : Number(d.editionNumber);
-    if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'Edición inválida.'; return; }
+    const editionNumber = Number($('admin-publish-edition')?.value);
+    if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'Selecciona una edición publicada.'; return; }
     try {
       const csrf = await getCsrf();
       const res = await fetch('/api/5k-verde/admin/events/notify-results', {
@@ -2909,6 +2924,12 @@ function bindField() {
       }
     });
   }
+
+  $('event-status-edition')?.addEventListener('change', (event) => {
+    const isoDate = event.target?.selectedOptions?.[0]?.dataset?.date || '';
+    const dateInput = $('event-status-date');
+    if (isoDate && dateInput) dateInput.value = isoDate;
+  });
 
   const eventStatusSave = $('event-status-save');
   if (eventStatusSave) {
