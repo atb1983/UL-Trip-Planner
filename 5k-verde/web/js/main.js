@@ -1222,19 +1222,27 @@ function updateFieldTools() {
 function applySimulatedEvent() {
   const draft = loadDraft();
   const finishers = buildSimulatedFinishers();
+  const slug = adminCourseSlug();
+  const course = fieldCourses.find((c) => (c.slug || c.id) === slug) || fieldCourses.find((c) => c.id === $('draft-course')?.value);
   draft.draftId = `draft_sim_${Date.now()}`;
   draft.finishers = finishers;
   draft.simulated = true;
   draft.pendingSync = false;
   delete draft.lastSyncedAt;
   draft.eventConfirmed = true;
+  if (course) {
+    draft.courseSlug = course.slug || course.id;
+    draft.courseId = course.id;
+    draft.locationName = course.locationName || course.name || draft.locationName;
+    draft.distanceKm = course.distanceKm || draft.distanceKm || 5;
+  }
   draft.locationName = draft.locationName || '5K La Vuelta Verde';
   if (!String(draft.notes || '').includes('Evento simulado')) {
     draft.notes = [draft.notes, 'Evento simulado (datos de prueba)'].filter(Boolean).join(' · ');
   }
   saveDraft(draft);
   renderDraft();
-  const text = `Simulación creada: ${finishers.length} corredores ficticios (SIM01–SIM08). Revisa edición/fecha y pulsa Subir / Volcar resultados.`;
+  const text = `Simulación creada: ${finishers.length} corredores ficticios (SIM01–SIM08) para ${draft.locationName || 'el recorrido seleccionado'}. Revisa edición/fecha y pulsa Subir / Volcar resultados.`;
   const msg = $('simulate-msg');
   if (msg) msg.textContent = text;
   setFieldTab('field');
