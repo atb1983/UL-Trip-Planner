@@ -2158,11 +2158,13 @@ function renderPublishSummary() {
     view.hidden = !d.publishedAt;
   }
   const upload = $('publish-upload');
-  if (upload) upload.disabled = !reviewed || !!d.publishedAt;
+  if (upload) { upload.hidden = !!d.publishedAt; upload.disabled = !reviewed || !!d.publishedAt; upload.textContent = d.publishedAt ? 'Publicado' : 'Publicar en la web'; }
   const download = $('publish-download');
   if (download) download.disabled = !reviewed;
   const reviewBtn = $('publish-review');
   if (reviewBtn) reviewBtn.hidden = submitted;
+  const adminReviewBtn = $('admin-publish-review');
+  if (adminReviewBtn) adminReviewBtn.disabled = !!d.publishedAt;
   const submitReviewBtn = $('publish-submit-review');
   if (submitReviewBtn) submitReviewBtn.hidden = isDraftCaptureBlocked(d) || !!d.publishedAt;
   const publishMsg = $('publish-msg');
@@ -2180,9 +2182,9 @@ function renderPublishSummary() {
   const adminPublishMsg = $('admin-publish-msg');
   if (adminPublishMsg) {
     if (d.publishedAt) {
-      adminPublishMsg.hidden = false;
-      adminPublishMsg.className = 'vk-publish-status is-ok';
-      adminPublishMsg.innerHTML = `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Publicado</span> <span>Los resultados ya están en la web.</span>`;
+      adminPublishMsg.textContent = '';
+      adminPublishMsg.className = 'vk-publish-status';
+      adminPublishMsg.hidden = true;
     } else if (submitted) {
       adminPublishMsg.hidden = false;
       adminPublishMsg.className = 'vk-publish-status is-warn';
