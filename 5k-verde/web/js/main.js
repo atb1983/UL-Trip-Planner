@@ -1382,6 +1382,11 @@ function setFieldSubTab(tab) {
     if (btn) btn.setAttribute('aria-selected', String(key === active));
   }
   if (active === 'publish') renderPublishSummary();
+  // Reflect current view in stepper.
+  const stepByTab = { timer: 2, arrivals: 3, scanner: 3, publish: 4 };
+  document.querySelectorAll('.vk-stepper .vk-step[data-step]').forEach((el) => {
+    el.classList.toggle('is-current', Number(el.getAttribute('data-step')) === (stepByTab[active] || 2));
+  });
   updateFieldStepper();
 }
 
@@ -1957,6 +1962,22 @@ function bindField() {
   $('tab-arrivals')?.addEventListener('click', () => setFieldSubTab('arrivals'));
   $('tab-scanner')?.addEventListener('click', () => setFieldSubTab('scanner'));
   $('tab-publish')?.addEventListener('click', () => setFieldSubTab('publish'));
+  $('open-scanner')?.addEventListener('click', () => setFieldSubTab('scanner'));
+  document.querySelectorAll('.vk-stepper .vk-step[data-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const step = Number(btn.getAttribute('data-step'));
+      if (step === 1) {
+        const nd = loadDraft();
+        nd.eventConfirmed = false;
+        saveDraft(nd);
+        renderDraft();
+        return;
+      }
+      if (step === 2) setFieldSubTab('timer');
+      if (step === 3) setFieldSubTab('arrivals');
+      if (step === 4) { renderPublishSummary(); setFieldSubTab('publish'); }
+    });
+  });
   $('event-edit')?.addEventListener('click', () => {
     const nd = loadDraft();
     nd.eventConfirmed = false;
