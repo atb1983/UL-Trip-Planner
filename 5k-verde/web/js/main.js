@@ -1439,6 +1439,7 @@ function updateAdminNewsLink() {
   if (c) c.href = `${courseBase(slug)}/`;
 }
 
+let loadPendingServerEvents = async () => {};
 async function loadAdminCourses() {
   const sel = $('admin-course-slug');
   if (!sel || sel.tagName !== 'SELECT') return;
@@ -2914,8 +2915,6 @@ function bindField() {
     setFieldTab('admin');
     loadAuditLogs();
     void loadPendingServerEvents();
-    void renderAdminPublishedList();
-    refreshPostActionState();
   });
   $('tab-timer')?.addEventListener('click', () => setFieldSubTab('timer'));
   $('tab-arrivals')?.addEventListener('click', () => setFieldSubTab('arrivals'));
@@ -3274,7 +3273,7 @@ function bindField() {
         head?.after(note);
       }
       const refresh = wrap?.querySelector('#admin-refresh-published');
-      if (refresh && !refresh.dataset.bound) { refresh.dataset.bound = '1'; refresh.addEventListener('click', () => { void renderAdminPublishedList(); void loadPendingServerEvents(); }); }
+      if (refresh && !refresh.dataset.bound) { refresh.dataset.bound = '1'; refresh.addEventListener('click', () => { void loadPendingServerEvents(); }); }
       return host;
     }
     const anchor = $('admin-publish-detail') || $('admin-publish-summary');
@@ -3285,7 +3284,7 @@ function bindField() {
     wrap.style.marginTop = '.75rem';
     wrap.innerHTML = `<div class="vk-actions vk-actions--between" style="align-items:center;gap:.75rem;"><div><p class="vk-kicker" style="margin:0;">Recorrido</p><h3 style="margin:.15rem 0 0;">Quedadas y envíos</h3></div><button id="admin-refresh-published" class="vk-btn" type="button">Actualizar</button></div><p class="vk-help" data-status-note="1" style="margin:.35rem 0 0;">Pendientes de aprobación y quedadas publicadas. El informe/emails marcan lo realizado desde este dispositivo.</p><div id="admin-published-list" class="vk-publish-results" style="margin-top:.75rem;"><p class="vk-help">Cargando…</p></div>`;
     anchor.parentNode.insertBefore(wrap, anchor);
-    wrap.querySelector('#admin-refresh-published')?.addEventListener('click', () => { void renderAdminPublishedList(); void loadPendingServerEvents(); });
+    wrap.querySelector('#admin-refresh-published')?.addEventListener('click', () => { void loadPendingServerEvents(); });
     return $('admin-published-list');
   }
   let _adminPendingEventsCache = [];
@@ -3382,7 +3381,7 @@ function bindField() {
     } catch { host.innerHTML = '<p class="vk-help">No se pudieron cargar.</p>'; }
   }
 
-  async function loadPendingServerEvents() {
+  loadPendingServerEvents = async () => {
     const host = $('admin-pending-list');
     const msg = $('admin-pending-msg');
     const inline = $('admin-pending-inline');
