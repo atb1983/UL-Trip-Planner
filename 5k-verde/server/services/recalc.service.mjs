@@ -32,7 +32,9 @@ export function recalcStatsFromEvents({ events, users }) {
   });
 
   for (const ev of sorted) {
-    const frozen = ev.status === 'published' || ev.status === 'corrected';
+    // Published events keep their snapshots. Corrected events were edited by an
+    // admin, so recompute their derived stats and runner snapshots.
+    const frozen = ev.status === 'published';
     const genderTotals = {};
     for (const f of ev.finishers || []) {
       const g = f.genderSnapshot || (f.user ? byId.get(String(f.user))?.gender : '') || '';

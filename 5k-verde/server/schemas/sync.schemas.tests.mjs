@@ -39,6 +39,7 @@ test('adminEventUpdateSchema does not require draftId', () => {
     finishers: [{ position: 1, timeSeconds: 1200 }],
   });
   assert.equal(parsed.success, true);
+  assert.equal(parsed.data.courseSlug, undefined);
   assert.equal(adminEventUpdateSchema.safeParse({ editionNumber: 3, date: 'bad', finishers: [] }).success, false);
 });
 

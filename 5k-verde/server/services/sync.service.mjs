@@ -175,7 +175,9 @@ export async function syncEventDraft(payload, actor = {}) {
     existing.finishers = finishers;
 
     // All sync submissions go to pending review; only explicit admin approve publishes.
-    existing.status = 'pending_review';
+    const wasPublic = existing.status === 'published' || existing.status === 'corrected';
+    const adminCorrectsPublic = isAdmin && wasPublic;
+    existing.status = adminCorrectsPublic ? 'corrected' : 'pending_review';
     await eventsRepo.saveEvent(existing);
 
     const saved = await eventsRepo.findByEditionNumberLean(editionNumber, courseSlug);
@@ -183,16 +185,18 @@ export async function syncEventDraft(payload, actor = {}) {
       await FiveKVerdeAuditLog.create({
         actorType: isAdmin ? 'admin' : 'volunteer',
         actorRunnerId: actor.runnerId || '',
-        action: 'event.submit_review',
+        action: adminCorrectsPublic ? 'event.correct' : 'event.submit_review',
         targetType: 'event',
         targetId: String(editionNumber),
-        summary: `${isAdmin ? 'Admin' : 'Volunteer'} submitted event #${editionNumber} for review`,
+        summary: adminCorrectsPublic
+          ? `Admin corrected event #${editionNumber} via sync`
+          : `${isAdmin ? 'Admin' : 'Volunteer'} submitted event #${editionNumber} for review`,
         metadata: { finishers: finishers.length, eventDate: new Date(payload.date).toISOString().slice(0, 10), via: 'sync', status: existing.status },
       });
     } catch {
       // audit failure should not hide the saved event
     }
-    return { event: saved || existing.toObject(), idempotent: false, corrected: false, pendingReview: true };
+    return { event: saved || existing.toObject(), idempotent: false, corrected: adminCorrectsPublic, pendingReview: !adminCorrectsPublic };
   }
 
   // Reject draftId reuse for a different edition.

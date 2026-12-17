@@ -225,10 +225,6 @@ export function createAuthRoutes(deps = {}) {
     }
   });
 
-  router.get('/me/wallet/apple.pkpass', requireUser, authLimit, async (_req, res) => {
-    return res.status(503).json({ ok: false, error: 'APPLE_WALLET_NOT_CONFIGURED' });
-  });
-
   router.put('/me', requireUser, async (req, res) => {
     const parsed = profileUpdateSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });

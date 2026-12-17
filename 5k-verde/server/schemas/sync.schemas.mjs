@@ -52,4 +52,6 @@ export const syncEventSchema = z.object({
 export const adminEventUpdateSchema = z.object({
   draftId: z.string().trim().min(1).max(100).optional(),
   ...eventPayloadFields,
+  // Admin corrections must not silently fall back to the default course.
+  courseSlug: z.string().trim().min(1).max(80).optional(),
 });

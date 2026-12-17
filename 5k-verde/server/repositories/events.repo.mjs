@@ -46,6 +46,9 @@ export function createEventsRepo(Model = FiveKVerdeEvent) {
       if (courseSlug) q.courseSlug = normCourse(courseSlug);
       return Model.findOne(q);
     },
+    listPendingByEditionNumber(editionNumber) {
+      return Model.find({ editionNumber, status: 'pending_review' }).lean();
+    },
     listPendingLean(courseSlug = '') {
       return Model.find(scoped(courseSlug, { status: 'pending_review' })).sort({ updatedAt: -1, date: -1 }).lean();
     },
