@@ -1026,6 +1026,7 @@ function saveDraft(d) {
 }
 function getFieldToken() { return sessionStorage.getItem(FIELD_TOKEN_KEY) || ''; }
 function getFieldScope() { return sessionStorage.getItem(FIELD_SCOPE_KEY) || ''; }
+function isAdminField() { return Boolean(getFieldToken()) && getFieldScope() === 'admin'; }
 function setFieldToken(t, scope = '') {
   if (t) {
     sessionStorage.setItem(FIELD_TOKEN_KEY, t);
