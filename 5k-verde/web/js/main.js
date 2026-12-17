@@ -1876,7 +1876,9 @@ function renderArrivalTable(d) {
     const runnerCell = isNoQr
       ? `<span class="vk-arrivals-noqr">Sin QR / desconocido ${locked ? '' : `<button class="vk-btn vk-btn--sm" type="button" data-unmark-unknown="${index}">Deshacer</button>`}</span>`
       : (locked
-        ? `<span>${esc(runner || 'Pendiente')}</span>`
+        ? (runner
+          ? `<a href="/5k-verde/parkrunner/${encodeURIComponent(runner)}/" target="_blank" rel="noopener noreferrer">${esc(runner)}</a>`
+          : `<span>${esc('Pendiente')}</span>`)
         : `<input class="vk-cell-input" type="text" list="known-runners" value="${esc(runner)}" placeholder="Pendiente" data-edit-field="runnerId" aria-label="Corredor llegada ${index + 1}">`);
     const timeCell = locked
       ? esc(fmtTime(Number(f.timeSeconds) || 0))
@@ -2117,7 +2119,9 @@ function renderAdminPublishResults() {
     const runner = String(f.runnerId || '').trim();
     const runnerCell = canEdit
       ? `<input class="vk-cell-input" type="text" list="known-runners" value="${esc(runner)}" placeholder="Pendiente" data-admin-edit-field="runnerId" data-admin-index="${index}" aria-label="Corredor llegada ${index + 1}">`
-      : esc(runner || (f.noQr || f.isUnknown ? 'Sin QR / desconocido' : 'Pendiente'));
+      : (runner
+        ? `<a href="/5k-verde/parkrunner/${encodeURIComponent(runner)}/" target="_blank" rel="noopener noreferrer">${esc(runner)}</a>`
+        : esc((f.noQr || f.isUnknown) ? 'Sin QR / desconocido' : 'Pendiente'));
     const timeCell = canEdit
       ? `<input class="vk-cell-input vk-cell-input--time" type="text" inputmode="numeric" value="${esc(fmtTime(Number(f.timeSeconds) || 0))}" data-admin-edit-field="timeSeconds" data-admin-index="${index}" aria-label="Tiempo llegada ${index + 1}">`
       : esc(fmtTime(Number(f.timeSeconds) || 0));
