@@ -636,7 +636,8 @@ a.vk-event-stat-name:hover { color: var(--brand); text-decoration: underline; }
 /* Tabs */
 .vk-tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0 0 1rem; }
 .vk-tabs--mode { margin-bottom: 1rem; }
-.vk-tabs--admin { margin-top: 0.25rem; }
+.vk-tabs--admin { margin-top: 0.25rem; align-items: center; }
+.vk-tabs-sep { width: 1px; align-self: stretch; background: var(--border, #d7e2d8); margin: .2rem .35rem; flex: 0 0 1px; }
 .vk-tab {
   appearance: none;
   display: inline-flex;
