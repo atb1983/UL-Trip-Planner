@@ -70,7 +70,7 @@
               <div class="vk-actions"><button id="manual-add" class="vk-btn" type="button">Asignar llegada</button><button id="open-scanner" class="vk-btn" type="button">Escáner QR</button></div>
               <div id="finishers-draft"></div>
               <p id="draft-msg" class="vk-help" role="status"></p>
-              <div class="vk-actions"><button id="sync-draft" class="vk-btn vk-btn-primary" type="button">Subir resultados</button><button id="clear-draft" class="vk-btn" type="button">Borrar borrador</button></div>
+              <div class="vk-actions"><button id="sync-draft" class="vk-btn vk-btn-primary" type="button">Revisar y enviar</button><button id="clear-draft" class="vk-btn" type="button">Borrar borrador</button></div>
             </section>
           </div>
           <div id="scanner-panel" role="tabpanel" aria-labelledby="tab-scanner" hidden>
@@ -78,27 +78,29 @@
           </div>
           <div id="publish-panel" role="tabpanel" aria-labelledby="tab-publish" hidden>
             <section class="vk-card">
-              <h2>Publicar evento</h2>
-              <p class="vk-help">Paso 1: revisa el paquete. Paso 2: confirma y publica.</p>
+              <h2>Revisar y enviar</h2>
+              <p class="vk-help" id="publish-intro">Revisa el resumen. Descarga el JSON o envíalo para revisión del admin.</p>
               <div id="publish-summary" class="vk-card" style="margin:.75rem 0;"></div>
               <div class="vk-actions">
                 <button id="publish-review" class="vk-btn" type="button">Preparar revisión</button>
-                <button id="publish-download" class="vk-btn" type="button" disabled>Descargar paquete JSON</button>
+                <button id="publish-download" class="vk-btn" type="button" disabled>Descargar JSON</button>
                 <button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button>
               </div>
               <div id="publish-review-box" class="vk-card" style="margin:.75rem 0;" hidden></div>
               <div class="vk-actions">
-                <button id="publish-upload" class="vk-btn vk-btn-primary" type="button" disabled>Confirmar y publicar en la web</button>
+                <button id="publish-upload" class="vk-btn vk-btn-primary" type="button" disabled>Enviar para revisión</button>
                 <a id="publish-view-results" class="vk-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Ver resultados</a>
               </div>
               <p id="publish-msg" class="vk-help" role="status"></p>
-              <hr style="border:none;border-top:1px solid var(--line);margin:1rem 0;">
-              <h3>Después de publicar</h3>
-              <div class="vk-actions">
-                <button id="publish-generate-report" class="vk-btn" type="button">Generar informe</button>
-                <button id="publish-send-emails" class="vk-btn" type="button">Enviar emails a finishers</button>
+              <div id="publish-admin-actions" hidden>
+                <hr style="border:none;border-top:1px solid var(--line);margin:1rem 0;">
+                <h3>Acciones de admin</h3>
+                <div class="vk-actions">
+                  <button id="publish-generate-report" class="vk-btn" type="button">Generar informe</button>
+                  <button id="publish-send-emails" class="vk-btn" type="button">Enviar emails a finishers</button>
+                </div>
+                <p id="publish-post-msg" class="vk-help" role="status"></p>
               </div>
-              <p id="publish-post-msg" class="vk-help" role="status"></p>
             </section>
           </div>
         </div>
