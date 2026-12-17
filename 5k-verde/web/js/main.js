@@ -218,7 +218,14 @@ function renderEventRows(tbody) {
     const genderLabels = { Male: 'Hombre', Female: 'Mujer', Other: 'Otro' };
     const genderLabel = genderLabels[f.gender] || f.gender || '';
     const gender = genderLabel ? `${esc(genderLabel)}${f.genderPosition ? ` (${f.genderPosition}/${f.genderTotal || '?'})` : ''}` : '—';
-    const age = f.ageGroup ? `${esc(f.ageGroup)}${f.ageGrade ? ` · ${Number(f.ageGrade).toFixed(2)}%` : ''}` : '—';
+    const fmtAgeGroup = (code) => {
+      const m = String(code || '').match(/^([JSV])([MW])(.+)$/);
+      if (!m) return code || '';
+      const female = m[2] === 'W';
+      const labels = { J: female ? 'Júnior F' : 'Júnior M', S: female ? 'Sénior F' : 'Sénior M', V: female ? 'Veterana' : 'Veterano' };
+      return `${labels[m[1]] || m[1]} ${m[3]}`;
+    };
+    const age = f.ageGroup ? `${esc(fmtAgeGroup(f.ageGroup))}${f.ageGrade ? ` · ${Number(f.ageGrade).toFixed(2)}%` : ''}` : '—';
     return `<tr><td>${f.position}</td><td>${name}${milestone}<div class="vk-sub">${totalRuns} ${totalRuns === 1 ? 'quedada' : 'quedadas'}</div></td><td>${gender}</td><td>${age}</td><td>${esc(f.club || '—')}</td><td>${fmtTime(f.timeSeconds)}${timeBadges}</td></tr>`;
   }).join('') : '<tr><td colspan="6">No hay resultados.</td></tr>';
 }
