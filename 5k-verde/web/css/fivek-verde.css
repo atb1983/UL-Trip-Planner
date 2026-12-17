@@ -497,15 +497,22 @@ a:hover { color: var(--green-950); }
 .vk-main > section.vk-card:nth-of-type(3n+2):not(.vk-hero):not(.vk-grid):not(.vk-cta-card):not(.vk-profile-hero):not(.vk-tab-panel) { border-top-color: var(--sky); }
 .vk-main > section.vk-card:nth-of-type(3n):not(.vk-hero):not(.vk-grid):not(.vk-cta-card):not(.vk-profile-hero):not(.vk-tab-panel) { border-top-color: var(--line-strong); }
 .vk-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vk-stat-card { padding: 1rem 1rem 0.95rem; display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+.vk-stat-card .vk-stat-label { margin: 0; font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--vk-muted, #5f6f63); display: flex; align-items: center; gap: .45rem; }
+.vk-stat-card .vk-stat-icon { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: rgba(31,122,69,.10); color: var(--vk-brand, #1f7a45); flex: 0 0 auto; }
+.vk-stat-card .vk-stat-icon .vk-icon { width: 15px; height: 15px; }
+.vk-stat-card .vk-stat-icon svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .vk-stat-value {
-  margin-top: 0.3rem;
-  font-size: clamp(1.5rem, 3.5vw, 1.95rem);
+  margin-top: 0.1rem;
+  font-size: clamp(1.6rem, 3.8vw, 2rem);
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.05;
   letter-spacing: -0.02em;
-  color: var(--brand-strong);
+  color: var(--vk-ink, #183126);
   overflow-wrap: anywhere;
 }
+#runner-summary.vk-grid { grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: .75rem; }
+#runner-summary .vk-stat-card { background: linear-gradient(180deg, var(--vk-surface, #fff), rgba(31,122,69,.04)); border: 1px solid var(--vk-line, #dbe7df); }
 #summary-counters .vk-card {
   position: relative;
   overflow: hidden;

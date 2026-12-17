@@ -57,6 +57,26 @@ function initThemeToggle() {
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function statCardIcon(label) {
+  const k = String(label || '').toLowerCase();
+  const icons = {
+    'carreras': '<path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/>',
+    '5ks completados': '<path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/>',
+    'mejor tiempo': '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/>',
+    'mejor posición': '<path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/>',
+    'mejor age grade': '<path d="M3 3v18h18"/><path d="M18 9l-5 5-4-4-3 3"/>',
+    'próximo hito': '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+    'hito': '<path d="M12 2l3 7 7 .6-5.3 4.6 1.6 6.8L12 17l-6.3 4 1.6-6.8L2 9.6 9 9z"/>',
+    'ediciones': '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+    'corredores': '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    'récord': '<path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 8H5a2 2 0 0 1 0-4h2"/><path d="M17 8h2a2 2 0 0 0 0-4h-2"/>',
+  };
+  const body = icons[k] || '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l2 2"/>';
+  return `<span class="vk-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${body}</svg></span>`;
+}
+function statCard(label, value) {
+  return `<div class="vk-card vk-stat-card"><div class="vk-stat-label">${statCardIcon(label)}<span>${esc(label)}</span></div><div class="vk-stat-value">${esc(value)}</div></div>`;
+}
 const DEFAULT_COURSE_SLUG = 'ciudad-real-playa-park';
 function currentCourseSlug() {
   const parts = location.pathname.split('/').filter(Boolean);
@@ -129,7 +149,7 @@ async function loadHome() {
         ['5Ks completados', t.totalFinishes ?? 0],
         ['Récord', fmtTime(t.recordSeconds)],
       ];
-      summaryEl.innerHTML = cards.map(([k,v]) => `<div class="vk-card vk-stat-card"><div class="vk-help">${esc(k)}</div><div class="vk-stat-value">${esc(v)}</div></div>`).join('');
+      summaryEl.innerHTML = cards.map(([k,v]) => statCard(k, v)).join('');
     }
   } catch (e) {
     if (summaryEl) summaryEl.innerHTML = '<div class="vk-card">No se pudo cargar el resumen.</div>';
@@ -356,7 +376,7 @@ async function loadRunner() {
       ];
       if (r.nextMilestone) cards.push(['Próximo hito', r.nextMilestone]);
       if (r.milestone) cards.push(['Hito', r.milestone]);
-      summary.innerHTML = cards.map(([k,v]) => `<div class="vk-card vk-stat-card"><div class="vk-help">${esc(k)}</div><div class="vk-stat-value">${esc(v)}</div></div>`).join('');
+      summary.innerHTML = cards.map(([k,v]) => statCard(k, v)).join('');
     }
     const rows = data.history || [];
     tbody.innerHTML = rows.length ? rows.map((h) => {
