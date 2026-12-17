@@ -2507,8 +2507,11 @@ function renderGearPackEditFooter(footEl, context) {
       if (isPlanLineName(visibleNames[pn])) continue;
       toPack.push(visibleNames[pn]);
     }
-    if (typeof context.onPackAll === 'function') context.onPackAll(toPack);
-    refresh();
+    // A host that repainted the list in place returns `true` and refreshes the
+    // footer/side column itself; only an unhandled press repaints the canvas.
+    var handled = false;
+    if (typeof context.onPackAll === 'function') handled = context.onPackAll(toPack) === true;
+    if (!handled) refresh();
   });
   bind('[data-gw-unpack-all]', function () {
     if (typeof context.onUnpackAll === 'function') context.onUnpackAll();
