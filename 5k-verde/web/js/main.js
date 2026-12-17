@@ -2230,6 +2230,7 @@ function bindField() {
       if (!ok) return;
       resetStopwatch();
     });
+    $('sw-go-assign')?.addEventListener('click', () => setFieldSubTab('arrivals'));
     loadStopwatchState();
   }
   $('sync-draft')?.addEventListener('click', () => { renderPublishSummary(); setFieldSubTab('publish'); });
