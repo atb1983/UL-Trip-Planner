@@ -1,6 +1,6 @@
 import { filterAndSortFinishers } from './event-table.js';
 import { qrSvgDataUrl, qrPngDataUrl } from './qr.js';
-import { geojsonToLatLngs, parseGpxTrack, decodePolyline, cumulativeDistances, pointAtDistance } from './course-track.js';
+import { geojsonToLatLngs, parseGpxTrack, decodePolyline, cumulativeDistances, pointAtDistance, haversineMeters } from './course-track.js';
 import { buildSimulatedFinishers } from './simulate-event.js';
 import { parseTimeInput, arrivalSplitSeconds, linkArrivalToRunner } from './field-timing.js';
 
@@ -424,7 +424,7 @@ function initCourseMap(cfg) {
       });
       for (let km = 1; km * 1000 < total - 10; km++) {
         const at = pointAtDistance(points, cum, km * 1000);
-        if (at) window.L.marker(at.point, { icon: kmIcon(km), interactive: false, keyboard: false }).addTo(map);
+        if (at) window.L.marker(at.point, { icon: kmIcon(km), interactive: false, keyboard: false, zIndexOffset: 600 }).addTo(map);
       }
       for (let dist = 300; dist < total - 80; dist += 500) {
         const at = pointAtDistance(points, cum, dist);
@@ -432,18 +432,38 @@ function initCourseMap(cfg) {
       }
     } catch {}
   }
-  const addMarker = (pt, label) => {
+  const endpointIcon = (label, kind) => window.L.divIcon({
+    className: `vk-endpoint-marker vk-endpoint-marker--${kind}`,
+    html: `<span class="vk-endpoint-dot"></span><span class="vk-endpoint-label">${esc(label)}</span>`,
+    iconSize: [12, 12],
+    iconAnchor: [6, 6],
+  });
+  const addMarker = (pt, label, kind) => {
     if (!pt || typeof pt.lat !== 'number' || typeof pt.lng !== 'number' || (pt.lat === 0 && pt.lng === 0)) return;
-    window.L.marker([pt.lat, pt.lng]).addTo(map).bindPopup(esc(label || ''));
+    window.L.marker([pt.lat, pt.lng], { icon: endpointIcon(label, kind), zIndexOffset: 500 })
+      .addTo(map)
+      .bindPopup(esc(label || ''));
     bounds.push(window.L.latLngBounds([[pt.lat, pt.lng], [pt.lat, pt.lng]]));
   };
-  addMarker(osm.start, osm.start?.label || 'Salida');
-  addMarker(osm.finish, osm.finish?.label || 'Meta');
-  if (bounds.length === 1) map.fitBounds(bounds[0], { padding: [20, 20], maxZoom: 17 });
+  const start = osm.start;
+  const finish = osm.finish;
+  const validPoint = (pt) => pt && typeof pt.lat === 'number' && typeof pt.lng === 'number' && !(pt.lat === 0 && pt.lng === 0);
+  const closeEndpoints = validPoint(start) && validPoint(finish)
+    && haversineMeters([start.lat, start.lng], [finish.lat, finish.lng]) < 40;
+  if (closeEndpoints) {
+    const combined = start.label && /meta/i.test(start.label)
+      ? start.label
+      : (start.label && finish.label ? `${start.label} / ${finish.label}` : 'Salida / Meta');
+    addMarker(start, combined, 'start');
+  } else {
+    addMarker(start, start?.label || 'Salida', 'start');
+    addMarker(finish, finish?.label || 'Meta', 'finish');
+  }
+  if (bounds.length === 1) map.fitBounds(bounds[0], { padding: [32, 32], maxZoom: 17 });
   if (bounds.length > 1) {
     let b = bounds[0];
     for (let i = 1; i < bounds.length; i++) b = b.extend(bounds[i]);
-    map.fitBounds(b, { padding: [20, 20] });
+    map.fitBounds(b, { padding: [32, 32] });
   }
   const link = $('course-map-osm-link');
   if (link) link.href = osm.externalRouteUrl || cfg.map?.externalRouteUrl || `https://www.openstreetmap.org/#map=${zoom}/${center.lat}/${center.lng}`;
@@ -1011,9 +1031,9 @@ function isAdminField() { return Boolean(getFieldToken()) && getFieldScope() ===
 function isDraftSubmitted(d = loadDraft()) { return Boolean(d?.lastSyncedAt || d?.submittedForReviewAt); }
 function isDraftLockedForVolunteer(d = loadDraft()) { return isDraftSubmitted(d) && !isAdminField(); }
 function isDraftCaptureBlocked(d = loadDraft()) {
+  if (d?.publishedAt) return true; // published: read-only
   if (!isDraftSubmitted(d)) return false;
-  if (!d.publishedAt) return true; // pending approval: block destructive/capture actions for everyone
-  return !isAdminField();
+  return true; // pending approval: block destructive/capture actions for everyone
 }
 function setFieldToken(t, scope = '') {
   if (t) {
@@ -1903,7 +1923,7 @@ function renderAdminPublishResults() {
   if (!host) return;
   const d = loadDraft();
   const finishers = Array.isArray(d.finishers) ? d.finishers : [];
-  const canEdit = !isDraftLockedForVolunteer(d) || isAdminField();
+  const canEdit = !d.publishedAt && (!isDraftLockedForVolunteer(d) || isAdminField());
   const rows = finishers.map((f, index) => {
     const runner = String(f.runnerId || '').trim();
     const runnerCell = canEdit
@@ -2005,6 +2025,38 @@ function renderAdminPublishSummary() {
     view.href = href;
     view.hidden = !d.publishedAt;
   }
+  // Published mode / step 4 lock
+  const postActions = $('publish-admin-actions');
+  if (postActions) {
+    const lockedPost = !d.publishedAt;
+    postActions.classList.toggle('is-locked', lockedPost);
+    postActions.setAttribute('aria-disabled', String(lockedPost));
+    postActions.querySelectorAll('button, select, input, textarea').forEach((el) => {
+      if (el.id === 'admin-publish-edition') return; // allow selecting edition to view
+      el.disabled = lockedPost;
+    });
+    const postNote = postActions.querySelector('[data-publish-lock-note]');
+    if (lockedPost) {
+      if (!postNote) {
+        const note = document.createElement('p');
+        note.className = 'vk-help';
+        note.dataset.publishLockNote = '1';
+        note.innerHTML = '<span class="vk-recap-pill is-warn">Bloqueado</span> Publica la edición (paso 3) para habilitar estas acciones.';
+        postActions.insertBefore(note, postActions.querySelector('.vk-form') || postActions.firstChild);
+      }
+    } else if (postNote) {
+      postNote.remove();
+    }
+  }
+  const uploadBtn = $('publish-upload');
+  if (uploadBtn) {
+    if (d.publishedAt) { uploadBtn.disabled = true; uploadBtn.textContent = 'Publicado'; }
+    else { uploadBtn.textContent = 'Publicar en la web'; }
+  }
+  const reviewBtn = $('admin-publish-review');
+  if (reviewBtn) reviewBtn.disabled = !!d.publishedAt;
+  const goPublish = $('admin-go-publish');
+  if (goPublish && d.publishedAt) goPublish.hidden = true;
   renderAdminPublishResults();
 }
 
@@ -2027,10 +2079,12 @@ function renderPublishSummary() {
     <p><strong>Edición:</strong> #${esc(d.editionNumber || '—')} · <strong>Fecha:</strong> ${esc(date || '—')}</p>
     <p><strong>Voluntarios:</strong> ${esc(d.volunteersCount || 0)} · <strong>Llegadas:</strong> ${total}</p>
     <p><strong>Asignadas:</strong> ${assigned} · <strong>Pendientes:</strong> ${pending} · <strong>Sin QR/desconocidos:</strong> ${unknown}</p>
-    ${submitted
-      ? '<p class="vk-help"><strong>Estado:</strong> <span class="vk-warning-count">Pendiente de aprobación admin</span></p>'
-      : (pending > 0 ? '<p class="vk-help">Hay llegadas pendientes. Puedes publicarlas como desconocidas, pero mejor revisarlas.</p>' : '<p class="vk-help">Listo para revisar y publicar.</p>')}
-    <p class="vk-help"><strong>Revisión:</strong> ${submitted ? 'enviada.' : (reviewed ? 'paquete preparado.' : 'pendiente (paso 1).')}</p>
+    ${d.publishedAt
+      ? '<p class="vk-help"><strong>Estado:</strong> <span class="vk-recap-pill is-ok">Publicado</span></p>'
+      : (submitted
+        ? '<p class="vk-help"><strong>Estado:</strong> <span class="vk-warning-count">Pendiente de aprobación admin</span></p>'
+        : (pending > 0 ? '<p class="vk-help">Hay llegadas pendientes. Puedes publicarlas como desconocidas, pero mejor revisarlas.</p>' : '<p class="vk-help">Listo para revisar y publicar.</p>'))}
+    <p class="vk-help"><strong>Revisión:</strong> ${d.publishedAt ? 'publicada.' : (submitted ? 'enviada.' : (reviewed ? 'paquete preparado.' : 'pendiente (paso 1).'))}</p>
   `;
   const view = $('publish-view-results');
   if (view) {
@@ -2045,7 +2099,10 @@ function renderPublishSummary() {
   const reviewBtn = $('publish-review');
   if (reviewBtn) reviewBtn.hidden = submitted;
   const publishMsg = $('publish-msg');
-  if (publishMsg && submitted && !reviewed) publishMsg.textContent = 'Evento enviado. Pendiente de aprobación del admin.';
+  if (publishMsg && d.publishedAt) publishMsg.innerHTML = '<span class="vk-recap-pill is-ok">✅ Publicado correctamente</span> Los resultados ya están en la web.';
+  else if (publishMsg && submitted && !reviewed) publishMsg.textContent = 'Evento enviado. Pendiente de aprobación del admin.';
+  const adminPublishMsg = $('admin-publish-msg');
+  if (adminPublishMsg && d.publishedAt) adminPublishMsg.innerHTML = '<span class="vk-recap-pill is-ok">✅ Publicado correctamente</span> Los resultados ya están en la web.';
   renderAdminPublishSummary();
 }
 
@@ -2631,10 +2688,29 @@ function bindField() {
     if (btn) btn.disabled = true;
     if (msg) msg.textContent = admin ? 'Subiendo resultados…' : 'Enviando para revisión…';
     const result = await syncDraft({ silent: false });
+    if (result?.ok) {
+      const nd = loadDraft();
+      if (admin) nd.publishedAt = nd.publishedAt || new Date().toISOString();
+      nd.lastSyncedAt = nd.lastSyncedAt || new Date().toISOString();
+      nd.pendingSync = false;
+      saveDraft(nd);
+    }
     renderPublishSummary();
-    if (msg) msg.textContent = result?.ok
-      ? (admin ? 'Resultados subidos correctamente.' : 'Resultados enviados para revisión del admin.')
-      : (result?.reason === 'offline' ? 'Sin conexión: se reintentará al volver online.' : 'No se pudo enviar. Revisa el estado.');
+    renderDraft();
+    if (result?.ok) {
+      if (admin) {
+        if (msg) msg.innerHTML = '<span class="vk-recap-pill is-ok">✅ Publicado correctamente</span> Los resultados ya están en la web.';
+        toast('Resultados publicados correctamente.');
+        playBeep('done');
+      } else {
+        if (msg) msg.textContent = 'Resultados enviados para revisión del admin.';
+        toast('Evento enviado para revisión del admin.');
+        playBeep('done');
+      }
+    } else {
+      if (msg) msg.textContent = result?.reason === 'offline' ? 'Sin conexión: se reintentará al volver online.' : 'No se pudo publicar. Revisa el estado.';
+      toast('No se pudo publicar.');
+    }
     if (btn) btn.disabled = false;
   });
   $('publish-generate-report')?.addEventListener('click', async () => {
