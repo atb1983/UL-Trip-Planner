@@ -2103,8 +2103,8 @@ function renderAdminPublishSummary() {
         note.innerHTML = '<span class="vk-recap-pill is-warn">Borrador local</span> Exportar WhatsApp usa el borrador local. Informe y emails usan la edición seleccionada.';
         postActions.insertBefore(note, postActions.querySelector('.vk-form') || postActions.firstChild);
       }
-    } else if (postNote) {
-      postNote.remove();
+    } else {
+      postActions.querySelectorAll('[data-publish-lock-note]').forEach((n) => n.remove());
     }
   }
   const uploadBtn = $('publish-upload');
