@@ -2965,6 +2965,7 @@ function bindField() {
         body: JSON.stringify({ editionNumber, courseSlug: adminCourseSlug() }),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 401 || data.error === 'UNAUTHORIZED') { setFieldToken('', ''); if (msg) msg.textContent = 'Sesión caducada. Vuelve a iniciar sesión como admin.'; return; }
       if (!res.ok) { if (msg) msg.textContent = data.error === 'NOT_FOUND' ? 'Sube los resultados antes de generar el informe.' : 'No se pudo generar el informe.'; return; }
       if (msg) msg.textContent = `Informe generado: ${data.post?.title || `Edición #${editionNumber}`}.`;
     } catch { if (msg) msg.textContent = 'No se pudo generar el informe.'; }
@@ -2981,6 +2982,7 @@ function bindField() {
         body: JSON.stringify({ editionNumber, courseSlug: adminCourseSlug() }),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 401 || data.error === 'UNAUTHORIZED') { setFieldToken('', ''); if (msg) msg.textContent = 'Sesión caducada. Vuelve a iniciar sesión como admin.'; return; }
       if (!res.ok) { if (msg) msg.textContent = data.error === 'NOT_FOUND' ? 'Sube los resultados antes de enviar emails.' : 'No se pudieron enviar los emails.'; return; }
       if (msg) msg.textContent = `Emails enviados: ${Number(data.sent) || 0}.`;
     } catch { if (msg) msg.textContent = 'No se pudieron enviar los emails.'; }
