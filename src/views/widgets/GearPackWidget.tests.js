@@ -26983,6 +26983,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       storage: { 'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': false, 'Rain Shell': false }) },
     });
     sb.sandbox.window.requestAnimationFrame = () => 1;
+    vm.runInContext(stripEsm(fs.readFileSync(path.join(__dirname, 'GearPackBulkPatch.mjs'), 'utf8')), sb.sandbox);
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
