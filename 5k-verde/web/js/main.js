@@ -2459,6 +2459,10 @@ async function syncDraft({ silent = false, _retried = false } = {}) {
         saveDraft(d);
         return await syncDraft({ silent, _retried: true });
       }
+      if (res.status === 401 || data.error === 'UNAUTHORIZED') {
+        setFieldToken('', '');
+        return { ok: false, reason: 'auth', message: 'Sesión caducada. Vuelve a iniciar sesión con PIN.' };
+      }
       throw new Error(data.error || `HTTP ${res.status}`);
     }
     d.pendingSync = false;
@@ -2869,7 +2873,18 @@ function bindField() {
     const result = await syncDraft({ silent: false });
     renderPublishSummary();
     renderDraft();
-    if (msg) { msg.hidden = false; msg.className = result?.ok ? 'vk-publish-status is-ok' : 'vk-publish-status is-warn'; msg.textContent = result?.ok ? 'Enviado para revisión del admin. Pendiente de aprobación.' : (result?.reason === 'offline' ? 'Sin conexión: se reintentará al volver online.' : 'No se pudo enviar. Revisa el estado.'); }
+    if (msg) {
+      msg.hidden = false;
+      msg.className = result?.ok ? 'vk-publish-status is-ok' : 'vk-publish-status is-warn';
+      msg.textContent = result?.ok
+        ? 'Enviado para revisión del admin. Pendiente de aprobación.'
+        : (result?.message || (result?.reason === 'offline' ? 'Sin conexión: se reintentará al volver online.' : (result?.reason === 'auth' ? 'Sesión caducada. Vuelve a iniciar sesión con PIN.' : 'No se pudo enviar. Revisa el estado.')));
+    }
+    if (!result?.ok && result?.reason === 'auth') {
+      const pin = document.getElementById('field-pin') || document.querySelector('[name="pin"]');
+      if (pin && typeof pin.focus === 'function') pin.focus();
+      toast('Sesión caducada. Inicia sesión con PIN.');
+    }
     if (btn) btn.disabled = false;
   });
 
