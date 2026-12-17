@@ -6670,12 +6670,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     run();
   }
 
-  // A row tick inside the Edit Pack modal repaints ONLY the category group it
-  // belongs to. A full card mount rebuilds every group, the header, the filter
-  // bar and every overlay for one checkbox; the modal footer and side sections
-  // are refreshed by the pack's list-change channel. Falls back (false) for a
-  // row outside a .gp-group (plan rows) or a host without real DOM traversal.
-  function _gpPatchEditModalToggleGroup(itemEl, ctx) {
+  // A row tick repaints ONLY the category group it belongs to. A full card
+  // mount rebuilds every group, the header, the filter bar and every overlay
+  // for one checkbox; other surfaces are refreshed by the pack's list-change
+  // channel. Falls back (false) for a row outside a .gp-group (plan rows) or a
+  // host without real DOM traversal.
+  function _gpPatchToggleCategoryGroup(itemEl, ctx) {
     if (!itemEl || !itemEl.closest || !ctx) return false;
     var oldGroup = null;
     try { oldGroup = itemEl.closest('.gp-group'); } catch (_) { oldGroup = null; }
@@ -7377,6 +7377,13 @@ function _gpRunPackAll(names, opts) {
   }
 
   function _openSummaryModal(slotEl) {
+    // A row toggled through the single-group fast path did not rebuild the
+    // card's summary overlay. Re-mount before opening it so the summary states
+    // the committed pack, not the one captured at the last full mount.
+    if (slotEl && slotEl.__gpPatchedSinceMount) {
+      try { mountGearPackWidget(slotEl, slotEl.__gpMountProps || {}); } catch (_) {}
+      try { slotEl.__gpPatchedSinceMount = false; } catch (_) {}
+    }
     var sumOv = _findSummaryOverlay(slotEl);
     if (!sumOv) return false;
     _gpSummaryOvHome = sumOv.parentNode || null;
@@ -8516,6 +8523,7 @@ function _mountGearPackWidgetInner(slotEl, props) {
       }
       slotEl.__gpModeOff = null;
       slotEl.__gpMountProps = props;
+      slotEl.__gpPatchedSinceMount = false;
       var _gpModeSeen = '';
       try { _gpModeSeen = (window.globalShellMode && window.globalShellMode.currentMode) || ''; } catch (_) { _gpModeSeen = ''; }
       slotEl.__gpModeSeen = _gpModeSeen;
@@ -12260,8 +12268,8 @@ function _mountGearPackWidgetInner(slotEl, props) {
           if (itemEl.classList) itemEl.classList.toggle('gp-checked', _rowPackedNow);
           if ((cb || recCb).setAttribute) (cb || recCb).setAttribute('aria-checked', _rowPackedNow ? 'true' : 'false');
           if ((cb || recCb).classList) (cb || recCb).classList.toggle('gp-checked', _rowPackedNow);
-          if (cb && !recCb && props && props.forceEdit === true && toggleResult) {
-            _groupPatched = _gpPatchEditModalToggleGroup(itemEl, {
+          if (cb && !recCb && toggleResult) {
+            _groupPatched = _gpPatchToggleCategoryGroup(itemEl, {
               categorized: categorized,
               missingItems: missingItems,
               packed: toggleResult.checklist || packed,
@@ -12295,6 +12303,7 @@ function _mountGearPackWidgetInner(slotEl, props) {
             carryWt = _gpfCarry;
             _updateMobileBar(progress.packed, progress.total, carryWt, slotEl);
             slotEl.__gpPaintedGen = gearPackListGeneration();
+            slotEl.__gpPatchedSinceMount = true;
           } catch (_) { /* the next full paint still states the totals */ }
           try { _refreshSideWidgets(); } catch (_) {}
           return;
