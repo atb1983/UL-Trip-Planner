@@ -1200,6 +1200,13 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 .vk-status-line { margin-top: 0.75rem; }
 .vk-publish-head { margin-bottom: 0.25rem; }
 .vk-publish-summary { margin: 0.75rem 0; }
+.vk-publish-title { margin: .15rem 0 .2rem; font-size: 1.05rem; }
+.vk-publish-note { margin-top: .75rem; }
+.vk-publish-status { display: none; align-items: center; gap: .6rem; margin: .9rem 0 0; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-muted); color: var(--ink); }
+.vk-publish-status:not(:empty) { display: flex; }
+.vk-publish-status.is-ok { border-color: rgba(31,122,69,.28); background: rgba(31,122,69,.08); }
+.vk-publish-status.is-warn { border-color: rgba(180,120,20,.28); background: rgba(180,120,20,.08); }
+.vk-publish-actions { margin-top: 1rem; }
 .vk-publish-title { margin: 0.15rem 0; }
 .vk-publish-meta { margin-top: 0.75rem; }
 .vk-publish-summary-top { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }

@@ -2115,17 +2115,32 @@ function renderPublishSummary() {
   const reviewed = !!lastPublishPackage && lastPublishPackage.draftSignature === publishDraftSignature(d);
   if (!reviewed && lastPublishPackage) invalidatePublishReview();
   const submitted = isDraftSubmitted(d);
+  const statusPill = d.publishedAt
+    ? '<span class="vk-recap-pill is-ok">Publicado</span>'
+    : (submitted
+      ? '<span class="vk-recap-pill is-warn">Pendiente de aprobación admin</span>'
+      : '<span class="vk-recap-pill">Borrador</span>');
+  const note = d.publishedAt
+    ? 'Los resultados ya están en la web.'
+    : (submitted
+      ? 'Enviado. Falta la aprobación del admin.'
+      : (pending > 0 ? 'Hay llegadas pendientes. Puedes enviarlas como desconocidas, pero mejor revisarlas.' : 'Listo para revisar y enviar.'));
   host.innerHTML = `
-    <p><strong>Recorrido:</strong> ${esc(course)}</p>
-    <p><strong>Edición:</strong> #${esc(d.editionNumber || '—')} · <strong>Fecha:</strong> ${esc(date || '—')}</p>
-    <p><strong>Voluntarios:</strong> ${esc(d.volunteersCount || 0)} · <strong>Llegadas:</strong> ${total}</p>
-    <p><strong>Asignadas:</strong> ${assigned} · <strong>Pendientes:</strong> ${pending} · <strong>Sin QR/desconocidos:</strong> ${unknown}</p>
-    ${d.publishedAt
-      ? '<p class="vk-help"><strong>Estado:</strong> <span class="vk-recap-pill is-ok">Publicado</span></p>'
-      : (submitted
-        ? '<p class="vk-help"><strong>Estado:</strong> <span class="vk-warning-count">Pendiente de aprobación admin</span></p>'
-        : (pending > 0 ? '<p class="vk-help">Hay llegadas pendientes. Puedes publicarlas como desconocidas, pero mejor revisarlas.</p>' : '<p class="vk-help">Listo para revisar y publicar.</p>'))}
-    <p class="vk-help"><strong>Revisión:</strong> ${d.publishedAt ? 'publicada.' : (submitted ? 'enviada.' : (reviewed ? 'paquete preparado.' : 'pendiente (paso 1).'))}</p>
+    <div class="vk-publish-summary-top">
+      <div>
+        <p class="vk-kicker">Resumen</p>
+        <h3 class="vk-publish-title">${esc(course)} · Edición #${esc(d.editionNumber || '—')}</h3>
+        <p class="vk-help">${esc(date || 'Sin fecha')} · ${esc(d.volunteersCount || 0)} voluntarios</p>
+      </div>
+      ${statusPill}
+    </div>
+    <div class="vk-publish-stats">
+      <div class="vk-publish-stat"><span>Llegadas</span><strong>${total}</strong></div>
+      <div class="vk-publish-stat"><span>Asignadas</span><strong>${assigned}</strong></div>
+      <div class="vk-publish-stat"><span>Pendientes</span><strong>${pending}</strong></div>
+      <div class="vk-publish-stat"><span>Sin QR / desconocidos</span><strong>${unknown}</strong></div>
+    </div>
+    <p class="vk-help vk-publish-note">${esc(note)}</p>
   `;
   const view = $('publish-view-results');
   if (view) {
@@ -2142,8 +2157,17 @@ function renderPublishSummary() {
   const submitReviewBtn = $('publish-submit-review');
   if (submitReviewBtn) submitReviewBtn.hidden = isDraftCaptureBlocked(d) || !!d.publishedAt;
   const publishMsg = $('publish-msg');
-  if (publishMsg && d.publishedAt) publishMsg.innerHTML = `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Publicado correctamente</span> Los resultados ya están en la web.`;
-  else if (publishMsg && submitted && !reviewed) publishMsg.textContent = 'Evento enviado. Pendiente de aprobación del admin.';
+  if (publishMsg && d.publishedAt) {
+    publishMsg.innerHTML = `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Publicado</span> <span>Los resultados ya están en la web.</span>`;
+    publishMsg.className = 'vk-publish-status is-ok';
+  } else if (publishMsg && submitted && !reviewed) {
+    publishMsg.innerHTML = `<span class="vk-recap-pill is-warn">Enviado</span> <span>Pendiente de aprobación del admin.</span>`;
+    publishMsg.className = 'vk-publish-status is-warn';
+  } else if (publishMsg && !publishMsg.dataset.sticky) {
+    publishMsg.textContent = '';
+    publishMsg.className = 'vk-publish-status';
+    publishMsg.hidden = true;
+  }
   const adminPublishMsg = $('admin-publish-msg');
   if (adminPublishMsg && d.publishedAt) adminPublishMsg.innerHTML = `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Publicado correctamente</span> Los resultados ya están en la web.`;
   renderAdminPublishSummary();
@@ -2706,7 +2730,7 @@ function bindField() {
       return;
     }
     if (btn) btn.disabled = true;
-    if (msg) msg.textContent = 'Enviando para revisión…';
+    if (msg) { msg.className = 'vk-publish-status'; msg.hidden = false; msg.textContent = 'Enviando para revisión…'; }
     const result = await syncDraft({ silent: false });
     renderPublishSummary();
     if (msg) msg.textContent = result?.ok ? 'Enviado para revisión del admin.' : (result?.reason === 'offline' ? 'Sin conexión: se reintentará al volver online.' : 'No se pudo enviar. Revisa el estado.');
@@ -2741,7 +2765,7 @@ function bindField() {
     });
     if (!ok) return;
     if (btn) btn.disabled = true;
-    if (msg) msg.textContent = admin ? 'Subiendo resultados…' : 'Enviando para revisión…';
+    if (msg) { msg.className = 'vk-publish-status'; msg.hidden = false; msg.textContent = admin ? 'Subiendo resultados…' : 'Enviando para revisión…'; }
     const result = await syncDraft({ silent: false });
     if (result?.ok) {
       const nd = loadDraft();
@@ -2769,7 +2793,7 @@ function bindField() {
         playBeep('done');
       }
     } else {
-      if (msg) msg.textContent = result?.reason === 'offline' ? 'Sin conexión: se reintentará al volver online.' : 'No se pudo publicar. Revisa el estado.';
+      if (msg) { msg.className = 'vk-publish-status is-warn'; msg.hidden = false; msg.textContent = result?.reason === 'offline' ? 'Sin conexión: se reintentará al volver online.' : 'No se pudo publicar. Revisa el estado.'; }
       toast('No se pudo publicar.');
     }
     if (btn) btn.disabled = false;
@@ -2845,7 +2869,7 @@ function bindField() {
     const result = await syncDraft({ silent: false });
     renderPublishSummary();
     renderDraft();
-    if (msg) msg.textContent = result?.ok ? 'Enviado para revisión del admin. Pendiente de aprobación.' : (result?.reason === 'offline' ? 'Sin conexión: se reintentará al volver online.' : 'No se pudo enviar. Revisa el estado.');
+    if (msg) { msg.hidden = false; msg.className = result?.ok ? 'vk-publish-status is-ok' : 'vk-publish-status is-warn'; msg.textContent = result?.ok ? 'Enviado para revisión del admin. Pendiente de aprobación.' : (result?.reason === 'offline' ? 'Sin conexión: se reintentará al volver online.' : 'No se pudo enviar. Revisa el estado.'); }
     if (btn) btn.disabled = false;
   });
 
