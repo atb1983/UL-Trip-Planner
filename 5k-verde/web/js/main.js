@@ -1315,9 +1315,27 @@ function updateFieldTools() {
 }
 
 function renderSimulatedEventSummary() {
+  const d = loadDraft();
+  const blocked = isDraftCaptureBlocked(d);
+  const nextPending = (d.finishers || []).find((f) => !String(f.runnerId || '').trim() && !f.noQr);
+  const hint = $('manual-add-hint');
+  if (hint) {
+    if (blocked) hint.textContent = d.publishedAt ? 'Evento publicado.' : 'Evento enviado para revisión. Las llegadas están bloqueadas.';
+    else if (nextPending) hint.textContent = `Siguiente llegada pendiente: #${nextPending.position} · ${fmtTime(Number(nextPending.timeSeconds) || 0)}.`;
+    else if ((d.finishers || []).length) hint.textContent = 'No hay llegadas pendientes de asignar.';
+    else hint.textContent = `No hay llegadas pendientes. Si asignas sin llegada, se usará el tiempo actual (${fmtTime(swCurrentSeconds())}).`;
+  }
+  const manualAdd = $('manual-add');
+  if (manualAdd) manualAdd.hidden = blocked;
+  const manualRunner = $('manual-runner');
+  if (manualRunner) manualRunner.disabled = blocked;
+  const openScanner = $('open-scanner');
+  if (openScanner) openScanner.hidden = blocked;
+  const syncDraftBtn = $('sync-draft');
+  if (syncDraftBtn) syncDraftBtn.hidden = blocked;
+
   const host = $('simulate-event-summary');
   if (!host) return;
-  const d = loadDraft();
   const isSim = !!d?.simulated || String(d?.draftId || '').startsWith('draft_sim_');
   if (!isSim || !Array.isArray(d.finishers) || d.finishers.length === 0) {
     host.hidden = true;
@@ -1327,23 +1345,6 @@ function renderSimulatedEventSummary() {
   const date = String(d.date || '').slice(0, 10);
   const total = d.finishers.length;
   const pending = d.finishers.filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length;
-  const nextPending = d.finishers.find((f) => !String(f.runnerId || '').trim() && !f.noQr);
-  const locked = isDraftLockedForVolunteer(d);
-  const hint = $('manual-add-hint');
-  if (hint) {
-    if (locked) hint.textContent = 'Evento enviado para revisión. Solo un admin puede editarlo.';
-    else if (nextPending) hint.textContent = `Siguiente llegada pendiente: #${nextPending.position} · ${fmtTime(Number(nextPending.timeSeconds) || 0)}.`;
-    else if (d.finishers.length) hint.textContent = 'No hay llegadas pendientes de asignar.';
-    else hint.textContent = `No hay llegadas pendientes. Si asignas sin llegada, se usará el tiempo actual (${fmtTime(swCurrentSeconds())}).`;
-  }
-  const manualAdd = $('manual-add');
-  if (manualAdd) manualAdd.hidden = locked;
-  const manualRunner = $('manual-runner');
-  if (manualRunner) manualRunner.disabled = locked;
-  const openScanner = $('open-scanner');
-  if (openScanner) openScanner.hidden = locked;
-  const syncDraftBtn = $('sync-draft');
-  if (syncDraftBtn) syncDraftBtn.hidden = locked;
   const unknown = d.finishers.filter((f) => !!f.noQr || (!!f.isUnknown && !String(f.runnerId || '').trim())).length;
   const published = !!d.lastSyncedAt;
   const resultsHref = `${courseResultsBase(d.courseSlug || currentCourseSlug())}/${encodeURIComponent(date)}/`;
