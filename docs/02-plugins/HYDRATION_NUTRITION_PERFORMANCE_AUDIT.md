@@ -216,7 +216,7 @@ Use deterministic work counts in unit tests; do not gate CI on wall-clock thresh
 - **PR-HNP-3 — done.** Removed the duplicate page-level consumption listener from the compact card; only the coalesced `_remountSoon` path remains.
 - **PR-HNP-4 — done.** Full-widget dashboard body paints once per frame and cancels a pending frame on cleanup.
 - **PR-HNP-5 — done.** Frozen plan and plan-adjust reads cache parsing by store + raw text.
-- **PR-HNP-6 — open.**
+- **PR-HNP-6 — done.** A bare refresh on a live panel repaints its body without re-running mount's one-time wiring, bridges and pack handover. A refresh with a requested stage or footer element still does a full mount. Repaints still reconcile removed picks against the pack.
 - **PR-HNP-7 — open.**
 - **PR-HNP-8 — open.**
 - **PR-HNP-9 — open.**

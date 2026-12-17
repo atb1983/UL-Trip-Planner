@@ -11227,6 +11227,22 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'with the note gone, because the rows match the plan again');
   });
 
+  tester.group('a bare refresh repaints a live panel without re-running mount (2026-12-17)', (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.mjs'), 'utf8');
+    const exp = src.slice(src.indexOf('refresh: function (slotEl, props) {'), src.indexOf('getContent: function ()'));
+    t.assert(exp.indexOf('slotEl.__hnpRefresh()') !== -1,
+      'the exported refresh calls the live body repaint');
+    t.assert(exp.indexOf('return mount(slotEl, props);') !== -1,
+      'and falls back to a full mount when no live repaint exists or props ask for a stage/footer');
+    t.assert(src.indexOf('slotEl.__hnpRefresh = refresh;') !== -1
+      && src.indexOf('slotEl.__hnpRefresh = null;') !== -1,
+      'the live repaint is stored on mount and cleared on cleanup');
+    const refreshAt = src.indexOf('var refresh = function () {');
+    const refreshBlock = src.slice(refreshAt, refreshAt + 1500);
+    t.assert(refreshBlock.indexOf('_syncPackRemovals()') !== -1,
+      'a repaint still reconciles removed picks against the pack');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();
 

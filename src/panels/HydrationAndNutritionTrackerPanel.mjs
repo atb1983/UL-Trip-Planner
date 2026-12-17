@@ -13044,6 +13044,10 @@
         // anything is measured or painted. Cheap after the first call: with an
         // empty source bucket the reader returns false and writes nothing.
         _adoptMockTrip(withStore);
+        // A pick that left takes its row back out on every repaint; this is
+        // cheap when the checklist already agrees, and refresh must not lose
+        // it just because mount's one-time wiring and pack handover are skipped.
+        try { _syncPackRemovals(); } catch (_) { /* the pack owns the write */ }
         var focused = (typeof document !== 'undefined' && document) ? document.activeElement : null;
         var focusKey = null;
         if (focused && slotEl.contains(focused) && focused.getAttribute) {
@@ -14864,6 +14868,7 @@
     }
 
     slotEl.__hnpCancelRefresh = cancelScheduledRefresh;
+    slotEl.__hnpRefresh = refresh;
     slotEl.__hnpCleanup = function () {
       if (typeof slotEl.__hnpCancelRefresh === 'function') { try { slotEl.__hnpCancelRefresh(); } catch (_) {} }
       slotEl.__hnpCancelRefresh = null;
@@ -14895,6 +14900,7 @@
           document.removeEventListener('td:intake-changed', onConsumptionChanged);
         }
       }
+      slotEl.__hnpRefresh = null;
       slotEl.__hnpCleanup = null;
     };
     return true;
@@ -14969,6 +14975,14 @@
     mount: mount,
     unmount: unmount,
     refresh: function (slotEl, props) {
+      // A live slot repaints its body without re-running mount's one-time
+      // wiring, bridges and pack handover. A caller asking for a stage or a
+      // footer element still gets a full mount so those props take effect.
+      var bare = !props || (typeof props === 'object' && props.tab === undefined && props.footerEl === undefined);
+      if (bare && slotEl && typeof slotEl.__hnpRefresh === 'function'
+          && typeof slotEl.querySelector === 'function' && slotEl.querySelector('[data-hnp]')) {
+        try { slotEl.__hnpRefresh(); return true; } catch (_) { /* fall through to a full mount */ }
+      }
       return mount(slotEl, props);
     },
     getContent: function () {
