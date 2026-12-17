@@ -126,7 +126,7 @@ async function loadNews() {
   if (!host) return;
   const statusEl = $('news-status');
   try {
-    const data = await fetchJson(`/api/5k-verde/news?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
+    const data = await fetchJson(`/api/5k-verde/news?courseSlug=${encodeURIComponent(adminCourseSlug())}`);
     const st = data.status || { state: 'normal', message: '' };
     if (statusEl) {
       if (st.state === 'cancelled') {
@@ -1057,11 +1057,34 @@ function fmtDateTime(iso) {
   return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString('es-ES');
 }
 
+function adminCourseSlug() {
+  return $('admin-course-slug')?.value || currentCourseSlug() || DEFAULT_COURSE_SLUG;
+}
+
+async function loadAdminCourses() {
+  const sel = $('admin-course-slug');
+  if (!sel || sel.tagName !== 'SELECT') return;
+  try {
+    const data = await fetchJson('/api/5k-verde/courses');
+    const courses = Array.isArray(data.courses) ? data.courses : [];
+    const current = sel.value || DEFAULT_COURSE_SLUG;
+    sel.innerHTML = courses.map((c) => {
+      const slug = String(c.slug || '').trim();
+      const name = String(c.name || slug).trim();
+      return `<option value="${esc(slug)}">${esc(name)}</option>`;
+    }).join('') || `<option value="${esc(DEFAULT_COURSE_SLUG)}">Ciudad Real - Playa Park</option>`;
+    sel.value = courses.some((c) => c.slug === current) ? current : (sel.options[0]?.value || DEFAULT_COURSE_SLUG);
+  } catch {
+    if (!sel.options.length) sel.innerHTML = `<option value="${esc(DEFAULT_COURSE_SLUG)}">Ciudad Real - Playa Park</option>`;
+  }
+  sel.onchange = () => { void loadAdminNews(); void loadAdminSimEvents(); };
+}
+
 async function loadAdminSimEvents() {
   const sel = $('delete-sim-event-edition');
   if (!sel || sel.tagName !== 'SELECT') return;
   try {
-    const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
+    const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(adminCourseSlug())}`);
     const events = Array.isArray(data.results) ? data.results : [];
     const current = sel.value;
     sel.innerHTML = '<option value="">Selecciona una edición…</option>' + events.map((ev) => {
@@ -1110,8 +1133,7 @@ async function loadAdminNews() {
 async function loadAuditLogs() {
   const host = $('audit-logs');
   if (!host || !(getFieldToken() && getFieldScope() === 'admin')) return;
-  void loadAdminNews();
-  void loadAdminSimEvents();
+  void loadAdminCourses().then(() => { void loadAdminNews(); void loadAdminSimEvents(); });
   const token = getFieldToken();
   const requestId = ++auditRequest;
   host.innerHTML = '<p class="vk-help">Cargando…</p>';
@@ -1790,7 +1812,7 @@ function bindField() {
           method: 'PUT',
           credentials: 'same-origin',
           headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
-          body: JSON.stringify({ state, message, courseSlug: currentCourseSlug() }),
+          body: JSON.stringify({ state, message, courseSlug: adminCourseSlug() }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) { if (msg) msg.textContent = 'No se pudo guardar el estado.'; return; }
@@ -1847,7 +1869,7 @@ function bindField() {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
-          body: JSON.stringify({ editionNumber, courseSlug: currentCourseSlug() }),
+          body: JSON.stringify({ editionNumber, courseSlug: adminCourseSlug() }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
