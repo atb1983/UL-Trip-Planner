@@ -1212,6 +1212,10 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 .vk-publish-details-summary::after { content: '+'; float: right; color: var(--muted); font-size: 1.1rem; line-height: 1; }
 details[open] > .vk-publish-details-summary::after { content: '−'; }
 .vk-publish-details-body { margin-top: .85rem; }
+.vk-card.is-published-compact { padding: 1rem 1.1rem; }
+.vk-card.is-published-compact .vk-section-title { margin-bottom: .35rem; font-size: 1rem; }
+.vk-card.is-published-compact .vk-event-main { font-size: .98rem; }
+.vk-card.is-published-compact .vk-actions { margin-top: .75rem; }
 .vk-publish-title { margin: 0.15rem 0; }
 .vk-publish-meta { margin-top: 0.75rem; }
 .vk-publish-summary-top { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
