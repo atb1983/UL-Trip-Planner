@@ -1138,7 +1138,8 @@ async function loadAdminSimEvents() {
   const simSel = $('delete-sim-event-edition');
   const reportSel = $('news-report-edition');
   const eventStatusSel = $('event-status-edition');
-  if ((!simSel || simSel.tagName !== 'SELECT') && (!reportSel || reportSel.tagName !== 'SELECT') && (!eventStatusSel || eventStatusSel.tagName !== 'SELECT')) return;
+  const adminPublishSel = $('admin-publish-edition');
+  if ((!simSel || simSel.tagName !== 'SELECT') && (!reportSel || reportSel.tagName !== 'SELECT') && (!eventStatusSel || eventStatusSel.tagName !== 'SELECT') && (!adminPublishSel || adminPublishSel.tagName !== 'SELECT')) return;
   try {
     const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(adminCourseSlug())}`);
     const events = Array.isArray(data.results) ? data.results : [];
@@ -1158,6 +1159,7 @@ async function loadAdminSimEvents() {
     fill(simSel, 'Selecciona una edición simulada…', (ev) => !!ev.simulated);
     fill(reportSel, 'Selecciona una edición…');
     fill(eventStatusSel, 'Selecciona una edición…');
+    fill(adminPublishSel, 'Selecciona una edición…');
   } catch {
     // keep existing options
   }
@@ -1798,6 +1800,32 @@ function downloadPublishPackage() {
   URL.revokeObjectURL(a.href);
 }
 
+function renderAdminPublishSummary() {
+  const host = $('admin-publish-summary');
+  if (!host) return;
+  const d = loadDraft();
+  const total = Array.isArray(d.finishers) ? d.finishers.length : 0;
+  const pending = (d.finishers || []).filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length;
+  const unknown = (d.finishers || []).filter((f) => !!f.noQr || (!!f.isUnknown && !String(f.runnerId || '').trim())).length;
+  const assigned = total - pending;
+  const date = String(d.date || '').slice(0, 10);
+  const course = d.locationName || '5K La Vuelta Verde';
+  const reviewed = !!lastPublishPackage && lastPublishPackage.draftSignature === publishDraftSignature(d);
+  host.innerHTML = `
+    <p><strong>Recorrido:</strong> ${esc(course)}</p>
+    <p><strong>Edición:</strong> #${esc(d.editionNumber || '—')} · <strong>Fecha:</strong> ${esc(date || '—')}</p>
+    <p><strong>Llegadas:</strong> ${total} · <strong>Asignadas:</strong> ${assigned} · <strong>Pendientes:</strong> ${pending} · <strong>Sin QR/desconocidos:</strong> ${unknown}</p>
+    <p><strong>Estado:</strong> ${d.lastSyncedAt ? 'Subido/publicado' : (d.pendingSync ? 'Pendiente de sync' : 'Borrador local')}</p>
+    <p class="vk-help"><strong>Revisión:</strong> ${reviewed ? 'paquete preparado.' : 'pendiente.'}</p>
+  `;
+  const view = $('publish-view-results');
+  if (view) {
+    const href = `${courseResultsBase(d.courseSlug || currentCourseSlug())}/${encodeURIComponent(date)}/`;
+    view.href = href;
+    view.hidden = !date;
+  }
+}
+
 function renderPublishSummary() {
   const host = $('publish-summary');
   if (!host) return;
@@ -1829,6 +1857,7 @@ function renderPublishSummary() {
   if (upload) upload.disabled = !reviewed;
   const download = $('publish-download');
   if (download) download.disabled = !reviewed;
+  renderAdminPublishSummary();
 }
 
 function updateFieldStepper(draft) {
@@ -2143,6 +2172,24 @@ function bindField() {
     swTick();
   }
   $('sync-draft')?.addEventListener('click', () => { renderPublishSummary(); setFieldSubTab('publish'); });
+  $('admin-publish-review')?.addEventListener('click', () => {
+    const msg = $('publish-msg');
+    const pkg = buildPublishPackage();
+    lastPublishPackage = pkg;
+    renderPublishReview(pkg);
+    renderPublishSummary();
+    renderAdminPublishSummary();
+    const blocking = pkg.warnings.filter((w) => w === 'Falta recorrido.' || w === 'Edición inválida.' || w === 'Fecha inválida.' || w === 'No hay llegadas.');
+    if (blocking.length) {
+      lastPublishPackage = null;
+      renderPublishReview(null);
+      renderPublishSummary();
+      renderAdminPublishSummary();
+      if (msg) msg.textContent = `No se puede preparar la publicación: ${blocking.join(' ')}`;
+      return;
+    }
+    if (msg) msg.textContent = pkg.warnings.length ? `Revisión lista con ${pkg.warnings.length} aviso(s).` : 'Revisión lista. Puedes publicar.';
+  });
   $('publish-review')?.addEventListener('click', async () => {
     const msg = $('publish-msg');
     const btn = $('publish-review');
@@ -2220,7 +2267,8 @@ function bindField() {
   $('publish-generate-report')?.addEventListener('click', async () => {
     const msg = $('publish-post-msg');
     const d = loadDraft();
-    const editionNumber = Number(d.editionNumber);
+    const selected = Number($('admin-publish-edition')?.value);
+    const editionNumber = Number.isInteger(selected) && selected > 0 ? selected : Number(d.editionNumber);
     if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'Edición inválida.'; return; }
     try {
       const csrf = await getCsrf();
@@ -2237,7 +2285,8 @@ function bindField() {
   $('publish-send-emails')?.addEventListener('click', async () => {
     const msg = $('publish-post-msg');
     const d = loadDraft();
-    const editionNumber = Number(d.editionNumber);
+    const selected = Number($('admin-publish-edition')?.value);
+    const editionNumber = Number.isInteger(selected) && selected > 0 ? selected : Number(d.editionNumber);
     if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'Edición inválida.'; return; }
     try {
       const csrf = await getCsrf();
@@ -2594,6 +2643,7 @@ document.querySelectorAll('[data-admin-tab]').forEach((btn) => btn.addEventListe
   const tab = btn.dataset.adminTab;
   document.querySelectorAll('[data-admin-tab]').forEach((b) => { const on = b.dataset.adminTab === tab; b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
   document.querySelectorAll('[data-admin-panel]').forEach((p) => { p.hidden = p.dataset.adminPanel !== tab; });
+  if (tab === 'publish') { renderPublishSummary(); renderAdminPublishSummary(); }
 }));
 bindAuth();
 bindField();
