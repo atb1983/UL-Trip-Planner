@@ -6670,6 +6670,74 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     run();
   }
 
+  // A row tick inside the Edit Pack modal repaints ONLY the category group it
+  // belongs to. A full card mount rebuilds every group, the header, the filter
+  // bar and every overlay for one checkbox; the modal footer and side sections
+  // are refreshed by the pack's list-change channel. Falls back (false) for a
+  // row outside a .gp-group (plan rows) or a host without real DOM traversal.
+  function _gpPatchEditModalToggleGroup(itemEl, ctx) {
+    if (!itemEl || !itemEl.closest || !ctx) return false;
+    var oldGroup = null;
+    try { oldGroup = itemEl.closest('.gp-group'); } catch (_) { oldGroup = null; }
+    if (!oldGroup || !oldGroup.parentNode || !oldGroup.parentNode.replaceChild) return false;
+    var cat = '';
+    try { cat = oldGroup.getAttribute('data-gp-cat') || ''; } catch (_) { cat = ''; }
+    if (!cat || !ctx.categorized || !ctx.categorized[cat]) return false;
+    if (typeof document === 'undefined' || !document.createElement) return false;
+    var wasFocused = false;
+    try {
+      wasFocused = !!(document.activeElement && oldGroup.contains && oldGroup.contains(document.activeElement));
+    } catch (_) { wasFocused = false; }
+    var oldItemAttr = '';
+    var oldMissingAttr = '';
+    var oldKeyAttr = '';
+    try {
+      oldItemAttr = itemEl.getAttribute('data-gp-item') || '';
+      oldMissingAttr = itemEl.getAttribute('data-gp-missing') || '';
+      oldKeyAttr = itemEl.getAttribute('data-gp-key') || '';
+    } catch (_) {}
+    var oneCat = {};
+    oneCat[cat] = ctx.categorized[cat] || [];
+    var built = '';
+    try {
+      built = _buildItems(oneCat, ctx.packed, ctx.wxCtx, ctx.missingItems, ctx.draft,
+        ctx.currentStrategy === 'manual', ctx.slotFilter,
+        { t: ctx.t, canCreateCloset: ctx.canCreateCloset, removedItems: ctx.removedRecs });
+    } catch (_) { return false; }
+    var tmp = null;
+    try {
+      tmp = document.createElement('div');
+      tmp.innerHTML = built;
+    } catch (_) { tmp = null; }
+    var newGroup = (tmp && tmp.querySelector) ? tmp.querySelector('.gp-group') : null;
+    if (!newGroup) return false;
+    try {
+      if (oldGroup.classList && oldGroup.classList.contains('gp-collapsed') && newGroup.classList) {
+        newGroup.classList.add('gp-collapsed');
+        var newChev = newGroup.querySelector ? newGroup.querySelector('.gp-chevron-btn') : null;
+        if (newChev && newChev.setAttribute) newChev.setAttribute('aria-expanded', 'false');
+      }
+      oldGroup.parentNode.replaceChild(newGroup, oldGroup);
+    } catch (_) { return false; }
+    if (wasFocused && newGroup.querySelectorAll) {
+      try {
+        var rows = newGroup.querySelectorAll('[data-gp-item], [data-gp-missing]') || [];
+        for (var i = 0; i < rows.length; i++) {
+          var r = rows[i];
+          if (!r || !r.getAttribute) continue;
+          var hit = (oldItemAttr && r.getAttribute('data-gp-item') === oldItemAttr)
+            || (oldMissingAttr && r.getAttribute('data-gp-missing') === oldMissingAttr);
+          if (!hit) continue;
+          if (oldKeyAttr && r.getAttribute('data-gp-key') !== oldKeyAttr) continue;
+          var ctl = r.querySelector ? r.querySelector('[data-gp-cb], [data-gp-cb-pack]') : null;
+          if (ctl && ctl.focus) { try { ctl.focus(); } catch (_) {} }
+          break;
+        }
+      } catch (_) {}
+    }
+    return true;
+  }
+
   // ── Edit Pack modal: foot adapter ─────────────────────────────────────
   // GearPackEditModal owns the horizontal progress-card markup, visible-row
   // discovery, and all footer event wiring. This adapter only supplies
@@ -12181,16 +12249,56 @@ function _mountGearPackWidgetInner(slotEl, props) {
             });
           }
         }
-        // Paint the tick now, then rebuild the card after the browser has
-        // painted it. The row is the visible answer to the click; counters and
-        // group heads are refreshed by the full card paint on the next frame.
+        // Paint the tick now. In the Edit Pack modal a normal checklist row
+        // repaints ONLY its category group (and updates the modal footer/side
+        // sections through the list-change channel). Every other row, and every
+        // host without real DOM traversal, keeps the deferred full card paint.
+        var _rowPackedNow = !!(toggleResult && toggleResult.checklist &&
+          toggleResult.checklist[_checklistKeyFor(toggleResult.checklist, itemName)] === true);
+        var _groupPatched = false;
         try {
-          var _rowPackedNow = !!(toggleResult && toggleResult.checklist &&
-            toggleResult.checklist[_checklistKeyFor(toggleResult.checklist, itemName)] === true);
           if (itemEl.classList) itemEl.classList.toggle('gp-checked', _rowPackedNow);
           if ((cb || recCb).setAttribute) (cb || recCb).setAttribute('aria-checked', _rowPackedNow ? 'true' : 'false');
           if ((cb || recCb).classList) (cb || recCb).classList.toggle('gp-checked', _rowPackedNow);
-        } catch (_) { /* the full paint still states the tick */ }
+          if (cb && !recCb && props && props.forceEdit === true && toggleResult) {
+            _groupPatched = _gpPatchEditModalToggleGroup(itemEl, {
+              categorized: categorized,
+              missingItems: missingItems,
+              packed: toggleResult.checklist || packed,
+              wxCtx: wxCtx,
+              draft: draft,
+              currentStrategy: currentStrategy,
+              slotFilter: _slotFilter,
+              removedRecs: _removedRecs,
+              t: _tGp,
+              canCreateCloset: _gpCanCreateCloset()
+            });
+          }
+        } catch (_) { _groupPatched = false; }
+        if (_groupPatched) {
+          try {
+            packed = toggleResult.checklist || packed;
+            packedKeys = _packedKeySet(packed);
+            packedCount = 0;
+            for (var _gpfI = 0; _gpfI < filtered.length; _gpfI++) {
+              if (filtered[_gpfI] && _packedKeyHas(packedKeys, filtered[_gpfI]._name)) packedCount++;
+            }
+            progress = gearPackChecklistProgress();
+            var _gpfCarry = 0;
+            for (var _gpfW = 0; _gpfW < filtered.length; _gpfW++) {
+              var _gpfIt = filtered[_gpfW];
+              if (!_gpfIt || !_packedKeyHas(packedKeys, _gpfIt._name)) continue;
+              var _gpfType = _wtType(_gpfIt);
+              if ((wornState[_checklistKeyFor(wornState, _gpfIt._name)] === true) || _gpfType === 'worn') continue;
+              _gpfCarry += Number(_gpfIt.weight || 0);
+            }
+            carryWt = _gpfCarry;
+            _updateMobileBar(progress.packed, progress.total, carryWt, slotEl);
+            slotEl.__gpPaintedGen = gearPackListGeneration();
+          } catch (_) { /* the next full paint still states the totals */ }
+          try { _refreshSideWidgets(); } catch (_) {}
+          return;
+        }
         // Re-render after paint, then refresh side widgets from the new state.
         _gpScheduleMount(slotEl, props, true);
         try { _refreshSideWidgets(); } catch (_) {}
