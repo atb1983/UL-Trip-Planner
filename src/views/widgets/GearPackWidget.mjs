@@ -5481,7 +5481,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     var bpEl = ov.querySelector ? ov.querySelector('[data-gp-em-advisory]') : null;
     if (bpEl) {
       try {
-        var packedBp = _getPackedState() || {};
+        var packedBp = (panelSnapshot && panelSnapshot.packed) || _getPackedState() || {};
         // The pack the checklist above this card draws — placeholders included.
         // It used to weigh `totalList`, which holds no placeholder, so every
         // packed NOT-IN-CLOSET row was missing from the base weight while the
@@ -5680,6 +5680,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
       } catch (_) { bpEl.innerHTML = ''; bpEl._gpAdvSig = null; }
     }
+    return panelSnapshot;
   }
 
   // Open the Gear Optimizer on its strategy comparison — the destination of
@@ -6971,11 +6972,12 @@ function _gpRunPackAll(names, opts) {
   return gearPackChecklistMutation('packAll', { names: names, ghostMeta: ghostMeta }) || null;
 }
 
-  function _editModalFooterContext(mode, missingList) {
+  function _editModalFooterContext(mode, missingList, panelSnapshot) {
+  var snap = panelSnapshot || null;
   return {
       mode: mode || 'edit',
-      progress: gearPackChecklistProgress,
-      packedKeys: function () { return _packedKeySet(_getPackedState()); },
+      progress: (snap && snap.progress) ? function () { return snap.progress; } : gearPackChecklistProgress,
+      packedKeys: (snap && snap.packedKeys) ? function () { return snap.packedKeys; } : function () { return _packedKeySet(_getPackedState()); },
       packedHas: _packedKeyHas,
       norm: _normGearName,
       // THE PLAN'S LINES ARE ONE ROW in the footer's fraction (see
@@ -15648,7 +15650,7 @@ function _mountGearPackWidgetInner(slotEl, props) {
           }
         }
       };
-      _refreshEditModalCompanion(element, tabMode, repaintFromCard, footStarters, footNeedsForecast, footStartersKnown);
+      var panelSnapshot = _refreshEditModalCompanion(element, tabMode, repaintFromCard, footStarters, footNeedsForecast, footStartersKnown);
       // …and NOT in summary mode: the footer is the pack's write surface, so a
       // read-only review renders nothing into it (the controller hides it too, and
       // this is the second half of the same decision — an empty footer with stale
@@ -15668,7 +15670,7 @@ function _mountGearPackWidgetInner(slotEl, props) {
         // branch reads the pack's progress seam instead. The read-only
         // CLOSED-pack summary still renders nothing: a review opened to be read
         // has no writer to caption and nowhere to navigate.
-        var footCtx = _editModalFooterContext(tabMode, footMissing);
+        var footCtx = _editModalFooterContext(tabMode, footMissing, panelSnapshot);
         renderGearPackEditFooter(foot, footCtx);
         // The strip's Edit caption reads the footnote's own count (see
         // `_gpEditFooterCounts`): one dialog, one fraction.
