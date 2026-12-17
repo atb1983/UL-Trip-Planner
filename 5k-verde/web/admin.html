@@ -161,23 +161,19 @@
       </div>
 
       <div id="admin-panel" class="vk-admin-panel" role="tabpanel" aria-labelledby="tab-admin" hidden>
-        <section class="vk-card vk-admin-course-card">
-          <div class="vk-actions vk-actions--between" style="align-items:flex-start;gap:.75rem;">
-            <div>
-              <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15"/><path d="M15 6v15"/></svg></span>Recorrido</h2>
-              <p class="vk-help">Todas las acciones de administración usan este recorrido.</p>
+        <section class="vk-card vk-admin-course-card vk-admin-course-card--compact">
+          <div class="vk-admin-course-row">
+            <label class="vk-admin-course-select">Recorrido
+              <select id="admin-course-slug"></select>
+            </label>
+            <div class="vk-admin-course-meta">
+              <span class="vk-help vk-status-line" style="margin:0;">Estado: <span id="admin-course-status-badge" class="vk-badge">Normal</span></span>
+              <button id="course-status-edit" class="vk-btn vk-btn--sm" type="button">Editar estado</button>
+              <a id="admin-course-view-link" class="vk-btn vk-btn--sm" href="/5k-verde/course/ciudad-real-playa-park/" target="_blank" rel="noopener noreferrer">Ver página</a>
             </div>
-            <a id="admin-course-view-link" class="vk-btn" href="/5k-verde/course/ciudad-real-playa-park/" target="_blank" rel="noopener noreferrer">Ver página</a>
-          </div>
-          <div class="vk-form vk-form--wide">
-            <label>Recorrido activo<select id="admin-course-slug"></select></label>
-          </div>
-          <div class="vk-actions vk-actions--between" style="align-items:center;gap:.75rem;margin-top:.5rem;">
-            <p class="vk-help vk-status-line" style="margin:0;">Estado del recorrido: <span id="admin-course-status-badge" class="vk-badge">Normal</span></p>
-            <button id="course-status-edit" class="vk-btn" type="button">Editar estado</button>
           </div>
           <div id="course-status-editor" class="vk-card vk-card--inset" hidden style="margin-top:.75rem;">
-            <div class="vk-form">
+            <div class="vk-form vk-form--wide">
               <label>Estado del recorrido<select id="news-status-state"><option value="normal">Normal (sin aviso)</option><option value="ongoing">Quedada en curso</option><option value="cancelled">Quedada cancelada</option></select></label>
               <label>Mensaje (opcional)<input id="news-status-message" maxlength="500" placeholder="Ej. Cancelado por lluvia fuerte"></label>
               <div class="vk-actions">
