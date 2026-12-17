@@ -623,8 +623,13 @@ export function createFieldRoutes(deps = {}) {
     try {
       const ev = await eventsRepo.findByEditionNumberLean(parsed.data.editionNumber, parsed.data.courseSlug || '');
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      const courseSlug = parsed.data.courseSlug || ev.courseSlug || 'ciudad-real-playa-park';
       const draft = buildReportDraft(ev);
-      return res.json({ ok: true, report: { ...draft, courseSlug: parsed.data.courseSlug || ev.courseSlug || 'ciudad-real-playa-park' } });
+      const existing = await newsRepo.findReportForEvent(ev.editionNumber, courseSlug).catch(() => null);
+      if (existing) {
+        return res.json({ ok: true, report: { ...draft, title: existing.title || draft.title, body: existing.body || draft.body, courseSlug, existingPostId: String(existing._id) } });
+      }
+      return res.json({ ok: true, report: { ...draft, courseSlug } });
     } catch {
       return res.status(500).json({ ok: false, error: 'REPORT_PREVIEW_FAILED' });
     }
@@ -640,28 +645,36 @@ export function createFieldRoutes(deps = {}) {
       const courseSlug = parsed.data.courseSlug || ev.courseSlug || 'ciudad-real-playa-park';
       const title = String(parsed.data.title || '').trim() || draft.title;
       const body = String(parsed.data.body || '').trim() || draft.body;
-      const post = await newsRepo.createPost({
-        title,
-        body,
-        kind: 'report',
-        editionNumber: ev.editionNumber,
-        courseSlug,
-        published: true,
-        publishedAt: new Date(),
-        authorRunnerId: req.fivekField?.runnerId || '',
-      });
+      const existing = await newsRepo.findReportForEvent(ev.editionNumber, courseSlug).catch(() => null);
+      let post;
+      let updated = false;
+      if (existing?._id) {
+        post = await newsRepo.updatePost(existing._id, { title, body, published: true, publishedAt: existing.publishedAt || new Date() });
+        updated = true;
+      } else {
+        post = await newsRepo.createPost({
+          title,
+          body,
+          kind: 'report',
+          editionNumber: ev.editionNumber,
+          courseSlug,
+          published: true,
+          publishedAt: new Date(),
+          authorRunnerId: req.fivekField?.runnerId || '',
+        });
+      }
       try {
         await auditRepo.createLog({
           actorType: 'admin',
           actorRunnerId: req.fivekField?.runnerId || '',
-          action: 'news.generate_report',
+          action: updated ? 'news.update_report' : 'news.generate_report',
           targetType: 'news_post',
           targetId: String(post._id),
-          summary: `Admin generated race report for edition #${ev.editionNumber}`,
+          summary: `${updated ? 'Admin updated' : 'Admin generated'} race report for edition #${ev.editionNumber}`,
           metadata: { courseSlug, editionNumber: ev.editionNumber },
         });
       } catch { /* ignore */ }
-      return res.status(201).json({ ok: true, post: { id: String(post._id), title: post.title, editionNumber: ev.editionNumber } });
+      return res.status(updated ? 200 : 201).json({ ok: true, updated, post: { id: String(post._id), title: post.title, editionNumber: ev.editionNumber } });
     } catch {
       return res.status(500).json({ ok: false, error: 'REPORT_GENERATE_FAILED' });
     }

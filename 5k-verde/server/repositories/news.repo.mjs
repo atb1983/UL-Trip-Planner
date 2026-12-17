@@ -14,6 +14,12 @@ export function createNewsRepo(PostModel = FiveKVerdeNewsPost, StatusModel = Fiv
     createPost(data) {
       return PostModel.create({ ...data, courseSlug: normCourse(data.courseSlug) });
     },
+    findReportForEvent(editionNumber, courseSlug = DEFAULT_COURSE) {
+      return PostModel.findOne({ kind: 'report', editionNumber: Number(editionNumber), courseSlug: normCourse(courseSlug) }).sort({ publishedAt: -1, createdAt: -1 }).lean();
+    },
+    updatePost(id, data) {
+      return PostModel.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true }).lean();
+    },
     deletePost(id) {
       return PostModel.findByIdAndDelete(id);
     },
