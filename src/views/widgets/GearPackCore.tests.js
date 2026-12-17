@@ -8188,6 +8188,38 @@ async function runTests() {
       'a new raw document invalidates the cached worn state');
   });
 
+  await tester.group('a paint read cache keeps one storage read per key and clears on writes (2026-12-17)', (t) => {
+    const storage = { 'td_gear_checklist': JSON.stringify({ Tent: true }) };
+    const built = buildCore({ storage });
+    const sb = built.api;
+    const ls = sb.window.localStorage;
+    const origGet = ls.getItem;
+    let reads = 0;
+    ls.getItem = (k) => {
+      if (String(k) === 'td_gear_checklist') reads++;
+      return origGet(k);
+    };
+    try {
+      sb.gearPackWithReadCache(function () {
+        sb._getPackedState();
+        sb._getPackedState();
+        t.assert(reads === 1,
+          'two reads in one paint hit storage once (got ' + reads + ')');
+      });
+      const beforeWrite = reads;
+      sb.gearPackWithReadCache(function () {
+        sb._writeChecklist({ Tent: false });
+        const next = sb._getPackedState();
+        t.assert(next.Tent === false,
+          'a write inside the paint is seen by the next read');
+      });
+      t.assert(reads > beforeWrite,
+        'the write clears the paint cache so the next paint reads storage again');
+    } finally {
+      ls.getItem = origGet;
+    }
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }
