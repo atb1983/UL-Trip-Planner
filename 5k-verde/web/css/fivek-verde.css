@@ -804,7 +804,7 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 .vk-toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: 0.65rem;
   margin: 1rem 0;
   padding: 0.85rem;
