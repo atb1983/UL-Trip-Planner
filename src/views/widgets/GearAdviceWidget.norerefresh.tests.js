@@ -1576,6 +1576,33 @@ async function runTests() {
       + JSON.stringify(added && added.subcategory) + ')');
   });
 
+  await tester.group('adding a starter group writes the checklist once (2026-12-17)', (t) => {
+    const sandbox = buildSandbox(createDom(), { storage: { td_gear_checklist: '{}' } });
+    const record = {};
+    sandbox.sb.window.ApiResults = {
+      ensureObject: () => record,
+      update: (fn) => { fn(record); return record; },
+      peek: () => record,
+      set: () => record,
+    };
+    const ls = sandbox.sb.window.localStorage;
+    const origSet = ls.setItem.bind(ls);
+    let checklistWrites = 0;
+    ls.setItem = (k, v) => { if (k === 'td_gear_checklist') checklistWrites++; origSet(k, v); };
+    const wrote = sandbox.sb.applyGearPackAdviceStarters({
+      cat: 'Clothing',
+      label: 'Clothing',
+      items: [
+        { name: 'Merino Base Layer', sub: 'Active', wt: 220 },
+        { name: 'Rain Shell', sub: 'Shell', wt: 320 },
+        { name: 'Fleece Midlayer', sub: 'Static', wt: 300 },
+      ],
+    });
+    t.assert(wrote === true, 'the starter press writes');
+    t.assert(checklistWrites === 1,
+      'all starter rows land in one checklist write (got ' + checklistWrites + ')');
+  });
+
   await tester.group('a starter row shows its glyph, and adds on its own', (t) => {
     // User report: "emoji is missing and allow me to add those elements
     // individually too". The list rendered a bare name and grams, and its only
