@@ -1028,7 +1028,7 @@ function getFieldToken() { return sessionStorage.getItem(FIELD_TOKEN_KEY) || '';
 function getFieldScope() { return sessionStorage.getItem(FIELD_SCOPE_KEY) || ''; }
 function isAdminField() { return Boolean(getFieldToken()) && getFieldScope() === 'admin'; }
 function isDraftSubmitted(d = loadDraft()) { return Boolean(d?.lastSyncedAt || d?.submittedForReviewAt); }
-function isDraftLockedForVolunteer(d = loadDraft()) { return isDraftSubmitted(d) && !isAdminField(); }
+function isDraftLockedForVolunteer(d = loadDraft()) { return isDraftSubmitted(d); }
 function setFieldToken(t, scope = '') {
   if (t) {
     sessionStorage.setItem(FIELD_TOKEN_KEY, t);
@@ -1484,6 +1484,7 @@ function applyEventMode(d) {
     text.innerHTML = `<span class="vk-event-main">${esc(d.locationName || '5K La Vuelta Verde')}${esc(distance)} · Edición #${esc(d.editionNumber || 1)} · ${esc(fmtDate(d.date))} · ${esc(Number(d.volunteersCount) || 0)} voluntarios</span>${renderEventRecapHtml(d)}`;
   }
   const locked = isDraftLockedForVolunteer(d);
+  const submitted = isDraftSubmitted(d);
   const editBtn = $('event-edit');
   if (editBtn) editBtn.hidden = locked;
   const resultsLink = $('event-results-link');
