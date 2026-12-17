@@ -280,7 +280,7 @@ export function createPublicRoutes(deps = {}) {
       const editionNumber = Number(req.params.editionNumber);
       if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
       const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase();
-      const ev = await eventsRepo.findByEditionNumberLean(editionNumber, courseSlug);
+      const ev = await eventsRepo.findPublishedByEditionNumberLean(editionNumber, courseSlug);
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       res.json({ ok: true, event: eventDetailDto(ev) });
     } catch {

@@ -36,7 +36,7 @@ const schema = new mongoose.Schema({
   notes: { type: String, default: '', maxlength: 1000 },
   simulated: { type: Boolean, default: false },
   finishers: [finisherSchema],
-  status: { type: String, enum: ['published', 'corrected'], default: 'published' },
+  status: { type: String, enum: ['pending_review', 'published', 'corrected'], default: 'published' },
   publicStatus: { type: String, enum: ['normal', 'warning', 'cancelled'], default: 'normal' },
   publicStatusMessage: { type: String, default: '', trim: true, maxlength: 500 },
 }, { timestamps: true });
