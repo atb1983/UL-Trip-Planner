@@ -578,7 +578,7 @@ a:hover { color: var(--green-950); }
 }
 .vk-actions--compact { margin-top: 0.5rem; }
 .vk-actions--between { justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
-.vk-table-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.35rem; }
+.vk-table-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .vk-table .vk-btn { padding-inline: 0.7rem; font-size: 0.85rem; }
 .vk-btn {
   display: inline-flex;
@@ -968,6 +968,30 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 .vk-stat-value .vk-badge--milestone { margin-left: 0; vertical-align: middle; }
 .vk-profile-milestone { margin-top: .5rem; min-height: 0; }
 .vk-profile-milestone:empty { display: none; }
+/* Arrivals */
+.vk-arrivals-head { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; margin-bottom:.25rem; }
+.vk-arrivals-next { margin: .2rem 0 0; }
+.vk-arrivals-assign { display:flex; gap:.75rem; align-items:flex-end; flex-wrap:wrap; padding:.85rem; margin:.75rem 0; border:1px solid var(--line); border-radius:12px; background:var(--surface-2); }
+.vk-arrivals-assign-field { flex:1 1 260px; min-width:0; display:flex; flex-direction:column; gap:.35rem; }
+.vk-arrivals-label { font-size:.82rem; font-weight:700; color:var(--muted); }
+.vk-arrivals-assign-field input { min-height:44px; padding:.6rem .75rem; border:1px solid var(--line-strong); border-radius:10px; background:var(--surface); color:var(--text); font:inherit; }
+.vk-arrivals-assign-field input:focus { outline:none; border-color:var(--brand); box-shadow:0 0 0 3px var(--focus-ring); }
+.vk-arrivals-assign-actions { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; }
+.vk-arrivals-summary { margin: .25rem 0 .75rem; }
+.vk-arrivals-pending { color: var(--text); }
+.vk-arrivals-pending strong { color: var(--brand-strong); }
+.vk-arrivals-pending.is-done { color: var(--muted); }
+.vk-arrivals-pending-hint { color: var(--muted); }
+.vk-arrivals-draft-msg { margin-top: .75rem; }
+.vk-arrivals-footer { margin-top: .5rem; }
+.vk-arrivals-noqr { display:inline-flex; align-items:center; gap:.5rem; flex-wrap:wrap; color:var(--muted); font-size:.9rem; }
+.vk-btn--sm { min-height: 34px; padding: .3rem .65rem; font-size: .82rem; border-radius: 8px; }
+.vk-arrivals-table td, .vk-arrivals-table th { vertical-align: middle; }
+@media (max-width: 700px) {
+  .vk-arrivals-assign { flex-direction: column; align-items: stretch; }
+  .vk-arrivals-assign-actions { width: 100%; }
+  .vk-arrivals-assign-actions .vk-btn { flex: 1; justify-content: center; }
+}
 .vk-milestone-fill { fill: currentColor; }
 .vk-milestone-ring { fill: none; stroke: rgba(255,255,255,.38); stroke-width: 1.8; }
 .vk-milestone-text { fill: #fff; font-size: 12px; font-weight: 800; font-family: var(--font, system-ui, sans-serif); letter-spacing: -.02em; }
