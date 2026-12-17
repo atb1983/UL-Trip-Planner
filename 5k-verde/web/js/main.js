@@ -917,6 +917,21 @@ const FIELD_SCOPE_KEY = '5kverde_field_scope';
 const RUNNERS_CACHE_KEY = '5kverde_runners_cache';
 const DRAFT_KEY = 'draft_5k_verde_v1';
 let fieldCourses = [];
+let fieldCourseEvents = {};
+
+async function loadCourseEditionNumbers(courseSlug) {
+  const slug = String(courseSlug || '').trim().toLowerCase();
+  if (!slug) return [];
+  if (fieldCourseEvents[slug]) return fieldCourseEvents[slug];
+  try {
+    const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(slug)}`);
+    const events = Array.isArray(data.results) ? data.results : [];
+    fieldCourseEvents[slug] = events.map((ev) => Number(ev.editionNumber)).filter((n) => Number.isInteger(n) && n > 0);
+  } catch {
+    fieldCourseEvents[slug] = [];
+  }
+  return fieldCourseEvents[slug];
+}
 
 function loadDraft() {
   const empty = { draftId: `draft_${Date.now()}`, editionNumber: 1, date: new Date().toISOString().slice(0,10), courseSlug: currentCourseSlug(), courseId: '', locationName: '5K La Vuelta Verde', distanceKm: 5, volunteersCount: 0, notes: '', finishers: [] };
@@ -1358,6 +1373,19 @@ function renderEventSetup(d) {
       <p id="event-setup-msg" class="vk-help" role="status"></p>
     </div>`;
 
+  const refreshEditionWarning = async () => {
+    const msg = $('event-setup-msg');
+    const courseSlug = $('draft-course')?.value || d.courseSlug || currentCourseSlug();
+    const edition = Number($('draft-edition')?.value);
+    if (!msg) return;
+    if (!Number.isInteger(edition) || edition < 1) { msg.textContent = 'La edición debe ser un número mayor que 0.'; return; }
+    const existing = await loadCourseEditionNumbers(courseSlug);
+    if (existing.includes(edition)) {
+      msg.textContent = `La edición #${edition} ya existe para este recorrido. Elige otra edición para no sobrescribirla.`;
+      return;
+    }
+    if (msg.textContent.startsWith('La edición #') || msg.textContent.startsWith('La edición debe')) msg.textContent = '';
+  };
   const syncEventFields = () => {
     const nd = loadDraft();
     const course = fieldCourses.find((c) => c.id === $('draft-course')?.value);
@@ -1372,15 +1400,18 @@ function renderEventSetup(d) {
     nd.volunteersCount = Math.max(0, Number($('draft-vols')?.value || 0));
     nd.notes = $('draft-notes')?.value || '';
     saveDraft(nd);
+    void refreshEditionWarning();
   };
   ['draft-course', 'draft-edition', 'draft-date', 'draft-vols', 'draft-notes'].forEach((id) => $(id)?.addEventListener('change', syncEventFields));
-  $('event-accept')?.addEventListener('click', () => {
+  $('draft-edition')?.addEventListener('input', () => { void refreshEditionWarning(); });
+  $('event-accept')?.addEventListener('click', async () => {
     syncEventFields();
-    acceptEventSetup();
+    await acceptEventSetup();
   });
+  void refreshEditionWarning();
 }
 
-function acceptEventSetup() {
+async function acceptEventSetup() {
   const nd = loadDraft();
   const course = fieldCourses.find((c) => c.id === $('draft-course')?.value);
   if (course) {
@@ -1401,6 +1432,11 @@ function acceptEventSetup() {
   const date = String($('draft-date')?.value || nd.date || '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     void showDialog({ title: 'Fecha inválida', message: 'Selecciona una fecha válida para el evento.', confirmText: 'Aceptar', showCancel: false });
+    return;
+  }
+  const existing = await loadCourseEditionNumbers(nd.courseSlug || course?.slug || course?.id || currentCourseSlug());
+  if (existing.includes(edition)) {
+    void showDialog({ title: 'Edición ya existente', message: `La edición #${edition} ya existe para este recorrido. Elige otra edición para no sobrescribirla.`, confirmText: 'Aceptar', showCancel: false });
     return;
   }
   nd.editionNumber = edition;
@@ -1636,6 +1672,7 @@ async function syncDraft({ silent = false } = {}) {
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     d.pendingSync = false;
     d.lastSyncedAt = new Date().toISOString();
+    delete fieldCourseEvents[String(d.courseSlug || d.courseId || '').trim().toLowerCase()];
     saveDraft(d);
     if (msg) msg.textContent = data.idempotent
       ? 'Borrador ya sincronizado (idempotente).'
