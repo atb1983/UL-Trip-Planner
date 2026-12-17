@@ -1469,7 +1469,14 @@ function applyEventMode(d) {
   const text = $('event-summary-text');
   if (text) {
     const distance = Number(d.distanceKm) > 0 ? ` (${Number(d.distanceKm)} km)` : '';
-    text.textContent = `${d.locationName || '5K La Vuelta Verde'}${distance} · Edición #${d.editionNumber || 1} · ${fmtDate(d.date)} · ${Number(d.volunteersCount) || 0} voluntarios`;
+    const total = Array.isArray(d.finishers) ? d.finishers.length : 0;
+    const pending = (d.finishers || []).filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length;
+    const sw = swCurrentSeconds();
+    const swRunning = !!swStart;
+    const swLabel = sw > 0 ? `Cronómetro ${swRunning ? 'en marcha' : 'en pausa'} (${fmtTime(sw)})` : 'Cronómetro sin iniciar';
+    const arrivalsLabel = total ? `${total} llegada(s)${pending ? `, ${pending} pendiente(s)` : ', todas asignadas'}` : 'Sin llegadas';
+    const statusLabel = d.lastSyncedAt ? 'Enviado/publicado' : (d.pendingSync ? 'Pendiente de envío' : 'Borrador local');
+    text.innerHTML = `${esc(d.locationName || '5K La Vuelta Verde')}${esc(distance)} · Edición #${esc(d.editionNumber || 1)} · ${esc(fmtDate(d.date))} · ${esc(Number(d.volunteersCount) || 0)} voluntarios<br><span class="vk-event-recap">${esc(swLabel)} · ${esc(arrivalsLabel)} · ${esc(statusLabel)}</span>`;
   }
 }
 
@@ -1943,7 +1950,20 @@ function playBeep(kind = 'tap') {
   } catch {}
 }
 function swFormat(ms) { const total = Math.floor(ms/1000); const m = Math.floor(total/60); const s = total%60; return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; }
-function swTick() { const el = $('stopwatch'); if (el) el.textContent = swFormat(swElapsed + (swStart ? Date.now() - swStart : 0)); }
+function swTick() {
+  const ms = swElapsed + (swStart ? Date.now() - swStart : 0);
+  const el = $('stopwatch'); if (el) el.textContent = swFormat(ms);
+  const recap = document.querySelector('#event-summary-text .vk-event-recap');
+  if (recap) {
+    const d = loadDraft();
+    const total = Array.isArray(d.finishers) ? d.finishers.length : 0;
+    const pending = (d.finishers || []).filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length;
+    const swLabel = ms > 0 ? `Cronómetro ${swStart ? 'en marcha' : 'en pausa'} (${fmtTime(Math.max(0, Math.round(ms / 1000)))})` : 'Cronómetro sin iniciar';
+    const arrivalsLabel = total ? `${total} llegada(s)${pending ? `, ${pending} pendiente(s)` : ', todas asignadas'}` : 'Sin llegadas';
+    const statusLabel = d.lastSyncedAt ? 'Enviado/publicado' : (d.pendingSync ? 'Pendiente de envío' : 'Borrador local');
+    recap.textContent = `${swLabel} · ${arrivalsLabel} · ${statusLabel}`;
+  }
+}
 function swCurrentSeconds() { return Math.max(0, Math.round((swElapsed + (swStart ? Date.now() - swStart : 0)) / 1000)); }
 function saveStopwatchState() {
   try {
