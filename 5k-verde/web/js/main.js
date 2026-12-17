@@ -3217,15 +3217,51 @@ function bindField() {
     if (e.target?.open) void loadPendingServerEvents();
   });
 
+  $('publish-validate')?.addEventListener('click', () => {
+    const msg = $('publish-msg');
+    const submit = $('publish-submit-review');
+    const pkg = buildPublishPackage();
+    lastPublishPackage = pkg;
+    renderPublishReview(pkg);
+    renderPublishSummary();
+    const blocking = pkg.warnings.filter((w) => w === 'Falta recorrido.' || w === 'Edición inválida.' || w === 'Fecha inválida.' || w === 'No hay llegadas.');
+    if (blocking.length) {
+      lastPublishPackage = null;
+      renderPublishReview(null);
+      if (submit) { submit.disabled = false; submit.textContent = 'Enviar para revisión del admin'; }
+      if (msg) { msg.hidden = false; msg.className = 'vk-publish-status is-warn'; msg.innerHTML = `<span class="vk-recap-pill is-warn">${svgIcon('xCircle')} No se puede enviar</span> ${esc(blocking.join(' '))}`; }
+      return;
+    }
+    if (submit) {
+      submit.disabled = false;
+      submit.textContent = pkg.warnings.length ? `Enviar igualmente (${pkg.warnings.length} aviso${pkg.warnings.length === 1 ? '' : 's'})` : 'Enviar para revisión del admin';
+    }
+    if (msg) { msg.hidden = false; msg.className = pkg.warnings.length ? 'vk-publish-status is-warn' : 'vk-publish-status is-ok'; msg.innerHTML = pkg.warnings.length ? `<span class="vk-recap-pill is-warn">${svgIcon('alert')} ${pkg.warnings.length} aviso(s)</span> Revisa antes de enviar.` : `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Todo validado</span> Listo para enviar al admin.`; }
+  });
+
   $('publish-submit-review')?.addEventListener('click', async () => {
     const msg = $('publish-msg');
     const btn = $('publish-submit-review');
     const d = loadDraft();
     if (isDraftCaptureBlocked(d)) { if (msg) msg.textContent = 'Este borrador ya está enviado/publicado.'; return; }
+    const pkg = buildPublishPackage();
+    const blocking = pkg.warnings.filter((w) => w === 'Falta recorrido.' || w === 'Edición inválida.' || w === 'Fecha inválida.' || w === 'No hay llegadas.');
+    if (blocking.length) {
+      lastPublishPackage = null;
+      renderPublishReview(null);
+      if (msg) { msg.hidden = false; msg.className = 'vk-publish-status is-warn'; msg.innerHTML = `<span class="vk-recap-pill is-warn">${svgIcon('xCircle')} No se puede enviar</span> ${esc(blocking.join(' '))}`; }
+      return;
+    }
+    lastPublishPackage = pkg;
+    renderPublishReview(pkg);
+    const warningCount = pkg.warnings.length;
     const ok = await showDialog({
       title: 'Enviar para revisión',
-      message: `Vas a enviar la quedada #${d.editionNumber || '—'} (${String(d.date || '').slice(0,10) || 'sin fecha'}) para revisión del admin. No se publicará hasta que el admin la apruebe.`,
-      confirmText: 'Enviar para revisión',
+      message: warningCount
+        ? `Vas a enviar la quedada #${d.editionNumber || '—'} (${String(d.date || '').slice(0,10) || 'sin fecha'}) con ${warningCount} aviso(s). No se publicará hasta que el admin la apruebe.`
+        : `Vas a enviar la quedada #${d.editionNumber || '—'} (${String(d.date || '').slice(0,10) || 'sin fecha'}) para revisión del admin. No se publicará hasta que el admin la apruebe.`,
+      details: warningCount ? pkg.warnings : [],
+      confirmText: warningCount ? 'Enviar igualmente' : 'Enviar para revisión',
       cancelText: 'Cancelar',
     });
     if (!ok) return;
