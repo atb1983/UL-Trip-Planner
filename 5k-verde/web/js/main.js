@@ -1028,7 +1028,7 @@ function getFieldToken() { return sessionStorage.getItem(FIELD_TOKEN_KEY) || '';
 function getFieldScope() { return sessionStorage.getItem(FIELD_SCOPE_KEY) || ''; }
 function isAdminField() { return Boolean(getFieldToken()) && getFieldScope() === 'admin'; }
 function isDraftSubmitted(d = loadDraft()) { return Boolean(d?.lastSyncedAt || d?.submittedForReviewAt); }
-function isDraftLockedForVolunteer(d = loadDraft()) { return isDraftSubmitted(d); }
+function isDraftLockedForVolunteer(d = loadDraft()) { return isDraftSubmitted(d) && !isAdminField(); }
 function setFieldToken(t, scope = '') {
   if (t) {
     sessionStorage.setItem(FIELD_TOKEN_KEY, t);
@@ -1885,16 +1885,70 @@ function renderAdminPublishResults() {
   if (!host) return;
   const d = loadDraft();
   const finishers = Array.isArray(d.finishers) ? d.finishers : [];
-  if (!finishers.length) {
-    host.innerHTML = '<p class="vk-help">No hay llegadas en el borrador.</p>';
-    return;
-  }
-  const rows = finishers.map((f) => {
+  const canEdit = !isDraftLockedForVolunteer(d) || isAdminField();
+  const rows = finishers.map((f, index) => {
     const runner = String(f.runnerId || '').trim();
-    const name = runner || (f.noQr || f.isUnknown ? 'Sin QR / desconocido' : 'Pendiente');
-    return `<tr><td>${esc(f.position)}</td><td>${esc(fmtTime(Number(f.timeSeconds) || 0))}</td><td>${esc(name)}</td><td>${esc(f.tokenCode || '—')}</td></tr>`;
+    const runnerCell = canEdit
+      ? `<input class="vk-cell-input" type="text" list="known-runners" value="${esc(runner)}" placeholder="Pendiente" data-admin-edit-field="runnerId" data-admin-index="${index}" aria-label="Corredor llegada ${index + 1}">`
+      : esc(runner || (f.noQr || f.isUnknown ? 'Sin QR / desconocido' : 'Pendiente'));
+    const timeCell = canEdit
+      ? `<input class="vk-cell-input vk-cell-input--time" type="text" inputmode="numeric" value="${esc(fmtTime(Number(f.timeSeconds) || 0))}" data-admin-edit-field="timeSeconds" data-admin-index="${index}" aria-label="Tiempo llegada ${index + 1}">`
+      : esc(fmtTime(Number(f.timeSeconds) || 0));
+    const tokenCell = canEdit
+      ? `<input class="vk-cell-input vk-cell-input--token" type="text" value="${esc(f.tokenCode || '')}" data-admin-edit-field="tokenCode" data-admin-index="${index}" aria-label="Token llegada ${index + 1}">`
+      : esc(f.tokenCode || '—');
+    const actions = canEdit ? `<button class="vk-btn" type="button" data-admin-remove-pos="${esc(f.position)}">Quitar</button>` : '—';
+    return `<tr><td>${esc(f.position)}</td><td>${timeCell}</td><td>${runnerCell}</td><td>${tokenCell}</td><td>${actions}</td></tr>`;
   }).join('');
-  host.innerHTML = `<p><strong>Resultados incluidos (${finishers.length})</strong></p><div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Runner</th><th>Token</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  host.innerHTML = `
+    <div class="vk-actions" style="justify-content:space-between;align-items:center;margin-bottom:.5rem;">
+      <p><strong>Resultados incluidos (${finishers.length})</strong></p>
+      ${canEdit ? '<button id="admin-add-arrival" class="vk-btn" type="button">Añadir llegada</button>' : ''}
+    </div>
+    <div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Runner</th><th>Token</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5">No hay llegadas en el borrador.</td></tr>'}</tbody></table></div>`;
+
+  if (!canEdit) return;
+  host.querySelector('#admin-add-arrival')?.addEventListener('click', () => {
+    const nd = loadDraft();
+    const nextPos = (nd.finishers?.length || 0) + 1;
+    const prev = nd.finishers?.[nd.finishers.length - 1]?.timeSeconds || 0;
+    nd.finishers = Array.isArray(nd.finishers) ? nd.finishers : [];
+    nd.finishers.push({ position: nextPos, runnerId: '', tokenCode: '', timeSeconds: prev, isUnknown: true });
+    saveDraft(nd);
+    renderDraft();
+  });
+  host.querySelectorAll('[data-admin-edit-field]').forEach((input) => input.addEventListener('change', () => {
+    const nd = loadDraft();
+    const index = Number(input.getAttribute('data-admin-index'));
+    const field = input.getAttribute('data-admin-edit-field');
+    const f = nd.finishers?.[index];
+    if (!f) return;
+    if (field === 'timeSeconds') {
+      const seconds = parseTimeInput(input.value);
+      if (seconds === null) {
+        void showDialog({ title: 'Tiempo inválido', message: 'Usa mm:ss (ej. 18:30) o segundos.', confirmText: 'Aceptar', showCancel: false });
+        renderDraft();
+        return;
+      }
+      f.timeSeconds = seconds;
+    } else if (field === 'runnerId') {
+      const runnerId = input.value.trim();
+      f.runnerId = runnerId;
+      f.isUnknown = !runnerId;
+      if (runnerId) f.noQr = false;
+    } else if (field === 'tokenCode') {
+      f.tokenCode = input.value.trim();
+    }
+    saveDraft(nd);
+    renderDraft();
+  }));
+  host.querySelectorAll('[data-admin-remove-pos]').forEach((btn) => btn.addEventListener('click', () => {
+    const pos = Number(btn.getAttribute('data-admin-remove-pos'));
+    const nd = loadDraft();
+    nd.finishers = (nd.finishers || []).filter((f) => Number(f.position) !== pos).map((f, i) => ({ ...f, position: i + 1 }));
+    saveDraft(nd);
+    renderDraft();
+  }));
 }
 
 function renderAdminPublishSummary() {
