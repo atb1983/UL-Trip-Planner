@@ -2789,6 +2789,7 @@ function bindField() {
     setFieldTab('admin');
     loadAuditLogs();
     void loadPendingServerEvents();
+    void renderAdminPublishedList();
   });
   $('tab-timer')?.addEventListener('click', () => setFieldSubTab('timer'));
   $('tab-arrivals')?.addEventListener('click', () => setFieldSubTab('arrivals'));
@@ -3048,6 +3049,34 @@ function bindField() {
     }
     if (btn) btn.disabled = false;
   });
+  function ensureAdminPublishedList() {
+    let host = $('admin-published-list');
+    if (host) return host;
+    const summary = $('admin-publish-summary');
+    if (!summary) return null;
+    const wrap = document.createElement('div');
+    wrap.className = 'vk-card vk-publish-block vk-card--inset';
+    wrap.id = 'admin-published-block';
+    wrap.innerHTML = `<div class="vk-actions vk-actions--between" style="align-items:center;gap:.75rem;"><div><p class="vk-kicker" style="margin:0;">Recorrido</p><h3 style="margin:.15rem 0 0;">Quedadas publicadas</h3></div><button id="admin-refresh-published" class="vk-btn" type="button">Actualizar</button></div><div id="admin-published-list" class="vk-publish-results" style="margin-top:.75rem;"><p class="vk-help">Cargando…</p></div>`;
+    summary.parentNode.insertBefore(wrap, summary);
+    wrap.querySelector('#admin-refresh-published')?.addEventListener('click', () => void renderAdminPublishedList());
+    return $('admin-published-list');
+  }
+  async function renderAdminPublishedList() {
+    const host = ensureAdminPublishedList();
+    if (!host) return;
+    host.innerHTML = '<p class="vk-help">Cargando…</p>';
+    try {
+      const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(adminCourseSlug() || '')}`);
+      const events = Array.isArray(data.results) ? data.results : [];
+      if (!events.length) { host.innerHTML = '<p class="vk-help">No hay quedadas publicadas.</p>'; return; }
+      host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Edición</th><th>Fecha</th><th>Llegadas</th><th></th></tr></thead><tbody>${events.map(ev => {
+        const url = `/5k-verde/events/${encodeURIComponent(ev.editionNumber)}?courseSlug=${encodeURIComponent(adminCourseSlug()||'')}`;
+        return `<tr><td>#${esc(ev.editionNumber)}</td><td>${esc(fmtDate(ev.date))}</td><td>${Number(ev.finishersCount)||0}</td><td><a class="vk-btn vk-btn--sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Ver</a></td></tr>`;
+      }).join('')}</tbody></table></div>`;
+    } catch { host.innerHTML = '<p class="vk-help">No se pudieron cargar.</p>'; }
+  }
+
   async function loadPendingServerEvents() {
     const host = $('admin-pending-list');
     const msg = $('admin-pending-msg');
