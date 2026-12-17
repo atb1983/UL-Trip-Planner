@@ -537,9 +537,9 @@ a:hover { color: var(--green-950); }
 .vk-grid.vk-home-steps > .vk-card:nth-child(2) .vk-icon-badge { background: var(--sky-soft); color: var(--sky); }
 .vk-grid.vk-home-steps > .vk-card:nth-child(3) .vk-icon-badge { background: var(--brand-soft); color: var(--brand-strong); }
 .vk-grid.vk-home-steps > .vk-card:nth-child(4) .vk-icon-badge { background: var(--coral-soft); color: var(--coral); }
-.vk-participate > .vk-card:nth-child(1) { background: linear-gradient(180deg, var(--surface) 55%, var(--sky-soft) 100%); }
-.vk-participate > .vk-card:nth-child(2) { background: var(--surface); }
-.vk-participate > .vk-card:nth-child(3) { background: linear-gradient(180deg, var(--surface) 55%, var(--coral-soft) 100%); }
+.vk-participate > .vk-card:nth-child(1),
+.vk-participate > .vk-card:nth-child(2),
+.vk-participate > .vk-card:nth-child(3) { background: var(--surface); }
 .vk-home-steps .vk-card:hover { background: var(--surface); box-shadow: var(--shadow-sm); }
 .vk-home-steps .vk-card h3 { color: var(--green-800); }
 .vk-cta-card {
