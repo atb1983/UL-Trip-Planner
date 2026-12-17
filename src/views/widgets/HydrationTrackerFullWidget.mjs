@@ -1571,7 +1571,27 @@
       _htfpSecOpenSet(id, target.open === true);
     };
     slotEl.addEventListener('toggle', onToggle, true);
-    var repaint = function () { paint(); };
+    // ONE PAINT PER FRAME. One planner press announces on several of these
+    // signals; rebuilding the whole card for each one flashed and repeated the
+    // work. A host without rAF (Node suites) paints at once.
+    var repaintQueued = false;
+    var repaintFrame = null;
+    var repaint = function () {
+      if (repaintQueued) return;
+      repaintQueued = true;
+      var run = function () {
+        repaintQueued = false;
+        repaintFrame = null;
+        paint();
+      };
+      try {
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          repaintFrame = window.requestAnimationFrame(run);
+          return;
+        }
+      } catch (_) { /* no frame clock — paint now */ }
+      run();
+    };
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('td:meals-changed', repaint);
     }
@@ -1585,6 +1605,15 @@
     }
     slotEl.__htfpCleanup = function () {
       slotEl.__htfpLive = false;
+      if (repaintFrame != null) {
+        try {
+          if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+            window.cancelAnimationFrame(repaintFrame);
+          }
+        } catch (_) { /* the frame may already be gone */ }
+        repaintFrame = null;
+      }
+      repaintQueued = false;
       slotEl.removeEventListener('click', onClick);
       slotEl.removeEventListener('toggle', onToggle, true);
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {

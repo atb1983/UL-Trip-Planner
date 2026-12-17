@@ -1247,3 +1247,27 @@ test('a press shows up before the consumption store catches up', () => {
     if (before === undefined) delete globalThis.window; else globalThis.window = before;
   }
 });
+
+test('one page-level live subscription and one repaint per frame (2026-12-17)', () => {
+  // Performance audit HNP-01: every open used to add three listeners that were
+  // never removed, and each event repainted the dialog body synchronously.
+  const src = fs.readFileSync(new URL('./HydrationOnTrailDialog.mjs', import.meta.url), 'utf8');
+  assert.match(src, /function _wireOnTrailLive\(\)/,
+    'there is one page-level subscriber for the live signals');
+  assert.match(src, /if \(_onTrailLiveWired\) return;/,
+    'the subscriber binds once per load');
+  const openStart = src.indexOf('onOpen: function (overlay)');
+  const openEnd = src.indexOf('return api || null', openStart);
+  assert.ok(openStart > -1 && openEnd > openStart, 'precondition: the open handler is present');
+  const openBlock = src.slice(openStart, openEnd);
+  assert.equal(openBlock.indexOf("addEventListener('at:confirm-state-changed'"), -1,
+    'opening the dialog no longer binds a confirm-state listener of its own');
+  assert.equal(openBlock.indexOf("addEventListener('td:intake-changed'"), -1,
+    'opening the dialog no longer binds an intake listener of its own');
+  assert.equal(openBlock.indexOf("addEventListener('td:hnp-consumption-changed'"), -1,
+    'opening the dialog no longer binds a consumption listener of its own');
+  assert.match(openBlock, /_onTrailRepaint = repaint;/,
+    'the live subscriber repaints the current dialog');
+  assert.match(openBlock, /requestAnimationFrame\(run\)/,
+    'a burst of events paints once on the next frame');
+});

@@ -891,9 +891,6 @@ var CSS = ''
 
   // Live-sync for consumption changes: re-mount so the chip reflects the
   // latest toggles from the panel or full widget.
-  var _htConsumeDocWired = false;
-  var _htConsumeSlot = null;
-  var _htConsumeProps = null;
 
   /** Consumed / total count for a given dateISO, read from the store. */
   function _consumptionCountForToday(dateISO) {
@@ -1014,15 +1011,6 @@ var CSS = ''
     btn.addEventListener('click', function (e) {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
       _printConsumptionPdf(null);
-    });
-  }
-
-  // Live-sync: re-mount when the consumption store changes, so the chip stays
-  // in sync with toggles from the panel / full widget.
-  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !_htConsumeDocWired) {
-    _htConsumeDocWired = true;
-    document.addEventListener('td:hnp-consumption-changed', function () {
-      if (_htConsumeSlot) mountHydrationTrackerWidget(_htConsumeSlot, _htConsumeProps);
     });
   }
 
@@ -2015,8 +2003,6 @@ var CSS = ''
     // mount (Gear Pack pattern) — later mounts only update the target slot.
     _htHydSlot = slotEl;
     _htHydProps = props;
-    _htConsumeSlot = slotEl;
-    _htConsumeProps = props;
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !_htHydDocWired) {
       _htHydDocWired = true;
       document.addEventListener('td:hydration-changed', function () {
