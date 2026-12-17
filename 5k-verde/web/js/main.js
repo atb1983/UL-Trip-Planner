@@ -3211,9 +3211,14 @@ function bindField() {
 
       host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Edición</th><th>Fecha</th><th>Estado</th><th>Informe</th><th>Emails</th><th></th></tr></thead><tbody>${rows.map(({ kind, ev }) => {
         const url = `/5k-verde/events/${encodeURIComponent(ev.editionNumber)}?courseSlug=${encodeURIComponent(ev.courseSlug || course || '')}`;
+        const evCourse = ev.courseSlug || course || '';
         const actions = kind === 'pending'
-          ? `<div class="vk-actions" style="gap:.4rem;"><button class="vk-btn vk-btn--sm vk-btn-primary" type="button" data-review-pending="${esc(ev.editionNumber)}" data-review-course="${esc(ev.courseSlug || course || '')}">Revisar</button></div>`
-          : `<a class="vk-btn vk-btn--sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Ver</a>`;
+          ? `<div class="vk-actions" style="gap:.4rem;"><button class="vk-btn vk-btn--sm vk-btn-primary" type="button" data-review-pending="${esc(ev.editionNumber)}" data-review-course="${esc(evCourse)}">Revisar</button></div>`
+          : `<div class="vk-actions" style="gap:.4rem;flex-wrap:wrap;">
+              <button class="vk-btn vk-btn--sm" type="button" data-generate-report="${esc(ev.editionNumber)}" data-course="${esc(evCourse)}">Generar informe</button>
+              <button class="vk-btn vk-btn--sm" type="button" data-send-emails="${esc(ev.editionNumber)}" data-course="${esc(evCourse)}">Enviar emails</button>
+              <a class="vk-btn vk-btn--sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Ver</a>
+            </div>`;
         return `<tr><td>#${esc(ev.editionNumber)}</td><td>${esc(fmtDate(ev.date))}</td><td>${statusCell(kind)}</td><td>${markCell(kind, ev, 'report', 'Informe')}</td><td>${markCell(kind, ev, 'emails', 'Emails')}</td><td>${actions}</td></tr>`;
       }).join('')}</tbody></table></div>`;
 
@@ -3226,6 +3231,64 @@ function bindField() {
         setAdminPublishReviewMode(true);
         if (!same) toast(`Revisando borrador local (#${d.editionNumber || '—'}). La quedada pendiente #${ed} se aprobó desde otro dispositivo; recarga la lista tras aprobarla.`);
         setTimeout(() => $('admin-publish-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+      }));
+
+      host.querySelectorAll('[data-generate-report]').forEach((btn) => btn.addEventListener('click', async () => {
+        const editionNumber = Number(btn.getAttribute('data-generate-report'));
+        const courseSlug = btn.getAttribute('data-course') || adminCourseSlug() || '';
+        const ok = await showDialog({
+          title: 'Generar informe',
+          message: `¿Generar la noticia/informe de la edición #${editionNumber}?`,
+          confirmText: 'Generar informe',
+          cancelText: 'Cancelar',
+        });
+        if (!ok) return;
+        btn.disabled = true;
+        try {
+          const csrf = await getCsrf();
+          const res = await fetch('/api/5k-verde/admin/news/generate-report', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+            body: JSON.stringify({ editionNumber, courseSlug }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 401 || data.error === 'UNAUTHORIZED') { setFieldToken('', ''); toast('Sesión caducada. Vuelve a iniciar sesión.'); return; }
+          if (!res.ok) throw new Error(data.error || 'REPORT_FAILED');
+          markPostAction(courseSlug, editionNumber, 'report');
+          toast(`Informe generado: ${data.post?.title || `Edición #${editionNumber}`}.`);
+          void renderAdminPublishedList(_adminPendingEventsCache);
+        } catch (err) {
+          toast(`No se pudo generar el informe (${err?.message || 'error'}).`);
+        } finally { btn.disabled = false; }
+      }));
+
+      host.querySelectorAll('[data-send-emails]').forEach((btn) => btn.addEventListener('click', async () => {
+        const editionNumber = Number(btn.getAttribute('data-send-emails'));
+        const courseSlug = btn.getAttribute('data-course') || adminCourseSlug() || '';
+        const ok = await showDialog({
+          title: 'Enviar emails',
+          message: `¿Enviar los emails de resultados a los finishers de la edición #${editionNumber}?`,
+          confirmText: 'Enviar emails',
+          cancelText: 'Cancelar',
+        });
+        if (!ok) return;
+        btn.disabled = true;
+        try {
+          const csrf = await getCsrf();
+          const res = await fetch('/api/5k-verde/admin/events/notify-results', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+            body: JSON.stringify({ editionNumber, courseSlug }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 401 || data.error === 'UNAUTHORIZED') { setFieldToken('', ''); toast('Sesión caducada. Vuelve a iniciar sesión.'); return; }
+          if (!res.ok) throw new Error(data.error || 'EMAIL_FAILED');
+          markPostAction(courseSlug, editionNumber, 'emails');
+          toast(`Emails enviados: ${Number(data.sent) || 0}.`);
+          void renderAdminPublishedList(_adminPendingEventsCache);
+        } catch (err) {
+          toast(`No se pudieron enviar los emails (${err?.message || 'error'}).`);
+        } finally { btn.disabled = false; }
       }));
 
       refreshPostActionState();
@@ -3394,7 +3457,9 @@ function bindField() {
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 || data.error === 'UNAUTHORIZED') { setFieldToken('', ''); if (msg) msg.textContent = 'Sesión caducada. Vuelve a iniciar sesión como admin.'; return; }
       if (!res.ok) { if (msg) msg.textContent = data.error === 'NOT_FOUND' ? 'Sube los resultados antes de generar el informe.' : 'No se pudo generar el informe.'; return; }
+      markPostAction(adminCourseSlug() || '', editionNumber, 'report');
       if (msg) msg.textContent = `Informe generado: ${data.post?.title || `Edición #${editionNumber}`}.`;
+      void renderAdminPublishedList(_adminPendingEventsCache);
     } catch { if (msg) msg.textContent = 'No se pudo generar el informe.'; }
   });
   $('publish-send-emails')?.addEventListener('click', async () => {
@@ -3411,7 +3476,9 @@ function bindField() {
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 || data.error === 'UNAUTHORIZED') { setFieldToken('', ''); if (msg) msg.textContent = 'Sesión caducada. Vuelve a iniciar sesión como admin.'; return; }
       if (!res.ok) { if (msg) msg.textContent = data.error === 'NOT_FOUND' ? 'Sube los resultados antes de enviar emails.' : 'No se pudieron enviar los emails.'; return; }
+      markPostAction(adminCourseSlug() || '', editionNumber, 'emails');
       if (msg) msg.textContent = `Emails enviados: ${Number(data.sent) || 0}.`;
+      void renderAdminPublishedList(_adminPendingEventsCache);
     } catch { if (msg) msg.textContent = 'No se pudieron enviar los emails.'; }
   });
   const simulateBtn = $('simulate-event');
