@@ -2273,22 +2273,12 @@ function renderAdminPublishSummary() {
       if (['admin-publish-edition', 'publish-generate-report', 'publish-send-emails'].includes(el.id)) return;
       el.disabled = lockedPost;
     });
-    const postNote = postActions.querySelector('[data-publish-lock-note]');
-    if (lockedPost) {
-      if (!postNote) {
-        const note = document.createElement('p');
-        note.className = 'vk-help';
-        note.dataset.publishLockNote = '1';
-        note.innerHTML = '<span class="vk-recap-pill is-warn">Borrador local</span> Exportar WhatsApp usa el borrador local. Informe y emails usan la edición seleccionada.';
-        postActions.insertBefore(note, postActions.querySelector('.vk-form') || postActions.firstChild);
-      }
-    } else {
-      postActions.querySelectorAll('[data-publish-lock-note]').forEach((n) => n.remove());
-    }
+    postActions.querySelectorAll('[data-publish-lock-note]').forEach((n) => n.remove());
   }
   const uploadBtn = $('publish-upload');
   if (uploadBtn) {
     if (d.publishedAt) { uploadBtn.disabled = true; uploadBtn.textContent = 'Publicado'; }
+    else if (isDraftSubmitted(d) && !d.publishedAt && isAdminField()) { uploadBtn.disabled = false; uploadBtn.textContent = 'Aprobar y publicar'; }
     else { uploadBtn.textContent = 'Enviar para aprobación'; }
   }
   const reviewBtn = $('admin-publish-review');
@@ -2387,9 +2377,9 @@ function renderPublishSummary() {
       adminPublishMsg.className = 'vk-publish-status';
       adminPublishMsg.hidden = true;
     } else if (submitted) {
-      adminPublishMsg.hidden = false;
-      adminPublishMsg.className = 'vk-publish-status is-warn';
-      adminPublishMsg.innerHTML = `<span class="vk-recap-pill is-warn">En revisión</span> <span>Pendiente de aprobación del admin.</span>`;
+      adminPublishMsg.hidden = true;
+      adminPublishMsg.className = 'vk-publish-status';
+      adminPublishMsg.textContent = '';
     } else {
       adminPublishMsg.textContent = '';
       adminPublishMsg.className = 'vk-publish-status';
@@ -3015,13 +3005,53 @@ function bindField() {
     const msg = $('admin-publish-msg');
     const btn = $('publish-upload');
     const d = loadDraft();
+    const admin = isAdminField();
+    const pendingApproval = isDraftSubmitted(d) && !d.publishedAt;
+
+    if (admin && pendingApproval) {
+      const ok = await showDialog({
+        title: 'Aprobar y publicar',
+        message: `¿Aprobar y publicar la edición #${d.editionNumber || '—'}? Pasará a ser visible en resultados públicos.`,
+        confirmText: 'Aprobar y publicar',
+        cancelText: 'Cancelar',
+      });
+      if (!ok) return;
+      if (btn) btn.disabled = true;
+      if (msg) { msg.className = 'vk-publish-status'; msg.hidden = false; msg.textContent = 'Aprobando y publicando…'; }
+      try {
+        const csrf = await getCsrf();
+        const res = await fetch('/api/5k-verde/admin/events/approve', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+          body: JSON.stringify({ editionNumber: Number(d.editionNumber), courseSlug: d.courseSlug || adminCourseSlug() || '' }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'APPROVE_FAILED');
+        const nd = loadDraft();
+        nd.publishedAt = new Date().toISOString();
+        nd.pendingReview = false;
+        nd.pendingSync = false;
+        saveDraft(nd);
+        renderDraft();
+        void loadPendingServerEvents();
+        void renderAdminPublishedList();
+        if (msg) { msg.hidden = false; msg.className = 'vk-publish-status is-ok'; msg.innerHTML = `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Aprobado y publicado</span> Los resultados ya están en la web.`; }
+        toast('Quedada aprobada y publicada.');
+        playBeep('done');
+      } catch (err) {
+        if (msg) { msg.hidden = false; msg.className = 'vk-publish-status is-warn'; msg.textContent = `No se pudo aprobar: ${err?.message || 'error'}`; }
+        toast('No se pudo aprobar la quedada.');
+      }
+      if (btn) btn.disabled = false;
+      return;
+    }
+
     if (!lastPublishPackage || lastPublishPackage.draftSignature !== publishDraftSignature(d)) {
-      if (msg) msg.textContent = 'Valida los datos antes de publicar.';
+      if (msg) msg.textContent = 'Valida los datos antes de enviar.';
       renderPublishSummary();
       return;
     }
     const warningCount = lastPublishPackage.warnings.length;
-    const admin = isAdminField();
     const ok = await showDialog({
       title: 'Enviar para aprobación',
       message: warningCount
