@@ -1619,7 +1619,7 @@ function renderArrivalTable(d) {
     const runnerCell = isNoQr
       ? `<span class="vk-help">Sin QR / desconocido <button class="vk-btn" type="button" data-unmark-unknown="${index}" style="padding:.2rem .5rem;min-height:32px;">Deshacer</button></span>`
       : `<input class="vk-cell-input" type="text" list="known-runners" value="${esc(runner)}" placeholder="Pendiente" data-edit-field="runnerId" aria-label="Corredor llegada ${index + 1}">`;
-    return `<tr data-row-index="${index}"><td><input class="vk-cell-input vk-cell-input--pos" type="number" min="1" max="${Math.max(1, d.finishers.length)}" value="${esc(f.position)}" data-edit-field="position" aria-label="Posición llegada ${index + 1}"></td><td><input class="vk-cell-input vk-cell-input--time" type="text" inputmode="numeric" value="${esc(fmtTime(Number(f.timeSeconds) || 0))}" data-edit-field="timeSeconds" aria-label="Tiempo llegada ${index + 1}"></td><td>${esc(fmtTime(split))}</td><td>${runnerCell}</td><td><input class="vk-cell-input vk-cell-input--token" type="text" value="${esc(f.tokenCode || '')}" data-edit-field="tokenCode" aria-label="Token llegada ${index + 1}"></td><td><div class="vk-actions" style="gap:.35rem;flex-wrap:nowrap;">${unknownBtn}<button class="vk-btn" type="button" data-remove-pos="${f.position}">Quitar</button></div></td></tr>`;
+    return `<tr data-row-index="${index}"><td>${esc(f.position)}</td><td><input class="vk-cell-input vk-cell-input--time" type="text" inputmode="numeric" value="${esc(fmtTime(Number(f.timeSeconds) || 0))}" data-edit-field="timeSeconds" aria-label="Tiempo llegada ${index + 1}"></td><td>${esc(fmtTime(split))}</td><td>${runnerCell}</td><td><input class="vk-cell-input vk-cell-input--token" type="text" value="${esc(f.tokenCode || '')}" data-edit-field="tokenCode" aria-label="Token llegada ${index + 1}"></td><td><div class="vk-actions" style="gap:.35rem;flex-wrap:nowrap;">${unknownBtn}<button class="vk-btn" type="button" data-remove-pos="${f.position}">Quitar</button></div></td></tr>`;
   }).join('');
   host.innerHTML = `<p class="vk-help" id="pending-summary">${pending ? `${pending} llegada(s) pendiente(s) de asignar. Escanea el QR o escribe el ID; si no tiene QR, marca “Sin QR”.` : 'Todas las llegadas están asignadas o marcadas como sin QR.'}</p><div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Parcial</th><th>Runner</th><th>Token</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">Sin llegadas.</td></tr>'}</tbody></table></div>`;
 
@@ -1630,17 +1630,7 @@ function renderArrivalTable(d) {
     const nd = loadDraft();
     const f = nd.finishers[index];
     if (!f) return;
-    if (field === 'position') {
-      const newPos = Number(input.value);
-      if (!Number.isInteger(newPos) || newPos < 1 || newPos > nd.finishers.length) {
-        void showDialog({ title: 'Posición inválida', message: `Elige una posición entre 1 y ${nd.finishers.length}.`, confirmText: 'Aceptar', showCancel: false });
-        renderDraft();
-        return;
-      }
-      const [item] = nd.finishers.splice(index, 1);
-      nd.finishers.splice(newPos - 1, 0, item);
-      nd.finishers = nd.finishers.map((row, i) => ({ ...row, position: i + 1 }));
-    } else if (field === 'timeSeconds') {
+    if (field === 'timeSeconds') {
       const seconds = parseTimeInput(input.value);
       if (seconds === null) {
         void showDialog({ title: 'Tiempo inválido', message: 'Escribe el tiempo como mm:ss (por ejemplo 18:30) o en segundos.', confirmText: 'Aceptar', showCancel: false });
