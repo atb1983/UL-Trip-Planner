@@ -498,12 +498,13 @@ a:hover { color: var(--green-950); }
 .vk-main > section.vk-card:nth-of-type(3n):not(.vk-hero):not(.vk-grid):not(.vk-cta-card):not(.vk-profile-hero):not(.vk-tab-panel) { border-top-color: var(--line-strong); }
 .vk-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .vk-stat-card { padding: 1rem 1rem 0.95rem; display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
-.vk-stat-card .vk-stat-label { margin: 0; font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: .45rem; }
-.vk-stat-card .vk-stat-icon { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: var(--brand-soft); color: var(--brand); flex: 0 0 auto; }
+.vk-stat-card .vk-stat-label { margin: 0; font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); display: flex; align-items: flex-start; gap: .45rem; min-height: 2.2em; }
+.vk-stat-card .vk-stat-icon { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: var(--brand-soft); color: var(--brand); flex: 0 0 auto; margin-top: -.1rem; }
 .vk-stat-card .vk-stat-icon .vk-icon { width: 15px; height: 15px; }
 .vk-stat-card .vk-stat-icon svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .vk-stat-value {
-  margin-top: 0.1rem;
+  margin-top: auto;
+  padding-top: .25rem;
   font-size: clamp(1.6rem, 3.8vw, 2rem);
   font-weight: 800;
   line-height: 1.05;
