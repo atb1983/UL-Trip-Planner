@@ -89,6 +89,8 @@ function currentCourseSlug() {
   const parts = location.pathname.split('/').filter(Boolean);
   const i = parts.indexOf('course');
   if (i >= 0 && parts[i + 1]) return parts[i + 1];
+  const q = new URLSearchParams(location.search).get('courseSlug');
+  if (q) return q.trim().toLowerCase();
   return DEFAULT_COURSE_SLUG;
 }
 function courseBase(slug = currentCourseSlug()) { return `/5k-verde/course/${encodeURIComponent(slug)}`; }
@@ -214,7 +216,7 @@ async function loadEvents() {
     const rows = data.results || [];
     tbody.innerHTML = rows.length ? rows.map((ev) => {
       const date = String(ev.date).slice(0,10);
-      const url = `/5k-verde/results/${date}/`;
+      const url = `/5k-verde/events/${encodeURIComponent(ev.editionNumber)}?courseSlug=${encodeURIComponent(currentCourseSlug())}`;
       const male = ev.maleFirstFinisher ? `${esc(ev.maleFirstFinisher.name)} ${fmtTime(ev.maleFirstFinisher.timeSeconds)}` : '—';
       const female = ev.femaleFirstFinisher ? `${esc(ev.femaleFirstFinisher.name)} ${fmtTime(ev.femaleFirstFinisher.timeSeconds)}` : '—';
       return `<tr class="vk-row-link" data-event-url="${esc(url)}"><td><a href="${esc(url)}">${ev.editionNumber}</a></td><td>${esc(fmtDate(ev.date))}</td><td>${ev.finishersCount}</td><td>${ev.volunteersCount}</td><td>${male}</td><td>${female}</td></tr>`;
