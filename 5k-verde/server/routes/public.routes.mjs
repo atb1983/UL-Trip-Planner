@@ -1,6 +1,5 @@
 import express from 'express';
 import fs from 'node:fs';
-import mongoose from 'mongoose';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -15,6 +14,7 @@ import { courseConfigSchema } from '../schemas/course-config.schemas.mjs';
 import { nextMilestone, milestone } from '../services/stats.service.mjs';
 import { isValidCalendarDate } from '../schemas/sync.schemas.mjs';
 import { newsRepo } from '../repositories/news.repo.mjs';
+import { getFiveKReadyState } from '../db.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const courseConfigPath = path.resolve(__dirname, '../../data/course-config.json');
@@ -142,7 +142,7 @@ export function createPublicRoutes(deps = {}) {
     res.json({
       ok: true,
       service: '5k-verde',
-      db: dbStates[mongoose.connection.readyState] || 'unknown',
+      db: dbStates[getFiveKReadyState()] || 'unknown',
     });
   });
 

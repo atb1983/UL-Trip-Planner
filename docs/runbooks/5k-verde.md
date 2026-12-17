@@ -4,6 +4,7 @@
 
 - Pages: `/5k-verde`
 - API: `/api/5k-verde`
+- Database: `5k-verde` (separate from Trip Dialed; override with `FIVEK_VERDE_MONGO_DB`)
 - Collections: `fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`, `fivek_verde_rate_limits` (only with shared limiter store)
 - Course content: `5k-verde/data/course-config.json`
 - Spec: `docs/5k-verde-spec.md`
@@ -25,6 +26,9 @@ EMAIL_API_KEY=<email provider key>
 EMAIL_FROM="5K Verde <no-reply@example.com>"
 NODE_ENV=production
 APP_BASE_URL=https://trip-dialed-app.onrender.com
+
+# Optional: 5K Verde database name. Defaults to 5k-verde (separate from Trip Dialed).
+# FIVEK_VERDE_MONGO_DB=5k-verde
 
 # Optional: Apple Wallet pass (.pkpass). Requires openssl on the server.
 FIVEK_VERDE_APPLE_PASS_TYPE_ID=pass.com.example.5kverde
@@ -48,6 +52,7 @@ FIVEK_VERDE_AUDIT_RETENTION_DAYS=180
 ```
 
 Notes:
+- 5K Verde uses its own MongoDB database (`5k-verde` by default) on the same MongoDB deployment as Trip Dialed. It does not read or write Trip Dialed collections. `FIVEK_VERDE_MONGO_DB` overrides the database name.
 - `FIVEK_VERDE_ADMIN_EMAIL` is not read; use `FIVEK_VERDE_VOLUNTEER_EMAIL` (fallback: `ADMIN_EMAIL`).
 - Field login needs `FIVEK_VERDE_VOLUNTEER_PIN` and/or `FIVEK_VERDE_ADMIN_PIN`. If both are missing, `/api/5k-verde/volunteer-auth/verify` returns `503 FIELD_AUTH_NOT_CONFIGURED` and the page shows that message. Add a PIN to `.env` and restart the server.
 - If `TURNSTILE_SECRET_KEY` or `TURNSTILE_SITE_KEY` is missing in production, register/forgot-password/volunteer fail closed. In local development, if the secret is set but `TURNSTILE_SITE_KEY` is missing, `/api/5k-verde/config` exposes Cloudflare's test site key (`1x00000000000000000000AA`) so the widget renders, and server verification is skipped for that half-configured development mode. Production requires both real keys.
@@ -81,6 +86,19 @@ node scripts/smoke-5k-verde.mjs https://trip-dialed-app.onrender.com
 6. Password reset check: request a reset from `/5k-verde/forgot-password` using runner ID or email, open the emailed link, set a new password, and confirm the old session is invalidated. In local development without `APP_BASE_URL`, the link uses the request host.
 
 ## 3. Common operations
+
+### Move existing 5K data to the dedicated database
+
+5K Verde now uses its own `5k-verde` database. To copy existing `fivek_verde_*` collections from the old Trip Dialed database (for example `trip-planner` or `trip-planner-dev`), run the idempotent migration script once before or after deploy:
+
+```bash
+# Preview counts first
+node 5k-verde/scripts/migrate-to-own-db.mjs --mongo "$MONGO_URI" --source-db trip-planner --dry-run
+# Copy documents (upserts by _id; safe to rerun)
+node 5k-verde/scripts/migrate-to-own-db.mjs --mongo "$MONGO_URI" --source-db trip-planner
+```
+
+The target defaults to `5k-verde` (or `FIVEK_VERDE_MONGO_DB`). The script refuses to copy when source and target are the same database.
 
 ### Correct a published event
 

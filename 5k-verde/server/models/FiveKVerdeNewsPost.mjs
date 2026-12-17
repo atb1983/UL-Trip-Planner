@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { getFiveKConnection } from '../db.mjs';
 
 const schema = new mongoose.Schema({
   courseSlug: { type: String, default: 'ciudad-real-playa-park', trim: true, index: true },
@@ -14,4 +15,5 @@ const schema = new mongoose.Schema({
 schema.index({ published: 1, publishedAt: -1 });
 schema.index({ editionNumber: 1, kind: 1 });
 
-export const FiveKVerdeNewsPost = mongoose.models.FiveKVerdeNewsPost || mongoose.model('FiveKVerdeNewsPost', schema, 'fivek_verde_news_posts');
+const fiveKConnection = getFiveKConnection();
+export const FiveKVerdeNewsPost = fiveKConnection.models.FiveKVerdeNewsPost || fiveKConnection.model('FiveKVerdeNewsPost', schema, 'fivek_verde_news_posts');

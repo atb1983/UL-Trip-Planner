@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { getFiveKConnection } from '../db.mjs';
 
 const schema = new mongoose.Schema({
   runnerId: { type: String, required: true, unique: true, trim: true, minlength: 3, maxlength: 20, match: /^[a-zA-Z0-9_-]+$/ },
@@ -27,4 +28,5 @@ const schema = new mongoose.Schema({
 schema.index({ email: 1 });
 schema.index({ simulated: 1 });
 
-export const FiveKVerdeUser = mongoose.models.FiveKVerdeUser || mongoose.model('FiveKVerdeUser', schema, 'fivek_verde_users');
+const fiveKConnection = getFiveKConnection();
+export const FiveKVerdeUser = fiveKConnection.models.FiveKVerdeUser || fiveKConnection.model('FiveKVerdeUser', schema, 'fivek_verde_users');

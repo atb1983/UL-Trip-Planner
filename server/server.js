@@ -738,6 +738,10 @@ async function setupAuthentication() {
     dotenv.config({ path: path.join(__dirname, '../5k-verde/.env'), override: false });
     const fiveKVerdeUrl = require('url').pathToFileURL(path.join(__dirname, '../5k-verde/server/index.mjs')).href;
     const fiveKVerdeEmailUrl = require('url').pathToFileURL(path.join(__dirname, '../5k-verde/server/services/email.service.mjs')).href;
+    const fiveKVerdeDbUrl = require('url').pathToFileURL(path.join(__dirname, '../5k-verde/server/db.mjs')).href;
+    const { connectFiveKDatabase, getFiveKDbName } = await import(fiveKVerdeDbUrl);
+    await connectFiveKDatabase(runtimeConfig.mongoUri, process.env);
+    bootLog('DB', `5K Verde database: "${getFiveKDbName(process.env)}"`);
     const { createFiveKVerdeApiRouter, createFiveKVerdePagesRouter } = await import(fiveKVerdeUrl);
     const { buildPasswordResetEmail, buildVolunteerEmail } = await import(fiveKVerdeEmailUrl);
     app.use('/api/5k-verde', createFiveKVerdeApiRouter({

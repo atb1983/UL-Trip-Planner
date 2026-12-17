@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { getFiveKConnection } from '../db.mjs';
 
 const schema = new mongoose.Schema({
   actorType: { type: String, enum: ['volunteer', 'admin', 'system'], required: true },
@@ -13,4 +14,5 @@ const schema = new mongoose.Schema({
 schema.index({ createdAt: -1 });
 schema.index({ targetType: 1, targetId: 1 });
 
-export const FiveKVerdeAuditLog = mongoose.models.FiveKVerdeAuditLog || mongoose.model('FiveKVerdeAuditLog', schema, 'fivek_verde_audit_logs');
+const fiveKConnection = getFiveKConnection();
+export const FiveKVerdeAuditLog = fiveKConnection.models.FiveKVerdeAuditLog || fiveKConnection.model('FiveKVerdeAuditLog', schema, 'fivek_verde_audit_logs');

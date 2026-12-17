@@ -2,8 +2,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express from 'express';
-import mongoose from 'mongoose';
 import { createFiveKVerdeApiRouter, createFiveKVerdePagesRouter } from './index.mjs';
+import { connectFiveKDatabase, getFiveKDbName } from './db.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '../..');
@@ -43,8 +43,8 @@ app.use('/5k-verde', createFiveKVerdePagesRouter({}));
 app.get('/healthz', (_req, res) => res.status(200).json({ ok: true, app: '5k-la-vuelta-verde' }));
 
 if (mongoUri) {
-  await mongoose.connect(mongoUri);
-  console.log('[5K] Mongo connected');
+  await connectFiveKDatabase(mongoUri, process.env);
+  console.log(`[5K] Mongo connected (database: ${getFiveKDbName(process.env)})`);
 } else {
   console.warn('[5K] MONGO_URI missing; DB features unavailable');
 }
