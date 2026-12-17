@@ -6719,19 +6719,26 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       }
       oldGroup.parentNode.replaceChild(newGroup, oldGroup);
     } catch (_) { return false; }
-    if (wasFocused && newGroup.querySelectorAll) {
+    if (wasFocused) {
       try {
-        var rows = newGroup.querySelectorAll('[data-gp-item], [data-gp-missing]') || [];
-        for (var i = 0; i < rows.length; i++) {
-          var r = rows[i];
-          if (!r || !r.getAttribute) continue;
-          var hit = (oldItemAttr && r.getAttribute('data-gp-item') === oldItemAttr)
-            || (oldMissingAttr && r.getAttribute('data-gp-missing') === oldMissingAttr);
-          if (!hit) continue;
-          if (oldKeyAttr && r.getAttribute('data-gp-key') !== oldKeyAttr) continue;
-          var ctl = r.querySelector ? r.querySelector('[data-gp-cb], [data-gp-cb-pack]') : null;
-          if (ctl && ctl.focus) { try { ctl.focus(); } catch (_) {} }
-          break;
+        if (!oldItemAttr && !oldMissingAttr) {
+          // A group-level press (the header's Pack all button) keeps focus on
+          // the replacement group's own button.
+          var pbtn = newGroup.querySelector ? newGroup.querySelector('.gp-pack-btn[data-gp-pack-cat]') : null;
+          if (pbtn && pbtn.focus) { try { pbtn.focus(); } catch (_) {} }
+        } else if (newGroup.querySelectorAll) {
+          var rows = newGroup.querySelectorAll('[data-gp-item], [data-gp-missing]') || [];
+          for (var i = 0; i < rows.length; i++) {
+            var r = rows[i];
+            if (!r || !r.getAttribute) continue;
+            var hit = (oldItemAttr && r.getAttribute('data-gp-item') === oldItemAttr)
+              || (oldMissingAttr && r.getAttribute('data-gp-missing') === oldMissingAttr);
+            if (!hit) continue;
+            if (oldKeyAttr && r.getAttribute('data-gp-key') !== oldKeyAttr) continue;
+            var ctl = r.querySelector ? r.querySelector('[data-gp-cb], [data-gp-cb-pack]') : null;
+            if (ctl && ctl.focus) { try { ctl.focus(); } catch (_) {} }
+            break;
+          }
         }
       } catch (_) {}
     }
@@ -12363,7 +12370,52 @@ function _mountGearPackWidgetInner(slotEl, props) {
           });
           var pAnyUnpacked = categoryResult.anyUnpacked;
           _capturePackSnapshot();
-          mountGearPackWidget(slotEl, props);
+          // A category with no recommendation rows changes only its own group.
+          // Rebuild that group in place instead of the whole card; a category
+          // that promotes recommendations keeps the full mount so the promoted
+          // rows and their new category are drawn from fresh state.
+          var _catPatched = false;
+          if (packCatRecs.length === 0 && categoryResult) {
+            try {
+              _catPatched = _gpPatchToggleCategoryGroup(packCatBtn, {
+                categorized: categorized,
+                missingItems: missingItems,
+                packed: categoryResult.checklist || packed,
+                wxCtx: wxCtx,
+                draft: draft,
+                currentStrategy: currentStrategy,
+                slotFilter: _slotFilter,
+                removedRecs: _removedRecs,
+                t: _tGp,
+                canCreateCloset: _gpCanCreateCloset()
+              });
+            } catch (_) { _catPatched = false; }
+          }
+          if (_catPatched) {
+            try {
+              packed = categoryResult.checklist || packed;
+              packedKeys = _packedKeySet(packed);
+              packedCount = 0;
+              for (var _cpI = 0; _cpI < filtered.length; _cpI++) {
+                if (filtered[_cpI] && _packedKeyHas(packedKeys, filtered[_cpI]._name)) packedCount++;
+              }
+              progress = gearPackChecklistProgress();
+              var _cpCarry = 0;
+              for (var _cpW = 0; _cpW < filtered.length; _cpW++) {
+                var _cpIt = filtered[_cpW];
+                if (!_cpIt || !_packedKeyHas(packedKeys, _cpIt._name)) continue;
+                var _cpType = _wtType(_cpIt);
+                if ((wornState[_checklistKeyFor(wornState, _cpIt._name)] === true) || _cpType === 'worn') continue;
+                _cpCarry += Number(_cpIt.weight || 0);
+              }
+              carryWt = _cpCarry;
+              _updateMobileBar(progress.packed, progress.total, carryWt, slotEl);
+              slotEl.__gpPaintedGen = gearPackListGeneration();
+              slotEl.__gpPatchedSinceMount = true;
+            } catch (_) { /* the next full paint still states the totals */ }
+          } else {
+            mountGearPackWidget(slotEl, props);
+          }
           _refreshSideWidgets();
           if (window.globalShowToast) {
             window.globalShowToast(pAnyUnpacked ? '\u2713 Category packed' : '\uD83D\uDD04 Category unpacked',
