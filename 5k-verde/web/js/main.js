@@ -490,26 +490,24 @@ async function loadCourse() {
     if (overviewTitle && cfg.course?.name) overviewTitle.textContent = cfg.course.name;
     if (overviewText && cfg.course) {
       const c = cfg.course;
-      const parts = [];
-      if (c.distanceKm) parts.push(`${c.distanceKm} km`);
-      if (c.laps) parts.push(c.laps === 1 ? 'una sola vuelta' : `${c.laps} vueltas`);
-      if (c.terrain) parts.push(c.terrain);
-      if (c.surface && c.surface !== c.terrain) parts.push(c.surface);
-      const seen = new Set();
-      const uniq = parts.filter((p) => { const k = String(p).toLowerCase().trim(); if (seen.has(k)) return false; seen.add(k); return true; });
-      if (uniq.length) overviewText.textContent = uniq.join(' · ');
+      if (c.summary) {
+        overviewText.textContent = c.summary;
+      } else {
+        const parts = [];
+        if (c.terrain) parts.push(c.terrain);
+        if (c.surface && c.surface !== c.terrain) parts.push(c.surface);
+        const seen = new Set();
+        const uniq = parts.filter((p) => { const k = String(p).toLowerCase().trim(); if (seen.has(k)) return false; seen.add(k); return true; });
+        if (uniq.length) overviewText.textContent = uniq.join(' · ');
+      }
     }
     const infoName = $('course-info-name');
     if (infoName && cfg.course?.name) infoName.textContent = cfg.course.name;
     const infoWhere = $('course-info-where');
     if (infoWhere) {
       const start = cfg.gettingThere?.start || cfg.course?.name || '';
-      infoWhere.textContent = start ? `${start}. Consulta el mapa y “Cómo llegar” para más detalles.` : 'Consulta el mapa y la sección “Cómo llegar”.';
-    }
-    const infoCoffee = $('course-info-coffee');
-    if (infoCoffee) {
-      const coffee = cfg.postRunCoffee?.name ? `${cfg.postRunCoffee.name}. ${cfg.postRunCoffee.text || ''}`.trim() : (cfg.postRunCoffee?.text || '');
-      infoCoffee.textContent = coffee || 'Consulta la información del recorrido para el punto de encuentro después del 5K.';
+      const place = String(start).split('.')[0].trim();
+      infoWhere.textContent = place ? `${place}. Consulta el mapa y “Cómo llegar” para más detalles.` : 'Consulta el mapa y la sección “Cómo llegar”.';
     }
     const nextText = $('course-next-text');
     if (nextText) {
@@ -520,11 +518,12 @@ async function loadCourse() {
       next.setHours(9,0,0,0);
       next.setDate(now.getDate() + daysUntilSat);
       const when = next.toLocaleDateString('es-ES', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
-      let text = `Próximo 5K La Vuelta Verde: ${when} a las 9:00.`;
+      const whenLabel = when.charAt(0).toUpperCase() + when.slice(1);
+      let text = `${whenLabel} · 9:00`;
       try {
         const news = await fetchJson(`/api/5k-verde/news?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
         const st = news.status || {};
-        if (st.state === 'cancelled') text = `Próximo 5K La Vuelta Verde (${when} 9:00): CANCELADO. ${st.message || ''}`.trim();
+        if (st.state === 'cancelled') text = `Cancelado · ${whenLabel} · 9:00. ${st.message || ''}`.trim();
         else if (st.state === 'ongoing') text = `Evento en curso. ${st.message || ''}`.trim();
       } catch { /* keep default */ }
       nextText.textContent = text;
@@ -560,7 +559,9 @@ async function loadCourse() {
     }
     if (latestBody) {
       const ev = rows[0];
-      latestBody.innerHTML = ev ? `<p><a href="/5k-verde/results/${String(ev.date).slice(0,10)}/">Edición #${ev.editionNumber}</a> · ${fmtDate(ev.date)} · ${ev.finishersCount} finishers · ${ev.volunteersCount} voluntarios</p>` : '<p>No hay resultados todavía.</p>';
+      const latestSection = latestBody.closest('#latest-results');
+      if (latestSection) latestSection.hidden = !ev;
+      latestBody.innerHTML = ev ? `<p><a href="/5k-verde/results/${String(ev.date).slice(0,10)}/">Edición #${ev.editionNumber}</a> · ${fmtDate(ev.date)} · ${ev.finishersCount} finishers · ${ev.volunteersCount} voluntarios</p>` : '';
     }
   } catch {
     if (latestBody) latestBody.textContent = 'No se pudo cargar.';
