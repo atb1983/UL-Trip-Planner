@@ -2788,6 +2788,7 @@ function bindField() {
   $('tab-admin')?.addEventListener('click', () => {
     setFieldTab('admin');
     loadAuditLogs();
+    void loadPendingServerEvents();
   });
   $('tab-timer')?.addEventListener('click', () => setFieldSubTab('timer'));
   $('tab-arrivals')?.addEventListener('click', () => setFieldSubTab('arrivals'));
@@ -3069,6 +3070,17 @@ function bindField() {
       const events = Array.isArray(data.events) ? data.events : [];
       const count = $('admin-pending-count');
       if (count) { count.textContent = events.length ? String(events.length) : ''; count.style.display = events.length ? '' : 'none'; }
+      const approvalEl = $('admin-pending-approval');
+      if (approvalEl) {
+        if (events.length) { approvalEl.hidden = false; approvalEl.innerHTML = `<span class="vk-warning-count">Pendiente de aprobación</span> ${events.length} quedada(s) pendiente(s) de revisar.`; }
+        else { renderAdminPendingApproval(); }
+      }
+      const tabBtn = $('tab-admin');
+      if (tabBtn) {
+        let badge = tabBtn.querySelector('.vk-tab-badge');
+        if (events.length) { if (!badge) { badge = document.createElement('span'); badge.className='vk-tab-badge'; tabBtn.appendChild(badge);} badge.textContent=String(events.length); badge.hidden=false; tabBtn.classList.add('has-pending'); }
+        else { renderAdminPendingApproval(); }
+      }
       if (msg) msg.textContent = events.length ? `${events.length} pendiente(s) de aprobación.` : 'No hay quedadas pendientes de aprobación.';
       if (!host) return;
       if (!events.length) { host.innerHTML = '<p class="vk-help">No hay pendientes.</p>'; return; }
