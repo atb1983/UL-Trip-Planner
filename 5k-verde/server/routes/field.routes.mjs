@@ -493,9 +493,9 @@ export function createFieldRoutes(deps = {}) {
       await eventsRepo.saveEvent(ev);
       await recalcAllStats();
       try {
-        await auditRepo.create({
+        await auditRepo.createLog({
           actorType: 'admin',
-          actorRunnerId: req.fieldActor?.runnerId || '',
+          actorRunnerId: req.fivekField?.runnerId || '',
           action: 'event.publish',
           targetType: 'event',
           targetId: String(editionNumber),

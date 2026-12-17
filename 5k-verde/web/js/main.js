@@ -2108,18 +2108,13 @@ function buildPublishPackage() {
 function renderPublishReview(pkg) {
   const boxes = [$('publish-review-box'), $('admin-publish-review-box')].filter(Boolean);
   if (!boxes.length) return;
-  if (!pkg) {
+  if (!pkg || !pkg.warnings.length) {
     for (const box of boxes) { box.hidden = true; box.innerHTML = ''; }
     return;
   }
-  const warningHtml = pkg.warnings.length
-    ? `<ul class="vk-warning-list">${pkg.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`
-    : '<p class="vk-help">Sin avisos. Los datos están listos.</p>';
-  const ok = pkg.warnings.length === 0;
   const html = `
-    <p><strong>Resultado:</strong> ${ok ? `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Validación correcta</span>` : `<span class="vk-recap-pill is-warn">${svgIcon('alert')} ${pkg.warnings.length} aviso(s)</span>`}</p>
-    <p class="vk-help">Validado: ${esc(fmtDateTime(pkg.generatedAt))}</p>
-    ${warningHtml}
+    <p style="margin:0 0 .5rem;"><strong>${pkg.warnings.length} aviso(s)</strong></p>
+    <ul class="vk-warning-list">${pkg.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
   `;
   for (const box of boxes) { box.hidden = false; box.innerHTML = html; }
 }
@@ -2294,7 +2289,7 @@ function renderAdminPublishSummary() {
   const uploadBtn = $('publish-upload');
   if (uploadBtn) {
     if (d.publishedAt) { uploadBtn.disabled = true; uploadBtn.textContent = 'Publicado'; }
-    else { uploadBtn.textContent = 'Publicar en la web'; }
+    else { uploadBtn.textContent = 'Enviar para aprobación'; }
   }
   const reviewBtn = $('admin-publish-review');
   if (reviewBtn) reviewBtn.disabled = !!d.publishedAt;
@@ -2351,7 +2346,7 @@ function renderPublishSummary() {
     view.hidden = !d.publishedAt;
   }
   const upload = $('publish-upload');
-  if (upload) { upload.hidden = !!d.publishedAt; upload.disabled = !reviewed || !!d.publishedAt; upload.textContent = d.publishedAt ? 'Publicado' : 'Publicar en la web'; }
+  if (upload) { upload.hidden = !!d.publishedAt; upload.disabled = !reviewed || !!d.publishedAt; upload.textContent = d.publishedAt ? 'Publicado' : 'Enviar para aprobación'; }
   const download = $('publish-download');
   if (download) download.disabled = !reviewed;
   const reviewBtn = $('publish-review');
@@ -2405,8 +2400,8 @@ function renderPublishSummary() {
   if (publishIntro) publishIntro.textContent = d.publishedAt
     ? 'Esta quedada ya está publicada. Puedes revisar los resultados o hacer acciones posteriores.'
     : (submitted
-      ? 'Borrador enviado. Revisa los datos, valida y publica cuando esté listo.'
-      : 'Revisa el borrador, valida los datos y publica cuando esté listo.');
+      ? 'Borrador enviado. Revisa los datos y aprueba cuando esté listo.'
+      : 'Revisa el borrador, valida los datos y envíalo para aprobación.');
   renderAdminPublishSummary();
 }
 
@@ -2950,10 +2945,8 @@ function bindField() {
   });
   $('admin-publish-review')?.addEventListener('click', () => {
     const msg = $('admin-publish-msg');
-    const go = $('admin-go-publish');
     const pkg = buildPublishPackage();
     lastPublishPackage = pkg;
-    renderPublishReview(pkg);
     renderPublishSummary();
     renderAdminPublishSummary();
     const blocking = pkg.warnings.filter((w) => w === 'Falta recorrido.' || w === 'Edición inválida.' || w === 'Fecha inválida.' || w === 'No hay llegadas.');
@@ -2963,15 +2956,14 @@ function bindField() {
       renderPublishSummary();
       renderAdminPublishSummary();
       const upload = $('publish-upload'); if (upload) upload.disabled = true;
-      if (go) go.hidden = true;
-      if (msg) msg.innerHTML = `<span class="vk-recap-pill is-warn">${svgIcon('xCircle')} No se puede enviar</span> ${esc(blocking.join(' '))}`;
+      if (msg) { msg.hidden = false; msg.className = 'vk-publish-status is-warn'; msg.innerHTML = `<span class="vk-recap-pill is-warn">${svgIcon('xCircle')} No se puede enviar</span> ${esc(blocking.join(' '))}`; }
       return;
     }
+    renderPublishReview(pkg);
     const upload = $('publish-upload'); if (upload) upload.disabled = !!loadDraft().publishedAt;
-    if (go) go.hidden = !!loadDraft().publishedAt;
-    if (msg) msg.innerHTML = pkg.warnings.length
-      ? `<span class="vk-recap-pill is-warn">${svgIcon('alert')} Validado con ${pkg.warnings.length} aviso(s)</span> Revisa los avisos antes de enviarlo para aprobación.`
-      : `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Todo validado y correcto</span> Puedes enviarlo para aprobación.`;
+    if (msg) { msg.hidden = false; msg.className = pkg.warnings.length ? 'vk-publish-status is-warn' : 'vk-publish-status is-ok'; msg.innerHTML = pkg.warnings.length
+      ? `<span class="vk-recap-pill is-warn">${svgIcon('alert')} ${pkg.warnings.length} aviso(s)</span> Revisa antes de enviarlo.`
+      : `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Validado</span> Listo para enviar.`; }
   });
   $('publish-review')?.addEventListener('click', async () => {
     const msg = $('publish-msg');
@@ -3232,6 +3224,8 @@ function bindField() {
           toast('Quedada aprobada y publicada.');
           playBeep('done');
           await loadPendingServerEvents();
+          void renderAdminPublishedList();
+          renderDraft();
         } catch (err) {
           toast('No se pudo aprobar la quedada.');
           if (msg) msg.textContent = `No se pudo aprobar: ${err?.message || 'error'}`;
@@ -3261,7 +3255,7 @@ function bindField() {
     if (published) published.hidden = adminPublishReviewMode;
     if (openBtn) openBtn.hidden = adminPublishReviewMode;
     if (backBtn) backBtn.hidden = !adminPublishReviewMode;
-    if (inline) inline.hidden = adminPublishReviewMode ? true : inline.dataset.hasPending !== '1';
+    if (inline) inline.hidden = inline.dataset.hasPending !== '1';
   }
   $('admin-publish-open-review')?.addEventListener('click', () => setAdminPublishReviewMode(true));
   $('admin-publish-back')?.addEventListener('click', () => setAdminPublishReviewMode(false));
