@@ -287,6 +287,17 @@ export function createFieldRoutes(deps = {}) {
         authorRunnerId: req.fivekField?.runnerId || '',
         publishedAt: parsed.data.published ? new Date() : null,
       });
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'news.create',
+          targetType: 'news_post',
+          targetId: String(post._id),
+          summary: `Admin published news: ${post.title || ''}`.slice(0, 200),
+          metadata: { courseSlug: post.courseSlug || parsed.data.courseSlug || '', kind: post.kind || 'notice' },
+        });
+      } catch { /* ignore */ }
       return res.status(201).json({ ok: true, post: { id: String(post._id), title: post.title } });
     } catch {
       return res.status(500).json({ ok: false, error: 'NEWS_CREATE_FAILED' });
@@ -299,6 +310,17 @@ export function createFieldRoutes(deps = {}) {
     try {
       const deleted = await newsRepo.deletePost(id);
       if (!deleted) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'news.delete',
+          targetType: 'news_post',
+          targetId: id,
+          summary: `Admin deleted news post ${id}`,
+          metadata: { courseSlug: deleted.courseSlug || '' },
+        });
+      } catch { /* ignore */ }
       return res.json({ ok: true });
     } catch {
       return res.status(500).json({ ok: false, error: 'NEWS_DELETE_FAILED' });
@@ -315,6 +337,17 @@ export function createFieldRoutes(deps = {}) {
         updatedByRunnerId: req.fivekField?.runnerId || '',
         courseSlug: parsed.data.courseSlug,
       });
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'course.status_change',
+          targetType: 'course_status',
+          targetId: String(parsed.data.courseSlug || status.courseSlug || ''),
+          summary: `Admin set course status to ${parsed.data.state}`,
+          metadata: { courseSlug: parsed.data.courseSlug || '', state: parsed.data.state, hasMessage: !!(parsed.data.message || '') },
+        });
+      } catch { /* ignore */ }
       return res.json({ ok: true, status: { state: status.state, message: status.message || '', updatedAt: status.updatedAt || null } });
     } catch {
       return res.status(500).json({ ok: false, error: 'STATUS_UPDATE_FAILED' });
@@ -365,6 +398,17 @@ export function createFieldRoutes(deps = {}) {
         publishedAt: new Date(),
         authorRunnerId: req.fivekField?.runnerId || '',
       });
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'news.generate_report',
+          targetType: 'news_post',
+          targetId: String(post._id),
+          summary: `Admin generated race report for edition #${ev.editionNumber}`,
+          metadata: { courseSlug, editionNumber: ev.editionNumber },
+        });
+      } catch { /* ignore */ }
       return res.status(201).json({ ok: true, post: { id: String(post._id), title: post.title, editionNumber: ev.editionNumber } });
     } catch {
       return res.status(500).json({ ok: false, error: 'REPORT_GENERATE_FAILED' });
@@ -392,6 +436,17 @@ export function createFieldRoutes(deps = {}) {
       const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="5k-la-vuelta-verde-backup-${stamp}.json"`);
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'admin.backup_export',
+          targetType: 'backup',
+          targetId: stamp,
+          summary: 'Admin exported 5K backup JSON',
+          metadata: { collections: Object.keys(out.collections) },
+        });
+      } catch { /* ignore */ }
       return res.status(200).send(JSON.stringify(out, null, 2));
     } catch {
       logFiveKEvent('admin.backup_failed', { code: 'BACKUP_FAILED' });
