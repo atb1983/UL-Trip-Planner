@@ -90,6 +90,10 @@ const editModalSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackEditModal.mj
 // The pack advice card: a COMPANION of the edit modal, mounted into its side
 // column's [data-gp-em-advice] dock in the Edit Pack segment only.
 const adviceSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearAdviceWidget.mjs'), 'utf8');
+// The weight card's panel section API. The Edit Pack modal renders this
+// section natively from its own shared snapshot, so the sandbox injects the
+// real module rather than stubbing window.mountGearWeightWidget.
+const weightSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearWeightWidget.mjs'), 'utf8');
 // The ACTIVITY labels a swap-risk sentence names. `stripEsm` blanks that import
 // in the card, so the one owner of the four labels/keys is injected beside it.
 const routeHelpersSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
@@ -723,6 +727,7 @@ function buildSandbox(opts) {
   // the failure the advice tests below must be able to see.
   try { vm.runInContext(stripEsm(routeHelpersSrc), sb); } catch (e) { /* activity labels */ }
   try { vm.runInContext(stripEsm(adviceSrc), sb); } catch (e) { /* advice card is best-effort in tests */ }
+  try { vm.runInContext(stripEsm(weightSrc), sb); } catch (e) { /* weight section is best-effort in tests */ }
   try { vm.runInContext(stripEsm(editModalSrc), sb); } catch (e) { /* modal session is best-effort in tests */ }
   // EffortGrade first: HydrationScenario's calculateScenario grades the trip
   // through it, and the module's own bridge (`window.EffortGrade`) is what the
@@ -2735,11 +2740,19 @@ async function runTests() {
     sb.sandbox.document = md.document;
     const weightCalls = [];
     const unmounts = [];
-    sb.sandbox.window.mountGearWeightWidget = function (el) { weightCalls.push(el); el.innerHTML = '<div class="gw-card">Pack Weight</div>'; };
-    // The card's OWN teardown, spied rather than faked: the caller must reach for
-    // it (a bare `innerHTML = ''` would leave the card's listeners and its render
-    // memo alive behind the card that replaced it).
-    sb.sandbox.window.unmountGearWeightWidget = function (el) { unmounts.push(el); if (el) el.innerHTML = ''; };
+    const realRenderWeight = sb.sandbox.renderGearPackWeightPanelSection;
+    sb.sandbox.renderGearPackWeightPanelSection = function (el, ctx) {
+      weightCalls.push(el);
+      return realRenderWeight(el, ctx);
+    };
+    // The section's OWN teardown, spied rather than faked: the caller must reach
+    // for it (a bare `innerHTML = ''` would leave the card's listeners and its
+    // render memo alive behind the card that replaced it).
+    const realUnmountWeight = sb.sandbox.unmountGearPackWeightPanelSection;
+    sb.sandbox.unmountGearPackWeightPanelSection = function (el) {
+      unmounts.push(el);
+      return realUnmountWeight(el);
+    };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     let editPackHandler = null;
@@ -2803,6 +2816,50 @@ async function runTests() {
 
   });
 
+  await tester.group('Edit Pack modal: side column renders native sections from one shared snapshot', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+      },
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    let standaloneMounts = 0;
+    sb.sandbox.window.mountGearWeightWidget = function () { standaloneMounts++; };
+    const snapshots = [];
+    const realSnapshot = sb.sandbox.gearPackWeightPanelSnapshot;
+    sb.sandbox.gearPackWeightPanelSnapshot = function () {
+      const snap = realSnapshot.apply(this, arguments);
+      snapshots.push(snap);
+      return snap;
+    };
+    const adviceProgress = [];
+    const realAdviceModel = sb.sandbox.gearPackAdviceModel;
+    sb.sandbox.gearPackAdviceModel = function (ctx) {
+      adviceProgress.push(ctx && ctx.progress);
+      return realAdviceModel.apply(this, arguments);
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const weightEl = ov.querySelector('[data-gp-em-weight]');
+    const adviceEl = ov.querySelector('[data-gp-em-advice]');
+    t.assert(snapshots.length === 1,
+      'the panel computes one shared pack snapshot per refresh (got ' + snapshots.length + ')');
+    t.assert(weightEl._innerHTML.indexOf('gw-card') !== -1,
+      'the weight section renders natively into the panel dock');
+    t.assert(adviceEl._innerHTML.indexOf('data-gp-advice-card') !== -1,
+      'the advice section renders into the same panel');
+    t.assert(adviceProgress.length >= 1 && adviceProgress[adviceProgress.length - 1] === snapshots[0].progress,
+      'the advice section receives the weight section\u2019s progress snapshot');
+    t.assert(standaloneMounts === 0,
+      'the modal does not mount the standalone weight widget');
+  });
+
   // ── ONE CARD PER QUESTION: the Dead Weight tab answers a different one ──────
   // In Dead Weight the reader is not asking "how heavy is this pack" — the
   // headline already said that — they are asking "how much of it never got used,
@@ -2830,13 +2887,15 @@ async function runTests() {
     dwSb.sandbox.document = dwMd.document;
     const mounts = [];
     const unmounts = [];
-    dwSb.sandbox.window.mountGearWeightWidget = function (el) {
+    const realRenderWeight = dwSb.sandbox.renderGearPackWeightPanelSection;
+    dwSb.sandbox.renderGearPackWeightPanelSection = function (el, ctx) {
       mounts.push(el);
-      if (el) el.innerHTML = '<div class="gw-card">Pack Weight</div>';
+      return realRenderWeight(el, ctx);
     };
-    dwSb.sandbox.window.unmountGearWeightWidget = function (el) {
+    const realUnmountWeight = dwSb.sandbox.unmountGearPackWeightPanelSection;
+    dwSb.sandbox.unmountGearPackWeightPanelSection = function (el) {
       unmounts.push(el);
-      if (el) el.innerHTML = '';
+      return realUnmountWeight(el);
     };
     vm.runInContext(stripEsm(mjsSrc), dwSb.sandbox);
     const dwSlot = buildMockSlot();
@@ -4495,12 +4554,16 @@ async function runTests() {
     sb.sandbox.document = md.document;
     // A stand-in for the real weight card that states a number DERIVED from the
     // pack, exactly as the shipped one states a count + total weight. It writes
-    // to the SLOT IT IS HANDED, like the real widget.
-    sb.sandbox.window.mountGearWeightWidget = function (target) {
+    // to the SLOT IT IS HANDED, like the real widget. The modal uses the native
+    // panel section; the standalone Active Trip side stack still uses the
+    // window mount, so both seams get the same stand-in.
+    const fakeWeight = function (target) {
       let n = 0;
       try { n = Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length; } catch (_) { n = 0; }
       if (target) target.innerHTML = '<div class="gc-card"><span class="gc-total">' + n + ' items</span></div>';
     };
+    sb.sandbox.window.mountGearWeightWidget = fakeWeight;
+    sb.sandbox.renderGearPackWeightPanelSection = fakeWeight;
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
@@ -4566,8 +4629,8 @@ async function runTests() {
     const md = buildModalDoc();
     sb.sandbox.document = md.document;
     const weightProps = [];
-    sb.sandbox.window.mountGearWeightWidget = function (target, props) {
-      weightProps.push(props || {});
+    sb.sandbox.renderGearPackWeightPanelSection = function (target, ctx) {
+      weightProps.push((ctx && ctx.props) || {});
       if (target) target.innerHTML = '<div class="gw-card"></div>';
     };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -4796,7 +4859,11 @@ async function runTests() {
     };
     sb.sandbox.document = md.document;
     const weightCalls = [];
-    sb.sandbox.window.mountGearWeightWidget = function (el) { weightCalls.push(el); el.innerHTML = '<div class="gw-card"></div>'; };
+    const realRenderWeight = sb.sandbox.renderGearPackWeightPanelSection;
+    sb.sandbox.renderGearPackWeightPanelSection = function (el, ctx) {
+      weightCalls.push(el);
+      return realRenderWeight(el, ctx);
+    };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
 
     t.assert(typeof sb.sandbox.window.gearPackOpenEditModal === 'function',

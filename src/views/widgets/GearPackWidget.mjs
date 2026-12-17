@@ -117,7 +117,11 @@ import { GP_LAYER_SUB, _accessorySubForName, _getPackExcluded, gearPackExclusion
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA, _locSuggestName } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
-import { mountGearPackAdvice, unmountGearPackAdvice, gearPackDarkLampRow, gearPackIsLightName, openGearAdviceUltraSwapsDialog } from '/js/widgets/GearAdviceWidget.mjs';
+import { renderGearPackAdviceSection, unmountGearPackAdvice, gearPackDarkLampRow, gearPackIsLightName, openGearAdviceUltraSwapsDialog } from '/js/widgets/GearAdviceWidget.mjs';
+// The weight card's panel section API. The Edit Pack modal renders this
+// section directly from its own snapshot, not through window.mountGearWeightWidget;
+// the standalone mount stays for Active Trip's side stack.
+import { gearPackWeightPanelSnapshot, renderGearPackWeightPanelSection, unmountGearPackWeightPanelSection } from '/js/widgets/GearWeightWidget.mjs';
 
 /**
  * THE MANDATORY-GAP ANSWER: every required layer this trip's plan asks for
@@ -5325,8 +5329,19 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   }
 
   function _refreshEditModalCompanion(ov, mode, repaint, starterList, needsForecast, startersKnown) {
+    return gearPackWithReadCache(function () {
+      return _refreshEditModalCompanionInner(ov, mode, repaint, starterList, needsForecast, startersKnown);
+    });
+  }
+  function _refreshEditModalCompanionInner(ov, mode, repaint, starterList, needsForecast, startersKnown) {
     if (!ov) return;
     var activeMode = String(mode == null ? 'edit' : mode);
+    // ONE shared snapshot for the panel's weight and advice sections. Every
+    // value comes from the same read cache entry for this paint, so a tick
+    // cannot show the weight card counting one checklist and the advice card
+    // counting another.
+    var panelSnapshot = null;
+    try { panelSnapshot = gearPackWeightPanelSnapshot(); } catch (_) { panelSnapshot = null; }
     var wEl = ov.querySelector ? ov.querySelector('[data-gp-em-weight]') : null;
     /* ONE CARD PER QUESTION. The side column answers the tab's question, and in
        the DEAD WEIGHT tab that is not "how heavy is this pack" — it is "how much
@@ -5338,11 +5353,11 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
        would keep answering a question the tab stopped asking, and would still
        be reachable by keyboard behind the card that replaced it. */
     var weightAnswersThisTab = activeMode !== 'deadweight';
-    if (wEl && typeof window.mountGearWeightWidget === 'function') {
+    if (wEl) {
       if (!weightAnswersThisTab) {
         try {
-          if (wEl._gpWeightMounted && typeof window.unmountGearWeightWidget === 'function') {
-            window.unmountGearWeightWidget(wEl);
+          if (wEl._gpWeightMounted) {
+            unmountGearPackWeightPanelSection(wEl);
           } else {
             wEl.innerHTML = '';
           }
@@ -5350,15 +5365,18 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         wEl._gpWeightMounted = false;
       } else {
         try {
-          window.mountGearWeightWidget(wEl, {
-            // The weight card's own Confirm button must dismiss THIS modal: the
-            // card runs globalFinishPacking (which closes the side tool panel),
-            // but the full-screen gear checklist is a separate surface it cannot
-            // reach. Without this callback, "Confirm gear packed" on the card
-            // inside the dock left the modal on screen (user report: "after
-            // confirming gear, the gear checklist panel should be dismissed").
-            onConfirmed: function () {
-              try { _gearPackEditModalController.close({ reason: 'finishedPacking' }); } catch (_) {}
+          renderGearPackWeightPanelSection(wEl, {
+            snapshot: panelSnapshot,
+            props: {
+              // The weight card's own Confirm button must dismiss THIS modal: the
+              // card runs globalFinishPacking (which closes the side tool panel),
+              // but the full-screen gear checklist is a separate surface it cannot
+              // reach. Without this callback, "Confirm gear packed" on the card
+              // inside the dock left the modal on screen (user report: "after
+              // confirming gear, the gear checklist panel should be dismissed").
+              onConfirmed: function () {
+                try { _gearPackEditModalController.close({ reason: 'finishedPacking' }); } catch (_) {}
+              }
             }
           });
           wEl._gpWeightMounted = true;
@@ -5395,7 +5413,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       aEl.hidden = !_gpAutofillPrefs().advice;
       if (String(mode == null ? 'edit' : mode) === 'edit') {
         try {
-          mountGearPackAdvice(aEl, {
+          renderGearPackAdviceSection(aEl, {
             refresh: repaint,
             // The STARTERS are the mount's own engine rows (published per mount,
             // like `missingItems`), so the card offers the same list the pack's
@@ -5411,6 +5429,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
             // pack is really running from this, so the caption and the list can
             // never describe different packs — see `_gpWeatherState`.
             needsForecast: needsForecast === true,
+            // The same progress/packable snapshot the weight section rendered
+            // from, so both cards on this panel state one checklist.
+            progress: (panelSnapshot && panelSnapshot.progress) || undefined,
+            packable: (panelSnapshot && panelSnapshot.packable !== undefined) ? panelSnapshot.packable : undefined,
             // The list was built from THIS context (see mount's `wxCtx`), so the
             // advice's plan-to-plan delta must read the same one: a self-fetched
             // forecast can name storm rows the list does not carry.

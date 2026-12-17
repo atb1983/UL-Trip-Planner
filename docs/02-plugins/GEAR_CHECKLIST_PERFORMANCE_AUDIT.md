@@ -498,3 +498,4 @@ Do PR-GCP-2 through PR-GCP-6 before PR-GCP-7. Incremental DOM patching is easier
 - **PR-GCP-6 — done.** Event fan-out coalesces to one mount per slot per frame.
 - **PR-GCP-7 — partial.** A row toggle paints its tick at once and defers the full card rebuild to a later frame. A full incremental DOM patch with zero re-mounts is still open.
 - **PR-GCP-8 — partial.** Shared offer context/read caches reduce duplicate work; the large modules are not split yet.
+- **Native Edit Pack panel side column (2026-12-17).** The modal builds one `gearPackWeightPanelSnapshot()` per companion refresh and renders the weight (`renderGearPackWeightPanelSection`) and advice (`renderGearPackAdviceSection`) sections directly from that snapshot inside one paint-scoped read cache. The standalone `window.mountGearWeightWidget` stays for Active Trip's side stack. A regression test asserts one snapshot, one shared progress object, and no standalone widget mount from the modal.

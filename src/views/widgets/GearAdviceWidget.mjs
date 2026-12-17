@@ -350,7 +350,8 @@ function gearPackAdviceModel(ctx) {
   // go stale between the mode write and the repaint that follows it.
   if (needsForecast) mode = 'manual';
   var progress = { packed: 0, total: 0, pct: 0 };
-  try { progress = gearPackChecklistProgress() || progress; } catch (_) {}
+  if (host.progress && typeof host.progress === 'object') progress = host.progress;
+  else { try { progress = gearPackChecklistProgress() || progress; } catch (_) {} }
   // …and the numbers of the SUBJECT the card's own bulk write acts on. The
   // progress above is the pack's UNIVERSE (what the trip asks for, the ghosts
   // and the checklist); "Pack them all" packs the checklist ∪ the plan-derived
@@ -359,10 +360,13 @@ function gearPackAdviceModel(ctx) {
   // 21 remaining (user report). `null` when the pack does not publish the
   // count — the sentence then keeps its old number rather than inventing one.
   var packable = null;
-  try {
-    var packBridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
-    if (packBridge && typeof packBridge.packableCount === 'function') packable = packBridge.packableCount();
-  } catch (_) { packable = null; }
+  if (host.packable !== undefined) packable = host.packable;
+  else {
+    try {
+      var packBridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+      if (packBridge && typeof packBridge.packableCount === 'function') packable = packBridge.packableCount();
+    } catch (_) { packable = null; }
+  }
   // `_strategyModeDelta` is self-sufficient: with no weather context and no
   // draft it reads both itself, so the card states the engine's comparison
   // rather than a second one computed here. An unknown mode gets no delta —
@@ -3013,7 +3017,9 @@ function mountGearPackAdvice(hostEl, ctx) {
   var model = gearPackAdviceModel({
     starters: ctx.starters,
     onSetMode: ctx.onSetMode,
-    needsForecast: ctx.needsForecast
+    needsForecast: ctx.needsForecast,
+    progress: ctx.progress,
+    packable: ctx.packable
   });
   var modeText = _captionText(model);
   // Whether the head states a caption AT ALL — the one thing that changes the
@@ -3076,8 +3082,14 @@ function unmountGearPackAdvice(hostEl) {
   hostEl.innerHTML = '';
 }
 
+// Panel-native alias used by the Edit Pack panel controller. The standalone
+// name stays exported for existing callers and audits.
+function renderGearPackAdviceSection(hostEl, ctx) {
+  return mountGearPackAdvice(hostEl, ctx);
+}
+
 export {
-  mountGearPackAdvice, unmountGearPackAdvice, buildGearPackAdviceHtml, gearPackAdviceModel,
+  mountGearPackAdvice, renderGearPackAdviceSection, unmountGearPackAdvice, buildGearPackAdviceHtml, gearPackAdviceModel,
   applyGearPackAdvice, applyGearPackAdviceStarters, applyGearPackAdviceSwap,
   gearPackDarkLampRow, gearPackIsLightName, openGearAdviceUltraSwapsDialog
 };
