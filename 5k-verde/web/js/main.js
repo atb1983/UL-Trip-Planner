@@ -1368,7 +1368,7 @@ async function openEmailDialog(editionNumber, courseSlug) {
   return true;
 }
 
-function showAdminActionDialog({ title, bodyHtml = '', confirmText = 'Confirmar', cancelText = 'Cancelar', wide = false } = {}) {
+function showAdminActionDialog({ title, bodyHtml = '', confirmText = 'Confirmar', cancelText = 'Cancelar', wide = false, showCancel = true } = {}) {
   return new Promise((resolve) => {
     const backdrop = document.createElement('div');
     backdrop.className = 'vk-dialog-backdrop';
@@ -1381,7 +1381,7 @@ function showAdminActionDialog({ title, bodyHtml = '', confirmText = 'Confirmar'
       <h2 style="margin-top:0;">${esc(title || '')}</h2>
       <div class="vk-admin-dialog-body">${bodyHtml}</div>
       <div class="vk-actions" style="margin-top:1rem;justify-content:flex-end;">
-        <button type="button" class="vk-btn" data-role="cancel">${esc(cancelText)}</button>
+        ${showCancel ? `<button type="button" class="vk-btn" data-role="cancel">${esc(cancelText)}</button>` : ''}
         <button type="button" class="vk-btn vk-btn-primary" data-role="confirm">${esc(confirmText)}</button>
       </div>`;
     backdrop.appendChild(dialog);
@@ -1394,7 +1394,7 @@ function showAdminActionDialog({ title, bodyHtml = '', confirmText = 'Confirmar'
       if (!document.querySelector('.vk-dialog-backdrop')) document.body.classList.remove('vk-dialog-open');
       resolve({ ok, values });
     };
-    dialog.querySelector('[data-role="cancel"]').addEventListener('click', () => close(false));
+    dialog.querySelector('[data-role="cancel"]')?.addEventListener('click', () => close(false));
     dialog.querySelector('[data-role="confirm"]').addEventListener('click', () => close(true));
     backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(false); });
     dialog.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close(false); } });
@@ -3954,6 +3954,22 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/5k-verde')) {
     navigator.serviceWorker.register('/5k-verde/sw.js', { scope: '/5k-verde/' }).catch(() => {});
   });
 }
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('#results-help-btn');
+  if (!btn) return;
+  void showAdminActionDialog({
+    title: 'Ayuda',
+    showCancel: false,
+    confirmText: 'Cerrar',
+    bodyHtml: `<ul style="margin:0;padding-left:1.2rem;line-height:1.6;">
+      <li><strong>Age Grade:</strong> porcentaje relativo a la marca estándar de tu edad y género.</li>
+      <li><strong>New PB:</strong> marca personal mejorada respecto a ediciones anteriores.</li>
+      <li><strong>First Timer:</strong> primera participación completada en 5K La Vuelta Verde.</li>
+      <li><strong>Hitos:</strong> 10, 25, 50, 100, 250 y 500 quedadas completadas.</li>
+    </ul>`
+  });
+});
 
 initThemeToggle();
 const year = $('vk-year');
