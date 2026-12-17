@@ -1490,7 +1490,8 @@ function applyEventMode(d) {
   if (resultsLink) {
     const date = String(d.date || '').slice(0, 10);
     resultsLink.href = `${courseResultsBase(d.courseSlug || currentCourseSlug())}/${encodeURIComponent(date)}/`;
-    resultsLink.hidden = !isDraftSubmitted(d);
+    // Only show when published/approved by admin (not just submitted for review).
+    resultsLink.hidden = !d.publishedAt;
   }
   document.querySelectorAll('[data-clear-draft]').forEach((btn) => { btn.hidden = locked; });
   const resetBtn = $('sw-reset');
@@ -1867,7 +1868,7 @@ function renderAdminPublishSummary() {
   if (view) {
     const href = `${courseResultsBase(d.courseSlug || currentCourseSlug())}/${encodeURIComponent(date)}/`;
     view.href = href;
-    view.hidden = !date;
+    view.hidden = !d.publishedAt;
   }
 }
 
@@ -1884,24 +1885,31 @@ function renderPublishSummary() {
   const course = d.locationName || '5K La Vuelta Verde';
   const reviewed = !!lastPublishPackage && lastPublishPackage.draftSignature === publishDraftSignature(d);
   if (!reviewed && lastPublishPackage) invalidatePublishReview();
+  const submitted = isDraftSubmitted(d);
   host.innerHTML = `
     <p><strong>Recorrido:</strong> ${esc(course)}</p>
     <p><strong>Edición:</strong> #${esc(d.editionNumber || '—')} · <strong>Fecha:</strong> ${esc(date || '—')}</p>
     <p><strong>Voluntarios:</strong> ${esc(d.volunteersCount || 0)} · <strong>Llegadas:</strong> ${total}</p>
     <p><strong>Asignadas:</strong> ${assigned} · <strong>Pendientes:</strong> ${pending} · <strong>Sin QR/desconocidos:</strong> ${unknown}</p>
-    ${pending > 0 ? '<p class="vk-help">Hay llegadas pendientes. Puedes publicarlas como desconocidas, pero mejor revisarlas.</p>' : '<p class="vk-help">Listo para revisar y publicar.</p>'}
-    <p class="vk-help"><strong>Revisión:</strong> ${reviewed ? 'paquete preparado.' : 'pendiente (paso 1).'}</p>
+    ${submitted
+      ? '<p class="vk-help"><strong>Estado:</strong> <span class="vk-warning-count">Pendiente de aprobación admin</span></p>'
+      : (pending > 0 ? '<p class="vk-help">Hay llegadas pendientes. Puedes publicarlas como desconocidas, pero mejor revisarlas.</p>' : '<p class="vk-help">Listo para revisar y publicar.</p>')}
+    <p class="vk-help"><strong>Revisión:</strong> ${submitted ? 'enviada.' : (reviewed ? 'paquete preparado.' : 'pendiente (paso 1).')}</p>
   `;
   const view = $('publish-view-results');
   if (view) {
     const href = `${courseResultsBase(d.courseSlug || currentCourseSlug())}/${encodeURIComponent(date)}/`;
     view.href = href;
-    view.hidden = !d.lastSyncedAt;
+    view.hidden = !d.publishedAt;
   }
   const upload = $('publish-upload');
-  if (upload) upload.disabled = !reviewed;
+  if (upload) upload.disabled = !reviewed || submitted;
   const download = $('publish-download');
   if (download) download.disabled = !reviewed;
+  const reviewBtn = $('publish-review');
+  if (reviewBtn) reviewBtn.hidden = submitted;
+  const publishMsg = $('publish-msg');
+  if (publishMsg && submitted) publishMsg.textContent = 'Evento enviado. Pendiente de aprobación del admin.';
   renderAdminPublishSummary();
 }
 
