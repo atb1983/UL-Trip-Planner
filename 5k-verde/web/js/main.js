@@ -1450,7 +1450,7 @@ async function loadAuditLogs() {
     host.innerHTML = '<p class="vk-help">Inicia sesión como admin para ver la auditoría.</p>';
     return;
   }
-  void loadAdminCourses().then(() => { void loadAdminNews(); void loadAdminSimEvents(); });
+  void loadAdminCourses().then(() => { void loadAdminNews(); void loadAdminSimEvents(); void loadPendingServerEvents(); });
   const requestId = ++auditRequest;
   host.innerHTML = '<p class="vk-help">Cargando…</p>';
   try {
@@ -2738,6 +2738,15 @@ async function syncDraft({ silent = false, _retried = false } = {}) {
 }
 
 function bindField() {
+  // Never keep credentials in URL.
+  try {
+    const u = new URL(location.href);
+    if (u.searchParams.has('pin') || u.searchParams.has('operatorRunnerId')) {
+      u.searchParams.delete('pin');
+      u.searchParams.delete('operatorRunnerId');
+      history.replaceState(null, '', u.pathname + (u.search || '') + (u.hash || ''));
+    }
+  } catch {}
   const authForm = $('field-auth-form');
   if (authForm) {
     const msg = document.createElement('p'); msg.className = 'vk-help'; msg.id = 'field-auth-msg'; msg.setAttribute('role', 'status'); authForm.appendChild(msg);
@@ -3145,6 +3154,8 @@ function bindField() {
         const head = wrap.querySelector('.vk-actions') || wrap.firstChild;
         head?.after(note);
       }
+      const refresh = wrap?.querySelector('#admin-refresh-published');
+      if (refresh && !refresh.dataset.bound) { refresh.dataset.bound = '1'; refresh.addEventListener('click', () => { void renderAdminPublishedList(); void loadPendingServerEvents(); }); }
       return host;
     }
     const anchor = $('admin-publish-detail') || $('admin-publish-summary');
