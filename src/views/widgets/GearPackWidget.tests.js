@@ -2897,6 +2897,12 @@ async function runTests() {
     dwSb.sandbox.document = dwMd.document;
     const mounts = [];
     const unmounts = [];
+    const dwCompanionCtxs = [];
+    const realDwCompanion = dwSb.sandbox.renderGearPackDeadWeightCompanion;
+    dwSb.sandbox.renderGearPackDeadWeightCompanion = function (el, ctx) {
+      dwCompanionCtxs.push(ctx);
+      return realDwCompanion(el, ctx);
+    };
     const realRenderWeight = dwSb.sandbox.renderGearPackWeightPanelSection;
     dwSb.sandbox.renderGearPackWeightPanelSection = function (el, ctx) {
       mounts.push(el);
@@ -2928,6 +2934,10 @@ async function runTests() {
     t.assert(dwcEl._innerHTML.indexOf('data-gp-dwc-card') !== -1
       && dwcEl._innerHTML.indexOf('gp-em-dwc-fill') !== -1,
       'the dead-weight companion is the card in the dock, with real category bars from the live pack');
+    const liveDwCtx = dwCompanionCtxs[dwCompanionCtxs.length - 1];
+    t.assert(liveDwCtx && typeof liveDwCtx.viewModel === 'function'
+      && liveDwCtx.viewModel() === liveDwCtx.viewModel(),
+      'the dead-weight companion context reuses one shared view model per refresh');
 
     ov.fire('click', toMode('edit'));
     t.assert(mounts.length === 1 && mounts[0] === weightEl,

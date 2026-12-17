@@ -5386,11 +5386,19 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // The dead-weight breakdown: this tab's companion. Mounted from the SAME
     // view model the list reads, so the card's bars and the headline above the
     // list are one computation rather than two that can disagree.
+    var deadVm = null;
+    var deadCtx = null;
+    if (activeMode === 'deadweight') {
+      try {
+        deadVm = _editModalDeadWeightViewModel(panelSnapshot);
+        deadCtx = _editModalDeadWeightCompanionContext(repaint, deadVm);
+      } catch (_) { deadVm = null; deadCtx = null; }
+    }
     var dwEl = ov.querySelector ? ov.querySelector('[data-gp-em-dwc]') : null;
     if (dwEl) {
       if (activeMode === 'deadweight') {
         try {
-          renderGearPackDeadWeightCompanion(dwEl, _editModalDeadWeightCompanionContext(repaint));
+          renderGearPackDeadWeightCompanion(dwEl, deadCtx || _editModalDeadWeightCompanionContext(repaint, deadVm));
         } catch (_) { try { dwEl.innerHTML = ''; } catch (_e) {} }
       } else if (dwEl.innerHTML) {
         // Emptied through the card's own markup owner, so no stale card (and no
@@ -5510,7 +5518,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         var advOpts = { mode: activeMode, compact: activeMode !== 'deadweight' };
         if (activeMode === 'deadweight') {
           try {
-            var dwSum = deadWeightSummary(_editModalDeadWeightViewModel(), _editModalDeadWeightCompanionContext(repaint));
+            var dwVm = deadVm || _editModalDeadWeightViewModel(panelSnapshot);
+            var dwCtx = deadCtx || _editModalDeadWeightCompanionContext(repaint, dwVm);
+            var dwSum = deadWeightSummary(dwVm, dwCtx);
             // The companion sorts `worst` heaviest-first, so [0] is the row the
             // caption names — never a second sort decided here.
             var dwWorst = (dwSum && Array.isArray(dwSum.worst) && dwSum.worst.length) ? dwSum.worst[0] : null;
@@ -6038,8 +6048,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // Dead Weight data stays in the shared Gear Pack engine. The modal module
   // owns only the view/render boundary; this adapter supplies canonical rows
   // and mutations so no second checklist or persistence path is introduced.
-  function _editModalDeadWeightViewModel() {
-    var packed = _getPackedState();
+  function _editModalDeadWeightViewModel(panelSnapshot) {
+    var snap = panelSnapshot || null;
+    var packed = (snap && snap.packed) ? snap.packed : _getPackedState();
     var used = _getUsedState();
     var usedKeys = {};
     for (var uk in used) {
@@ -6088,7 +6099,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     try { packConfirmed = (_readConfirmState() || {}).packedComplete === true; } catch (_) { packConfirmed = false; }
     return {
       items: list,
-      packedKeys: _packedKeySet(packed),
+      packedKeys: (snap && snap.packedKeys) ? snap.packedKeys : _packedKeySet(packed),
       usedKeys: usedKeys,
       live: _gpTripPhase() !== 'pre-deploy' || packConfirmed
     };
@@ -6212,9 +6223,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
          there, which is how two surfaces end up tagging different closets).
        toggleButtonHtml / wireToggle — the shared collapsible switch, which this
          dependency-free modal module cannot import for itself. */
-  function _editModalDeadWeightCompanionContext(repaint) {
+  function _editModalDeadWeightCompanionContext(repaint, viewModel) {
+    var sharedVm = viewModel || null;
     return {
-      viewModel: _editModalDeadWeightViewModel,
+      viewModel: function () { return sharedVm || _editModalDeadWeightViewModel(); },
       esc: _esc,
       fmtWt: _fmtWt,
       catIcon: _catIcon,
