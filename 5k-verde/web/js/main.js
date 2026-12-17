@@ -1319,6 +1319,13 @@ function renderSimulatedEventSummary() {
   const date = String(d.date || '').slice(0, 10);
   const total = d.finishers.length;
   const pending = d.finishers.filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length;
+  const nextPending = d.finishers.find((f) => !String(f.runnerId || '').trim() && !f.noQr);
+  const hint = $('manual-add-hint');
+  if (hint) {
+    if (nextPending) hint.textContent = `Siguiente llegada pendiente: #${nextPending.position} · ${fmtTime(Number(nextPending.timeSeconds) || 0)}.`;
+    else if (d.finishers.length) hint.textContent = 'No hay llegadas pendientes de asignar.';
+    else hint.textContent = `No hay llegadas pendientes. Si asignas sin llegada, se usará el tiempo actual (${fmtTime(swCurrentSeconds())}).`;
+  }
   const unknown = d.finishers.filter((f) => !!f.noQr || (!!f.isUnknown && !String(f.runnerId || '').trim())).length;
   const published = !!d.lastSyncedAt;
   const resultsHref = `${courseResultsBase(d.courseSlug || currentCourseSlug())}/${encodeURIComponent(date)}/`;
@@ -2186,6 +2193,7 @@ function bindField() {
   $('tab-scanner')?.addEventListener('click', () => setFieldSubTab('scanner'));
   $('tab-publish')?.addEventListener('click', () => setFieldSubTab('publish'));
   $('open-scanner')?.addEventListener('click', () => setFieldSubTab('scanner'));
+  $('scanner-back-arrivals')?.addEventListener('click', () => setFieldSubTab('arrivals'));
   document.querySelectorAll('.vk-stepper .vk-step[data-step]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const step = Number(btn.getAttribute('data-step'));
