@@ -43,6 +43,11 @@ const generateReportSchema = z.object({
   editionNumber: z.number().int().min(1),
   courseSlug: z.string().trim().min(1).max(80).optional(),
 });
+const eventStatusSchema = z.object({
+  courseSlug: z.string().trim().min(1).max(80).optional(),
+  state: z.enum(['normal', 'warning', 'cancelled']),
+  message: z.string().trim().max(500).optional().default(''),
+});
 
 export function createFieldRoutes(deps = {}) {
   const router = express.Router();
@@ -217,6 +222,34 @@ export function createFieldRoutes(deps = {}) {
     } catch {
       logFiveKEvent('admin.audit_prune_failed', { code: 'AUDIT_PRUNE_FAILED' });
       return res.status(500).json({ ok: false, error: 'AUDIT_PRUNE_FAILED' });
+    }
+  });
+
+  router.put('/admin/events/:editionNumber/status', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    const editionNumber = Number(req.params.editionNumber);
+    if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
+    const parsed = eventStatusSchema.safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    try {
+      const ev = await eventsRepo.findByEditionNumber(editionNumber, parsed.data.courseSlug || '');
+      if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      ev.publicStatus = parsed.data.state;
+      ev.publicStatusMessage = parsed.data.state === 'normal' ? '' : (parsed.data.message || '');
+      await eventsRepo.saveEvent(ev);
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'event.status_change',
+          targetType: 'event',
+          targetId: String(editionNumber),
+          summary: `Admin set event #${editionNumber} status to ${parsed.data.state}`,
+          metadata: { courseSlug: ev.courseSlug || '', editionNumber, state: parsed.data.state, hasMessage: !!ev.publicStatusMessage },
+        });
+      } catch { /* ignore */ }
+      return res.json({ ok: true, event: { editionNumber: ev.editionNumber, courseSlug: ev.courseSlug, publicStatus: ev.publicStatus, publicStatusMessage: ev.publicStatusMessage || '' } });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'EVENT_STATUS_UPDATE_FAILED' });
     }
   });
 

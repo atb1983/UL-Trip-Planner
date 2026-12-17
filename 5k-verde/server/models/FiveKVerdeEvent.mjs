@@ -36,6 +36,8 @@ const schema = new mongoose.Schema({
   simulated: { type: Boolean, default: false },
   finishers: [finisherSchema],
   status: { type: String, enum: ['published', 'corrected'], default: 'published' },
+  publicStatus: { type: String, enum: ['normal', 'warning', 'cancelled'], default: 'normal' },
+  publicStatusMessage: { type: String, default: '', trim: true, maxlength: 500 },
 }, { timestamps: true });
 
 // Edition numbers are unique per course (not globally).
