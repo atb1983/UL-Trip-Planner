@@ -45,41 +45,32 @@ export function recalcStatsFromEvents({ events, users }) {
       if (!frozen) f.genderSnapshot = gender;
       if (gender) {
         genderSeen[gender] = (genderSeen[gender] || 0) + 1;
-        if (!frozen) { f.genderPosition = genderSeen[gender]; f.genderTotal = genderTotals[gender] || genderSeen[gender]; }
+        f.genderPosition = genderSeen[gender];
+        f.genderTotal = genderTotals[gender] || genderSeen[gender];
       } else {
-        if (!frozen) { f.genderPosition = null; f.genderTotal = null; }
+        f.genderPosition = null;
+        f.genderTotal = null;
       }
-      if (!frozen) {
-        f.ageGroupSnapshot = u ? ageGroup(gender, u.birthYear, ev.date, ev.timezone) : (f.ageGroupSnapshot || '');
-        f.ageGrade = u ? ageGradePercent(gender, u.birthYear, ev.date, f.timeSeconds, ev.timezone) : null;
-        f.clubSnapshot = u?.club || '';
-        f.paceSecondsPerKm = pacePerKm(f.timeSeconds, ev.distanceKm || 5);
-      }
+      if (!frozen) f.ageGroupSnapshot = u ? ageGroup(gender, u.birthYear, ev.date, ev.timezone) : (f.ageGroupSnapshot || '');
+      f.ageGrade = (!frozen && u) ? ageGradePercent(gender, u.birthYear, ev.date, f.timeSeconds, ev.timezone) : (f.ageGrade ?? null);
+      if (!frozen) f.clubSnapshot = u?.club || '';
+      f.paceSecondsPerKm = pacePerKm(f.timeSeconds, ev.distanceKm || 5);
       if (u) {
         const totalRunsBefore = Number(u.totalRuns || 0);
-        if (frozen) {
-          // Published/corrected events are frozen: keep stored identity/stats snapshots.
-          if (f.isPB && typeof f.userCurrentPBSeconds === 'number') u.pbSeconds = f.userCurrentPBSeconds;
-          else if (typeof f.userCurrentPBSeconds === 'number') u.pbSeconds = f.userCurrentPBSeconds;
-          if (f.isPB || f.isFirstTimer) u.pbEventNumber = ev.editionNumber;
-          u.totalRuns = totalRunsBefore + 1;
-          if (typeof f.position === 'number' && (u.bestPosition == null || f.position < u.bestPosition)) u.bestPosition = f.position;
-          if (typeof f.ageGrade === 'number' && (u.bestAgeGrade == null || f.ageGrade > u.bestAgeGrade)) u.bestAgeGrade = f.ageGrade;
-        } else {
-          const pb = computePb(totalRunsBefore, u.pbSeconds ?? null, f.timeSeconds);
+        const pb = computePb(totalRunsBefore, u.pbSeconds ?? null, f.timeSeconds);
+        if (!frozen) {
           f.isFirstTimer = isFirstTimer(totalRunsBefore);
           f.isPB = !!pb.isPB;
           f.userCurrentPBSeconds = pb.newPbSeconds;
           f.userTotalRunsAtEvent = totalRunsBefore + 1;
           f.displayNameSnapshot = safeName(u);
           f.runnerIdSnapshot = u.runnerId;
-
-          u.totalRuns = totalRunsBefore + 1;
-          if (typeof pb.newPbSeconds === 'number') u.pbSeconds = pb.newPbSeconds;
-          if (f.isPB || f.isFirstTimer) u.pbEventNumber = ev.editionNumber;
-          if (typeof f.position === 'number' && (u.bestPosition == null || f.position < u.bestPosition)) u.bestPosition = f.position;
-          if (typeof f.ageGrade === 'number' && (u.bestAgeGrade == null || f.ageGrade > u.bestAgeGrade)) u.bestAgeGrade = f.ageGrade;
         }
+        u.totalRuns = totalRunsBefore + 1;
+        if (typeof pb.newPbSeconds === 'number') u.pbSeconds = pb.newPbSeconds;
+        if ((f.isPB || f.isFirstTimer) && (frozen ? true : true)) u.pbEventNumber = ev.editionNumber;
+        if (typeof f.position === 'number' && (u.bestPosition == null || f.position < u.bestPosition)) u.bestPosition = f.position;
+        if (typeof f.ageGrade === 'number' && (u.bestAgeGrade == null || f.ageGrade > u.bestAgeGrade)) u.bestAgeGrade = f.ageGrade;
       } else if (!frozen) {
         f.isFirstTimer = false;
         f.isPB = false;
