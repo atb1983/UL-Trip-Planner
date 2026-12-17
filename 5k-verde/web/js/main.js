@@ -215,7 +215,9 @@ function renderEventRows(tbody) {
     const milestones = new Set([10,25,50,100,150,200,250,300,350,400,450,500]);
     const milestone = milestones.has(totalRuns) ? ` <span class="vk-badge vk-badge--milestone">Hito ${totalRuns}</span>` : '';
     const timeBadges = `${f.isPB ? ' <span class="vk-badge vk-badge--pb">Mejor marca</span>' : ''}${f.isFirstTimer ? ' <span class="vk-badge vk-badge--first">Primera vez</span>' : ''}`;
-    const gender = f.gender ? `${esc(f.gender)}${f.genderPosition ? ` (${f.genderPosition}/${f.genderTotal || '?'})` : ''}` : '—';
+    const genderLabels = { Male: 'Hombre', Female: 'Mujer', Other: 'Otro' };
+    const genderLabel = genderLabels[f.gender] || f.gender || '';
+    const gender = genderLabel ? `${esc(genderLabel)}${f.genderPosition ? ` (${f.genderPosition}/${f.genderTotal || '?'})` : ''}` : '—';
     const age = f.ageGroup ? `${esc(f.ageGroup)}${f.ageGrade ? ` · ${Number(f.ageGrade).toFixed(2)}%` : ''}` : '—';
     return `<tr><td>${f.position}</td><td>${name}${milestone}<div class="vk-sub">${totalRuns} ${totalRuns === 1 ? 'quedada' : 'quedadas'}</div></td><td>${gender}</td><td>${age}</td><td>${esc(f.club || '—')}</td><td>${fmtTime(f.timeSeconds)}${timeBadges}</td></tr>`;
   }).join('') : '<tr><td colspan="6">No hay resultados.</td></tr>';
