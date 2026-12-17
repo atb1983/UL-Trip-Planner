@@ -188,38 +188,34 @@
 
         <div id="admin-tab-news" class="vk-admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-btn-news" data-admin-panel="news">
           <div class="vk-grid vk-grid--2">
+            <section class="vk-card">
+              <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg></span>Estado de una quedada (fecha)</h2>
+              <p class="vk-help">Para quedadas futuras o ya creadas.</p>
+              <div class="vk-form">
+                <label>Fecha de la quedada<input id="event-status-date" type="date"></label>
+                <label>Edición (opcional)<select id="event-status-edition"><option value="">Sin edición / futura</option></select></label>
+                <label>Estado<select id="event-status-state"><option value="normal">Normal</option><option value="warning">Aviso</option><option value="cancelled">Cancelado</option></select></label>
+                <label>Mensaje (opcional)<input id="event-status-message" maxlength="500" placeholder="Ej. Salida retrasada 10 min"></label>
+                <div class="vk-actions"><button id="event-status-save" class="vk-btn" type="button"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>Guardar estado de la quedada</button></div>
+                <p id="event-status-msg" class="vk-help" role="status"></p>
+              </div>
+            </section>
 
-          <section class="vk-card">
-            <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg></span>Estado de una quedada (fecha)</h2>
-            <p class="vk-help">Funciona para quedadas futuras o ya creadas. Usa la fecha de la quedada.</p>
-            <div class="vk-form">
-              <label>Fecha de la quedada<input id="event-status-date" type="date"></label>
-              <label>Edición (opcional)<select id="event-status-edition"><option value="">Sin edición / futura</option></select></label>
-              <label>Estado de la quedada<select id="event-status-state"><option value="normal">Normal</option><option value="warning">Aviso</option><option value="cancelled">Cancelado</option></select></label>
-              <label>Mensaje (opcional)<input id="event-status-message" maxlength="500" placeholder="Ej. Salida retrasada 10 min"></label>
-              <div class="vk-actions"><button id="event-status-save" class="vk-btn" type="button"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>Guardar estado de la quedada</button></div>
-              <p id="event-status-msg" class="vk-help" role="status"></p>
-            </div>
-          </section>
+            <section class="vk-card">
+              <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8z"/></svg></span>Publicar noticia</h2>
+              <p class="vk-help">Publica una noticia o aviso. <a id="admin-news-view-link" href="/5k-verde/news" target="_blank" rel="noopener noreferrer">Ver página de noticias</a></p>
+              <div class="vk-form">
+                <label>Título<input id="news-manual-title" maxlength="200" placeholder="Ej. Próximo 5K el sábado"></label>
+                <label>Texto<textarea id="news-manual-body" rows="5" maxlength="20000" placeholder="Escribe la noticia o aviso…"></textarea></label>
+                <div class="vk-actions"><button id="news-manual-publish" class="vk-btn vk-btn-primary" type="button"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>Publicar noticia</button></div>
+                <p id="news-manual-msg" class="vk-help" role="status"></p>
+              </div>
+            </section>
           </div>
 
           <section class="vk-card">
-            <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8z"/></svg></span>Noticias</h2>
-            <p class="vk-help">Publica noticias manuales o genera informes de la quedada. <a id="admin-news-view-link" href="/5k-verde/news" target="_blank" rel="noopener noreferrer">Ver página de noticias</a></p>
-
-            <h3>Publicar noticia manual</h3>
-            <div class="vk-form">
-              <label>Título<input id="news-manual-title" maxlength="200" placeholder="Ej. Próximo 5K el sábado"></label>
-              <label>Texto<textarea id="news-manual-body" rows="3" maxlength="20000" placeholder="Escribe la noticia o aviso…"></textarea></label>
-              <div class="vk-actions"><button id="news-manual-publish" class="vk-btn vk-btn-primary" type="button"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>Publicar noticia</button></div>
-              <p id="news-manual-msg" class="vk-help" role="status"></p>
-            </div>
-
-            <hr class="vk-divider">
-
-            <h3>Noticias publicadas (gestionar)</h3>
+            <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg></span>Noticias publicadas</h2>
             <div id="admin-news-list"><p class="vk-help">Cargando…</p></div>
-
           </section>
         </div>
 
