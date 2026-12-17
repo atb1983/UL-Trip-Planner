@@ -8220,6 +8220,31 @@ async function runTests() {
     }
   });
 
+  await tester.group('one checklist toggle invalidates the confirmation once (2026-12-17)', (t) => {
+    const storage = { 'td_gear_checklist': JSON.stringify({ Tent: true }) };
+    const built = buildCore({ storage });
+    const api = built.api;
+    api._persistConfirm({ packedComplete: true });
+    const ls = built.sandbox.window.localStorage;
+    const origSet = ls.setItem;
+    let confirmWrites = 0;
+    ls.setItem = function (k, v) {
+      if (String(k) === 'td_active_trip_confirm_state') confirmWrites++;
+      return origSet.call(ls, k, v);
+    };
+    let result;
+    try {
+      result = api.gearPackChecklistMutation('toggle', { name: 'Tent' });
+    } finally {
+      ls.setItem = origSet;
+    }
+    t.assert(result && result.changed === true, 'the toggle changes the checklist');
+    t.assert(JSON.parse(storage['td_active_trip_confirm_state']).packedComplete === false,
+      'the toggle revokes the confirmation');
+    t.assert(confirmWrites === 1,
+      'the toggle invalidates the confirmation once (got ' + confirmWrites + ')');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }

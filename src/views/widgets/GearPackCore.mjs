@@ -2067,7 +2067,7 @@ function _ghostRow(name, entry) {
   // `gearPackChecklistBatch` the writes collapse to the LAST state and the whole
   // fan-out happens once, after the caller's loop.
   var _checklistBatch = null;
-  function _writeChecklist(state, surface) {
+  function _writeChecklist(state, surface, skipInvalidate) {
     if (_checklistBatch) {
       try {
         _checklistBatch.state = (typeof state === 'string') ? JSON.parse(state) : state;
@@ -2087,7 +2087,7 @@ function _ghostRow(name, entry) {
     // a change (invalidated below), so its own `td:gear-closet-changed`
     // announcement must not read as a second one (see the baseline below).
     _gearMarkChecklistReconciled();
-    _invalidateGearConfirmation();
+    if (!skipInvalidate) _invalidateGearConfirmation();
     // User request: the Active Trip footer gear-confirm CTA (X/N) must track
     // the live checklist even BEFORE the gear step is confirmed. The
     // invalidation above only re-syncs the AT chrome when a confirmation was
@@ -13950,7 +13950,11 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     // `td:gear-closet-changed` that nothing changed behind.
     if (!result.changed) return result;
 
-    _writeChecklist(state);
+    // The mutation calls `_invalidateGearConfirmation(true)` once at the end,
+    // after ghosts and ownership are written. Skip the non-forced invalidation
+    // here so one mutation does not invalidate twice. A batched write still
+    // invalidates from the batch flush (`_writeChecklist` default path).
+    _writeChecklist(state, undefined, true);
     _rememberPackedOwnership(state);
     if (action === 'toggle' || action === 'set' || action === 'unpackAll' || action === 'clear'
       || result.usedChanged) {
