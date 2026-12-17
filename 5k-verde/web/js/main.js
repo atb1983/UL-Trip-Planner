@@ -1901,15 +1901,48 @@ function renderDraft() {
 let swStart = 0;
 let swElapsed = 0;
 let swTimer = null;
+const SW_KEY = '5k_verde_stopwatch_v1';
 function swFormat(ms) { const total = Math.floor(ms/1000); const m = Math.floor(total/60); const s = total%60; return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; }
 function swTick() { const el = $('stopwatch'); if (el) el.textContent = swFormat(swElapsed + (swStart ? Date.now() - swStart : 0)); }
 function swCurrentSeconds() { return Math.max(0, Math.round((swElapsed + (swStart ? Date.now() - swStart : 0)) / 1000)); }
+function saveStopwatchState() {
+  try {
+    localStorage.setItem(SW_KEY, JSON.stringify({
+      running: !!swStart,
+      elapsedMs: swElapsed,
+      startedAt: swStart || null,
+      savedAt: Date.now(),
+    }));
+  } catch {}
+}
+function loadStopwatchState() {
+  try {
+    const raw = localStorage.getItem(SW_KEY);
+    if (!raw) { swTick(); return; }
+    const s = JSON.parse(raw);
+    if (!s || typeof s !== 'object') { swTick(); return; }
+    const elapsedMs = Math.max(0, Number(s.elapsedMs) || 0);
+    if (s.running && Number(s.startedAt) > 0) {
+      swElapsed = elapsedMs;
+      swStart = Number(s.startedAt);
+      if (swTimer) clearInterval(swTimer);
+      swTimer = setInterval(swTick, 250);
+      const btn = $('sw-start'); if (btn) btn.textContent = 'Pausar';
+    } else {
+      swElapsed = elapsedMs;
+      swStart = 0;
+      const btn = $('sw-start'); if (btn) btn.textContent = elapsedMs > 0 ? 'Continuar' : 'Iniciar';
+    }
+    swTick();
+  } catch { swTick(); }
+}
 function resetStopwatch() {
   if (swTimer) { clearInterval(swTimer); swTimer = null; }
   swStart = 0;
   swElapsed = 0;
   const btn = $('sw-start'); if (btn) btn.textContent = 'Iniciar';
   swTick();
+  saveStopwatchState();
   const splitEl = $('sw-split'); if (splitEl) splitEl.textContent = 'Cronómetro reiniciado. Sin llegadas nuevas.';
 }
 
@@ -2151,11 +2184,19 @@ function bindField() {
   });
   if ($('stopwatch')) {
     $('sw-start')?.addEventListener('click', () => {
-      if (swStart) { swElapsed += Date.now() - swStart; swStart = 0; $('sw-start').textContent = 'Continuar'; }
-      else { swStart = Date.now(); $('sw-start').textContent = 'Pausar'; }
-      if (swTimer) clearInterval(swTimer);
-      swTimer = setInterval(swTick, 250);
+      if (swStart) {
+        swElapsed += Date.now() - swStart;
+        swStart = 0;
+        $('sw-start').textContent = 'Continuar';
+        if (swTimer) { clearInterval(swTimer); swTimer = null; }
+      } else {
+        swStart = Date.now();
+        $('sw-start').textContent = 'Pausar';
+        if (swTimer) clearInterval(swTimer);
+        swTimer = setInterval(swTick, 250);
+      }
       swTick();
+      saveStopwatchState();
     });
     $('sw-lap')?.addEventListener('click', () => addFinisher('', null));
     $('sw-reset')?.addEventListener('click', async () => {
@@ -2169,7 +2210,7 @@ function bindField() {
       if (!ok) return;
       resetStopwatch();
     });
-    swTick();
+    loadStopwatchState();
   }
   $('sync-draft')?.addEventListener('click', () => { renderPublishSummary(); setFieldSubTab('publish'); });
   $('admin-publish-review')?.addEventListener('click', () => {
