@@ -1710,6 +1710,7 @@ function setFieldSubTab(tab, { persist = true } = {}) {
   // Reflect current view in stepper.
   const stepByTab = { timer: 2, arrivals: 3, scanner: 3, publish: 4 };
   document.querySelectorAll('.vk-stepper .vk-step[data-step]').forEach((el) => {
+    el.classList.remove('is-active');
     el.classList.toggle('is-current', Number(el.getAttribute('data-step')) === (stepByTab[active] || 2));
   });
   if (persist) { try { localStorage.setItem(FIELD_SUBTAB_KEY, active); } catch {} }
@@ -2429,6 +2430,7 @@ function updateFieldStepper(draft) {
       (n === 3 && arrivalsDone) ||
       (n === 4 && submitted)
     );
+    el.classList.remove('is-active'); // legacy class; current step uses is-current
     el.classList.toggle('is-done', done);
     el.classList.toggle('is-locked', locked);
     if (locked) el.classList.remove('is-current');
