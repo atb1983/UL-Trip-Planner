@@ -2952,8 +2952,8 @@ function bindField() {
     renderPublishReview(pkg);
     const upload = $('publish-upload'); if (upload) upload.disabled = !!loadDraft().publishedAt;
     if (msg) { msg.hidden = false; msg.className = pkg.warnings.length ? 'vk-publish-status is-warn' : 'vk-publish-status is-ok'; msg.innerHTML = pkg.warnings.length
-      ? `<span class="vk-recap-pill is-warn">${svgIcon('alert')} ${pkg.warnings.length} aviso(s)</span> Revisa antes de enviarlo.`
-      : `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Validado</span> Listo para enviar.`; }
+      ? `<span class="vk-recap-pill is-warn">${svgIcon('alert')} ${pkg.warnings.length} aviso(s)</span> Revisa antes de aprobar.`
+      : `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Validado</span> Listo para aprobar.`; }
   });
   $('publish-review')?.addEventListener('click', async () => {
     const msg = $('publish-msg');
