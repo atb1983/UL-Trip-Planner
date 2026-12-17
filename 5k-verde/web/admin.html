@@ -189,14 +189,14 @@
         </section>
 
         <div class="vk-tabs vk-tabs--admin" role="tablist" aria-label="Secciones de administración">
-          <button id="admin-tab-btn-news" class="vk-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="admin-tab-news" data-admin-tab="news" tabindex="0">Noticias</button>
-          <button id="admin-tab-btn-publish" class="vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-tab-publish" data-admin-tab="publish" tabindex="-1">Publicación</button>
+          <button id="admin-tab-btn-publish" class="vk-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="admin-tab-publish" data-admin-tab="publish" tabindex="0">Publicación</button>
+          <button id="admin-tab-btn-news" class="vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-tab-news" data-admin-tab="news" tabindex="-1">Noticias</button>
           <button id="admin-tab-btn-sim" class="vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-tab-sim" data-admin-tab="sim" tabindex="-1">Simulación</button>
           <button id="admin-tab-btn-maint" class="vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-tab-maint" data-admin-tab="maint" tabindex="-1">Mantenimiento</button>
           <button id="admin-tab-btn-audit" class="vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-tab-audit" data-admin-tab="audit" tabindex="-1">Auditoría</button>
         </div>
 
-        <div id="admin-tab-news" class="vk-admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-btn-news" data-admin-panel="news">
+        <div id="admin-tab-news" class="vk-admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-btn-news" data-admin-panel="news" hidden>
           <div class="vk-grid vk-grid--2">
             <section class="vk-card">
               <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg></span>Estado de una quedada (fecha)</h2>
@@ -229,7 +229,7 @@
           </section>
         </div>
 
-        <div id="admin-tab-publish" class="vk-admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-btn-publish" data-admin-panel="publish" hidden>
+        <div id="admin-tab-publish" class="vk-admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-btn-publish" data-admin-panel="publish">
           <section class="vk-card">
             <div class="vk-publish-head">
               <p class="vk-kicker">Revisión admin</p>
