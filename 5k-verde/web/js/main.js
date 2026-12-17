@@ -1142,6 +1142,13 @@ async function loadAdminNews() {
     const msgInput = $('news-status-message');
     if (st) st.value = ['normal', 'ongoing', 'cancelled'].includes(status.state) ? status.state : 'normal';
     if (msgInput) msgInput.value = status.message || '';
+    const badge = $('admin-course-status-badge');
+    if (badge) {
+      const state = st?.value || 'normal';
+      const label = state === 'cancelled' ? 'Cancelado' : state === 'ongoing' ? 'En curso' : 'Normal';
+      badge.textContent = label;
+      badge.className = 'vk-badge ' + (state === 'cancelled' ? 'vk-status--cancelled' : state === 'ongoing' ? 'vk-status--ongoing' : '');
+    }
     const posts = Array.isArray(data.posts) ? data.posts : [];
     if (!posts.length) {
       host.innerHTML = '<p class="vk-help">No hay noticias.</p>';
@@ -1938,6 +1945,12 @@ function bindField() {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) { if (msg) msg.textContent = 'No se pudo guardar el estado.'; return; }
         if (msg) msg.textContent = state === 'normal' ? 'Estado normal guardado.' : 'Aviso publicado en Noticias.';
+        const badge = $('admin-course-status-badge');
+        if (badge) {
+          const label = state === 'cancelled' ? 'Cancelado' : state === 'ongoing' ? 'En curso' : 'Normal';
+          badge.textContent = label;
+          badge.className = 'vk-badge ' + (state === 'cancelled' ? 'vk-status--cancelled' : state === 'ongoing' ? 'vk-status--ongoing' : '');
+        }
       } catch {
         if (msg) msg.textContent = 'No se pudo guardar el estado.';
       } finally {
