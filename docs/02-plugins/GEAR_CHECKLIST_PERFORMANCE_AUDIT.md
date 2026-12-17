@@ -485,3 +485,16 @@ These are not the main performance cause, but they should be fixed while touchin
 8. **PR-GCP-8** — extract and add deterministic regression guards.
 
 Do PR-GCP-2 through PR-GCP-6 before PR-GCP-7. Incremental DOM patching is easier to verify when the full mount is already fast and predictable.
+
+---
+
+## 9. Implementation status (2026-12-17)
+
+- **PR-GCP-1 — partial.** Focused tests cover batched writes, cache invalidation, lazy offers, mode-switch preparation, and deferred row rebuild. A browser timing harness and enforced runtime budgets are still open.
+- **PR-GCP-2 — done.** Raw-text caches cover draft, overrides, snapshot, worn/used maps, picks, exclusions, and ghosts. Read-only views avoid per-row clones; mutating callers still get copies.
+- **PR-GCP-3 — done.** Normal browsers build the offer summary only when the sheet opens or a mode switch needs it. The shared offer context is reused by both modes, and the stale sheet list is cleared on each mount.
+- **PR-GCP-4 — partial.** Per-row layer/category classification is precomputed once for the missing-mandatory scan, and the offer path shares one context. A complete per-mount render-context object is still open.
+- **PR-GCP-5 — done.** Bulk actions batch all pack documents. Advice starter adds, strategy apply, and plan-meal refile loops now use the same batch seam.
+- **PR-GCP-6 — done.** Event fan-out coalesces to one mount per slot per frame.
+- **PR-GCP-7 — partial.** A row toggle paints its tick at once and defers the full card rebuild to a later frame. A full incremental DOM patch with zero re-mounts is still open.
+- **PR-GCP-8 — partial.** Shared offer context/read caches reduce duplicate work; the large modules are not split yet.

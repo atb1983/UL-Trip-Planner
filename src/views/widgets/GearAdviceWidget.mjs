@@ -33,7 +33,7 @@
  */
 
 import { _esc, _fmtWt, _gearMode, _strategyModeDelta, gearPackChecklistProgress,
-  gearPackChecklistMutation, _setPackPreApply,
+  gearPackChecklistMutation, gearPackChecklistBatch, _setPackPreApply,
   _catOrder, _catKey, _catLabel, _isPluginEnabled,
   gearPackPlanRowNames, _readDraft, _getAllClosetItems, _getPackedState, _gk, gearPackLighterSwaps,
   _normGearName, _subCaption, _checklistPresentSet, gearPackDrawnSubjectSet, LAYER_CLS_SUB, _thumb,
@@ -2562,45 +2562,48 @@ function applyGearPackAdviceStarters(group) {
   try { _setPackPreApply(); } catch (_) {}
   var wrote = 0;
   var placeholders = [];
-  for (var i = 0; i < items.length; i++) {
-    var it = items[i];
-    if (!it || !it.name) continue;
-    try {
-      gearPackChecklistMutation('add', {
-        name: it.name,
-        category: group.cat,
-        // The subcategory the row was listed under. Omitting it was the whole
-        // defect: the add fell back to a name-derived layer, so a Clothing ›
-        // Shell jacket was filed as Accessory › Detail.
-        sub: it.sub || '',
-        weight: it.wt,
-        must: it.must,
-        rec: it.rec,
-        // ADDING IS NOT PACKING (user report: "when adding to the gear
-        // checklist do not pack them automatically"). `add` ticks the row by
-        // default, so the press that writes a suggestion used to put it in the
-        // bag as well — the reader then had to UNtick a row they had only asked
-        // to see on the list. The tick is the reader's statement; this write only
-        // states that the row belongs on the trip.
-        unpacked: true,
-        // THE ROW'S CLOSET FACT, written where the row is written. Without it
-        // the press created an ordinary checklist row: the advice row had worn
-        // the purple NOT IN CLOSET badge, and the row it became wore nothing
-        // while its own details claimed "In your closet" (user report: items
-        // added from the pack adviser lose the badge). `ghost` is the pack's own
-        // placeholder identity — the same flag its recommendation checkbox and
-        // quick-add write — so the checklist row keeps the badge, its details
-        // stop claiming membership, and the weight card warns about it.
-        ghost: it.notInCloset === true
-      });
-      wrote++;
-      // The row is not in the closet, so the row that just landed on the
-      // checklist is a PLACEHOLDER — a fact the user must hear now, not discover
-      // in the pack (user request: "we need to have the not in closet badge. also
-      // when we add it to the gear checklist we should say so").
-      if (it.notInCloset === true) placeholders.push(String(it.name));
-    } catch (_) {}
-  }
+  // One batch for all starter rows: one checklist write and one announcement.
+  gearPackChecklistBatch(function () {
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it || !it.name) continue;
+      try {
+        gearPackChecklistMutation('add', {
+          name: it.name,
+          category: group.cat,
+          // The subcategory the row was listed under. Omitting it was the whole
+          // defect: the add fell back to a name-derived layer, so a Clothing ›
+          // Shell jacket was filed as Accessory › Detail.
+          sub: it.sub || '',
+          weight: it.wt,
+          must: it.must,
+          rec: it.rec,
+          // ADDING IS NOT PACKING (user report: "when adding to the gear
+          // checklist do not pack them automatically"). `add` ticks the row by
+          // default, so the press that writes a suggestion used to put it in the
+          // bag as well — the reader then had to UNtick a row they had only asked
+          // to see on the list. The tick is the reader's statement; this write only
+          // states that the row belongs on the trip.
+          unpacked: true,
+          // THE ROW'S CLOSET FACT, written where the row is written. Without it
+          // the press created an ordinary checklist row: the advice row had worn
+          // the purple NOT IN CLOSET badge, and the row it became wore nothing
+          // while its own details claimed "In your closet" (user report: items
+          // added from the pack adviser lose the badge). `ghost` is the pack's own
+          // placeholder identity — the same flag its recommendation checkbox and
+          // quick-add write — so the checklist row keeps the badge, its details
+          // stop claiming membership, and the weight card warns about it.
+          ghost: it.notInCloset === true
+        });
+        wrote++;
+        // The row is not in the closet, so the row that just landed on the
+        // checklist is a PLACEHOLDER — a fact the user must hear now, not discover
+        // in the pack (user request: "we need to have the not in closet badge. also
+        // when we add it to the gear checklist we should say so").
+        if (it.notInCloset === true) placeholders.push(String(it.name));
+      } catch (_) {}
+    }
+  });
   // Same warning vocabulary as the pack's own ghost add, so the two surfaces
   // cannot describe the same write two different ways.
   if (wrote > 0 && placeholders.length && typeof window !== 'undefined' && window.globalShowToast) {

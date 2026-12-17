@@ -26767,7 +26767,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the queued card rebuild paints the row from the committed store');
   });
 
-  await tester.group('the autofill offer scan is deferred until after paint (2026-12-17)', (t) => {
+  await tester.group('the autofill offer scan runs only when the sheet opens (2026-12-17)', (t) => {
     const sb = buildSandbox({ storage: Object.assign({
       'td_gear_pack_strategy': 'recommended',
       'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0 }),
@@ -26780,21 +26780,27 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const html = String(slot._innerHTML);
     t.assert(/Add recommended gear rows/.test(html),
       'the first paint does not wait for the offer count');
-    t.assert(frames.length > 0, 'the offer scan is queued for the next frame');
+    t.assert(frames.length === 0, 'the paint does not queue an offer scan');
     const label = { textContent: 'Add recommended gear rows' };
     const weight = { innerHTML: '', hidden: true };
     const btn = {
       querySelector: (sel) => (sel === '.gp-af-opt-t' ? label : (sel === '.gp-af-opt-w' ? weight : null)),
     };
     slot._els['[data-gp-af-apply="recommended"]'] = btn;
-    while (frames.length) frames.shift()();
+    slot._els['[data-gp-autofill]'] = { setAttribute() {}, focus() {} };
+    const pop = { hidden: true, querySelector: () => null, style: {} };
+    slot._els['#gp-af-pop'] = pop;
+    slot._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-autofill]' ? { disabled: false } : null) },
+    });
+    t.assert(pop.hidden === false, 'the sheet opens');
     t.assert(/Add \d+ recommended gear rows/.test(label.textContent),
-      'the frame fills the count on the sheet button (got "' + label.textContent + '")');
+      'opening the sheet fills the count (got "' + label.textContent + '")');
     t.assert(weight.hidden === false && weight.innerHTML.indexOf('gp-af-net') !== -1,
       'and fills the carried weight line');
 
-    // Opening the sheet before the frame runs must compute at once, so the
-    // count and the press can never disagree.
+    // A second mount also waits for its own sheet-open press.
     const sb2 = buildSandbox({ storage: Object.assign({
       'td_gear_pack_strategy': 'recommended',
       'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0 }),
@@ -26809,15 +26815,35 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       querySelector: (sel) => (sel === '.gp-af-opt-t' ? label2 : (sel === '.gp-af-opt-w' ? weight2 : null)),
     };
     slot2._els['[data-gp-autofill]'] = { setAttribute() {}, focus() {} };
-    const pop = { hidden: true, querySelector: () => null, style: {} };
-    slot2._els['#gp-af-pop'] = pop;
+    const pop2 = { hidden: true, querySelector: () => null, style: {} };
+    slot2._els['#gp-af-pop'] = pop2;
     slot2._card.fire('click', {
       stopPropagation() {}, preventDefault() {},
       target: { closest: (sel) => (sel === '[data-gp-autofill]' ? { disabled: false } : null) },
     });
-    t.assert(pop.hidden === false, 'the sheet opens');
+    t.assert(pop2.hidden === false, 'the sheet opens');
     t.assert(/Add \d+ recommended gear rows/.test(label2.textContent),
       'opening the sheet computes the offer count before it is shown (got "' + label2.textContent + '")');
+  });
+
+  await tester.group('a mode switch builds the lazy offer summary before writing (2026-12-17)', (t) => {
+    const sb = buildSandbox({ storage: Object.assign({
+      'td_gear_pack_strategy': 'recommended',
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0 }),
+    }, TRIP_WEATHER) });
+    sb.sandbox.window.requestAnimationFrame = () => 1;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert((sb.sandbox._gpOfferExtraRows || []).length === 0,
+      'precondition: the paint leaves the offer extras uncomputed');
+    sb.sandbox._gpSwitchModeWithList('recommended');
+    const sheet = sb.sandbox._gpSheetLists && sb.sandbox._gpSheetLists.recommended;
+    t.assert(!!(sheet && sheet.names && sheet.names.length),
+      'the switch runs the offer scan before it reads the list');
+    const written = Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}'));
+    t.assert(written.length === sheet.names.length,
+      'and writes the same rows the sheet now holds');
   });
 
   return tester.report();
