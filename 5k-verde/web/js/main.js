@@ -14,6 +14,7 @@ const ICON_PATHS = {
   timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/>',
   flag: '<path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/>',
   box: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/>',
+  trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
 };
 function svgIcon(name) {
   return `<svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
@@ -1232,8 +1233,8 @@ async function loadAdminNews() {
     if (!posts.length) {
       host.innerHTML = '<p class="vk-help">No hay noticias.</p>';
     } else {
-      host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Fecha</th><th>Título</th><th></th></tr></thead><tbody>${
-        posts.map((p) => `<tr><td>${esc(fmtDate(p.publishedAt))}</td><td>${esc(p.title)}</td><td><button class="vk-btn" type="button" data-news-delete="${esc(p.id)}">Borrar</button></td></tr>`).join('')
+      host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Fecha</th><th scope="col">Título</th><th scope="col"><span class="vk-sr-only">Acciones</span></th></tr></thead><tbody>${
+        posts.map((p) => `<tr><td data-label="Fecha">${esc(fmtDate(p.publishedAt))}</td><td data-label="Título">${esc(p.title)}</td><td><button class="vk-btn vk-btn--danger-outline" type="button" data-news-delete="${esc(p.id)}" aria-label="Borrar noticia">${svgIcon('trash')}Borrar</button></td></tr>`).join('')
       }</tbody></table></div>`;
     }
     host.querySelectorAll('[data-news-delete]').forEach((btn) => btn.addEventListener('click', async () => {
@@ -1282,9 +1283,9 @@ async function loadAuditLogs() {
       const url = typeof log.url === 'string' && /^\/5k-verde\/results\/\d{4}-\d{2}-\d{2}\/$/.test(log.url) ? log.url : '';
       const summary = esc(log.summary || log.targetId || '—');
       const summaryCell = url ? `<a href="${esc(url)}">${summary}</a>` : summary;
-      return `<tr${url ? ` class="vk-row-link" data-audit-url="${esc(url)}"` : ''}><td>${esc(fmtDateTime(log.createdAt))}</td><td>${esc(log.action || '—')}</td><td>${summaryCell}</td></tr>`;
+      return `<tr${url ? ` class="vk-row-link" data-audit-url="${esc(url)}"` : ''}><td data-label="Fecha">${esc(fmtDateTime(log.createdAt))}</td><td data-label="Acción">${esc(log.action || '—')}</td><td data-label="Resumen">${summaryCell}</td></tr>`;
     }).join('');
-    host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Fecha</th><th>Acción</th><th>Resumen</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Fecha</th><th scope="col">Acción</th><th scope="col">Resumen</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     host.querySelectorAll('tr[data-audit-url]').forEach((row) => {
       row.addEventListener('click', (event) => {
         if (event.target.closest('a, button')) return;
@@ -1582,8 +1583,8 @@ function renderEventSetup(d) {
       </div>
       <label>Notas (opcional)<textarea id="draft-notes" rows="2" placeholder="Ej. Evento normal, clima suave…">${esc(d.notes || '')}</textarea></label>
       <div class="vk-actions">
-        <button id="event-accept" class="vk-btn vk-btn-primary" type="button">Guardar y pasar a modo campo</button>
-        <button class="vk-btn" type="button" data-clear-draft ${isDraftCaptureBlocked(d) ? 'hidden' : ''}>Borrar borrador</button>
+        <button id="event-accept" class="vk-btn vk-btn-primary" type="button"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>Guardar y pasar a modo campo</button>
+        <button class="vk-btn vk-btn--danger-outline" type="button" data-clear-draft ${isDraftCaptureBlocked(d) ? 'hidden' : ''}>${svgIcon('trash')}Borrar borrador</button>
       </div>
       <p id="event-setup-msg" class="vk-help" role="status"></p>
     </div>`;
