@@ -1581,6 +1581,14 @@ body.vk-dialog-open { overflow: hidden; }
   .vk-actions .vk-btn { flex: 1 1 auto; }
   .vk-form { max-width: 100%; }
   .vk-footer { padding-top: 1.5rem; }
+  .vk-page-head--compact { flex-direction: column; align-items: flex-start; }
+  .vk-page-head-note { text-align: left; }
+  .vk-session-bar { flex-direction: column; align-items: stretch; }
+  .vk-session-bar-actions { margin-left: 0; justify-content: space-between; }
+  .vk-admin-course-row { flex-direction: column; align-items: stretch; }
+  .vk-admin-course-select { min-width: 0; width: 100%; }
+  .vk-admin-course-meta { margin-left: 0; }
+  .vk-publish-summary-top { flex-direction: column; align-items: flex-start; gap: .5rem; }
 }
 @media (max-width: 720px) {
   .vk-form-grid { grid-template-columns: 1fr; }
@@ -1597,7 +1605,10 @@ body.vk-dialog-open { overflow: hidden; }
   .vk-draft-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 460px) {
-  .vk-stepper { grid-template-columns: 1fr; }
+  .vk-stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+  .vk-step { padding: .6rem .55rem; }
+  .vk-step small { display: none; }
+  .vk-publish-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 420px) {
   .vk-hero { padding: 1.25rem; border-radius: var(--radius); }
