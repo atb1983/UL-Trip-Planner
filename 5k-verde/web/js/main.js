@@ -2790,6 +2790,7 @@ function bindField() {
     loadAuditLogs();
     void loadPendingServerEvents();
     void renderAdminPublishedList();
+    refreshPostActionState();
   });
   $('tab-timer')?.addEventListener('click', () => setFieldSubTab('timer'));
   $('tab-arrivals')?.addEventListener('click', () => setFieldSubTab('arrivals'));
@@ -2846,7 +2847,15 @@ function bindField() {
     const input = $('manual-runner');
     if (input) input.value = '';
   });
-  $('export-wa')?.addEventListener('click', exportWhatsApp);
+  $('export-wa')?.addEventListener('click', () => { exportWhatsApp(); const d=loadDraft(); markPostAction(d.courseSlug||adminCourseSlug(), Number($('admin-publish-edition')?.value||d.editionNumber||0), 'whatsapp'); refreshPostActionState(); });
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('#publish-generate-report,#publish-send-emails');
+    if (!btn) return;
+    const d = loadDraft(); const course=d.courseSlug||adminCourseSlug(); const edition=Number($('admin-publish-edition')?.value||d.editionNumber||0);
+    const action = btn.id === 'publish-generate-report' ? 'report' : 'emails';
+    setTimeout(() => { markPostAction(course,edition,action); refreshPostActionState(); }, 1500);
+  });
+  $('admin-publish-edition')?.addEventListener('change', refreshPostActionState);
   document.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-clear-draft]');
     if (!btn) return;
@@ -3049,6 +3058,23 @@ function bindField() {
     }
     if (btn) btn.disabled = false;
   });
+  function postActionKey(course, edition, action) { return `fkv_action_${String(course||'').toLowerCase()}_${Number(edition)||0}_${action}`; }
+  function markPostAction(course, edition, action) { try { localStorage.setItem(postActionKey(course,edition,action), new Date().toISOString()); } catch {} }
+  function getPostAction(course, edition, action) { try { return localStorage.getItem(postActionKey(course,edition,action)); } catch { return null; } }
+  function refreshPostActionState() {
+    const d = loadDraft();
+    const course = d.courseSlug || adminCourseSlug() || '';
+    const edition = Number($('admin-publish-edition')?.value || d.editionNumber || 0);
+    [['export-wa','whatsapp','WhatsApp exportado'],['publish-generate-report','report','Informe generado'],['publish-send-emails','emails','Emails enviados']].forEach(([id, action, label]) => {
+      const btn = $(id); if (!btn) return;
+      const at = getPostAction(course, edition, action);
+      btn.title = at ? `${label} (${fmtDateTime(at)})` : '';
+      let badge = btn.querySelector('.vk-btn-done');
+      if (at) { if (!badge) { badge = document.createElement('span'); badge.className='vk-btn-done'; badge.textContent=' ✓'; btn.appendChild(badge); } }
+      else if (badge) badge.remove();
+    });
+  }
+
   function ensureAdminPublishedList() {
     let host = $('admin-published-list');
     if (host) return host;
