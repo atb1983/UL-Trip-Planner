@@ -156,8 +156,9 @@ export function createFieldRoutes(deps = {}) {
     if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
     const parsed = adminEventUpdateSchema.safeParse({ ...req.body, editionNumber });
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY', issues: parsed.error.issues?.slice(0, 20) });
+    const courseSlug = String(parsed.data?.courseSlug || req.query?.courseSlug || req.body?.courseSlug || '').trim().toLowerCase();
     try {
-      const ev = await eventsRepo.findByEditionNumber(editionNumber);
+      const ev = await eventsRepo.findByEditionNumber(editionNumber, courseSlug);
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
 
       const finishersInput = Array.isArray(parsed.data.finishers) ? parsed.data.finishers : [];
@@ -222,12 +223,13 @@ export function createFieldRoutes(deps = {}) {
   router.delete('/admin/events/:editionNumber', requireAdminFieldAuth, adminLimit, async (req, res) => {
     const editionNumber = Number(req.params.editionNumber);
     if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
+    const courseSlug = String(req.query?.courseSlug || req.body?.courseSlug || '').trim().toLowerCase();
     try {
-      const ev = await eventsRepo.findByEditionNumberLean(editionNumber);
+      const ev = await eventsRepo.findByEditionNumberLean(editionNumber, courseSlug);
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       const isSimulated = !!ev.simulated || String(ev.draftId || '').startsWith('draft_sim_') || String(ev.notes || '').includes('Evento simulado');
       if (!isSimulated) return res.status(403).json({ ok: false, error: 'ONLY_SIMULATED_EVENT_DELETE_ALLOWED' });
-      const deleted = await eventsRepo.deleteByEditionNumber(editionNumber);
+      const deleted = await eventsRepo.deleteByEditionNumber(editionNumber, courseSlug || ev.courseSlug || '');
       if (!deleted) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       const stats = await recalcAllStats();
       try {
@@ -323,7 +325,7 @@ export function createFieldRoutes(deps = {}) {
     const parsed = generateReportSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
     try {
-      const ev = await eventsRepo.findByEditionNumberLean(parsed.data.editionNumber);
+      const ev = await eventsRepo.findByEditionNumberLean(parsed.data.editionNumber, parsed.data.courseSlug || '');
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       const finishers = Array.isArray(ev.finishers) ? ev.finishers : [];
       const date = new Date(ev.date).toISOString().slice(0, 10);

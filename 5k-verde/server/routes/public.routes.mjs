@@ -162,16 +162,9 @@ export function createPublicRoutes(deps = {}) {
   router.get('/summary', async (req, res) => {
     try {
       const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase();
-      let latest = await eventsRepo.findLatestLean();
-      let all = await eventsRepo.findAllTimeSeconds();
-      let totalEvents = await eventsRepo.countEvents();
-      if (courseSlug) {
-        const allEvents = await eventsRepo.listEventsLean();
-        const filtered = allEvents.filter((ev) => String(ev.courseSlug || 'ciudad-real-playa-park').toLowerCase() === courseSlug);
-        latest = filtered[0] || null;
-        totalEvents = filtered.length;
-        all = filtered.map((ev) => ({ finishers: ev.finishers || [] }));
-      }
+      const latest = await eventsRepo.findLatestLean(courseSlug);
+      const all = await eventsRepo.findAllTimeSeconds(courseSlug);
+      const totalEvents = await eventsRepo.countEvents(courseSlug);
       const totalRunners = await usersRepo.countUsers();
       let totalFinishes = 0;
       let recordSeconds = null;
@@ -246,8 +239,7 @@ export function createPublicRoutes(deps = {}) {
   router.get('/results', async (req, res) => {
     try {
       const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase();
-      let events = await eventsRepo.listEventsLean();
-      if (courseSlug) events = events.filter((ev) => String(ev.courseSlug || 'ciudad-real-playa-park').toLowerCase() === courseSlug);
+      const events = await eventsRepo.listEventsLean(courseSlug);
       res.json({ ok: true, results: events.map(eventDto) });
     } catch {
       res.status(500).json({ ok: false, error: 'RESULTS_FAILED' });
@@ -257,11 +249,7 @@ export function createPublicRoutes(deps = {}) {
   router.get('/results/latest', async (req, res) => {
     try {
       const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase();
-      let ev = await eventsRepo.findLatestLean();
-      if (courseSlug) {
-        const events = await eventsRepo.listEventsLean();
-        ev = events.find((e) => String(e.courseSlug || 'ciudad-real-playa-park').toLowerCase() === courseSlug) || null;
-      }
+      const ev = await eventsRepo.findLatestLean(courseSlug);
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       res.json({ ok: true, event: eventDetailDto(ev) });
     } catch {
@@ -275,12 +263,9 @@ export function createPublicRoutes(deps = {}) {
       if (!isValidCalendarDate(date)) return res.status(400).json({ ok: false, error: 'INVALID_DATE' });
       const start = new Date(date + 'T00:00:00.000Z');
       const end = new Date(date + 'T23:59:59.999Z');
-      const ev = await eventsRepo.findByDateRange(start, end);
-      if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase();
-      if (courseSlug && String(ev.courseSlug || 'ciudad-real-playa-park').toLowerCase() !== courseSlug) {
-        return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
-      }
+      const ev = await eventsRepo.findByDateRange(start, end, courseSlug);
+      if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       res.json({ ok: true, event: eventDetailDto(ev) });
     } catch {
       res.status(500).json({ ok: false, error: 'RESULT_FAILED' });
@@ -291,7 +276,8 @@ export function createPublicRoutes(deps = {}) {
     try {
       const editionNumber = Number(req.params.editionNumber);
       if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
-      const ev = await eventsRepo.findByEditionNumberLean(editionNumber);
+      const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase();
+      const ev = await eventsRepo.findByEditionNumberLean(editionNumber, courseSlug);
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       res.json({ ok: true, event: eventDetailDto(ev) });
     } catch {

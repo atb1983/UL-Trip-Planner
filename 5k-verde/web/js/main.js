@@ -1786,7 +1786,7 @@ function bindField() {
       try {
         deleteSimEventBtn.disabled = true;
         const csrf = await getCsrf();
-        const res = await fetch(`/api/5k-verde/admin/events/${edition}`, {
+        const res = await fetch(`/api/5k-verde/admin/events/${edition}?courseSlug=${encodeURIComponent(adminCourseSlug())}`, {
           method: 'DELETE',
           credentials: 'same-origin',
           headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
