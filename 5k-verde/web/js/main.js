@@ -2085,6 +2085,11 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/5k-verde')) {
 initThemeToggle();
 const year = $('vk-year');
 if (year) year.textContent = String(new Date().getFullYear());
+document.querySelectorAll('[data-admin-tab]').forEach((btn) => btn.addEventListener('click', () => {
+  const tab = btn.dataset.adminTab;
+  document.querySelectorAll('[data-admin-tab]').forEach((b) => { const on = b.dataset.adminTab === tab; b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  document.querySelectorAll('[data-admin-panel]').forEach((p) => { p.hidden = p.dataset.adminPanel !== tab; });
+}));
 bindAuth();
 bindField();
 loadHome();
