@@ -860,3 +860,5 @@ body.vk-dialog-open { overflow: hidden; }
 .vk-cta-card { text-align:center; border-left:5px solid var(--brand); background:linear-gradient(135deg,#f6fbf8 0%,#ffffff 100%); }
 :root[data-theme="dark"] .vk-cta-card { background:linear-gradient(135deg,#162a20 0%,#16211b 100%); }
 .vk-cta-card .vk-actions { justify-content:center; }
+.vk-brand-mark { width: 36px; height: 36px; flex: 0 0 auto; display: block; }
+@media (max-width: 700px) { .vk-brand-mark { width: 32px; height: 32px; } }
