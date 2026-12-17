@@ -27030,6 +27030,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(unpackBlock.indexOf('__gpPatchBulkPack') !== -1
       && unpackBlock.indexOf('return patchedInline === true;') !== -1,
       'the modal Unpack All uses the same in-place patch and reports when it handled the press');
+    t.assert(/_gpHydRows\(\) \{\s*return gearPackMemo\('gpHydRows', _gpHydRowsCompute\);/.test(mjsSrc),
+      'the plan band hydration rows are computed once per paint');
   });
 
   await tester.group('the autofill offer scan runs only when the sheet opens (2026-12-17)', (t) => {

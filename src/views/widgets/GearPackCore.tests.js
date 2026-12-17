@@ -8220,6 +8220,30 @@ async function runTests() {
     }
   });
 
+  await tester.group('a paint memo computes derived progress once and clears on a write (2026-12-17)', (t) => {
+    const storage = { 'td_gear_checklist': JSON.stringify({ Tent: true }) };
+    const built = buildCore({ storage });
+    const sb = built.api;
+    let first = null;
+    let second = null;
+    sb.gearPackWithReadCache(function () {
+      first = sb.gearPackChecklistProgress();
+      second = sb.gearPackChecklistProgress();
+    });
+    t.assert(first && second && first === second,
+      'two progress asks in one paint share one computed result');
+    let afterWrite = null;
+    sb.gearPackWithReadCache(function () {
+      sb._writeChecklist({ Tent: false });
+      afterWrite = sb.gearPackChecklistProgress();
+    });
+    t.assert(afterWrite && afterWrite !== first && afterWrite.packed === 0,
+      'a pack write clears the memo and the next ask recomputes');
+    const fresh = sb.gearPackChecklistProgress();
+    t.assert(fresh && fresh.packed === 0,
+      'outside a paint the progress is computed from storage as before');
+  });
+
   await tester.group('one checklist toggle invalidates the confirmation once (2026-12-17)', (t) => {
     const storage = { 'td_gear_checklist': JSON.stringify({ Tent: true }) };
     const built = buildCore({ storage });
