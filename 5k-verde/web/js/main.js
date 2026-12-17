@@ -2204,6 +2204,12 @@ function renderPublishSummary() {
       adminPublishMsg.hidden = true;
     }
   }
+  const publishIntro = document.querySelector('#admin-tab-publish .vk-publish-head .vk-help');
+  if (publishIntro) publishIntro.textContent = d.publishedAt
+    ? 'Esta quedada ya está publicada. Puedes revisar los resultados o hacer acciones posteriores.'
+    : (submitted
+      ? 'Borrador enviado. Revisa los datos, valida y publica cuando esté listo.'
+      : 'Revisa el borrador, valida los datos y publica cuando esté listo.');
   renderAdminPublishSummary();
 }
 
@@ -2847,6 +2853,12 @@ function bindField() {
         headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 401 || data.error === 'UNAUTHORIZED') {
+        setFieldToken('', '');
+        if (msg) msg.textContent = 'Sesión caducada. Vuelve a iniciar sesión como admin.';
+        if (host) host.innerHTML = '<p class="vk-help">Inicia sesión como admin para ver pendientes.</p>';
+        return;
+      }
       if (!res.ok) throw new Error(data.error || 'PENDING_EVENTS_FAILED');
       const events = Array.isArray(data.events) ? data.events : [];
       if (msg) msg.textContent = events.length ? `${events.length} pendiente(s) de aprobación.` : 'No hay quedadas pendientes de aprobación.';
@@ -2889,6 +2901,9 @@ function bindField() {
     }
   }
   $('admin-load-pending')?.addEventListener('click', () => { void loadPendingServerEvents(); });
+  $('publish-pending-server')?.addEventListener('toggle', (e) => {
+    if (e.target?.open) void loadPendingServerEvents();
+  });
 
   $('publish-submit-review')?.addEventListener('click', async () => {
     const msg = $('publish-msg');
