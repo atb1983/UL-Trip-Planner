@@ -25,19 +25,19 @@
     </nav>
   </header>
   <main class="vk-main" id="main">
-    <h1>Modo campo / admin</h1>
-    <p class="vk-help">El borrador se guarda en este dispositivo tras cada llegada. Si se pierde la conexión, se reintenta al volver online.</p>
-    <section class="vk-card" id="field-auth-card"><h2>Acceso de campo</h2><form id="field-auth-form" class="vk-form"><label>PIN de voluntario o admin<input name="pin" type="password" autocomplete="current-password" required></label><label>ID operador (opcional)<input name="operatorRunnerId" autocomplete="off"></label><button class="vk-btn vk-btn-primary" type="submit">Entrar en modo campo</button></form></section>
+    <h1>Panel de campo</h1>
+    <p class="vk-help">Cronometra, asigna corredores y sube resultados. El borrador se guarda en este dispositivo.</p>
+    <section class="vk-card" id="field-auth-card"><h2>Acceso</h2><form id="field-auth-form" class="vk-form"><label>PIN de voluntario o admin<input name="pin" type="password" autocomplete="current-password" required></label><label>ID operador (opcional)<input name="operatorRunnerId" autocomplete="off"></label><button class="vk-btn vk-btn-primary" type="submit">Entrar</button></form></section>
     <div id="field-tools" hidden>
       <div class="vk-session-bar">
         <div>
           <p class="vk-help" id="field-session-role" role="status"></p>
           <p class="vk-help" id="runners-cache-status" role="status"></p>
         </div>
-        <button id="field-logout" class="vk-btn" type="button">Cerrar sesión de campo</button>
+        <button id="field-logout" class="vk-btn" type="button">Cerrar sesión</button>
       </div>
-      <div class="vk-tabs" role="tablist" aria-label="Modo de campo">
-        <button id="tab-field" class="vk-btn vk-tab" type="button" role="tab" aria-selected="true" aria-controls="field-panel">Modo campo</button>
+      <div class="vk-tabs" role="tablist" aria-label="Modo">
+        <button id="tab-field" class="vk-btn vk-tab" type="button" role="tab" aria-selected="true" aria-controls="field-panel">Campo</button>
         <button id="tab-admin" class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-panel" hidden>Admin</button>
       </div>
       <div id="field-panel" role="tabpanel" aria-labelledby="tab-field">
@@ -45,7 +45,7 @@
           <div class="vk-step is-active" data-step="1"><span class="vk-step-num">1</span><span class="vk-step-title">Datos</span><small>Recorrido y edición</small></div>
           <div class="vk-step" data-step="2"><span class="vk-step-num">2</span><span class="vk-step-title">Cronómetro</span><small>Marca llegadas</small></div>
           <div class="vk-step" data-step="3"><span class="vk-step-num">3</span><span class="vk-step-title">Asignar</span><small>QR o ID</small></div>
-          <div class="vk-step" data-step="4"><span class="vk-step-num">4</span><span class="vk-step-title">Subir</span><small>Volcar resultados</small></div>
+          <div class="vk-step" data-step="4"><span class="vk-step-num">4</span><span class="vk-step-title">Subir</span><small>Publicar resultados</small></div>
         </div>
         <section class="vk-card" id="event-setup-card">
           <div id="event-setup-summary" hidden>
@@ -66,16 +66,16 @@
             <button id="tab-scanner" class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="scanner-panel">Escáner QR</button>
           </div>
           <div id="timer-panel" role="tabpanel" aria-labelledby="tab-timer">
-            <section class="vk-card"><h2>Cronómetro y llegada</h2><div id="stopwatch">00:00</div><p class="vk-help" id="sw-split" role="status" aria-live="polite">Sin llegadas todavía.</p><div class="vk-actions"><button id="sw-start" class="vk-btn vk-btn-primary" type="button">Iniciar</button><button id="sw-lap" class="vk-btn" type="button">Vuelta / Llegada</button><button id="sw-reset" class="vk-btn" type="button">Reiniciar cronómetro</button></div></section>
+            <section class="vk-card"><h2>Cronómetro y llegada</h2><div id="stopwatch">00:00</div><p class="vk-help" id="sw-split" role="status" aria-live="polite">Sin llegadas todavía.</p><div class="vk-actions"><button id="sw-start" class="vk-btn vk-btn-primary" type="button">Iniciar</button><button id="sw-lap" class="vk-btn" type="button">Registrar llegada</button><button id="sw-reset" class="vk-btn" type="button">Reiniciar</button></div></section>
           </div>
           <div id="arrivals-panel" role="tabpanel" aria-labelledby="tab-arrivals" hidden>
             <section class="vk-card"><h2>Llegadas</h2>
               <datalist id="known-runners"></datalist>
-              <label>Asignar / añadir corredor (runnerId o vacío=Unknown)<input id="manual-runner" list="known-runners" placeholder="A1002966"></label>
-              <div class="vk-actions"><button id="manual-add" class="vk-btn" type="button">Asignar / añadir llegada</button><button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button></div>
+              <label>Runner ID (opcional; vacío = desconocido)<input id="manual-runner" list="known-runners" placeholder="A1002966"></label>
+              <div class="vk-actions"><button id="manual-add" class="vk-btn" type="button">Asignar llegada</button><button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button></div>
               <div id="finishers-draft"></div>
               <p id="draft-msg" class="vk-help" role="status"></p>
-              <div class="vk-actions"><button id="sync-draft" class="vk-btn vk-btn-primary" type="button">Subir / Volcar resultados</button><button id="clear-draft" class="vk-btn" type="button">Borrar borrador</button></div>
+              <div class="vk-actions"><button id="sync-draft" class="vk-btn vk-btn-primary" type="button">Subir resultados</button><button id="clear-draft" class="vk-btn" type="button">Borrar borrador</button></div>
             </section>
           </div>
           <div id="scanner-panel" role="tabpanel" aria-labelledby="tab-scanner" hidden>
