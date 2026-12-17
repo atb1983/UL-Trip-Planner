@@ -1078,8 +1078,11 @@ function adminCourseSlug() {
 }
 
 function updateAdminNewsLink() {
+  const slug = adminCourseSlug();
   const a = $('admin-news-view-link');
-  if (a) a.href = `${courseBase(adminCourseSlug())}/news/`;
+  if (a) a.href = `${courseBase(slug)}/news/`;
+  const c = $('admin-course-view-link');
+  if (c) c.href = `${courseBase(slug)}/`;
 }
 
 async function loadAdminCourses() {
