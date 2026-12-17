@@ -85,12 +85,17 @@
           <div id="publish-panel" role="tabpanel" aria-labelledby="tab-publish" hidden>
             <section class="vk-card">
               <h2>Publicar evento</h2>
-              <p class="vk-help">Revisa el resumen antes de subir resultados.</p>
+              <p class="vk-help">Paso 1: revisa el paquete. Paso 2: confirma y publica.</p>
               <div id="publish-summary" class="vk-card" style="margin:.75rem 0;"></div>
               <div class="vk-actions">
-                <button id="publish-upload" class="vk-btn vk-btn-primary" type="button">Subir resultados a la web</button>
-                <a id="publish-view-results" class="vk-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Ver resultados</a>
+                <button id="publish-review" class="vk-btn" type="button">Preparar revisión</button>
+                <button id="publish-download" class="vk-btn" type="button" disabled>Descargar paquete JSON</button>
                 <button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button>
+              </div>
+              <div id="publish-review-box" class="vk-card" style="margin:.75rem 0;" hidden></div>
+              <div class="vk-actions">
+                <button id="publish-upload" class="vk-btn vk-btn-primary" type="button" disabled>Confirmar y publicar en la web</button>
+                <a id="publish-view-results" class="vk-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Ver resultados</a>
               </div>
               <p id="publish-msg" class="vk-help" role="status"></p>
               <hr style="border:none;border-top:1px solid var(--line);margin:1rem 0;">
