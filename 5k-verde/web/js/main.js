@@ -2961,14 +2961,14 @@ function bindField() {
       renderAdminPublishSummary();
       const upload = $('publish-upload'); if (upload) upload.disabled = true;
       if (go) go.hidden = true;
-      if (msg) msg.innerHTML = `<span class="vk-recap-pill is-warn">${svgIcon('xCircle')} No se puede publicar</span> ${esc(blocking.join(' '))}`;
+      if (msg) msg.innerHTML = `<span class="vk-recap-pill is-warn">${svgIcon('xCircle')} No se puede enviar</span> ${esc(blocking.join(' '))}`;
       return;
     }
     const upload = $('publish-upload'); if (upload) upload.disabled = !!loadDraft().publishedAt;
     if (go) go.hidden = !!loadDraft().publishedAt;
     if (msg) msg.innerHTML = pkg.warnings.length
-      ? `<span class="vk-recap-pill is-warn">${svgIcon('alert')} Validado con ${pkg.warnings.length} aviso(s)</span> Revisa los avisos antes de publicar.`
-      : `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Todo validado y correcto</span> Puedes publicar.`;
+      ? `<span class="vk-recap-pill is-warn">${svgIcon('alert')} Validado con ${pkg.warnings.length} aviso(s)</span> Revisa los avisos antes de enviarlo para aprobación.`
+      : `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Todo validado y correcto</span> Puedes enviarlo para aprobación.`;
   });
   $('publish-review')?.addEventListener('click', async () => {
     const msg = $('publish-msg');
@@ -3028,16 +3028,16 @@ function bindField() {
     const warningCount = lastPublishPackage.warnings.length;
     const admin = isAdminField();
     const ok = await showDialog({
-      title: admin ? 'Confirmar publicación' : 'Enviar para revisión',
+      title: 'Enviar para aprobación',
       message: warningCount
-        ? `Vas a ${admin ? 'publicar' : 'enviar para revisión'} la edición #${lastPublishPackage.editionNumber} con ${warningCount} aviso(s). ¿Quieres continuar?`
-        : `Vas a ${admin ? 'publicar' : 'enviar para revisión'} la edición #${lastPublishPackage.editionNumber} (${lastPublishPackage.date}). ¿Quieres continuar?`,
-      confirmText: admin ? 'Publicar ahora' : 'Enviar',
+        ? `Vas a enviar para aprobación la edición #${lastPublishPackage.editionNumber} con ${warningCount} aviso(s). No se publicará hasta que un admin la apruebe.`
+        : `Vas a enviar para aprobación la edición #${lastPublishPackage.editionNumber} (${lastPublishPackage.date}). No se publicará hasta que un admin la apruebe.`,
+      confirmText: 'Enviar para aprobación',
       cancelText: 'Cancelar',
     });
     if (!ok) return;
     if (btn) btn.disabled = true;
-    if (msg) { msg.className = 'vk-publish-status'; msg.hidden = false; msg.textContent = admin ? 'Subiendo resultados…' : 'Enviando para revisión…'; }
+    if (msg) { msg.className = 'vk-publish-status'; msg.hidden = false; msg.textContent = 'Enviando para aprobación…'; }
     const result = await syncDraft({ silent: false });
     if (result?.ok) {
       const nd = loadDraft();
