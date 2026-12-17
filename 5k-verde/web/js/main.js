@@ -1835,7 +1835,7 @@ function renderPublishReview(pkg) {
   const sample = (pkg.payload.finishers || []).slice(0, 8).map((f) => `<tr><td>${esc(f.position)}</td><td>${esc(fmtTime(Number(f.timeSeconds) || 0))}</td><td>${esc(f.runnerId || (f.isUnknown ? 'Desconocido' : 'Pendiente'))}</td></tr>`).join('');
   box.hidden = false;
   box.innerHTML = `
-    <p><strong>Paquete preparado:</strong> ${esc(pkg.generatedAt)}</p>
+    <p><strong>Validación:</strong> ${esc(pkg.generatedAt)}</p>
     <p><strong>Avisos:</strong> ${pkg.warnings.length ? `<span class="vk-warning-count">${pkg.warnings.length}</span>` : '0'}</p>
     ${warningHtml}
     <p><strong>Muestra (primeras 8 llegadas):</strong></p>
@@ -1925,7 +1925,7 @@ function renderAdminPublishSummary() {
       <div class="vk-publish-stat"><span>Pendientes</span><strong>${pending}</strong></div>
       <div class="vk-publish-stat"><span>Sin QR/desc.</span><strong>${unknown}</strong></div>
     </div>
-    <p class="vk-help" style="margin-top:.75rem;"><strong>Revisión:</strong> ${reviewed ? 'paquete preparado' : 'pendiente'}${d.lastSyncedAt ? ` · <strong>Enviado:</strong> ${esc(fmtDateTime(d.lastSyncedAt))}` : ''}</p>
+    <p class="vk-help" style="margin-top:.75rem;"><strong>Validación:</strong> ${reviewed ? 'lista' : 'pendiente'}${d.lastSyncedAt ? ` · <strong>Enviado:</strong> ${esc(fmtDateTime(d.lastSyncedAt))}` : ''}</p>
   `;
   const view = $('publish-view-results');
   if (view) {
@@ -2459,7 +2459,7 @@ function bindField() {
       if (msg) msg.textContent = `No se puede preparar la publicación: ${blocking.join(' ')}`;
       return;
     }
-    if (msg) msg.textContent = pkg.warnings.length ? `Revisión lista con ${pkg.warnings.length} aviso(s).` : 'Revisión lista. Puedes publicar.';
+    if (msg) msg.textContent = pkg.warnings.length ? `Validación lista: ${pkg.warnings.length} aviso(s). Revisa antes de publicar.` : 'Validación OK. Puedes publicar.';
   });
   $('publish-review')?.addEventListener('click', async () => {
     const msg = $('publish-msg');
