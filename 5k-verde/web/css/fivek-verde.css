@@ -318,6 +318,8 @@ a:hover { color: var(--green-950); }
   box-shadow: var(--shadow);
 }
 .vk-dialog h2 { margin-top: 0; }
+.vk-dialog-backdrop[data-danger="1"] .vk-dialog { border-color:#f2b8b5; box-shadow: 0 20px 60px rgba(127,29,29,.18); }
+.vk-dialog-backdrop[data-danger="1"] .vk-dialog h2 { color:#b91c1c; }
 .vk-dialog p { white-space: pre-line; }
 body.vk-dialog-open { overflow: hidden; }
 .vk-row-link { cursor: pointer; }
@@ -376,6 +378,8 @@ body.vk-dialog-open { overflow: hidden; }
   box-shadow: 0 6px 16px rgba(22, 96, 58, 0.22);
 }
 .vk-btn-primary:hover { background: var(--green-900); border-color: var(--green-900); color: #fff; }
+.vk-btn-danger { background:#dc2626; color:#fff; border-color:#dc2626; box-shadow:0 6px 16px rgba(220,38,38,.2); }
+.vk-btn-danger:hover { background:#b91c1c; border-color:#b91c1c; color:#fff; }
 .vk-btn:disabled, .vk-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; transform: none; }
 
 /* Forms */

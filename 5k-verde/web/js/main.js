@@ -1058,9 +1058,10 @@ function showDialog({ title, message, confirmText = 'Aceptar', cancelText = 'Can
     msgEl.textContent = message || '';
   }
   confirmBtn.textContent = confirmText;
-  confirmBtn.className = danger ? 'vk-btn vk-btn-primary' : 'vk-btn vk-btn-primary';
+  confirmBtn.className = danger ? 'vk-btn vk-btn-danger' : 'vk-btn vk-btn-primary';
   cancelBtn.textContent = cancelText;
   cancelBtn.hidden = !showCancel;
+  backdrop.dataset.danger = danger ? '1' : '0';
   backdrop.hidden = false;
   document.body.classList.add('vk-dialog-open');
   confirmBtn.focus();
@@ -2252,15 +2253,24 @@ function bindField() {
     });
     $('sw-lap')?.addEventListener('click', () => addFinisher('', null));
     $('sw-reset')?.addEventListener('click', async () => {
+      const d = loadDraft();
+      const count = Array.isArray(d.finishers) ? d.finishers.length : 0;
       const ok = await showDialog({
-        title: 'Reiniciar cronómetro',
-        message: 'Se reiniciará el cronómetro a 00:00. Las llegadas registradas no se borran.',
-        confirmText: 'Reiniciar',
+        title: 'Reiniciar cronómetro y llegadas',
+        message: `Se reiniciará el cronómetro a 00:00 y se borrarán ${count} llegada(s) registrada(s) de este borrador local. Esta acción no se puede deshacer.`,
+        confirmText: 'Reiniciar y borrar llegadas',
         cancelText: 'Cancelar',
         danger: true,
       });
       if (!ok) return;
+      const nd = loadDraft();
+      nd.finishers = [];
+      nd.pendingSync = false;
+      delete nd.lastSyncedAt;
+      saveDraft(nd);
       resetStopwatch();
+      renderDraft();
+      showFieldStatus('Cronómetro y llegadas reiniciados.');
     });
     $('sw-go-assign')?.addEventListener('click', () => setFieldSubTab('arrivals'));
     loadStopwatchState();
