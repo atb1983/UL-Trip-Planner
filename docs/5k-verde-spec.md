@@ -1,3 +1,5 @@
+> **Nota (migración a proyecto independiente):** este documento se conserva como referencia histórica. La especificación vigente está en [`5k-verde/5k-verde-spec.md`](../5k-verde/5k-verde-spec.md) y el proyecto independiente se describe en [`5k-verde/README.md`](../5k-verde/README.md). Trip Dialer ya no monta las rutas 5K.
+
 # Especificación técnica y funcional: 5K Verde (`trip-dialed-app.onrender.com/5k-verde`)
 
 ## 0. Estado de la auditoría (2026-12-16)
