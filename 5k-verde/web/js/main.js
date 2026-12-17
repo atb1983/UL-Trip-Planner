@@ -2122,7 +2122,17 @@ function bindField() {
       swTick();
     });
     $('sw-lap')?.addEventListener('click', () => addFinisher('', null));
-    $('sw-reset')?.addEventListener('click', resetStopwatch);
+    $('sw-reset')?.addEventListener('click', async () => {
+      const ok = await showDialog({
+        title: 'Reiniciar cronómetro',
+        message: 'Se reiniciará el cronómetro a 00:00. Las llegadas registradas no se borran.',
+        confirmText: 'Reiniciar',
+        cancelText: 'Cancelar',
+        danger: true,
+      });
+      if (!ok) return;
+      resetStopwatch();
+    });
     swTick();
   }
   $('sync-draft')?.addEventListener('click', () => { renderPublishSummary(); setFieldSubTab('publish'); });
