@@ -2240,13 +2240,13 @@ function eventRecapData(d = loadDraft(), ms = (swElapsed + (swStart ? Date.now()
   const seconds = Math.max(0, Math.round(ms / 1000));
   const swLabel = ms > 0 ? `Cronómetro ${swStart ? 'en marcha' : 'en pausa'} · ${fmtTime(seconds)}` : 'Cronómetro sin iniciar';
   const arrivalsLabel = total ? `${total} llegada(s)${pending ? ` · ${pending} pendiente(s)` : ' · todas asignadas'}` : 'Sin llegadas';
-  const statusLabel = d.lastSyncedAt ? 'Pendiente de aprobación admin' : (d.pendingSync ? 'Pendiente de envío' : 'Borrador local');
+  const statusLabel = d.publishedAt ? 'Publicado' : (d.lastSyncedAt ? 'Pendiente de aprobación admin' : (d.pendingSync ? 'Pendiente de envío' : 'Borrador local'));
   return { swLabel, arrivalsLabel, statusLabel, pending, total, ms };
 }
 function renderEventRecapHtml(d = loadDraft(), ms = (swElapsed + (swStart ? Date.now() - swStart : 0))) {
   const r = eventRecapData(d, ms);
   const pendingClass = r.pending > 0 ? ' is-warn' : (r.total > 0 ? ' is-ok' : '');
-  const statusClass = d.lastSyncedAt ? ' is-warn' : (d.pendingSync ? ' is-warn' : '');
+  const statusClass = d.publishedAt ? ' is-ok' : ((d.lastSyncedAt || d.pendingSync) ? ' is-warn' : '');
   return `<span class="vk-event-recap"><span class="vk-recap-pill">${svgIcon('timer')} ${esc(r.swLabel)}</span><span class="vk-recap-pill${pendingClass}">${svgIcon('flag')} ${esc(r.arrivalsLabel)}</span><span class="vk-recap-pill${statusClass}">${svgIcon('box')} ${esc(r.statusLabel)}</span></span>`;
 }
 function swTick() {
