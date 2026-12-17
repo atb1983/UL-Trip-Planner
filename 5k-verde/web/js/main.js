@@ -1344,7 +1344,7 @@ async function loadAdminCourses() {
     if (!sel.options.length) sel.innerHTML = `<option value="${esc(DEFAULT_COURSE_SLUG)}">Ciudad Real - Playa Park</option>`;
   }
   updateAdminNewsLink();
-  sel.onchange = () => { updateAdminNewsLink(); void loadAdminNews(); void loadAdminSimEvents(); void renderAdminPublishedList(); };
+  sel.onchange = () => { updateAdminNewsLink(); void loadAdminNews(); void loadAdminSimEvents(); void loadPendingServerEvents(); };
 }
 
 async function loadAdminSimEvents() {
@@ -3136,31 +3136,48 @@ function bindField() {
 
   function ensureAdminPublishedList() {
     let host = $('admin-published-list');
-    if (host) return host;
-    const summary = $('admin-publish-summary');
-    if (!summary) return null;
+    if (host) {
+      // Move legacy block out of hidden review-detail so list stays visible.
+      const wrap = host.closest('#admin-published-block');
+      const detail = $('admin-publish-detail');
+      if (wrap && detail && detail.contains(wrap)) detail.parentNode.insertBefore(wrap, detail);
+      const title = wrap?.querySelector('h3'); if (title) title.textContent = 'Quedadas y envíos';
+      if (wrap && !wrap.querySelector('[data-status-note]')) {
+        const note = document.createElement('p'); note.className = 'vk-help'; note.dataset.statusNote = '1'; note.style.margin = '.35rem 0 0';
+        note.textContent = 'Pendientes de aprobación y quedadas publicadas. El informe/emails marcan lo realizado desde este dispositivo.';
+        const head = wrap.querySelector('.vk-actions') || wrap.firstChild;
+        head?.after(note);
+      }
+      return host;
+    }
+    const anchor = $('admin-publish-detail') || $('admin-publish-summary');
+    if (!anchor) return null;
     const wrap = document.createElement('div');
     wrap.className = 'vk-card vk-publish-block vk-card--inset';
     wrap.id = 'admin-published-block';
-    wrap.innerHTML = `<div class="vk-actions vk-actions--between" style="align-items:center;gap:.75rem;"><div><p class="vk-kicker" style="margin:0;">Recorrido</p><h3 style="margin:.15rem 0 0;">Quedadas publicadas</h3></div><button id="admin-refresh-published" class="vk-btn" type="button">Actualizar</button></div><div id="admin-published-list" class="vk-publish-results" style="margin-top:.75rem;"><p class="vk-help">Cargando…</p></div>`;
-    summary.parentNode.insertBefore(wrap, summary);
-    wrap.querySelector('#admin-refresh-published')?.addEventListener('click', () => void renderAdminPublishedList());
+    wrap.style.marginTop = '.75rem';
+    wrap.innerHTML = `<div class="vk-actions vk-actions--between" style="align-items:center;gap:.75rem;"><div><p class="vk-kicker" style="margin:0;">Recorrido</p><h3 style="margin:.15rem 0 0;">Quedadas y envíos</h3></div><button id="admin-refresh-published" class="vk-btn" type="button">Actualizar</button></div><p class="vk-help" data-status-note="1" style="margin:.35rem 0 0;">Pendientes de aprobación y quedadas publicadas. El informe/emails marcan lo realizado desde este dispositivo.</p><div id="admin-published-list" class="vk-publish-results" style="margin-top:.75rem;"><p class="vk-help">Cargando…</p></div>`;
+    anchor.parentNode.insertBefore(wrap, anchor);
+    wrap.querySelector('#admin-refresh-published')?.addEventListener('click', () => { void renderAdminPublishedList(); void loadPendingServerEvents(); });
     return $('admin-published-list');
   }
-  async function renderAdminPublishedList() {
+  let _adminPendingEventsCache = [];
+  async function renderAdminPublishedList(pendingOverride) {
     const host = ensureAdminPublishedList();
     if (!host) return;
     host.innerHTML = '<p class="vk-help">Cargando…</p>';
     try {
-      const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(adminCourseSlug() || '')}`);
-      const events = Array.isArray(data.results) ? data.results : [];
+      const course = adminCourseSlug() || '';
+      const pubData = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(course)}`);
+      const pendingEvents = Array.isArray(pendingOverride) ? pendingOverride : (Array.isArray(_adminPendingEventsCache) ? _adminPendingEventsCache : []);
+      const events = Array.isArray(pubData.results) ? pubData.results : [];
       // Keep post-publish edition selector in sync with server-published events.
       const sel = $('admin-publish-edition');
       if (sel && sel.tagName === 'SELECT') {
         const current = sel.value;
         const d = loadDraft();
         const localEd = Number(d.editionNumber || 0);
-        const localPublished = !!d.publishedAt && String(d.courseSlug || '') === String(adminCourseSlug() || '');
+        const localPublished = !!d.publishedAt && String(d.courseSlug || '') === String(course || '');
         sel.innerHTML = `<option value="">Selecciona una edición…</option>` + events.map((ev) => {
           const n = Number(ev.editionNumber);
           const date = fmtDate(ev.date);
@@ -3177,11 +3194,40 @@ function bindField() {
         if (current && Array.from(sel.options).some((o) => o.value === current)) sel.value = current;
         else if (localPublished && localEd) sel.value = String(localEd);
       }
-      if (!events.length) { host.innerHTML = '<p class="vk-help">No hay quedadas publicadas en el servidor.</p>'; return; }
-      host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Edición</th><th>Fecha</th><th>Llegadas</th><th></th></tr></thead><tbody>${events.map(ev => {
-        const url = `/5k-verde/events/${encodeURIComponent(ev.editionNumber)}?courseSlug=${encodeURIComponent(adminCourseSlug()||'')}`;
-        return `<tr><td>#${esc(ev.editionNumber)}</td><td>${esc(fmtDate(ev.date))}</td><td>${Number(ev.finishersCount)||0}</td><td><a class="vk-btn vk-btn--sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Ver</a></td></tr>`;
+
+      const rows = [];
+      pendingEvents.forEach((ev) => rows.push({ kind: 'pending', ev }));
+      events.forEach((ev) => rows.push({ kind: 'published', ev }));
+      if (!rows.length) { host.innerHTML = '<p class="vk-help">No hay quedadas todavía.</p>'; return; }
+
+      const statusCell = (kind) => kind === 'pending'
+        ? '<span class="vk-recap-pill is-warn">Pendiente de aprobación</span>'
+        : '<span class="vk-recap-pill is-ok">Publicada</span>';
+      const markCell = (kind, ev, action, label) => {
+        if (kind !== 'published') return '<span class="vk-help">—</span>';
+        const at = getPostAction(ev.courseSlug || course, ev.editionNumber, action);
+        return at ? `<span class="vk-recap-pill is-ok" title="${esc(fmtDateTime(at))}">Hecho</span>` : `<span class="vk-help">Pendiente</span>`;
+      };
+
+      host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Edición</th><th>Fecha</th><th>Estado</th><th>Informe</th><th>Emails</th><th></th></tr></thead><tbody>${rows.map(({ kind, ev }) => {
+        const url = `/5k-verde/events/${encodeURIComponent(ev.editionNumber)}?courseSlug=${encodeURIComponent(ev.courseSlug || course || '')}`;
+        const actions = kind === 'pending'
+          ? `<div class="vk-actions" style="gap:.4rem;"><button class="vk-btn vk-btn--sm vk-btn-primary" type="button" data-review-pending="${esc(ev.editionNumber)}" data-review-course="${esc(ev.courseSlug || course || '')}">Revisar</button></div>`
+          : `<a class="vk-btn vk-btn--sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Ver</a>`;
+        return `<tr><td>#${esc(ev.editionNumber)}</td><td>${esc(fmtDate(ev.date))}</td><td>${statusCell(kind)}</td><td>${markCell(kind, ev, 'report', 'Informe')}</td><td>${markCell(kind, ev, 'emails', 'Emails')}</td><td>${actions}</td></tr>`;
       }).join('')}</tbody></table></div>`;
+
+      // Bind review buttons inside combined list.
+      host.querySelectorAll('[data-review-pending]').forEach((btn) => btn.addEventListener('click', () => {
+        const ed = Number(btn.getAttribute('data-review-pending'));
+        const d = loadDraft();
+        const same = Number(d.editionNumber) === ed && String(d.courseSlug || '') === String(adminCourseSlug() || '');
+        document.querySelector('[data-admin-tab="publish"]')?.click();
+        setAdminPublishReviewMode(true);
+        if (!same) toast(`Revisando borrador local (#${d.editionNumber || '—'}). La quedada pendiente #${ed} se aprobó desde otro dispositivo; recarga la lista tras aprobarla.`);
+        setTimeout(() => $('admin-publish-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+      }));
+
       refreshPostActionState();
     } catch { host.innerHTML = '<p class="vk-help">No se pudieron cargar.</p>'; }
   }
@@ -3189,7 +3235,7 @@ function bindField() {
   async function loadPendingServerEvents() {
     const host = $('admin-pending-list');
     const msg = $('admin-pending-msg');
-    if (host) host.innerHTML = '<p class="vk-help">Cargando…</p>';
+    const inline = $('admin-pending-inline');
     try {
       const csrf = await getCsrf();
       const res = await fetch(`/api/5k-verde/admin/events/pending?courseSlug=${encodeURIComponent(adminCourseSlug() || '')}`, {
@@ -3200,33 +3246,21 @@ function bindField() {
       if (res.status === 401 || data.error === 'UNAUTHORIZED') {
         setFieldToken('', '');
         const count = $('admin-pending-count'); if (count) { count.textContent = ''; count.style.display = 'none'; }
-        const inline = $('admin-pending-inline'); if (inline) { inline.hidden = true; inline.innerHTML = ''; }
-        const pendingSlot = $('admin-published-pending-slot'); if (pendingSlot) pendingSlot.innerHTML = '';
+        if (inline) { inline.hidden = true; inline.innerHTML = ''; inline.dataset.hasPending = '0'; }
         if (msg) msg.textContent = 'Sesión caducada. Vuelve a iniciar sesión como admin.';
         if (host) host.innerHTML = '<p class="vk-help">Inicia sesión como admin para ver pendientes.</p>';
+        _adminPendingEventsCache = [];
+        void renderAdminPublishedList();
         return;
       }
       if (!res.ok) throw new Error(data.error || 'PENDING_EVENTS_FAILED');
       const events = Array.isArray(data.events) ? data.events : [];
-      const pendingSlot = $('admin-published-pending-slot');
-      if (pendingSlot) {
-        if (!events.length) { pendingSlot.innerHTML = ''; }
-        else {
-          pendingSlot.innerHTML = `<span class="vk-warning-count">${events.length} pendiente(s)</span><select id="admin-pending-jump" class="vk-admin-course-select-input" style="min-width:160px;max-width:220px;"><option value="">Selecciona pendiente…</option>${events.map(ev=>`<option value="${esc(ev.editionNumber)}" data-course="${esc(ev.courseSlug||'')}">#${esc(ev.editionNumber)} · ${esc(fmtDate(ev.date))}</option>`).join('')}</select><button id="admin-pending-jump-btn" class="vk-btn vk-btn--sm vk-btn-primary" type="button">Revisar</button>`;
-          pendingSlot.querySelector('#admin-pending-jump-btn')?.addEventListener('click', () => {
-            const details = $('publish-pending-server');
-            if (details) details.open = true;
-            const inline = $('admin-pending-inline');
-            const target = (inline && !inline.hidden) ? inline : details;
-            if (target) target.scrollIntoView({ behavior:'smooth', block:'start' });
-          });
-        }
-      }
+      _adminPendingEventsCache = events;
       const count = $('admin-pending-count');
       if (count) { count.textContent = events.length ? String(events.length) : ''; count.style.display = events.length ? '' : 'none'; }
       const approvalEl = $('admin-pending-approval');
       if (approvalEl) {
-        if (events.length) { approvalEl.hidden = false; approvalEl.innerHTML = `<span class="vk-warning-count">Pendiente de aprobación</span> ${events.length} quedada(s) pendiente(s) de revisar. <button type="button" class="vk-btn vk-btn--sm" data-open-pending-review>Revisar</button>`; }
+        if (events.length) { approvalEl.hidden = false; approvalEl.innerHTML = `<span class="vk-warning-count">Pendiente de aprobación</span> ${events.length} quedada(s) pendiente(s) de revisar.`; }
         else { renderAdminPendingApproval(); }
       }
       const tabBtn = $('tab-admin');
@@ -3235,87 +3269,28 @@ function bindField() {
         if (events.length) { if (!badge) { badge = document.createElement('span'); badge.className='vk-tab-badge'; tabBtn.appendChild(badge);} badge.textContent=String(events.length); badge.hidden=false; tabBtn.classList.add('has-pending'); }
         else { renderAdminPendingApproval(); }
       }
-      if (msg) msg.textContent = events.length ? `${events.length} pendiente(s) de aprobación.` : 'No hay quedadas pendientes de aprobación.';
-      const inline = $('admin-pending-inline');
-      const renderPendingTable = (target) => {
-        if (!target) return;
-        if (!events.length) { target.innerHTML = '<p class="vk-help">No hay pendientes.</p>'; return; }
-        target.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Edición</th><th>Fecha</th><th>Recorrido</th><th>Llegadas</th><th>Enviado por</th><th></th></tr></thead><tbody>${events.map((ev) => `<tr><td>#${esc(ev.editionNumber)}</td><td>${esc(fmtDate(ev.date))}</td><td>${esc(ev.locationName || ev.courseSlug || '')}</td><td>${Number(ev.finishersCount)||0}</td><td>${esc(ev.recordedByRunnerId || '—')}</td><td><div class="vk-actions" style="gap:.4rem;"><button class="vk-btn vk-btn--sm" type="button" data-review-pending="${esc(ev.editionNumber)}">Revisar</button><button class="vk-btn vk-btn--sm vk-btn-primary" type="button" data-approve-edition="${esc(ev.editionNumber)}" data-approve-course="${esc(ev.courseSlug || '')}">Aprobar</button></div></td></tr>`).join('')}</tbody></table></div>`;
-      };
-      if (inline) {
-        inline.dataset.hasPending = events.length ? '1' : '0';
-        inline.hidden = adminPublishReviewMode ? true : events.length === 0;
-        if (events.length) {
-          inline.innerHTML = `<div class="vk-actions vk-actions--between" style="align-items:center;gap:.75rem;margin-bottom:.75rem;"><div><p class="vk-kicker" style="margin:0;">Revisión</p><h3 style="margin:.15rem 0 0;">Pendientes de aprobación</h3></div><span class="vk-warning-count">${events.length} pendiente(s)</span></div><div id="admin-pending-inline-list"></div>`;
-          renderPendingTable(inline.querySelector('#admin-pending-inline-list'));
-        } else {
-          inline.innerHTML = '';
-        }
-      }
-      renderPendingTable(host);
-      const bindApprove = (root) => {
-        if (!root) return;
-        root.querySelectorAll('[data-review-pending]').forEach((btn) => btn.addEventListener('click', () => {
-          document.querySelector('[data-admin-tab="publish"]')?.click();
-          $('admin-publish-open-review')?.click();
-          setTimeout(() => $('admin-publish-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
-        }));
-        root.querySelectorAll('[data-approve-edition]').forEach((btn) => btn.addEventListener('click', async () => {
-        const editionNumber = Number(btn.getAttribute('data-approve-edition'));
-        const courseSlug = btn.getAttribute('data-approve-course') || adminCourseSlug() || '';
-        const ok = await showDialog({
-          title: 'Aprobar y publicar',
-          message: `¿Publicar la edición #${editionNumber}? Pasará a ser visible en resultados públicos.`,
-          confirmText: 'Aprobar y publicar',
-          cancelText: 'Cancelar',
-        });
-        if (!ok) return;
-        btn.disabled = true;
-        try {
-          const csrf2 = await getCsrf();
-          const res2 = await fetch('/api/5k-verde/admin/events/approve', {
-            method: 'POST', credentials: 'same-origin',
-            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf2, 'Authorization': `Bearer ${getFieldToken()}` },
-            body: JSON.stringify({ editionNumber, courseSlug }),
-          });
-          const data2 = await res2.json().catch(() => ({}));
-          if (!res2.ok) throw new Error(data2.error || 'APPROVE_FAILED');
-          toast('Quedada aprobada y publicada.');
-          playBeep('done');
-          await loadPendingServerEvents();
-          void renderAdminPublishedList();
-          renderDraft();
-        } catch (err) {
-          toast('No se pudo aprobar la quedada.');
-          if (msg) msg.textContent = `No se pudo aprobar: ${err?.message || 'error'}`;
-        } finally {
-          btn.disabled = false;
-        }
-      }));
-      };
-      bindApprove(host);
-      bindApprove(inline?.querySelector('#admin-pending-inline-list'));
+      if (msg) { msg.hidden = false; msg.textContent = events.length ? `${events.length} pendiente(s) de aprobación.` : 'No hay quedadas pendientes de aprobación.'; }
+      // Unified list is rendered by renderAdminPublishedList(); keep inline block hidden to avoid duplicate lists.
+      if (inline) { inline.hidden = true; inline.innerHTML = ''; inline.dataset.hasPending = events.length ? '1' : '0'; }
+      if (host) host.innerHTML = '';
+      void renderAdminPublishedList(events);
     } catch (err) {
-      const inline = $('admin-pending-inline');
-      if (inline) { inline.hidden = true; inline.innerHTML = ''; }
-      const pendingSlot = $('admin-published-pending-slot'); if (pendingSlot) pendingSlot.innerHTML = '';
+      _adminPendingEventsCache = _adminPendingEventsCache || [];
       if (msg) msg.textContent = `No se pudieron cargar pendientes: ${err?.message || 'error'}`;
       if (host) host.innerHTML = '<p class="vk-help">No se pudieron cargar pendientes.</p>';
+      void renderAdminPublishedList(_adminPendingEventsCache);
     }
   }
+
   let adminPublishReviewMode = false;
   function setAdminPublishReviewMode(on) {
     adminPublishReviewMode = !!on;
     const detail = $('admin-publish-detail');
-    const published = $('admin-published-block');
     const openBtn = $('admin-publish-open-review');
     const backBtn = $('admin-publish-back');
-    const inline = $('admin-pending-inline');
     if (detail) detail.hidden = !adminPublishReviewMode;
-    if (published) published.hidden = adminPublishReviewMode;
     if (openBtn) openBtn.hidden = adminPublishReviewMode;
     if (backBtn) backBtn.hidden = !adminPublishReviewMode;
-    if (inline) inline.hidden = inline.dataset.hasPending !== '1';
   }
   $('admin-publish-open-review')?.addEventListener('click', () => setAdminPublishReviewMode(true));
   $('admin-publish-back')?.addEventListener('click', () => setAdminPublishReviewMode(false));
