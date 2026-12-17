@@ -79,28 +79,14 @@
           <div id="publish-panel" role="tabpanel" aria-labelledby="tab-publish" hidden>
             <section class="vk-card">
               <h2>Revisar y enviar</h2>
-              <p class="vk-help" id="publish-intro">Revisa el resumen. Descarga el JSON o envíalo para revisión del admin.</p>
+              <p class="vk-help" id="publish-intro">Revisa el resumen y envíalo al admin para revisión.</p>
               <div id="publish-summary" class="vk-card" style="margin:.75rem 0;"></div>
-              <div class="vk-actions">
-                <button id="publish-review" class="vk-btn" type="button">Preparar revisión</button>
-                <button id="publish-download" class="vk-btn" type="button" disabled>Descargar JSON</button>
-                <button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button>
-              </div>
               <div id="publish-review-box" class="vk-card" style="margin:.75rem 0;" hidden></div>
               <div class="vk-actions">
-                <button id="publish-upload" class="vk-btn vk-btn-primary" type="button" disabled>Enviar para revisión</button>
-                <a id="publish-view-results" class="vk-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Ver resultados</a>
+                <button id="publish-review" class="vk-btn vk-btn-primary" type="button">Todo correcto: enviar al admin para revisión</button>
+                <button id="publish-download" class="vk-btn" type="button" disabled>Descargar JSON</button>
               </div>
               <p id="publish-msg" class="vk-help" role="status"></p>
-              <div id="publish-admin-actions" hidden>
-                <hr style="border:none;border-top:1px solid var(--line);margin:1rem 0;">
-                <h3>Acciones de admin</h3>
-                <div class="vk-actions">
-                  <button id="publish-generate-report" class="vk-btn" type="button">Generar informe</button>
-                  <button id="publish-send-emails" class="vk-btn" type="button">Enviar emails a finishers</button>
-                </div>
-                <p id="publish-post-msg" class="vk-help" role="status"></p>
-              </div>
             </section>
           </div>
         </div>
