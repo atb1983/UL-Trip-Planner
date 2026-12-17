@@ -586,6 +586,8 @@ a.vk-event-stat-name:hover { color: var(--brand); text-decoration: underline; }
 .vk-actions--compact { margin-top: 0.5rem; }
 .vk-actions--between { justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
 .vk-table-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.vk-table td .vk-actions { margin-top: 0; }
+.vk-table td { vertical-align: middle; }
 .vk-table .vk-btn { padding-inline: 0.7rem; font-size: 0.85rem; }
 .vk-btn {
   display: inline-flex;
