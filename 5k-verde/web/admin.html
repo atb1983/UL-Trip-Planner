@@ -64,6 +64,7 @@
             <button id="tab-timer" class="vk-btn vk-tab" type="button" role="tab" aria-selected="true" aria-controls="timer-panel">Cronómetro</button>
             <button id="tab-arrivals" class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="arrivals-panel">Llegadas</button>
             <button id="tab-scanner" class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="scanner-panel">Escáner QR</button>
+            <button id="tab-publish" class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="publish-panel">Publicar</button>
           </div>
           <div id="timer-panel" role="tabpanel" aria-labelledby="tab-timer">
             <section class="vk-card"><h2>Cronómetro y llegada</h2><div id="stopwatch">00:00</div><p class="vk-help" id="sw-split" role="status" aria-live="polite">Sin llegadas todavía.</p><div class="vk-actions"><button id="sw-start" class="vk-btn vk-btn-primary" type="button">Iniciar</button><button id="sw-lap" class="vk-btn" type="button">Registrar llegada</button><button id="sw-reset" class="vk-btn" type="button">Reiniciar</button></div></section>
@@ -72,7 +73,7 @@
             <section class="vk-card"><h2>Llegadas</h2>
               <datalist id="known-runners"></datalist>
               <label>Runner ID (opcional; vacío = desconocido)<input id="manual-runner" list="known-runners" placeholder="A1002966"></label>
-              <div class="vk-actions"><button id="manual-add" class="vk-btn" type="button">Asignar llegada</button><button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button></div>
+              <div class="vk-actions"><button id="manual-add" class="vk-btn" type="button">Asignar llegada</button></div>
               <div id="finishers-draft"></div>
               <p id="draft-msg" class="vk-help" role="status"></p>
               <div class="vk-actions"><button id="sync-draft" class="vk-btn vk-btn-primary" type="button">Subir resultados</button><button id="clear-draft" class="vk-btn" type="button">Borrar borrador</button></div>
@@ -80,6 +81,26 @@
           </div>
           <div id="scanner-panel" role="tabpanel" aria-labelledby="tab-scanner" hidden>
             <section class="vk-card"><h2>Escáner QR</h2><p class="vk-help">Apunta la cámara al QR del corredor (<code>5KVERDE:&lt;runnerId&gt;</code>). También puedes asignar con el ID manual en Llegadas.</p><div id="qr-reader"></div></section>
+          </div>
+          <div id="publish-panel" role="tabpanel" aria-labelledby="tab-publish" hidden>
+            <section class="vk-card">
+              <h2>Publicar evento</h2>
+              <p class="vk-help">Revisa el resumen antes de subir resultados.</p>
+              <div id="publish-summary" class="vk-card" style="margin:.75rem 0;"></div>
+              <div class="vk-actions">
+                <button id="publish-upload" class="vk-btn vk-btn-primary" type="button">Subir resultados a la web</button>
+                <a id="publish-view-results" class="vk-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Ver resultados</a>
+                <button id="export-wa" class="vk-btn" type="button">Exportar WhatsApp</button>
+              </div>
+              <p id="publish-msg" class="vk-help" role="status"></p>
+              <hr style="border:none;border-top:1px solid var(--line);margin:1rem 0;">
+              <h3>Después de publicar</h3>
+              <div class="vk-actions">
+                <button id="publish-generate-report" class="vk-btn" type="button">Generar informe</button>
+                <button id="publish-send-emails" class="vk-btn" type="button">Enviar emails a finishers</button>
+              </div>
+              <p id="publish-post-msg" class="vk-help" role="status"></p>
+            </section>
           </div>
         </div>
       </div>
