@@ -1510,19 +1510,33 @@ async function loadAdminCourses() {
   sel.onchange = () => { updateAdminNewsLink(); void loadAdminNews(); void loadAdminSimEvents(); void loadPendingServerEvents(); };
 }
 
+let _adminPendingFetch = { key: '', at: 0, promise: null };
+function fetchAdminPending(courseSlug = '') {
+  const key = String(courseSlug || '');
+  const now = Date.now();
+  if (_adminPendingFetch.promise && _adminPendingFetch.key === key && now - _adminPendingFetch.at < 1200) {
+    return _adminPendingFetch.promise;
+  }
+  const promise = fetch(`/api/5k-verde/admin/events/pending?courseSlug=${encodeURIComponent(key)}`, {
+    credentials: 'same-origin',
+    headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${getFieldToken()}` },
+  }).then(async (r) => ({ status: r.status, data: await r.json().catch(() => ({})) }))
+    .catch(() => ({ status: 0, data: {} }));
+  _adminPendingFetch = { key, at: now, promise };
+  return promise;
+}
+
 async function loadAdminSimEvents() {
   const simSel = $('delete-sim-event-edition');
   const eventStatusSel = $('event-status-edition');
   if ((!simSel || simSel.tagName !== 'SELECT') && (!eventStatusSel || eventStatusSel.tagName !== 'SELECT')) return;
   try {
     const slug = encodeURIComponent(adminCourseSlug());
-    const [data, pending] = await Promise.all([
+    const [data, pendingRes] = await Promise.all([
       fetchJson(`/api/5k-verde/results?courseSlug=${slug}`),
-      fetch(`/api/5k-verde/admin/events/pending?courseSlug=${slug}`, {
-        credentials: 'same-origin',
-        headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${getFieldToken()}` },
-      }).then((r) => (r.ok ? r.json() : { events: [] })).catch(() => ({ events: [] })),
+      fetchAdminPending(adminCourseSlug()),
     ]);
+    const pending = (pendingRes.status >= 200 && pendingRes.status < 300) ? pendingRes.data : {};
     const byEdition = new Map();
     for (const ev of [...(pending.events || []), ...(Array.isArray(data.results) ? data.results : [])]) {
       byEdition.set(Number(ev.editionNumber), ev);
@@ -3446,12 +3460,9 @@ function bindField() {
     const msg = $('admin-pending-msg');
     const inline = $('admin-pending-inline');
     try {
-      const csrf = await getCsrf();
-      const res = await fetch(`/api/5k-verde/admin/events/pending?courseSlug=${encodeURIComponent(adminCourseSlug() || '')}`, {
-        credentials: 'same-origin',
-        headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
-      });
-      const data = await res.json().catch(() => ({}));
+      const pendingRes = await fetchAdminPending(adminCourseSlug() || '');
+      const res = { status: pendingRes.status, ok: pendingRes.status >= 200 && pendingRes.status < 300 };
+      const data = pendingRes.data || {};
       if (res.status === 401 || data.error === 'UNAUTHORIZED') {
         setFieldToken('', '');
         const count = $('admin-pending-count'); if (count) { count.textContent = ''; count.style.display = 'none'; }
@@ -3460,6 +3471,10 @@ function bindField() {
         if (host) host.innerHTML = '<p class="vk-help">Inicia sesión como admin para ver pendientes.</p>';
         _adminPendingEventsCache = [];
         void renderAdminPublishedList();
+        return;
+      }
+      if (res.status === 429 || data.error === 'RATE_LIMITED') {
+        if (msg) msg.textContent = 'Demasiadas peticiones. Espera un minuto y vuelve a intentar.';
         return;
       }
       if (!res.ok) throw new Error(data.error || 'PENDING_EVENTS_FAILED');
