@@ -1275,6 +1275,12 @@ function updateFieldTools() {
   }
   const simBtn = $('simulate-event');
   if (simBtn) simBtn.hidden = !isAdmin;
+  const adminTab = $('tab-admin');
+  if (adminTab) {
+    adminTab.hidden = !isAdmin;
+    if (!isAdmin) setFieldTab('field');
+  }
+  applyPublishRoleUi();
   setFieldTab('field');
   if (isAdmin) loadAuditLogs();
 }
@@ -1608,6 +1614,18 @@ function publishDraftSignature(d = loadDraft()) {
   });
 }
 
+function applyPublishRoleUi() {
+  const admin = isAdminField();
+  const upload = $('publish-upload');
+  if (upload) upload.textContent = admin ? 'Publicar en la web' : 'Enviar para revisión';
+  const intro = $('publish-intro');
+  if (intro) intro.textContent = admin
+    ? 'Revisa el paquete y publica el evento.'
+    : 'Revisa el resumen. Descarga el JSON o envíalo para revisión del admin.';
+  const adminActions = $('publish-admin-actions');
+  if (adminActions) adminActions.hidden = !admin;
+}
+
 function invalidatePublishReview() {
   lastPublishPackage = null;
   const box = $('publish-review-box');
@@ -1617,7 +1635,7 @@ function invalidatePublishReview() {
   const upload = $('publish-upload');
   if (upload) upload.disabled = true;
   const msg = $('publish-msg');
-  if (msg && !msg.textContent.includes('subidos correctamente')) msg.textContent = 'Prepara la revisión antes de publicar.';
+  if (msg && !/(subidos correctamente|enviados para revisión)/.test(msg.textContent || '')) msg.textContent = 'Prepara la revisión antes de enviar.';
 }
 
 function buildPublishPackage() {
@@ -1712,6 +1730,7 @@ function downloadPublishPackage() {
 function renderPublishSummary() {
   const host = $('publish-summary');
   if (!host) return;
+  applyPublishRoleUi();
   const d = loadDraft();
   const total = Array.isArray(d.finishers) ? d.finishers.length : 0;
   const pending = (d.finishers || []).filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length;
@@ -2048,25 +2067,28 @@ function bindField() {
     const btn = $('publish-upload');
     const d = loadDraft();
     if (!lastPublishPackage || lastPublishPackage.draftSignature !== publishDraftSignature(d)) {
-      if (msg) msg.textContent = 'Prepara la revisión antes de publicar.';
+      if (msg) msg.textContent = 'Prepara la revisión antes de enviar.';
       renderPublishSummary();
       return;
     }
     const warningCount = lastPublishPackage.warnings.length;
+    const admin = isAdminField();
     const ok = await showDialog({
-      title: 'Confirmar publicación',
+      title: admin ? 'Confirmar publicación' : 'Enviar para revisión',
       message: warningCount
-        ? `Vas a publicar la edición #${lastPublishPackage.editionNumber} con ${warningCount} aviso(s). ¿Quieres continuar?`
-        : `Vas a publicar la edición #${lastPublishPackage.editionNumber} (${lastPublishPackage.date}). ¿Quieres continuar?`,
-      confirmText: 'Publicar ahora',
+        ? `Vas a ${admin ? 'publicar' : 'enviar para revisión'} la edición #${lastPublishPackage.editionNumber} con ${warningCount} aviso(s). ¿Quieres continuar?`
+        : `Vas a ${admin ? 'publicar' : 'enviar para revisión'} la edición #${lastPublishPackage.editionNumber} (${lastPublishPackage.date}). ¿Quieres continuar?`,
+      confirmText: admin ? 'Publicar ahora' : 'Enviar',
       cancelText: 'Cancelar',
     });
     if (!ok) return;
     if (btn) btn.disabled = true;
-    if (msg) msg.textContent = 'Subiendo resultados…';
+    if (msg) msg.textContent = admin ? 'Subiendo resultados…' : 'Enviando para revisión…';
     const result = await syncDraft({ silent: false });
     renderPublishSummary();
-    if (msg) msg.textContent = result?.ok ? 'Resultados subidos correctamente.' : (result?.reason === 'offline' ? 'Sin conexión: se reintentará al volver online.' : 'No se pudo subir. Revisa el estado.');
+    if (msg) msg.textContent = result?.ok
+      ? (admin ? 'Resultados subidos correctamente.' : 'Resultados enviados para revisión del admin.')
+      : (result?.reason === 'offline' ? 'Sin conexión: se reintentará al volver online.' : 'No se pudo enviar. Revisa el estado.');
     if (btn) btn.disabled = false;
   });
   $('publish-generate-report')?.addEventListener('click', async () => {
