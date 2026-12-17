@@ -429,7 +429,8 @@ async function loadRunner() {
       const rawName = String(h.locationName || '').trim();
       const courseName = (rawName && rawName !== '5K La Vuelta Verde') ? rawName : (courseSlug === 'ciudad-real-playa-park' ? 'Ciudad Real - Playa Park' : (rawName || 'Recorrido'));
       const courseHref = courseSlug ? `/5k-verde/course/${encodeURIComponent(courseSlug)}/` : '/5k-verde/course';
-      return `<tr><td data-label="Fecha">${esc(fmtDate(h.date))}</td><td data-label="Evento"><a href="/5k-verde/results/${String(h.date).slice(0,10)}/">#${h.editionNumber}</a></td><td data-label="Recorrido"><a href="${courseHref}">${esc(courseName)}</a></td><td data-label="Posición">${h.position ?? '—'}</td><td data-label="Tiempo">${fmtTime(h.timeSeconds)}</td><td data-label="Age Grade">${h.ageGrade ? Number(h.ageGrade).toFixed(2)+'%' : '—'}</td><td data-label="Mejor marca">${pb}</td></tr>`;
+      const eventHref = `/5k-verde/events/${encodeURIComponent(h.editionNumber)}?courseSlug=${encodeURIComponent(courseSlug || currentCourseSlug())}`;
+      return `<tr><td data-label="Fecha">${esc(fmtDate(h.date))}</td><td data-label="Evento"><a href="${eventHref}">#${h.editionNumber}</a></td><td data-label="Recorrido"><a href="${courseHref}">${esc(courseName)}</a></td><td data-label="Posición">${h.position ?? '—'}</td><td data-label="Tiempo">${fmtTime(h.timeSeconds)}</td><td data-label="Age Grade">${h.ageGrade ? Number(h.ageGrade).toFixed(2)+'%' : '—'}</td><td data-label="Mejor marca">${pb}</td></tr>`;
     }).join('') : '<tr><td colspan="7">Sin historial.</td></tr>';
   } catch {
     title.textContent = 'Corredor no encontrado';
