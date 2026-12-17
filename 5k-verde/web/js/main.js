@@ -1027,6 +1027,8 @@ function saveDraft(d) {
 function getFieldToken() { return sessionStorage.getItem(FIELD_TOKEN_KEY) || ''; }
 function getFieldScope() { return sessionStorage.getItem(FIELD_SCOPE_KEY) || ''; }
 function isAdminField() { return Boolean(getFieldToken()) && getFieldScope() === 'admin'; }
+function isDraftSubmitted(d = loadDraft()) { return Boolean(d?.lastSyncedAt || d?.submittedForReviewAt); }
+function isDraftLockedForVolunteer(d = loadDraft()) { return isDraftSubmitted(d) && !isAdminField(); }
 function setFieldToken(t, scope = '') {
   if (t) {
     sessionStorage.setItem(FIELD_TOKEN_KEY, t);
@@ -1321,12 +1323,22 @@ function renderSimulatedEventSummary() {
   const total = d.finishers.length;
   const pending = d.finishers.filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length;
   const nextPending = d.finishers.find((f) => !String(f.runnerId || '').trim() && !f.noQr);
+  const locked = isDraftLockedForVolunteer(d);
   const hint = $('manual-add-hint');
   if (hint) {
-    if (nextPending) hint.textContent = `Siguiente llegada pendiente: #${nextPending.position} · ${fmtTime(Number(nextPending.timeSeconds) || 0)}.`;
+    if (locked) hint.textContent = 'Evento enviado para revisión. Solo un admin puede editarlo.';
+    else if (nextPending) hint.textContent = `Siguiente llegada pendiente: #${nextPending.position} · ${fmtTime(Number(nextPending.timeSeconds) || 0)}.`;
     else if (d.finishers.length) hint.textContent = 'No hay llegadas pendientes de asignar.';
     else hint.textContent = `No hay llegadas pendientes. Si asignas sin llegada, se usará el tiempo actual (${fmtTime(swCurrentSeconds())}).`;
   }
+  const manualAdd = $('manual-add');
+  if (manualAdd) manualAdd.hidden = locked;
+  const manualRunner = $('manual-runner');
+  if (manualRunner) manualRunner.disabled = locked;
+  const openScanner = $('open-scanner');
+  if (openScanner) openScanner.hidden = locked;
+  const syncDraftBtn = $('sync-draft');
+  if (syncDraftBtn) syncDraftBtn.hidden = locked;
   const unknown = d.finishers.filter((f) => !!f.noQr || (!!f.isUnknown && !String(f.runnerId || '').trim())).length;
   const published = !!d.lastSyncedAt;
   const resultsHref = `${courseResultsBase(d.courseSlug || currentCourseSlug())}/${encodeURIComponent(date)}/`;
@@ -1471,6 +1483,24 @@ function applyEventMode(d) {
     const distance = Number(d.distanceKm) > 0 ? ` (${Number(d.distanceKm)} km)` : '';
     text.innerHTML = `<span class="vk-event-main">${esc(d.locationName || '5K La Vuelta Verde')}${esc(distance)} · Edición #${esc(d.editionNumber || 1)} · ${esc(fmtDate(d.date))} · ${esc(Number(d.volunteersCount) || 0)} voluntarios</span>${renderEventRecapHtml(d)}`;
   }
+  const locked = isDraftLockedForVolunteer(d);
+  const editBtn = $('event-edit');
+  if (editBtn) editBtn.hidden = locked;
+  const resultsLink = $('event-results-link');
+  if (resultsLink) {
+    const date = String(d.date || '').slice(0, 10);
+    resultsLink.href = `${courseResultsBase(d.courseSlug || currentCourseSlug())}/${encodeURIComponent(date)}/`;
+    resultsLink.hidden = !isDraftSubmitted(d);
+  }
+  document.querySelectorAll('[data-clear-draft]').forEach((btn) => { btn.hidden = locked; });
+  const resetBtn = $('sw-reset');
+  if (resetBtn) resetBtn.hidden = locked;
+  const startBtn = $('sw-start');
+  if (startBtn) startBtn.hidden = locked;
+  const lapBtn = $('sw-lap');
+  if (lapBtn) lapBtn.hidden = locked;
+  const goAssign = $('sw-go-assign');
+  if (goAssign) goAssign.hidden = locked;
 }
 
 function renderEventSetup(d) {
@@ -1618,9 +1648,18 @@ function renderArrivalTable(d) {
     const isNoQr = !runner && !!f.noQr;
     const unknownBtn = (!runner && !isNoQr) ? `<button class="vk-btn" type="button" data-mark-unknown="${index}">Sin QR</button>` : '';
     const runnerCell = isNoQr
-      ? `<span class="vk-help">Sin QR / desconocido <button class="vk-btn" type="button" data-unmark-unknown="${index}" style="padding:.2rem .5rem;min-height:32px;">Deshacer</button></span>`
-      : `<input class="vk-cell-input" type="text" list="known-runners" value="${esc(runner)}" placeholder="Pendiente" data-edit-field="runnerId" aria-label="Corredor llegada ${index + 1}">`;
-    return `<tr data-row-index="${index}"><td>${esc(f.position)}</td><td><input class="vk-cell-input vk-cell-input--time" type="text" inputmode="numeric" value="${esc(fmtTime(Number(f.timeSeconds) || 0))}" data-edit-field="timeSeconds" aria-label="Tiempo llegada ${index + 1}"></td><td>${esc(fmtTime(split))}</td><td>${runnerCell}</td><td><input class="vk-cell-input vk-cell-input--token" type="text" value="${esc(f.tokenCode || '')}" data-edit-field="tokenCode" aria-label="Token llegada ${index + 1}"></td><td><div class="vk-actions" style="gap:.35rem;flex-wrap:nowrap;">${unknownBtn}<button class="vk-btn" type="button" data-remove-pos="${f.position}">Quitar</button></div></td></tr>`;
+      ? `<span class="vk-help">Sin QR / desconocido ${locked ? '' : `<button class="vk-btn" type="button" data-unmark-unknown="${index}" style="padding:.2rem .5rem;min-height:32px;">Deshacer</button>`}</span>`
+      : (locked
+        ? `<span>${esc(runner || 'Pendiente')}</span>`
+        : `<input class="vk-cell-input" type="text" list="known-runners" value="${esc(runner)}" placeholder="Pendiente" data-edit-field="runnerId" aria-label="Corredor llegada ${index + 1}">`);
+    const timeCell = locked
+      ? esc(fmtTime(Number(f.timeSeconds) || 0))
+      : `<input class="vk-cell-input vk-cell-input--time" type="text" inputmode="numeric" value="${esc(fmtTime(Number(f.timeSeconds) || 0))}" data-edit-field="timeSeconds" aria-label="Tiempo llegada ${index + 1}">`;
+    const tokenCell = locked
+      ? esc(f.tokenCode || '—')
+      : `<input class="vk-cell-input vk-cell-input--token" type="text" value="${esc(f.tokenCode || '')}" data-edit-field="tokenCode" aria-label="Token llegada ${index + 1}">`;
+    const actions = locked ? '—' : `<div class="vk-actions" style="gap:.35rem;flex-wrap:nowrap;">${unknownBtn}<button class="vk-btn" type="button" data-remove-pos="${f.position}">Quitar</button></div>`;
+    return `<tr data-row-index="${index}"><td>${esc(f.position)}</td><td>${timeCell}</td><td>${esc(fmtTime(split))}</td><td>${runnerCell}</td><td>${tokenCell}</td><td>${actions}</td></tr>`;
   }).join('');
   host.innerHTML = `<p class="vk-help" id="pending-summary">${pending ? `${pending} llegada(s) pendiente(s) de asignar. Escanea el QR o escribe el ID; si no tiene QR, marca “Sin QR”.` : 'Todas las llegadas están asignadas o marcadas como sin QR.'}</p><div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Parcial</th><th>Runner</th><th>Token</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">Sin llegadas.</td></tr>'}</tbody></table></div>`;
 
@@ -1949,13 +1988,13 @@ function eventRecapData(d = loadDraft(), ms = (swElapsed + (swStart ? Date.now()
   const seconds = Math.max(0, Math.round(ms / 1000));
   const swLabel = ms > 0 ? `Cronómetro ${swStart ? 'en marcha' : 'en pausa'} · ${fmtTime(seconds)}` : 'Cronómetro sin iniciar';
   const arrivalsLabel = total ? `${total} llegada(s)${pending ? ` · ${pending} pendiente(s)` : ' · todas asignadas'}` : 'Sin llegadas';
-  const statusLabel = d.lastSyncedAt ? 'Enviado/publicado' : (d.pendingSync ? 'Pendiente de envío' : 'Borrador local');
+  const statusLabel = d.lastSyncedAt ? 'Pendiente de aprobación admin' : (d.pendingSync ? 'Pendiente de envío' : 'Borrador local');
   return { swLabel, arrivalsLabel, statusLabel, pending, total, ms };
 }
 function renderEventRecapHtml(d = loadDraft(), ms = (swElapsed + (swStart ? Date.now() - swStart : 0))) {
   const r = eventRecapData(d, ms);
   const pendingClass = r.pending > 0 ? ' is-warn' : (r.total > 0 ? ' is-ok' : '');
-  const statusClass = d.lastSyncedAt ? ' is-ok' : (d.pendingSync ? ' is-warn' : '');
+  const statusClass = d.lastSyncedAt ? ' is-warn' : (d.pendingSync ? ' is-warn' : '');
   return `<span class="vk-event-recap"><span class="vk-recap-pill">⏱ ${esc(r.swLabel)}</span><span class="vk-recap-pill${pendingClass}">🏁 ${esc(r.arrivalsLabel)}</span><span class="vk-recap-pill${statusClass}">📦 ${esc(r.statusLabel)}</span></span>`;
 }
 function swTick() {
@@ -2134,6 +2173,7 @@ async function syncDraft({ silent = false } = {}) {
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     d.pendingSync = false;
     d.lastSyncedAt = new Date().toISOString();
+    d.submittedForReviewAt = d.submittedForReviewAt || d.lastSyncedAt;
     delete fieldCourseEvents[String(d.courseSlug || d.courseId || '').trim().toLowerCase()];
     saveDraft(d);
     renderSimulatedEventSummary();
