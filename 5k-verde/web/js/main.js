@@ -2140,7 +2140,7 @@ function renderAdminPendingApproval() {
     else {
       const date = String(d.date || '').slice(0, 10);
       el.hidden = false;
-      el.innerHTML = `<span class="vk-warning-count">Pendiente de aprobación</span> Evento #${esc(d.editionNumber || '—')} · ${esc(d.locationName || 'Recorrido')} · ${esc(date || 'sin fecha')} enviado para revisión.`;
+      el.innerHTML = `<span class="vk-warning-count">Pendiente de aprobación</span> Evento #${esc(d.editionNumber || '—')} · ${esc(d.locationName || 'Recorrido')} · ${esc(date || 'sin fecha')} enviado para revisión. <button type="button" class="vk-btn vk-btn--sm" data-open-pending-review>Revisar</button>`;
     }
   }
   const tab = $('tab-admin');
@@ -3095,7 +3095,7 @@ function bindField() {
     const wrap = document.createElement('div');
     wrap.className = 'vk-card vk-publish-block vk-card--inset';
     wrap.id = 'admin-published-block';
-    wrap.innerHTML = `<div class="vk-actions vk-actions--between" style="align-items:center;gap:.75rem;"><div><p class="vk-kicker" style="margin:0;">Recorrido</p><h3 style="margin:.15rem 0 0;">Quedadas publicadas</h3></div><div class="vk-actions" style="gap:.5rem;"><div id="admin-published-pending-slot"></div><button id="admin-refresh-published" class="vk-btn" type="button">Actualizar</button></div></div><div id="admin-published-list" class="vk-publish-results" style="margin-top:.75rem;"><p class="vk-help">Cargando…</p></div>`;
+    wrap.innerHTML = `<div class="vk-actions vk-actions--between" style="align-items:center;gap:.75rem;"><div><p class="vk-kicker" style="margin:0;">Recorrido</p><h3 style="margin:.15rem 0 0;">Quedadas publicadas</h3></div><button id="admin-refresh-published" class="vk-btn" type="button">Actualizar</button></div><div id="admin-published-list" class="vk-publish-results" style="margin-top:.75rem;"><p class="vk-help">Cargando…</p></div>`;
     summary.parentNode.insertBefore(wrap, summary);
     wrap.querySelector('#admin-refresh-published')?.addEventListener('click', () => void renderAdminPublishedList());
     return $('admin-published-list');
@@ -3179,7 +3179,7 @@ function bindField() {
       if (count) { count.textContent = events.length ? String(events.length) : ''; count.style.display = events.length ? '' : 'none'; }
       const approvalEl = $('admin-pending-approval');
       if (approvalEl) {
-        if (events.length) { approvalEl.hidden = false; approvalEl.innerHTML = `<span class="vk-warning-count">Pendiente de aprobación</span> ${events.length} quedada(s) pendiente(s) de revisar.`; }
+        if (events.length) { approvalEl.hidden = false; approvalEl.innerHTML = `<span class="vk-warning-count">Pendiente de aprobación</span> ${events.length} quedada(s) pendiente(s) de revisar. <button type="button" class="vk-btn vk-btn--sm" data-open-pending-review>Revisar</button>`; }
         else { renderAdminPendingApproval(); }
       }
       const tabBtn = $('tab-admin');
@@ -3248,6 +3248,16 @@ function bindField() {
   $('admin-load-pending')?.addEventListener('click', () => { void loadPendingServerEvents(); });
   $('publish-pending-server')?.addEventListener('toggle', (e) => {
     if (e.target?.open) void loadPendingServerEvents();
+  });
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-open-pending-review]');
+    if (!btn) return;
+    document.querySelector('[data-admin-tab="publish"]')?.click();
+    setTimeout(() => {
+      const inline = $('admin-pending-inline');
+      const target = (inline && !inline.hidden) ? inline : $('publish-pending-server');
+      if (target?.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
   });
 
   $('publish-validate')?.addEventListener('click', () => {
