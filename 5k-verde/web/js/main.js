@@ -264,7 +264,7 @@ function renderEventRows(tbody) {
     const name = f.runnerId ? `<a href="/5k-verde/parkrunner/${encodeURIComponent(f.runnerId)}/">${esc(f.displayName)}</a>` : esc(f.displayName);
     const totalRuns = Number(f.userTotalRunsAtEvent || 0);
     const milestones = new Set([10,25,50,100,150,200,250,300,350,400,450,500]);
-    const milestone = milestones.has(totalRuns) ? ` <span class="vk-badge vk-badge--milestone">Hito ${totalRuns}</span>` : '';
+    const milestone = milestones.has(totalRuns) ? ` <span class="vk-badge vk-badge--milestone vk-milestone--${totalRuns}" data-milestone="${totalRuns}">Hito ${totalRuns}</span>` : '';
     const timeBadges = `${f.isPB ? ' <span class="vk-badge vk-badge--pb">Mejor marca</span>' : ''}${f.isFirstTimer ? ' <span class="vk-badge vk-badge--first">Primera vez</span>' : ''}`;
     const genderLabels = { Male: 'Hombre', Female: 'Mujer', Other: 'Otro' };
     const genderLabel = genderLabels[f.gender] || f.gender || '';
@@ -380,9 +380,9 @@ async function loadRunner() {
     }
     const rows = data.history || [];
     tbody.innerHTML = rows.length ? rows.map((h) => {
-      const pb = h.isPB ? '<span class="vk-badge vk-badge--pb">Mejor marca</span>' : '';
+      const pb = h.isPB ? '<span class="vk-badge vk-badge--pb">Mejor marca</span>' : '—';
       const course = esc(h.locationName || '5K La Vuelta Verde');
-      return `<tr><td data-label="Fecha">${esc(fmtDate(h.date))}</td><td data-label="Evento"><a href="/5k-verde/results/${String(h.date).slice(0,10)}/">#${h.editionNumber}</a></td><td data-label="Recorrido"><a href="/5k-verde/course">${course}</a></td><td data-label="Posición">${h.position ?? '—'}</td><td data-label="Tiempo">${fmtTime(h.timeSeconds)}</td><td data-label="Age Grade">${h.ageGrade ? Number(h.ageGrade).toFixed(2)+'%' : '—'}</td><td data-label="Marca">${pb}</td></tr>`;
+      return `<tr><td data-label="Fecha">${esc(fmtDate(h.date))}</td><td data-label="Evento"><a href="/5k-verde/results/${String(h.date).slice(0,10)}/">#${h.editionNumber}</a></td><td data-label="Recorrido"><a href="/5k-verde/course">${course}</a></td><td data-label="Posición">${h.position ?? '—'}</td><td data-label="Tiempo">${fmtTime(h.timeSeconds)}</td><td data-label="Age Grade">${h.ageGrade ? Number(h.ageGrade).toFixed(2)+'%' : '—'}</td><td data-label="Mejor marca">${pb}</td></tr>`;
     }).join('') : '<tr><td colspan="7">Sin historial.</td></tr>';
   } catch {
     title.textContent = 'Corredor no encontrado';
