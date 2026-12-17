@@ -73,6 +73,7 @@ function eventDto(ev) {
     femaleFirstFinisher: female ? { name: female.displayNameSnapshot, timeSeconds: female.timeSeconds } : null,
     publicStatus: ev.publicStatus || 'normal',
     publicStatusMessage: ev.publicStatusMessage || '',
+    simulated: !!ev.simulated,
   };
 }
 
