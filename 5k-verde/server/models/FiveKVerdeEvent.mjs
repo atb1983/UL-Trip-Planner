@@ -22,7 +22,7 @@ const finisherSchema = new mongoose.Schema({
 }, { _id: false });
 
 const schema = new mongoose.Schema({
-  editionNumber: { type: Number, required: true, unique: true, min: 1 },
+  editionNumber: { type: Number, required: true, min: 1 },
   courseSlug: { type: String, default: 'ciudad-real-playa-park', trim: true, index: true },
   draftId: { type: String, default: null, index: true },
   draftFingerprint: { type: String, default: null },
@@ -38,6 +38,8 @@ const schema = new mongoose.Schema({
   status: { type: String, enum: ['published', 'corrected'], default: 'published' },
 }, { timestamps: true });
 
+// Edition numbers are unique per course (not globally).
+schema.index({ courseSlug: 1, editionNumber: 1 }, { unique: true });
 schema.index({ date: -1, editionNumber: -1 });
 
 export const FiveKVerdeEvent = mongoose.models.FiveKVerdeEvent || mongoose.model('FiveKVerdeEvent', schema, 'fivek_verde_events');

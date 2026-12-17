@@ -109,7 +109,8 @@ function buildFinishersForPayload(payload, users) {
 
 export async function syncEventDraft(payload, actor = {}) {
   const editionNumber = Number(payload.editionNumber);
-  const existing = await eventsRepo.findByEditionNumber(editionNumber);
+  const courseSlug = String(payload.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
+  const existing = await eventsRepo.findByEditionNumber(editionNumber, courseSlug);
 
   if (existing) {
     const sameDraft = Boolean(payload.draftId && existing.draftId && existing.draftId === payload.draftId);
@@ -149,7 +150,7 @@ export async function syncEventDraft(payload, actor = {}) {
     existing.status = 'corrected';
     await eventsRepo.saveEvent(existing);
     await recalcAllStats();
-    const saved = await eventsRepo.findByEditionNumberLean(editionNumber);
+    const saved = await eventsRepo.findByEditionNumberLean(editionNumber, courseSlug);
     try {
       await FiveKVerdeAuditLog.create({
         actorType: 'admin',
@@ -183,7 +184,7 @@ export async function syncEventDraft(payload, actor = {}) {
 
   const event = await eventsRepo.createEvent({
     editionNumber,
-    courseSlug: payload.courseSlug || 'ciudad-real-playa-park',
+    courseSlug,
     draftId: payload.draftId || null,
     draftFingerprint: payload.draftId ? draftFingerprint(payload) : null,
     simulated: !!payload.simulated || String(payload.draftId || '').startsWith('draft_sim_') || String(payload.notes || '').includes('Evento simulado'),
@@ -200,7 +201,7 @@ export async function syncEventDraft(payload, actor = {}) {
 
   // Deterministic recalc keeps out-of-order/late syncs consistent with admin edits.
   await recalcAllStats();
-  const saved = await eventsRepo.findByEditionNumberLean(editionNumber);
+  const saved = await eventsRepo.findByEditionNumberLean(editionNumber, courseSlug);
 
   try {
     await FiveKVerdeAuditLog.create({
