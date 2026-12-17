@@ -4,6 +4,43 @@ import { geojsonToLatLngs, parseGpxTrack, decodePolyline, cumulativeDistances, p
 import { buildSimulatedFinishers } from './simulate-event.js';
 import { parseTimeInput, arrivalSplitSeconds, linkArrivalToRunner } from './field-timing.js';
 
+const THEME_KEY = 'fkv_theme';
+function getPreferredTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {}
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+function applyTheme(theme) {
+  const t = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem(THEME_KEY, t); } catch {}
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', t === 'dark' ? '#0f1713' : '#1f7a45');
+  const btn = document.getElementById('theme-toggle');
+  if (btn) {
+    btn.textContent = t === 'dark' ? '☀️' : '🌙';
+    btn.setAttribute('aria-label', t === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+    btn.title = t === 'dark' ? 'Modo claro' : 'Modo oscuro';
+  }
+}
+function initThemeToggle() {
+  const nav = document.querySelector('.vk-nav') || document.querySelector('.vk-header');
+  if (nav && !document.getElementById('theme-toggle')) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'theme-toggle';
+    btn.className = 'vk-theme-toggle';
+    nav.appendChild(btn);
+    btn.addEventListener('click', () => {
+      const cur = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+      applyTheme(cur === 'dark' ? 'light' : 'dark');
+    });
+  }
+  applyTheme(getPreferredTheme());
+}
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DEFAULT_COURSE_SLUG = 'ciudad-real-playa-park';
@@ -1903,6 +1940,7 @@ if ('serviceWorker' in navigator && location.pathname.startsWith('/5k-verde')) {
   });
 }
 
+initThemeToggle();
 const year = $('vk-year');
 if (year) year.textContent = String(new Date().getFullYear());
 bindAuth();
