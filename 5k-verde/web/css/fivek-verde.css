@@ -1216,6 +1216,18 @@ details[open] > .vk-publish-details-summary::after { content: '−'; }
 .vk-card.is-published-compact .vk-section-title { margin-bottom: .35rem; font-size: 1rem; }
 .vk-card.is-published-compact .vk-event-main { font-size: .98rem; }
 .vk-card.is-published-compact .vk-actions { margin-top: .75rem; }
+.vk-page-head--compact { display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; margin-bottom: .75rem; }
+.vk-page-head--compact h1 { margin-bottom: 0; }
+.vk-page-head-note { margin: 0; text-align: right; }
+.vk-session-bar--compact { align-items: center; gap: .75rem; }
+.vk-session-bar-actions { display:flex; align-items:center; gap:.75rem; flex-wrap:wrap; margin-left:auto; }
+.vk-session-bar-actions .vk-tabs--mode { margin: 0; }
+@media (max-width: 700px) {
+  .vk-page-head--compact { flex-direction: column; align-items: flex-start; }
+  .vk-page-head-note { text-align: left; }
+  .vk-session-bar--compact { align-items: flex-start; }
+  .vk-session-bar-actions { width: 100%; justify-content: space-between; margin-left: 0; }
+}
 .vk-publish-title { margin: 0.15rem 0; }
 .vk-publish-meta { margin-top: 0.75rem; }
 .vk-publish-summary-top { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
