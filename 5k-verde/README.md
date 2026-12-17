@@ -21,19 +21,28 @@ Recorrido actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km por caminos
 - QR: `5KVERDE:<runnerId>` (SVG/PNG en `/me`; pase Apple Wallet `.pkpass` y enlace Google Wallet si hay credenciales configuradas)
 - Cookie de sesión: `5kverde_session`
 
-## Modo independiente
+## Modo independiente (proyecto propio)
 
-El módulo se puede servir sin Trip Dialed:
+Esta carpeta está preparada para ser un proyecto y repositorio propios (Render + MongoDB propios):
+
+- `package.json` propio con dependencias (`express`, `mongoose`, `zod`, `bcrypt`, `dotenv`) y scripts `start`, `test`, `smoke`.
+- `render.yaml` para un servicio web de Render. En el repo nuevo, copia el contenido de esta carpeta a la raíz (o usa `rootDir: 5k-verde` si sigue en el monorepo).
+- `.env.example` y `.gitignore` propios.
+- `server/standalone.mjs` sirve la app sin Trip Dialed. Correo opcional por Resend (`RESEND_API_KEY`, `EMAIL_FROM`).
+- `scripts/smoke.mjs` es el smoke test local (`npm run smoke`).
+- Logs, assets (Leaflet, logo, Wallet) y `/api/auth/csrf` son locales.
+- `.vscode/tasks.json` incluye tareas propias: instalar, reiniciar servidor, tests, smoke y construir APK Android.
+- Android usa Capacitor (`capacitor.config.json`, `scripts/build-apk.sh`). Antes de construir, ejecuta `npm install` y `npm run android:add`; necesita JDK 17-23 y Android SDK. El APK de depuración queda en `android/app/build/outputs/apk/debug/app-debug.apk`.
+- La app Android empaqueta `web/`. Si necesita hablar con el servidor desplegado, configura la URL remota al añadir Capacitor o en `web/js/main.js`; las rutas `/api/5k-verde` son relativas.
 
 ```bash
-node 5k-verde/server/standalone.mjs
+cd 5k-verde
+npm install
+cp .env.example .env
+npm start
 ```
 
-- Usa su propio `.env` y su propia conexión MongoDB (`5k-verde`).
-- Los assets (Leaflet, logo, Wallet) viven dentro de `5k-verde/web/`.
-- Incluye su propia ruta `/api/auth/csrf` para el cliente.
-- Los logs son locales (`server/services/log.service.mjs`), sin importar Trip Dialed.
-- `sendPasswordResetEmail` y `sendVolunteerEmail` siguen como funciones vacías en `standalone.mjs` hasta conectar un proveedor de correo.
+En local y desarrollo, `APP_BASE_URL` es obligatorio en producción para el Control de origen (CSRF). En un dominio propio, `https://tu-dominio.com` debe apuntar a `APP_BASE_URL`; las rutas web siguen en `/5k-verde/` y `/api/5k-verde/`.
 
 ## Pruebas
 
