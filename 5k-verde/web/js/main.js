@@ -74,8 +74,15 @@ function statCardIcon(label) {
   const body = icons[k] || '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l2 2"/>';
   return `<span class="vk-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${body}</svg></span>`;
 }
-function statCard(label, value) {
-  return `<div class="vk-card vk-stat-card"><div class="vk-stat-label">${statCardIcon(label)}<span>${esc(label)}</span></div><div class="vk-stat-value">${esc(value)}</div></div>`;
+function milestoneBadge(n, opts = {}) {
+  const num = Number(n);
+  if (!Number.isFinite(num)) return esc(n);
+  const cls = opts.className ? ` ${opts.className}` : '';
+  return `<span class="vk-badge vk-badge--milestone vk-milestone--${num}${cls}" data-milestone="${num}" title="Hito ${num}" aria-label="Hito ${num}"><svg class="vk-milestone-svg" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="20" r="17" class="vk-milestone-fill"></circle><circle cx="20" cy="20" r="17" class="vk-milestone-ring"></circle><text x="20" y="21" text-anchor="middle" dominant-baseline="central" class="vk-milestone-text">${num}</text></svg></span>`;
+}
+function statCard(label, value, opts = {}) {
+  const val = opts.html ? String(value ?? '') : esc(value);
+  return `<div class="vk-card vk-stat-card"><div class="vk-stat-label">${statCardIcon(label)}<span>${esc(label)}</span></div><div class="vk-stat-value">${val}</div></div>`;
 }
 const DEFAULT_COURSE_SLUG = 'ciudad-real-playa-park';
 function currentCourseSlug() {
@@ -264,7 +271,7 @@ function renderEventRows(tbody) {
     const name = f.runnerId ? `<a href="/5k-verde/parkrunner/${encodeURIComponent(f.runnerId)}/">${esc(f.displayName)}</a>` : esc(f.displayName);
     const totalRuns = Number(f.userTotalRunsAtEvent || 0);
     const milestones = new Set([10,25,50,100,150,200,250,300,350,400,450,500]);
-    const milestone = milestones.has(totalRuns) ? ` <span class="vk-badge vk-badge--milestone vk-milestone--${totalRuns}" data-milestone="${totalRuns}" title="Hito ${totalRuns}" aria-label="Hito ${totalRuns}"><svg class="vk-milestone-svg" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="20" r="17" class="vk-milestone-fill"></circle><circle cx="20" cy="20" r="17" class="vk-milestone-ring"></circle><text x="20" y="21" text-anchor="middle" dominant-baseline="central" class="vk-milestone-text">${totalRuns}</text></svg></span>` : '';
+    const milestone = milestones.has(totalRuns) ? ` ${milestoneBadge(totalRuns)}` : '';
     const timeBadges = `${f.isPB ? ' <span class="vk-badge vk-badge--pb">Mejor marca</span>' : ''}${f.isFirstTimer ? ' <span class="vk-badge vk-badge--first">Primera vez</span>' : ''}`;
     const genderLabels = { Male: 'Hombre', Female: 'Mujer', Other: 'Otro' };
     const genderLabel = genderLabels[f.gender] || f.gender || '';
@@ -374,9 +381,9 @@ async function loadRunner() {
         ['Mejor posición', r.bestPosition ?? '—'],
         ['Mejor age grade', r.bestAgeGrade ? `${Number(r.bestAgeGrade).toFixed(2)}%` : '—'],
       ];
-      if (r.nextMilestone) cards.push(['Próximo hito', r.nextMilestone]);
-      if (r.milestone) cards.push(['Hito', r.milestone]);
-      summary.innerHTML = cards.map(([k,v]) => statCard(k, v)).join('');
+      if (r.nextMilestone) cards.push(['Próximo hito', milestoneBadge(r.nextMilestone, { className: 'vk-milestone--lg' }), true]);
+      if (r.milestone) cards.push(['Hito', milestoneBadge(r.milestone, { className: 'vk-milestone--lg' }), true]);
+      summary.innerHTML = cards.map(([k,v,html]) => statCard(k, v, { html: !!html })).join('');
     }
     const rows = data.history || [];
     tbody.innerHTML = rows.length ? rows.map((h) => {
