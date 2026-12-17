@@ -3272,8 +3272,7 @@ function bindField() {
         const head = wrap.querySelector('.vk-actions') || wrap.firstChild;
         head?.after(note);
       }
-      const refresh = wrap?.querySelector('#admin-refresh-published');
-      if (refresh && !refresh.dataset.bound) { refresh.dataset.bound = '1'; refresh.addEventListener('click', () => { void loadPendingServerEvents(); }); }
+      // refresh button removed
       return host;
     }
     const anchor = $('admin-publish-detail') || $('admin-publish-summary');
@@ -3282,9 +3281,8 @@ function bindField() {
     wrap.className = 'vk-card vk-publish-block vk-card--inset';
     wrap.id = 'admin-published-block';
     wrap.style.marginTop = '.75rem';
-    wrap.innerHTML = `<div class="vk-actions vk-actions--between" style="align-items:center;gap:.75rem;"><div><p class="vk-kicker" style="margin:0;">Recorrido</p><h3 style="margin:.15rem 0 0;">Quedadas y envíos</h3></div><button id="admin-refresh-published" class="vk-btn" type="button">Actualizar</button></div><p class="vk-help" data-status-note="1" style="margin:.35rem 0 0;">Pendientes de aprobación y quedadas publicadas. El informe/emails marcan lo realizado desde este dispositivo.</p><div id="admin-published-list" class="vk-publish-results" style="margin-top:.75rem;"><p class="vk-help">Cargando…</p></div>`;
+    wrap.innerHTML = `<div class="vk-actions vk-actions--between" style="align-items:center;gap:.75rem;"><div><p class="vk-kicker" style="margin:0;">Recorrido</p><h3 style="margin:.15rem 0 0;">Quedadas y envíos</h3></div></div><p class="vk-help" data-status-note="1" style="margin:.35rem 0 0;">Pendientes de aprobación y quedadas publicadas. El informe/emails marcan lo realizado desde este dispositivo.</p><div id="admin-published-list" class="vk-publish-results" style="margin-top:.75rem;"><p class="vk-help">Cargando…</p></div>`;
     anchor.parentNode.insertBefore(wrap, anchor);
-    wrap.querySelector('#admin-refresh-published')?.addEventListener('click', () => { void loadPendingServerEvents(); });
     return $('admin-published-list');
   }
   let _adminPendingEventsCache = [];
