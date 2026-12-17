@@ -14,6 +14,7 @@ import { logFiveKEvent } from '../services/log.service.mjs';
 import { seedSimulatedRunners } from '../services/simulate.service.mjs';
 import { newsRepo } from '../repositories/news.repo.mjs';
 import { buildResultsReadyEmail } from '../services/email.service.mjs';
+import mongoose from 'mongoose';
 
 const verifyPinSchema = z.object({
   pin: z.string().min(1).max(100),
@@ -365,6 +366,34 @@ export function createFieldRoutes(deps = {}) {
       return res.status(201).json({ ok: true, post: { id: String(post._id), title: post.title, editionNumber: ev.editionNumber } });
     } catch {
       return res.status(500).json({ ok: false, error: 'REPORT_GENERATE_FAILED' });
+    }
+  });
+
+  router.get('/admin/backup', requireAdminFieldAuth, adminLimit, async (_req, res) => {
+    try {
+      const db = mongoose.connection?.db;
+      if (!db) return res.status(503).json({ ok: false, error: 'DB_NOT_READY' });
+      const names = ['fivek_verde_users', 'fivek_verde_events', 'fivek_verde_news_posts', 'fivek_verde_site_status', 'fivek_verde_audit_logs', 'fivek_verde_rate_limits'];
+      const out = { exportedAt: new Date().toISOString(), app: '5k-la-vuelta-verde', collections: {} };
+      for (const name of names) {
+        const docs = await db.collection(name).find({}).toArray();
+        out.collections[name] = docs.map((doc) => {
+          const d = { ...doc };
+          if (name === 'fivek_verde_users') {
+            delete d.passwordHash;
+            delete d.resetPasswordTokenHash;
+            delete d.resetPasswordExpiresAt;
+          }
+          return d;
+        });
+      }
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="5k-la-vuelta-verde-backup-${stamp}.json"`);
+      return res.status(200).send(JSON.stringify(out, null, 2));
+    } catch {
+      logFiveKEvent('admin.backup_failed', { code: 'BACKUP_FAILED' });
+      return res.status(500).json({ ok: false, error: 'BACKUP_FAILED' });
     }
   });
 
