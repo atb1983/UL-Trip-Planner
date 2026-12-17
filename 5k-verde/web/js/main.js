@@ -262,10 +262,19 @@ function renderEventRows(tbody) {
   syncResultsSortHeaders();
 }
 
-function applyTableDensity() {
+const RESULTS_DENSITY_KEY = 'fkv_results_density';
+function readResultsDensity() {
+  try { const v = localStorage.getItem(RESULTS_DENSITY_KEY); return v === 'compact' ? 'compact' : 'detailed'; } catch { return 'detailed'; }
+}
+function applyTableDensity(density) {
   const table = $('results-table');
-  const density = $('results-density')?.value || 'detailed';
-  if (table) table.classList.toggle('vk-table--compact', density === 'compact');
+  const d = density === 'compact' || density === 'detailed' ? density : readResultsDensity();
+  if (table) table.classList.toggle('vk-table--compact', d === 'compact');
+  document.querySelectorAll('[data-density]').forEach((btn) => {
+    const on = btn.getAttribute('data-density') === d;
+    btn.classList.toggle('is-active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
 }
 
 async function loadEventDetail() {
@@ -297,7 +306,14 @@ async function loadEventDetail() {
       renderEventRows(tbody);
     });
   });
-  $('results-density')?.addEventListener('change', () => applyTableDensity());
+  document.querySelectorAll('[data-density]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const d = btn.getAttribute('data-density') === 'compact' ? 'compact' : 'detailed';
+      try { localStorage.setItem(RESULTS_DENSITY_KEY, d); } catch {}
+      applyTableDensity(d);
+    });
+  });
+  applyTableDensity(readResultsDensity());
   try {
     const data = await fetchJson(url);
     const ev = data.event;
