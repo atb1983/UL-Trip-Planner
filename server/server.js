@@ -733,6 +733,9 @@ async function setupAuthentication() {
 
   // 5K Verde (community 5K module). API is under /api for CSRF/origin middleware; pages are public.
   try {
+    // Load 5K-only env (does not override existing process.env values).
+    const dotenv = require('dotenv');
+    dotenv.config({ path: path.join(__dirname, '../5k-verde/.env'), override: false });
     const fiveKVerdeUrl = require('url').pathToFileURL(path.join(__dirname, '../5k-verde/server/index.mjs')).href;
     const fiveKVerdeEmailUrl = require('url').pathToFileURL(path.join(__dirname, '../5k-verde/server/services/email.service.mjs')).href;
     const { createFiveKVerdeApiRouter, createFiveKVerdePagesRouter } = await import(fiveKVerdeUrl);
