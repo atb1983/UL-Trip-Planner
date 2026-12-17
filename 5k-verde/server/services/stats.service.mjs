@@ -72,12 +72,16 @@ export function ageGroup(gender, birthYear, date, timezone = 'Europe/Madrid') {
 
 export function ageGradePercent(gender, birthYear, date, timeSeconds, timezone = 'Europe/Madrid') {
   const age = ageOnDate(birthYear, date, timezone);
-  if (!age || !timeSeconds) return null;
+  const seconds = Number(timeSeconds);
+  if (!age || !Number.isFinite(seconds) || seconds <= 0) return null;
+  // Guard against impossible 5K times producing nonsense percentages.
+  if (seconds < 300) return null;
   const table = AGE_GRADE_5K[gender];
   if (!table) return null;
   const std = table[String(nearestAge(Math.max(20, Math.min(80, age))))];
   if (!std) return null;
-  const pct = (std / Number(timeSeconds)) * 100;
+  const pct = (std / seconds) * 100;
+  if (!Number.isFinite(pct) || pct <= 0 || pct > 150) return null;
   return Math.round(pct * 100) / 100;
 }
 
