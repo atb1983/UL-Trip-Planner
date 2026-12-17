@@ -231,6 +231,40 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return live;
   }
 
+  // ONE scheduled mount per slot. Draft/plan events can arrive together (a
+  // meal edit announces meals, plan-adjust and draft-saved in one turn), and
+  // each one used to walk every live card and rebuild it. A frame coalesces
+  // them to one paint per slot; a host without rAF runs at once so tests and
+  // older shells keep their synchronous contract.
+  function _gpScheduleMount(slotEl, props, afterPaint) {
+    if (!slotEl) return;
+    slotEl.__gpScheduledProps = props || slotEl.__gpMountProps || {};
+    if (slotEl.__gpMountScheduled) return;
+    var run = function () {
+      slotEl.__gpMountScheduled = false;
+      var nextProps = slotEl.__gpScheduledProps || {};
+      slotEl.__gpScheduledProps = null;
+      if (!_gpMountEntry(slotEl, false)) return;
+      try { mountGearPackWidget(slotEl, nextProps); } catch (_) { /* best-effort */ }
+    };
+    try {
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        slotEl.__gpMountScheduled = true;
+        if (afterPaint) {
+          // Two frames: the first paints the optimistic row, the second
+          // rebuilds the full card from the committed store.
+          window.requestAnimationFrame(function () {
+            try { window.requestAnimationFrame(run); } catch (_) { run(); }
+          });
+        } else {
+          window.requestAnimationFrame(run);
+        }
+        return;
+      }
+    } catch (_) { slotEl.__gpMountScheduled = false; }
+    run();
+  }
+
   // Hydration sync bridge — the pack listens for the planner's canonical
   // scenario announcements (td:hydration-changed → re-derive the AUTO rows)
   // and the side card's hover (td:hydration-hover → highlight the rows).
@@ -296,9 +330,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     if (eventSig && eventSig === _gpHydEventSig) return;
     _gpHydEventSig = eventSig || null;
     var live = _gpLiveMounts();
-    for (var i = 0; i < live.length; i++) {
-      try { mountGearPackWidget(live[i].slot, live[i].props || {}); } catch (_) { /* best-effort */ }
-    }
+    for (var i = 0; i < live.length; i++) _gpScheduleMount(live[i].slot, live[i].props || {});
   }
   // The trip draft was (re)written by another surface — the Active Trip's server
   // restore, the designer, the dialer's Start — and the pack's plan rows are
@@ -312,9 +344,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // host follows (`at:draft_saved`).
   function _gpOnDraftSaved() {
     var live = _gpLiveMounts();
-    for (var i = 0; i < live.length; i++) {
-      try { mountGearPackWidget(live[i].slot, live[i].props || {}); } catch (_) { /* best-effort */ }
-    }
+    for (var i = 0; i < live.length; i++) _gpScheduleMount(live[i].slot, live[i].props || {});
   }
   function _gpHydOnHover(e) {
     var on = !!(e && e.detail && e.detail.active);
@@ -2701,7 +2731,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * preference narrowed to nothing states no number (and no weight) instead of
    * quoting a total for rows it will not write.
    */
-  function _gpOfferCounts(base) {
+  function _gpOfferCounts(base, offer) {
     if (!base || typeof base !== 'object') return base;
     var modes = ['recommended', 'ultralight'];
     for (var i = 0; i < modes.length; i++) {
@@ -2710,7 +2740,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // `strategyPickRows`, and the sheet used to call it a second time here
       // (plus `_strategyModeWeights` called it twice more per render).
       var built = null;
-      try { built = _gpStrategyRows(mode); } catch (_) { built = null; }
+      try { built = _gpStrategyRows(mode, offer); } catch (_) { built = null; }
       if (!built || !built.names) { try { delete _gpSheetLists[mode]; } catch (_) {} continue; }
       // THE SHEET'S OWN LIST, KEPT FOR ITS PRESS (user report 2026-12-15: "it
       // says that it will add 20 items but I see one more that it is added").
@@ -2920,7 +2950,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // `_gpOfferCounts`). The press writes this exact list — rows AND count agree.
   var _gpSheetLists = {};
 
-  function _gpStrategyRows(mode) {
+  function _gpStrategyRows(mode, offer) {
     var rows = null;
     try { rows = strategyPickRows(mode); } catch (_) { rows = null; }
     if (!rows || !rows.length) return null;
@@ -3027,11 +3057,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // the list the card draws — the press writes their checklist entry (an
     // unpacked row, like every other row of the list) and the count states them
     // instead of promising one row fewer than the card shows.
+    var offerRows = (offer && Array.isArray(offer.rows)) ? offer.rows : _gpOfferExtraRows;
+    var offerMode = (offer && typeof offer.mode === 'string') ? offer.mode : _gpOfferExtraMode;
     var _extrasMode = '';
-    try { _extrasMode = _gpListMode(_gpOfferExtraMode); } catch (_) { _extrasMode = ''; }
+    try { _extrasMode = _gpListMode(offerMode); } catch (_) { _extrasMode = ''; }
     if (_extrasMode && _extrasMode === _gpListMode(mode)) {
-      for (var x = 0; x < _gpOfferExtraRows.length; x++) {
-        var ex = _gpOfferExtraRows[x];
+      for (var x = 0; x < offerRows.length; x++) {
+        var ex = offerRows[x];
         if (!ex || !ex.name) continue;
         if (!_isCategoryAllowed(ex.cat, gpDraft)) continue;
         if (/pet\s*food/i.test(String(ex.name))) continue;
@@ -5094,7 +5126,8 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
             && _gearPackEditModalController.ownsSlot(slot)) continue;
         } catch (_) { /* fall through and re-mount */ }
       }
-      try { mountGearPackWidget(slot, live[i].props || {}); mounted++; } catch (_) { /* best-effort */ }
+      _gpScheduleMount(slot, live[i].props || {});
+      mounted++;
     }
     return mounted;
   }
@@ -7585,6 +7618,12 @@ function _gpRunPackAll(names, opts) {
     var els = _afPopEls(slotEl);
     if (!els.pop) return false;
     if (!els.pop.hidden) return _closeAfPop(slotEl, true);
+    // The offer list is computed after the card paints. If the reader opens
+    // the sheet before that frame runs, compute it now so the counts and the
+    // press still describe the same rows.
+    try {
+      if (slotEl && typeof slotEl.__gpEnsureOfferSummary === 'function') slotEl.__gpEnsureOfferSummary();
+    } catch (_) {}
     _closeStrategyPop(slotEl, false);
     return _gpOpenPop(slotEl, els.pop, els.trigger, '[data-gp-af-apply]');
   }
@@ -8283,6 +8322,8 @@ function _dismissGearSearch(inp, res, clr) {
 function mountGearPackWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
+    slotEl.__gpMountScheduled = false;
+    slotEl.__gpScheduledProps = null;
     // Simulator leftovers in the stored checklist are audited ONCE per mount,
     // before any row is read, and the log names each one removed (see
     // `gearPackPruneSimulatedRows`). Best-effort: a storage failure must not
@@ -10270,62 +10311,94 @@ function mountGearPackWidget(slotEl, props) {
     // recommended on screen while the sheet promised one row fewer and the
     // press never wrote it. Published here, before the sheet reads
     // `_gpStrategyRows`, so the count, the preview and the press name ONE list.
+    // The autofill sheet is hidden on an ordinary paint, so its offer scan is
+    // not work a pack/unpack tick should pay for. In a browser it runs after
+    // the card has painted; opening the sheet earlier calls the same deferred
+    // function first. A host without rAF (Node tests, older shells) computes
+    // synchronously and keeps the old render contract.
+    var _gpOfferExtras = { rows: [], mode: '' };
+    // Capture the list the mount built. Later derived-row steps edit `filtered`,
+    // and the deferred scan must answer for the list the card actually drew.
+    var _gpOfferFiltered = filtered.slice();
+    var _gpOfferStrategy = currentStrategy;
+    var _gpCollectOfferExtras = function () {
+      var out = { rows: [], mode: '' };
+      try {
+        var _oeRec = _tierWord('RECOMMENDED');
+        // A ROW ALREADY ON THE LIST IS NOT AN OFFER. Counting a present row as an
+        // extra turned the sheet's own count up by one after every press (the
+        // user's Waist Black Sport Belt: 20 promised, 21 on the list) and made
+        // the next press rewrite the reader's own row.
+        // ONLY A ROW THE CARD DRAWS AS RECOMMENDED IS AN OFFER: a RECOMMENDED row,
+        // or an OPTIONAL row that IS the shared pick for its section (`_pick`,
+        // the same pair `_wearsRecMark` prints ✨ for — that is Blue Sunglasses).
+        // A plain OPTIONAL alternative is not an offer (user report 2026-12-15:
+        // the Waist Black Sport Belt, OPTIONAL, made the sheet say 21 while the
+        // preview the user counts lists 20).
+        var _oeOpt = _tierWord('OPTIONAL');
+        for (var _oe = 0; _oe < _gpOfferFiltered.length; _oe++) {
+          var _oeRow = _gpOfferFiltered[_oe];
+          if (!_oeRow || _oeRow._ghost || _oeRow._derivedHydration || _oeRow._planSource) continue;
+          var _oeTier = _oeRow._badge;
+          var _oeName = _oeRow._name || _oeRow.name || _oeRow.item;
+          if (!_oeName) continue;
+          // A ROW THE LIST OWNS IS PART OF THE LIST EVEN WHEN IT IS ALREADY ON
+          // THE CHECKLIST: the sheet states every row the card draws as this
+          // list's (including its OPTIONAL picks), so the count, the preview,
+          // the carried weight and the checklist after the press are one set
+          // (user report 2026-12-16: 20 promised while the checklist held 22
+          // rows, with the two optional picks left out). A plain OPTIONAL
+          // alternative with no pick — a compatible extra the list never chose
+          // — is still not an offer.
+          var _oePickTier = '';
+          try { _oePickTier = gearPackPickTier(_oeName); } catch (_) { _oePickTier = ''; }
+          var _oeListRow = _oeTier === _oeRec
+            || (_oeTier === _oeOpt && _oeRow._pick === true)
+            || _oeRow._recPick === true
+            || _oePickTier === _oeRec
+            || _oePickTier === _oeOpt;
+          if (!_oeListRow) continue;
+          out.rows.push({
+            name: _oeName,
+            cat: _oeRow._displayCategory || _catOfItem(_oeRow),
+            wt: Number(_oeRow.weight) || 0,
+            layerCls: _layer(_oeRow).cls,
+            must: false,
+            tier: _oePickTier || _oeTier
+          });
+        }
+        out.mode = _gpOfferStrategy;
+      } catch (_) { out = { rows: [], mode: '' }; }
+      return out;
+    };
+    var _gpSetOfferGlobals = function (offer) {
+      _gpOfferExtras = offer || { rows: [], mode: '' };
+      _gpOfferExtraRows = _gpOfferExtras.rows;
+      _gpOfferExtraMode = _gpOfferExtras.mode;
+    };
     _gpOfferExtraRows = [];
     _gpOfferExtraMode = '';
-    try {
-      var _oeRec = _tierWord('RECOMMENDED');
-      // A ROW ALREADY ON THE LIST IS NOT AN OFFER. Counting a present row as an
-      // extra turned the sheet's own count up by one after every press (the
-      // user's Waist Black Sport Belt: 20 promised, 21 on the list) and made
-      // the next press rewrite the reader's own row.
-      // ONLY A ROW THE CARD DRAWS AS RECOMMENDED IS AN OFFER: a RECOMMENDED row,
-      // or an OPTIONAL row that IS the shared pick for its section (`_pick`,
-      // the same pair `_wearsRecMark` prints ✨ for — that is Blue Sunglasses).
-      // A plain OPTIONAL alternative is not an offer (user report 2026-12-15:
-      // the Waist Black Sport Belt, OPTIONAL, made the sheet say 21 while the
-      // preview the user counts lists 20).
-      var _oeOpt = _tierWord('OPTIONAL');
-      for (var _oe = 0; _oe < filtered.length; _oe++) {
-        var _oeRow = filtered[_oe];
-        if (!_oeRow || _oeRow._ghost || _oeRow._derivedHydration || _oeRow._planSource) continue;
-        var _oeTier = _oeRow._badge;
-        var _oeName = _oeRow._name || _oeRow.name || _oeRow.item;
-        if (!_oeName) continue;
-        // A ROW THE LIST OWNS IS PART OF THE LIST EVEN WHEN IT IS ALREADY ON
-        // THE CHECKLIST: the sheet states every row the card draws as this
-        // list's (including its OPTIONAL picks), so the count, the preview,
-        // the carried weight and the checklist after the press are one set
-        // (user report 2026-12-16: 20 promised while the checklist held 22
-        // rows, with the two optional picks left out). A plain OPTIONAL
-        // alternative with no pick — a compatible extra the list never chose
-        // — is still not an offer.
-        var _oePickTier = '';
-        try { _oePickTier = gearPackPickTier(_oeName); } catch (_) { _oePickTier = ''; }
-        var _oeListRow = _oeTier === _oeRec
-          || (_oeTier === _oeOpt && _oeRow._pick === true)
-          || _oeRow._recPick === true
-          || _oePickTier === _oeRec
-          || _oePickTier === _oeOpt;
-        if (!_oeListRow) continue;
-        _gpOfferExtraRows.push({
-          name: _oeName,
-          cat: _oeRow._displayCategory || _catOfItem(_oeRow),
-          wt: Number(_oeRow.weight) || 0,
-          layerCls: _layer(_oeRow).cls,
-          must: false,
-          tier: _oePickTier || _oeTier
-        });
-      }
-      _gpOfferExtraMode = currentStrategy;
-    } catch (_) { _gpOfferExtraRows = []; _gpOfferExtraMode = ''; }
     var stratWts = null;
-    if (!pcNoWx) {
+    var _gpOfferNeedsCompute = !pcNoWx;
+    var _gpOfferSummaryReady = !_gpOfferNeedsCompute;
+    // Dev preview reads the same strategy list, so keep that path synchronous
+    // and defer only the ordinary reader's hidden sheet work.
+    var _gpCanDeferOffers = false;
+    try {
+      _gpCanDeferOffers = typeof window !== 'undefined'
+        && typeof window.requestAnimationFrame === 'function'
+        && !_gpIsDevUser();
+    } catch (_) { _gpCanDeferOffers = false; }
+    if (_gpOfferNeedsCompute && !_gpCanDeferOffers) {
+      var _offerNow = _gpCollectOfferExtras();
+      _gpSetOfferGlobals(_offerNow);
       // ONE pass for both modes. The sheet states the count and the carried
       // weight of the list its press writes, so `_gpOfferCounts` fills both
       // directly; calling `_strategyModeWeights` first only scanned the engine
       // lists again for figures this overwrote (user report 2026-12-16: the
       // checklist is slow to pack/unpack/delete).
-      try { stratWts = _gpOfferCounts({ recommended: {}, ultralight: {} }); } catch (_) { stratWts = null; }
+      try { stratWts = _gpOfferCounts({ recommended: {}, ultralight: {} }, _offerNow); } catch (_) { stratWts = null; }
+      _gpOfferSummaryReady = true;
     }
     // `cls` lets the apply sheet print the SAME sentence in its own span
     // classes, so the settings menu's `.gp-strat-net` count stays one per row.
@@ -10455,7 +10528,7 @@ function mountGearPackWidget(slotEl, props) {
         + _gpModalIcon(ultra ? 'svgScale' : 'svgSparkle', 'gp-af-opt-ico')
         + '<span class="gp-af-opt-body">'
         + '<span class="gp-af-opt-t">' + _esc(afAddLabel(mode)) + '</span>'
-        + (w ? '<span class="gp-af-opt-w">' + w + '</span>' : '')
+        + (w ? '<span class="gp-af-opt-w">' + w + '</span>' : '<span class="gp-af-opt-w" hidden></span>')
         + '</span>'
         + '</button>';
     };
@@ -10773,6 +10846,49 @@ function mountGearPackWidget(slotEl, props) {
     var _gpFocusKey = _gpCaptureFocusKey(slotEl);
 
     slotEl.innerHTML = html;
+    // The offer summary runs after the card paints. Opening the sheet calls
+    // this same function first, so the count, the carried weight and the press
+    // still come from one list.
+    var _gpOfferMountToken = {};
+    slotEl.__gpOfferMountToken = _gpOfferMountToken;
+    var _gpApplyOfferSummaryToDom = function () {
+      if (slotEl.__gpOfferMountToken !== _gpOfferMountToken) return;
+      var modes = ['recommended', 'ultralight'];
+      for (var omi = 0; omi < modes.length; omi++) {
+        var om = modes[omi];
+        var btn = (slotEl.querySelector) ? slotEl.querySelector('[data-gp-af-apply="' + om + '"]') : null;
+        if (!btn) continue;
+        var titleEl = btn.querySelector ? btn.querySelector('.gp-af-opt-t') : null;
+        if (titleEl) titleEl.textContent = afAddLabel(om);
+        var w = _stratWeightHtml(om, 'gp-af', true);
+        var wEl = btn.querySelector ? btn.querySelector('.gp-af-opt-w') : null;
+        if (wEl) {
+          if (w) { wEl.innerHTML = w; wEl.hidden = false; }
+          else { wEl.innerHTML = ''; wEl.hidden = true; }
+        }
+      }
+    };
+    var _gpEnsureOfferSummary = function () {
+      if (_gpOfferSummaryReady) return stratWts;
+      _gpOfferSummaryReady = true;
+      try {
+        var offer = _gpCollectOfferExtras();
+        _gpSetOfferGlobals(offer);
+        stratWts = _gpOfferCounts({ recommended: {}, ultralight: {} }, offer);
+      } catch (_) { stratWts = null; }
+      _gpApplyOfferSummaryToDom();
+      return stratWts;
+    };
+    slotEl.__gpEnsureOfferSummary = _gpEnsureOfferSummary;
+    if (_gpOfferNeedsCompute && !_gpOfferSummaryReady) {
+      try {
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(function () { try { _gpEnsureOfferSummary(); } catch (_) {} });
+        } else {
+          _gpEnsureOfferSummary();
+        }
+      } catch (_) { try { _gpEnsureOfferSummary(); } catch (_e) {} }
+    }
     // The generation this paint states (see `_gpRefreshLiveCards`): a card that
     // just drew this list is not re-mounted by the deferred delivery of its own
     // write — one action, one full render.
@@ -11984,10 +12100,19 @@ function mountGearPackWidget(slotEl, props) {
             });
           }
         }
-        // Re-render
-        mountGearPackWidget(slotEl, props);
-        // Refresh side widgets
-        _refreshSideWidgets();
+        // Paint the tick now, then rebuild the card after the browser has
+        // painted it. The row is the visible answer to the click; counters and
+        // group heads are refreshed by the full card paint on the next frame.
+        try {
+          var _rowPackedNow = !!(toggleResult && toggleResult.checklist &&
+            toggleResult.checklist[_checklistKeyFor(toggleResult.checklist, itemName)] === true);
+          if (itemEl.classList) itemEl.classList.toggle('gp-checked', _rowPackedNow);
+          if ((cb || recCb).setAttribute) (cb || recCb).setAttribute('aria-checked', _rowPackedNow ? 'true' : 'false');
+          if ((cb || recCb).classList) (cb || recCb).classList.toggle('gp-checked', _rowPackedNow);
+        } catch (_) { /* the full paint still states the tick */ }
+        // Re-render after paint, then refresh side widgets from the new state.
+        _gpScheduleMount(slotEl, props, true);
+        try { _refreshSideWidgets(); } catch (_) {}
         return;
       }
 
@@ -13468,14 +13593,19 @@ function mountGearPackWidget(slotEl, props) {
       var evt = (window.TripEnvelope && window.TripEnvelope.EVENT) || 'td:weather-envelope-updated';
       window.addEventListener(evt, function () {
         var live = _gpLiveMounts();
-        for (var i = 0; i < live.length; i++) {
-          try { mountGearPackWidget(live[i].slot, live[i].props || {}); } catch (_) { /* best-effort */ }
-        }
+        for (var i = 0; i < live.length; i++) _gpScheduleMount(live[i].slot, live[i].props || {});
       });
     } catch (_) { /* no event seam — the pack reads the value on its next render */ }
   }
 
   function unmountGearPackWidget(slotEl) {
+    try {
+      if (slotEl) {
+        slotEl.__gpMountScheduled = false;
+        slotEl.__gpScheduledProps = null;
+        slotEl.__gpEnsureOfferSummary = null;
+      }
+    } catch (_) {}
     // The plugin-gate wire is per slot and must not outlive it: a detached card
     // listening for `td:plugins-applied` would re-mount itself into nothing.
     try {
