@@ -1277,9 +1277,14 @@ const AUDIT_ACTION_LABELS = {
 
 async function loadAuditLogs() {
   const host = $('audit-logs');
-  if (!host || !(getFieldToken() && getFieldScope() === 'admin')) return;
-  void loadAdminCourses().then(() => { void loadAdminNews(); void loadAdminSimEvents(); });
   const token = getFieldToken();
+  const isAdmin = Boolean(token && getFieldScope() === 'admin');
+  if (!host) return;
+  if (!isAdmin) {
+    host.innerHTML = '<p class="vk-help">Inicia sesión como admin para ver la auditoría.</p>';
+    return;
+  }
+  void loadAdminCourses().then(() => { void loadAdminNews(); void loadAdminSimEvents(); });
   const requestId = ++auditRequest;
   host.innerHTML = '<p class="vk-help">Cargando…</p>';
   try {
@@ -1288,6 +1293,11 @@ async function loadAuditLogs() {
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
     });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401 || data.error === 'UNAUTHORIZED') {
+      setFieldToken('', '');
+      if (requestId === auditRequest) host.innerHTML = '<p class="vk-help">Sesión caducada. Vuelve a iniciar sesión como admin.</p>';
+      return;
+    }
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     if (requestId !== auditRequest) return;
     const logs = Array.isArray(data.logs) ? data.logs : [];
