@@ -156,14 +156,14 @@ export function computeSeasonPenalty(draft, wData, now) {
       }
       if (tempUnknownOrCold) {
         val += SEASON_TICK_PENALTY;
-        why = `Tick season (${month + 1}月) ${tempUnknownOrCold ? 'temp unknown or ≤4°C' : ''} −${SEASON_TICK_PENALTY}`;
+        why = `Tick season (month ${month + 1}) ${tempUnknownOrCold ? 'temp unknown or ≤4°C' : ''} −${SEASON_TICK_PENALTY}`;
       }
     }
     // Hunting season: Spain, Oct (9) - Feb (1)
     var isSpain = draft.origin && /spain/i.test(String(draft.origin));
     if (isSpain && (month >= 9 || month <= 1)) {
       val += SEASON_HUNT_PENALTY;
-      why += (why ? ' · ' : '') + `Hunting season (Spain, ${month + 1}月) −${SEASON_HUNT_PENALTY}`;
+      why += (why ? ' · ' : '') + `Hunting season (Spain, month ${month + 1}) −${SEASON_HUNT_PENALTY}`;
     }
     return { canScore: true, val: Math.min(SEASON_PENALTY_CAP, val), why };
   } catch (_) { return { canScore: false, val: 0, why: '' }; }
@@ -215,12 +215,12 @@ export function warmestWeatherTemp(wData, draft) {
 // ── Trip window helpers ──────────────────────────────────────────────────────
 
 export function tripWindowDays(days, draft) {
-  if (!days || !draft) return 1;
+  if (!draft) return 1;
   var start = draft.startDate ? new Date(draft.startDate) : null;
   if (!start || isNaN(start.getTime())) return 1;
-  var end = new Date(start);
-  end.setDate(end.getDate() + days - 1);
-  return Math.max(1, Math.ceil((end - start) / (1000 * 60 * 60 * 24)));
+  var n = Number(days);
+  if (!isFinite(n) || n <= 0) return 1;
+  return Math.max(1, Math.ceil(n));
 }
 
 export function tripRangeLabel(draft) {
@@ -265,9 +265,11 @@ export function computeLunarPhase(draft) {
     // Simplified lunar phase calculation
     var diff = start.getTime() - new Date('2000-01-06').getTime();
     var days = diff / (1000 * 60 * 60 * 24);
-    var phase = (days / 29.53059) % 1;
-    var index = Math.round(phase * 7) % 8;
-    return { name: LUNAR_PHASE_NAMES[index], index, illumination: Math.sin(phase * Math.PI * 2) };
+    var phase = ((days / 29.53059) % 1 + 1) % 1;
+    var index = Math.round(phase * 8) % 8;
+    // 0 at new moon, 1 at full moon.
+    var illumination = Math.max(0, Math.min(1, (1 - Math.cos(phase * Math.PI * 2)) / 2));
+    return { name: LUNAR_PHASE_NAMES[index], index, illumination };
   } catch (_) { return null; }
 }
 
@@ -302,13 +304,17 @@ export function parseHM(str) {
   if (!str) return null;
   var m = String(str).match(/^(\d{1,2}):(\d{2})$/);
   if (!m) return null;
-  return { h: parseInt(m[1], 10), m: parseInt(m[2], 10) };
+  var h = parseInt(m[1], 10);
+  var min = parseInt(m[2], 10);
+  if (h > 23 || min > 59) return null;
+  return { h: h, m: min };
 }
 
 export function formatSunHM(h) {
   if (!isFinite(h)) return '--:--';
-  var hh = ((h % 24) + 24) % 24;
-  var mm = Math.round((h - Math.floor(h)) * 60);
+  var totalMin = Math.round((((h % 24) + 24) % 24) * 60) % (24 * 60);
+  var hh = Math.floor(totalMin / 60);
+  var mm = totalMin % 60;
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
