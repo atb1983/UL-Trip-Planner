@@ -2110,6 +2110,19 @@ async function runTests() {
       'both lit while both are still to eat');
   });
 
+  await tester.group('one consumption signal mounts the card once (2026-12-17)', (t) => {
+    // Performance audit HNP-02: a page-level listener called the mount directly
+    // while the coalesced listener inside the mount also answered the same
+    // signal, so one change rebuilt the card twice.
+    const hits = (mjsSrc.match(/document\.addEventListener\('td:hnp-consumption-changed'/g) || []).length;
+    t.assert(hits === 1,
+      'the consumption signal has exactly one listener (got ' + hits + ')');
+    t.assert(!/_htConsumeDocWired/.test(mjsSrc),
+      'no second direct-mount consumption listener remains');
+    t.assert(/document\.addEventListener\('td:hnp-consumption-changed', function \(\) \{\s*_remountSoon\(\);/.test(mjsSrc),
+      'the remaining listener goes through the coalesced remount');
+  });
+
   return tester.report();
 }
 

@@ -2477,6 +2477,33 @@
     return opened;
   }
 
+  // ONE live subscription per page load. Each open used to add three listeners
+  // (confirm state, intake, consumption) and nothing removed them, so every
+  // reopen stacked another set and one press repainted the dialog N times.
+  // The live listener calls whichever open dialog's repaint is current; a
+  // detached dialog clears it and stops painting.
+  var _onTrailRepaint = null;
+  var _onTrailLiveWired = false;
+  function _wireOnTrailLive() {
+    if (_onTrailLiveWired) return;
+    _onTrailLiveWired = true;
+    var fire = function () {
+      if (typeof _onTrailRepaint !== 'function') return;
+      try { _onTrailRepaint(); } catch (_) { /* a bad host skips one repaint */ }
+    };
+    try {
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('at:confirm-state-changed', fire);
+      }
+    } catch (_) { /* no seam → the next open states it */ }
+    try {
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('td:intake-changed', fire);
+        document.addEventListener('td:hnp-consumption-changed', fire);
+      }
+    } catch (_) { /* no seam → the press still repaints */ }
+  }
+
   /**
    * Show the On-trail dialog. Returns the dialog's control object (or null when
    * the shared dialog is not on the page, so a caller can fall back).
@@ -2567,7 +2594,8 @@
         type: 'primary',
         onOpen: function (overlay) {
           if (!overlay || typeof overlay.addEventListener !== 'function') return;
-          var repaint = function () {
+          var repaintNow = function () {
+            if (!overlay.parentNode && overlay.isConnected === false) return;
             var body = null;
             try { body = overlay.querySelector('[data-htot-body]'); } catch (_) { body = null; }
             if (!body || !body.parentNode || typeof document === 'undefined') return;
@@ -2597,28 +2625,34 @@
             // after it — quietly: no second scroll, no focus steal.
             markFocus(false);
           };
-          // The trip STARTING is the one change the open log must hear too
-          // (user report 2026-12-03: "the trip started, but this doesn't seem
-          // to be notified"): the start is announced on the confirm-state
-          // event, so the rows are rebuilt from the same state every other
-          // surface reads instead of the dialog keeping the paint it was born
-          // with.
-          try {
-            if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-              window.addEventListener('at:confirm-state-changed', repaint);
-            }
-          } catch (_) { /* no seam → the next open states it */ }
-          // …AND ANY LOG THIS DIALOG DID NOT MAKE (user report 2026-12-14: a
-          // pressed row "is not updated … only after I reopen the dialog"). The
-          // journal and the consumption store both announce their writes; the
-          // open sheet reads them at paint time, so it follows a write whatever
-          // surface made it — including its own, a moment after the press.
-          try {
-            if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-              document.addEventListener('td:intake-changed', repaint);
-              document.addEventListener('td:hnp-consumption-changed', repaint);
-            }
-          } catch (_) { /* no seam → the press still repaints */ }
+          // ONE PAINT PER FRAME. One log press announces on the intake and
+          // consumption signals and repaints once itself; coalescing collapses
+          // that burst into a single body rebuild. A host without rAF (Node
+          // suites) runs at once so synchronous callers still see the paint.
+          var repaintQueued = false;
+          var repaint = function () {
+            if (repaintQueued) return;
+            var isDetached = false;
+            try { isDetached = (overlay.isConnected === false); } catch (_) { isDetached = false; }
+            if (isDetached) { _onTrailRepaint = null; return; }
+            repaintQueued = true;
+            var run = function () {
+              repaintQueued = false;
+              repaintNow();
+            };
+            try {
+              if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+                window.requestAnimationFrame(run);
+                return;
+              }
+            } catch (_) { /* no frame clock — paint now */ }
+            run();
+          };
+          // The trip STARTING and any log this dialog did not make are heard
+          // through ONE page-level subscription (see `_wireOnTrailLive`): a
+          // per-open listener leaked one set per reopen.
+          _wireOnTrailLive();
+          _onTrailRepaint = repaint;
           /** Ring the row the opener named. `scroll` only on the first pass: a
            *  repaint must not drag the reader back to a row they scrolled away
            *  from. */

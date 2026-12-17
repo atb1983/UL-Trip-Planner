@@ -82,6 +82,21 @@ var _carryLimitSubscribers = [];
 // One parse per stored value: `calculateScenario` asks on every paint, and a
 // settings read must not become a per-leg JSON.parse.
 var _carryLimitsCache = { raw: null, value: null };
+// Parsed-document caches keyed by the store and its raw text: one parse per
+// stored value, so a paint that asks several surfaces for the same plan does
+// not JSON.parse the same snapshot or stepped-amount map again. A write changes
+// the raw text and invalidates the entry; readers never mutate the cached data.
+var _frozenDocCache = { store: null, raw: undefined, value: null };
+var _planAdjustDocCache = { store: null, raw: undefined, value: null };
+function _parseCachedDoc(cache, store, raw) {
+  if (cache.store === store && cache.raw === raw) return cache.value;
+  var parsed = null;
+  try { parsed = raw ? JSON.parse(raw) : null; } catch (_) { parsed = null; }
+  cache.store = store;
+  cache.raw = raw;
+  cache.value = parsed;
+  return parsed;
+}
 
 function _carryLimitStore(store) {
   try {
@@ -2683,7 +2698,7 @@ function frozenTripResult(store) {
     var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
     if (!st) return null;
     var raw = st.getItem(FROZEN_PLAN_KEY);
-    var data = raw ? JSON.parse(raw) : null;
+    var data = _parseCachedDoc(_frozenDocCache, st, raw);
     if (!data || !data.result) return null;
     if (!stamp) {
       // THE SNAPSHOT REMEMBERS THE STAMP IT WAS TAKEN UNDER, so a restart that
@@ -2935,7 +2950,7 @@ function readPlanAdjust(draft, store, bucket) {
     if (!explicit && key === SANDBOX_ADJUST_BUCKET) return out;
     var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
     var raw = st ? String(st.getItem(PLAN_ADJUST_KEY) || '') : '';
-    var all = raw ? JSON.parse(raw) : null;
+    var all = raw ? _parseCachedDoc(_planAdjustDocCache, st, raw) : null;
     var mine = (all && typeof all === 'object' && !Array.isArray(all)) ? all[key] : null;
     if (!mine || typeof mine !== 'object') return out;
     var names = ['water', 'tabs', 'petWater', 'petFood'];

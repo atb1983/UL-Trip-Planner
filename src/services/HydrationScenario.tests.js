@@ -3791,5 +3791,38 @@ function loadDashboardSandbox(store, extraWindow) {
     'so `resupplySummary` states the same figure (got ' + (summary && summary.waterToGatherL) + ')');
 })();
 
+(function planDocumentsParseOncePerStoredValue() {
+  // Performance audit HNP-05: every read of the stepped-amount document did a
+  // fresh JSON.parse. A raw-text cache keeps one parse per stored value and a
+  // write (new raw text) re-parses.
+  const store = {};
+  const storage = {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+    setItem: (k, v) => { store[k] = String(v); },
+    removeItem: (k) => { delete store[k]; },
+  };
+  const realParse = JSON.parse;
+  let parses = 0;
+  const jsonSpy = Object.create(JSON);
+  jsonSpy.parse = function (s) { parses += 1; return realParse(s); };
+  const window = { NUTRITION_CONFIG, localStorage: storage };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON: jsonSpy };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  store['td_hnp_plan_adjust'] = JSON.stringify({ 'trip:1': { water: 2 } });
+  const before = parses;
+  const first = sandbox.readPlanAdjust(null, null, 'trip:1');
+  const second = sandbox.readPlanAdjust(null, null, 'trip:1');
+  assert(first.water === 2 && second.water === 2,
+    'both reads answer the stored stepped amount');
+  assert(parses - before === 1,
+    'two reads of the same document parse once (parsed ' + (parses - before) + ')');
+  store['td_hnp_plan_adjust'] = JSON.stringify({ 'trip:1': { water: 3 } });
+  const third = sandbox.readPlanAdjust(null, null, 'trip:1');
+  assert(third.water === 3, 'a write is read at once');
+  assert(parses - before === 2,
+    'and re-parses once for the new raw value (parsed ' + (parses - before) + ')');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
