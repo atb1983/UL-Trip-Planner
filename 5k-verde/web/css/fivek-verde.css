@@ -869,12 +869,14 @@ body.vk-dialog-open { overflow: hidden; }
 .vk-step.is-active, .vk-step.is-current { border-color:#9fd3b4; background:var(--brand-tint); }
 .vk-step.is-active .vk-step-num, .vk-step.is-current .vk-step-num { background:var(--brand); color:#fff; }
 .vk-step.is-done { opacity:1; }
-.vk-step.is-done .vk-step-num { background:#dcefe3; color:var(--brand-strong); }
-.vk-step.is-done .vk-step-num::before { content:'✓ '; font-size:.72rem; font-weight:800; }
+.vk-step.is-done .vk-step-num { background:#dcefe3; color:var(--brand-strong); position:relative; }
+.vk-step.is-done .vk-step-num::before { content:'✓'; font-size:.58rem; font-weight:800; position:absolute; top:-7px; right:-9px; background:#2f9a5a; color:#fff; border-radius:999px; width:16px; height:16px; display:grid; place-items:center; line-height:1; }
 .vk-step.is-done.is-current .vk-step-num,
 .vk-step.is-done.is-active .vk-step-num { background:var(--brand); color:#fff; }
 .vk-step.is-done.is-current .vk-step-num::before,
-.vk-step.is-done.is-active .vk-step-num::before { color:#fff; }
+.vk-step.is-done.is-active .vk-step-num::before { background:#1f7a45; color:#fff; }
+:root[data-theme="dark"] .vk-step.is-done .vk-step-num { background:#1f3a2a; color:#bfe7cd; }
+:root[data-theme="dark"] .vk-step.is-done .vk-step-num::before { background:#3fb56f; color:#082012; }
 .vk-step.is-locked { opacity:1; cursor:not-allowed; background:var(--surface-2); border-style:dashed; border-color:#cbd5e1; }
 .vk-step.is-locked .vk-step-num { background:#e5e7eb; color:#6b7280; position:relative; }
 .vk-step.is-locked .vk-step-num::after { content:'\1F512'; font-size:.58rem; position:absolute; top:-7px; right:-9px; background:#fff; border:1px solid #d1d5db; border-radius:999px; width:16px; height:16px; display:grid; place-items:center; line-height:1; }
