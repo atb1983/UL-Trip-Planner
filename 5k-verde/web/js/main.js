@@ -3346,15 +3346,12 @@ function bindField() {
   function setAdminPublishReviewMode(on) {
     adminPublishReviewMode = !!on;
     const detail = $('admin-publish-detail');
-    const openBtn = $('admin-publish-open-review');
-    const backBtn = $('admin-publish-back');
+    const nav = $('admin-publish-nav');
     const publishedBlock = $('admin-published-block');
     if (detail) detail.hidden = !adminPublishReviewMode;
-    if (openBtn) openBtn.hidden = adminPublishReviewMode;
-    if (backBtn) backBtn.hidden = !adminPublishReviewMode;
+    if (nav) nav.hidden = !adminPublishReviewMode;
     if (publishedBlock) publishedBlock.hidden = adminPublishReviewMode;
   }
-  $('admin-publish-open-review')?.addEventListener('click', () => setAdminPublishReviewMode(true));
   $('admin-publish-back')?.addEventListener('click', () => setAdminPublishReviewMode(false));
 
   $('admin-load-pending')?.addEventListener('click', () => { void loadPendingServerEvents(); });
