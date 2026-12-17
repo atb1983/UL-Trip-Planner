@@ -2529,10 +2529,12 @@ function bindField() {
       renderPublishReview(null);
       renderPublishSummary();
       renderAdminPublishSummary();
-      if (msg) msg.textContent = `No se puede preparar la publicación: ${blocking.join(' ')}`;
+      if (msg) msg.innerHTML = `<span class="vk-recap-pill is-warn">❌ No se puede publicar</span> ${esc(blocking.join(' '))}`;
       return;
     }
-    if (msg) msg.textContent = pkg.warnings.length ? `Validación lista: ${pkg.warnings.length} aviso(s). Revisa antes de publicar.` : 'Validación OK. Puedes publicar.';
+    if (msg) msg.innerHTML = pkg.warnings.length
+      ? `<span class="vk-recap-pill is-warn">⚠️ Validado con ${pkg.warnings.length} aviso(s)</span> Revisa los avisos antes de publicar.`
+      : `<span class="vk-recap-pill is-ok">✅ Todo validado y correcto</span> Ya puedes publicar en el paso 3.`;
   });
   $('publish-review')?.addEventListener('click', async () => {
     const msg = $('publish-msg');
