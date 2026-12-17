@@ -541,7 +541,7 @@
   function _gearUniverse(opts) {
     opts = opts || {};
     var plan = opts.planItems || _planGearItems();
-    var ghosts = opts.ghosts || _getGhostPacked() || {};
+    var ghosts = opts.ghosts || _getGhostPackedReadOnly() || {};
     var closet = opts.closetItems || _getOwnedClosetItems();
     var out = [];
     var seen = {};
@@ -1421,7 +1421,7 @@ function _ghostRow(name, entry) {
     opts = opts || {};
     var map = opts.checklist || _getPackedState() || {};
     var plan = opts.planItems || _planGearItems();
-    var ghosts = opts.ghosts || _getGhostPacked() || {};
+    var ghosts = opts.ghosts || _getGhostPackedReadOnly() || {};
     var packedKeys = _packedKeySet(map);
     var out = {};
     var k;
@@ -1446,7 +1446,7 @@ function _ghostRow(name, entry) {
     opts = opts || {};
     var map = opts.checklist || _getPackedState() || {};
     var plan = opts.planItems || _planGearItems();
-    var ghosts = opts.ghosts || _getGhostPacked() || {};
+    var ghosts = opts.ghosts || _getGhostPackedReadOnly() || {};
     // Normalized lookups, NOT `map[key]`: the checklist is keyed by the
     // item's own name ("Tent") while the universe is keyed by the normalized
     // name ("tent"), so a direct read silently answered "not packed" for a
@@ -1519,19 +1519,26 @@ function _ghostRow(name, entry) {
       try { return _isPlanSectionKey(nm) === true; } catch (_) { return false; }
     };
     // …unless it is the READER'S OWN closet row wearing that name: that is their
-    // gear, and it counts.
+    // gear, and it counts. Build the closet key set once per progress scan; the
+    // old per-plan-row loop re-read the closet for every name.
+    var _ownClosetKeys = null;
     var _isOwnClosetRow = function (name) {
       try {
         var want = _normGearName(name);
         if (!want) return false;
-        var own = _getAllClosetItems() || [];
-        for (var oi = 0; oi < own.length; oi++) {
-          var on = _normGearName(own[oi] && (own[oi].name || own[oi].item));
-          if (on && on === want) return true;
+        if (!_ownClosetKeys) {
+          _ownClosetKeys = {};
+          var own = _getAllClosetItems() || [];
+          for (var oi = 0; oi < own.length; oi++) {
+            var on = _normGearName(own[oi] && (own[oi].name || own[oi].item));
+            if (on) _ownClosetKeys[on] = true;
+          }
         }
+        return _ownClosetKeys[want] === true;
       } catch (_) { /* no closet -> not the reader's */ }
       return false;
     };
+    var _progressClosetByKey = null;
     var _planRowsSkipped = 0;
     for (var u = 0; u < universe.length; u++) {
       var e = universe[u];
@@ -1594,7 +1601,8 @@ function _ghostRow(name, entry) {
         // reading "24 of 27 packed" over a 24-row pack that could never reach
         // 27 (user report 2026-11-20: "why 24 or 27?"). A row the gate hides
         // cannot be ticked, so it is not part of this trip's pack.
-        var rowCat = _checklistRowCategory(k);
+        if (!_progressClosetByKey) _progressClosetByKey = _closetByKey();
+        var rowCat = _checklistRowCategory(k, _progressClosetByKey);
         if (rowCat && !_isCategoryAllowed(rowCat, _readDraft())) continue;
         universe.push({ key: k, name: k, source: 'checklist' });
         total++;
@@ -1616,13 +1624,13 @@ function _ghostRow(name, entry) {
   // that can still name it once its row is no longer drawn: the closet (by
   // normalized key) and the ghost map (which stores the category the row was
   // written with). Empty when neither knows the item.
-  function _checklistRowCategory(key) {
+  function _checklistRowCategory(key, closetByKey) {
     try {
-      var it = _closetByKey()[key];
+      var it = (closetByKey || _closetByKey())[key];
       if (it) return _catOfItem(it);
     } catch (_) {}
     try {
-      var ghosts = _getGhostPacked() || {};
+      var ghosts = _getGhostPackedReadOnly() || {};
       for (var g in ghosts) {
         if (!Object.prototype.hasOwnProperty.call(ghosts, g)) continue;
         if (_normGearName(g) === key && ghosts[g] && ghosts[g].cat) return String(ghosts[g].cat);
@@ -3214,20 +3222,25 @@ function _ghostRow(name, entry) {
   // every paint and every plan pass, and its raw text is its version.
   var _ghostCacheRaw = null;
   var _ghostCacheVal = null;
-  function _getGhostPacked() {
+  // Read-only view for per-paint readers (no clone per call). Mutating callers
+  // still get a copy from `_getGhostPacked()`.
+  function _getGhostPackedReadOnly() {
     try {
       var raw = _gearGet('td_gear_packed_missing');
       if (raw) {
-        if (raw === _ghostCacheRaw && _ghostCacheVal) return Object.assign({}, _ghostCacheVal);
+        if (raw === _ghostCacheRaw && _ghostCacheVal) return _ghostCacheVal;
         var g = JSON.parse(raw);
         if (g && typeof g === 'object') {
           _ghostCacheRaw = raw;
           _ghostCacheVal = g;
-          return Object.assign({}, g);
+          return g;
         }
       }
     } catch (_) {}
     return {};
+  }
+  function _getGhostPacked() {
+    return Object.assign({}, _getGhostPackedReadOnly());
   }
   // The grams a packed PLACEHOLDER counts as.
   //
