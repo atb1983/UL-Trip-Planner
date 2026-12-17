@@ -1655,6 +1655,7 @@ async function acceptEventSetup() {
 function renderArrivalTable(d) {
   const host = $('finishers-draft');
   if (!host) return;
+  const locked = isDraftCaptureBlocked(d);
   const pending = d.finishers.filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length;
   let previousTime = 0;
   const rows = d.finishers.map((f, index) => {
@@ -1841,8 +1842,10 @@ function renderPublishReview(pkg) {
     ? `<ul class="vk-warning-list">${pkg.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`
     : '<p class="vk-help">Sin avisos.</p>';
   const sample = (pkg.payload.finishers || []).slice(0, 8).map((f) => `<tr><td>${esc(f.position)}</td><td>${esc(fmtTime(Number(f.timeSeconds) || 0))}</td><td>${esc(f.runnerId || (f.isUnknown ? 'Desconocido' : 'Pendiente'))}</td></tr>`).join('');
+  const ok = pkg.warnings.length === 0;
   box.hidden = false;
   box.innerHTML = `
+    <p><strong>Resultado:</strong> ${ok ? '<span class="vk-recap-pill is-ok">✅ Validación correcta</span>' : `<span class="vk-recap-pill is-warn">⚠️ ${pkg.warnings.length} aviso(s)</span>`}</p>
     <p><strong>Validación:</strong> ${esc(pkg.generatedAt)}</p>
     <p><strong>Avisos:</strong> ${pkg.warnings.length ? `<span class="vk-warning-count">${pkg.warnings.length}</span>` : '0'}</p>
     ${warningHtml}
