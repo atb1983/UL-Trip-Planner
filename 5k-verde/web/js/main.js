@@ -264,7 +264,7 @@ function renderEventRows(tbody) {
     const name = f.runnerId ? `<a href="/5k-verde/parkrunner/${encodeURIComponent(f.runnerId)}/">${esc(f.displayName)}</a>` : esc(f.displayName);
     const totalRuns = Number(f.userTotalRunsAtEvent || 0);
     const milestones = new Set([10,25,50,100,150,200,250,300,350,400,450,500]);
-    const milestone = milestones.has(totalRuns) ? ` <span class="vk-badge vk-badge--milestone vk-milestone--${totalRuns}" data-milestone="${totalRuns}">Hito ${totalRuns}</span>` : '';
+    const milestone = milestones.has(totalRuns) ? ` <span class="vk-badge vk-badge--milestone vk-milestone--${totalRuns}" data-milestone="${totalRuns}" title="Hito ${totalRuns}" aria-label="Hito ${totalRuns}"><svg class="vk-milestone-svg" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="20" r="17" class="vk-milestone-fill"></circle><circle cx="20" cy="20" r="17" class="vk-milestone-ring"></circle><text x="20" y="21" text-anchor="middle" dominant-baseline="central" class="vk-milestone-text">${totalRuns}</text></svg></span>` : '';
     const timeBadges = `${f.isPB ? ' <span class="vk-badge vk-badge--pb">Mejor marca</span>' : ''}${f.isFirstTimer ? ' <span class="vk-badge vk-badge--first">Primera vez</span>' : ''}`;
     const genderLabels = { Male: 'Hombre', Female: 'Mujer', Other: 'Otro' };
     const genderLabel = genderLabels[f.gender] || f.gender || '';
