@@ -1539,6 +1539,20 @@ body.vk-dialog-open { overflow: hidden; }
   border-color: rgba(217, 242, 226, 0.38);
   text-decoration: none;
 }
+.vk-footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  min-height: 44px;
+  font-weight: 600;
+}
+.vk-footer-brand img {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  flex: 0 0 auto;
+}
 .vk-footer-note {
   margin: 0;
   padding-top: 0.9rem;
