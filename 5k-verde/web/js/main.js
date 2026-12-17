@@ -1344,14 +1344,13 @@ async function loadAdminCourses() {
     if (!sel.options.length) sel.innerHTML = `<option value="${esc(DEFAULT_COURSE_SLUG)}">Ciudad Real - Playa Park</option>`;
   }
   updateAdminNewsLink();
-  sel.onchange = () => { updateAdminNewsLink(); void loadAdminNews(); void loadAdminSimEvents(); };
+  sel.onchange = () => { updateAdminNewsLink(); void loadAdminNews(); void loadAdminSimEvents(); void renderAdminPublishedList(); };
 }
 
 async function loadAdminSimEvents() {
   const simSel = $('delete-sim-event-edition');
   const eventStatusSel = $('event-status-edition');
-  const adminPublishSel = $('admin-publish-edition');
-  if ((!simSel || simSel.tagName !== 'SELECT') && (!eventStatusSel || eventStatusSel.tagName !== 'SELECT') && (!adminPublishSel || adminPublishSel.tagName !== 'SELECT')) return;
+  if ((!simSel || simSel.tagName !== 'SELECT') && (!eventStatusSel || eventStatusSel.tagName !== 'SELECT')) return;
   try {
     const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(adminCourseSlug())}`);
     const events = Array.isArray(data.results) ? data.results : [];
@@ -1370,9 +1369,7 @@ async function loadAdminSimEvents() {
       if (current && Array.from(sel.options).some((o) => o.value === current)) sel.value = current;
     };
     fill(simSel, 'Selecciona una edición simulada…', (ev) => !!ev.simulated);
-    fill(reportSel, 'Selecciona una edición…');
-    fill(eventStatusSel, 'Selecciona una edición…');
-    fill(adminPublishSel, 'Selecciona una edición…');
+    fill(eventStatusSel, 'Sin edición / futura');
   } catch {
     // keep existing options
   }
@@ -3095,11 +3092,35 @@ function bindField() {
     try {
       const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(adminCourseSlug() || '')}`);
       const events = Array.isArray(data.results) ? data.results : [];
-      if (!events.length) { host.innerHTML = '<p class="vk-help">No hay quedadas publicadas.</p>'; return; }
+      // Keep post-publish edition selector in sync with server-published events.
+      const sel = $('admin-publish-edition');
+      if (sel && sel.tagName === 'SELECT') {
+        const current = sel.value;
+        const d = loadDraft();
+        const localEd = Number(d.editionNumber || 0);
+        const localPublished = !!d.publishedAt && String(d.courseSlug || '') === String(adminCourseSlug() || '');
+        sel.innerHTML = `<option value="">Selecciona una edición…</option>` + events.map((ev) => {
+          const n = Number(ev.editionNumber);
+          const date = fmtDate(ev.date);
+          const isoDate = String(ev.date || '').slice(0, 10);
+          return `<option value="${esc(n)}" data-date="${esc(isoDate)}">#${esc(n)} · ${esc(date)}</option>`;
+        }).join('');
+        if (localPublished && localEd && !Array.from(sel.options).some((o) => Number(o.value) === localEd)) {
+          const opt = document.createElement('option');
+          opt.value = String(localEd);
+          opt.dataset.date = String(d.date || '').slice(0, 10);
+          opt.textContent = `#${localEd} · ${fmtDate(d.date)} (borrador local)`;
+          sel.appendChild(opt);
+        }
+        if (current && Array.from(sel.options).some((o) => o.value === current)) sel.value = current;
+        else if (localPublished && localEd) sel.value = String(localEd);
+      }
+      if (!events.length) { host.innerHTML = '<p class="vk-help">No hay quedadas publicadas en el servidor.</p>'; return; }
       host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Edición</th><th>Fecha</th><th>Llegadas</th><th></th></tr></thead><tbody>${events.map(ev => {
         const url = `/5k-verde/events/${encodeURIComponent(ev.editionNumber)}?courseSlug=${encodeURIComponent(adminCourseSlug()||'')}`;
         return `<tr><td>#${esc(ev.editionNumber)}</td><td>${esc(fmtDate(ev.date))}</td><td>${Number(ev.finishersCount)||0}</td><td><a class="vk-btn vk-btn--sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Ver</a></td></tr>`;
       }).join('')}</tbody></table></div>`;
+      refreshPostActionState();
     } catch { host.innerHTML = '<p class="vk-help">No se pudieron cargar.</p>'; }
   }
 
