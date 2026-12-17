@@ -1440,6 +1440,11 @@ function updateAdminNewsLink() {
 }
 
 let loadPendingServerEvents = async () => {};
+let renderAdminPublishedList = async () => {};
+let _adminPendingEventsCache = [];
+let postActionKey = () => '';
+let markPostAction = () => {};
+let getPostAction = () => null;
 async function loadAdminCourses() {
   const sel = $('admin-course-slug');
   if (!sel || sel.tagName !== 'SELECT') return;
@@ -3241,9 +3246,9 @@ function bindField() {
     }
     if (btn) btn.disabled = false;
   });
-  function postActionKey(course, edition, action) { return `fkv_action_${String(course||'').toLowerCase()}_${Number(edition)||0}_${action}`; }
-  function markPostAction(course, edition, action) { try { localStorage.setItem(postActionKey(course,edition,action), new Date().toISOString()); } catch {} }
-  function getPostAction(course, edition, action) { try { return localStorage.getItem(postActionKey(course,edition,action)); } catch { return null; } }
+  postActionKey = (course, edition, action) => `fkv_action_${String(course||'').toLowerCase()}_${Number(edition)||0}_${action}`;
+  markPostAction = (course, edition, action) => { try { localStorage.setItem(postActionKey(course,edition,action), new Date().toISOString()); } catch {} };
+  getPostAction = (course, edition, action) => { try { return localStorage.getItem(postActionKey(course,edition,action)); } catch { return null; } };
   function refreshPostActionState() {
     const d = loadDraft();
     const course = d.courseSlug || adminCourseSlug() || '';
@@ -3285,8 +3290,8 @@ function bindField() {
     anchor.parentNode.insertBefore(wrap, anchor);
     return $('admin-published-list');
   }
-  let _adminPendingEventsCache = [];
-  async function renderAdminPublishedList(pendingOverride) {
+  _adminPendingEventsCache = [];
+  renderAdminPublishedList = async (pendingOverride) => {
     const host = ensureAdminPublishedList();
     if (!host) return;
     host.innerHTML = '<p class="vk-help">Cargando…</p>';
