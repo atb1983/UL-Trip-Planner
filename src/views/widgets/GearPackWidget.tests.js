@@ -27051,6 +27051,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const written = Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}'));
     t.assert(written.length === sheet.names.length,
       'and writes the same rows the sheet now holds');
+    sb.sandbox._gpSheetLists = { recommended: sheet };
+    sb.sandbox._gpOnPackListChanged({});
+    t.assert(!sb.sandbox._gpSheetLists.recommended,
+      'a pack list change clears the cached sheet list');
   });
 
   return tester.report();

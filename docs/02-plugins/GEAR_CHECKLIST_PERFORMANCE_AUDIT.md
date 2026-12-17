@@ -455,7 +455,7 @@ Each PR should keep the existing behavior and tests green. Do not weaken gate pu
 These are not the main performance cause, but they should be fixed while touching the code:
 
 1. **Duplicate `var lstCat` declaration in `listApply` step 2b** — `GearPackCore.mjs:13730` and `:13740`. The first holds the category string; the second overwrites it with `_suggestForName(lst)` (a catalogue entry or null). Rename the second variable (`catalogEntry`) so the category guard stays readable and cannot be broken by a later edit.
-2. **Stale `_gpSheetLists` cache risk** — the press deliberately writes the list the sheet showed. When PR-GCP-3 makes the summary lazy, clear `_gpSheetLists` whenever the render context or pack state changes, and test sheet-open → state change → apply.
+2. **Stale `_gpSheetLists` cache risk — done.** The press writes the list the sheet showed. The lazy summary clears `_gpSheetLists` on each mount and on every pack list change, and a test covers the clear after a mode-switch apply.
 3. **`_getGhostPacked` returns the cached object on the first read, but a clone on later reads** (`GearPackCore.mjs:3162`). Align the contract (always clone, or document read-only) so a caller cannot mutate the cache by accident.
 4. **Double confirmation invalidation** — `_writeChecklist` calls `_invalidateGearConfirmation()` and `gearPackChecklistMutation` calls `_invalidateGearConfirmation(true)`. Pick one owner and test that one tick produces one confirmation update.
 5. **`_capturePackSnapshot` runs after several actions** and scans the closet/packed rows for alternatives. If PR-GCP-7 avoids remounting on ticks, keep the snapshot update on the real mutation path, not on the paint path, and measure its cost separately.

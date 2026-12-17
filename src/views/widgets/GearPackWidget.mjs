@@ -5210,6 +5210,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // the last paint, and a row the new shape excludes must not survive the
     // refresh that follows.
     _gpReconcileShape();
+    // A cached autofill sheet list belongs to the previous pack state. Clear it
+    // so a later apply press cannot write rows the current card no longer
+    // promises (see `_gpSheetLists`).
+    _gpSheetLists = {};
     _gpRefreshEditModalCompanions(detail);
     _gpRefreshLiveCards();
   }
