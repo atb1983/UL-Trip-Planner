@@ -1007,7 +1007,12 @@ async function loadFieldCourses() {
   }
   renderDraft();
 }
-function saveDraft(d) { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); }
+function saveDraft(d) {
+  localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+  if (lastPublishPackage && lastPublishPackage.draftSignature !== publishDraftSignature(d)) {
+    invalidatePublishReview();
+  }
+}
 function getFieldToken() { return sessionStorage.getItem(FIELD_TOKEN_KEY) || ''; }
 function getFieldScope() { return sessionStorage.getItem(FIELD_SCOPE_KEY) || ''; }
 function setFieldToken(t, scope = '') {
@@ -1581,6 +1586,124 @@ function renderArrivalTable(d) {
   }));
 }
 
+let lastPublishPackage = null;
+
+function publishDraftSignature(d = loadDraft()) {
+  const finishers = Array.isArray(d.finishers) ? d.finishers : [];
+  return JSON.stringify({
+    draftId: d.draftId,
+    editionNumber: d.editionNumber,
+    courseSlug: d.courseSlug || d.courseId || '',
+    date: String(d.date || '').slice(0, 10),
+    locationName: d.locationName || '',
+    distanceKm: d.distanceKm || 0,
+    volunteersCount: d.volunteersCount || 0,
+    notes: d.notes || '',
+    finishers: finishers.map((f) => ({ position: f.position, runnerId: f.runnerId || '', tokenCode: f.tokenCode || '', isUnknown: !!f.isUnknown, noQr: !!f.noQr, timeSeconds: f.timeSeconds || 0 })),
+  });
+}
+
+function invalidatePublishReview() {
+  lastPublishPackage = null;
+  const box = $('publish-review-box');
+  if (box) { box.hidden = true; box.innerHTML = ''; }
+  const download = $('publish-download');
+  if (download) download.disabled = true;
+  const upload = $('publish-upload');
+  if (upload) upload.disabled = true;
+  const msg = $('publish-msg');
+  if (msg && !msg.textContent.includes('subidos correctamente')) msg.textContent = 'Prepara la revisión antes de publicar.';
+}
+
+function buildPublishPackage() {
+  const d = loadDraft();
+  const finishers = Array.isArray(d.finishers) ? d.finishers : [];
+  const warnings = [];
+  const date = String(d.date || '').slice(0, 10);
+  const editionNumber = Number(d.editionNumber);
+  const courseSlug = d.courseSlug || d.courseId || currentCourseSlug();
+  if (!courseSlug) warnings.push('Falta recorrido.');
+  if (!Number.isInteger(editionNumber) || editionNumber < 1) warnings.push('Edición inválida.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) warnings.push('Fecha inválida.');
+  if (!finishers.length) warnings.push('No hay llegadas.');
+  const pending = finishers.filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length;
+  const unknown = finishers.filter((f) => !!f.noQr || (!!f.isUnknown && !String(f.runnerId || '').trim())).length;
+  if (pending > 0) warnings.push(`${pending} llegada(s) pendiente(s) de asignar.`);
+  const seenRunner = new Set();
+  const seenPos = new Set();
+  let prevTime = -1;
+  for (const f of finishers) {
+    const pos = Number(f.position);
+    if (seenPos.has(pos)) warnings.push(`Posición duplicada: ${pos}.`);
+    seenPos.add(pos);
+    const rid = String(f.runnerId || '').trim().toLowerCase();
+    if (rid) {
+      if (seenRunner.has(rid)) warnings.push(`Runner duplicado: ${f.runnerId}.`);
+      seenRunner.add(rid);
+    }
+    const t = Number(f.timeSeconds);
+    if (Number.isFinite(t) && t < prevTime) warnings.push(`Tiempo no monotónico en posición ${pos}.`);
+    if (Number.isFinite(t)) prevTime = t;
+  }
+  const payload = {
+    draftId: d.draftId,
+    editionNumber,
+    courseSlug,
+    simulated: !!d.simulated,
+    date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(date + 'T08:00:00Z').toISOString() : null,
+    timezone: 'Europe/Madrid',
+    locationName: d.locationName || '5K La Vuelta Verde',
+    distanceKm: Number(d.distanceKm || 5),
+    volunteersCount: Number(d.volunteersCount || 0),
+    notes: d.notes || '',
+    finishers: finishers.map((f) => ({
+      position: Number(f.position),
+      runnerId: String(f.runnerId || '').trim() || undefined,
+      tokenCode: String(f.tokenCode || '').trim() || undefined,
+      isUnknown: !!f.isUnknown || !String(f.runnerId || '').trim(),
+      timeSeconds: Number(f.timeSeconds) || 0,
+    })),
+  };
+  return {
+    generatedAt: new Date().toISOString(),
+    draftSignature: publishDraftSignature(d),
+    courseSlug,
+    editionNumber,
+    date,
+    totals: { finishers: finishers.length, assigned: finishers.length - pending, pending, unknown },
+    warnings,
+    payload,
+  };
+}
+
+function renderPublishReview(pkg) {
+  const box = $('publish-review-box');
+  if (!box) return;
+  if (!pkg) { box.hidden = true; box.innerHTML = ''; return; }
+  const warningHtml = pkg.warnings.length
+    ? `<ul style="margin:.5rem 0;padding-left:1.2rem;">${pkg.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`
+    : '<p class="vk-help">Sin avisos.</p>';
+  const sample = (pkg.payload.finishers || []).slice(0, 8).map((f) => `<tr><td>${esc(f.position)}</td><td>${esc(fmtTime(Number(f.timeSeconds) || 0))}</td><td>${esc(f.runnerId || (f.isUnknown ? 'Desconocido' : 'Pendiente'))}</td></tr>`).join('');
+  box.hidden = false;
+  box.innerHTML = `
+    <p><strong>Paquete preparado:</strong> ${esc(pkg.generatedAt)}</p>
+    <p><strong>Avisos:</strong> ${pkg.warnings.length}</p>
+    ${warningHtml}
+    <p><strong>Muestra (primeras 8 llegadas):</strong></p>
+    <div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Runner</th></tr></thead><tbody>${sample || '<tr><td colspan="3">Sin llegadas.</td></tr>'}</tbody></table></div>
+  `;
+}
+
+function downloadPublishPackage() {
+  if (!lastPublishPackage) return;
+  const blob = new Blob([JSON.stringify(lastPublishPackage, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `5k-verde-publicacion-${lastPublishPackage.courseSlug || 'evento'}-ed${lastPublishPackage.editionNumber || 'x'}-${lastPublishPackage.date || 'sin-fecha'}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(a.href);
+}
+
 function renderPublishSummary() {
   const host = $('publish-summary');
   if (!host) return;
@@ -1591,12 +1714,15 @@ function renderPublishSummary() {
   const assigned = total - pending;
   const date = String(d.date || '').slice(0, 10);
   const course = d.locationName || '5K La Vuelta Verde';
+  const reviewed = !!lastPublishPackage && lastPublishPackage.draftSignature === publishDraftSignature(d);
+  if (!reviewed && lastPublishPackage) invalidatePublishReview();
   host.innerHTML = `
     <p><strong>Recorrido:</strong> ${esc(course)}</p>
     <p><strong>Edición:</strong> #${esc(d.editionNumber || '—')} · <strong>Fecha:</strong> ${esc(date || '—')}</p>
     <p><strong>Voluntarios:</strong> ${esc(d.volunteersCount || 0)} · <strong>Llegadas:</strong> ${total}</p>
     <p><strong>Asignadas:</strong> ${assigned} · <strong>Pendientes:</strong> ${pending} · <strong>Sin QR/desconocidos:</strong> ${unknown}</p>
-    ${pending > 0 ? '<p class="vk-help">Hay llegadas pendientes. Puedes subir igual, pero es mejor asignarlas o marcarlas como “Sin QR”.</p>' : '<p class="vk-help">Listo para publicar.</p>'}
+    ${pending > 0 ? '<p class="vk-help">Hay llegadas pendientes. Puedes publicarlas como desconocidas, pero mejor revisarlas.</p>' : '<p class="vk-help">Listo para revisar y publicar.</p>'}
+    <p class="vk-help"><strong>Revisión:</strong> ${reviewed ? 'paquete preparado.' : 'pendiente (paso 1).'}</p>
   `;
   const view = $('publish-view-results');
   if (view) {
@@ -1604,6 +1730,10 @@ function renderPublishSummary() {
     view.href = href;
     view.hidden = !d.lastSyncedAt;
   }
+  const upload = $('publish-upload');
+  if (upload) upload.disabled = !reviewed;
+  const download = $('publish-download');
+  if (download) download.disabled = !reviewed;
 }
 
 function updateFieldStepper(draft) {
@@ -1865,10 +1995,52 @@ function bindField() {
     $('sw-reset')?.addEventListener('click', resetStopwatch);
     swTick();
   }
-  $('sync-draft')?.addEventListener('click', () => syncDraft());
+  $('sync-draft')?.addEventListener('click', () => { renderPublishSummary(); setFieldSubTab('publish'); });
+  $('publish-review')?.addEventListener('click', () => {
+    const msg = $('publish-msg');
+    const pkg = buildPublishPackage();
+    lastPublishPackage = pkg;
+    renderPublishReview(pkg);
+    renderPublishSummary();
+    const blocking = pkg.warnings.filter((w) => w === 'Falta recorrido.' || w === 'Edición inválida.' || w === 'Fecha inválida.' || w === 'No hay llegadas.');
+    if (blocking.length) {
+      lastPublishPackage = null;
+      renderPublishReview(null);
+      renderPublishSummary();
+      if (msg) msg.textContent = `No se puede preparar la publicación: ${blocking.join(' ')}`;
+      return;
+    }
+    if (msg) msg.textContent = pkg.warnings.length
+      ? `Revisión lista con ${pkg.warnings.length} aviso(s). Descarga el paquete o confirma la publicación.`
+      : 'Revisión lista. Puedes descargar el paquete o confirmar la publicación.';
+  });
+  $('publish-download')?.addEventListener('click', () => {
+    if (!lastPublishPackage) {
+      const msg = $('publish-msg');
+      if (msg) msg.textContent = 'Primero prepara la revisión.';
+      return;
+    }
+    downloadPublishPackage();
+  });
   $('publish-upload')?.addEventListener('click', async () => {
     const msg = $('publish-msg');
     const btn = $('publish-upload');
+    const d = loadDraft();
+    if (!lastPublishPackage || lastPublishPackage.draftSignature !== publishDraftSignature(d)) {
+      if (msg) msg.textContent = 'Prepara la revisión antes de publicar.';
+      renderPublishSummary();
+      return;
+    }
+    const warningCount = lastPublishPackage.warnings.length;
+    const ok = await showDialog({
+      title: 'Confirmar publicación',
+      message: warningCount
+        ? `Vas a publicar la edición #${lastPublishPackage.editionNumber} con ${warningCount} aviso(s). ¿Quieres continuar?`
+        : `Vas a publicar la edición #${lastPublishPackage.editionNumber} (${lastPublishPackage.date}). ¿Quieres continuar?`,
+      confirmText: 'Publicar ahora',
+      cancelText: 'Cancelar',
+    });
+    if (!ok) return;
     if (btn) btn.disabled = true;
     if (msg) msg.textContent = 'Subiendo resultados…';
     const result = await syncDraft({ silent: false });
