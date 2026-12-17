@@ -1855,13 +1855,29 @@ function downloadPublishPackage() {
 
 function renderAdminPendingApproval() {
   const el = $('admin-pending-approval');
-  if (!el) return;
   const d = loadDraft();
   const pending = isDraftSubmitted(d) && !d.publishedAt;
-  if (!pending) { el.hidden = true; el.textContent = ''; return; }
-  const date = String(d.date || '').slice(0, 10);
-  el.hidden = false;
-  el.innerHTML = `<span class="vk-warning-count">Pendiente de aprobación</span> Evento #${esc(d.editionNumber || '—')} · ${esc(d.locationName || 'Recorrido')} · ${esc(date || 'sin fecha')} enviado para revisión.`;
+  if (el) {
+    if (!pending) { el.hidden = true; el.textContent = ''; }
+    else {
+      const date = String(d.date || '').slice(0, 10);
+      el.hidden = false;
+      el.innerHTML = `<span class="vk-warning-count">Pendiente de aprobación</span> Evento #${esc(d.editionNumber || '—')} · ${esc(d.locationName || 'Recorrido')} · ${esc(date || 'sin fecha')} enviado para revisión.`;
+    }
+  }
+  const tab = $('tab-admin');
+  if (tab) {
+    let badge = tab.querySelector('.vk-tab-badge');
+    if (pending) {
+      if (!badge) { badge = document.createElement('span'); badge.className = 'vk-tab-badge'; tab.appendChild(badge); }
+      badge.textContent = '1';
+      badge.hidden = false;
+      tab.classList.add('has-pending');
+    } else {
+      if (badge) badge.hidden = true;
+      tab.classList.remove('has-pending');
+    }
+  }
 }
 
 function renderAdminPublishResults() {
