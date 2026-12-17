@@ -1767,6 +1767,37 @@ function bindField() {
     });
   }
 
+  const backupBtn = $('backup-download-btn');
+  if (backupBtn) {
+    backupBtn.addEventListener('click', async () => {
+      const msg = $('backup-msg');
+      try {
+        backupBtn.disabled = true;
+        if (msg) msg.textContent = 'Preparando backup…';
+        const res = await fetch('/api/5k-verde/admin/backup', {
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${getFieldToken()}` },
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          if (msg) msg.textContent = data.error === 'DB_NOT_READY' ? 'BD no disponible.' : 'No se pudo generar el backup.';
+          return;
+        }
+        const blob = await res.blob();
+        const name = (res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || '5k-la-vuelta-verde-backup.json';
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+        if (msg) msg.textContent = 'Backup descargado.';
+      } catch {
+        if (msg) msg.textContent = 'No se pudo descargar el backup.';
+      } finally {
+        backupBtn.disabled = false;
+      }
+    });
+  }
+
   const newsReportGenerate = $('news-report-generate');
   if (newsReportGenerate) {
     newsReportGenerate.addEventListener('click', async () => {

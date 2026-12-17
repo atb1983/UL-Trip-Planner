@@ -74,6 +74,9 @@ test('5K La Vuelta Verde router validates bad payloads without DB', async () => 
     const createNews = await fetch(`${base}/api/5k-verde/admin/news`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     assert.equal(createNews.status, 401);
 
+    const backup = await fetch(`${base}/api/5k-verde/admin/backup`);
+    assert.equal(backup.status, 401);
+
     const news = await fetch(`${base}/api/5k-verde/news`);
     assert.notEqual(news.status, 404);
   });
