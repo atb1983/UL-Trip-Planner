@@ -1566,12 +1566,22 @@ function applyEventMode(d) {
   if (formWrap) formWrap.hidden = confirmed;
   const summary = $('event-setup-summary');
   if (summary) summary.hidden = !confirmed;
+  const published = !!d.publishedAt;
+  const stepper = document.querySelector('.vk-stepper');
+  if (stepper) stepper.hidden = published;
   const mode = $('field-mode');
-  if (mode) mode.hidden = !confirmed;
+  if (mode) mode.hidden = !confirmed || published;
+  const setupCard = $('event-setup-card');
+  if (setupCard) setupCard.classList.toggle('is-published-compact', published);
   const text = $('event-summary-text');
   if (text) {
     const distance = Number(d.distanceKm) > 0 ? ` (${Number(d.distanceKm)} km)` : '';
-    text.innerHTML = `<span class="vk-event-main">${esc(d.locationName || '5K La Vuelta Verde')}${esc(distance)} · Edición #${esc(d.editionNumber || 1)} · ${esc(fmtDate(d.date))} · ${esc(Number(d.volunteersCount) || 0)} voluntarios</span>${renderEventRecapHtml(d)}`;
+    const finishers = Array.isArray(d.finishers) ? d.finishers.length : 0;
+    if (published) {
+      text.innerHTML = `<span class="vk-event-main">${esc(d.locationName || '5K La Vuelta Verde')}${esc(distance)} · Edición #${esc(d.editionNumber || 1)} · ${esc(fmtDate(d.date))}</span><span class="vk-event-recap"><span class="vk-recap-pill is-ok">Publicado</span><span class="vk-recap-pill">${esc(finishers)} llegada(s)</span></span>`;
+    } else {
+      text.innerHTML = `<span class="vk-event-main">${esc(d.locationName || '5K La Vuelta Verde')}${esc(distance)} · Edición #${esc(d.editionNumber || 1)} · ${esc(fmtDate(d.date))} · ${esc(Number(d.volunteersCount) || 0)} voluntarios</span>${renderEventRecapHtml(d)}`;
+    }
   }
   const locked = isDraftLockedForVolunteer(d);
   const submitted = isDraftSubmitted(d);
