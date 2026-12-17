@@ -1081,18 +1081,24 @@ async function loadAdminCourses() {
 }
 
 async function loadAdminSimEvents() {
-  const sel = $('delete-sim-event-edition');
-  if (!sel || sel.tagName !== 'SELECT') return;
+  const simSel = $('delete-sim-event-edition');
+  const reportSel = $('news-report-edition');
+  if ((!simSel || simSel.tagName !== 'SELECT') && (!reportSel || reportSel.tagName !== 'SELECT')) return;
   try {
     const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(adminCourseSlug())}`);
     const events = Array.isArray(data.results) ? data.results : [];
-    const current = sel.value;
-    sel.innerHTML = '<option value="">Selecciona una edición…</option>' + events.map((ev) => {
-      const n = Number(ev.editionNumber);
-      const date = fmtDate(ev.date);
-      return `<option value="${esc(n)}">#${esc(n)} · ${esc(date)} (${esc(ev.finishersCount ?? 0)} finishers)</option>`;
-    }).join('');
-    if (current) sel.value = current;
+    const fill = (sel, placeholder) => {
+      if (!sel || sel.tagName !== 'SELECT') return;
+      const current = sel.value;
+      sel.innerHTML = `<option value="">${esc(placeholder)}</option>` + events.map((ev) => {
+        const n = Number(ev.editionNumber);
+        const date = fmtDate(ev.date);
+        return `<option value="${esc(n)}">#${esc(n)} · ${esc(date)} (${esc(ev.finishersCount ?? 0)} finishers)</option>`;
+      }).join('');
+      if (current) sel.value = current;
+    };
+    fill(simSel, 'Selecciona una edición…');
+    fill(reportSel, 'Selecciona una edición…');
   } catch {
     // keep existing options
   }
