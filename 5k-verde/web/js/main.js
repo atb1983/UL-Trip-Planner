@@ -1864,6 +1864,23 @@ function renderAdminPendingApproval() {
   el.innerHTML = `<span class="vk-warning-count">Pendiente de aprobación</span> Evento #${esc(d.editionNumber || '—')} · ${esc(d.locationName || 'Recorrido')} · ${esc(date || 'sin fecha')} enviado para revisión.`;
 }
 
+function renderAdminPublishResults() {
+  const host = $('admin-publish-results');
+  if (!host) return;
+  const d = loadDraft();
+  const finishers = Array.isArray(d.finishers) ? d.finishers : [];
+  if (!finishers.length) {
+    host.innerHTML = '<p class="vk-help">No hay llegadas en el borrador.</p>';
+    return;
+  }
+  const rows = finishers.map((f) => {
+    const runner = String(f.runnerId || '').trim();
+    const name = runner || (f.noQr || f.isUnknown ? 'Sin QR / desconocido' : 'Pendiente');
+    return `<tr><td>${esc(f.position)}</td><td>${esc(fmtTime(Number(f.timeSeconds) || 0))}</td><td>${esc(name)}</td><td>${esc(f.tokenCode || '—')}</td></tr>`;
+  }).join('');
+  host.innerHTML = `<p><strong>Resultados incluidos (${finishers.length})</strong></p><div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Pos</th><th>Tiempo</th><th>Runner</th><th>Token</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
 function renderAdminPublishSummary() {
   const host = $('admin-publish-summary');
   if (!host) return;
@@ -1888,6 +1905,7 @@ function renderAdminPublishSummary() {
     view.href = href;
     view.hidden = !d.publishedAt;
   }
+  renderAdminPublishResults();
 }
 
 function renderPublishSummary() {
