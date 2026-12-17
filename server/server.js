@@ -731,42 +731,6 @@ async function setupAuthentication() {
     console.warn('[PUSH] routes unavailable:', err && err.message ? err.message : err);
   }
 
-  // 5K Verde (community 5K module). API is under /api for CSRF/origin middleware; pages are public.
-  try {
-    // Load 5K-only env (does not override existing process.env values).
-    const dotenv = require('dotenv');
-    dotenv.config({ path: path.join(__dirname, '../5k-verde/.env'), override: false });
-    const fiveKVerdeUrl = require('url').pathToFileURL(path.join(__dirname, '../5k-verde/server/index.mjs')).href;
-    const fiveKVerdeEmailUrl = require('url').pathToFileURL(path.join(__dirname, '../5k-verde/server/services/email.service.mjs')).href;
-    const fiveKVerdeDbUrl = require('url').pathToFileURL(path.join(__dirname, '../5k-verde/server/db.mjs')).href;
-    const { connectFiveKDatabase, getFiveKDbName } = await import(fiveKVerdeDbUrl);
-    await connectFiveKDatabase(runtimeConfig.mongoUri, process.env);
-    bootLog('DB', `5K Verde database: "${getFiveKDbName(process.env)}"`);
-    const { createFiveKVerdeApiRouter, createFiveKVerdePagesRouter } = await import(fiveKVerdeUrl);
-    const { buildPasswordResetEmail, buildVolunteerEmail } = await import(fiveKVerdeEmailUrl);
-    app.use('/api/5k-verde', createFiveKVerdeApiRouter({
-      getDb: () => db,
-      ensureAuthenticated: ensureApiAuthenticated,
-      env: process.env,
-      emailService,
-      sendPasswordResetEmail: async ({ to, runnerId, token, req }) => {
-        if (!to) return;
-        const baseUrl = process.env.APP_BASE_URL || getBaseUrl(req || {});
-        const resetUrl = `${baseUrl}/5k-verde/reset-password?token=${encodeURIComponent(token)}`;
-        await emailService.send({ to, ...buildPasswordResetEmail({ runnerId, resetUrl }) });
-      },
-      sendVolunteerEmail: async ({ name, email, message }) => {
-        const admin = process.env.FIVEK_VERDE_VOLUNTEER_EMAIL || process.env.ADMIN_EMAIL || '';
-        if (!admin) return;
-        await emailService.send({ to: admin, ...buildVolunteerEmail({ name, email, message }) });
-      },
-    }));
-    app.use('/5k-verde', express.static(path.join(__dirname, '../5k-verde/web'), { index: false }));
-    app.use('/5k-verde', createFiveKVerdePagesRouter({}));
-  } catch (err) {
-    console.warn('[5KVERDE] routes unavailable:', err && err.message ? err.message : err);
-  }
-
   bootLog('AUTH', 'Authentication routes configured');
   // A secret without a site key makes every sign-in fail for a reason the
   // response never names (see turnstileConfigWarning). Say it at boot, once.

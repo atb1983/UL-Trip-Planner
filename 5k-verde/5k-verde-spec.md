@@ -1,11 +1,11 @@
-# Especificación técnica y funcional: 5K Verde (`trip-dialed-app.onrender.com/5k-verde`)
+# Especificación técnica y funcional: 5K Verde (aplicación independiente)
 
 ## 0. Estado de la auditoría (2026-12-16)
 
 Este documento se ha contrastado con el código real de `5k-verde/`. Resumen:
 
 **Corregido en código y spec**
-- La protección CSRF/origen NO es propia del router 5K: ya la aplica el middleware global `app.use('/api', createCsrfProtection(...))` de Trip Dialed. El cliente 5K obtiene el token en `GET /api/auth/csrf` y lo envía como `X-CSRF-Token`; en navegador, el `Origin` same-origin también pasa.
+- La protección CSRF/origen es propia: `server/middleware/csrf-origin.mjs` valida `Origin` y un token firmado con caducidad. El cliente obtiene el token en `GET /api/auth/csrf` y lo envía como `X-CSRF-Token`.
 - El esquema de sync ahora acepta y valida `timezone`, `locationName`, `distanceKm` y fechas reales (rechaza `2026-02-31`, horas `25:00`, etc.). Existe un esquema separado para la corrección admin (`adminEventUpdateSchema`), que no exige `draftId`.
 - La corrección admin usa el mismo constructor de finishers que la sync, marca `status: 'corrected'` y audita `event.correct`.
 - La sync y la corrección admin recalculan de forma determinista (`recalcAllStats`) en lugar de depender de agregados forward-only.
@@ -49,7 +49,7 @@ Este documento se ha contrastado con el código real de `5k-verde/`. Resumen:
 
 ## 1. Resumen
 
-**5K Verde** es un módulo web (con cliente de campo opcional en Android/Capacitor) integrado en **Trip Dialed** (`https://trip-dialed-app.onrender.com/5k-verde`). Permite organizar, cronometrar, escanear, publicar y consultar resultados de un evento comunitario gratuito, semanal, **cada sábado a las 9:00**, de **5 km por caminos de tierra** (recorrido de **una sola vuelta**), cronometrado, con aviso de coches y perros permitidos.
+**5K Verde** es una aplicación web independiente (con cliente de campo opcional en Android/Capacitor), desplegada en su propio proyecto Render y con su propia base de datos MongoDB. Permite organizar, cronometrar, escanear, publicar y consultar resultados de un evento comunitario gratuito, semanal, **cada sábado a las 9:00**, de **5 km por caminos de tierra** (recorrido de **una sola vuelta**), cronometrado, con aviso de coches y perros permitidos.
 
 Evento/recorrido de referencia actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km por caminos de tierra; no es un parque asfaltado). La plataforma debe soportar **múltiples recorridos/eventos** (PR-5KV-15), no solo este.
 
@@ -62,7 +62,7 @@ Evento/recorrido de referencia actual: **Ciudad Real - Playa Park** (una vuelta,
 
 ### 1.2 Objetivos técnicos
 
-- **Integración limpia en Trip Dialed:** montado bajo `/5k-verde` (páginas) y `/api/5k-verde` (API REST), compartiendo el servidor Node.js/Express y MongoDB Atlas.
+- **Aplicación independiente:** servida bajo `/5k-verde` (páginas) y `/api/5k-verde` (API REST) por `server/standalone.mjs`, con servidor Express y MongoDB Atlas propios. El footer enlaza a Trip Dialed como patrocinador.
 - **Datos aislados:** colecciones dedicadas (`fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`).
 - **QR personal + fichas físicas:** cada corredor registrado tiene `runnerId` único, contraseña y QR descargable (`5KVERDE:<runnerId>`). Los participantes deben imprimir el QR o llevarlo en el móvil; también se puede guardar como pase en Apple Wallet o Google Wallet si el servidor tiene credenciales. En meta se reparten fichas de posición (`#1`, `#2`...) y se vincula el QR del corredor con la posición registrada.
 - **Herramienta de campo unificada (web móvil / Capacitor Android):** cronómetro, vueltas/llegadas, escaneo QR, correcciones manuales, borrador local y subida por lotes.
@@ -72,17 +72,17 @@ Evento/recorrido de referencia actual: **Ciudad Real - Playa Park** (una vuelta,
 
 | Capa | Tecnología | Notas |
 |---|---|---|
-| Runtime / backend | Node.js + Express (Trip Dialed) | Router dedicado en `/5k-verde` y `/api/5k-verde`. Rutas finas; la lógica va en servicios. |
-| Base de datos | MongoDB Atlas + Mongoose | Base de datos propia `5k-verde` (configurable con `FIVEK_VERDE_MONGO_DB`), separada de Trip Dialed. Colecciones: `fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`. |
+| Runtime / backend | Node.js + Express | App independiente servida en `/5k-verde` y `/api/5k-verde`. Rutas finas; la lógica va en servicios. |
+| Base de datos | MongoDB Atlas + Mongoose | Base de datos propia `5k-verde` (configurable con `FIVEK_VERDE_MONGO_DB`). Colecciones: `fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`. |
 | Cliente de campo / Android | Web responsive + Capacitor Android (opcional) | Mismo flujo; Capacitor añade cámara/háptica/almacenamiento nativo. Primero MVP web. |
 | Auth de usuario | Cookie `HttpOnly` con token firmado HMAC-SHA256 + `bcrypt` | Login con `runnerId` + contraseña. Cookie `5kverde_session` (`sameSite=lax`, `secure` en producción, 30 días). No es un JWT estándar; no requiere `jsonwebtoken`. Token de reset aleatorio, hasheado en BD, TTL 1 h, un solo uso. |
 | Acceso voluntario/admin | PIN de voluntario y PIN de admin separados | El PIN se canjea por token de campo HMAC de corta vida (`scope=volunteer|admin`, 12 h). Comparación en tiempo constante, rate limit y auditoría. |
 | Anti-bot / abuso | Cloudflare Turnstile + rate limiting | Turnstile en registro, recuperación y voluntariado (fail-closed en producción si no está configurado). Rate limit en auth/reset/PIN/voluntariado/sync/admin. Limitación: buckets en memoria por instancia. |
 | QR | Generación local (`qr.js`) + pases Apple/Google Wallet (`wallet.service.mjs`) + escaneo con `BarcodeDetector` del navegador | El QR no es secreto: `5KVERDE:<runnerId>`. El servidor valida la existencia del corredor al sincronizar. Fallback de entrada manual. |
-| Email | `emailService` del servidor Trip Dialed (Resend u otro configurado) | Recuperación de contraseña y avisos de voluntariado. Sin secretos/tokens en logs. |
+| Email | Resend (`RESEND_API_KEY`, `EMAIL_FROM`) | Recuperación de contraseña y avisos de voluntariado. Sin secretos/tokens en logs. |
 | Frontend | HTML5 + CSS3 + Vanilla JS ESM (`5k-verde/web/js/main.js`) | Mobile-first, tablas accesibles, búsqueda/orden en vivo. Servido directamente desde `5k-verde/web` por `server/server.js`; no pasa por el pipeline Vite de `public/`. |
 | Recorrido | `5k-verde/data/course-config.json` + Leaflet/OpenStreetMap | Track GeoJSON validado con Zod. |
-| Hosting | Render (`trip-dialed-app.onrender.com`) | Despliegue junto a la app principal. |
+| Hosting | Render (`render.yaml` propio) | Proyecto Render independiente. |
 
 ## 3. Mapa de rutas
 
@@ -462,7 +462,7 @@ Calculada con `birthYear`, `gender` y fecha del evento en la zona horaria del ev
 - **CSRF/origin:** aplicado por el middleware global de `/api` de Trip Dialed a todas las mutaciones, incluidas pre-auth y las del módulo 5K.
 - **Rate limiting:** login/registro/check-id (20/min), forgot/reset (10/15 min), verify PIN (20/15 min), voluntariado (10/15 min), sync (30/min), admin update (20/min). Los buckets son en memoria por instancia: para escalado horizontal usar almacén compartido.
 - **Anti-enumeración:** respuestas genéricas en login/reset; `check-id` solo disponibilidad (con rate limit).
-- **Secretos:** solo en env; nunca commitear/loguear/devolver secretos, tokens, enlaces de reset ni PINs. Los logs de seguridad/operativos de Trip Dialed deben redactar PII y tokens; los errores 5K no devuelven detalles internos.
+- **Secretos:** solo en env; nunca commitear/loguear/devolver secretos, tokens, enlaces de reset ni PINs. Los logs 5K redactan PII y tokens; los errores 5K no devuelven detalles internos.
 - **XSS/salida segura:** escapar/renderizar como texto; no inyectar valores de usuario en HTML/atributos/handlers inline; el cliente usa `esc()` en interpolaciones. Revisar `<img src>` de patrocinadores (URLs configuradas por admin; validar protocolo http/https antes de render).
 - **Privacidad:** el perfil público solo muestra campos consentidos; email nunca público. Privacidad/Términos explican resultados deportivos públicos, identificador QR, retención y corrección.
 - **Auditoría:** sincronizaciones (`event.sync`) y correcciones admin (`event.correct`) registradas en `fivek_verde_audit_logs`; un fallo de auditoría no oculta el evento guardado (revisar monitorización operativa).
@@ -510,14 +510,14 @@ FIVEK_VERDE_VOLUNTEER_EMAIL=voluntarios@example.com
 TURNSTILE_SECRET_KEY=replace-with-turnstile-secret
 TURNSTILE_SITE_KEY=replace-with-turnstile-site-key
 
-# Email (servicio de email de Trip Dialed)
+# Email (Resend)
 EMAIL_PROVIDER=resend
 EMAIL_API_KEY=replace-with-email-api-key
 EMAIL_FROM="5K Verde <no-reply@example.com>"
 
 # App
 NODE_ENV=production
-APP_BASE_URL=https://trip-dialed-app.onrender.com
+APP_BASE_URL=https://<tu-proyecto-5k>.onrender.com
 
 # Opcional: rate limits compartidos entre instancias (Mongo TTL)
 FIVEK_VERDE_RATE_LIMIT_STORE=mongo

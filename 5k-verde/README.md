@@ -1,6 +1,6 @@
 # 5K Verde
 
-Módulo de evento comunitario 5K (Trip Dialed) — spec en `docs/5k-verde-spec.md`.
+Aplicación independiente de evento comunitario 5K, con proyecto propio (servidor, MongoDB, Render y Android). Spec en `5k-verde-spec.md`.
 
 Recorrido actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km por caminos de tierra), cargado en `data/course-config.json` como GeoJSON a partir del GPX `propuesta 1.gpx`. Evento cada sábado a las 9:00, cronometrado, con aviso de coches y perros permitidos.
 
@@ -8,14 +8,14 @@ Recorrido actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km por caminos
 
 - `server/` — rutas Express, schemas Zod, servicios (auth, sync, wallet, email, logs redactados), repositorios (`users.repo`, `events.repo`), modelos Mongoose, middleware.
 - `web/js/simulate-event.js` — genera 8 corredores ficticios (`SIM01`–`SIM08`) para la simulación de evento completada del admin.
-- `web/` — páginas HTML/CSS/JS del módulo (landing, resultados, recorrido, perfil, campo/admin). Se sirven directamente desde `server/server.js`, sin pipeline Vite.
+- `web/` — páginas HTML/CSS/JS de la app (landing, resultados, recorrido, perfil, campo/admin). Se sirven desde `server/standalone.mjs`, sin pipeline Vite.
 - `data/` — datos estáticos (`course-config.json`, `ageGradeStandards.json`).
 
 ## Slugs técnicos
 
 - Web: `/5k-verde`
 - API: `/api/5k-verde`
-- Base de datos MongoDB: `5k-verde` (separada de Trip Dialed; configurable con `FIVEK_VERDE_MONGO_DB`)
+- Base de datos MongoDB: `5k-verde` (propia; configurable con `FIVEK_VERDE_MONGO_DB`)
 - Colecciones: `fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`, `fivek_verde_rate_limits` (opcional)
 - Env: `FIVEK_VERDE_*` (ver spec §11)
 - QR: `5KVERDE:<runnerId>` (SVG/PNG en `/me`; pase Apple Wallet `.pkpass` y enlace Google Wallet si hay credenciales configuradas)

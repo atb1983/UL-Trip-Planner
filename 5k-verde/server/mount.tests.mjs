@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { createOriginGuard } from './middleware/csrf-origin.mjs';
+import { createStandaloneCsrf } from './middleware/csrf-origin.mjs';
 import { createFiveKVerdeApiRouter } from './index.mjs';
 
 async function withMountedServer(run) {
+  const env = { NODE_ENV: 'test', FIVEK_VERDE_JWT_SECRET: 'test-secret' };
+  const csrf = createStandaloneCsrf(env);
   const app = express();
   app.use(express.json());
-  app.use('/api', createOriginGuard({ NODE_ENV: 'test' }));
-  app.use('/api/5k-verde', createFiveKVerdeApiRouter({ env: { NODE_ENV: 'test' } }));
+  app.get('/api/auth/csrf', csrf.issue);
+  app.use('/api', csrf.guard);
+  app.use('/api/5k-verde', createFiveKVerdeApiRouter({ env }));
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
@@ -21,7 +24,7 @@ async function withMountedServer(run) {
   }
 }
 
-test('5K API mount applies its own origin guard and allows public GET', async () => {
+test('5K API mount enforces origin and CSRF token, and allows public GET', async () => {
   await withMountedServer(async (base) => {
     const config = await fetch(`${base}/api/5k-verde/config`);
     assert.equal(config.status, 200);
@@ -43,9 +46,19 @@ test('5K API mount applies its own origin guard and allows public GET', async ()
     assert.equal(noOrigin.status, 403);
     assert.equal((await noOrigin.json()).error, 'CSRF_ORIGIN');
 
-    const sameOrigin = await fetch(`${base}/api/5k-verde/auth/register`, {
+    const missingToken = await fetch(`${base}/api/5k-verde/auth/register`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: base },
+      body: '{}',
+    });
+    assert.equal(missingToken.status, 403);
+    assert.equal((await missingToken.json()).error, 'CSRF_TOKEN_INVALID');
+
+    const csrfRes = await fetch(`${base}/api/auth/csrf`);
+    const { csrfToken } = await csrfRes.json();
+    const sameOrigin = await fetch(`${base}/api/5k-verde/auth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: base, 'x-csrf-token': csrfToken },
       body: '{}',
     });
     assert.equal(sameOrigin.status, 400);
