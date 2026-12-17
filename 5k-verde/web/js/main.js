@@ -1693,15 +1693,8 @@ function publishDraftSignature(d = loadDraft()) {
 }
 
 function applyPublishRoleUi() {
-  const admin = isAdminField();
-  const upload = $('publish-upload');
-  if (upload) upload.textContent = admin ? 'Publicar en la web' : 'Enviar para revisión';
   const intro = $('publish-intro');
-  if (intro) intro.textContent = admin
-    ? 'Revisa el paquete y publica el evento.'
-    : 'Revisa el resumen. Descarga el JSON o envíalo para revisión del admin.';
-  const adminActions = $('publish-admin-actions');
-  if (adminActions) adminActions.hidden = !admin;
+  if (intro) intro.textContent = 'Revisa el resumen y envíalo al admin para revisión.';
 }
 
 function invalidatePublishReview() {
@@ -2150,8 +2143,9 @@ function bindField() {
     swTick();
   }
   $('sync-draft')?.addEventListener('click', () => { renderPublishSummary(); setFieldSubTab('publish'); });
-  $('publish-review')?.addEventListener('click', () => {
+  $('publish-review')?.addEventListener('click', async () => {
     const msg = $('publish-msg');
+    const btn = $('publish-review');
     const pkg = buildPublishPackage();
     lastPublishPackage = pkg;
     renderPublishReview(pkg);
@@ -2161,12 +2155,30 @@ function bindField() {
       lastPublishPackage = null;
       renderPublishReview(null);
       renderPublishSummary();
-      if (msg) msg.textContent = `No se puede preparar la publicación: ${blocking.join(' ')}`;
+      if (msg) msg.textContent = `No se puede enviar: ${blocking.join(' ')}`;
       return;
     }
-    if (msg) msg.textContent = pkg.warnings.length
-      ? `Revisión lista con ${pkg.warnings.length} aviso(s). Descarga el paquete o confirma la publicación.`
-      : 'Revisión lista. Puedes descargar el paquete o confirmar la publicación.';
+    const warningCount = pkg.warnings.length;
+    const ok = await showDialog({
+      title: 'Enviar para revisión',
+      message: warningCount
+        ? `Vas a enviar la edición #${pkg.editionNumber} para revisión del admin con ${warningCount} aviso(s). ¿Continuar?`
+        : `Vas a enviar la edición #${pkg.editionNumber} (${pkg.date}) para revisión del admin. ¿Continuar?`,
+      confirmText: 'Enviar',
+      cancelText: 'Cancelar',
+    });
+    if (!ok) {
+      if (msg) msg.textContent = pkg.warnings.length
+        ? `Revisión lista con ${pkg.warnings.length} aviso(s). Puedes descargar el JSON o enviar para revisión.`
+        : 'Revisión lista. Puedes descargar el JSON o enviar para revisión.';
+      return;
+    }
+    if (btn) btn.disabled = true;
+    if (msg) msg.textContent = 'Enviando para revisión…';
+    const result = await syncDraft({ silent: false });
+    renderPublishSummary();
+    if (msg) msg.textContent = result?.ok ? 'Enviado para revisión del admin.' : (result?.reason === 'offline' ? 'Sin conexión: se reintentará al volver online.' : 'No se pudo enviar. Revisa el estado.');
+    if (btn) btn.disabled = false;
   });
   $('publish-download')?.addEventListener('click', () => {
     if (!lastPublishPackage) {
