@@ -1490,7 +1490,8 @@ async function loadAuditLogs() {
   }
 }
 
-function setFieldTab(tab) {
+const FIELD_MODE_KEY = 'fkv_field_mode';
+function setFieldTab(tab, { persist = true } = {}) {
   const isAdmin = Boolean(getFieldToken() && getFieldScope() === 'admin');
   const active = tab === 'admin' && isAdmin ? 'admin' : 'field';
   const fieldPanel = $('field-panel');
@@ -1515,6 +1516,7 @@ function setFieldTab(tab) {
     tabAdmin.setAttribute('aria-selected', String(active === 'admin'));
     tabAdmin.tabIndex = active === 'admin' ? 0 : -1;
   }
+  if (persist) { try { localStorage.setItem(FIELD_MODE_KEY, active); } catch {} }
 }
 
 function resetPasswordToggle(input) {
@@ -1545,10 +1547,11 @@ function updateFieldTools() {
   const adminTab = $('tab-admin');
   if (adminTab) {
     adminTab.hidden = !isAdmin;
-    if (!isAdmin) setFieldTab('field');
   }
   applyPublishRoleUi();
-  setFieldTab('field');
+  let savedMode = 'field';
+  try { savedMode = localStorage.getItem(FIELD_MODE_KEY) || 'field'; } catch {}
+  setFieldTab(savedMode);
   if (isAdmin) loadAuditLogs();
 }
 
