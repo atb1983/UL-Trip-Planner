@@ -1267,8 +1267,9 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 .vk-admin-panel { display: block; }
 .vk-admin-course-card--compact { padding: .9rem 1rem; }
 .vk-admin-course-row { display:flex; align-items:flex-end; gap:1rem; flex-wrap:wrap; }
-.vk-admin-course-select { flex: 1 1 260px; min-width: 220px; margin:0; font-size:.92rem; }
-.vk-admin-course-select select { margin-top:.3rem; }
+.vk-admin-course-select { flex: 1 1 260px; min-width: 220px; margin:0; display:flex; align-items:center; gap:.6rem; font-size:.92rem; }
+.vk-admin-course-select-label { font-size:.78rem; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; }
+.vk-admin-course-select-input { flex:1 1 auto; min-width:0; margin:0; font-weight:600; }
 .vk-admin-course-meta { display:flex; align-items:center; gap:.6rem .75rem; flex-wrap:wrap; margin-left:auto; padding-bottom:.15rem; }
 .vk-admin-course-card--compact #admin-pending-approval { margin:.65rem 0 0; }
 .vk-status-line { margin-top: 0.75rem; }
