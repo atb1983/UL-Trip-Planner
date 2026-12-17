@@ -39,10 +39,16 @@
     </details>
     <div class="vk-toolbar" role="search" aria-label="Filtrar resultados">
       <input id="results-search" type="search" placeholder="Buscar por nombre, ID o club" aria-label="Buscar por nombre, ID o club">
-      <select id="results-density" aria-label="Densidad de la tabla">
-        <option value="detailed">Vista detallada</option>
-        <option value="compact">Vista compacta</option>
-      </select>
+      <div class="vk-segmented" id="results-density" role="radiogroup" aria-label="Densidad de la tabla">
+        <button type="button" class="vk-segmented-btn is-active" data-density="detailed" aria-pressed="true" aria-label="Vista detallada" title="Vista detallada">
+          <svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>
+          <span>Detallada</span>
+        </button>
+        <button type="button" class="vk-segmented-btn" data-density="compact" aria-pressed="false" aria-label="Vista compacta" title="Vista compacta">
+          <svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16"/><path d="M4 10h16"/><path d="M4 14h16"/><path d="M4 18h16"/></svg>
+          <span>Compacta</span>
+        </button>
+      </div>
     </div>
     <div class="vk-table-wrap" id="results-table-wrap">
       <table class="vk-table" id="results-table">
