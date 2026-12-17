@@ -2855,12 +2855,15 @@ function bindField() {
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 || data.error === 'UNAUTHORIZED') {
         setFieldToken('', '');
+        const count = $('admin-pending-count'); if (count) { count.textContent = ''; count.style.display = 'none'; }
         if (msg) msg.textContent = 'Sesión caducada. Vuelve a iniciar sesión como admin.';
         if (host) host.innerHTML = '<p class="vk-help">Inicia sesión como admin para ver pendientes.</p>';
         return;
       }
       if (!res.ok) throw new Error(data.error || 'PENDING_EVENTS_FAILED');
       const events = Array.isArray(data.events) ? data.events : [];
+      const count = $('admin-pending-count');
+      if (count) { count.textContent = events.length ? String(events.length) : ''; count.style.display = events.length ? '' : 'none'; }
       if (msg) msg.textContent = events.length ? `${events.length} pendiente(s) de aprobación.` : 'No hay quedadas pendientes de aprobación.';
       if (!host) return;
       if (!events.length) { host.innerHTML = '<p class="vk-help">No hay pendientes.</p>'; return; }
