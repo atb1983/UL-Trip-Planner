@@ -1257,8 +1257,11 @@ async function loadAdminNews() {
           method: 'DELETE', credentials: 'same-origin',
           headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
         });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401 || data.error === 'UNAUTHORIZED') { setFieldToken('', ''); void showDialog({ title: 'Sesión caducada', message: 'Vuelve a iniciar sesión como admin.', confirmText: 'Aceptar', showCancel: false }); return; }
         if (!res.ok) { void showDialog({ title: 'No se pudo borrar', message: 'No se pudo borrar la noticia.', confirmText: 'Aceptar', showCancel: false }); return; }
         await loadAdminNews();
+        void loadAuditLogs();
       } catch {
         void showDialog({ title: 'No se pudo borrar', message: 'Comprueba la conexión.', confirmText: 'Aceptar', showCancel: false });
       }
