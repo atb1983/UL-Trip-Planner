@@ -43,3 +43,15 @@ test('linkArrivalToRunner assigns the earliest pending arrival only once', () =>
   assert.equal(none.assigned, null);
   assert.equal(linkArrivalToRunner(finishers, '').assigned, null);
 });
+
+test('linkArrivalToRunner skips arrivals marked as noQr', () => {
+  const finishers = [
+    { position: 1, runnerId: '', timeSeconds: 7, tokenCode: '', isUnknown: true, noQr: true },
+    { position: 2, runnerId: '', timeSeconds: 10, tokenCode: '', isUnknown: true },
+  ];
+  const res = linkArrivalToRunner(finishers, 'A100');
+  assert.equal(res.assigned.position, 2);
+  assert.equal(res.finishers[0].runnerId, '');
+  assert.equal(res.finishers[0].noQr, true);
+  assert.equal(res.finishers[1].runnerId, 'A100');
+});

@@ -29,13 +29,14 @@ export function linkArrivalToRunner(finishers, runnerId, tokenCode = '') {
   const list = Array.isArray(finishers) ? finishers.slice() : [];
   const cleanId = String(runnerId || '').trim();
   if (!cleanId) return { finishers: list, assigned: null };
-  const index = list.findIndex((f) => f && !String(f.runnerId || '').trim());
+  const index = list.findIndex((f) => f && !String(f.runnerId || '').trim() && !f.noQr);
   if (index === -1) return { finishers: list, assigned: null };
   const target = {
     ...list[index],
     runnerId: cleanId,
     tokenCode: String(tokenCode || list[index].tokenCode || ''),
     isUnknown: false,
+    noQr: false,
   };
   list[index] = target;
   return {
