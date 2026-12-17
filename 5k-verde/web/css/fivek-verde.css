@@ -961,20 +961,24 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 }
 .vk-badge--pb { background: var(--warning-soft); color: var(--warning); border-color: var(--warning-line); }
 .vk-badge--first { background: var(--info-soft); color: var(--info); border-color: var(--info-line); }
-.vk-badge--milestone { background: var(--brand-soft); color: var(--green-800); border-color: var(--line); }
+.vk-badge--milestone { background: none; border: 0; padding: 0; margin-left: .4rem; vertical-align: middle; display: inline-flex; align-items: center; justify-content: center; line-height: 1; color: #64748B; }
+.vk-milestone-svg { width: 32px; height: 32px; display: block; flex: 0 0 auto; }
+.vk-milestone-fill { fill: currentColor; }
+.vk-milestone-ring { fill: none; stroke: rgba(255,255,255,.38); stroke-width: 1.8; }
+.vk-milestone-text { fill: #fff; font-size: 13px; font-weight: 800; font-family: var(--font, system-ui, sans-serif); }
 /* Canonical milestone colors (same in light/dark) */
-.vk-badge--milestone.vk-milestone--10  { background: #EDF1F5; color: #475569; border-color: #CBD5E1; }
-.vk-badge--milestone.vk-milestone--25  { background: #F3ECF8; color: #6D3F8E; border-color: #DCCAE9; }
-.vk-badge--milestone.vk-milestone--50  { background: #FBECEC; color: #B83F3F; border-color: #F0CDCD; }
-.vk-badge--milestone.vk-milestone--100 { background: #2F3438; color: #F6F7F8; border-color: #2F3438; }
-.vk-badge--milestone.vk-milestone--150 { background: #EAF6F4; color: #1F7A72; border-color: #C6E4DF; }
-.vk-badge--milestone.vk-milestone--200 { background: #ECF6EF; color: #2E7D52; border-color: #CBE3D2; }
-.vk-badge--milestone.vk-milestone--250 { background: #EDF2FA; color: #2F5F9E; border-color: #CCD9EC; }
-.vk-badge--milestone.vk-milestone--300 { background: #FBF2E6; color: #C06A1A; border-color: #F0DABF; }
-.vk-badge--milestone.vk-milestone--350 { background: #FAEEF3; color: #B44C79; border-color: #F0D1DF; }
-.vk-badge--milestone.vk-milestone--400 { background: #EAF5F8; color: #1F7F96; border-color: #C9E2EA; }
-.vk-badge--milestone.vk-milestone--450 { background: #F5F0EA; color: #7A5A3A; border-color: #E3D5C8; }
-.vk-badge--milestone.vk-milestone--500 { background: #FBF5DB; color: #8A6900; border-color: #EDDEA5; }
+.vk-badge--milestone.vk-milestone--10  { color: #64748B; }
+.vk-badge--milestone.vk-milestone--25  { color: #7C4D9E; }
+.vk-badge--milestone.vk-milestone--50  { color: #D9534F; }
+.vk-badge--milestone.vk-milestone--100 { color: #2F3438; }
+.vk-badge--milestone.vk-milestone--150 { color: #2A9D8F; }
+.vk-badge--milestone.vk-milestone--200 { color: #3A9D63; }
+.vk-badge--milestone.vk-milestone--250 { color: #3F6FB6; }
+.vk-badge--milestone.vk-milestone--300 { color: #D9831F; }
+.vk-badge--milestone.vk-milestone--350 { color: #D45D8A; }
+.vk-badge--milestone.vk-milestone--400 { color: #2A93AD; }
+.vk-badge--milestone.vk-milestone--450 { color: #8B6A4B; }
+.vk-badge--milestone.vk-milestone--500 { color: #C9960F; }
 .vk-status--ongoing { border-left: 6px solid var(--brand); background: var(--brand-tint); }
 .vk-status--cancelled { border-left: 6px solid var(--danger); background: var(--danger-soft); }
 .vk-status--cancelled h2 { color: var(--danger); }
