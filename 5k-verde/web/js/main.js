@@ -1696,7 +1696,8 @@ function selectedCourseFor(d) {
   return null;
 }
 
-function setFieldSubTab(tab) {
+const FIELD_SUBTAB_KEY = 'fkv_field_subtab';
+function setFieldSubTab(tab, { persist = true } = {}) {
   const active = ['timer', 'arrivals', 'scanner', 'publish'].includes(tab) ? tab : 'timer';
   const map = { timer: 'timer-panel', arrivals: 'arrivals-panel', scanner: 'scanner-panel', publish: 'publish-panel' };
   for (const key of Object.keys(map)) {
@@ -1711,6 +1712,7 @@ function setFieldSubTab(tab) {
   document.querySelectorAll('.vk-stepper .vk-step[data-step]').forEach((el) => {
     el.classList.toggle('is-current', Number(el.getAttribute('data-step')) === (stepByTab[active] || 2));
   });
+  if (persist) { try { localStorage.setItem(FIELD_SUBTAB_KEY, active); } catch {} }
   updateFieldStepper();
 }
 
@@ -2458,6 +2460,20 @@ function renderDraft() {
   renderSimulatedEventSummary();
   renderAdminPendingApproval();
   updateFieldStepper(d);
+  // Restore selected panel so the visible content matches the stepper.
+  const _submittedVolunteer = isDraftSubmitted(d) && !isAdminField();
+  if (_submittedVolunteer) {
+    setFieldSubTab('publish', { persist: false });
+  } else if (d.eventConfirmed) {
+    let saved = 'timer';
+    try { saved = localStorage.getItem(FIELD_SUBTAB_KEY) || 'timer'; } catch {}
+    const hasFinishers = Array.isArray(d.finishers) && d.finishers.length > 0;
+    if (saved === 'publish' && !hasFinishers) saved = 'arrivals';
+    if ((saved === 'arrivals' || saved === 'scanner' || saved === 'publish') && !d.eventConfirmed) saved = 'timer';
+    setFieldSubTab(saved, { persist: false });
+  } else {
+    setFieldSubTab('timer', { persist: false });
+  }
 }
 
 let swStart = 0;
