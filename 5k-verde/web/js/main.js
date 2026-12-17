@@ -378,7 +378,7 @@ function renderHeroRoutePreview(el, cfg) {
   const finish = osm.finish && Number.isFinite(osm.finish.lat) && Number.isFinite(osm.finish.lng)
     ? project(osm.finish.lat, osm.finish.lng)
     : coords[coords.length - 1];
-  for (const [pt, fill] of [[start, 'var(--brand)'], [finish, 'var(--accent)']]) {
+  for (const [pt, fill] of [[start, 'var(--brand)'], [finish, 'var(--brand-strong)']]) {
     const marker = document.createElementNS(ns, 'circle');
     marker.setAttribute('cx', pt[0].toFixed(1));
     marker.setAttribute('cy', pt[1].toFixed(1));
