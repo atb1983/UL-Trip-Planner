@@ -44,17 +44,39 @@ npm start
 
 En local y desarrollo, `APP_BASE_URL` es obligatorio en producción para el Control de origen (CSRF). En un dominio propio, `https://tu-dominio.com` debe apuntar a `APP_BASE_URL`; las rutas web siguen en `/5k-verde/` y `/api/5k-verde/`.
 
+## Todo list for you (cutover)
+
+- [ ] Create the new git repository and copy this folder (`5k-verde/`) to its root. Keep `.env` out of git.
+- [ ] Run `npm install` in the new repository and commit `package-lock.json`.
+- [ ] Create a new Render Web Service from `render.yaml` (or set the same env vars manually).
+- [ ] Create a MongoDB Atlas project, database `5k-verde`, and a database user. Set `MONGO_URI` and `FIVEK_VERDE_MONGO_DB=5k-verde` in Render.
+- [ ] Run the data migration in dry-run mode first, then for real:
+  `node scripts/migrate-to-own-db.mjs --mongo "$MONGO_URI" --source-db trip-planner --dry-run`
+  `node scripts/migrate-to-own-db.mjs --mongo "$MONGO_URI" --source-db trip-planner`
+- [ ] Set all Render env vars from `.env.example`: `APP_BASE_URL`, `FIVEK_VERDE_JWT_SECRET`, `FIVEK_VERDE_FIELD_TOKEN_SECRET`, admin/volunteer PINs, `FIVEK_VERDE_VOLUNTEER_EMAIL`, `FIVEK_VERDE_RATE_LIMIT_STORE=mongo`.
+- [ ] Add production Cloudflare Turnstile keys: `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
+- [ ] Add Resend email settings (`RESEND_API_KEY`, `EMAIL_FROM`) and test a password reset and a volunteer email.
+- [ ] Optional: configure Apple Wallet and Google Wallet credentials, then test a pass.
+- [ ] Deploy and open `/healthz`. The response must be `{"ok":true,"app":"5k-la-vuelta-verde"}`.
+- [ ] Run `npm run smoke` against the live URL: `FIVEK_VERDE_BASE_URL=https://<your-site> npm run smoke`.
+- [ ] Test in a browser: register, login, field PIN login, sync results, admin approve, public results, event status, footer sponsor logo, and admin pending list (no 429).
+- [ ] Check the audit backup, retention prune, and rate limits on the new Render service.
+- [ ] Android: run `npm run android:add`, set the deployed server URL if the app needs the API, then run `npm run apk`. Test the APK on a device.
+- [ ] Decide the final URL. Current paths are `/5k-verde/` and `/api/5k-verde/`; `/` redirects to `/5k-verde/`. Moving to root paths needs a link rewrite.
+- [ ] After the new site works, remove the old `5k-verde/` folder from the Trip Dialer repository and update any links there.
+
 ## Pruebas
 
 ```bash
-node --test 5k-verde/server/*.tests.mjs 5k-verde/server/routes/*.tests.mjs 5k-verde/server/services/*.tests.mjs 5k-verde/server/schemas/*.tests.mjs 5k-verde/server/middleware/*.tests.mjs 5k-verde/server/repositories/*.tests.mjs 5k-verde/web/js/*.tests.mjs
+npm test
+FIVEK_VERDE_TEST_MONGO_URI="$MONGO_URI" node --test server/integration.mongo.tests.mjs
 ```
 
 Migración de datos existentes a la base propia `5k-verde`:
 
 ```bash
-node 5k-verde/scripts/migrate-to-own-db.mjs --mongo "$MONGO_URI" --source-db trip-planner --dry-run
-node 5k-verde/scripts/migrate-to-own-db.mjs --mongo "$MONGO_URI" --source-db trip-planner
+node scripts/migrate-to-own-db.mjs --mongo "$MONGO_URI" --source-db trip-planner --dry-run
+node scripts/migrate-to-own-db.mjs --mongo "$MONGO_URI" --source-db trip-planner
 ```
 
-Runbook de despliegue y operación: `docs/runbooks/5k-verde.md`.
+Runbook de despliegue y operación: `docs/runbook.md`.

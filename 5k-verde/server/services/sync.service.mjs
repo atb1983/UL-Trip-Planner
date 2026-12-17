@@ -179,6 +179,7 @@ export async function syncEventDraft(payload, actor = {}) {
     const adminCorrectsPublic = isAdmin && wasPublic;
     existing.status = adminCorrectsPublic ? 'corrected' : 'pending_review';
     await eventsRepo.saveEvent(existing);
+    if (adminCorrectsPublic) await recalcAllStats();
 
     const saved = await eventsRepo.findByEditionNumberLean(editionNumber, courseSlug);
     try {
