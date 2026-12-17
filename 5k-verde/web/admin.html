@@ -92,7 +92,15 @@
             <p id="news-status-msg" class="vk-help" role="status"></p>
           </div>
         </section>
-        <section class="vk-card"><h2>Informe de carrera</h2><p class="vk-help">Genera una noticia/informe a partir de una edición publicada.</p>
+        <section class="vk-card"><h2>Noticias del recorrido</h2><p class="vk-help">Publica información para el recorrido seleccionado (próximo evento, cancelación, aviso, etc.) o genera un informe desde una edición.</p>
+          <div class="vk-form">
+            <label>Título<input id="news-manual-title" maxlength="200" placeholder="Ej. Próximo 5K el sábado"></label>
+            <label>Texto<textarea id="news-manual-body" rows="3" maxlength="20000" placeholder="Escribe la noticia o aviso…"></textarea></label>
+            <div class="vk-actions"><button id="news-manual-publish" class="vk-btn vk-btn-primary" type="button">Publicar noticia</button></div>
+            <p id="news-manual-msg" class="vk-help" role="status"></p>
+          </div>
+          <hr style="border:none;border-top:1px solid var(--line);margin:1rem 0;">
+          <h3>Generar informe de carrera</h3>
           <div class="vk-form">
             <label>Edición<select id="news-report-edition"><option value="">Selecciona una edición…</option></select></label>
             <div class="vk-actions"><button id="news-report-generate" class="vk-btn" type="button">Generar informe</button></div>
