@@ -128,7 +128,8 @@
     "test:attr-escaping": "node scripts/audit-attr-escaping.tests.js",
     "audit:emoji-presentation": "node scripts/audit-emoji-presentation.mjs",
     "audit:plugin-domain-gate:strict": "node scripts/audit-plugin-domain-gate.mjs --strict",
-    "audit:plugin-domain-gate:update": "node scripts/audit-plugin-domain-gate.mjs --update"
+    "audit:plugin-domain-gate:update": "node scripts/audit-plugin-domain-gate.mjs --update",
+    "start:5k-verde": "node 5k-verde/server/standalone.mjs"
   },
   "keywords": [
     "trip-planner",

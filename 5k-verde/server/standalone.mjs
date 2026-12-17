@@ -1,0 +1,52 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+import express from 'express';
+import mongoose from 'mongoose';
+import { createFiveKVerdeApiRouter, createFiveKVerdePagesRouter } from './index.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, '../..');
+// Load 5K-only env. Does not override existing process env values.
+dotenv.config({ path: path.resolve(__dirname, '../.env'), override: false });
+
+const app = express();
+const port = Number(process.env.PORT || 3010);
+const mongoUri = process.env.MONGO_URI || process.env.MONGO_URI_LOCAL || process.env.MONGODB_URI || '';
+
+app.use(express.json({ limit: '256kb' }));
+
+// Minimal CSRF/origin guard for standalone mode.
+const allowedOrigins = new Set(String(process.env.APP_BASE_URL || '').split(',').map((s) => s.trim()).filter(Boolean));
+app.use('/api', (req, res, next) => {
+  const method = String(req.method || 'GET').toUpperCase();
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return next();
+  const origin = String(req.headers.origin || '');
+  if (allowedOrigins.size === 0) return next(); // local dev convenience
+  if (origin && allowedOrigins.has(origin)) return next();
+  return res.status(403).json({ ok: false, error: 'CSRF_ORIGIN' });
+});
+
+app.use('/api/5k-verde', createFiveKVerdeApiRouter({
+  env: process.env,
+  // Wire real email service here when running standalone in production.
+  sendPasswordResetEmail: async () => {},
+  sendVolunteerEmail: async () => {},
+}));
+
+// Static assets used by 5K pages.
+app.use('/5k-verde', express.static(path.resolve(__dirname, '../web'), { index: false }));
+app.use('/vendor', express.static(path.resolve(repoRoot, 'public/vendor'), { fallthrough: true }));
+app.use('/assets', express.static(path.resolve(repoRoot, 'public/assets'), { fallthrough: true }));
+app.use('/5k-verde', createFiveKVerdePagesRouter({}));
+
+app.get('/healthz', (_req, res) => res.status(200).json({ ok: true, app: '5k-la-vuelta-verde' }));
+
+if (mongoUri) {
+  await mongoose.connect(mongoUri);
+  console.log('[5K] Mongo connected');
+} else {
+  console.warn('[5K] MONGO_URI missing; DB features unavailable');
+}
+
+app.listen(port, () => console.log(`[5K] standalone listening on http://localhost:${port}/5k-verde`));
