@@ -984,10 +984,23 @@ async function loadWalletActions() {
   }
 }
 
+function populateBirthYearSelect() {
+  const sel = $('profile-birth-year');
+  if (!sel || sel.tagName !== 'SELECT' || sel.options.length > 1) return;
+  const max = new Date().getFullYear();
+  for (let y = max; y >= 1920; y--) {
+    const opt = document.createElement('option');
+    opt.value = String(y);
+    opt.textContent = String(y);
+    sel.appendChild(opt);
+  }
+}
+
 async function loadProfile() {
   const form = $('profile-form');
   const title = $('profile-title');
   if (!form || !title) return;
+  populateBirthYearSelect();
   try {
     const data = await fetchCurrentUser();
     const u = data.user || {};
