@@ -1516,6 +1516,8 @@ body.vk-dialog-open { overflow: hidden; }
 .vk-sponsors:empty { display: none; }
 .vk-sponsors img { max-height: 56px; width: auto; padding: 4px 6px; border-radius: 8px; background: #ffffff; }
 .vk-sponsors img[src*="trip-dialer-logo"] { width: 56px; height: 56px; min-width: 56px; padding: 4px; object-fit: contain; }
+.vk-sponsors a[href*="trip-dialed-app.onrender.com"] { position: relative; display: inline-flex; }
+.vk-sponsors a[href*="trip-dialed-app.onrender.com"]::after { content: "Trip Dialer"; position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); padding: 1px 4px; border-radius: 999px; background: rgba(15, 23, 42, 0.9); color: #ffffff; font-size: 0.56rem; font-weight: 700; line-height: 1.2; white-space: nowrap; pointer-events: none; }
 .vk-footer-links, .vk-footer-social {
   display: flex;
   flex-wrap: wrap;
