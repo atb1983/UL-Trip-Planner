@@ -874,7 +874,7 @@ async function loadProfile() {
       }
     }
     const set = (id, val) => { const el = $(id); if (el && val !== undefined && val !== null) el.value = String(val); };
-    set('profile-first', u.firstName || ''); set('profile-last', u.lastName || ''); set('profile-email', u.email || '');
+    set('profile-first', u.firstName || ''); set('profile-last', u.lastName || '');
     set('profile-club', u.club || ''); set('profile-gender', u.gender || ''); set('profile-birth-year', u.birthYear || '');
     const show = $('profile-show-full'); if (show) show.checked = !!u.showFullName;
     loadWalletActions();
@@ -889,7 +889,6 @@ async function loadProfile() {
       const body = {
         firstName: $('profile-first')?.value.trim() || '',
         lastName: $('profile-last')?.value.trim() || '',
-        email: $('profile-email')?.value.trim() || '',
         club: $('profile-club')?.value.trim() || '',
         gender: $('profile-gender')?.value || '',
         birthYear: $('profile-birth-year')?.value ? Number($('profile-birth-year').value) : null,
