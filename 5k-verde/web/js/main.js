@@ -1029,6 +1029,11 @@ function getFieldScope() { return sessionStorage.getItem(FIELD_SCOPE_KEY) || '';
 function isAdminField() { return Boolean(getFieldToken()) && getFieldScope() === 'admin'; }
 function isDraftSubmitted(d = loadDraft()) { return Boolean(d?.lastSyncedAt || d?.submittedForReviewAt); }
 function isDraftLockedForVolunteer(d = loadDraft()) { return isDraftSubmitted(d) && !isAdminField(); }
+function isDraftCaptureBlocked(d = loadDraft()) {
+  if (!isDraftSubmitted(d)) return false;
+  if (!d.publishedAt) return true; // pending approval: block destructive/capture actions for everyone
+  return !isAdminField();
+}
 function setFieldToken(t, scope = '') {
   if (t) {
     sessionStorage.setItem(FIELD_TOKEN_KEY, t);
@@ -1485,8 +1490,9 @@ function applyEventMode(d) {
   }
   const locked = isDraftLockedForVolunteer(d);
   const submitted = isDraftSubmitted(d);
+  const blockCapture = isDraftCaptureBlocked(d);
   const editBtn = $('event-edit');
-  if (editBtn) editBtn.hidden = locked;
+  if (editBtn) editBtn.hidden = submitted; // no metadata edits once submitted/published
   const resultsLink = $('event-results-link');
   if (resultsLink) {
     const date = String(d.date || '').slice(0, 10);
@@ -1496,15 +1502,16 @@ function applyEventMode(d) {
   }
   const newBtn = $('event-new');
   if (newBtn) newBtn.hidden = !submitted;
-  document.querySelectorAll('[data-clear-draft]').forEach((btn) => { btn.hidden = locked; });
+  // Destructive/field-capture controls: blocked while pending approval (for everyone).
+  document.querySelectorAll('[data-clear-draft]').forEach((btn) => { btn.hidden = blockCapture; });
   const resetBtn = $('sw-reset');
-  if (resetBtn) resetBtn.hidden = locked;
+  if (resetBtn) resetBtn.hidden = blockCapture;
   const startBtn = $('sw-start');
-  if (startBtn) startBtn.hidden = locked;
+  if (startBtn) startBtn.hidden = blockCapture;
   const lapBtn = $('sw-lap');
-  if (lapBtn) lapBtn.hidden = locked;
+  if (lapBtn) lapBtn.hidden = blockCapture;
   const goAssign = $('sw-go-assign');
-  if (goAssign) goAssign.hidden = locked;
+  if (goAssign) goAssign.hidden = blockCapture;
   if (submitted && !isAdminField()) {
     const pub = $('publish-panel');
     if (pub && pub.hidden) setFieldSubTab('publish');
@@ -1533,7 +1540,7 @@ function renderEventSetup(d) {
       <label>Notas (opcional)<textarea id="draft-notes" rows="2" placeholder="Ej. Evento normal, clima suave…">${esc(d.notes || '')}</textarea></label>
       <div class="vk-actions">
         <button id="event-accept" class="vk-btn vk-btn-primary" type="button">Guardar y pasar a modo campo</button>
-        <button class="vk-btn" type="button" data-clear-draft>Borrar borrador</button>
+        <button class="vk-btn" type="button" data-clear-draft ${isDraftCaptureBlocked(d) ? 'hidden' : ''}>Borrar borrador</button>
       </div>
       <p id="event-setup-msg" class="vk-help" role="status"></p>
     </div>`;
@@ -2196,6 +2203,7 @@ function scrollToArrivalRow(position) {
 }
 
 function addFinisher(runnerId, tokenCode) {
+  if (isDraftCaptureBlocked()) { toast('Borrador pendiente de aprobación: no se pueden modificar llegadas.'); return; }
   const d = loadDraft();
   const nextPos = d.finishers.length + 1;
   const previous = d.finishers[d.finishers.length - 1]?.timeSeconds || 0;
@@ -2212,6 +2220,7 @@ function addFinisher(runnerId, tokenCode) {
 }
 
 function assignArrival(runnerId, tokenCode) {
+  if (isDraftCaptureBlocked()) { toast('Borrador pendiente de aprobación: no se pueden modificar llegadas.'); return; }
   const d = loadDraft();
   const result = linkArrivalToRunner(d.finishers, runnerId, tokenCode);
   if (!result.assigned) return null;
@@ -2389,6 +2398,7 @@ function bindField() {
       const step = Number(btn.getAttribute('data-step'));
       if (step === 1) {
         const nd = loadDraft();
+        if (isDraftSubmitted(nd)) { toast('Evento enviado: los datos están bloqueados mientras espera aprobación.'); return; }
         nd.eventConfirmed = false;
         saveDraft(nd);
         renderDraft();
@@ -2401,7 +2411,7 @@ function bindField() {
   });
   $('event-edit')?.addEventListener('click', () => {
     const nd = loadDraft();
-    if (isDraftLockedForVolunteer(nd)) return;
+    if (isDraftSubmitted(nd)) { toast('Evento enviado: los datos están bloqueados mientras espera aprobación.'); return; }
     nd.eventConfirmed = false;
     saveDraft(nd);
     renderDraft();
@@ -2421,6 +2431,7 @@ function bindField() {
     setFieldSubTab('timer');
   });
   $('manual-add')?.addEventListener('click', () => {
+    if (isDraftCaptureBlocked()) { toast('Borrador pendiente de aprobación: no se pueden modificar llegadas.'); return; }
     const runnerId = $('manual-runner')?.value?.trim() || '';
     const linked = runnerId ? assignArrival(runnerId, null) : null;
     if (!linked) addFinisher(runnerId, null);
@@ -2431,6 +2442,7 @@ function bindField() {
   document.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-clear-draft]');
     if (!btn) return;
+    if (isDraftCaptureBlocked()) { toast('Este borrador está pendiente de aprobación. No se puede borrar.'); return; }
     const d = loadDraft();
     const count = Array.isArray(d.finishers) ? d.finishers.length : 0;
     const ok = await showDialog({
@@ -2449,6 +2461,7 @@ function bindField() {
   });
   if ($('stopwatch')) {
     $('sw-start')?.addEventListener('click', () => {
+      if (isDraftCaptureBlocked()) { toast('Borrador pendiente de aprobación: cronómetro bloqueado.'); return; }
       if (swStart) {
         swElapsed += Date.now() - swStart;
         swStart = 0;
@@ -2465,8 +2478,9 @@ function bindField() {
       swTick();
       saveStopwatchState();
     });
-    $('sw-lap')?.addEventListener('click', () => addFinisher('', null));
+    $('sw-lap')?.addEventListener('click', () => { if (isDraftCaptureBlocked()) { toast('Borrador pendiente de aprobación: no se pueden registrar llegadas.'); return; } addFinisher('', null); });
     $('sw-reset')?.addEventListener('click', async () => {
+      if (isDraftCaptureBlocked()) { toast('Borrador pendiente de aprobación: no se puede reiniciar.'); return; }
       const d = loadDraft();
       const count = Array.isArray(d.finishers) ? d.finishers.length : 0;
       const ok = await showDialog({
@@ -2490,6 +2504,7 @@ function bindField() {
     loadStopwatchState();
   }
   $('sync-draft')?.addEventListener('click', () => {
+    if (isDraftCaptureBlocked()) { toast('Borrador pendiente de aprobación.'); return; }
     const d = loadDraft();
     d.arrivalsCompleted = true;
     saveDraft(d);
