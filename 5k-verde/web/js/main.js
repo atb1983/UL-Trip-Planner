@@ -1911,12 +1911,19 @@ function updateFieldStepper(draft) {
   const hasFinishers = Array.isArray(d.finishers) && d.finishers.length > 0;
   const synced = !!d.lastSyncedAt && !d.pendingSync;
   const pending = Array.isArray(d.finishers) ? d.finishers.filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length : 0;
-  const activeSub = !confirmed ? 1 : (!hasFinishers ? 2 : (pending > 0 ? 3 : 4));
+  const arrivalsDone = !!d.arrivalsCompleted || !!d.lastSyncedAt || !!d.submittedForReviewAt;
+  const activeSub = !confirmed ? 1 : (!hasFinishers ? 2 : ((pending > 0 && !arrivalsDone) ? 3 : 4));
   const stepHints = { 1: 'Recorrido y edición', 2: 'Marca llegadas', 3: 'QR o ID', 4: 'Revisar y subir' };
   document.querySelectorAll('[data-step]').forEach((el) => {
     const n = Number(el.dataset.step);
     const locked = (n > 1 && !confirmed) || (n === 4 && !hasFinishers);
-    el.classList.toggle('is-done', !locked && (n < activeSub || (n === 4 && synced)));
+    const done = !locked && (
+      n < activeSub ||
+      (n === 2 && hasFinishers) ||
+      (n === 3 && arrivalsDone) ||
+      (n === 4 && !!d.lastSyncedAt)
+    );
+    el.classList.toggle('is-done', done);
     el.classList.toggle('is-locked', locked);
     if (locked) el.classList.remove('is-current');
     if ('disabled' in el) el.disabled = locked;
@@ -2338,7 +2345,14 @@ function bindField() {
     $('sw-go-assign')?.addEventListener('click', () => setFieldSubTab('arrivals'));
     loadStopwatchState();
   }
-  $('sync-draft')?.addEventListener('click', () => { renderPublishSummary(); setFieldSubTab('publish'); });
+  $('sync-draft')?.addEventListener('click', () => {
+    const d = loadDraft();
+    d.arrivalsCompleted = true;
+    saveDraft(d);
+    renderPublishSummary();
+    renderDraft();
+    setFieldSubTab('publish');
+  });
   $('admin-publish-review')?.addEventListener('click', () => {
     const msg = $('publish-msg');
     const pkg = buildPublishPackage();
