@@ -370,7 +370,10 @@ async function loadEventDetail() {
   const slugQ = `?courseSlug=${encodeURIComponent(currentCourseSlug())}`;
   if (prev === 'results' && /^\d{4}-\d{2}-\d{2}$/.test(last)) url = `/api/5k-verde/results/${last}${slugQ}`;
   else if (last === 'latest') url = `/api/5k-verde/results/latest${slugQ}`;
-  else if (prev === 'events' && /^\d+$/.test(last)) url = `/api/5k-verde/events/${last}`;
+  else if (prev === 'events' && /^\d+$/.test(last)) {
+    const fromQuery = new URLSearchParams(location.search).get('courseSlug');
+    url = `/api/5k-verde/events/${last}?courseSlug=${encodeURIComponent(fromQuery || currentCourseSlug())}`;
+  }
   if (!url) return;
   $('results-search')?.addEventListener('input', () => renderEventRows(tbody));
   document.querySelectorAll('#results-table thead [data-sort]').forEach((btn) => {
@@ -410,11 +413,32 @@ async function loadEventDetail() {
     if (courseLink) courseLink.setAttribute('href', '/5k-verde/course');
     _eventFinishers = ev.finishers || [];
     renderEventStats(ev, _eventFinishers);
+    void renderEventStatusBanner(ev);
     renderEventRows(tbody);
   } catch {
     title.textContent = 'Quedada no encontrada';
     tbody.innerHTML = '<tr><td colspan="6">No se pudo cargar la quedada.</td></tr>';
   }
+}
+
+async function renderEventStatusBanner(ev) {
+  const host = $('event-status');
+  if (!host) return;
+  const isoDate = String(ev.date || '').slice(0, 10);
+  const courseSlug = ev.courseSlug || currentCourseSlug();
+  let state = ev.publicStatus || 'normal';
+  let message = ev.publicStatusMessage || '';
+  if (state === 'normal' && isoDate) {
+    try {
+      const data = await fetchJson(`/api/5k-verde/event-status?courseSlug=${encodeURIComponent(courseSlug)}&date=${encodeURIComponent(isoDate)}`);
+      state = data?.status?.state || 'normal';
+      message = data?.status?.message || '';
+    } catch { /* keep event fields */ }
+  }
+  if (state === 'normal') { host.hidden = true; host.textContent = ''; return; }
+  const label = state === 'cancelled' ? 'Quedada cancelada' : 'Aviso de la quedada';
+  host.textContent = `${label}${message ? ': ' + message : ''}`;
+  host.hidden = false;
 }
 
 async function loadRunner() {
@@ -1491,8 +1515,19 @@ async function loadAdminSimEvents() {
   const eventStatusSel = $('event-status-edition');
   if ((!simSel || simSel.tagName !== 'SELECT') && (!eventStatusSel || eventStatusSel.tagName !== 'SELECT')) return;
   try {
-    const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(adminCourseSlug())}`);
-    const events = Array.isArray(data.results) ? data.results : [];
+    const slug = encodeURIComponent(adminCourseSlug());
+    const [data, pending] = await Promise.all([
+      fetchJson(`/api/5k-verde/results?courseSlug=${slug}`),
+      fetch(`/api/5k-verde/admin/events/pending?courseSlug=${slug}`, {
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${getFieldToken()}` },
+      }).then((r) => (r.ok ? r.json() : { events: [] })).catch(() => ({ events: [] })),
+    ]);
+    const byEdition = new Map();
+    for (const ev of [...(pending.events || []), ...(Array.isArray(data.results) ? data.results : [])]) {
+      byEdition.set(Number(ev.editionNumber), ev);
+    }
+    const events = [...byEdition.values()];
     const fill = (sel, placeholder, filterFn = null) => {
       if (!sel || sel.tagName !== 'SELECT') return;
       const current = sel.value;
@@ -3819,6 +3854,28 @@ function bindField() {
         if (msg) msg.textContent = `Recalculado: ${r.events ?? 0} quedadas, ${r.users ?? 0} usuarios.`;
       } catch { if (msg) msg.textContent = 'No se pudo recalcular.'; }
       finally { recalcBtn.disabled = false; }
+    });
+  }
+
+  const auditPruneBtn = $('audit-prune-btn');
+  if (auditPruneBtn) {
+    auditPruneBtn.addEventListener('click', async () => {
+      const msg = $('audit-prune-msg');
+      try {
+        auditPruneBtn.disabled = true;
+        if (msg) msg.textContent = 'Limpiando…';
+        const csrf = await getCsrf();
+        const res = await fetch('/api/5k-verde/admin/audit-logs/prune', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+          body: JSON.stringify({}),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { if (msg) msg.textContent = 'No se pudo limpiar la auditoría.'; return; }
+        if (msg) msg.textContent = `Auditoría limpiada: ${data.deleted ?? 0} registros antiguos eliminados.`;
+        void loadAuditLogs();
+      } catch { if (msg) msg.textContent = 'No se pudo limpiar la auditoría.'; }
+      finally { auditPruneBtn.disabled = false; }
     });
   }
 

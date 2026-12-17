@@ -2,7 +2,7 @@ import express from 'express';
 import { z } from 'zod';
 import { createSimpleRateLimit } from '../middleware/rate-limit.mjs';
 import { createRateLimitStore } from '../middleware/rate-limit-store.mjs';
-import { syncEventSchema, adminEventUpdateSchema } from '../schemas/sync.schemas.mjs';
+import { syncEventSchema, adminEventUpdateSchema, isValidCalendarDate } from '../schemas/sync.schemas.mjs';
 import { createFieldAuthMiddleware } from '../middleware/field-auth.mjs';
 import { signFieldToken, verifyPin, isFieldAuthConfigured } from '../services/field-auth.service.mjs';
 import { syncEventDraft, assertUniqueFinishers, buildFinisherDocs, safeName } from '../services/sync.service.mjs';
@@ -16,6 +16,7 @@ import { newsRepo } from '../repositories/news.repo.mjs';
 import { buildResultsReadyEmail } from '../services/email.service.mjs';
 import { FiveKVerdeEventStatus } from '../models/FiveKVerdeEventStatus.mjs';
 import { FiveKVerdeEvent } from '../models/FiveKVerdeEvent.mjs';
+import { loadCourses } from '../services/courses.service.mjs';
 import { getFiveKDb } from '../db.mjs';
 
 const verifyPinSchema = z.object({
@@ -54,7 +55,7 @@ const eventStatusSchema = z.object({
 });
 const eventStatusByDateSchema = z.object({
   courseSlug: z.string().trim().min(1).max(80).optional(),
-  eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  eventDate: z.string().trim().refine(isValidCalendarDate, { message: 'INVALID_DATE' }),
   editionNumber: z.number().int().min(1).optional().nullable(),
   state: z.enum(['normal', 'warning', 'cancelled']),
   message: z.string().trim().max(500).optional().default(''),
@@ -196,6 +197,16 @@ export function createFieldRoutes(deps = {}) {
       const ev = await eventsRepo.findByEditionNumber(editionNumber, courseSlug);
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
 
+      const nextDate = new Date(parsed.data.date);
+      if (nextDate.toISOString().slice(0, 10) !== new Date(ev.date).toISOString().slice(0, 10)) {
+        const start = new Date(nextDate.toISOString().slice(0, 10) + 'T00:00:00.000Z');
+        const end = new Date(nextDate.toISOString().slice(0, 10) + 'T23:59:59.999Z');
+        const conflict = await eventsRepo.findAnyByDateRange(start, end, ev.courseSlug || courseSlug);
+        if (conflict && Number(conflict.editionNumber) !== editionNumber) {
+          return res.status(409).json({ ok: false, error: 'SAME_DAY_CONFLICT' });
+        }
+      }
+
       const finishersInput = Array.isArray(parsed.data.finishers) ? parsed.data.finishers : [];
       const runnerIds = assertUniqueFinishers(finishersInput);
       const users = await usersRepo.findByNormalizedRunnerIds(runnerIds);
@@ -229,6 +240,7 @@ export function createFieldRoutes(deps = {}) {
       return res.json({ ok: true, event: { editionNumber: ev.editionNumber, date: ev.date }, recalc: stats });
     } catch (err) {
       const code = String(err?.code || '');
+      if (code === 'SAME_DAY_CONFLICT') return res.status(409).json({ ok: false, error: 'SAME_DAY_CONFLICT' });
       if (['DUPLICATE_POSITION', 'DUPLICATE_RUNNER'].includes(code)) {
         logFiveKEvent('field.admin_correct_failed', { code });
         return res.status(409).json({ ok: false, error: code });
@@ -260,6 +272,10 @@ export function createFieldRoutes(deps = {}) {
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
     try {
       const courseSlug = String(parsed.data.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
+      const courses = loadCourses();
+      if (courses.length && !courses.some((c) => String(c.slug || '').toLowerCase() === courseSlug)) {
+        return res.status(400).json({ ok: false, error: 'INVALID_COURSE' });
+      }
       const eventDate = parsed.data.eventDate;
       const status = await FiveKVerdeEventStatus.findOneAndUpdate(
         { courseSlug, eventDate },
@@ -481,9 +497,16 @@ export function createFieldRoutes(deps = {}) {
   router.post('/admin/events/approve', requireAdminFieldAuth, adminLimit, async (req, res) => {
     try {
       const editionNumber = Number(req.body?.editionNumber);
-      const courseSlug = String(req.body?.courseSlug || '').trim().toLowerCase();
+      let courseSlug = String(req.body?.courseSlug || '').trim().toLowerCase();
       if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
-      const ev = await eventsRepo.findPendingByEditionNumber(editionNumber, courseSlug);
+      let ev = null;
+      if (!courseSlug) {
+        const matches = await eventsRepo.listPendingByEditionNumber(editionNumber);
+        if (matches.length > 1) return res.status(400).json({ ok: false, error: 'COURSE_REQUIRED' });
+        ev = matches[0] ? await eventsRepo.findPendingByEditionNumber(editionNumber, matches[0].courseSlug) : null;
+      } else {
+        ev = await eventsRepo.findPendingByEditionNumber(editionNumber, courseSlug);
+      }
       if (!ev) {
         const existing = await eventsRepo.findByEditionNumberLean(editionNumber, courseSlug);
         if (existing && (existing.status === 'published' || existing.status === 'corrected')) {
@@ -522,7 +545,7 @@ export function createFieldRoutes(deps = {}) {
     const finishers = Array.isArray(ev?.finishers) ? ev.finishers : [];
     const userIds = [...new Set(finishers.map((f) => f && f.user).filter(Boolean).map((id) => String(id)))];
     const users = userIds.length ? await usersRepo.findByIdsWithEmail(userIds) : [];
-    const base = String((process.env.APP_BASE_URL || process.env.BASE_URL || '')).replace(/\/+$/, '');
+    const base = String((env.APP_BASE_URL || env.BASE_URL || '')).replace(/\/+$/, '');
     const date = new Date(ev.date).toISOString().slice(0, 10);
     const resultsUrl = base ? `${base}/5k-verde/results/${date}/` : `/5k-verde/results/${date}/`;
     const recipients = (users || []).filter((u) => u && u.email).map((u) => ({
@@ -684,7 +707,8 @@ export function createFieldRoutes(deps = {}) {
     try {
       const db = getFiveKDb();
       if (!db) return res.status(503).json({ ok: false, error: 'DB_NOT_READY' });
-      const names = ['fivek_verde_users', 'fivek_verde_events', 'fivek_verde_news_posts', 'fivek_verde_site_status', 'fivek_verde_audit_logs', 'fivek_verde_rate_limits'];
+      // Rate-limit keys contain client IPs and are ephemeral, so they are not exported.
+      const names = ['fivek_verde_users', 'fivek_verde_events', 'fivek_verde_event_statuses', 'fivek_verde_news_posts', 'fivek_verde_site_status', 'fivek_verde_audit_logs'];
       const out = { exportedAt: new Date().toISOString(), app: '5k-la-vuelta-verde', collections: {} };
       for (const name of names) {
         const docs = await db.collection(name).find({}).toArray();

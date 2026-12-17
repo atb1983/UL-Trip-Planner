@@ -14,6 +14,7 @@ import { courseConfigSchema } from '../schemas/course-config.schemas.mjs';
 import { nextMilestone, milestone } from '../services/stats.service.mjs';
 import { isValidCalendarDate } from '../schemas/sync.schemas.mjs';
 import { newsRepo } from '../repositories/news.repo.mjs';
+import { FiveKVerdeEventStatus } from '../models/FiveKVerdeEventStatus.mjs';
 import { getFiveKReadyState } from '../db.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -101,6 +102,17 @@ function eventDetailDto(ev) {
       userTotalRunsAtEvent: f.userTotalRunsAtEvent || 0,
     })),
   };
+}
+
+async function eventWithDateStatus(ev) {
+  if (!ev) return ev;
+  const date = new Date(ev.date).toISOString().slice(0, 10);
+  const courseSlug = String(ev.courseSlug || 'ciudad-real-playa-park').toLowerCase();
+  const record = await FiveKVerdeEventStatus.findOne({ courseSlug, eventDate: date }).lean().catch(() => null);
+  const eventState = ev.publicStatus && ev.publicStatus !== 'normal' ? ev.publicStatus : '';
+  const state = eventState || record?.state || 'normal';
+  const message = eventState ? (ev.publicStatusMessage || '') : (record?.state && record.state !== 'normal' ? (record.message || '') : '');
+  return { ...ev, publicStatus: state, publicStatusMessage: state === 'normal' ? '' : message };
 }
 
 export function runnerDto(u) {
@@ -252,7 +264,7 @@ export function createPublicRoutes(deps = {}) {
   router.get('/results/latest', async (req, res) => {
     try {
       const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase();
-      const ev = await eventsRepo.findLatestLean(courseSlug);
+      const ev = await eventWithDateStatus(await eventsRepo.findLatestLean(courseSlug));
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       res.json({ ok: true, event: eventDetailDto(ev) });
     } catch {
@@ -267,11 +279,30 @@ export function createPublicRoutes(deps = {}) {
       const start = new Date(date + 'T00:00:00.000Z');
       const end = new Date(date + 'T23:59:59.999Z');
       const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase();
-      const ev = await eventsRepo.findByDateRange(start, end, courseSlug);
+      const ev = await eventWithDateStatus(await eventsRepo.findByDateRange(start, end, courseSlug));
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       res.json({ ok: true, event: eventDetailDto(ev) });
     } catch {
       res.status(500).json({ ok: false, error: 'RESULT_FAILED' });
+    }
+  });
+
+  // Public status for a course and date, even when no event exists yet.
+  router.get('/event-status', async (req, res) => {
+    try {
+      const date = String(req.query?.date || '');
+      if (!isValidCalendarDate(date)) return res.status(400).json({ ok: false, error: 'INVALID_DATE' });
+      const courseSlug = String(req.query?.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
+      const start = new Date(date + 'T00:00:00.000Z');
+      const end = new Date(date + 'T23:59:59.999Z');
+      const ev = await eventsRepo.findByDateRange(start, end, courseSlug);
+      const record = await FiveKVerdeEventStatus.findOne({ courseSlug, eventDate: date }).lean().catch(() => null);
+      const eventState = ev?.publicStatus && ev.publicStatus !== 'normal' ? ev.publicStatus : '';
+      const state = eventState || record?.state || 'normal';
+      const message = eventState ? (ev.publicStatusMessage || '') : (record?.state && record.state !== 'normal' ? (record.message || '') : '');
+      res.json({ ok: true, status: { courseSlug, date, state, message: state === 'normal' ? '' : message } });
+    } catch {
+      res.status(500).json({ ok: false, error: 'STATUS_FAILED' });
     }
   });
 
@@ -280,7 +311,7 @@ export function createPublicRoutes(deps = {}) {
       const editionNumber = Number(req.params.editionNumber);
       if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
       const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase();
-      const ev = await eventsRepo.findPublishedByEditionNumberLean(editionNumber, courseSlug);
+      const ev = await eventWithDateStatus(await eventsRepo.findPublishedByEditionNumberLean(editionNumber, courseSlug));
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       res.json({ ok: true, event: eventDetailDto(ev) });
     } catch {

@@ -56,3 +56,28 @@ test('recalcStatsFromEvents recomputes PB/first-timer/positions deterministicall
   assert.equal(u2.pbSeconds, 1200);
   assert.equal(u2.bestPosition, 1);
 });
+
+test('recalcStatsFromEvents refreshes PB and runner snapshots for corrected events', () => {
+  const users = [
+    { _id: 'u1', runnerId: 'A1', firstName: 'Ana', lastName: 'New', showFullName: true, gender: 'Female', birthYear: 1990, club: 'Club A' },
+  ];
+  const events = [
+    {
+      editionNumber: 1,
+      date: '2026-06-13T08:00:00.000Z',
+      distanceKm: 5,
+      status: 'corrected',
+      finishers: [
+        { position: 1, user: 'u1', runnerIdSnapshot: 'A1', displayNameSnapshot: 'Old Name', timeSeconds: 1100, isPB: false, isFirstTimer: false },
+      ],
+    },
+  ];
+  const out = recalcStatsFromEvents({ events, users });
+  const f = out.events[0].finishers[0];
+  assert.equal(f.isFirstTimer, true);
+  assert.equal(f.isPB, false);
+  assert.equal(f.userCurrentPBSeconds, 1100);
+  assert.equal(f.userTotalRunsAtEvent, 1);
+  assert.equal(f.displayNameSnapshot, 'Ana New');
+  assert.equal(users[0].pbSeconds, 1100);
+});
