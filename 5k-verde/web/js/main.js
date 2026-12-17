@@ -1896,6 +1896,11 @@ function showFieldStatus(text) {
   const draftMsg = $('draft-msg'); if (draftMsg) draftMsg.textContent = text;
 }
 
+function scrollToArrivalRow(position) {
+  const row = document.querySelector(`[data-remove-pos="${CSS.escape(String(position))}"]`)?.closest('tr');
+  if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 function addFinisher(runnerId, tokenCode) {
   const d = loadDraft();
   const nextPos = d.finishers.length + 1;
@@ -1907,6 +1912,8 @@ function addFinisher(runnerId, tokenCode) {
   renderDraft();
   const label = runnerId ? ` · ${runnerId}` : ' · Pendiente de asignar';
   showFieldStatus(`Llegada #${nextPos} · Total ${fmtTime(timeSeconds)} · Parcial ${fmtTime(split)}${label}.`);
+  scrollToArrivalRow(nextPos);
+  return { position: nextPos };
 }
 
 function assignArrival(runnerId, tokenCode) {
@@ -1918,6 +1925,7 @@ function assignArrival(runnerId, tokenCode) {
   renderDraft();
   const { position, timeSeconds, splitSeconds } = result.assigned;
   showFieldStatus(`Llegada #${position} asignada a ${runnerId} · Total ${fmtTime(timeSeconds)} · Parcial ${fmtTime(splitSeconds)}.`);
+  scrollToArrivalRow(position);
   return result.assigned;
 }
 
