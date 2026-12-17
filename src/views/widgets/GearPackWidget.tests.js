@@ -26854,7 +26854,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the queued card rebuild paints the row from the committed store');
   });
 
-  await tester.group('Edit Pack modal row toggle patches only its category group (2026-12-17)', (t) => {
+  await tester.group('row toggle patches only its category group (2026-12-17)', (t) => {
     const sb = buildSandbox({
       gear: [
         { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
@@ -26866,7 +26866,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     sb.sandbox.window.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountGearPackWidget(slot, { forceEdit: true });
+    sb.sandbox.window.mountGearPackWidget(slot);
     const beforeHtml = String(slot._innerHTML);
     const builtCalls = [];
     const replacements = [];
@@ -26911,9 +26911,11 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the group is rebuilt from the committed checklist');
     t.assert(replacements.length === 1 && replacements[0].next === newGroup,
       'the old group node is replaced in place');
+    t.assert(slot.__gpPatchedSinceMount === true,
+      'the card records that its summary overlay needs a refresh before opening');
     for (let drain = 0; drain < 4 && frames.length; drain++) frames.shift()();
     t.assert(slot._innerHTML === beforeHtml,
-      'the modal canvas does not queue a full card re-mount');
+      'the card does not queue a full card re-mount');
   });
 
   await tester.group('the autofill offer scan runs only when the sheet opens (2026-12-17)', (t) => {
