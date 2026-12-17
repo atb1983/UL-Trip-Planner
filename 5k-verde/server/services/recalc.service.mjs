@@ -52,7 +52,9 @@ export function recalcStatsFromEvents({ events, users }) {
         f.genderTotal = null;
       }
       if (!frozen) f.ageGroupSnapshot = u ? ageGroup(gender, u.birthYear, ev.date, ev.timezone) : (f.ageGroupSnapshot || '');
-      f.ageGrade = (!frozen && u) ? ageGradePercent(gender, u.birthYear, ev.date, f.timeSeconds, ev.timezone) : (f.ageGrade ?? null);
+      const computedAgeGrade = u ? ageGradePercent(gender, u.birthYear, ev.date, f.timeSeconds, ev.timezone) : null;
+      const storedAgeGrade = (typeof f.ageGrade === 'number' && Number.isFinite(f.ageGrade) && f.ageGrade > 0 && f.ageGrade <= 150) ? f.ageGrade : null;
+      f.ageGrade = (!frozen && u) ? computedAgeGrade : (storedAgeGrade ?? computedAgeGrade);
       if (!frozen) f.clubSnapshot = u?.club || '';
       f.paceSecondsPerKm = pacePerKm(f.timeSeconds, ev.distanceKm || 5);
       if (u) {
