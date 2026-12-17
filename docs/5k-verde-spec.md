@@ -88,7 +88,7 @@ Evento/recorrido de referencia actual: **Ciudad Real - Playa Park** (una vuelta,
 | Capa | Tecnología | Notas |
 |---|---|---|
 | Runtime / backend | Node.js + Express (Trip Dialed) | Router dedicado en `/5k-verde` y `/api/5k-verde`. Rutas finas; la lógica va en servicios. |
-| Base de datos | MongoDB Atlas + Mongoose | Colecciones aisladas: `fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`. |
+| Base de datos | MongoDB Atlas + Mongoose | Base de datos propia `5k-verde` (configurable con `FIVEK_VERDE_MONGO_DB`), separada de Trip Dialed. Colecciones: `fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`. |
 | Cliente de campo / Android | Web responsive + Capacitor Android (opcional) | Mismo flujo; Capacitor añade cámara/háptica/almacenamiento nativo. Primero MVP web. |
 | Auth de usuario | Cookie `HttpOnly` con token firmado HMAC-SHA256 + `bcrypt` | Login con `runnerId` + contraseña. Cookie `5kverde_session` (`sameSite=lax`, `secure` en producción, 30 días). No es un JWT estándar; no requiere `jsonwebtoken`. Token de reset aleatorio, hasheado en BD, TTL 1 h, un solo uso. |
 | Acceso voluntario/admin | PIN de voluntario y PIN de admin separados | El PIN se canjea por token de campo HMAC de corta vida (`scope=volunteer|admin`, 12 h). Comparación en tiempo constante, rate limit y auditoría. |

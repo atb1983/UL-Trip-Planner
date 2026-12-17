@@ -15,6 +15,7 @@ Recorrido actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km por caminos
 
 - Web: `/5k-verde`
 - API: `/api/5k-verde`
+- Base de datos MongoDB: `5k-verde` (separada de Trip Dialed; configurable con `FIVEK_VERDE_MONGO_DB`)
 - Colecciones: `fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`, `fivek_verde_rate_limits` (opcional)
 - Env: `FIVEK_VERDE_*` (ver spec §11)
 - QR: `5KVERDE:<runnerId>` (SVG/PNG en `/me`; pase Apple Wallet `.pkpass` y enlace Google Wallet si hay credenciales configuradas)
@@ -24,6 +25,13 @@ Recorrido actual: **Ciudad Real - Playa Park** (una vuelta, ~5,02 km por caminos
 
 ```bash
 node --test 5k-verde/server/*.tests.mjs 5k-verde/server/routes/*.tests.mjs 5k-verde/server/services/*.tests.mjs 5k-verde/server/schemas/*.tests.mjs 5k-verde/server/middleware/*.tests.mjs 5k-verde/server/repositories/*.tests.mjs 5k-verde/web/js/*.tests.mjs
+```
+
+Migración de datos existentes a la base propia `5k-verde`:
+
+```bash
+node 5k-verde/scripts/migrate-to-own-db.mjs --mongo "$MONGO_URI" --source-db trip-planner --dry-run
+node 5k-verde/scripts/migrate-to-own-db.mjs --mongo "$MONGO_URI" --source-db trip-planner
 ```
 
 Runbook de despliegue y operación: `docs/runbooks/5k-verde.md`.

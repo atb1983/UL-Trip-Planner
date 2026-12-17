@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { getFiveKConnection } from '../db.mjs';
 
 const schema = new mongoose.Schema({
   _id: { type: String, required: true },
@@ -8,4 +9,5 @@ const schema = new mongoose.Schema({
 
 schema.index({ resetAt: 1 }, { expireAfterSeconds: 0 });
 
-export const FiveKVerdeRateLimit = mongoose.models.FiveKVerdeRateLimit || mongoose.model('FiveKVerdeRateLimit', schema, 'fivek_verde_rate_limits');
+const fiveKConnection = getFiveKConnection();
+export const FiveKVerdeRateLimit = fiveKConnection.models.FiveKVerdeRateLimit || fiveKConnection.model('FiveKVerdeRateLimit', schema, 'fivek_verde_rate_limits');

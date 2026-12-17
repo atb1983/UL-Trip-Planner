@@ -14,7 +14,9 @@ import { logFiveKEvent } from '../services/log.service.mjs';
 import { seedSimulatedRunners } from '../services/simulate.service.mjs';
 import { newsRepo } from '../repositories/news.repo.mjs';
 import { buildResultsReadyEmail } from '../services/email.service.mjs';
-import mongoose from 'mongoose';
+import { FiveKVerdeEventStatus } from '../models/FiveKVerdeEventStatus.mjs';
+import { FiveKVerdeEvent } from '../models/FiveKVerdeEvent.mjs';
+import { getFiveKDb } from '../db.mjs';
 
 const verifyPinSchema = z.object({
   pin: z.string().min(1).max(100),
@@ -522,7 +524,7 @@ export function createFieldRoutes(deps = {}) {
 
   router.get('/admin/backup', requireAdminFieldAuth, adminLimit, async (_req, res) => {
     try {
-      const db = mongoose.connection?.db;
+      const db = getFiveKDb();
       if (!db) return res.status(503).json({ ok: false, error: 'DB_NOT_READY' });
       const names = ['fivek_verde_users', 'fivek_verde_events', 'fivek_verde_news_posts', 'fivek_verde_site_status', 'fivek_verde_audit_logs', 'fivek_verde_rate_limits'];
       const out = { exportedAt: new Date().toISOString(), app: '5k-la-vuelta-verde', collections: {} };

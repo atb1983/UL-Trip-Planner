@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import mongoose from 'mongoose';
+import { connectFiveKDatabase, getFiveKDb, disconnectFiveKDatabase } from './db.mjs';
 import { FiveKVerdeUser } from './models/FiveKVerdeUser.mjs';
 import { FiveKVerdeEvent } from './models/FiveKVerdeEvent.mjs';
 import { FiveKVerdeAuditLog } from './models/FiveKVerdeAuditLog.mjs';
@@ -22,7 +22,7 @@ let connected = false;
 test.before(async () => {
   if (!uri) return;
   const dbName = `fivek_verde_test_${process.pid}_${Date.now()}`;
-  await mongoose.connect(uri, { dbName });
+  await connectFiveKDatabase(uri, { FIVEK_VERDE_MONGO_DB: dbName });
   await Promise.all([
     FiveKVerdeUser.init(),
     FiveKVerdeEvent.init(),
@@ -35,10 +35,11 @@ test.after(async () => {
   if (!connected) return;
   try {
     // Atlas test users may not be allowed to drop a database; clear test documents instead.
-    const collections = await mongoose.connection.db.collections();
+    const db = getFiveKDb();
+    const collections = db ? await db.collections() : [];
     await Promise.all(collections.map((collection) => collection.deleteMany({})));
   } finally {
-    await mongoose.disconnect();
+    await disconnectFiveKDatabase();
   }
 });
 

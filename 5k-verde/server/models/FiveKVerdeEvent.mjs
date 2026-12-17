@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { getFiveKConnection } from '../db.mjs';
 
 const finisherSchema = new mongoose.Schema({
   position: { type: Number, required: true, min: 1 },
@@ -44,4 +45,5 @@ const schema = new mongoose.Schema({
 schema.index({ courseSlug: 1, editionNumber: 1 }, { unique: true });
 schema.index({ date: -1, editionNumber: -1 });
 
-export const FiveKVerdeEvent = mongoose.models.FiveKVerdeEvent || mongoose.model('FiveKVerdeEvent', schema, 'fivek_verde_events');
+const fiveKConnection = getFiveKConnection();
+export const FiveKVerdeEvent = fiveKConnection.models.FiveKVerdeEvent || fiveKConnection.model('FiveKVerdeEvent', schema, 'fivek_verde_events');
