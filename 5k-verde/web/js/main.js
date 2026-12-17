@@ -569,7 +569,7 @@ async function loadCourse() {
     }
     const rows = resultsData.results || [];
     if (historyBody) {
-      historyBody.innerHTML = rows.length ? `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Event #</th><th>Fecha</th><th>Finishers</th><th>Voluntarios</th><th>Primer hombre</th><th>Primera mujer</th></tr></thead><tbody>${rows.map((ev)=>{ const date=String(ev.date).slice(0,10); const male=ev.maleFirstFinisher?`${esc(ev.maleFirstFinisher.name)} ${fmtTime(ev.maleFirstFinisher.timeSeconds)}`:'—'; const female=ev.femaleFirstFinisher?`${esc(ev.femaleFirstFinisher.name)} ${fmtTime(ev.femaleFirstFinisher.timeSeconds)}`:'—'; return `<tr><td><a href="/5k-verde/results/${esc(date)}/">#${ev.editionNumber}</a></td><td>${esc(fmtDate(ev.date))}</td><td>${ev.finishersCount}</td><td>${ev.volunteersCount}</td><td>${male}</td><td>${female}</td></tr>`; }).join('')}</tbody></table></div>` : '<p>No hay eventos todavía.</p>';
+      historyBody.innerHTML = rows.length ? `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Quedada #</th><th>Fecha</th><th>Finishers</th><th>Voluntarios</th><th>Primer hombre</th><th>Primera mujer</th></tr></thead><tbody>${rows.map((ev)=>{ const date=String(ev.date).slice(0,10); const male=ev.maleFirstFinisher?`${esc(ev.maleFirstFinisher.name)} ${fmtTime(ev.maleFirstFinisher.timeSeconds)}`:'—'; const female=ev.femaleFirstFinisher?`${esc(ev.femaleFirstFinisher.name)} ${fmtTime(ev.femaleFirstFinisher.timeSeconds)}`:'—'; return `<tr><td><a href="/5k-verde/results/${esc(date)}/">#${ev.editionNumber}</a></td><td>${esc(fmtDate(ev.date))}</td><td>${ev.finishersCount}</td><td>${ev.volunteersCount}</td><td>${male}</td><td>${female}</td></tr>`; }).join('')}</tbody></table></div>` : '<p>No hay eventos todavía.</p>';
     }
     if (latestBody) {
       const ev = rows[0];
@@ -2540,9 +2540,9 @@ function bindField() {
   });
   $('event-new')?.addEventListener('click', async () => {
     const ok = await showDialog({
-      title: 'Crear nuevo evento',
+      title: 'Crear nueva quedada',
       message: 'Se archivará este borrador en pantalla y se creará uno nuevo limpio. Los resultados ya enviados no se borran del servidor.',
-      confirmText: 'Crear nuevo evento',
+      confirmText: 'Crear nueva quedada',
       cancelText: 'Cancelar',
     });
     if (!ok) return;
@@ -2569,7 +2569,7 @@ function bindField() {
     const count = Array.isArray(d.finishers) ? d.finishers.length : 0;
     const ok = await showDialog({
       title: 'Borrar borrador',
-      message: `Se borrará de este dispositivo el borrador actual: datos del evento, ${count} llegada(s), cronómetro y paquete de revisión. No borra resultados ya publicados en el servidor. Esta acción no se puede deshacer.`,
+      message: `Se borrará de este dispositivo el borrador actual: datos de la quedada, ${count} llegada(s), cronómetro y paquete de revisión. No borra resultados ya publicados en el servidor. Esta acción no se puede deshacer.`,
       confirmText: 'Borrar borrador',
       cancelText: 'Cancelar',
       danger: true,
@@ -2793,9 +2793,9 @@ function bindField() {
   if (simulateBtn) {
     simulateBtn.addEventListener('click', async () => {
       const ok = await showDialog({
-        title: 'Simular evento completado',
-        message: 'Se reemplazará el borrador actual por 8 corredores ficticios (SIM01–SIM08) con perfiles de prueba: género, edad, categoría, club, marcas y hitos. Después podrás revisar edición, fecha y recorrido antes de subir el evento.',
-        confirmText: 'Simular evento',
+        title: 'Simular quedada completada',
+        message: 'Se reemplazará el borrador actual por 8 participantes ficticios (SIM01–SIM08) con perfiles de prueba: género, edad, categoría, club, marcas e hitos. Después podrás revisar edición, fecha y recorrido antes de subir la quedada.',
+        confirmText: 'Simular quedada',
         danger: true,
       });
       if (!ok) return;
@@ -2824,9 +2824,9 @@ function bindField() {
         return;
       }
       const ok = await showDialog({
-        title: `Eliminar evento simulado #${edition}`,
-        message: `Se eliminará la edición simulada #${edition} y se recalcularán las estadísticas. Solo se permite borrar eventos simulados. Esta acción no se puede deshacer.`,
-        confirmText: 'Eliminar evento simulado',
+        title: `Eliminar quedada simulada #${edition}`,
+        message: `Se eliminará la edición simulada #${edition} y se recalcularán las estadísticas. Solo se permite borrar quedadas simuladas. Esta acción no se puede deshacer.`,
+        confirmText: 'Eliminar quedada simulada',
         danger: true,
       });
       if (!ok) return;
@@ -2841,10 +2841,10 @@ function bindField() {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           const err = data.error === 'ONLY_SIMULATED_EVENT_DELETE_ALLOWED'
-            ? 'Solo se pueden eliminar eventos simulados. Este evento no es simulado.'
+            ? 'Solo se pueden eliminar quedadas simuladas. Esta quedada no es simulada.'
             : data.error === 'NOT_FOUND'
               ? `No se encontró la edición #${edition}.`
-              : 'No se pudo eliminar el evento.';
+              : 'No se pudo eliminar la quedada.';
           if (msg) msg.textContent = err;
           return;
         }
@@ -2852,7 +2852,7 @@ function bindField() {
         await loadAdminSimEvents();
         await loadAuditLogs();
       } catch {
-        if (msg) msg.textContent = 'No se pudo eliminar el evento. Comprueba la conexión.';
+        if (msg) msg.textContent = 'No se pudo eliminar la quedada. Comprueba la conexión.';
       } finally {
         deleteSimEventBtn.disabled = false;
       }
@@ -2940,7 +2940,7 @@ function bindField() {
       const editionNumber = editionRaw ? Number(editionRaw) : null;
       const state = $('event-status-state')?.value || 'normal';
       const message = $('event-status-message')?.value || '';
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) { if (msg) msg.textContent = 'Selecciona la fecha del evento.'; return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) { if (msg) msg.textContent = 'Selecciona la fecha de la quedada.'; return; }
       try {
         eventStatusSave.disabled = true;
         const csrf = await getCsrf();
@@ -2952,13 +2952,13 @@ function bindField() {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          if (msg) msg.textContent = 'No se pudo guardar el estado del evento.';
+          if (msg) msg.textContent = 'No se pudo guardar el estado de la quedada.';
           return;
         }
-        if (msg) msg.textContent = `Estado del evento ${eventDate} guardado.`;
+        if (msg) msg.textContent = `Estado de la quedada ${eventDate} guardado.`;
         await loadAdminSimEvents();
       } catch {
-        if (msg) msg.textContent = 'No se pudo guardar el estado del evento.';
+        if (msg) msg.textContent = 'No se pudo guardar el estado de la quedada.';
       } finally {
         eventStatusSave.disabled = false;
       }
