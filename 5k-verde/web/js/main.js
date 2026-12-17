@@ -3188,7 +3188,7 @@ function bindField() {
       const renderPendingTable = (target) => {
         if (!target) return;
         if (!events.length) { target.innerHTML = '<p class="vk-help">No hay pendientes.</p>'; return; }
-        target.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Edición</th><th>Fecha</th><th>Recorrido</th><th>Llegadas</th><th>Enviado por</th><th></th></tr></thead><tbody>${events.map((ev) => `<tr><td>#${esc(ev.editionNumber)}</td><td>${esc(fmtDate(ev.date))}</td><td>${esc(ev.locationName || ev.courseSlug || '')}</td><td>${Number(ev.finishersCount)||0}</td><td>${esc(ev.recordedByRunnerId || '—')}</td><td><button class="vk-btn vk-btn-primary" type="button" data-approve-edition="${esc(ev.editionNumber)}" data-approve-course="${esc(ev.courseSlug || '')}">Aprobar y publicar</button></td></tr>`).join('')}</tbody></table></div>`;
+        target.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Edición</th><th>Fecha</th><th>Recorrido</th><th>Llegadas</th><th>Enviado por</th><th></th></tr></thead><tbody>${events.map((ev) => `<tr><td>#${esc(ev.editionNumber)}</td><td>${esc(fmtDate(ev.date))}</td><td>${esc(ev.locationName || ev.courseSlug || '')}</td><td>${Number(ev.finishersCount)||0}</td><td>${esc(ev.recordedByRunnerId || '—')}</td><td><div class="vk-actions" style="gap:.4rem;"><button class="vk-btn vk-btn--sm" type="button" data-review-pending="${esc(ev.editionNumber)}">Revisar</button><button class="vk-btn vk-btn--sm vk-btn-primary" type="button" data-approve-edition="${esc(ev.editionNumber)}" data-approve-course="${esc(ev.courseSlug || '')}">Aprobar</button></div></td></tr>`).join('')}</tbody></table></div>`;
       };
       if (inline) {
         inline.dataset.hasPending = events.length ? '1' : '0';
@@ -3201,7 +3201,14 @@ function bindField() {
         }
       }
       renderPendingTable(host);
-      const bindApprove = (root) => root && root.querySelectorAll('[data-approve-edition]').forEach((btn) => btn.addEventListener('click', async () => {
+      const bindApprove = (root) => {
+        if (!root) return;
+        root.querySelectorAll('[data-review-pending]').forEach((btn) => btn.addEventListener('click', () => {
+          document.querySelector('[data-admin-tab="publish"]')?.click();
+          $('admin-publish-open-review')?.click();
+          setTimeout(() => $('admin-publish-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+        }));
+        root.querySelectorAll('[data-approve-edition]').forEach((btn) => btn.addEventListener('click', async () => {
         const editionNumber = Number(btn.getAttribute('data-approve-edition'));
         const courseSlug = btn.getAttribute('data-approve-course') || adminCourseSlug() || '';
         const ok = await showDialog({
@@ -3233,6 +3240,7 @@ function bindField() {
           btn.disabled = false;
         }
       }));
+      };
       bindApprove(host);
       bindApprove(inline?.querySelector('#admin-pending-inline-list'));
     } catch (err) {
