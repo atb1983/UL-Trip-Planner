@@ -1493,6 +1493,8 @@ function applyEventMode(d) {
     // Only show when published/approved by admin (not just submitted for review).
     resultsLink.hidden = !d.publishedAt;
   }
+  const newBtn = $('event-new');
+  if (newBtn) newBtn.hidden = !submitted;
   document.querySelectorAll('[data-clear-draft]').forEach((btn) => { btn.hidden = locked; });
   const resetBtn = $('sw-reset');
   if (resetBtn) resetBtn.hidden = locked;
@@ -1502,6 +1504,10 @@ function applyEventMode(d) {
   if (lapBtn) lapBtn.hidden = locked;
   const goAssign = $('sw-go-assign');
   if (goAssign) goAssign.hidden = locked;
+  if (submitted && !isAdminField()) {
+    const pub = $('publish-panel');
+    if (pub && pub.hidden) setFieldSubTab('publish');
+  }
 }
 
 function renderEventSetup(d) {
@@ -1919,17 +1925,19 @@ function updateFieldStepper(draft) {
   const hasFinishers = Array.isArray(d.finishers) && d.finishers.length > 0;
   const synced = !!d.lastSyncedAt && !d.pendingSync;
   const pending = Array.isArray(d.finishers) ? d.finishers.filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length : 0;
-  const arrivalsDone = !!d.arrivalsCompleted || !!d.lastSyncedAt || !!d.submittedForReviewAt;
+  const submitted = isDraftSubmitted(d);
+  const lockedForUser = isDraftLockedForVolunteer(d);
+  const arrivalsDone = !!d.arrivalsCompleted || submitted;
   const activeSub = !confirmed ? 1 : (!hasFinishers ? 2 : ((pending > 0 && !arrivalsDone) ? 3 : 4));
   const stepHints = { 1: 'Recorrido y edición', 2: 'Marca llegadas', 3: 'QR o ID', 4: 'Revisar y subir' };
   document.querySelectorAll('[data-step]').forEach((el) => {
     const n = Number(el.dataset.step);
-    const locked = (n > 1 && !confirmed) || (n === 4 && !hasFinishers);
+    const locked = (n > 1 && !confirmed) || (n === 4 && !hasFinishers) || (lockedForUser && (n === 2 || n === 3));
     const done = !locked && (
       n < activeSub ||
       (n === 2 && hasFinishers) ||
       (n === 3 && arrivalsDone) ||
-      (n === 4 && !!d.lastSyncedAt)
+      (n === 4 && submitted)
     );
     el.classList.toggle('is-done', done);
     el.classList.toggle('is-locked', locked);
@@ -2280,9 +2288,24 @@ function bindField() {
   });
   $('event-edit')?.addEventListener('click', () => {
     const nd = loadDraft();
+    if (isDraftLockedForVolunteer(nd)) return;
     nd.eventConfirmed = false;
     saveDraft(nd);
     renderDraft();
+  });
+  $('event-new')?.addEventListener('click', async () => {
+    const ok = await showDialog({
+      title: 'Crear nuevo evento',
+      message: 'Se archivará este borrador en pantalla y se creará uno nuevo limpio. Los resultados ya enviados no se borran del servidor.',
+      confirmText: 'Crear nuevo evento',
+      cancelText: 'Cancelar',
+    });
+    if (!ok) return;
+    localStorage.removeItem(DRAFT_KEY);
+    localStorage.removeItem(SW_KEY);
+    resetStopwatch();
+    renderDraft();
+    setFieldSubTab('timer');
   });
   $('manual-add')?.addEventListener('click', () => {
     const runnerId = $('manual-runner')?.value?.trim() || '';
