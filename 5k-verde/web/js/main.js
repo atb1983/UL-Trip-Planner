@@ -1915,6 +1915,35 @@ let swStart = 0;
 let swElapsed = 0;
 let swTimer = null;
 const SW_KEY = '5k_verde_stopwatch_v1';
+
+function playBeep(kind = 'tap') {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = playBeep.ctx || (playBeep.ctx = new Ctx());
+    if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    const now = ctx.currentTime;
+    const presets = {
+      start: { f: 880, dur: 0.12, type: 'sine', gain: 0.07 },
+      pause: { f: 440, dur: 0.12, type: 'sine', gain: 0.06 },
+      arrival: { f: 1200, dur: 0.09, type: 'square', gain: 0.04 },
+      assign: { f: 740, dur: 0.08, type: 'sine', gain: 0.06 },
+      reset: { f: 220, dur: 0.16, type: 'triangle', gain: 0.05 },
+      done: { f: 660, dur: 0.14, type: 'sine', gain: 0.06 },
+    };
+    const p = presets[kind] || presets.start;
+    o.type = p.type;
+    o.frequency.setValueAtTime(p.f, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(p.gain, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + p.dur);
+    o.start(now);
+    o.stop(now + p.dur + 0.02);
+  } catch {}
+}
 function swFormat(ms) { const total = Math.floor(ms/1000); const m = Math.floor(total/60); const s = total%60; return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; }
 function swTick() { const el = $('stopwatch'); if (el) el.textContent = swFormat(swElapsed + (swStart ? Date.now() - swStart : 0)); }
 function swCurrentSeconds() { return Math.max(0, Math.round((swElapsed + (swStart ? Date.now() - swStart : 0)) / 1000)); }
@@ -1956,6 +1985,7 @@ function resetStopwatch() {
   const btn = $('sw-start'); if (btn) btn.textContent = 'Iniciar';
   swTick();
   saveStopwatchState();
+  playBeep('reset');
   const splitEl = $('sw-split'); if (splitEl) splitEl.textContent = 'Cronómetro reiniciado. Sin llegadas nuevas.';
 }
 
@@ -1980,6 +2010,7 @@ function addFinisher(runnerId, tokenCode) {
   renderDraft();
   const label = runnerId ? ` · ${runnerId}` : ' · Pendiente de asignar';
   showFieldStatus(`Llegada #${nextPos} · Total ${fmtTime(timeSeconds)} · Parcial ${fmtTime(split)}${label}.`);
+  playBeep('arrival');
   scrollToArrivalRow(nextPos);
   return { position: nextPos };
 }
@@ -1993,6 +2024,7 @@ function assignArrival(runnerId, tokenCode) {
   renderDraft();
   const { position, timeSeconds, splitSeconds } = result.assigned;
   showFieldStatus(`Llegada #${position} asignada a ${runnerId} · Total ${fmtTime(timeSeconds)} · Parcial ${fmtTime(splitSeconds)}.`);
+  playBeep('assign');
   scrollToArrivalRow(position);
   return result.assigned;
 }
@@ -2209,11 +2241,13 @@ function bindField() {
         swStart = 0;
         $('sw-start').textContent = 'Continuar';
         if (swTimer) { clearInterval(swTimer); swTimer = null; }
+        playBeep('pause');
       } else {
         swStart = Date.now();
         $('sw-start').textContent = 'Pausar';
         if (swTimer) clearInterval(swTimer);
         swTimer = setInterval(swTick, 250);
+        playBeep('start');
       }
       swTick();
       saveStopwatchState();
