@@ -1864,6 +1864,36 @@ function bindField() {
     });
   }
 
+  const newsManualPublish = $('news-manual-publish');
+  if (newsManualPublish) {
+    newsManualPublish.addEventListener('click', async () => {
+      const msg = $('news-manual-msg');
+      const title = ($('news-manual-title')?.value || '').trim();
+      const body = ($('news-manual-body')?.value || '').trim();
+      if (!title) { if (msg) msg.textContent = 'Escribe un título.'; return; }
+      try {
+        newsManualPublish.disabled = true;
+        const csrf = await getCsrf();
+        const res = await fetch('/api/5k-verde/admin/news', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+          body: JSON.stringify({ title, body, kind: 'notice', courseSlug: adminCourseSlug(), published: true }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { if (msg) msg.textContent = 'No se pudo publicar la noticia.'; return; }
+        const t = $('news-manual-title'); if (t) t.value = '';
+        const b = $('news-manual-body'); if (b) b.value = '';
+        if (msg) msg.textContent = 'Noticia publicada.';
+        await loadAdminNews();
+      } catch {
+        if (msg) msg.textContent = 'No se pudo publicar la noticia.';
+      } finally {
+        newsManualPublish.disabled = false;
+      }
+    });
+  }
+
   const newsReportGenerate = $('news-report-generate');
   if (newsReportGenerate) {
     newsReportGenerate.addEventListener('click', async () => {
