@@ -408,6 +408,38 @@ assert(packedNames && packedNames.length === 2 && packedNames[0] === 'Tent' && p
   'Pack All delegates the deduplicated visible-row universe to the canonical adapter');
 assert(confirmed === 1 && refreshes === 3,
   'footer actions delegate mutations and refresh the modal after pack, unpack, and confirm');
+// A host that patched the checklist canvas in place owns the footer refresh and
+// returns `true`; the footer must not re-mount the whole canvas again.
+let uRefreshes = 0;
+let uPackCalls = 0;
+let uUnpackCalls = 0;
+let uUnpackHandled = true;
+const uFooter = makeFooterNode(['Tent', 'Stove']);
+context.renderGearPackEditFooter(uFooter, {
+  progress() { return { packed: 1, total: 2, pct: 50 }; },
+  packedKeys() { return { tent: true }; },
+  packedHas(keys, name) { return String(name).toLowerCase() === 'tent'; },
+  norm(value) { return String(value).toLowerCase(); },
+  confirmState() { return { packedComplete: false }; },
+  t(key, fallback) { return fallback; },
+  tFormat(key, fallback, vars) {
+    let value = fallback;
+    Object.keys(vars || {}).forEach((name) => { value = value.split('{' + name + '}').join(String(vars[name])); });
+    return value;
+  },
+  icon(name, className) { return '<i class="' + className + '">' + name + '</i>'; },
+  onPackAll() { uPackCalls++; return true; },
+  onUnpackAll() { uUnpackCalls++; return uUnpackHandled; },
+  refresh() { uRefreshes++; },
+});
+uFooter.controls['[data-gw-pack-all]'].fn({ stopPropagation() {} });
+uFooter.controls['[data-gw-unpack-all]'].fn({ stopPropagation() {} });
+assert(uPackCalls === 1 && uUnpackCalls === 1 && uRefreshes === 0,
+  'handled pack/unpack presses skip the footer canvas refresh');
+uUnpackHandled = false;
+uFooter.controls['[data-gw-unpack-all]'].fn({ stopPropagation() {} });
+assert(uUnpackCalls === 2 && uRefreshes === 1,
+  'an unhandled unpack press keeps the full canvas refresh');
 // ── The footer no longer renders the two read-only reports ─────────────────
 // Summary and Pack Load Map MOVED to the header action cluster (user request:
 // 2 buttons · separator · 2 buttons where the header note used to be). The

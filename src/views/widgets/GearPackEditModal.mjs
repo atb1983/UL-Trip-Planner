@@ -2514,8 +2514,11 @@ function renderGearPackEditFooter(footEl, context) {
     if (!handled) refresh();
   });
   bind('[data-gw-unpack-all]', function () {
-    if (typeof context.onUnpackAll === 'function') context.onUnpackAll();
-    refresh();
+    // A host that repainted the list in place returns `true` and refreshes the
+    // footer/side column itself; only an unhandled press repaints the canvas.
+    var handled = false;
+    if (typeof context.onUnpackAll === 'function') handled = context.onUnpackAll() === true;
+    if (!handled) refresh();
   });
   bind('[data-gw-confirm]', function () {
     // No empty-pack gate: the pack is optional, so an empty checklist confirms
