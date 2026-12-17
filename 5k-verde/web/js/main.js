@@ -2139,6 +2139,8 @@ function renderPublishSummary() {
   if (download) download.disabled = !reviewed;
   const reviewBtn = $('publish-review');
   if (reviewBtn) reviewBtn.hidden = submitted;
+  const submitReviewBtn = $('publish-submit-review');
+  if (submitReviewBtn) submitReviewBtn.hidden = isDraftCaptureBlocked(d) || !!d.publishedAt;
   const publishMsg = $('publish-msg');
   if (publishMsg && d.publishedAt) publishMsg.innerHTML = `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Publicado correctamente</span> Los resultados ya están en la web.`;
   else if (publishMsg && submitted && !reviewed) publishMsg.textContent = 'Evento enviado. Pendiente de aprobación del admin.';
@@ -2438,6 +2440,13 @@ async function syncDraft({ silent = false, _retried = false } = {}) {
     d.pendingSync = false;
     d.lastSyncedAt = new Date().toISOString();
     d.submittedForReviewAt = d.submittedForReviewAt || d.lastSyncedAt;
+    d.pendingReview = !!data.pendingReview;
+    if (data.pendingReview) {
+      delete d.publishedAt;
+    } else if (isAdminField()) {
+      d.publishedAt = d.publishedAt || d.lastSyncedAt;
+      d.pendingReview = false;
+    }
     delete fieldCourseEvents[String(d.courseSlug || d.courseId || '').trim().toLowerCase()];
     saveDraft(d);
     renderSimulatedEventSummary();
@@ -2447,9 +2456,11 @@ async function syncDraft({ silent = false, _retried = false } = {}) {
       ? 'Borrador ya sincronizado (idempotente).'
       : data.corrected
         ? 'Evento existente actualizado correctamente.'
-        : 'Resultados sincronizados correctamente.';
+        : data.pendingReview
+          ? 'Enviado para revisión del admin.'
+          : 'Resultados sincronizados correctamente.';
     if (getFieldScope() === 'admin') loadAuditLogs();
-    return { ok: true };
+    return { ok: true, pendingReview: !!data.pendingReview, data };
   } catch (err) {
     d.pendingSync = true;
     saveDraft(d);
@@ -2734,7 +2745,13 @@ function bindField() {
     const result = await syncDraft({ silent: false });
     if (result?.ok) {
       const nd = loadDraft();
-      if (admin) nd.publishedAt = nd.publishedAt || new Date().toISOString();
+      if (admin && !result.pendingReview) {
+        nd.publishedAt = nd.publishedAt || new Date().toISOString();
+        nd.pendingReview = false;
+      } else {
+        nd.pendingReview = true;
+        delete nd.publishedAt;
+      }
       nd.lastSyncedAt = nd.lastSyncedAt || new Date().toISOString();
       nd.pendingSync = false;
       saveDraft(nd);
@@ -2742,13 +2759,13 @@ function bindField() {
     renderPublishSummary();
     renderDraft();
     if (result?.ok) {
-      if (admin) {
+      if (admin && !result.pendingReview) {
         if (msg) msg.innerHTML = `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Publicado correctamente</span> Los resultados ya están en la web.`;
         toast('Resultados publicados correctamente.');
         playBeep('done');
       } else {
-        if (msg) msg.textContent = 'Resultados enviados para revisión del admin.';
-        toast('Evento enviado para revisión del admin.');
+        if (msg) msg.innerHTML = '<span class="vk-recap-pill is-warn">Enviado para revisión</span> El admin debe aprobarlo antes de publicarlo.';
+        toast('Quedada enviada para revisión del admin.');
         playBeep('done');
       }
     } else {
@@ -2757,6 +2774,81 @@ function bindField() {
     }
     if (btn) btn.disabled = false;
   });
+  async function loadPendingServerEvents() {
+    const host = $('admin-pending-list');
+    const msg = $('admin-pending-msg');
+    if (host) host.innerHTML = '<p class="vk-help">Cargando…</p>';
+    try {
+      const csrf = await getCsrf();
+      const res = await fetch(`/api/5k-verde/admin/events/pending?courseSlug=${encodeURIComponent(adminCourseSlug() || '')}`, {
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'PENDING_EVENTS_FAILED');
+      const events = Array.isArray(data.events) ? data.events : [];
+      if (msg) msg.textContent = events.length ? `${events.length} pendiente(s) de aprobación.` : 'No hay quedadas pendientes de aprobación.';
+      if (!host) return;
+      if (!events.length) { host.innerHTML = '<p class="vk-help">No hay pendientes.</p>'; return; }
+      host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Edición</th><th>Fecha</th><th>Recorrido</th><th>Llegadas</th><th>Enviado por</th><th></th></tr></thead><tbody>${events.map((ev) => `<tr><td>#${esc(ev.editionNumber)}</td><td>${esc(fmtDate(ev.date))}</td><td>${esc(ev.locationName || ev.courseSlug || '')}</td><td>${Number(ev.finishersCount)||0}</td><td>${esc(ev.recordedByRunnerId || '—')}</td><td><button class="vk-btn vk-btn-primary" type="button" data-approve-edition="${esc(ev.editionNumber)}" data-approve-course="${esc(ev.courseSlug || '')}">Aprobar y publicar</button></td></tr>`).join('')}</tbody></table></div>`;
+      host.querySelectorAll('[data-approve-edition]').forEach((btn) => btn.addEventListener('click', async () => {
+        const editionNumber = Number(btn.getAttribute('data-approve-edition'));
+        const courseSlug = btn.getAttribute('data-approve-course') || adminCourseSlug() || '';
+        const ok = await showDialog({
+          title: 'Aprobar y publicar',
+          message: `¿Publicar la edición #${editionNumber}? Pasará a ser visible en resultados públicos.`,
+          confirmText: 'Aprobar y publicar',
+          cancelText: 'Cancelar',
+        });
+        if (!ok) return;
+        btn.disabled = true;
+        try {
+          const csrf2 = await getCsrf();
+          const res2 = await fetch('/api/5k-verde/admin/events/approve', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf2, 'Authorization': `Bearer ${getFieldToken()}` },
+            body: JSON.stringify({ editionNumber, courseSlug }),
+          });
+          const data2 = await res2.json().catch(() => ({}));
+          if (!res2.ok) throw new Error(data2.error || 'APPROVE_FAILED');
+          toast('Quedada aprobada y publicada.');
+          playBeep('done');
+          await loadPendingServerEvents();
+        } catch (err) {
+          toast('No se pudo aprobar la quedada.');
+          if (msg) msg.textContent = `No se pudo aprobar: ${err?.message || 'error'}`;
+        } finally {
+          btn.disabled = false;
+        }
+      }));
+    } catch (err) {
+      if (msg) msg.textContent = `No se pudieron cargar pendientes: ${err?.message || 'error'}`;
+      if (host) host.innerHTML = '<p class="vk-help">No se pudieron cargar pendientes.</p>';
+    }
+  }
+  $('admin-load-pending')?.addEventListener('click', () => { void loadPendingServerEvents(); });
+
+  $('publish-submit-review')?.addEventListener('click', async () => {
+    const msg = $('publish-msg');
+    const btn = $('publish-submit-review');
+    const d = loadDraft();
+    if (isDraftCaptureBlocked(d)) { if (msg) msg.textContent = 'Este borrador ya está enviado/publicado.'; return; }
+    const ok = await showDialog({
+      title: 'Enviar para revisión',
+      message: `Vas a enviar la quedada #${d.editionNumber || '—'} (${String(d.date || '').slice(0,10) || 'sin fecha'}) para revisión del admin. No se publicará hasta que el admin la apruebe.`,
+      confirmText: 'Enviar para revisión',
+      cancelText: 'Cancelar',
+    });
+    if (!ok) return;
+    if (btn) btn.disabled = true;
+    if (msg) msg.textContent = 'Enviando para revisión…';
+    const result = await syncDraft({ silent: false });
+    renderPublishSummary();
+    renderDraft();
+    if (msg) msg.textContent = result?.ok ? 'Enviado para revisión del admin. Pendiente de aprobación.' : (result?.reason === 'offline' ? 'Sin conexión: se reintentará al volver online.' : 'No se pudo enviar. Revisa el estado.');
+    if (btn) btn.disabled = false;
+  });
+
   $('publish-generate-report')?.addEventListener('click', async () => {
     const msg = $('publish-post-msg');
     const editionNumber = Number($('admin-publish-edition')?.value);

@@ -110,19 +110,24 @@ function buildFinishersForPayload(payload, users) {
 export async function syncEventDraft(payload, actor = {}) {
   const editionNumber = Number(payload.editionNumber);
   const courseSlug = String(payload.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
+  const isAdmin = actor.scope === 'admin';
   const existing = await eventsRepo.findByEditionNumber(editionNumber, courseSlug);
 
   if (existing) {
     const sameDraft = Boolean(payload.draftId && existing.draftId && existing.draftId === payload.draftId);
+
+    // Idempotent replay of the same draft payload.
     if (sameDraft && existing.draftFingerprint) {
       const incoming = draftFingerprint(payload);
       if (existing.draftFingerprint === incoming) return { event: existing.toObject(), idempotent: true };
-      if (actor.scope !== 'admin') {
+      // Volunteer updating their own pending draft: allow (same draftId, new content).
+      if (!isAdmin && existing.status !== 'pending_review') {
         const err = new Error('DRAFT_CONFLICT');
         err.code = 'DRAFT_CONFLICT';
         throw err;
       }
-    } else if (!sameDraft && actor.scope !== 'admin') {
+      // Admin may update any same-draft payload; volunteer may update only pending_review.
+    } else if (!sameDraft && !isAdmin) {
       const err = new Error('EDITION_CONFLICT');
       err.code = 'EDITION_CONFLICT';
       throw err;
@@ -130,7 +135,13 @@ export async function syncEventDraft(payload, actor = {}) {
       return { event: existing.toObject(), idempotent: true };
     }
 
-    // Admins may correct an existing edition from the field draft; volunteers stay protected.
+    // Volunteer can only update their own pending review draft.
+    if (!isAdmin && existing.status !== 'pending_review') {
+      const err = new Error('EDITION_CONFLICT');
+      err.code = 'EDITION_CONFLICT';
+      throw err;
+    }
+
     const finishersInput = Array.isArray(payload.finishers) ? payload.finishers : [];
     const runnerIds = assertUniqueFinishers(finishersInput);
     const users = await usersRepo.findByNormalizedRunnerIds(runnerIds);
@@ -147,24 +158,33 @@ export async function syncEventDraft(payload, actor = {}) {
     existing.draftId = payload.draftId || existing.draftId || null;
     existing.draftFingerprint = payload.draftId ? draftFingerprint(payload) : existing.draftFingerprint;
     existing.finishers = finishers;
-    existing.status = 'corrected';
+
+    if (isAdmin) {
+      existing.status = existing.status === 'pending_review' ? 'published' : 'corrected';
+    } else {
+      existing.status = 'pending_review';
+    }
     await eventsRepo.saveEvent(existing);
-    await recalcAllStats();
+
+    if (isAdmin) {
+      await recalcAllStats();
+    }
+
     const saved = await eventsRepo.findByEditionNumberLean(editionNumber, courseSlug);
     try {
       await FiveKVerdeAuditLog.create({
-        actorType: 'admin',
+        actorType: isAdmin ? 'admin' : 'volunteer',
         actorRunnerId: actor.runnerId || '',
-        action: 'event.correct',
+        action: isAdmin ? (existing.status === 'published' ? 'event.publish' : 'event.correct') : 'event.submit_review',
         targetType: 'event',
         targetId: String(editionNumber),
-        summary: `Admin corrected event #${editionNumber}`,
-        metadata: { finishers: finishers.length, eventDate: new Date(payload.date).toISOString().slice(0, 10), via: 'sync' },
+        summary: isAdmin ? `Admin published/corrected event #${editionNumber}` : `Volunteer submitted event #${editionNumber} for review`,
+        metadata: { finishers: finishers.length, eventDate: new Date(payload.date).toISOString().slice(0, 10), via: 'sync', status: existing.status },
       });
     } catch {
       // audit failure should not hide the saved event
     }
-    return { event: saved || existing.toObject(), idempotent: false, corrected: true };
+    return { event: saved || existing.toObject(), idempotent: false, corrected: isAdmin && existing.status !== 'published', pendingReview: existing.status === 'pending_review' };
   }
 
   // Reject draftId reuse for a different edition.
@@ -182,6 +202,7 @@ export async function syncEventDraft(payload, actor = {}) {
   const users = await usersRepo.findByNormalizedRunnerIds(runnerIds);
   const { distanceKm, finishers } = buildFinishersForPayload(payload, users);
 
+  const status = isAdmin ? 'published' : 'pending_review';
   const event = await eventsRepo.createEvent({
     editionNumber,
     courseSlug,
@@ -196,26 +217,28 @@ export async function syncEventDraft(payload, actor = {}) {
     recordedByRunnerId: payload.recordedByRunnerId || actor.runnerId || '',
     notes: payload.notes || '',
     finishers,
-    status: 'published',
+    status,
   });
 
   // Deterministic recalc keeps out-of-order/late syncs consistent with admin edits.
-  await recalcAllStats();
+  if (isAdmin) {
+    await recalcAllStats();
+  }
   const saved = await eventsRepo.findByEditionNumberLean(editionNumber, courseSlug);
 
   try {
     await FiveKVerdeAuditLog.create({
-      actorType: actor.scope === 'admin' ? 'admin' : 'volunteer',
+      actorType: isAdmin ? 'admin' : 'volunteer',
       actorRunnerId: actor.runnerId || '',
-      action: 'event.sync',
+      action: isAdmin ? 'event.sync' : 'event.submit_review',
       targetType: 'event',
       targetId: String(event.editionNumber),
-      summary: `Synced event #${event.editionNumber}`,
-      metadata: { draftId: payload.draftId || null, finishers: finishers.length, eventDate: new Date(event.date).toISOString().slice(0, 10) },
+      summary: isAdmin ? `Synced event #${event.editionNumber}` : `Volunteer submitted event #${event.editionNumber} for review`,
+      metadata: { draftId: payload.draftId || null, finishers: finishers.length, eventDate: new Date(event.date).toISOString().slice(0, 10), status },
     });
   } catch {
     // audit failure should not hide the saved event
   }
 
-  return { event: saved || event.toObject(), idempotent: false };
+  return { event: saved || event.toObject(), idempotent: false, pendingReview: status === 'pending_review' };
 }

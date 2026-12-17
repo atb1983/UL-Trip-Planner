@@ -135,16 +135,23 @@ export function createFieldRoutes(deps = {}) {
       logFiveKEvent('field.sync_ok', {
         editionNumber: result.event.editionNumber,
         idempotent: !!result.idempotent,
+        pendingReview: !!result.pendingReview,
         finishers: Array.isArray(parsed.data.finishers) ? parsed.data.finishers.length : 0,
       });
-      if (!result.idempotent && !result.corrected) {
+      if (!result.idempotent && !result.corrected && !result.pendingReview) {
         notifyFinishersResultsReady(result.event, parsed.data).then((r) => {
           if (r?.sent) logFiveKEvent('field.results_email_sent', { editionNumber: result.event.editionNumber, sent: r.sent });
         }).catch(() => {
           logFiveKEvent('field.results_email_failed', { code: 'RESULTS_EMAIL_FAILED', editionNumber: result.event.editionNumber });
         });
       }
-      return res.status(result.idempotent || result.corrected ? 200 : 201).json({ ok: true, idempotent: result.idempotent, corrected: !!result.corrected, event: { editionNumber: result.event.editionNumber, date: result.event.date } });
+      return res.status(result.idempotent || result.corrected ? 200 : 201).json({
+        ok: true,
+        idempotent: result.idempotent,
+        corrected: !!result.corrected,
+        pendingReview: !!result.pendingReview,
+        event: { editionNumber: result.event.editionNumber, date: result.event.date, status: result.event.status || (result.pendingReview ? 'pending_review' : 'published') },
+      });
     } catch (err) {
       const code = String(err?.code || err?.message || 'SYNC_FAILED');
       const safeCode = ['EDITION_CONFLICT', 'DRAFT_CONFLICT', 'DUPLICATE_POSITION', 'DUPLICATE_RUNNER'].includes(code) ? code : 'SYNC_FAILED';
@@ -432,6 +439,60 @@ export function createFieldRoutes(deps = {}) {
       return res.json({ ok: true, status: { state: status.state, message: status.message || '', updatedAt: status.updatedAt || null } });
     } catch {
       return res.status(500).json({ ok: false, error: 'STATUS_UPDATE_FAILED' });
+    }
+  });
+
+  router.get('/admin/events/pending', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    try {
+      const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase();
+      const events = await eventsRepo.listPendingLean(courseSlug);
+      res.json({ ok: true, events: (events || []).map((ev) => ({
+        editionNumber: ev.editionNumber,
+        courseSlug: ev.courseSlug || 'ciudad-real-playa-park',
+        date: ev.date,
+        locationName: ev.locationName || '',
+        volunteersCount: ev.volunteersCount || 0,
+        finishersCount: Array.isArray(ev.finishers) ? ev.finishers.length : 0,
+        recordedByRunnerId: ev.recordedByRunnerId || '',
+        simulated: !!ev.simulated,
+        status: ev.status,
+        updatedAt: ev.updatedAt || ev.createdAt || null,
+      })) });
+    } catch {
+      res.status(500).json({ ok: false, error: 'PENDING_EVENTS_FAILED' });
+    }
+  });
+
+  router.post('/admin/events/approve', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    try {
+      const editionNumber = Number(req.body?.editionNumber);
+      const courseSlug = String(req.body?.courseSlug || '').trim().toLowerCase();
+      if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
+      const ev = await eventsRepo.findPendingByEditionNumber(editionNumber, courseSlug);
+      if (!ev) {
+        const existing = await eventsRepo.findByEditionNumberLean(editionNumber, courseSlug);
+        if (existing && (existing.status === 'published' || existing.status === 'corrected')) {
+          return res.json({ ok: true, alreadyPublished: true, editionNumber, courseSlug: existing.courseSlug || courseSlug });
+        }
+        return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      }
+      ev.status = 'published';
+      await eventsRepo.saveEvent(ev);
+      await recalcAllStats();
+      try {
+        await auditRepo.create({
+          actorType: 'admin',
+          actorRunnerId: req.fieldActor?.runnerId || '',
+          action: 'event.publish',
+          targetType: 'event',
+          targetId: String(editionNumber),
+          summary: `Admin approved and published event #${editionNumber}`,
+          metadata: { courseSlug: ev.courseSlug || courseSlug, finishers: Array.isArray(ev.finishers) ? ev.finishers.length : 0 },
+        });
+      } catch {}
+      res.json({ ok: true, editionNumber, courseSlug: ev.courseSlug || courseSlug, status: 'published' });
+    } catch {
+      res.status(500).json({ ok: false, error: 'APPROVE_FAILED' });
     }
   });
 
