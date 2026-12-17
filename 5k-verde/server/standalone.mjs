@@ -6,7 +6,6 @@ import { createFiveKVerdeApiRouter, createFiveKVerdePagesRouter } from './index.
 import { connectFiveKDatabase, getFiveKDbName } from './db.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(__dirname, '../..');
 // Load 5K-only env. Does not override existing process env values.
 dotenv.config({ path: path.resolve(__dirname, '../.env'), override: false });
 
@@ -15,6 +14,10 @@ const port = Number(process.env.PORT || 3010);
 const mongoUri = process.env.MONGO_URI || process.env.MONGO_URI_LOCAL || process.env.MONGODB_URI || '';
 
 app.use(express.json({ limit: '256kb' }));
+
+// Standalone mode uses the same origin guard for mutations, so the client only
+// needs a non-empty token to send. No Trip Dialed session route is required.
+app.get('/api/auth/csrf', (_req, res) => res.json({ ok: true, csrfToken: 'standalone-origin-check' }));
 
 // Minimal CSRF/origin guard for standalone mode.
 const allowedOrigins = new Set(String(process.env.APP_BASE_URL || '').split(',').map((s) => s.trim()).filter(Boolean));
@@ -34,10 +37,8 @@ app.use('/api/5k-verde', createFiveKVerdeApiRouter({
   sendVolunteerEmail: async () => {},
 }));
 
-// Static assets used by 5K pages.
+// All 5K assets (including Leaflet) live in the 5K web folder.
 app.use('/5k-verde', express.static(path.resolve(__dirname, '../web'), { index: false }));
-app.use('/vendor', express.static(path.resolve(repoRoot, 'public/vendor'), { fallthrough: true }));
-app.use('/assets', express.static(path.resolve(repoRoot, 'public/assets'), { fallthrough: true }));
 app.use('/5k-verde', createFiveKVerdePagesRouter({}));
 
 app.get('/healthz', (_req, res) => res.status(200).json({ ok: true, app: '5k-la-vuelta-verde' }));
