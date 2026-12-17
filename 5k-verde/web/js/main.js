@@ -3397,10 +3397,11 @@ function bindField() {
       host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Edición</th><th>Fecha</th><th>Estado</th><th>Informe</th><th>Emails</th><th></th></tr></thead><tbody>${rows.map(({ kind, ev }) => {
         const url = `/5k-verde/events/${encodeURIComponent(ev.editionNumber)}?courseSlug=${encodeURIComponent(ev.courseSlug || course || '')}`;
         const evCourse = ev.courseSlug || course || '';
+        const reportDone = kind === 'published' && !!getPostAction(evCourse, ev.editionNumber, 'report');
         const actions = kind === 'pending'
           ? `<div class="vk-actions" style="gap:.4rem;"><button class="vk-btn vk-btn--sm vk-btn-primary" type="button" data-review-pending="${esc(ev.editionNumber)}" data-review-course="${esc(evCourse)}">Revisar</button></div>`
           : `<div class="vk-actions" style="gap:.4rem;flex-wrap:wrap;">
-              <button class="vk-btn vk-btn--sm" type="button" data-generate-report="${esc(ev.editionNumber)}" data-course="${esc(evCourse)}">Informe</button>
+              <button class="vk-btn vk-btn--sm" type="button" data-generate-report="${esc(ev.editionNumber)}" data-course="${esc(evCourse)}">${reportDone ? 'Editar informe' : 'Crear informe'}</button>
               <button class="vk-btn vk-btn--sm" type="button" data-send-emails="${esc(ev.editionNumber)}" data-course="${esc(evCourse)}">Emails</button>
               <a class="vk-btn vk-btn--sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Ver</a>
             </div>`;
