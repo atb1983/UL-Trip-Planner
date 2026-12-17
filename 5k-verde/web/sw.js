@@ -1,4 +1,4 @@
-const CACHE = '5k-verde-shell-v15';
+const CACHE = '5k-verde-shell-v16';
 const SHELL = [
   '/5k-verde/',
   '/5k-verde/css/fivek-verde.css',
