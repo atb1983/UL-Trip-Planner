@@ -85,10 +85,22 @@
 
   // ── Data access ──────────────────────────────────────────────────────
 
+  // The draft is read by several row/plan helpers in one paint, so cache the
+  // parsed object by its raw text. Callers get a shallow copy: one caller
+  // editing the draft must not change the cached read for the next one.
+  var _draftCacheRaw = null;
+  var _draftCacheVal = null;
   function _readDraft() {
     try {
       var raw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
-      if (raw) { var p = JSON.parse(raw); if (p && p.origin) return p; }
+      if (!raw) { _draftCacheRaw = null; _draftCacheVal = null; return null; }
+      if (raw === _draftCacheRaw && _draftCacheVal) return Object.assign({}, _draftCacheVal);
+      var p = JSON.parse(raw);
+      if (p && p.origin) {
+        _draftCacheRaw = raw;
+        _draftCacheVal = p;
+        return Object.assign({}, p);
+      }
     } catch (_) {}
     return null;
   }
@@ -220,8 +232,16 @@
   function _gearGet(name, surface) {
     var raw = null;
     try {
+      var key = gearPackStorageKey(name, surface);
+      // Inside a batch, a write is pending in memory until the batch ends.
+      // Reads must see that value at once, the same as a storage write would.
+      if (_checklistBatch && _checklistBatch.pending &&
+          Object.prototype.hasOwnProperty.call(_checklistBatch.pending, key)) {
+        var pending = _checklistBatch.pending[key];
+        return pending.value === null ? null : pending.value;
+      }
       var ls = window.localStorage;
-      raw = ls ? ls.getItem(gearPackStorageKey(name, surface)) : null;
+      raw = ls ? ls.getItem(key) : null;
     } catch (_) { raw = null; }
     if (raw) return raw;
     if (name !== 'td_gear_checklist' || surface === 'sim') return raw;
@@ -292,16 +312,31 @@
 
   function _gearSet(name, value, surface) {
     try {
+      var key = gearPackStorageKey(name, surface);
+      // Auxiliary pack keys join the active batch. `_writeChecklist` owns the
+      // checklist key and its gate publish; every other key is flushed once at
+      // the end of the batch instead of once per mutation.
+      if (_checklistBatch && name !== 'td_gear_checklist') {
+        _checklistBatch.pending = _checklistBatch.pending || {};
+        _checklistBatch.pending[key] = { name: name, value: value, surface: surface };
+        return;
+      }
       var ls = window.localStorage;
-      if (ls) ls.setItem(gearPackStorageKey(name, surface), value);
+      if (ls) ls.setItem(key, value);
       if (name === 'td_gear_checklist') _publishGearGate(value, surface);
     } catch (_) {}
   }
 
   function _gearRemove(name, surface) {
     try {
+      var key = gearPackStorageKey(name, surface);
+      if (_checklistBatch) {
+        _checklistBatch.pending = _checklistBatch.pending || {};
+        _checklistBatch.pending[key] = { name: name, value: null, surface: surface, remove: true };
+        return;
+      }
       var ls = window.localStorage;
-      if (ls) ls.removeItem(gearPackStorageKey(name, surface));
+      if (ls) ls.removeItem(key);
     } catch (_) {}
   }
 
@@ -1945,7 +1980,7 @@ function _ghostRow(name, entry) {
    *  fire once, after `fn` returns. Nested calls join the outer batch. */
   function gearPackChecklistBatch(fn) {
     var outer = _checklistBatch;
-    var mine = { state: null, surface: null };
+    var mine = { state: null, surface: null, pending: {} };
     _checklistBatch = mine;
     var out;
     try {
@@ -1953,12 +1988,29 @@ function _ghostRow(name, entry) {
     } finally {
       _checklistBatch = outer;
       var state = mine.state;
-      if (state && outer) {
-        // A nested batch hands its last state to the one that owns the write.
-        outer.state = state;
+      var pending = mine.pending;
+      if (outer) {
+        // A nested batch hands its last state and pending writes to the owner.
+        if (state) outer.state = state;
         if (mine.surface) outer.surface = mine.surface;
-      } else if (state) {
-        _writeChecklist(state, mine.surface);
+        outer.pending = outer.pending || {};
+        for (var pk in pending) {
+          if (Object.prototype.hasOwnProperty.call(pending, pk)) outer.pending[pk] = pending[pk];
+        }
+      } else {
+        // Auxiliary maps first: the final checklist write announces the change
+        // and its listeners must read the finished ghost, pick, used and
+        // snapshot documents. Each key is written once, no matter how many
+        // rows the action changed.
+        for (var wk in pending) {
+          if (!Object.prototype.hasOwnProperty.call(pending, wk)) continue;
+          var write = pending[wk];
+          try {
+            if (write.remove) _gearRemove(write.name, write.surface);
+            else _gearSet(write.name, write.value, write.surface);
+          } catch (_) { /* one bad value must not drop the rest of the batch */ }
+        }
+        if (state) _writeChecklist(state, mine.surface);
       }
     }
     return out;
@@ -3168,7 +3220,7 @@ function _ghostRow(name, entry) {
         if (g && typeof g === 'object') {
           _ghostCacheRaw = raw;
           _ghostCacheVal = g;
-          return g;
+          return Object.assign({}, g);
         }
       }
     } catch (_) {}
@@ -4350,18 +4402,26 @@ function _ghostRow(name, entry) {
   // Weight overrides from the inline weight picker — name → grams. Applied
   // on every mount (mirrors the ghost map) so in-place weight edits survive
   // re-mounts without mutating the closet/trip source of truth.
+  var _weightOverridesCacheRaw = null;
+  var _weightOverridesCacheVal = null;
   function _getWeightOverrides() {
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_gear_pack_weight_overrides');
-      if (raw) {
-        var w = JSON.parse(raw);
-        if (w && typeof w === 'object') return w;
+      var raw = _gearGet('td_gear_pack_weight_overrides');
+      if (!raw) { _weightOverridesCacheRaw = null; _weightOverridesCacheVal = null; return {}; }
+      if (raw === _weightOverridesCacheRaw && _weightOverridesCacheVal) {
+        return Object.assign({}, _weightOverridesCacheVal);
+      }
+      var w = JSON.parse(raw);
+      if (w && typeof w === 'object') {
+        _weightOverridesCacheRaw = raw;
+        _weightOverridesCacheVal = w;
+        return Object.assign({}, w);
       }
     } catch (_) {}
     return {};
   }
   function _setWeightOverrides(map) {
-    try { window.localStorage.setItem('td_gear_pack_weight_overrides', JSON.stringify(map)); } catch (_) {}
+    try { _gearSet('td_gear_pack_weight_overrides', JSON.stringify(map || {})); } catch (_) {}
   }
 
   // ── Rows the user REMOVED from this trip's list ──────────────────────────
@@ -4548,12 +4608,29 @@ function _ghostRow(name, entry) {
   // given change toasts exactly once.
   var GP_SNAPSHOT_KEY = 'td_gear_pack_snapshot';
 
+  var _packSnapshotCacheRaw = null;
+  var _packSnapshotCacheVal = null;
+  function _copyPackSnapshot(snap) {
+    if (!snap || typeof snap !== 'object') return snap;
+    var out = Object.assign({}, snap);
+    var maps = ['items', 'layers', 'alts', 'owned'];
+    for (var i = 0; i < maps.length; i++) {
+      var k = maps[i];
+      if (snap[k] && typeof snap[k] === 'object') out[k] = Object.assign({}, snap[k]);
+    }
+    return out;
+  }
   function _readPackSnapshot() {
     try {
       var raw = _gearGet(GP_SNAPSHOT_KEY);
-      if (!raw) return null;
+      if (!raw) { _packSnapshotCacheRaw = null; _packSnapshotCacheVal = null; return null; }
+      if (raw === _packSnapshotCacheRaw && _packSnapshotCacheVal) return _copyPackSnapshot(_packSnapshotCacheVal);
       var snap = JSON.parse(raw);
-      if (snap && typeof snap === 'object' && snap.items) return snap;
+      if (snap && typeof snap === 'object' && snap.items) {
+        _packSnapshotCacheRaw = raw;
+        _packSnapshotCacheVal = snap;
+        return _copyPackSnapshot(snap);
+      }
     } catch (_) {}
     return null;
   }
@@ -9111,9 +9188,12 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     return 'any';
   }
 
+  var _wornStateCacheRaw = null;
+  var _wornStateCacheVal = null;
   function _getWornState() {
     try {
       var raw = _gearGet('td_gear_worn_state');
+      if (raw === _wornStateCacheRaw && _wornStateCacheVal) return Object.assign({}, _wornStateCacheVal);
       var parsed = raw ? JSON.parse(raw) : {};
       // The same guard `_getUsedState` carries, plus the ARRAY case that
       // `_getPackedState` already documents: `JSON.stringify` drops
@@ -9122,7 +9202,12 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       // below writes through this in STRICT mode — a string or `null` value
       // made `state[name] = …` throw a TypeError out of the row's delegated
       // click handler, so the card showed no response to the click at all.
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        _wornStateCacheRaw = raw || null;
+        _wornStateCacheVal = parsed;
+        return Object.assign({}, parsed);
+      }
+      return {};
     } catch (_) { return {}; }
   }
 
@@ -9172,11 +9257,19 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
    * `JSON.stringify`, so a corrupt (or hand-edited) list would read as "nothing
    * decided" and then be persisted back as one — losing every flag.
    */
+  var _usedStateCacheRaw = null;
+  var _usedStateCacheVal = null;
   function _getUsedState() {
     try {
       var raw = _gearGet('td_gear_used_state');
+      if (raw === _usedStateCacheRaw && _usedStateCacheVal) return Object.assign({}, _usedStateCacheVal);
       var parsed = raw ? JSON.parse(raw) : {};
-      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        _usedStateCacheRaw = raw || null;
+        _usedStateCacheVal = parsed;
+        return Object.assign({}, parsed);
+      }
+      return {};
     } catch (_) { return {}; }
   }
 
@@ -12560,12 +12653,21 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   //
   //   Trip-scoped (see SIMULATOR_GEAR_KEYS): a pick describes ONE pack.
   var PACK_PICKS_KEY = 'td_gear_pack_picks';
+  var _packPicksCacheRaw = null;
+  var _packPicksCacheVal = null;
   function _getPackPicks(surface) {
     try {
       var raw = _gearGet(PACK_PICKS_KEY, surface);
-      var map = raw ? JSON.parse(raw) : null;
-      return (map && typeof map === 'object') ? map : {};
-    } catch (_) { return {}; }
+      if (!raw) { _packPicksCacheRaw = null; _packPicksCacheVal = null; return {}; }
+      if (raw === _packPicksCacheRaw && _packPicksCacheVal) return Object.assign({}, _packPicksCacheVal);
+      var map = JSON.parse(raw);
+      if (map && typeof map === 'object') {
+        _packPicksCacheRaw = raw;
+        _packPicksCacheVal = map;
+        return Object.assign({}, map);
+      }
+    } catch (_) {}
+    return {};
   }
   function _writePackPicks(map, surface) {
     try { _gearSet(PACK_PICKS_KEY, JSON.stringify(map || {}), surface); } catch (_) {}
@@ -12600,6 +12702,18 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   }
 
   function gearPackChecklistMutation(action, opts) {
+    // Multi-row actions write every pack document once. The wrapper opens the
+    // batch, and nested calls from the same action join it.
+    if (!_checklistBatch && (action === 'listApply' || action === 'packAll' || action === 'category'
+        || action === 'unpackAll' || action === 'clear')) {
+      var batched;
+      gearPackChecklistBatch(function () { batched = _gearPackChecklistMutationRun(action, opts); });
+      return batched;
+    }
+    return _gearPackChecklistMutationRun(action, opts);
+  }
+
+  function _gearPackChecklistMutationRun(action, opts) {
     opts = opts || {};
     var name = opts.name || '';
     var state = _getPackedState() || {};
@@ -13737,9 +13851,9 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
           // …AND IT MUST BE THE CATALOGUE'S ROW, not a name the user made up:
           // `_suggestForName` answers the catalogue entry for a name, and a
           // null is the user's own gear.
-          var lstCat = null;
-          try { lstCat = _suggestForName(lst); } catch (_) { lstCat = null; }
-          if (!lstCat) continue;
+          var lstCatalog = null;
+          try { lstCatalog = _suggestForName(lst); } catch (_) { lstCatalog = null; }
+          if (!lstCatalog) continue;
           delete state[lst];
           result.changed = true;
         }

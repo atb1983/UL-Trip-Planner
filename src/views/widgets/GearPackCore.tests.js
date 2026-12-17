@@ -8138,6 +8138,56 @@ async function runTests() {
       'and it keeps its tier');
   });
 
+  await tester.group('bulk writes land once per pack document and cached reads invalidate by raw text', (t) => {
+    const storage = { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running' }) };
+    const core = buildCore({ storage });
+    const api = core.api;
+    const writes = {};
+    const ls = core.sandbox.window.localStorage;
+    const origSet = ls.setItem;
+    ls.setItem = function (k, v) { writes[k] = (writes[k] || 0) + 1; origSet.call(ls, k, v); };
+    api.gearPackChecklistMutation('listApply', {
+      names: ['A Pants', 'B Bag', 'C Light', 'D Pack'],
+      replaced: [],
+      ghostMeta: {
+        'A Pants': { category: 'Clothing', layer: 'bottom', tier: 'recommended', owned: false },
+        'B Bag': { category: 'Sleep', layer: 'bag', tier: 'recommended', owned: false },
+        'C Light': { category: 'Essentials', layer: 'light', tier: 'recommended', owned: false },
+        'D Pack': { category: 'Backpack', layer: 'carry', tier: 'recommended', owned: false },
+      },
+    });
+    t.assert(writes['td_gear_pack_picks'] === 1,
+      'a multi-row apply writes the picks document once (got ' + writes['td_gear_pack_picks'] + ')');
+    t.assert(writes['td_gear_checklist'] === 1,
+      'and writes the checklist once (got ' + writes['td_gear_checklist'] + ')');
+    t.assert(writes['td_gear_packed_missing'] === 1,
+      'and writes the ghost map once (got ' + writes['td_gear_packed_missing'] + ')');
+
+    api.gearPackChecklistBatch(function () {
+      api._setWeightOverrides({ Tent: 321 });
+      t.assert(storage['td_gear_pack_weight_overrides'] === undefined,
+        'inside a batch the override write waits until the batch closes');
+      t.assert(api._getWeightOverrides().Tent === 321,
+        'and a read inside the batch sees the pending value');
+    });
+    t.assert(JSON.parse(storage['td_gear_pack_weight_overrides']).Tent === 321,
+      'the override lands when the batch closes');
+    ls.setItem = origSet;
+
+    const g1 = api._getGhostPacked();
+    g1.CopyProbe = { wt: 1 };
+    const g2 = api._getGhostPacked();
+    t.assert(!g2.CopyProbe,
+      'the ghost reader returns a copy, so a caller cannot mutate the cached map');
+
+    storage['td_gear_worn_state'] = JSON.stringify({ Tent: true });
+    const firstWorn = api._getWornState();
+    storage['td_gear_worn_state'] = JSON.stringify({ Tent: false, Quilt: true });
+    const nextWorn = api._getWornState();
+    t.assert(firstWorn.Tent === true && nextWorn.Quilt === true,
+      'a new raw document invalidates the cached worn state');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }
