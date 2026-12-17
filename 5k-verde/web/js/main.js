@@ -3199,7 +3199,8 @@ function bindField() {
         target.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Edición</th><th>Fecha</th><th>Recorrido</th><th>Llegadas</th><th>Enviado por</th><th></th></tr></thead><tbody>${events.map((ev) => `<tr><td>#${esc(ev.editionNumber)}</td><td>${esc(fmtDate(ev.date))}</td><td>${esc(ev.locationName || ev.courseSlug || '')}</td><td>${Number(ev.finishersCount)||0}</td><td>${esc(ev.recordedByRunnerId || '—')}</td><td><button class="vk-btn vk-btn-primary" type="button" data-approve-edition="${esc(ev.editionNumber)}" data-approve-course="${esc(ev.courseSlug || '')}">Aprobar y publicar</button></td></tr>`).join('')}</tbody></table></div>`;
       };
       if (inline) {
-        inline.hidden = events.length === 0;
+        inline.dataset.hasPending = events.length ? '1' : '0';
+        inline.hidden = adminPublishReviewMode ? true : events.length === 0;
         if (events.length) {
           inline.innerHTML = `<div class="vk-actions vk-actions--between" style="align-items:center;gap:.75rem;margin-bottom:.75rem;"><div><p class="vk-kicker" style="margin:0;">Revisión</p><h3 style="margin:.15rem 0 0;">Pendientes de aprobación</h3></div><span class="vk-warning-count">${events.length} pendiente(s)</span></div><div id="admin-pending-inline-list"></div>`;
           renderPendingTable(inline.querySelector('#admin-pending-inline-list'));
@@ -3248,6 +3249,23 @@ function bindField() {
       if (host) host.innerHTML = '<p class="vk-help">No se pudieron cargar pendientes.</p>';
     }
   }
+  let adminPublishReviewMode = false;
+  function setAdminPublishReviewMode(on) {
+    adminPublishReviewMode = !!on;
+    const detail = $('admin-publish-detail');
+    const published = $('admin-published-block');
+    const openBtn = $('admin-publish-open-review');
+    const backBtn = $('admin-publish-back');
+    const inline = $('admin-pending-inline');
+    if (detail) detail.hidden = !adminPublishReviewMode;
+    if (published) published.hidden = adminPublishReviewMode;
+    if (openBtn) openBtn.hidden = adminPublishReviewMode;
+    if (backBtn) backBtn.hidden = !adminPublishReviewMode;
+    if (inline) inline.hidden = adminPublishReviewMode ? true : inline.dataset.hasPending !== '1';
+  }
+  $('admin-publish-open-review')?.addEventListener('click', () => setAdminPublishReviewMode(true));
+  $('admin-publish-back')?.addEventListener('click', () => setAdminPublishReviewMode(false));
+
   $('admin-load-pending')?.addEventListener('click', () => { void loadPendingServerEvents(); });
   $('publish-pending-server')?.addEventListener('toggle', (e) => {
     if (e.target?.open) void loadPendingServerEvents();
@@ -3256,11 +3274,13 @@ function bindField() {
     const btn = e.target.closest('[data-open-pending-review]');
     if (!btn) return;
     document.querySelector('[data-admin-tab="publish"]')?.click();
+    const back = $('admin-publish-back');
+    if (back && !back.hidden) back.click();
     setTimeout(() => {
       const inline = $('admin-pending-inline');
       const target = (inline && !inline.hidden) ? inline : $('publish-pending-server');
       if (target?.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 50);
+    }, 60);
   });
 
   $('publish-validate')?.addEventListener('click', () => {
