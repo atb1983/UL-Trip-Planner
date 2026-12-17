@@ -113,10 +113,11 @@
 
           <hr style="border:none;border-top:1px solid var(--line);margin:1rem 0;">
 
-          <h3>Estado de una edición (evento)</h3>
-          <p class="vk-help">Marca una edición concreta como normal, con aviso o cancelada.</p>
+          <h3>Estado de un evento (fecha)</h3>
+          <p class="vk-help">Funciona para eventos futuros o ya creados. Usa la fecha del evento.</p>
           <div class="vk-form">
-            <label>Edición<select id="event-status-edition"><option value="">Selecciona una edición…</option></select></label>
+            <label>Fecha del evento<input id="event-status-date" type="date"></label>
+            <label>Edición (opcional)<select id="event-status-edition"><option value="">Sin edición / futura</option></select></label>
             <label>Estado del evento<select id="event-status-state"><option value="normal">Normal</option><option value="warning">Aviso</option><option value="cancelled">Cancelado</option></select></label>
             <label>Mensaje (opcional)<input id="event-status-message" maxlength="500" placeholder="Ej. Salida retrasada 10 min"></label>
             <div class="vk-actions"><button id="event-status-save" class="vk-btn" type="button">Guardar estado del evento</button></div>

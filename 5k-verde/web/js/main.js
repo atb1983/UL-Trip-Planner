@@ -920,6 +920,18 @@ const DRAFT_KEY = 'draft_5k_verde_v1';
 let fieldCourses = [];
 let fieldCourseEvents = {};
 
+async function refreshDraftCourseStatus(courseSlug) {
+  const badge = $('draft-course-status-badge');
+  if (!badge) return;
+  try {
+    const data = await fetchJson(`/api/5k-verde/news?courseSlug=${encodeURIComponent(courseSlug || DEFAULT_COURSE_SLUG)}`);
+    const state = data?.status?.state || 'normal';
+    const label = state === 'cancelled' ? 'Cancelado' : state === 'ongoing' ? 'En curso' : 'Normal';
+    badge.textContent = label;
+    badge.className = 'vk-badge ' + (state === 'cancelled' ? 'vk-status--cancelled' : state === 'ongoing' ? 'vk-status--ongoing' : '');
+  } catch {}
+}
+
 async function loadCourseEditionNumbers(courseSlug) {
   const slug = String(courseSlug || '').trim().toLowerCase();
   if (!slug) return [];
@@ -1392,6 +1404,7 @@ function renderEventSetup(d) {
   host.innerHTML = `
     <div class="vk-form vk-draft-form">
       <label>Recorrido<select id="draft-course">${courseOptions}</select></label>
+      <p class="vk-help">Estado del recorrido: <span id="draft-course-status-badge" class="vk-badge">Normal</span></p>
       <div class="vk-draft-grid">
         <label>Edición #<input id="draft-edition" type="number" min="1" value="${esc(d.editionNumber || 1)}"></label>
         <label>Fecha<input id="draft-date" type="date" value="${esc(String(d.date || '').slice(0,10))}"></label>
@@ -1430,6 +1443,7 @@ function renderEventSetup(d) {
     nd.notes = $('draft-notes')?.value || '';
     saveDraft(nd);
     void refreshEditionWarning();
+    void refreshDraftCourseStatus(nd.courseSlug || nd.courseId || currentCourseSlug());
   };
   ['draft-course', 'draft-edition', 'draft-date', 'draft-vols', 'draft-notes'].forEach((id) => $(id)?.addEventListener('change', syncEventFields));
   $('draft-edition')?.addEventListener('input', () => { void refreshEditionWarning(); });
@@ -1438,6 +1452,7 @@ function renderEventSetup(d) {
     await acceptEventSetup();
   });
   void refreshEditionWarning();
+  void refreshDraftCourseStatus(selectedCourse?.slug || selectedCourse?.id || d.courseSlug || currentCourseSlug());
 }
 
 async function acceptEventSetup() {
@@ -1963,25 +1978,27 @@ function bindField() {
   if (eventStatusSave) {
     eventStatusSave.addEventListener('click', async () => {
       const msg = $('event-status-msg');
-      const editionNumber = Number($('event-status-edition')?.value);
+      const eventDate = $('event-status-date')?.value || '';
+      const editionRaw = $('event-status-edition')?.value || '';
+      const editionNumber = editionRaw ? Number(editionRaw) : null;
       const state = $('event-status-state')?.value || 'normal';
       const message = $('event-status-message')?.value || '';
-      if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'Selecciona una edición.'; return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) { if (msg) msg.textContent = 'Selecciona la fecha del evento.'; return; }
       try {
         eventStatusSave.disabled = true;
         const csrf = await getCsrf();
-        const res = await fetch(`/api/5k-verde/admin/events/${editionNumber}/status`, {
+        const res = await fetch('/api/5k-verde/admin/event-status', {
           method: 'PUT',
           credentials: 'same-origin',
           headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
-          body: JSON.stringify({ courseSlug: adminCourseSlug(), state, message }),
+          body: JSON.stringify({ courseSlug: adminCourseSlug(), eventDate, editionNumber, state, message }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          if (msg) msg.textContent = data.error === 'NOT_FOUND' ? `No se encontró la edición #${editionNumber}.` : 'No se pudo guardar el estado del evento.';
+          if (msg) msg.textContent = 'No se pudo guardar el estado del evento.';
           return;
         }
-        if (msg) msg.textContent = `Estado de edición #${editionNumber} guardado.`;
+        if (msg) msg.textContent = `Estado del evento ${eventDate} guardado.`;
         await loadAdminSimEvents();
       } catch {
         if (msg) msg.textContent = 'No se pudo guardar el estado del evento.';
