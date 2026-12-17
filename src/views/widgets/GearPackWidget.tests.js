@@ -26974,6 +26974,60 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the card does not run a full card re-mount');
   });
 
+  await tester.group('bulk pack all patches every category group in place (2026-12-17)', (t) => {
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      ],
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': false, 'Rain Shell': false }) },
+    });
+    sb.sandbox.window.requestAnimationFrame = () => 1;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const builtCalls = [];
+    const replacements = [];
+    sb.sandbox._buildItems = function (categorized, packed) {
+      builtCalls.push({ categories: Object.keys(categorized), packed: packed });
+      return '<div class="gp-group" data-gp-cat="Clothing">replacement</div>';
+    };
+    const newGroup = {
+      classList: { add() {}, contains() { return false; } },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+    };
+    const oldGroup = {
+      getAttribute: (a) => (a === 'data-gp-cat' ? 'Clothing' : null),
+      closest(sel) { return sel === '.gp-group' ? oldGroup : null; },
+      classList: { contains() { return false; } },
+      parentNode: { replaceChild: (next, prev) => { replacements.push({ next: next, prev: prev }); } },
+    };
+    slot.querySelectorAll = (sel) => (sel === '.gp-group' ? [oldGroup] : []);
+    sb.sandbox.document.createElement = () => ({
+      innerHTML: '',
+      querySelector: (sel) => (sel === '.gp-group' ? newGroup : null),
+    });
+    const ok = slot.__gpPatchBulkPack({ 'Puffy Jacket': true, 'Rain Shell': true });
+    t.assert(ok === true, 'the bulk patch reports success');
+    t.assert(builtCalls.length === 1 && builtCalls[0].categories.length === 1
+      && builtCalls[0].categories[0] === 'Clothing',
+      'it rebuilds each drawn category group in place (got ' + JSON.stringify(builtCalls.map((c) => c.categories)) + ')');
+    t.assert(builtCalls[0].packed['Puffy Jacket'] === true && builtCalls[0].packed['Rain Shell'] === true,
+      'every group is rebuilt from the committed checklist');
+    t.assert(replacements.length === 1 && replacements[0].next === newGroup,
+      'the group node is replaced in place');
+    t.assert(slot.__gpPatchedSinceMount === true,
+      'the card records that its summary overlay needs a refresh before opening');
+    const mainWithMissing = { querySelector: (sel) => (sel === '[data-gp-missing]' ? {} : null) };
+    t.assert(sb.sandbox._gpBulkPackCanPatchInline(mainWithMissing, ['Puffy Jacket'], []) === false,
+      'a recommendation row in the canvas keeps the full canvas re-mount');
+    t.assert(sb.sandbox._gpBulkPackCanPatchInline({ querySelector: () => null }, ['Puffy Jacket'], [{ _name: 'Puffy Jacket' }]) === false,
+      'a packed recommendation row keeps the full canvas re-mount');
+    t.assert(sb.sandbox._gpBulkPackCanPatchInline({ querySelector: () => null }, ['Puffy Jacket'], []) === true,
+      'checklist rows only can repaint in place');
+  });
+
   await tester.group('the autofill offer scan runs only when the sheet opens (2026-12-17)', (t) => {
     const sb = buildSandbox({ storage: Object.assign({
       'td_gear_pack_strategy': 'recommended',

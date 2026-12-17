@@ -6792,6 +6792,39 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return name;
   }
 
+  // A bulk Pack All can repaint the open modal's canvas in place when it only
+  // flips checklist ticks: every visible row is already a checklist row, so no
+  // recommendation row is promoted and no new row is drawn. A recommendation
+  // row (data-gp-missing) in the canvas can change the drawn rows, so that case
+  // keeps the full canvas re-mount.
+  function _gpBulkPackCanPatchInline(mainEl, names, missingList) {
+    if (!mainEl || !Array.isArray(names) || !names.length) return false;
+    try {
+      if (mainEl.querySelector && mainEl.querySelector('[data-gp-missing]')) return false;
+    } catch (_) { return false; }
+    var missing = {};
+    var list = missingList || [];
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (!m) continue;
+      var raw = m._name || m.name || m.item || '';
+      if (!raw) continue;
+      try { missing[_normGearName(raw)] = true; } catch (_) { /* unreadable row name */ }
+      var resolved = _resolvePackNameForRow(list, raw);
+      if (resolved) {
+        try { missing[_normGearName(resolved)] = true; } catch (_) { /* unreadable row name */ }
+      }
+    }
+    for (var j = 0; j < names.length; j++) {
+      var nm = names[j];
+      if (!nm) continue;
+      var key = '';
+      try { key = _normGearName(nm); } catch (_) { key = String(nm); }
+      if (missing[key]) return false;
+    }
+    return true;
+  }
+
   /* The footer's context. MODULE scope, like the rest of the adapter — and its
      `onConfirm` used to name the MOUNT's `slotEl` / `props` to close the modal,
      which is not in scope here. That line threw a ReferenceError, swallowed by
@@ -7144,8 +7177,26 @@ function _gpRunPackAll(names, opts) {
           }
           toastCount = filteredCount;
         }
+        // Repaint the open modal's list in place when no row is added or
+        // removed (same rows, new ticks), then refresh the head, footer and
+        // side column without re-mounting the whole checklist canvas. Any
+        // structural change, or a failed group build, returns false and the
+        // footer's own refresh re-renders the canvas as before.
+        var patchedInline = false;
+        try {
+          var modalElement = _gearPackEditModalController.element ? _gearPackEditModalController.element() : null;
+          var modalMain = modalElement && modalElement.querySelector ? modalElement.querySelector('[data-gp-em-main]') : null;
+          if (modalMain && typeof modalMain.__gpPatchBulkPack === 'function'
+              && _gpBulkPackCanPatchInline(modalMain, namesToPack, missingList)) {
+            patchedInline = modalMain.__gpPatchBulkPack(result.checklist) === true;
+          }
+        } catch (_) { patchedInline = false; }
+        if (patchedInline) {
+          try { _gearPackEditModalController.refresh(); } catch (_) {}
+        }
         _gpRefreshSideStackCards();
         if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.packAll', '✅ Pack All'), _tGpFormat('widget.gearpack.modal.packedItems', '{n} checklist item(s) packed.', { n: toastCount }));
+        return patchedInline === true;
       },
       onUnpackAll: function () {
         gearPackChecklistMutation('unpackAll');
@@ -11056,6 +11107,54 @@ function _mountGearPackWidgetInner(slotEl, props) {
       return stratWts;
     };
     slotEl.__gpEnsureOfferSummary = _gpEnsureOfferSummary;
+    // In-place Pack All patch for a mounted card: rebuild each category group
+    // from the committed checklist instead of a full card re-mount. Only valid
+    // when the drawn row set did not change (the caller checks that); a failed
+    // group build returns false and the caller falls back to the full re-mount.
+    slotEl.__gpPatchBulkPack = function (nextPacked) {
+      if (!nextPacked || typeof nextPacked !== 'object') return false;
+      if (!slotEl.querySelectorAll) return false;
+      var bulkGroups = null;
+      try { bulkGroups = slotEl.querySelectorAll('.gp-group'); } catch (_) { return false; }
+      if (!bulkGroups || !bulkGroups.length) return false;
+      var bulkCtx = {
+        categorized: categorized,
+        missingItems: missingItems,
+        packed: nextPacked,
+        wxCtx: wxCtx,
+        draft: draft,
+        currentStrategy: currentStrategy,
+        slotFilter: _slotFilter,
+        removedRecs: _removedRecs,
+        t: _tGp,
+        canCreateCloset: _gpCanCreateCloset()
+      };
+      for (var bulkI = 0; bulkI < bulkGroups.length; bulkI++) {
+        if (!_gpPatchToggleCategoryGroup(bulkGroups[bulkI], bulkCtx)) return false;
+      }
+      try {
+        packed = nextPacked;
+        packedKeys = _packedKeySet(packed);
+        packedCount = 0;
+        for (var bpI = 0; bpI < filtered.length; bpI++) {
+          if (filtered[bpI] && _packedKeyHas(packedKeys, filtered[bpI]._name)) packedCount++;
+        }
+        progress = gearPackChecklistProgress();
+        var bulkCarry = 0;
+        for (var bpW = 0; bpW < filtered.length; bpW++) {
+          var bpItem = filtered[bpW];
+          if (!bpItem || !_packedKeyHas(packedKeys, bpItem._name)) continue;
+          var bpType = _wtType(bpItem);
+          if ((wornState[_checklistKeyFor(wornState, bpItem._name)] === true) || bpType === 'worn') continue;
+          bulkCarry += Number(bpItem.weight || 0);
+        }
+        carryWt = bulkCarry;
+        _updateMobileBar(progress.packed, progress.total, carryWt, slotEl);
+        slotEl.__gpPaintedGen = gearPackListGeneration();
+        slotEl.__gpPatchedSinceMount = true;
+      } catch (_) { /* the next full paint still states the totals */ }
+      return true;
+    };
     _gpEnsureOfferSlot = slotEl;
     // The generation this paint states (see `_gpRefreshLiveCards`): a card that
     // just drew this list is not re-mounted by the deferred delivery of its own
@@ -13858,6 +13957,7 @@ function _mountGearPackWidgetInner(slotEl, props) {
         slotEl.__gpMountScheduled = false;
         slotEl.__gpScheduledProps = null;
         slotEl.__gpEnsureOfferSummary = null;
+        slotEl.__gpPatchBulkPack = null;
         if (_gpEnsureOfferSlot === slotEl) _gpEnsureOfferSlot = null;
       }
     } catch (_) {}
