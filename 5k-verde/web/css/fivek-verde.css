@@ -857,8 +857,8 @@ body.vk-dialog-open { overflow: hidden; }
 .vk-step-num { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:999px; background:var(--brand-soft); color:var(--brand-strong); font-size:.78rem; font-weight:800; margin-bottom:.35rem; }
 .vk-step-title { display:block; font-size:.88rem; font-weight:700; color:var(--text); line-height:1.25; }
 .vk-step small { display:block; color:var(--muted); font-size:.76rem; margin-top:.2rem; }
-.vk-step.is-active { border-color:#9fd3b4; background:var(--brand-tint); }
-.vk-step.is-active .vk-step-num { background:var(--brand); color:#fff; }
+.vk-step.is-active, .vk-step.is-current { border-color:#9fd3b4; background:var(--brand-tint); }
+.vk-step.is-active .vk-step-num, .vk-step.is-current .vk-step-num { background:var(--brand); color:#fff; }
 .vk-step.is-done { opacity:.85; }
 .vk-step.is-done .vk-step-num { background:#dcefe3; color:var(--brand-strong); }
 .vk-step.is-locked { opacity:.62; cursor:not-allowed; background:color-mix(in srgb, var(--surface) 70%, #94a3b8 30%); }
