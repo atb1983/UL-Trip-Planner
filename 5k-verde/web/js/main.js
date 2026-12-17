@@ -1133,12 +1133,20 @@ async function loadAdminNews() {
   const host = $('admin-news-list');
   if (!host) return;
   try {
-    const data = await fetchJson(`/api/5k-verde/news?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
+    const data = await fetchJson(`/api/5k-verde/news?courseSlug=${encodeURIComponent(adminCourseSlug())}`);
+    const status = data.status || {};
+    const st = $('news-status-state');
+    const msgInput = $('news-status-message');
+    if (st) st.value = ['normal', 'ongoing', 'cancelled'].includes(status.state) ? status.state : 'normal';
+    if (msgInput) msgInput.value = status.message || '';
     const posts = Array.isArray(data.posts) ? data.posts : [];
-    if (!posts.length) { host.innerHTML = '<p class="vk-help">No hay noticias.</p>'; return; }
-    host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Fecha</th><th>Título</th><th></th></tr></thead><tbody>${
-      posts.map((p) => `<tr><td>${esc(fmtDate(p.publishedAt))}</td><td>${esc(p.title)}</td><td><button class="vk-btn" type="button" data-news-delete="${esc(p.id)}">Borrar</button></td></tr>`).join('')
-    }</tbody></table></div>`;
+    if (!posts.length) {
+      host.innerHTML = '<p class="vk-help">No hay noticias.</p>';
+    } else {
+      host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Fecha</th><th>Título</th><th></th></tr></thead><tbody>${
+        posts.map((p) => `<tr><td>${esc(fmtDate(p.publishedAt))}</td><td>${esc(p.title)}</td><td><button class="vk-btn" type="button" data-news-delete="${esc(p.id)}">Borrar</button></td></tr>`).join('')
+      }</tbody></table></div>`;
+    }
     host.querySelectorAll('[data-news-delete]').forEach((btn) => btn.addEventListener('click', async () => {
       const id = btn.getAttribute('data-news-delete');
       if (!id) return;
