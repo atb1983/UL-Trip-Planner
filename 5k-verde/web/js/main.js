@@ -3998,16 +3998,18 @@ async function loadFooter() {
     const footer = cfg.footer || {};
     const sponsors = $('vk-sponsors');
     if (sponsors) {
-      const list = Array.isArray(footer.sponsors) ? footer.sponsors : [];
+      const configured = Array.isArray(footer.sponsors) ? footer.sponsors : [];
+      const list = [
+        ...configured,
+        { name: 'Trip Dialer', logoUrl: '/5k-verde/assets/trip-dialer-logo.svg', url: 'https://trip-dialed-app.onrender.com/' },
+      ];
       const block = sponsors.closest('.vk-footer-block');
-      if (block) block.hidden = list.length === 0;
-      if (list.length) {
-        sponsors.innerHTML = list.map((sp) => {
-          const name = esc(sp.name || 'Sponsor');
-          const logo = sp.logoUrl ? `<img src="${esc(sp.logoUrl)}" alt="${name}">` : name;
-          return sp.url ? `<a href="${esc(sp.url)}" target="_blank" rel="noopener noreferrer">${logo}</a>` : `<span>${logo}</span>`;
-        }).join('');
-      }
+      if (block) block.hidden = false;
+      sponsors.innerHTML = list.map((sp) => {
+        const name = esc(sp.name || 'Sponsor');
+        const logo = sp.logoUrl ? `<img src="${esc(sp.logoUrl)}" alt="${name}">` : name;
+        return sp.url ? `<a href="${esc(sp.url)}" target="_blank" rel="noopener noreferrer">${logo}</a>` : `<span>${logo}</span>`;
+      }).join('');
     }
     const social = footer.social || {};
     const socialLinks = document.querySelectorAll('[data-social]');
