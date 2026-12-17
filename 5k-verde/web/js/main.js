@@ -946,8 +946,19 @@ async function loadCourseEditionNumbers(courseSlug) {
   return fieldCourseEvents[slug];
 }
 
+function nextSaturdayIso(base = new Date()) {
+  const d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  const day = d.getDay(); // 0 Sun ... 6 Sat
+  const add = (6 - day + 7) % 7;
+  d.setDate(d.getDate() + add);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${dd}`;
+}
+
 function loadDraft() {
-  const empty = { draftId: `draft_${Date.now()}`, editionNumber: 1, date: new Date().toISOString().slice(0,10), courseSlug: currentCourseSlug(), courseId: '', locationName: '5K La Vuelta Verde', distanceKm: 5, volunteersCount: 0, notes: '', finishers: [] };
+  const empty = { draftId: `draft_${Date.now()}`, editionNumber: 1, date: nextSaturdayIso(), courseSlug: currentCourseSlug(), courseId: '', locationName: '5K La Vuelta Verde', distanceKm: 5, volunteersCount: 0, notes: '', finishers: [] };
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return empty;
@@ -1458,11 +1469,10 @@ function renderEventSetup(d) {
       <label>Recorrido<select id="draft-course">${courseOptions}</select></label>
       <p class="vk-help">Estado del recorrido: <span id="draft-course-status-badge" class="vk-badge">Normal</span></p>
       <div class="vk-draft-grid">
-        <div class="vk-field">
-          <label for="draft-edition">Edición #</label>
+        <label class="vk-field">Edición #
           <input id="draft-edition" type="number" min="1" value="${esc(d.editionNumber || 1)}" aria-describedby="draft-edition-error">
-          <p id="draft-edition-error" class="vk-field-error" role="status" aria-live="polite"></p>
-        </div>
+          <span id="draft-edition-error" class="vk-field-error" role="status" aria-live="polite"></span>
+        </label>
         <label>Fecha<input id="draft-date" type="date" value="${esc(String(d.date || '').slice(0,10))}"></label>
         <label>Voluntarios<input id="draft-vols" type="number" min="0" value="${esc(d.volunteersCount || 0)}"></label>
       </div>
@@ -1485,20 +1495,32 @@ function renderEventSetup(d) {
     if (accept) accept.disabled = !!text;
     if (msg && (text || msg.textContent.startsWith('La edición'))) msg.textContent = '';
   };
-  const refreshEditionWarning = async () => {
+  const refreshEditionWarning = async ({ autoFix = false } = {}) => {
     const courseSlug = $('draft-course')?.value || d.courseSlug || currentCourseSlug();
-    const edition = Number($('draft-edition')?.value);
+    const input = $('draft-edition');
+    let edition = Number(input?.value);
     const token = ++editionWarnToken;
-    if (!Number.isInteger(edition) || edition < 1) { setEditionError('La edición debe ser un número mayor que 0.'); return; }
+    if (!Number.isInteger(edition) || edition < 1) { setEditionError('La edición debe ser un número mayor que 0.'); return { ok: false }; }
     const existing = await loadCourseEditionNumbers(courseSlug);
-    if (token !== editionWarnToken) return;
+    if (token !== editionWarnToken) return { ok: false, stale: true };
     if (existing.includes(edition)) {
-      setEditionError(`La edición #${edition} ya existe para este recorrido. Elige otra edición.`);
-      return;
+      if (autoFix) {
+        const next = Math.max(0, ...existing) + 1;
+        edition = next;
+        if (input) input.value = String(next);
+        const nd = loadDraft();
+        nd.editionNumber = next;
+        saveDraft(nd);
+        setEditionError('');
+        return { ok: true, autoFixed: true, edition: next };
+      }
+      setEditionError(`La edición #${edition} ya existe. Elige otra.`);
+      return { ok: false };
     }
     setEditionError('');
+    return { ok: true };
   };
-  const syncEventFields = () => {
+  const syncEventFields = ({ autoFixEdition = false } = {}) => {
     const nd = loadDraft();
     const course = fieldCourses.find((c) => c.id === $('draft-course')?.value);
     if (course) {
@@ -1512,16 +1534,18 @@ function renderEventSetup(d) {
     nd.volunteersCount = Math.max(0, Number($('draft-vols')?.value || 0));
     nd.notes = $('draft-notes')?.value || '';
     saveDraft(nd);
-    void refreshEditionWarning();
+    void refreshEditionWarning({ autoFix: autoFixEdition });
     void refreshDraftCourseStatus(nd.courseSlug || nd.courseId || currentCourseSlug());
   };
-  ['draft-course', 'draft-edition', 'draft-date', 'draft-vols', 'draft-notes'].forEach((id) => $(id)?.addEventListener('change', syncEventFields));
-  $('draft-edition')?.addEventListener('input', () => { void refreshEditionWarning(); });
+  $('draft-course')?.addEventListener('change', () => syncEventFields({ autoFixEdition: true }));
+  ['draft-date', 'draft-vols', 'draft-notes'].forEach((id) => $(id)?.addEventListener('change', () => syncEventFields()));
+  $('draft-edition')?.addEventListener('change', () => syncEventFields());
+  $('draft-edition')?.addEventListener('input', () => { void refreshEditionWarning({ autoFix: false }); });
   $('event-accept')?.addEventListener('click', async () => {
     syncEventFields();
     await acceptEventSetup();
   });
-  void refreshEditionWarning();
+  void refreshEditionWarning({ autoFix: true });
   void refreshDraftCourseStatus(selectedCourse?.slug || selectedCourse?.id || d.courseSlug || currentCourseSlug());
 }
 
@@ -1820,6 +1844,7 @@ function updateFieldStepper(draft) {
   const synced = !!d.lastSyncedAt && !d.pendingSync;
   const pending = Array.isArray(d.finishers) ? d.finishers.filter((f) => !String(f.runnerId || '').trim() && !f.noQr).length : 0;
   const activeSub = !confirmed ? 1 : (!hasFinishers ? 2 : (pending > 0 ? 3 : 4));
+  const stepHints = { 1: 'Recorrido y edición', 2: 'Marca llegadas', 3: 'QR o ID', 4: 'Revisar y subir' };
   document.querySelectorAll('[data-step]').forEach((el) => {
     const n = Number(el.dataset.step);
     const locked = (n > 1 && !confirmed) || (n === 4 && !hasFinishers);
@@ -1830,6 +1855,8 @@ function updateFieldStepper(draft) {
     el.setAttribute('aria-disabled', locked ? 'true' : 'false');
     if (locked) el.title = 'Completa el paso anterior primero';
     else el.removeAttribute('title');
+    const small = el.querySelector('small');
+    if (small) small.textContent = locked ? 'Bloqueado' : (stepHints[n] || small.textContent);
   });
 }
 

@@ -848,7 +848,7 @@ body.vk-dialog-open { overflow: hidden; }
 .vk-cta-card .vk-actions { justify-content:center; }
 .vk-brand-mark { width: 36px; height: 36px; flex: 0 0 auto; display: block; }
 @media (max-width: 700px) { .vk-brand-mark { width: 32px; height: 32px; } }
-.vk-draft-grid { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:.75rem; }
+.vk-draft-grid { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:.75rem; align-items:start; }
 @media (max-width: 700px) { .vk-draft-grid { grid-template-columns: 1fr; } }
 /* Field stepper */
 .vk-stepper { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:.5rem; margin: .25rem 0 1rem; }
@@ -861,11 +861,14 @@ body.vk-dialog-open { overflow: hidden; }
 .vk-step.is-active .vk-step-num { background:var(--brand); color:#fff; }
 .vk-step.is-done { opacity:.85; }
 .vk-step.is-done .vk-step-num { background:#dcefe3; color:var(--brand-strong); }
-.vk-step.is-locked { opacity:.55; cursor:not-allowed; }
+.vk-step.is-locked { opacity:.62; cursor:not-allowed; background:color-mix(in srgb, var(--surface) 70%, #94a3b8 30%); }
+.vk-step.is-locked .vk-step-num { background:#d8dde3; color:#667085; }
 .vk-step.is-locked .vk-step-num::after { content:' 🔒'; font-size:.62rem; }
+.vk-step.is-locked .vk-step-title { color:#667085; }
+.vk-step.is-locked small { color:#7b8794; font-weight:600; }
 .vk-step:disabled { pointer-events:none; }
-.vk-field-error { min-height: 1.1em; margin:.3rem 0 0; font-size:.82rem; color:#b42318; }
-.vk-field-error:empty { min-height:0; margin:0; }
+.vk-field-error { display:block; min-height: 1.1em; margin:.3rem 0 0; font-size:.82rem; color:#b42318; line-height:1.25; }
+.vk-field-error:empty { display:none; }
 input.is-invalid, select.is-invalid, textarea.is-invalid { border-color:#d92d20 !important; background:#fff8f8; }
 :root[data-theme="dark"] input.is-invalid, :root[data-theme="dark"] select.is-invalid, :root[data-theme="dark"] textarea.is-invalid { background:#2a1717; border-color:#f97066 !important; }
 :root[data-theme="dark"] .vk-step.is-active .vk-step-num { color:#07130d; }
