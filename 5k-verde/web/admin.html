@@ -84,6 +84,13 @@
           <div class="vk-form"><label>Recorrido activo<select id="admin-course-slug"></select></label></div>
         </section>
 
+        <div class="vk-tabs" role="tablist" aria-label="Secciones de administración">
+          <button class="vk-btn vk-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="admin-tab-news" data-admin-tab="news">Noticias</button>
+          <button class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-tab-maint" data-admin-tab="maint">Mantenimiento</button>
+          <button class="vk-btn vk-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-tab-audit" data-admin-tab="audit">Auditoría</button>
+        </div>
+
+        <div id="admin-tab-news" data-admin-panel="news">
         <section class="vk-card">
           <h2>Noticias y estado</h2>
           <p class="vk-help">Gestiona avisos del recorrido seleccionado: estado, noticia manual o informe automático. <a id="admin-news-view-link" href="/5k-verde/news" target="_blank" rel="noopener noreferrer">Ver página de noticias</a></p>
@@ -118,7 +125,9 @@
           <h3>Noticias publicadas (gestionar)</h3>
           <div id="admin-news-list"><p class="vk-help">Cargando…</p></div>
         </section>
+        </div>
 
+        <div id="admin-tab-maint" data-admin-panel="maint" hidden>
         <section class="vk-card">
           <h2>Simulación y mantenimiento</h2>
           <p class="vk-help">Herramientas de prueba y copia de seguridad. Las acciones de borrado solo afectan datos simulados.</p>
@@ -147,8 +156,11 @@
             <p id="delete-sim-msg" class="vk-help" role="status"></p>
           </div>
         </section>
+        </div>
 
+        <div id="admin-tab-audit" data-admin-panel="audit" hidden>
         <section class="vk-card" id="audit-section"><h2>Auditoría reciente</h2><div id="audit-logs"><p class="vk-help">Cargando…</p></div></section>
+        </div>
       </div>
     </div>
   </main>
