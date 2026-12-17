@@ -2299,7 +2299,7 @@ function exportWhatsApp() {
   window.open(url, '_blank', 'noopener');
 }
 
-async function syncDraft({ silent = false } = {}) {
+async function syncDraft({ silent = false, _retried = false } = {}) {
   const d = loadDraft();
   const token = getFieldToken();
   const msg = $('draft-msg');
@@ -2326,7 +2326,17 @@ async function syncDraft({ silent = false } = {}) {
       }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (!res.ok) {
+      // Same draftId was already synced with different content (edited after submit).
+      // Regenerate draftId and retry once so admin edits can be published.
+      if (data.error === 'DRAFT_CONFLICT' && !_retried) {
+        d.draftId = `draft_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        d.pendingSync = true;
+        saveDraft(d);
+        return await syncDraft({ silent, _retried: true });
+      }
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
     d.pendingSync = false;
     d.lastSyncedAt = new Date().toISOString();
     d.submittedForReviewAt = d.submittedForReviewAt || d.lastSyncedAt;
@@ -2603,7 +2613,7 @@ function bindField() {
     const btn = $('publish-upload');
     const d = loadDraft();
     if (!lastPublishPackage || lastPublishPackage.draftSignature !== publishDraftSignature(d)) {
-      if (msg) msg.textContent = 'Prepara la revisión antes de enviar.';
+      if (msg) msg.textContent = 'Valida los datos antes de publicar.';
       renderPublishSummary();
       return;
     }
@@ -2970,20 +2980,28 @@ async function loadFooter() {
     const cfg = data.course || {};
     const footer = cfg.footer || {};
     const sponsors = $('vk-sponsors');
-    if (sponsors && Array.isArray(footer.sponsors) && footer.sponsors.length) {
-      sponsors.innerHTML = footer.sponsors.map((sp) => {
-        const name = esc(sp.name || 'Sponsor');
-        const logo = sp.logoUrl ? `<img src="${esc(sp.logoUrl)}" alt="${name}">` : name;
-        return sp.url ? `<a href="${esc(sp.url)}" target="_blank" rel="noopener noreferrer">${logo}</a>` : `<span>${logo}</span>`;
-      }).join('');
+    if (sponsors) {
+      const list = Array.isArray(footer.sponsors) ? footer.sponsors : [];
+      const block = sponsors.closest('.vk-footer-block');
+      if (block) block.hidden = list.length === 0;
+      if (list.length) {
+        sponsors.innerHTML = list.map((sp) => {
+          const name = esc(sp.name || 'Sponsor');
+          const logo = sp.logoUrl ? `<img src="${esc(sp.logoUrl)}" alt="${name}">` : name;
+          return sp.url ? `<a href="${esc(sp.url)}" target="_blank" rel="noopener noreferrer">${logo}</a>` : `<span>${logo}</span>`;
+        }).join('');
+      }
     }
     const social = footer.social || {};
-    document.querySelectorAll('[data-social]').forEach((a) => {
+    const socialLinks = document.querySelectorAll('[data-social]');
+    socialLinks.forEach((a) => {
       const key = a.getAttribute('data-social');
       const url = social[key];
-      if (url) a.href = url;
-      else a.style.display = 'none';
+      if (url) { a.href = url; a.hidden = false; }
+      else { a.hidden = true; }
     });
+    const socialNav = document.querySelector('.vk-footer-social');
+    if (socialNav) socialNav.hidden = !Array.from(socialLinks).some((a) => !a.hidden);
     const contact = footer.contact || {};
     if (contact.email) {
       const emailEl = $('contact-email');
