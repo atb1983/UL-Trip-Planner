@@ -2644,9 +2644,13 @@ function bindField() {
     renderDraft();
   });
   $('event-new')?.addEventListener('click', async () => {
+    const d = loadDraft();
+    const published = !!d.publishedAt;
     const ok = await showDialog({
       title: 'Crear nueva quedada',
-      message: 'Se archivará este borrador en pantalla y se creará uno nuevo limpio. Los resultados ya enviados no se borran del servidor.',
+      message: published
+        ? 'Se cerrará esta quedada en pantalla y se preparará una nueva. Los resultados publicados no se borran del servidor.'
+        : 'Se cerrará este borrador en pantalla y se creará uno nuevo limpio. Los resultados ya enviados no se borran del servidor.',
       confirmText: 'Crear nueva quedada',
       cancelText: 'Cancelar',
     });
