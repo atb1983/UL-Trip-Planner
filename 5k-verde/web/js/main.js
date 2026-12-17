@@ -1853,6 +1853,17 @@ function downloadPublishPackage() {
   URL.revokeObjectURL(a.href);
 }
 
+function renderAdminPendingApproval() {
+  const el = $('admin-pending-approval');
+  if (!el) return;
+  const d = loadDraft();
+  const pending = isDraftSubmitted(d) && !d.publishedAt;
+  if (!pending) { el.hidden = true; el.textContent = ''; return; }
+  const date = String(d.date || '').slice(0, 10);
+  el.hidden = false;
+  el.innerHTML = `<span class="vk-warning-count">Pendiente de aprobación</span> Evento #${esc(d.editionNumber || '—')} · ${esc(d.locationName || 'Recorrido')} · ${esc(date || 'sin fecha')} enviado para revisión.`;
+}
+
 function renderAdminPublishSummary() {
   const host = $('admin-publish-summary');
   if (!host) return;
@@ -1969,6 +1980,7 @@ function renderDraft() {
   renderArrivalTable(d);
   renderPublishSummary();
   renderSimulatedEventSummary();
+  renderAdminPendingApproval();
   updateFieldStepper(d);
 }
 
