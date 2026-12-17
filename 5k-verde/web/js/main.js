@@ -2279,7 +2279,7 @@ function renderAdminPublishSummary() {
   if (uploadBtn) {
     if (d.publishedAt) { uploadBtn.disabled = true; uploadBtn.textContent = 'Publicado'; }
     else if (isDraftSubmitted(d) && !d.publishedAt && isAdminField()) { uploadBtn.disabled = false; uploadBtn.textContent = 'Aprobar y publicar'; }
-    else { uploadBtn.textContent = 'Enviar para aprobación'; }
+    else { uploadBtn.textContent = 'Publicar'; }
   }
   const reviewBtn = $('admin-publish-review');
   if (reviewBtn) reviewBtn.disabled = !!d.publishedAt;
@@ -3053,39 +3053,61 @@ function bindField() {
     }
     const warningCount = lastPublishPackage.warnings.length;
     const ok = await showDialog({
-      title: 'Enviar para aprobación',
+      title: admin ? 'Publicar quedada' : 'Enviar para aprobación',
       message: warningCount
-        ? `Vas a enviar para aprobación la edición #${lastPublishPackage.editionNumber} con ${warningCount} aviso(s). No se publicará hasta que un admin la apruebe.`
-        : `Vas a enviar para aprobación la edición #${lastPublishPackage.editionNumber} (${lastPublishPackage.date}). No se publicará hasta que un admin la apruebe.`,
-      confirmText: 'Enviar para aprobación',
+        ? `Vas a ${admin ? 'publicar' : 'enviar para aprobación'} la edición #${lastPublishPackage.editionNumber} con ${warningCount} aviso(s). ${admin ? '' : 'No se publicará hasta que un admin la apruebe.'}`
+        : `Vas a ${admin ? 'publicar' : 'enviar para aprobación'} la edición #${lastPublishPackage.editionNumber} (${lastPublishPackage.date}). ${admin ? '' : 'No se publicará hasta que un admin la apruebe.'}`,
+      confirmText: admin ? 'Publicar' : 'Enviar para aprobación',
       cancelText: 'Cancelar',
     });
     if (!ok) return;
     if (btn) btn.disabled = true;
     if (msg) { msg.className = 'vk-publish-status'; msg.hidden = false; msg.textContent = 'Enviando para aprobación…'; }
     const result = await syncDraft({ silent: false });
+    let publishedNow = false;
     if (result?.ok) {
-      const nd = loadDraft();
-      if (admin && !result.pendingReview) {
-        nd.publishedAt = nd.publishedAt || new Date().toISOString();
-        nd.pendingReview = false;
+      let nd = loadDraft();
+      // Admin publishing from admin panel: approve immediately after sync.
+      if (admin) {
+        try {
+          const csrf = await getCsrf();
+          const res = await fetch('/api/5k-verde/admin/events/approve', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+            body: JSON.stringify({ editionNumber: Number(nd.editionNumber), courseSlug: nd.courseSlug || adminCourseSlug() || '' }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'APPROVE_FAILED');
+          nd = loadDraft();
+          nd.publishedAt = new Date().toISOString();
+          nd.pendingReview = false;
+          nd.pendingSync = false;
+          saveDraft(nd);
+          publishedNow = true;
+        } catch (err) {
+          if (msg) { msg.hidden = false; msg.className = 'vk-publish-status is-warn'; msg.textContent = `Enviado, pero no se pudo publicar: ${err?.message || 'error'}`; }
+          toast('No se pudo publicar la quedada.');
+          renderPublishSummary(); renderDraft(); if (btn) btn.disabled = false; return;
+        }
       } else {
         nd.pendingReview = true;
         delete nd.publishedAt;
+        nd.lastSyncedAt = nd.lastSyncedAt || new Date().toISOString();
+        nd.pendingSync = false;
+        saveDraft(nd);
       }
-      nd.lastSyncedAt = nd.lastSyncedAt || new Date().toISOString();
-      nd.pendingSync = false;
-      saveDraft(nd);
     }
     renderPublishSummary();
     renderDraft();
+    void loadPendingServerEvents();
+    void renderAdminPublishedList();
     if (result?.ok) {
-      if (admin && !result.pendingReview) {
-        if (msg) msg.innerHTML = `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Publicado correctamente</span> Los resultados ya están en la web.`;
+      if (publishedNow) {
+        if (msg) { msg.hidden = false; msg.className = 'vk-publish-status is-ok'; msg.innerHTML = `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Publicado</span> Los resultados ya están en la web.`; }
         toast('Resultados publicados correctamente.');
         playBeep('done');
       } else {
-        if (msg) msg.innerHTML = '<span class="vk-recap-pill is-warn">Enviado para revisión</span> El admin debe aprobarlo antes de publicarlo.';
+        if (msg) { msg.hidden = false; msg.className = 'vk-publish-status is-warn'; msg.innerHTML = '<span class="vk-recap-pill is-warn">Enviado para revisión</span> El admin debe aprobarlo antes de publicarlo.'; }
         toast('Quedada enviada para revisión del admin.');
         playBeep('done');
       }
