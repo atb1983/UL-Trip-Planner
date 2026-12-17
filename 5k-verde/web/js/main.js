@@ -83,14 +83,15 @@ async function loadHome() {
       const news = await fetchJson(`/api/5k-verde/news?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
       const st = news.status || {};
       if (homeStatus) {
+        const newsHref = `${courseBase(currentCourseSlug())}/news/`;
         if (st.state === 'cancelled') {
           homeStatus.hidden = false;
           homeStatus.className = 'vk-card vk-status vk-status--cancelled';
-          homeStatus.innerHTML = `<h2>Evento cancelado</h2><p>${esc(st.message || 'El próximo evento está cancelado.')}</p><p><a href="/5k-verde/news">Más información</a></p>`;
+          homeStatus.innerHTML = `<h2>Evento cancelado</h2><p>${esc(st.message || 'El próximo evento está cancelado.')}</p><p><a href="${newsHref}">Más información</a></p>`;
         } else if (st.state === 'ongoing') {
           homeStatus.hidden = false;
           homeStatus.className = 'vk-card vk-status vk-status--ongoing';
-          homeStatus.innerHTML = `<h2>Evento en curso</h2><p>${esc(st.message || 'El evento está en curso ahora mismo.')}</p><p><a href="/5k-verde/news">Ver noticias</a></p>`;
+          homeStatus.innerHTML = `<h2>Evento en curso</h2><p>${esc(st.message || 'El evento está en curso ahora mismo.')}</p><p><a href="${newsHref}">Ver noticias</a></p>`;
         } else {
           homeStatus.hidden = true; homeStatus.innerHTML = '';
         }
