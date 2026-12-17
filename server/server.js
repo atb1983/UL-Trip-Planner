@@ -744,6 +744,7 @@ async function setupAuthentication() {
       getDb: () => db,
       ensureAuthenticated: ensureApiAuthenticated,
       env: process.env,
+      emailService,
       sendPasswordResetEmail: async ({ to, runnerId, token, req }) => {
         if (!to) return;
         const baseUrl = process.env.APP_BASE_URL || getBaseUrl(req || {});
