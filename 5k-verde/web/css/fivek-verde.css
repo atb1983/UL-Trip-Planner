@@ -10,7 +10,7 @@
   --brand-fill: #1f7a45;
   --brand-fill-strong: #16603a;
   --on-brand: #ffffff;
-  --accent: #c2740b;
+  --accent: #5f7a6a;
   --lime: #4d7c0f;
   --lime-soft: #eff9dc;
   --sky: #2563eb;
@@ -74,7 +74,7 @@
   --brand-fill: #2f8f57;
   --brand-fill-strong: #57c786;
   --on-brand: #07130d;
-  --accent: #f0b35a;
+  --accent: #8fb39d;
   --lime: #a3d95b;
   --lime-soft: #1b2a14;
   --sky: #7fb5ff;
@@ -995,7 +995,7 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
   background: var(--brand-fill);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }
-.vk-endpoint-marker--finish .vk-endpoint-dot { background: var(--accent); }
+.vk-endpoint-marker--finish .vk-endpoint-dot { background: var(--brand-strong); }
 .vk-endpoint-marker .vk-endpoint-label {
   position: absolute;
   left: 14px;
