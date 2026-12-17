@@ -1769,8 +1769,14 @@ function updateFieldStepper(draft) {
   const activeSub = !confirmed ? 1 : (!hasFinishers ? 2 : (pending > 0 ? 3 : 4));
   document.querySelectorAll('[data-step]').forEach((el) => {
     const n = Number(el.dataset.step);
+    const locked = (n > 1 && !confirmed) || (n === 4 && !hasFinishers);
     el.classList.toggle('is-active', n === activeSub);
     el.classList.toggle('is-done', n < activeSub || (n === 4 && synced));
+    el.classList.toggle('is-locked', locked);
+    if ('disabled' in el) el.disabled = locked;
+    el.setAttribute('aria-disabled', locked ? 'true' : 'false');
+    if (locked) el.title = 'Completa el paso anterior primero';
+    else el.removeAttribute('title');
   });
 }
 

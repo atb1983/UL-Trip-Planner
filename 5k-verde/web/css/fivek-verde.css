@@ -861,6 +861,9 @@ body.vk-dialog-open { overflow: hidden; }
 .vk-step.is-active .vk-step-num { background:var(--brand); color:#fff; }
 .vk-step.is-done { opacity:.85; }
 .vk-step.is-done .vk-step-num { background:#dcefe3; color:var(--brand-strong); }
+.vk-step.is-locked { opacity:.55; cursor:not-allowed; }
+.vk-step.is-locked .vk-step-num::after { content:' 🔒'; font-size:.62rem; }
+.vk-step:disabled { pointer-events:none; }
 :root[data-theme="dark"] .vk-step.is-active .vk-step-num { color:#07130d; }
 @media (max-width: 800px) { .vk-stepper { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 @media (max-width: 460px) { .vk-stepper { grid-template-columns: 1fr; } }
