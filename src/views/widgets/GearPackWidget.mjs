@@ -113,7 +113,7 @@ function _gpRoleKey(row, cls) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _accessorySubForName, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackChecklistBatch, gearPackDropClosetItem, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackHydrationKeyForName, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackSetPlanSectionPacked, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackRememberPlanRows, gearPackSetPlanMirror, gearPackPlanMirrorRows, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackPickTier, _getPackPicks, strategyPickRows, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, LAYER_CLS_SUB, _satisfiesLayer, _mergeGhostRows, _rememberBrokenPhoto, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackStripWaterShareRows, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeDelta, gearPackPurgePlanChecklistRows } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _accessorySubForName, _getPackExcluded, gearPackExclusionMap, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackChecklistBatch, gearPackDropClosetItem, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackHydrationKeyForName, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackSetPlanSectionPacked, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackRememberPlanRows, gearPackSetPlanMirror, gearPackPlanMirrorRows, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackPickTier, _getPackPicks, strategyPickRows, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, LAYER_CLS_SUB, _satisfiesLayer, _mergeGhostRows, _rememberBrokenPhoto, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackStripWaterShareRows, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeDelta, gearPackPurgePlanChecklistRows } from '/js/widgets/GearPackCore.mjs';
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA, _locSuggestName } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -2371,31 +2371,35 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // ticked ones would drop what the user had added on purpose).
     _setPackPreApply();
     var added = 0;
-    for (var i = 0; i < rows.length; i++) {
-      var r = rows[i] || {};
-      var name = r._name || r.name || r.item || '';
-      if (!name) continue;
-      var cat = _catKey(_catOfItem(r)) || 'Essentials';
-      try {
-        gearPackChecklistMutation('add', {
-          name: name,
-          category: cat,
-          sub: _subCaption(r) || undefined,
-          weight: Number(r.weight || 0),
-          item: r,
-          // The whole point: membership only. A tick here would be the
-          // auto-pack this control exists to avoid.
-          unpacked: true,
-          missing: true,
-          inCloset: !!r._closetMatch,
-          ghost: !r._closetMatch,
-          must: r._must === true,
-          rec: r._badge === _tierWord('RECOMMENDED'),
-          layer: r._layer && r._layer.cls,
-        });
-        added++;
-      } catch (_) { /* one bad row must not abandon the rest */ }
-    }
+    // One batch for the whole apply: every row lands before one checklist
+    // write, one confirmation invalidation and one change announcement.
+    gearPackChecklistBatch(function () {
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i] || {};
+        var name = r._name || r.name || r.item || '';
+        if (!name) continue;
+        var cat = _catKey(_catOfItem(r)) || 'Essentials';
+        try {
+          gearPackChecklistMutation('add', {
+            name: name,
+            category: cat,
+            sub: _subCaption(r) || undefined,
+            weight: Number(r.weight || 0),
+            item: r,
+            // The whole point: membership only. A tick here would be the
+            // auto-pack this control exists to avoid.
+            unpacked: true,
+            missing: true,
+            inCloset: !!r._closetMatch,
+            ghost: !r._closetMatch,
+            must: r._must === true,
+            rec: r._badge === _tierWord('RECOMMENDED'),
+            layer: r._layer && r._layer.cls,
+          });
+          added++;
+        } catch (_) { /* one bad row must not abandon the rest */ }
+      }
+    });
     if (!added) return 0;
     _capturePackSnapshot();
     mountGearPackWidget(slotEl, props);
@@ -2651,21 +2655,38 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // buckets, and an override the user typed on a row must move the line too
   // (user report 2026-12-16: the sheet said ~3.50 kg carried while the Weight
   // Breakdown's BPW for the same rows read 1.91 kg).
-  function _gpOfferItemIndex() {
-    var idx = {};
-    var add = function (list) {
+  // ONE snapshot of the closet/list facts for an offer compute: ownership map,
+  // drawn rows, draw-name index and the row-facts index. Both modes and the
+  // weight line read this one context instead of re-reading the stores.
+  function _gpOfferBuildCtx() {
+    var ctx = { owned: {}, ownedRows: [], drawn: [], drawnIndex: {}, itemIdx: {} };
+    var addIdx = function (list) {
       if (!list || !list.length) return;
       for (var i = 0; i < list.length; i++) {
         var it = list[i];
         if (!it) continue;
         var nm = it.name || it.item || it._name || '';
         var key = nm ? _normGearName(nm) : '';
-        if (key && !idx[key]) idx[key] = it;
+        if (key && !ctx.itemIdx[key]) ctx.itemIdx[key] = it;
       }
     };
-    try { add(_getOwnedClosetItems() || []); } catch (_) {}
-    try { add(_getGearItems() || []); } catch (_) {}
-    return idx;
+    try { ctx.ownedRows = _getOwnedClosetItems() || []; } catch (_) { ctx.ownedRows = []; }
+    for (var oi = 0; oi < ctx.ownedRows.length; oi++) {
+      var oc = ctx.ownedRows[oi];
+      var onm = oc && (oc.name || oc.item);
+      if (onm) ctx.owned[_normGearName(onm)] = onm;
+    }
+    try { ctx.drawn = _getGearItems() || []; } catch (_) { ctx.drawn = []; }
+    for (var di = 0; di < ctx.drawn.length; di++) {
+      var dn = ctx.drawn[di] && (ctx.drawn[di].name || ctx.drawn[di].item);
+      if (dn) ctx.drawnIndex[_normGearName(dn)] = dn;
+    }
+    addIdx(ctx.ownedRows);
+    addIdx(ctx.drawn);
+    return ctx;
+  }
+  function _gpOfferItemIndex() {
+    return _gpOfferBuildCtx().itemIdx;
   }
   function _gpOfferRowFacts(name, meta, itemByIdx) {
     var key = _normGearName(name);
@@ -2733,6 +2754,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    */
   function _gpOfferCounts(base, offer) {
     if (!base || typeof base !== 'object') return base;
+    var offerCtx = (offer && offer.ctx) ? offer.ctx : null;
+    if (!offerCtx) {
+      offerCtx = _gpOfferBuildCtx();
+      offer = {
+        rows: (offer && Array.isArray(offer.rows)) ? offer.rows : _gpOfferExtraRows,
+        mode: (offer && typeof offer.mode === 'string') ? offer.mode : _gpOfferExtraMode,
+        ctx: offerCtx
+      };
+    }
+    var factsIdx = offerCtx.itemIdx || {};
     var modes = ['recommended', 'ultralight'];
     for (var i = 0; i < modes.length; i++) {
       var mode = modes[i];
@@ -2757,7 +2788,6 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // be weighed into the line under the promise either.
       if (built && built.names) {
         var carry = 0;
-        var factsIdx = _gpOfferItemIndex();
         for (var wi = 0; wi < built.names.length; wi++) {
           var wName = built.names[wi];
           var wmeta = built.ghostMeta[wName] || {};
@@ -2799,7 +2829,14 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    *
    *  Returns the number of rows written (0 when the engine has no plan for this
    *  trip — the caller's toast then states the list-only wording). */
-  function _gpSwitchModeWithList(mode) {
+  var _gpEnsureOfferSlot = null;
+  function _gpSwitchModeWithList(mode, slotEl) {
+    // The offer summary is lazy now: make sure this switch reads a list built
+    // for the current pack, not an empty or stale extra-row cache.
+    var ensureSlot = slotEl || _gpEnsureOfferSlot;
+    try {
+      if (ensureSlot && typeof ensureSlot.__gpEnsureOfferSummary === 'function') ensureSlot.__gpEnsureOfferSummary();
+    } catch (_) {}
     // The list the pack is LEAVING, read before the switch writes the new
     // mode: its rows are what this press replaces (see `_gpWriteStrategyList`).
     var prevMode = '';
@@ -2884,7 +2921,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     _gpSetApplyBusy(slotEl, pressedBtn, mode, true);
     var apply = function () {
       try {
-        var added = _gpSwitchModeWithList(mode);
+        var added = _gpSwitchModeWithList(mode, slotEl);
         _applyPackStrategy(slotEl, props, mode, added);
       } finally {
         _gpApplyingStrategy = false;
@@ -2964,21 +3001,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // cache is empty still DRAWS the user's rows. Reading only the closet cache
     // made every pick a placeholder there: a NOT-IN-CLOSET twin beside the
     // user's own row, and the ✨ on the twin.
-    var owned = {};
-    var drawn = [];
-    var drawnIndex = {};
-    try {
-      var ownedRows = _getOwnedClosetItems() || [];
-      for (var i = 0; i < ownedRows.length; i++) {
-        var cnm = ownedRows[i] && (ownedRows[i].name || ownedRows[i].item);
-        if (cnm) owned[_normGearName(cnm)] = cnm;
-      }
-    } catch (_) { owned = {}; }
-    try { drawn = _getGearItems() || []; } catch (_) { drawn = []; }
-    for (var di = 0; di < drawn.length; di++) {
-      var dnm = drawn[di] && (drawn[di].name || drawn[di].item);
-      if (dnm) drawnIndex[_normGearName(dnm)] = dnm;
-    }
+    var offerCtx = (offer && offer.ctx) ? offer.ctx : _gpOfferBuildCtx();
+    var owned = offerCtx.owned || {};
+    var drawn = offerCtx.drawn || [];
+    var drawnIndex = offerCtx.drawnIndex || {};
     // WHICH ROW THE PACK DRAWS FOR A PICK. The engine names its catalogue
     // ("Multi-tool"); the row on the list is the item the user OWNS for that
     // slot ("Herramienta multiusos"). Writing the catalogue name put a second,
@@ -3707,7 +3733,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     try {
       var key = _normGearName(name);
       if (!key) return false;
-      return !!_getPackExcluded()[key];
+      return !!gearPackExclusionMap()[key];
     } catch (_) { return false; }
   }
 
@@ -3731,7 +3757,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     try {
       var sec = _gpSectionKey(row);
       if (!sec) return false;
-      return _getPackExcluded()['@sec:' + sec] === true;
+      return gearPackExclusionMap()['@sec:' + sec] === true;
     } catch (_) { return false; }
   }
 
@@ -5235,7 +5261,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // THE SAME PATH AS THE AUTOFILL PRESS (user direction 2026-12-02): switch
     // the mode AND write the list it names. Writing the mode alone left the
     // pack on Recommended's rows while the card said it had saved the weight.
-    var added = _gpSwitchModeWithList(mode);
+    var added = _gpSwitchModeWithList(mode, session.slot);
     try {
       _applyPackStrategy(session.slot, session.props || {}, mode, added);
     } catch (_) {
@@ -7978,19 +8004,23 @@ function _gpRunPackAll(names, opts) {
         });
         changed++;
       };
-      var items = (typeof _getGearItems === 'function') ? (_getGearItems() || []) : [];
-      for (var i = 0; i < items.length; i++) {
-        var it = items[i] || {};
-        consider(it._name || it.name || it.item, it.category, it.subcategory || it.sub, it.weight);
-      }
-      var ghosts = {};
-      try { ghosts = _getGhostPacked() || {}; } catch (_) { ghosts = {}; }
-      for (var gk in ghosts) {
-        if (!Object.prototype.hasOwnProperty.call(ghosts, gk)) continue;
-        var g = ghosts[gk] || {};
-        if (g.src !== 'plan') continue;
-        consider(gk, g.cat, g.sub, g.wt);
-      }
+      // One batch for the whole refile pass, so a boot with several stale
+      // meal rows still writes once.
+      gearPackChecklistBatch(function () {
+        var items = (typeof _getGearItems === 'function') ? (_getGearItems() || []) : [];
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i] || {};
+          consider(it._name || it.name || it.item, it.category, it.subcategory || it.sub, it.weight);
+        }
+        var ghosts = {};
+        try { ghosts = _getGhostPacked() || {}; } catch (_) { ghosts = {}; }
+        for (var gk in ghosts) {
+          if (!Object.prototype.hasOwnProperty.call(ghosts, gk)) continue;
+          var g = ghosts[gk] || {};
+          if (g.src !== 'plan') continue;
+          consider(gk, g.cat, g.sub, g.wt);
+        }
+      });
     } catch (_) { changed = 0; }
     return changed;
   }
@@ -10322,7 +10352,7 @@ function mountGearPackWidget(slotEl, props) {
     var _gpOfferFiltered = filtered.slice();
     var _gpOfferStrategy = currentStrategy;
     var _gpCollectOfferExtras = function () {
-      var out = { rows: [], mode: '' };
+      var out = { rows: [], mode: '', ctx: _gpOfferBuildCtx() };
       try {
         var _oeRec = _tierWord('RECOMMENDED');
         // A ROW ALREADY ON THE LIST IS NOT AN OFFER. Counting a present row as an
@@ -10368,7 +10398,7 @@ function mountGearPackWidget(slotEl, props) {
           });
         }
         out.mode = _gpOfferStrategy;
-      } catch (_) { out = { rows: [], mode: '' }; }
+      } catch (_) { out = { rows: [], mode: '', ctx: out.ctx }; }
       return out;
     };
     var _gpSetOfferGlobals = function (offer) {
@@ -10381,14 +10411,21 @@ function mountGearPackWidget(slotEl, props) {
     var stratWts = null;
     var _gpOfferNeedsCompute = !pcNoWx;
     var _gpOfferSummaryReady = !_gpOfferNeedsCompute;
-    // Dev preview reads the same strategy list, so keep that path synchronous
-    // and defer only the ordinary reader's hidden sheet work.
+    // Dev preview reads the same strategy list, so keep that path synchronous.
+    // In a normal browser the hidden sheet's offer work runs only when the
+    // reader first opens the sheet, or before a mode switch that needs it — a
+    // pack/unpack tick pays zero offer-scan work.
     var _gpCanDeferOffers = false;
     try {
       _gpCanDeferOffers = typeof window !== 'undefined'
         && typeof window.requestAnimationFrame === 'function'
         && !_gpIsDevUser();
     } catch (_) { _gpCanDeferOffers = false; }
+    if (_gpOfferNeedsCompute && _gpCanDeferOffers) {
+      // The sheet's cached list belongs to the previous paint. Clear it so an
+      // apply press cannot write rows the current card no longer promises.
+      try { delete _gpSheetLists.recommended; delete _gpSheetLists.ultralight; } catch (_) {}
+    }
     if (_gpOfferNeedsCompute && !_gpCanDeferOffers) {
       var _offerNow = _gpCollectOfferExtras();
       _gpSetOfferGlobals(_offerNow);
@@ -10880,15 +10917,7 @@ function mountGearPackWidget(slotEl, props) {
       return stratWts;
     };
     slotEl.__gpEnsureOfferSummary = _gpEnsureOfferSummary;
-    if (_gpOfferNeedsCompute && !_gpOfferSummaryReady) {
-      try {
-        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-          window.requestAnimationFrame(function () { try { _gpEnsureOfferSummary(); } catch (_) {} });
-        } else {
-          _gpEnsureOfferSummary();
-        }
-      } catch (_) { try { _gpEnsureOfferSummary(); } catch (_e) {} }
-    }
+    _gpEnsureOfferSlot = slotEl;
     // The generation this paint states (see `_gpRefreshLiveCards`): a card that
     // just drew this list is not re-mounted by the deferred delivery of its own
     // write — one action, one full render.
@@ -13604,6 +13633,7 @@ function mountGearPackWidget(slotEl, props) {
         slotEl.__gpMountScheduled = false;
         slotEl.__gpScheduledProps = null;
         slotEl.__gpEnsureOfferSummary = null;
+        if (_gpEnsureOfferSlot === slotEl) _gpEnsureOfferSlot = null;
       }
     } catch (_) {}
     // The plugin-gate wire is per slot and must not outlive it: a detached card

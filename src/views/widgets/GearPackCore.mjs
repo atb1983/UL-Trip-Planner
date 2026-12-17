@@ -322,7 +322,8 @@
         return;
       }
       var ls = window.localStorage;
-      if (ls) ls.setItem(key, value);
+      var rawValue = typeof value === 'string' ? value : JSON.stringify(value);
+      if (ls) ls.setItem(key, rawValue);
       if (name === 'td_gear_checklist') _publishGearGate(value, surface);
     } catch (_) {}
   }
@@ -2037,7 +2038,9 @@ function _ghostRow(name, entry) {
       if (surface) _checklistBatch.surface = surface;
       return;
     }
-    _gearSet('td_gear_checklist', typeof state === 'string' ? state : JSON.stringify(state), surface);
+    // Pass the object through: `_gearSet` stringifies for storage once and
+    // hands the same object to the gate publish (no second JSON.parse).
+    _gearSet('td_gear_checklist', state, surface);
     // The rows now belong to THIS trip (see `_checklistForeignToTrip`). Written
     // with the same surface the checklist was written with, so the dashboard's
     // sandbox stamps its own document and a trip never adopts it.
@@ -4404,21 +4407,24 @@ function _ghostRow(name, entry) {
   // re-mounts without mutating the closet/trip source of truth.
   var _weightOverridesCacheRaw = null;
   var _weightOverridesCacheVal = null;
-  function _getWeightOverrides() {
+  // Read-only view for per-row readers: no clone per call. Callers that edit
+  // the map still go through `_getWeightOverrides()`, which returns a copy.
+  function _getWeightOverridesReadOnly() {
     try {
       var raw = _gearGet('td_gear_pack_weight_overrides');
       if (!raw) { _weightOverridesCacheRaw = null; _weightOverridesCacheVal = null; return {}; }
-      if (raw === _weightOverridesCacheRaw && _weightOverridesCacheVal) {
-        return Object.assign({}, _weightOverridesCacheVal);
-      }
+      if (raw === _weightOverridesCacheRaw && _weightOverridesCacheVal) return _weightOverridesCacheVal;
       var w = JSON.parse(raw);
-      if (w && typeof w === 'object') {
+      if (w && typeof w === 'object' && !Array.isArray(w)) {
         _weightOverridesCacheRaw = raw;
         _weightOverridesCacheVal = w;
-        return Object.assign({}, w);
+        return w;
       }
     } catch (_) {}
     return {};
+  }
+  function _getWeightOverrides() {
+    return Object.assign({}, _getWeightOverridesReadOnly());
   }
   function _setWeightOverrides(map) {
     try { _gearSet('td_gear_pack_weight_overrides', JSON.stringify(map || {})); } catch (_) {}
@@ -4443,11 +4449,12 @@ function _ghostRow(name, entry) {
   var PACK_EXCLUDED_KEY = 'td_gear_pack_excluded';
   var _packExcludedCache = { raw: null, value: null };
 
-  function _getPackExcluded() {
+  // Read-only map for per-row filters (no clone per call).
+  function _getPackExcludedReadOnly() {
     try {
       var raw = _gearGet(PACK_EXCLUDED_KEY);
       if (_packExcludedCache.raw === raw && _packExcludedCache.value) {
-        return Object.assign({}, _packExcludedCache.value);
+        return _packExcludedCache.value;
       }
       var out = {};
       var data = raw ? JSON.parse(raw) : null;
@@ -4458,8 +4465,15 @@ function _ghostRow(name, entry) {
         }
       }
       _packExcludedCache = { raw: raw, value: out };
-      return Object.assign({}, out);
+      return out;
     } catch (_) { return {}; }
+  }
+  function _getPackExcluded() {
+    return Object.assign({}, _getPackExcludedReadOnly());
+  }
+  // One read-only seam for surfaces that only ask "is this row excluded?".
+  function gearPackExclusionMap() {
+    return _getPackExcludedReadOnly();
   }
 
   function _setPackExcluded(map) {
@@ -8675,7 +8689,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     return _itemTempKeys(it).indexOf('any') !== -1;
   }
 
-  function _satisfiesLayer(it, cls, band, category) {
+  function _satisfiesLayer(it, cls, band, category, _pre) {
     if (!it) return false;
     // The category guard, with ONE documented exception: the phone. A phone is
     // whatever it is called and wherever the user filed it — `_layer` resolves
@@ -8686,11 +8700,13 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     // guard: a stove filed under Electronics does not answer the stove ask.
     if (category != null && cls !== 'carry' && cls !== 'phone') {
       var wantedCat = _catKey(category);
-      var actualCat = _catKey(_catOfItem(it));
+      var actualCat = (_pre && _pre.actualCat != null) ? _pre.actualCat : _catKey(_catOfItem(it));
       if (wantedCat !== actualCat) return false;
     }
-    var nm = ((it.name || it.item || '') + ' ' + (it.category || '')).toLowerCase();
-    var lyr = _layer(it);
+    var nm = (_pre && _pre.nm != null)
+      ? _pre.nm
+      : ((it.name || it.item || '') + ' ' + (it.category || '')).toLowerCase();
+    var lyr = (_pre && _pre.lyr) || _layer(it);
     // …and a worn role may not borrow another worn role's word (WORN_ROLE_CLS):
     // an item the classifier files as socks does not answer the shoes ask, even
     // when its name contains "shoes", and vice versa.
@@ -9190,10 +9206,11 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
 
   var _wornStateCacheRaw = null;
   var _wornStateCacheVal = null;
-  function _getWornState() {
+  // Read-only view for per-row Counts-As checks (no clone per row).
+  function _getWornStateReadOnly() {
     try {
       var raw = _gearGet('td_gear_worn_state');
-      if (raw === _wornStateCacheRaw && _wornStateCacheVal) return Object.assign({}, _wornStateCacheVal);
+      if (raw === _wornStateCacheRaw && _wornStateCacheVal) return _wornStateCacheVal;
       var parsed = raw ? JSON.parse(raw) : {};
       // The same guard `_getUsedState` carries, plus the ARRAY case that
       // `_getPackedState` already documents: `JSON.stringify` drops
@@ -9205,10 +9222,13 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         _wornStateCacheRaw = raw || null;
         _wornStateCacheVal = parsed;
-        return Object.assign({}, parsed);
+        return parsed;
       }
       return {};
     } catch (_) { return {}; }
+  }
+  function _getWornState() {
+    return Object.assign({}, _getWornStateReadOnly());
   }
 
   // Used-state is a namespaced map alongside the checklist: it records whether
@@ -9233,7 +9253,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   function gearResolvedWeight(item, overrides) {
     if (!item) return 0;
     var name = item.name || item.item || item._name || '';
-    var wo = overrides === undefined ? _getWeightOverrides() : (overrides || null);
+    var wo = overrides === undefined ? _getWeightOverridesReadOnly() : (overrides || null);
     if (wo) {
       var weightKey = _checklistKeyFor(wo, name);
       // A typed weight wins only when it is a USABLE weight. The sibling readers
@@ -9479,7 +9499,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   function _rowCountsAs(name, item, opts) {
     opts = opts || {};
     // A STORED choice is the reader's, and the heuristic may not touch it.
-    var map = _getWornState() || {};
+    var map = _getWornStateReadOnly() || {};
     var key = name ? _checklistKeyFor(map, name) : '';
     if (key && Object.prototype.hasOwnProperty.call(map, key)) return _countsAs(name, item);
     var resolved = _countsAs(name, item);
@@ -9536,7 +9556,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   }
 
   function _countsAs(name, item) {
-    var map = _getWornState() || {};
+    var map = _getWornStateReadOnly() || {};
     var key = name ? _checklistKeyFor(map, name) : '';
     var stored = key ? map[key] : undefined;
     if (stored === true || stored === 'worn') return 'worn';
@@ -10734,6 +10754,8 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       if (!it) continue;
       var nm = ((it.name || it.item || '') + ' ' + (it.category || '')).toLowerCase();
       var lyr = _layer(it);
+      // One classification per row for this whole scan (8 layer checks below).
+      var _pre = { nm: nm, lyr: lyr, actualCat: _catKey(_catOfItem(it)) };
       // A worn role may confirm its own word by NAME, never another worn
       // role's (WORN_ROLE_CLS — the same guard `_satisfiesLayer` carries).
       // Without it a socks item named "Water shoes socks" marked shoes as
@@ -10759,11 +10781,11 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       // Bottoms: the trip carried no trousers and the pack still withheld the
       // row. The predicate is the same one the recommendation's coverage check
       // uses, so presence and coverage cannot disagree about the same pair.
-      if (_satisfiesLayer(it, 'active', null, 'Clothing')) hasActive = true;
-      if (_satisfiesLayer(it, 'bottom', null, 'Clothing')) hasBottom = true;
-      if (_satisfiesLayer(it, 'shoes', null, 'Clothing')) hasShoes = true;
-      if (_satisfiesLayer(it, 'socks', null, 'Clothing')) hasSocks = true;
-      if (_satisfiesLayer(it, 'gloves', null, 'Clothing')) hasGloves = true;
+      if (_satisfiesLayer(it, 'active', null, 'Clothing', _pre)) hasActive = true;
+      if (_satisfiesLayer(it, 'bottom', null, 'Clothing', _pre)) hasBottom = true;
+      if (_satisfiesLayer(it, 'shoes', null, 'Clothing', _pre)) hasShoes = true;
+      if (_satisfiesLayer(it, 'socks', null, 'Clothing', _pre)) hasSocks = true;
+      if (_satisfiesLayer(it, 'gloves', null, 'Clothing', _pre)) hasGloves = true;
       // THE SHARED TAXONOMY OWNS THE WORDS (user report 2026-11-29: a Spanish pack
       // that carried "Braga de cuello" still warned "2 piezas obligatorias fuera
       // del armario (Warm Beanie, Buff / Neck Gaiter)"). Every token list in this
@@ -10812,8 +10834,8 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       if (warmHat) hasWarmHat = true;
       // Same category guard for the outer layers: a dog's fleece or a pack's
       // rain cover is not the garment this trip wears.
-      if (_satisfiesLayer(it, 'insulation', null, 'Clothing')) hasInsulation = true;
-      if (_satisfiesLayer(it, 'shell', null, 'Clothing')) hasShell = true;
+      if (_satisfiesLayer(it, 'insulation', null, 'Clothing', _pre)) hasInsulation = true;
+      if (_satisfiesLayer(it, 'shell', null, 'Clothing', _pre)) hasShell = true;
     }
 
     var tempLow = wxCtx && wxCtx.tempLow != null ? wxCtx.tempLow : null;
@@ -12655,19 +12677,22 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   var PACK_PICKS_KEY = 'td_gear_pack_picks';
   var _packPicksCacheRaw = null;
   var _packPicksCacheVal = null;
-  function _getPackPicks(surface) {
+  function _getPackPicksReadOnly(surface) {
     try {
       var raw = _gearGet(PACK_PICKS_KEY, surface);
       if (!raw) { _packPicksCacheRaw = null; _packPicksCacheVal = null; return {}; }
-      if (raw === _packPicksCacheRaw && _packPicksCacheVal) return Object.assign({}, _packPicksCacheVal);
+      if (raw === _packPicksCacheRaw && _packPicksCacheVal) return _packPicksCacheVal;
       var map = JSON.parse(raw);
-      if (map && typeof map === 'object') {
+      if (map && typeof map === 'object' && !Array.isArray(map)) {
         _packPicksCacheRaw = raw;
         _packPicksCacheVal = map;
-        return Object.assign({}, map);
+        return map;
       }
     } catch (_) {}
     return {};
+  }
+  function _getPackPicks(surface) {
+    return Object.assign({}, _getPackPicksReadOnly(surface));
   }
   function _writePackPicks(map, surface) {
     try { _gearSet(PACK_PICKS_KEY, JSON.stringify(map || {}), surface); } catch (_) {}
@@ -12675,7 +12700,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   /** The tier the recommendation row carried when `name` was packed ('' if none). */
   function gearPackPickTier(name) {
     if (!name) return '';
-    try { return String(_getPackPicks()[_normGearName(name)] || ''); } catch (_) { return ''; }
+    try { return String(_getPackPicksReadOnly()[_normGearName(name)] || ''); } catch (_) { return ''; }
   }
   function _rememberPackPick(name, tier) {
     if (!name || !tier) return;
@@ -13960,4 +13985,4 @@ try {
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
 export { packCapacityL, gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, gearPackListGeneration, _itemVisual, _derivedHydrationGlyph, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode,    gearPackPlanSyncState,
-    gearPackVisibleRecommendations, gearPackOnePerSub, _accessorySubForName, gearPackChecklistProgress, gearPackStripWaterShareRows, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackDropClosetItem, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackChecklistBatch, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, gearPackDropOutOfShapePlanRows, gearPackPurgePlanChecklistRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackHydrationKeyForName, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackSetPlanSectionPacked, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackRememberPlanRows, gearPackSetPlanMirror, gearPackPlanMirrorRows, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackRowFit, gearPackPickTier, _getPackPicks, strategyPickRows, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _subDisplayLabel, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, _rememberBrokenPhoto, _isBrokenPhoto, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };
+    gearPackVisibleRecommendations, gearPackOnePerSub, _accessorySubForName, gearPackChecklistProgress, gearPackStripWaterShareRows, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackDropClosetItem, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer,     gearPackChecklistMutation, gearPackChecklistBatch, _getPackExcluded, gearPackExclusionMap, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, gearPackDropOutOfShapePlanRows, gearPackPurgePlanChecklistRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackHydrationKeyForName, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackSetPlanSectionPacked, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackRememberPlanRows, gearPackSetPlanMirror, gearPackPlanMirrorRows, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackRowFit, gearPackPickTier, _getPackPicks, strategyPickRows, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _subDisplayLabel, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, _rememberBrokenPhoto, _isBrokenPhoto, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };
