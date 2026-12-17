@@ -9,6 +9,7 @@
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/5k-verde/css/fivek-verde.css">
+  <script>(function(){try{var t=localStorage.getItem('fkv_theme');if(t!=='dark'&&t!=='light'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.dataset.theme=t;}catch(e){}})();</script>
 </head>
 <body>
   <a class="vk-skip" href="#main">Saltar al contenido</a>
@@ -45,7 +46,7 @@
         </div>
         <p class="vk-help">Precaución: pueden haber coches en la zona. Puedes ir con tu perro.</p>
       </div>
-      <div class="vk-card" style="margin:0;background:rgba(255,255,255,.82);">
+      <div class="vk-card vk-card--glass" style="margin:0;">
         <p class="vk-eyebrow">Próximo evento</p>
         <p id="course-next-text" style="margin:0;font-size:1.05rem;font-weight:700;color:var(--green-900);">Cargando…</p>
         <div class="vk-actions" style="margin-top:.9rem;"><a class="vk-btn vk-btn-primary" href="/5k-verde/register">Registrarme</a><a class="vk-btn" href="/5k-verde/results/latest/">Últimos resultados</a></div>
