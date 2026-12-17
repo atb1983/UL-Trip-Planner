@@ -2176,14 +2176,19 @@ function bindField() {
   });
   $('export-wa')?.addEventListener('click', exportWhatsApp);
   $('clear-draft')?.addEventListener('click', async () => {
+    const d = loadDraft();
+    const count = Array.isArray(d.finishers) ? d.finishers.length : 0;
     const ok = await showDialog({
       title: 'Borrar borrador',
-      message: 'Se borrarán todas las llegadas y datos del borrador guardado en este dispositivo. Esta acción no se puede deshacer.',
+      message: `Se borrará de este dispositivo el borrador actual: datos del evento, ${count} llegada(s), cronómetro y paquete de revisión. No borra resultados ya publicados en el servidor. Esta acción no se puede deshacer.`,
       confirmText: 'Borrar borrador',
+      cancelText: 'Cancelar',
       danger: true,
     });
     if (!ok) return;
     localStorage.removeItem(DRAFT_KEY);
+    localStorage.removeItem(SW_KEY);
+    resetStopwatch();
     renderDraft();
     setFieldSubTab('timer');
   });
