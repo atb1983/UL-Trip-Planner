@@ -37,7 +37,7 @@
     <section class="vk-card vk-auth-card" id="field-auth-card">
       <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>Acceso</h2>
       <p class="vk-help">PIN de voluntariado o administración.</p>
-      <form id="field-auth-form" class="vk-form">
+      <form id="field-auth-form" class="vk-form" method="post" action="">
         <label>PIN<input name="pin" type="password" autocomplete="current-password" required></label>
         <label>ID operador (opcional)<input name="operatorRunnerId" autocomplete="off"></label>
         <button class="vk-btn vk-btn-primary" type="submit"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>Entrar</button>
@@ -243,6 +243,18 @@
             </div>
 
             <div id="admin-pending-inline" class="vk-card vk-publish-block vk-card--inset" hidden></div>
+
+            <div class="vk-card vk-publish-block vk-card--inset" id="admin-published-block" style="margin-top:.75rem;">
+              <div class="vk-actions vk-actions--between" style="align-items:center;gap:.75rem;">
+                <div>
+                  <p class="vk-kicker" style="margin:0;">Recorrido</p>
+                  <h3 style="margin:.15rem 0 0;">Quedadas y envíos</h3>
+                </div>
+                <button id="admin-refresh-published" class="vk-btn" type="button">Actualizar</button>
+              </div>
+              <p class="vk-help" data-status-note="1" style="margin:.35rem 0 0;">Pendientes de aprobación y quedadas publicadas. El informe/emails marcan lo realizado desde este dispositivo.</p>
+              <div id="admin-published-list" class="vk-publish-results" style="margin-top:.75rem;"><p class="vk-help">Cargando…</p></div>
+            </div>
 
             <div id="admin-publish-detail" hidden>
             <div id="admin-publish-summary" class="vk-card vk-publish-summary vk-card--inset"><p class="vk-help">Cargando resumen…</p></div>
