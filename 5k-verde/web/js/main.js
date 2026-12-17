@@ -3352,6 +3352,8 @@ function bindField() {
       void renderAdminPublishedList(_adminPendingEventsCache);
     }
   }
+  // Initial load (publish tab is default).
+  void loadPendingServerEvents();
 
   let adminPublishReviewMode = false;
   function setAdminPublishReviewMode(on) {
