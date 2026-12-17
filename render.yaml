@@ -43,3 +43,16 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
+      # 5K La Vuelta Verde module. Set these on the same Render service.
+      - key: FIVEK_VERDE_JWT_SECRET
+        sync: false
+      - key: FIVEK_VERDE_FIELD_TOKEN_SECRET
+        sync: false
+      - key: FIVEK_VERDE_ADMIN_PIN
+        sync: false
+      - key: FIVEK_VERDE_VOLUNTEER_PIN
+        sync: false
+      - key: FIVEK_VERDE_VOLUNTEER_EMAIL
+        sync: false
+      - key: FIVEK_VERDE_MONGO_DB
+        sync: false

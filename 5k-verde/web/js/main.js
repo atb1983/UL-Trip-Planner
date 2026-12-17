@@ -7,6 +7,17 @@ import { parseTimeInput, arrivalSplitSeconds, linkArrivalToRunner } from './fiel
 const THEME_KEY = 'fkv_theme';
 const SUN_ICON = '<svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
 const MOON_ICON = '<svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+const ICON_PATHS = {
+  checkCircle: '<circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/>',
+  alert: '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  xCircle: '<circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6"/><path d="M9 9l6 6"/>',
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/>',
+  flag: '<path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/>',
+  box: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/>',
+};
+function svgIcon(name) {
+  return `<svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
+}
 function getPreferredTheme() {
   try {
     const saved = localStorage.getItem(THEME_KEY);
@@ -1292,6 +1303,11 @@ function setFieldTab(tab) {
   const adminPanel = $('admin-panel');
   if (fieldPanel) fieldPanel.hidden = active !== 'field';
   if (adminPanel) adminPanel.hidden = active !== 'admin';
+  const pageTitle = document.querySelector('.vk-page-head h1');
+  if (pageTitle) pageTitle.textContent = active === 'admin' ? 'Panel de administración' : 'Panel de campo';
+  const pageEyebrow = document.querySelector('.vk-page-head .vk-eyebrow');
+  if (pageEyebrow) pageEyebrow.textContent = active === 'admin' ? 'Administración' : 'Operaciones';
+  document.title = active === 'admin' ? 'Administración · 5K La Vuelta Verde' : 'Modo campo · 5K La Vuelta Verde';
   const tabField = $('tab-field');
   const tabAdmin = $('tab-admin');
   if (tabField) {
@@ -1877,7 +1893,7 @@ function renderPublishReview(pkg) {
     : '<p class="vk-help">Sin avisos. Los datos están listos.</p>';
   const ok = pkg.warnings.length === 0;
   const html = `
-    <p><strong>Resultado:</strong> ${ok ? '<span class="vk-recap-pill is-ok">✅ Validación correcta</span>' : `<span class="vk-recap-pill is-warn">⚠️ ${pkg.warnings.length} aviso(s)</span>`}</p>
+    <p><strong>Resultado:</strong> ${ok ? `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Validación correcta</span>` : `<span class="vk-recap-pill is-warn">${svgIcon('alert')} ${pkg.warnings.length} aviso(s)</span>`}</p>
     <p class="vk-help">Validado: ${esc(fmtDateTime(pkg.generatedAt))}</p>
     ${warningHtml}
   `;
@@ -2102,10 +2118,10 @@ function renderPublishSummary() {
   const reviewBtn = $('publish-review');
   if (reviewBtn) reviewBtn.hidden = submitted;
   const publishMsg = $('publish-msg');
-  if (publishMsg && d.publishedAt) publishMsg.innerHTML = '<span class="vk-recap-pill is-ok">✅ Publicado correctamente</span> Los resultados ya están en la web.';
+  if (publishMsg && d.publishedAt) publishMsg.innerHTML = `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Publicado correctamente</span> Los resultados ya están en la web.`;
   else if (publishMsg && submitted && !reviewed) publishMsg.textContent = 'Evento enviado. Pendiente de aprobación del admin.';
   const adminPublishMsg = $('admin-publish-msg');
-  if (adminPublishMsg && d.publishedAt) adminPublishMsg.innerHTML = '<span class="vk-recap-pill is-ok">✅ Publicado correctamente</span> Los resultados ya están en la web.';
+  if (adminPublishMsg && d.publishedAt) adminPublishMsg.innerHTML = `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Publicado correctamente</span> Los resultados ya están en la web.`;
   renderAdminPublishSummary();
 }
 
@@ -2209,7 +2225,7 @@ function renderEventRecapHtml(d = loadDraft(), ms = (swElapsed + (swStart ? Date
   const r = eventRecapData(d, ms);
   const pendingClass = r.pending > 0 ? ' is-warn' : (r.total > 0 ? ' is-ok' : '');
   const statusClass = d.lastSyncedAt ? ' is-warn' : (d.pendingSync ? ' is-warn' : '');
-  return `<span class="vk-event-recap"><span class="vk-recap-pill">⏱ ${esc(r.swLabel)}</span><span class="vk-recap-pill${pendingClass}">🏁 ${esc(r.arrivalsLabel)}</span><span class="vk-recap-pill${statusClass}">📦 ${esc(r.statusLabel)}</span></span>`;
+  return `<span class="vk-event-recap"><span class="vk-recap-pill">${svgIcon('timer')} ${esc(r.swLabel)}</span><span class="vk-recap-pill${pendingClass}">${svgIcon('flag')} ${esc(r.arrivalsLabel)}</span><span class="vk-recap-pill${statusClass}">${svgIcon('box')} ${esc(r.statusLabel)}</span></span>`;
 }
 function swTick() {
   const ms = swElapsed + (swStart ? Date.now() - swStart : 0);
@@ -2446,9 +2462,12 @@ function bindField() {
         startQrScan();
         await refreshRunnersCache();
       } catch (err) {
-        const text = String(err?.message || '') === 'FIELD_AUTH_NOT_CONFIGURED'
+        const code = String(err?.message || '');
+        const text = code === 'FIELD_AUTH_NOT_CONFIGURED'
           ? 'Acceso de campo no configurado: faltan FIVEK_VERDE_VOLUNTEER_PIN o FIVEK_VERDE_ADMIN_PIN en el servidor.'
-          : 'PIN inválido o error de acceso.';
+          : code === 'FIELD_AUTH_CONFIG_ERROR'
+            ? 'Acceso de campo no configurado: falta FIVEK_VERDE_FIELD_TOKEN_SECRET o FIVEK_VERDE_JWT_SECRET en el servidor.'
+            : 'PIN inválido o error de acceso.';
         msg.textContent = text;
         void showDialog({ title: 'No se pudo entrar', message: text, confirmText: 'Aceptar', showCancel: false });
       }
@@ -2613,14 +2632,14 @@ function bindField() {
       renderAdminPublishSummary();
       const upload = $('publish-upload'); if (upload) upload.disabled = true;
       if (go) go.hidden = true;
-      if (msg) msg.innerHTML = `<span class="vk-recap-pill is-warn">❌ No se puede publicar</span> ${esc(blocking.join(' '))}`;
+      if (msg) msg.innerHTML = `<span class="vk-recap-pill is-warn">${svgIcon('xCircle')} No se puede publicar</span> ${esc(blocking.join(' '))}`;
       return;
     }
     const upload = $('publish-upload'); if (upload) upload.disabled = !!loadDraft().publishedAt;
     if (go) go.hidden = !!loadDraft().publishedAt;
     if (msg) msg.innerHTML = pkg.warnings.length
-      ? `<span class="vk-recap-pill is-warn">⚠️ Validado con ${pkg.warnings.length} aviso(s)</span> Revisa los avisos antes de publicar.`
-      : `<span class="vk-recap-pill is-ok">✅ Todo validado y correcto</span> Puedes publicar.`;
+      ? `<span class="vk-recap-pill is-warn">${svgIcon('alert')} Validado con ${pkg.warnings.length} aviso(s)</span> Revisa los avisos antes de publicar.`
+      : `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Todo validado y correcto</span> Puedes publicar.`;
   });
   $('publish-review')?.addEventListener('click', async () => {
     const msg = $('publish-msg');
@@ -2702,7 +2721,7 @@ function bindField() {
     renderDraft();
     if (result?.ok) {
       if (admin) {
-        if (msg) msg.innerHTML = '<span class="vk-recap-pill is-ok">✅ Publicado correctamente</span> Los resultados ya están en la web.';
+        if (msg) msg.innerHTML = `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Publicado correctamente</span> Los resultados ya están en la web.`;
         toast('Resultados publicados correctamente.');
         playBeep('done');
       } else {
