@@ -1339,11 +1339,13 @@ function renderEventSetup(d) {
     : `<option value="">${esc(d.locationName || 'Recorrido actual')}</option>`;
   host.innerHTML = `
     <div class="vk-form vk-draft-form">
-      <label>Evento / recorrido<select id="draft-course">${courseOptions}</select></label>
-      <label>Edición #<input id="draft-edition" type="number" min="1" value="${esc(d.editionNumber || 1)}"></label>
-      <label>Fecha<input id="draft-date" type="date" value="${esc(String(d.date || '').slice(0,10))}"></label>
-      <label>Voluntarios<input id="draft-vols" type="number" min="0" value="${esc(d.volunteersCount || 0)}"></label>
-      <label>Notas<textarea id="draft-notes" rows="2">${esc(d.notes || '')}</textarea></label>
+      <label>Recorrido<select id="draft-course">${courseOptions}</select></label>
+      <div class="vk-draft-grid">
+        <label>Edición #<input id="draft-edition" type="number" min="1" value="${esc(d.editionNumber || 1)}"></label>
+        <label>Fecha<input id="draft-date" type="date" value="${esc(String(d.date || '').slice(0,10))}"></label>
+        <label>Voluntarios<input id="draft-vols" type="number" min="0" value="${esc(d.volunteersCount || 0)}"></label>
+      </div>
+      <label>Notas (opcional)<textarea id="draft-notes" rows="2" placeholder="Ej. Evento normal, clima suave…">${esc(d.notes || '')}</textarea></label>
       <div class="vk-actions"><button id="event-accept" class="vk-btn vk-btn-primary" type="button">Guardar y pasar a modo campo</button></div>
       <p id="event-setup-msg" class="vk-help" role="status"></p>
     </div>`;
@@ -1380,7 +1382,7 @@ function acceptEventSetup() {
     nd.distanceKm = course.distanceKm;
   }
   if (!nd.courseId && !nd.courseSlug && !nd.locationName) {
-    void showDialog({ title: 'Falta el recorrido', message: 'Selecciona un evento/recorrido antes de entrar en modo campo.', confirmText: 'Aceptar', showCancel: false });
+    void showDialog({ title: 'Falta el recorrido', message: 'Selecciona un recorrido antes de entrar en modo campo.', confirmText: 'Aceptar', showCancel: false });
     return;
   }
   const edition = Number($('draft-edition')?.value || nd.editionNumber);
