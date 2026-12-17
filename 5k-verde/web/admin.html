@@ -51,7 +51,10 @@
           <div id="event-setup-summary" hidden>
             <h2>Evento</h2>
             <p class="vk-help" id="event-summary-text" role="status"></p>
-            <div class="vk-actions"><button id="event-edit" class="vk-btn" type="button">Editar evento</button></div>
+            <div class="vk-actions">
+              <button id="event-edit" class="vk-btn" type="button">Editar evento</button>
+              <button class="vk-btn" type="button" data-clear-draft>Borrar borrador</button>
+            </div>
           </div>
           <div id="event-setup-form-wrap">
             <h2>Datos del evento</h2>
@@ -70,7 +73,7 @@
               <div class="vk-actions"><button id="manual-add" class="vk-btn" type="button">Asignar llegada</button><button id="open-scanner" class="vk-btn" type="button">Escáner QR</button></div>
               <div id="finishers-draft"></div>
               <p id="draft-msg" class="vk-help" role="status"></p>
-              <div class="vk-actions"><button id="sync-draft" class="vk-btn vk-btn-primary" type="button">Completar y revisar</button><button id="clear-draft" class="vk-btn" type="button">Borrar borrador</button></div>
+              <div class="vk-actions"><button id="sync-draft" class="vk-btn vk-btn-primary" type="button">Completar y revisar</button><button id="clear-draft" class="vk-btn" type="button" data-clear-draft>Borrar borrador</button></div>
             </section>
           </div>
           <div id="scanner-panel" role="tabpanel" aria-labelledby="tab-scanner" hidden>
