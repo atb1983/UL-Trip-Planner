@@ -1076,6 +1076,11 @@ function adminCourseSlug() {
   return $('admin-course-slug')?.value || currentCourseSlug() || DEFAULT_COURSE_SLUG;
 }
 
+function updateAdminNewsLink() {
+  const a = $('admin-news-view-link');
+  if (a) a.href = `${courseBase(adminCourseSlug())}/news/`;
+}
+
 async function loadAdminCourses() {
   const sel = $('admin-course-slug');
   if (!sel || sel.tagName !== 'SELECT') return;
@@ -1092,7 +1097,8 @@ async function loadAdminCourses() {
   } catch {
     if (!sel.options.length) sel.innerHTML = `<option value="${esc(DEFAULT_COURSE_SLUG)}">Ciudad Real - Playa Park</option>`;
   }
-  sel.onchange = () => { void loadAdminNews(); void loadAdminSimEvents(); };
+  updateAdminNewsLink();
+  sel.onchange = () => { updateAdminNewsLink(); void loadAdminNews(); void loadAdminSimEvents(); };
 }
 
 async function loadAdminSimEvents() {
