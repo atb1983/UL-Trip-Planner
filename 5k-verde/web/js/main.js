@@ -1301,13 +1301,14 @@ async function openReportDialog(editionNumber, courseSlug) {
   if (prevRes.status === 401 || prev.error === 'UNAUTHORIZED') { setFieldToken('', ''); toast('Sesión caducada. Vuelve a iniciar sesión.'); return false; }
   if (!prevRes.ok || !prev.report) throw new Error(prev.error || 'PREVIEW_FAILED');
   const report = prev.report;
+  const isEdit = !!report.existingPostId;
   const dlg = await showAdminActionDialog({
-    title: `Informe · Edición #${editionNumber}`,
+    title: `${isEdit ? 'Editar informe' : 'Informe'} · Edición #${editionNumber}`,
     wide: true,
-    confirmText: 'Publicar informe',
+    confirmText: isEdit ? 'Guardar cambios' : 'Publicar informe',
     cancelText: 'Cancelar',
     bodyHtml: `
-      <p class="vk-help" style="margin-top:0;">Revisa y edita el informe antes de publicarlo.</p>
+      <p class="vk-help" style="margin-top:0;">${isEdit ? 'Edita el informe ya publicado.' : 'Revisa y edita el informe antes de publicarlo.'}</p>
       <div class="vk-dialog-field"><label>Título</label><input type="text" data-field="title" value="${esc(report.title || '')}" maxlength="200"></div>
       <div class="vk-dialog-field"><label>Contenido</label><textarea data-field="body" maxlength="20000">${esc(report.body || '')}</textarea></div>`,
   });
@@ -1322,7 +1323,7 @@ async function openReportDialog(editionNumber, courseSlug) {
   if (res.status === 401 || data.error === 'UNAUTHORIZED') { setFieldToken('', ''); toast('Sesión caducada. Vuelve a iniciar sesión.'); return false; }
   if (!res.ok) throw new Error(data.error || 'REPORT_FAILED');
   markPostAction(courseSlug, editionNumber, 'report');
-  toast(`Informe publicado: ${data.post?.title || `Edición #${editionNumber}`}.`);
+  toast(`${data.updated ? 'Informe actualizado' : 'Informe publicado'}: ${data.post?.title || `Edición #${editionNumber}`}.`);
   void renderAdminPublishedList(_adminPendingEventsCache);
   return true;
 }
