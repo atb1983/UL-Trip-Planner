@@ -1801,7 +1801,7 @@ async function runTests() {
     // 2026-12-14). The two assertions below follow the call the card now makes.
     t.assert(/var listBp = _gpDrawRows\(_gpPackRows\(\)\);/.test(mjsSrc),
       'the advisory is built from the pack rows plus the rows the list draws, not from `lastApiResult.totalList`');
-    t.assert(/var packedBp = _getPackedState\(\) \|\| \{\};[\s\S]{0,1500}?var listBp = _gpDrawRows\(_gpPackRows\(\)\);/.test(mjsSrc),
+    t.assert(/var packedBp = [^\n]*_getPackedState\(\)[^\n]*;[\s\S]{0,1500}?var listBp = _gpDrawRows\(_gpPackRows\(\)\);/.test(mjsSrc),
       'and it is the list handed to `_buildBackpackAdvisory` (not a third collection)');
     const packRowsSrc = (mjsSrc.match(/function _gpPackRows\(\)[\s\S]{0,2600}?\n  \}/) || [''])[0];
     t.assert(/_mergeGhostRows\(items\)/.test(packRowsSrc)
@@ -2841,6 +2841,12 @@ async function runTests() {
       adviceProgress.push(ctx && ctx.progress);
       return realAdviceModel.apply(this, arguments);
     };
+    const footerCtxs = [];
+    const realFooter = sb.sandbox.renderGearPackEditFooter;
+    sb.sandbox.renderGearPackEditFooter = function (el, ctx) {
+      footerCtxs.push(ctx);
+      return realFooter(el, ctx);
+    };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
@@ -2856,6 +2862,10 @@ async function runTests() {
       'the advice section renders into the same panel');
     t.assert(adviceProgress.length >= 1 && adviceProgress[adviceProgress.length - 1] === snapshots[0].progress,
       'the advice section receives the weight section\u2019s progress snapshot');
+    const lastFoot = footerCtxs[footerCtxs.length - 1];
+    t.assert(lastFoot && lastFoot.progress() === snapshots[0].progress
+      && lastFoot.packedKeys() === snapshots[0].packedKeys,
+      'the footer reads the same progress and packed-key snapshot');
     t.assert(standaloneMounts === 0,
       'the modal does not mount the standalone weight widget');
   });
