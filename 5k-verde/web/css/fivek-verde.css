@@ -964,9 +964,11 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 .vk-badge--first { background: var(--info-soft); color: var(--info); border-color: var(--info-line); }
 .vk-badge--milestone { background: none; border: 0; padding: 0; margin-left: .4rem; vertical-align: middle; display: inline-flex; align-items: center; justify-content: center; line-height: 1; color: #64748B; }
 .vk-milestone-svg { width: 32px; height: 32px; display: block; flex: 0 0 auto; }
+.vk-milestone--lg .vk-milestone-svg { width: 44px; height: 44px; }
+.vk-stat-value .vk-badge--milestone { margin-left: 0; vertical-align: middle; }
 .vk-milestone-fill { fill: currentColor; }
 .vk-milestone-ring { fill: none; stroke: rgba(255,255,255,.38); stroke-width: 1.8; }
-.vk-milestone-text { fill: #fff; font-size: 13px; font-weight: 800; font-family: var(--font, system-ui, sans-serif); }
+.vk-milestone-text { fill: #fff; font-size: 12px; font-weight: 800; font-family: var(--font, system-ui, sans-serif); letter-spacing: -.02em; }
 /* Canonical milestone colors (same in light/dark) */
 .vk-badge--milestone.vk-milestone--10  { color: #64748B; }
 .vk-badge--milestone.vk-milestone--25  { color: #7C4D9E; }
