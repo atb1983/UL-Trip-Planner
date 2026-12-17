@@ -3156,6 +3156,7 @@ function bindField() {
       if (res.status === 401 || data.error === 'UNAUTHORIZED') {
         setFieldToken('', '');
         const count = $('admin-pending-count'); if (count) { count.textContent = ''; count.style.display = 'none'; }
+        const inline = $('admin-pending-inline'); if (inline) { inline.hidden = true; inline.innerHTML = ''; }
         if (msg) msg.textContent = 'Sesión caducada. Vuelve a iniciar sesión como admin.';
         if (host) host.innerHTML = '<p class="vk-help">Inicia sesión como admin para ver pendientes.</p>';
         return;
@@ -3176,10 +3177,23 @@ function bindField() {
         else { renderAdminPendingApproval(); }
       }
       if (msg) msg.textContent = events.length ? `${events.length} pendiente(s) de aprobación.` : 'No hay quedadas pendientes de aprobación.';
-      if (!host) return;
-      if (!events.length) { host.innerHTML = '<p class="vk-help">No hay pendientes.</p>'; return; }
-      host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Edición</th><th>Fecha</th><th>Recorrido</th><th>Llegadas</th><th>Enviado por</th><th></th></tr></thead><tbody>${events.map((ev) => `<tr><td>#${esc(ev.editionNumber)}</td><td>${esc(fmtDate(ev.date))}</td><td>${esc(ev.locationName || ev.courseSlug || '')}</td><td>${Number(ev.finishersCount)||0}</td><td>${esc(ev.recordedByRunnerId || '—')}</td><td><button class="vk-btn vk-btn-primary" type="button" data-approve-edition="${esc(ev.editionNumber)}" data-approve-course="${esc(ev.courseSlug || '')}">Aprobar y publicar</button></td></tr>`).join('')}</tbody></table></div>`;
-      host.querySelectorAll('[data-approve-edition]').forEach((btn) => btn.addEventListener('click', async () => {
+      const inline = $('admin-pending-inline');
+      const renderPendingTable = (target) => {
+        if (!target) return;
+        if (!events.length) { target.innerHTML = '<p class="vk-help">No hay pendientes.</p>'; return; }
+        target.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Edición</th><th>Fecha</th><th>Recorrido</th><th>Llegadas</th><th>Enviado por</th><th></th></tr></thead><tbody>${events.map((ev) => `<tr><td>#${esc(ev.editionNumber)}</td><td>${esc(fmtDate(ev.date))}</td><td>${esc(ev.locationName || ev.courseSlug || '')}</td><td>${Number(ev.finishersCount)||0}</td><td>${esc(ev.recordedByRunnerId || '—')}</td><td><button class="vk-btn vk-btn-primary" type="button" data-approve-edition="${esc(ev.editionNumber)}" data-approve-course="${esc(ev.courseSlug || '')}">Aprobar y publicar</button></td></tr>`).join('')}</tbody></table></div>`;
+      };
+      if (inline) {
+        inline.hidden = events.length === 0;
+        if (events.length) {
+          inline.innerHTML = `<div class="vk-actions vk-actions--between" style="align-items:center;gap:.75rem;margin-bottom:.75rem;"><div><p class="vk-kicker" style="margin:0;">Revisión</p><h3 style="margin:.15rem 0 0;">Pendientes de aprobación</h3></div><span class="vk-warning-count">${events.length} pendiente(s)</span></div><div id="admin-pending-inline-list"></div>`;
+          renderPendingTable(inline.querySelector('#admin-pending-inline-list'));
+        } else {
+          inline.innerHTML = '';
+        }
+      }
+      renderPendingTable(host);
+      const bindApprove = (root) => root && root.querySelectorAll('[data-approve-edition]').forEach((btn) => btn.addEventListener('click', async () => {
         const editionNumber = Number(btn.getAttribute('data-approve-edition'));
         const courseSlug = btn.getAttribute('data-approve-course') || adminCourseSlug() || '';
         const ok = await showDialog({
@@ -3209,7 +3223,11 @@ function bindField() {
           btn.disabled = false;
         }
       }));
+      bindApprove(host);
+      bindApprove(inline?.querySelector('#admin-pending-inline-list'));
     } catch (err) {
+      const inline = $('admin-pending-inline');
+      if (inline) { inline.hidden = true; inline.innerHTML = ''; }
       if (msg) msg.textContent = `No se pudieron cargar pendientes: ${err?.message || 'error'}`;
       if (host) host.innerHTML = '<p class="vk-help">No se pudieron cargar pendientes.</p>';
     }
