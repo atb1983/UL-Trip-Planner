@@ -352,7 +352,7 @@ function renderHeroRoutePreview(el, cfg) {
   const path = document.createElementNS(ns, 'path');
   path.setAttribute('d', d);
   path.setAttribute('fill', 'none');
-  path.setAttribute('stroke', '#1f7a45');
+  path.setAttribute('stroke', 'var(--brand)');
   path.setAttribute('stroke-width', '5');
   path.setAttribute('stroke-linecap', 'round');
   path.setAttribute('stroke-linejoin', 'round');
@@ -363,13 +363,13 @@ function renderHeroRoutePreview(el, cfg) {
   const finish = osm.finish && Number.isFinite(osm.finish.lat) && Number.isFinite(osm.finish.lng)
     ? project(osm.finish.lat, osm.finish.lng)
     : coords[coords.length - 1];
-  for (const [pt, fill] of [[start, '#1f7a45'], [finish, '#c2740b']]) {
+  for (const [pt, fill] of [[start, 'var(--brand)'], [finish, 'var(--accent)']]) {
     const marker = document.createElementNS(ns, 'circle');
     marker.setAttribute('cx', pt[0].toFixed(1));
     marker.setAttribute('cy', pt[1].toFixed(1));
     marker.setAttribute('r', '6');
     marker.setAttribute('fill', fill);
-    marker.setAttribute('stroke', '#ffffff');
+    marker.setAttribute('stroke', 'var(--surface)');
     marker.setAttribute('stroke-width', '3');
     svg.appendChild(marker);
   }

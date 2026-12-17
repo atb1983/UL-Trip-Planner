@@ -778,6 +778,17 @@ body.vk-dialog-open { overflow: hidden; }
 @media (max-width: 700px) { .vk-profile-qr-layout { grid-template-columns: 1fr; } }
 
 /* Dark mode overrides */
+:root[data-theme="dark"] .vk-hero {
+  background:
+    radial-gradient(600px 260px at 95% 0%, rgba(31, 122, 69, 0.22) 0%, transparent 70%),
+    linear-gradient(135deg, #16211b 0%, #12241a 100%);
+}
+:root[data-theme="dark"] .vk-hero-route {
+  background: rgba(22, 33, 27, 0.82);
+  border-color: #355244;
+  color: var(--green-900);
+}
+:root[data-theme="dark"] .vk-hero-route:hover { color: #d7efe0; }
 :root[data-theme="dark"] .vk-header {
   background: rgba(15, 23, 19, 0.92);
   border-bottom-color: #243a30;
@@ -840,3 +851,6 @@ body.vk-dialog-open { overflow: hidden; }
 .vk-theme-toggle:hover { background: var(--brand-soft); border-color: var(--line-strong); }
 .vk-card--glass { background: rgba(255,255,255,.82); }
 :root[data-theme="dark"] .vk-card--glass { background: rgba(22,33,27,.9); }
+.vk-cta-card { text-align:center; border-left:5px solid var(--brand); background:linear-gradient(135deg,#f6fbf8 0%,#ffffff 100%); }
+:root[data-theme="dark"] .vk-cta-card { background:linear-gradient(135deg,#162a20 0%,#16211b 100%); }
+.vk-cta-card .vk-actions { justify-content:center; }
