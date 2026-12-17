@@ -966,6 +966,8 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 .vk-milestone-svg { width: 32px; height: 32px; display: block; flex: 0 0 auto; }
 .vk-milestone--lg .vk-milestone-svg { width: 44px; height: 44px; }
 .vk-stat-value .vk-badge--milestone { margin-left: 0; vertical-align: middle; }
+.vk-profile-milestone { margin-top: .5rem; min-height: 0; }
+.vk-profile-milestone:empty { display: none; }
 .vk-milestone-fill { fill: currentColor; }
 .vk-milestone-ring { fill: none; stroke: rgba(255,255,255,.38); stroke-width: 1.8; }
 .vk-milestone-text { fill: #fff; font-size: 12px; font-weight: 800; font-family: var(--font, system-ui, sans-serif); letter-spacing: -.02em; }
