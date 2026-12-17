@@ -7199,9 +7199,29 @@ function _gpRunPackAll(names, opts) {
         return patchedInline === true;
       },
       onUnpackAll: function () {
-        gearPackChecklistMutation('unpackAll');
+        var beforeUnpack = _getPackedState() || {};
+        var result = gearPackChecklistMutation('unpackAll');
+        // Same in-place path as Pack All: unticking every row keeps the same
+        // drawn row set when the canvas holds no recommendation rows, so rebuild
+        // the category groups from the committed checklist and refresh the modal
+        // chrome instead of re-mounting the whole checklist canvas. A canvas with
+        // a recommendation row, or a failed group build, keeps the full refresh.
+        var patchedInline = false;
+        try {
+          var modalElement = _gearPackEditModalController.element ? _gearPackEditModalController.element() : null;
+          var modalMain = modalElement && modalElement.querySelector ? modalElement.querySelector('[data-gp-em-main]') : null;
+          var unpackNames = Object.keys(beforeUnpack);
+          if (modalMain && typeof modalMain.__gpPatchBulkPack === 'function'
+              && _gpBulkPackCanPatchInline(modalMain, unpackNames, missingList)) {
+            patchedInline = modalMain.__gpPatchBulkPack((result && result.checklist) || {}) === true;
+          }
+        } catch (_) { patchedInline = false; }
+        if (patchedInline) {
+          try { _gearPackEditModalController.refresh(); } catch (_) {}
+        }
         _gpRefreshSideStackCards();
         if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.unpackAll', '🔄 Unpack All'), _tGp('widget.gearpack.modal.packCleared', 'Every row unticked — your checklist is unchanged.'));
+        return patchedInline === true;
       },
       onSummary: function () {
         try {

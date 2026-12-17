@@ -27026,6 +27026,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'a packed recommendation row keeps the full canvas re-mount');
     t.assert(sb.sandbox._gpBulkPackCanPatchInline({ querySelector: () => null }, ['Puffy Jacket'], []) === true,
       'checklist rows only can repaint in place');
+    const unpackBlock = mjsSrc.slice(mjsSrc.indexOf('onUnpackAll: function ()'), mjsSrc.indexOf('onSummary: function ()', mjsSrc.indexOf('onUnpackAll: function ()')));
+    t.assert(unpackBlock.indexOf('__gpPatchBulkPack') !== -1
+      && unpackBlock.indexOf('return patchedInline === true;') !== -1,
+      'the modal Unpack All uses the same in-place patch and reports when it handled the press');
   });
 
   await tester.group('the autofill offer scan runs only when the sheet opens (2026-12-17)', (t) => {
