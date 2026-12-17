@@ -163,6 +163,16 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
+  router.post('/admin/recalc-stats', requireAdminFieldAuth, adminLimit, async (_req, res) => {
+    try {
+      const stats = await recalcAllStats();
+      logFiveKEvent('admin.recalc_ok', { events: stats.events, users: stats.users });
+      return res.json({ ok: true, recalc: stats });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'RECALC_FAILED' });
+    }
+  });
+
   router.post('/admin/simulate-runners', requireAdminFieldAuth, adminLimit, async (_req, res) => {
     try {
       const result = await seedSimulatedRunners();
