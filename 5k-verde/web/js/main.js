@@ -3095,7 +3095,7 @@ function bindField() {
     const wrap = document.createElement('div');
     wrap.className = 'vk-card vk-publish-block vk-card--inset';
     wrap.id = 'admin-published-block';
-    wrap.innerHTML = `<div class="vk-actions vk-actions--between" style="align-items:center;gap:.75rem;"><div><p class="vk-kicker" style="margin:0;">Recorrido</p><h3 style="margin:.15rem 0 0;">Quedadas publicadas</h3></div><button id="admin-refresh-published" class="vk-btn" type="button">Actualizar</button></div><div id="admin-published-list" class="vk-publish-results" style="margin-top:.75rem;"><p class="vk-help">Cargando…</p></div>`;
+    wrap.innerHTML = `<div class="vk-actions vk-actions--between" style="align-items:center;gap:.75rem;"><div><p class="vk-kicker" style="margin:0;">Recorrido</p><h3 style="margin:.15rem 0 0;">Quedadas publicadas</h3></div><div class="vk-actions" style="gap:.5rem;"><div id="admin-published-pending-slot"></div><button id="admin-refresh-published" class="vk-btn" type="button">Actualizar</button></div></div><div id="admin-published-list" class="vk-publish-results" style="margin-top:.75rem;"><p class="vk-help">Cargando…</p></div>`;
     summary.parentNode.insertBefore(wrap, summary);
     wrap.querySelector('#admin-refresh-published')?.addEventListener('click', () => void renderAdminPublishedList());
     return $('admin-published-list');
@@ -3154,12 +3154,27 @@ function bindField() {
         setFieldToken('', '');
         const count = $('admin-pending-count'); if (count) { count.textContent = ''; count.style.display = 'none'; }
         const inline = $('admin-pending-inline'); if (inline) { inline.hidden = true; inline.innerHTML = ''; }
+        const pendingSlot = $('admin-published-pending-slot'); if (pendingSlot) pendingSlot.innerHTML = '';
         if (msg) msg.textContent = 'Sesión caducada. Vuelve a iniciar sesión como admin.';
         if (host) host.innerHTML = '<p class="vk-help">Inicia sesión como admin para ver pendientes.</p>';
         return;
       }
       if (!res.ok) throw new Error(data.error || 'PENDING_EVENTS_FAILED');
       const events = Array.isArray(data.events) ? data.events : [];
+      const pendingSlot = $('admin-published-pending-slot');
+      if (pendingSlot) {
+        if (!events.length) { pendingSlot.innerHTML = ''; }
+        else {
+          pendingSlot.innerHTML = `<span class="vk-warning-count">${events.length} pendiente(s)</span><select id="admin-pending-jump" class="vk-admin-course-select-input" style="min-width:160px;max-width:220px;"><option value="">Selecciona pendiente…</option>${events.map(ev=>`<option value="${esc(ev.editionNumber)}" data-course="${esc(ev.courseSlug||'')}">#${esc(ev.editionNumber)} · ${esc(fmtDate(ev.date))}</option>`).join('')}</select><button id="admin-pending-jump-btn" class="vk-btn vk-btn--sm vk-btn-primary" type="button">Revisar</button>`;
+          pendingSlot.querySelector('#admin-pending-jump-btn')?.addEventListener('click', () => {
+            const details = $('publish-pending-server');
+            if (details) details.open = true;
+            const inline = $('admin-pending-inline');
+            const target = (inline && !inline.hidden) ? inline : details;
+            if (target) target.scrollIntoView({ behavior:'smooth', block:'start' });
+          });
+        }
+      }
       const count = $('admin-pending-count');
       if (count) { count.textContent = events.length ? String(events.length) : ''; count.style.display = events.length ? '' : 'none'; }
       const approvalEl = $('admin-pending-approval');
@@ -3225,6 +3240,7 @@ function bindField() {
     } catch (err) {
       const inline = $('admin-pending-inline');
       if (inline) { inline.hidden = true; inline.innerHTML = ''; }
+      const pendingSlot = $('admin-published-pending-slot'); if (pendingSlot) pendingSlot.innerHTML = '';
       if (msg) msg.textContent = `No se pudieron cargar pendientes: ${err?.message || 'error'}`;
       if (host) host.innerHTML = '<p class="vk-help">No se pudieron cargar pendientes.</p>';
     }
