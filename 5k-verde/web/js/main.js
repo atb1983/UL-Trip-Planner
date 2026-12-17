@@ -204,11 +204,42 @@ async function loadEvents() {
 }
 
 let _eventFinishers = [];
+const RESULTS_SORT_KEY = 'fkv_results_sort';
+function readResultsSort() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RESULTS_SORT_KEY) || 'null');
+    const sort = String(raw?.sort || 'position');
+    const dir = raw?.dir === 'asc' || raw?.dir === 'desc' ? raw.dir : '';
+    return { sort, dir };
+  } catch { return { sort: 'position', dir: '' }; }
+}
+function writeResultsSort(sort, dir) {
+  try { localStorage.setItem(RESULTS_SORT_KEY, JSON.stringify({ sort, dir })); } catch {}
+}
+function resultsSortDirFor(sort, dir) {
+  if (dir === 'asc' || dir === 'desc') return dir;
+  return sort === 'ageGrade' ? 'desc' : 'asc';
+}
+function syncResultsSortHeaders() {
+  const { sort, dir } = readResultsSort();
+  const activeDir = resultsSortDirFor(sort, dir);
+  document.querySelectorAll('#results-table thead th[data-sort], #results-table thead [data-sort]').forEach((el) => {
+    // support both th[data-sort] and button[data-sort]
+  });
+  document.querySelectorAll('#results-table thead th').forEach((th) => {
+    const btn = th.querySelector('[data-sort]');
+    const key = btn?.getAttribute('data-sort') || th.getAttribute('data-sort');
+    const active = key === sort;
+    th.setAttribute('aria-sort', active ? (activeDir === 'asc' ? 'ascending' : 'descending') : 'none');
+    th.classList.toggle('is-sorted', active);
+    if (btn) btn.setAttribute('data-dir', active ? activeDir : '');
+  });
+}
 function renderEventRows(tbody) {
   if (!tbody) return;
   const query = $('results-search')?.value || '';
-  const sort = $('results-sort')?.value || 'position';
-  const rows = filterAndSortFinishers(_eventFinishers, { query, sort });
+  const { sort, dir } = readResultsSort();
+  const rows = filterAndSortFinishers(_eventFinishers, { query, sort, dir });
   tbody.innerHTML = rows.length ? rows.map((f) => {
     const name = f.runnerId ? `<a href="/5k-verde/parkrunner/${encodeURIComponent(f.runnerId)}/">${esc(f.displayName)}</a>` : esc(f.displayName);
     const totalRuns = Number(f.userTotalRunsAtEvent || 0);
@@ -228,6 +259,7 @@ function renderEventRows(tbody) {
     const age = f.ageGroup ? `${esc(fmtAgeGroup(f.ageGroup))}${f.ageGrade ? ` · ${Number(f.ageGrade).toFixed(2)}%` : ''}` : '—';
     return `<tr><td>${f.position}</td><td>${name}${milestone}<div class="vk-sub">${totalRuns} ${totalRuns === 1 ? 'quedada' : 'quedadas'}</div></td><td>${gender}</td><td>${age}</td><td>${esc(f.club || '—')}</td><td>${fmtTime(f.timeSeconds)}${timeBadges}</td></tr>`;
   }).join('') : '<tr><td colspan="6">No hay resultados.</td></tr>';
+  syncResultsSortHeaders();
 }
 
 function applyTableDensity() {
@@ -250,7 +282,21 @@ async function loadEventDetail() {
   else if (prev === 'events' && /^\d+$/.test(last)) url = `/api/5k-verde/events/${last}`;
   if (!url) return;
   $('results-search')?.addEventListener('input', () => renderEventRows(tbody));
-  $('results-sort')?.addEventListener('change', () => renderEventRows(tbody));
+  document.querySelectorAll('#results-table thead [data-sort]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.getAttribute('data-sort') || 'position';
+      const cur = readResultsSort();
+      const currentDir = resultsSortDirFor(cur.sort, cur.dir);
+      let nextDir;
+      if (cur.sort === key) {
+        nextDir = currentDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        nextDir = key === 'ageGrade' ? 'desc' : 'asc';
+      }
+      writeResultsSort(key, nextDir);
+      renderEventRows(tbody);
+    });
+  });
   $('results-density')?.addEventListener('change', () => applyTableDensity());
   try {
     const data = await fetchJson(url);

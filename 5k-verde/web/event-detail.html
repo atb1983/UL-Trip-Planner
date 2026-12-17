@@ -37,14 +37,8 @@
         <li><strong>Hitos:</strong> 10, 25, 50, 100, 250 y 500 quedadas completadas.</li>
       </ul>
     </details>
-    <div class="vk-toolbar" role="search" aria-label="Filtrar y ordenar resultados">
+    <div class="vk-toolbar" role="search" aria-label="Filtrar resultados">
       <input id="results-search" type="search" placeholder="Buscar por nombre, ID o club" aria-label="Buscar por nombre, ID o club">
-      <select id="results-sort" aria-label="Ordenar resultados">
-        <option value="position">Orden: posición</option>
-        <option value="ageGrade">Orden: Age Grade</option>
-        <option value="time">Orden: tiempo</option>
-        <option value="genderPosition">Orden: posición por género</option>
-      </select>
       <select id="results-density" aria-label="Densidad de la tabla">
         <option value="detailed">Vista detallada</option>
         <option value="compact">Vista compacta</option>
@@ -52,7 +46,14 @@
     </div>
     <div class="vk-table-wrap" id="results-table-wrap">
       <table class="vk-table" id="results-table">
-        <thead><tr><th scope="col">Posición</th><th scope="col">Corredor</th><th scope="col">Género</th><th scope="col">Categoría</th><th scope="col">Club</th><th scope="col">Tiempo</th></tr></thead>
+        <thead><tr>
+          <th scope="col" aria-sort="ascending"><button type="button" class="vk-sort-btn" data-sort="position">Posición</button></th>
+          <th scope="col"><button type="button" class="vk-sort-btn" data-sort="name">Corredor</button></th>
+          <th scope="col"><button type="button" class="vk-sort-btn" data-sort="gender">Género</button></th>
+          <th scope="col"><button type="button" class="vk-sort-btn" data-sort="ageGrade">Age Grade</button></th>
+          <th scope="col"><button type="button" class="vk-sort-btn" data-sort="club">Club</button></th>
+          <th scope="col"><button type="button" class="vk-sort-btn" data-sort="time">Tiempo</button></th>
+        </tr></thead>
         <tbody id="results-tbody"><tr><td colspan="6">Cargando…</td></tr></tbody>
       </table>
     </div>

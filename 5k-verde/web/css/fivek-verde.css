@@ -1222,6 +1222,12 @@ details[open] > .vk-publish-details-summary::after { content: '−'; }
 .vk-session-bar--compact { align-items: center; gap: .75rem; }
 .vk-session-bar-actions { display:flex; align-items:center; gap:.75rem; flex-wrap:wrap; margin-left:auto; }
 .vk-session-bar-actions .vk-tabs--mode { margin: 0; }
+.vk-sort-btn { appearance: none; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: .35rem; }
+.vk-sort-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.vk-sort-btn::after { content: '↕'; font-size: .75em; opacity: .35; }
+th.is-sorted .vk-sort-btn::after { opacity: .9; content: '↑'; }
+th.is-sorted .vk-sort-btn[data-dir="desc"]::after { content: '↓'; }
+th.is-sorted .vk-sort-btn[data-dir="asc"]::after { content: '↑'; }
 @media (max-width: 700px) {
   .vk-page-head--compact { flex-direction: column; align-items: flex-start; }
   .vk-page-head-note { text-align: left; }
