@@ -48,6 +48,7 @@ test('syncEventDraft lets only admins overwrite an existing edition', async () =
     eventsRepo.findByEditionNumber = async () => existing;
     eventsRepo.findByEditionNumberLean = async () => existing;
     eventsRepo.findAllForRecalc = async () => [existing];
+    eventsRepo.findAnyByDateRange = async () => null;
     eventsRepo.saveEvent = async () => {};
     usersRepo.findByNormalizedRunnerIds = async () => [];
     usersRepo.findAllForRecalc = async () => [];
@@ -66,6 +67,7 @@ test('syncEventDraft lets only admins overwrite an existing edition', async () =
     eventsRepo.findByEditionNumber = original.findEvent;
     eventsRepo.findByEditionNumberLean = original.findLean;
     eventsRepo.findAllForRecalc = original.findAllEvents;
+    eventsRepo.findAnyByDateRange = original.findAnyByDateRange;
     eventsRepo.saveEvent = original.saveEvent;
     usersRepo.findByNormalizedRunnerIds = original.findUsers;
     usersRepo.findAllForRecalc = original.findAllUsers;

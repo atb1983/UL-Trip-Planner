@@ -1060,18 +1060,21 @@ async function refreshDraftCourseStatus(courseSlug) {
   } catch {}
 }
 
-async function loadCourseEditionNumbers(courseSlug) {
+async function loadCourseEvents(courseSlug) {
   const slug = String(courseSlug || '').trim().toLowerCase();
   if (!slug) return [];
   if (fieldCourseEvents[slug]) return fieldCourseEvents[slug];
   try {
     const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(slug)}`);
-    const events = Array.isArray(data.results) ? data.results : [];
-    fieldCourseEvents[slug] = events.map((ev) => Number(ev.editionNumber)).filter((n) => Number.isInteger(n) && n > 0);
+    fieldCourseEvents[slug] = Array.isArray(data.results) ? data.results : [];
   } catch {
     fieldCourseEvents[slug] = [];
   }
   return fieldCourseEvents[slug];
+}
+async function loadCourseEditionNumbers(courseSlug) {
+  const events = await loadCourseEvents(courseSlug);
+  return events.map((ev) => Number(ev.editionNumber)).filter((n) => Number.isInteger(n) && n > 0);
 }
 
 function nextSaturdayIso(base = new Date()) {
@@ -1834,9 +1837,16 @@ async function acceptEventSetup() {
     void showDialog({ title: 'Fecha inválida', message: 'Selecciona una fecha válida para la quedada.', confirmText: 'Aceptar', showCancel: false });
     return;
   }
-  const existing = await loadCourseEditionNumbers(nd.courseSlug || course?.slug || course?.id || currentCourseSlug());
+  const slug = nd.courseSlug || course?.slug || course?.id || currentCourseSlug();
+  const existing = await loadCourseEditionNumbers(slug);
   if (existing.includes(edition)) {
     void showDialog({ title: 'Edición ya existente', message: `La edición #${edition} ya existe para este recorrido. Elige otra edición para no sobrescribirla.`, confirmText: 'Aceptar', showCancel: false });
+    return;
+  }
+  const courseEvents = await loadCourseEvents(slug);
+  const sameDay = courseEvents.find((ev) => String(ev.date || '').slice(0,10) === date && Number(ev.editionNumber) !== edition);
+  if (sameDay) {
+    void showDialog({ title: 'Ya hay una quedada ese día', message: `Ya existe la edición #${sameDay.editionNumber} para este recorrido en ${fmtDate(sameDay.date)}. Solo puede haber una quedada por recorrido y día.`, confirmText: 'Aceptar', showCancel: false });
     return;
   }
   nd.editionNumber = edition;
@@ -2634,6 +2644,10 @@ async function syncDraft({ silent = false, _retried = false } = {}) {
       if (res.status === 401 || data.error === 'UNAUTHORIZED') {
         setFieldToken('', '');
         return { ok: false, reason: 'auth', message: 'Sesión caducada. Vuelve a iniciar sesión con PIN.' };
+      }
+      if (data.error === 'SAME_DAY_CONFLICT') {
+        const ed = data.editionNumber ? ` (edición #${data.editionNumber})` : '';
+        return { ok: false, reason: 'same_day', message: `Ya existe una quedada para este recorrido en esa fecha${ed}. Elige otra fecha.` };
       }
       throw new Error(data.error || `HTTP ${res.status}`);
     }

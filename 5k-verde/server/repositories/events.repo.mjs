@@ -23,6 +23,9 @@ export function createEventsRepo(Model = FiveKVerdeEvent) {
     findByDateRange(start, end, courseSlug = '') {
       return Model.findOne(scopedPublic(courseSlug, { date: { $gte: start, $lte: end } })).lean();
     },
+    findAnyByDateRange(start, end, courseSlug = '') {
+      return Model.findOne(scoped(courseSlug, { date: { $gte: start, $lte: end } })).lean();
+    },
     findByEditionNumber(editionNumber, courseSlug = '') {
       const q = { editionNumber };
       if (courseSlug) q.courseSlug = normCourse(courseSlug);

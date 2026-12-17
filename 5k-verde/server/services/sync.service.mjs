@@ -107,6 +107,20 @@ function buildFinishersForPayload(payload, users) {
   return { distanceKm, finishers: buildFinisherDocs(finishersInput, byNorm, distanceKm) };
 }
 
+async function assertNoSameDayEvent(courseSlug, dateValue, excludeEditionNumber = null) {
+  const d = new Date(dateValue);
+  if (Number.isNaN(d.getTime())) return;
+  const start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0, 0, 0));
+  const end = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 59, 59, 999));
+  const sameDay = await eventsRepo.findAnyByDateRange(start, end, courseSlug);
+  if (sameDay && Number(sameDay.editionNumber) !== Number(excludeEditionNumber)) {
+    const err = new Error('SAME_DAY_CONFLICT');
+    err.code = 'SAME_DAY_CONFLICT';
+    err.editionNumber = sameDay.editionNumber;
+    throw err;
+  }
+}
+
 export async function syncEventDraft(payload, actor = {}) {
   const editionNumber = Number(payload.editionNumber);
   const courseSlug = String(payload.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
@@ -146,6 +160,7 @@ export async function syncEventDraft(payload, actor = {}) {
     const runnerIds = assertUniqueFinishers(finishersInput);
     const users = await usersRepo.findByNormalizedRunnerIds(runnerIds);
     const { distanceKm, finishers } = buildFinishersForPayload(payload, users);
+    await assertNoSameDayEvent(courseSlug, payload.date, editionNumber);
     existing.date = new Date(payload.date);
     existing.timezone = payload.timezone || existing.timezone || 'Europe/Madrid';
     existing.courseSlug = payload.courseSlug || existing.courseSlug || 'ciudad-real-playa-park';
@@ -201,6 +216,7 @@ export async function syncEventDraft(payload, actor = {}) {
   const runnerIds = assertUniqueFinishers(finishersInput);
   const users = await usersRepo.findByNormalizedRunnerIds(runnerIds);
   const { distanceKm, finishers } = buildFinishersForPayload(payload, users);
+  await assertNoSameDayEvent(courseSlug, payload.date, null);
 
   const status = isAdmin ? 'published' : 'pending_review';
   const event = await eventsRepo.createEvent({
