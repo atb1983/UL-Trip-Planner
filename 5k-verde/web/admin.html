@@ -260,18 +260,12 @@
               </section>
             </div>
 
-            <details class="vk-card vk-publish-block vk-publish-details" id="publish-pending-server">
-              <summary class="vk-publish-details-summary">
-                <span><strong>Pendientes de revisión (servidor)</strong> <span id="admin-pending-count" class="vk-badge" style="display:none"></span><span class="vk-help" style="display:block;margin:.2rem 0 0;">Quedadas enviadas por voluntarios desde otros dispositivos.</span></span>
-              </summary>
-              <div class="vk-publish-details-body">
-                <div class="vk-actions">
-                  <button id="admin-load-pending" class="vk-btn" type="button">Cargar pendientes</button>
-                </div>
-                <div id="admin-pending-list" class="vk-publish-results" style="margin-top:.75rem;"></div>
-                <p id="admin-pending-msg" class="vk-help" role="status"></p>
-              </div>
-            </details>
+            <div id="publish-pending-server" hidden>
+              <span id="admin-pending-count" class="vk-badge" style="display:none"></span>
+              <button id="admin-load-pending" class="vk-btn" type="button" hidden>Cargar pendientes</button>
+              <div id="admin-pending-list" class="vk-publish-results" hidden></div>
+              <p id="admin-pending-msg" class="vk-help" role="status" hidden></p>
+            </div>
 
             <div class="vk-publish-grid">
               <section class="vk-card vk-publish-block" id="publish-step-3">
