@@ -113,7 +113,7 @@ function _gpRoleKey(row, cls) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _accessorySubForName, _getPackExcluded, gearPackExclusionMap, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackChecklistBatch, gearPackDropClosetItem, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackHydrationKeyForName, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackSetPlanSectionPacked, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackRememberPlanRows, gearPackSetPlanMirror, gearPackPlanMirrorRows, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackPickTier, _getPackPicks, strategyPickRows, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, LAYER_CLS_SUB, _satisfiesLayer, _mergeGhostRows, _rememberBrokenPhoto, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackStripWaterShareRows, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeDelta, gearPackPurgePlanChecklistRows } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _accessorySubForName, _getPackExcluded, gearPackExclusionMap, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackChecklistBatch, gearPackDropClosetItem, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackHydrationKeyForName, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackSetPlanSectionPacked, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackRememberPlanRows, gearPackSetPlanMirror, gearPackPlanMirrorRows, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackPickTier, _getPackPicks, strategyPickRows, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, gearPackWeightOverridesMap, _getWornState, gearPackWornStateMap, gearPackPickMap, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, LAYER_CLS_SUB, _satisfiesLayer, _mergeGhostRows, _rememberBrokenPhoto, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackStripWaterShareRows, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeDelta, gearPackPurgePlanChecklistRows } from '/js/widgets/GearPackCore.mjs';
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA, _locSuggestName } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -2683,12 +2683,15 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     }
     addIdx(ctx.ownedRows);
     addIdx(ctx.drawn);
+    try { ctx.picks = gearPackPickMap() || {}; } catch (_) { ctx.picks = {}; }
+    try { ctx.weightOverrides = gearPackWeightOverridesMap() || {}; } catch (_) { ctx.weightOverrides = {}; }
+    try { ctx.wornState = gearPackWornStateMap() || {}; } catch (_) { ctx.wornState = {}; }
     return ctx;
   }
   function _gpOfferItemIndex() {
     return _gpOfferBuildCtx().itemIdx;
   }
-  function _gpOfferRowFacts(name, meta, itemByIdx) {
+  function _gpOfferRowFacts(name, meta, itemByIdx, maps) {
     var key = _normGearName(name);
     var item = itemByIdx && key ? itemByIdx[key] : null;
     var m = meta || {};
@@ -2702,14 +2705,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       weight: (m.weight == null || m.weight === '') ? 0 : m.weight
     };
     var weight = 0;
-    try { weight = Number(gearResolvedWeight(row)) || 0; } catch (_) { weight = 0; }
+    var overrides = maps ? (maps.weightOverrides || {}) : undefined;
+    try { weight = Number(gearResolvedWeight(row, overrides)) || 0; } catch (_) { weight = 0; }
     if (!weight && !item) weight = Number(m.weight) || 0;
     var countsAs = 'carry';
+    var wornOpts = maps ? { wornState: maps.wornState || {} } : undefined;
     try {
       countsAs = item
-        ? (_rowCountsAs(name, item) || 'carry')
+        ? (_rowCountsAs(name, item, wornOpts) || 'carry')
         : (_rowCountsAs(name, { name: name, subcategory: sub || undefined },
-          { hasClosetMatch: false, layerCls: layerCls }) || 'carry');
+          { hasClosetMatch: false, layerCls: layerCls, wornState: maps ? maps.wornState : undefined }) || 'carry');
     } catch (_) { countsAs = 'carry'; }
     return { weight: weight, countsAs: countsAs, item: row };
   }
@@ -2719,7 +2724,8 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     var built = null;
     try { built = _gpStrategyRows(mode); } catch (_) { built = null; }
     if (!built || !built.names || !built.names.length) return null;
-    var itemIdx = _gpOfferItemIndex();
+    var offerCtx = _gpOfferBuildCtx();
+    var itemIdx = offerCtx.itemIdx;
     var items = [];
     var lines = [];
     for (var i = 0; i < built.names.length; i++) {
@@ -2728,7 +2734,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var cat = meta.category ? String(meta.category) : '';
       var sub = meta.layer ? (GP_LAYER_SUB[meta.layer] || '') : '';
       var where = (cat && sub) ? (cat + ' \u203A ' + sub) : (cat || sub);
-      var facts = _gpOfferRowFacts(name, meta, itemIdx);
+      var facts = _gpOfferRowFacts(name, meta, itemIdx, offerCtx);
       var wt = (meta.weight == null && meta.weight !== 0 && !facts.weight) ? '--' : _fmtWt(facts.weight);
       var filed = where ? (where + ' \u00B7 ' + wt) : wt;
       items.push({ name: name, meta: filed });
@@ -2791,7 +2797,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         for (var wi = 0; wi < built.names.length; wi++) {
           var wName = built.names[wi];
           var wmeta = built.ghostMeta[wName] || {};
-          var wfacts = _gpOfferRowFacts(wName, wmeta, factsIdx);
+          var wfacts = _gpOfferRowFacts(wName, wmeta, factsIdx, offerCtx);
           // The sheet's line is the CARRIED (Packable Base) weight, the same
           // bucket the Weight Breakdown's BPW hero prints: worn rows and
           // consumables are counted in their own bars, never in "carried"
@@ -4431,11 +4437,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // at packing (`td_gear_pack_picks`) is what the renderer reads to paint the
     // ✨ on the packed row (user report 2026-12-01: rows added by the autofill
     // carried no badge). A name with no record is an ordinary row.
+    var pickMap = {};
+    try { pickMap = gearPackPickMap() || {}; } catch (_) { pickMap = {}; }
     for (var pi = 0; pi < items.length; pi++) {
       var pIt = items[pi];
       if (!pIt) continue;
       var pTier = '';
-      try { pTier = gearPackPickTier(pIt.name || pIt.item || ''); } catch (_) { pTier = ''; }
+      var pName = pIt.name || pIt.item || '';
+      if (pName) {
+        try { pTier = String(pickMap[_normGearName(pName)] || ''); } catch (_) { pTier = ''; }
+      }
       if (pTier) pIt._recPick = true;
       // …AND WHICH TIER it was packed from, because the ✨ is only the list's
       // PICK: a row packed from an OPTIONAL alternative wears the Optional
@@ -10366,6 +10377,8 @@ function mountGearPackWidget(slotEl, props) {
         // the Waist Black Sport Belt, OPTIONAL, made the sheet say 21 while the
         // preview the user counts lists 20).
         var _oeOpt = _tierWord('OPTIONAL');
+        var _oePicks = {};
+        try { _oePicks = gearPackPickMap() || {}; } catch (_) { _oePicks = {}; }
         for (var _oe = 0; _oe < _gpOfferFiltered.length; _oe++) {
           var _oeRow = _gpOfferFiltered[_oe];
           if (!_oeRow || _oeRow._ghost || _oeRow._derivedHydration || _oeRow._planSource) continue;
@@ -10381,7 +10394,7 @@ function mountGearPackWidget(slotEl, props) {
           // alternative with no pick — a compatible extra the list never chose
           // — is still not an offer.
           var _oePickTier = '';
-          try { _oePickTier = gearPackPickTier(_oeName); } catch (_) { _oePickTier = ''; }
+          try { _oePickTier = String(_oePicks[_normGearName(_oeName)] || ''); } catch (_) { _oePickTier = ''; }
           var _oeListRow = _oeTier === _oeRec
             || (_oeTier === _oeOpt && _oeRow._pick === true)
             || _oeRow._recPick === true

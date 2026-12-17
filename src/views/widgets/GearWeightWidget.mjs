@@ -26,7 +26,7 @@
 // mutate the SAME pack state the Gear Pack widget reads. The two actions use
 // Core's canonical mutation transition rather than rebuilding checklist maps
 // in this side-card event handler.
-import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, _checklistPresentSet, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey, _isCarryItem, _rowCountsAs, packCapacityL, gearResolvedWeight, gearPackPlanMirrorRows, gearPackIsPlanRow, gearPackIsHydrationPlanName, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
+import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, _checklistPresentSet, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey, _isCarryItem, _rowCountsAs, gearPackWeightOverridesMap, gearPackWornStateMap, packCapacityL, gearResolvedWeight, gearPackPlanMirrorRows, gearPackIsPlanRow, gearPackIsHydrationPlanName, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
@@ -595,6 +595,11 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     var items = _getItems();
     var packed = _getPacked();
     var packedKeys = _packedKeySet(packed);
+    // Read the two per-row maps once for this paint instead of once per row.
+    var wOverrides = {};
+    try { wOverrides = gearPackWeightOverridesMap() || {}; } catch (_) { wOverrides = {}; }
+    var wWornState = {};
+    try { wWornState = gearPackWornStateMap() || {}; } catch (_) { wWornState = {}; }
 
     // Weights walk the LIST (an item's weight comes off its own row); the
     // progress numbers come from the checklist itself (below) — two subjects,
@@ -616,7 +621,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // card's three segments, or the override applied on one surface and was
       // silently dropped here. gearResolvedWeight is the one seam that owns
       // typed-override → row weight → engine estimate.
-      var wt = gearResolvedWeight(item);
+      var wt = gearResolvedWeight(item, wOverrides);
       // THE PACK'S CLASSIFIER, not a private reader. This loop used to
       // normalise `weightType`/`markedAsWeightType`/`isWorn`/`isConsumable`
       // itself AND open `td_gear_worn_state` — a fourth copy of the question
@@ -626,7 +631,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // with no item field to read it answered CARRY: every Clothing `Static`
       // (insulation) row, base layer and pair of socks landed in the carry
       // bucket of the card whose whole subject is what you carry.
-      var countsAs = _rowCountsAs(name, item);
+      var countsAs = _rowCountsAs(name, item, { wornState: wWornState });
       if (countsAs === 'worn') wornWt += wt;
       else if (countsAs === 'consumable') consWt += wt;
       else carryWt += wt;
@@ -684,7 +689,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       var qPlan = false;
       try { qPlan = gearPackIsPlanRow(qName) || gearPackIsHydrationPlanName(qName); } catch (_) { qPlan = false; }
       if (!qPlan && !qItem._derivedHydration) continue;
-      _addPlanRow(qName, gearResolvedWeight(qItem));
+      _addPlanRow(qName, gearResolvedWeight(qItem, wOverrides));
     }
     consWt += planGrams;
 
