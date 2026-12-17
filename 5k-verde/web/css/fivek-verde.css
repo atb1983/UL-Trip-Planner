@@ -282,6 +282,12 @@ a:hover { color: var(--green-950); }
 }
 #summary-counters .vk-help { font-weight: 700; color: var(--green-800); text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.78rem; }
 #next-event { border-left: 5px solid var(--brand); background: linear-gradient(135deg, #f6fbf8 0%, #ffffff 100%); }
+:root[data-theme="dark"] #summary-counters .vk-card {
+  background: linear-gradient(180deg, #16211b 0%, #13241b 100%);
+  border-color: #2d4a3b;
+}
+:root[data-theme="dark"] #summary-counters .vk-help { color: #9ac7ae; }
+:root[data-theme="dark"] #next-event { background: linear-gradient(135deg, #162a20 0%, #16211b 100%); }
 #next-event h2 { margin-bottom: 0.35rem; }
 .vk-home-steps .vk-card { border-top: 4px solid var(--brand-soft); }
 .vk-home-steps .vk-card h3 { color: var(--green-800); }
