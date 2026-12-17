@@ -5,6 +5,8 @@ import { buildSimulatedFinishers } from './simulate-event.js';
 import { parseTimeInput, arrivalSplitSeconds, linkArrivalToRunner } from './field-timing.js';
 
 const THEME_KEY = 'fkv_theme';
+const SUN_ICON = '<svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
+const MOON_ICON = '<svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
 function getPreferredTheme() {
   try {
     const saved = localStorage.getItem(THEME_KEY);
@@ -20,7 +22,7 @@ function applyTheme(theme) {
   if (meta) meta.setAttribute('content', t === 'dark' ? '#0f1713' : '#1f7a45');
   const btn = document.getElementById('theme-toggle');
   if (btn) {
-    btn.textContent = t === 'dark' ? '☀️' : '🌙';
+    btn.innerHTML = t === 'dark' ? SUN_ICON : MOON_ICON;
     btn.setAttribute('aria-label', t === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
     btn.title = t === 'dark' ? 'Modo claro' : 'Modo oscuro';
   }
