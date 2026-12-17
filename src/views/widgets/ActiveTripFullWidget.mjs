@@ -7445,49 +7445,64 @@ function mountActiveTripFull(slotEl, props) {
     // than on the ticker keeps a stationary walker from rewriting the draft
     // every second for the same numbers.
     _atPublishLaps();
-    var lapRefresh = function () { try { _atPublishLaps(); _atRenderClock(); } catch (_) {} };
+    // Cache the progress DOM and only recompute window progress every 5s.
+    // The old 1s tick read localStorage, resolved the saved route and rewrote
+    // the ticks HTML every second even when the numbers were unchanged.
+    var _winPaintAt = 0;
+    var _barFillEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-bar-fill') : null;
+    var _barEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-bar') : null;
+    var _ticksEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-bar-ticks') : null;
+    var _barLblEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-bar-lbl') : null;
+    var _lastTicksHtml = null;
+    var _lastBarLabel = null;
+    var _lastBarPct = -1;
+    var lapRefresh = function () { try { _atPublishLaps(); _atRenderClock(); _winPaintAt = 0; } catch (_) {} };
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       try { window.addEventListener('td:waypoint-checkin', lapRefresh); } catch (_) {}
       try { window.addEventListener('td:trip-break', lapRefresh); } catch (_) {}
     }
-    // 1s cadence (user request): the elapsed hero must tick in lockstep with
-    // the Timer widget's clock, not lag it by up to 30s. The active reading
-    // uses the timer row's HH:MM:SS format; the pre-deploy countdown keeps
-    // the friendlier "2d 4h 12m" shape.
+    // 1s cadence for the clock; progress/daylight repaint at most every 5s.
     var ticker = setInterval(function () {
       _atRenderClock();
+      if (state !== 'active') return;
+      var nowMs = Date.now();
+      if (nowMs - _winPaintAt < 5000) return;
+      _winPaintAt = nowMs;
       // Remaining-daylight countdown keeps ticking too (user request 2026-09
-      // audit): re-query each tick — a late weather fill re-renders the cond
-      // card in place and replaces the chip node.
-      if (state === 'active') {
-        try {
-          var dlChip = slotEl.querySelector ? slotEl.querySelector('#atf-daylight-chip') : null;
-          if (dlChip) {
-            var setMs = _atfSunsetMs(_getWeather());
-            if (setMs != null) {
-              var dlSt = _atfDaylightChipState(setMs);
-              dlChip.className = 'atf-sun-chip atf-daylight-chip' + (dlSt.cls ? ' ' + dlSt.cls : '');
-              dlChip.textContent = dlSt.text;
-            }
+      // audit): re-query each paint — a late weather fill can replace the chip.
+      try {
+        var dlChip = slotEl.querySelector ? slotEl.querySelector('#atf-daylight-chip') : null;
+        if (dlChip) {
+          var setMs = _atfSunsetMs(_getWeather());
+          if (setMs != null) {
+            var dlSt = _atfDaylightChipState(setMs);
+            var dlCls = 'atf-sun-chip atf-daylight-chip' + (dlSt.cls ? ' ' + dlSt.cls : '');
+            if (dlChip.className !== dlCls) dlChip.className = dlCls;
+            if (dlChip.textContent !== dlSt.text) dlChip.textContent = dlSt.text;
           }
-        } catch (_) { /* best-effort */ }
-        // Trip-window progress bar ticks with the same clock (user request).
-        try {
-          var wp = _atfWindowProgress(draft, state);
-          var fillEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-bar-fill') : null;
-          if (wp && fillEl && fillEl.style) fillEl.style.width = wp.pct + '%';
-          var barEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-bar') : null;
-          if (wp && barEl && barEl.setAttribute) {
-            barEl.setAttribute('aria-valuenow', String(wp.pct));
-            barEl.setAttribute('aria-valuetext', _atfWinBarLabel(wp));
-            barEl.className = 'atf-status-bar ' + _atfWinPaceClass(wp);
-          }
-          var ticksEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-bar-ticks') : null;
-          if (wp && ticksEl && ticksEl.innerHTML !== undefined) ticksEl.innerHTML = _atfWinTicksHtml(wp);
-          var barLblEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-bar-lbl') : null;
-          if (wp && barLblEl) barLblEl.textContent = _atfWinBarLabel(wp);
-        } catch (_) { /* best-effort */ }
-      }
+        }
+      } catch (_) { /* best-effort */ }
+      // Trip-window progress bar ticks with the same clock (user request).
+      try {
+        var wp = _atfWindowProgress(draft, state);
+        if (wp && _barFillEl && _barFillEl.style && _lastBarPct !== wp.pct) {
+          _barFillEl.style.width = wp.pct + '%';
+          _lastBarPct = wp.pct;
+        }
+        if (wp && _barEl && _barEl.setAttribute && _barEl.getAttribute('aria-valuenow') !== String(wp.pct)) {
+          _barEl.setAttribute('aria-valuenow', String(wp.pct));
+          _barEl.setAttribute('aria-valuetext', _atfWinBarLabel(wp));
+          _barEl.className = 'atf-status-bar ' + _atfWinPaceClass(wp);
+        }
+        if (wp && _ticksEl && _ticksEl.innerHTML !== undefined) {
+          var th = _atfWinTicksHtml(wp);
+          if (th !== _lastTicksHtml) { _ticksEl.innerHTML = th; _lastTicksHtml = th; }
+        }
+        if (wp && _barLblEl) {
+          var bl = _atfWinBarLabel(wp);
+          if (bl !== _lastBarLabel) { _barLblEl.textContent = bl; _lastBarLabel = bl; }
+        }
+      } catch (_) { /* best-effort */ }
     }, 1000);
     slotEl.__atfCleanup = function () {
       clearInterval(ticker);
