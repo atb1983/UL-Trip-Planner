@@ -154,10 +154,12 @@ export function createFieldRoutes(deps = {}) {
       });
     } catch (err) {
       const code = String(err?.code || err?.message || 'SYNC_FAILED');
-      const safeCode = ['EDITION_CONFLICT', 'DRAFT_CONFLICT', 'DUPLICATE_POSITION', 'DUPLICATE_RUNNER'].includes(code) ? code : 'SYNC_FAILED';
+      const safeCode = ['EDITION_CONFLICT', 'DRAFT_CONFLICT', 'DUPLICATE_POSITION', 'DUPLICATE_RUNNER', 'SAME_DAY_CONFLICT'].includes(code) ? code : 'SYNC_FAILED';
       logFiveKEvent('field.sync_failed', { code: safeCode });
-      const status = ['EDITION_CONFLICT', 'DRAFT_CONFLICT', 'DUPLICATE_POSITION', 'DUPLICATE_RUNNER'].includes(code) ? 409 : 500;
-      return res.status(status).json({ ok: false, error: code });
+      const status = ['EDITION_CONFLICT', 'DRAFT_CONFLICT', 'DUPLICATE_POSITION', 'DUPLICATE_RUNNER', 'SAME_DAY_CONFLICT'].includes(code) ? 409 : 500;
+      const payload = { ok: false, error: code };
+      if (code === 'SAME_DAY_CONFLICT' && err?.editionNumber) payload.editionNumber = err.editionNumber;
+      return res.status(status).json(payload);
     }
   });
 
