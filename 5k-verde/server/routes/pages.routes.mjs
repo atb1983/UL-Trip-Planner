@@ -44,11 +44,7 @@ export function createPageRoutes(_deps = {}) {
   router.get('/course/:slug/results/latest', page('event-detail.html'));
   router.get('/course/:slug/results/:date', page('event-detail.html'));
   router.get('/course/:slug/results/:date/', page('event-detail.html'));
-  router.get('/courses', (req, res) => {
-    const courses = configuredCourses();
-    if (req.query?.all !== '1' && courses.length === 1) {
-      return res.redirect(302, `/5k-verde/course/${encodeURIComponent(courses[0].slug)}/`);
-    }
+  router.get('/courses', (_req, res) => {
     return res.sendFile(path.join(webDir, 'courses.html'));
   });
   router.get('/parkrunner/:runnerId', page('runner-profile.html'));
