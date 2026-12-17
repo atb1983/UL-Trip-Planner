@@ -6,7 +6,7 @@ import { createFiveKVerdeApiRouter, createFiveKVerdePagesRouter } from './index.
 import { connectFiveKDatabase, getFiveKDbName } from './db.mjs';
 import { buildPasswordResetEmail, buildVolunteerEmail } from './services/email.service.mjs';
 import { sendEmail } from './services/email-transport.mjs';
-import { createOriginGuard } from './middleware/csrf-origin.mjs';
+import { createStandaloneCsrf } from './middleware/csrf-origin.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Load 5K-only env. Does not override existing process env values.
@@ -28,11 +28,11 @@ if (process.env.NODE_ENV === 'production') {
 
 app.use(express.json({ limit: '256kb' }));
 
-// Standalone mode uses the same origin guard for mutations, so the client only
-// needs a non-empty token to send. No Trip Dialed session route is required.
-app.get('/api/auth/csrf', (_req, res) => res.json({ ok: true, csrfToken: 'standalone-origin-check' }));
+// Standalone CSRF: signed token plus origin guard. No Trip Dialed route needed.
+const csrf = createStandaloneCsrf(process.env);
+app.get('/api/auth/csrf', csrf.issue);
 
-app.use('/api', createOriginGuard(process.env));
+app.use('/api', csrf.guard);
 
 app.use('/api/5k-verde', createFiveKVerdeApiRouter({
   env: process.env,

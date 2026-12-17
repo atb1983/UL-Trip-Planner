@@ -115,7 +115,6 @@
     "migrate:gear-vocabulary": "node scripts/migrate-gear-vocabulary.mjs",
     "migrate:favourite-places": "node scripts/migrate-favourite-places.mjs",
     "sync:styles": "node scripts/rebuild-styles.mjs",
-    "smoke:5k-verde": "node scripts/smoke-5k-verde.mjs",
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install",
     "test:e2e:harness": "node e2e/harness.mjs",
@@ -128,8 +127,7 @@
     "test:attr-escaping": "node scripts/audit-attr-escaping.tests.js",
     "audit:emoji-presentation": "node scripts/audit-emoji-presentation.mjs",
     "audit:plugin-domain-gate:strict": "node scripts/audit-plugin-domain-gate.mjs --strict",
-    "audit:plugin-domain-gate:update": "node scripts/audit-plugin-domain-gate.mjs --update",
-    "start:5k-verde": "node 5k-verde/server/standalone.mjs"
+    "audit:plugin-domain-gate:update": "node scripts/audit-plugin-domain-gate.mjs --update"
   },
   "keywords": [
     "trip-planner",
