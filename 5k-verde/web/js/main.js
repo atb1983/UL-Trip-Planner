@@ -3047,6 +3047,25 @@ function bindField() {
     });
   }
 
+  const courseStatusEditor = $('course-status-editor');
+  const courseStatusEdit = $('course-status-edit');
+  const courseStatusCancel = $('course-status-cancel');
+  if (courseStatusEdit && courseStatusEditor) {
+    courseStatusEdit.addEventListener('click', () => {
+      const open = courseStatusEditor.hidden;
+      courseStatusEditor.hidden = !open;
+      courseStatusEdit.textContent = open ? 'Cerrar editor' : 'Editar estado';
+      if (open) $('news-status-state')?.focus();
+    });
+  }
+  if (courseStatusCancel && courseStatusEditor) {
+    courseStatusCancel.addEventListener('click', () => {
+      courseStatusEditor.hidden = true;
+      if (courseStatusEdit) courseStatusEdit.textContent = 'Editar estado';
+      const msg = $('news-status-msg'); if (msg) msg.textContent = '';
+    });
+  }
+
   const newsStatusSave = $('news-status-save');
   if (newsStatusSave) {
     newsStatusSave.addEventListener('click', async () => {
@@ -3071,6 +3090,10 @@ function bindField() {
           badge.textContent = label;
           badge.className = 'vk-badge ' + (state === 'cancelled' ? 'vk-status--cancelled' : state === 'ongoing' ? 'vk-status--ongoing' : '');
         }
+        const editor = $('course-status-editor');
+        const editBtn = $('course-status-edit');
+        if (editor) editor.hidden = true;
+        if (editBtn) editBtn.textContent = 'Editar estado';
       } catch {
         if (msg) msg.textContent = 'No se pudo guardar el estado.';
       } finally {
