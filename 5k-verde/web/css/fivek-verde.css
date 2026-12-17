@@ -831,6 +831,7 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
   border-color: var(--brand);
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
+.vk-toolbar-actions { display: flex; align-items: center; gap: .5rem; flex: 0 0 auto; margin-left: auto; }
 .vk-help-box {
   margin: 0 0 1rem;
   padding: .45rem .75rem;
@@ -1574,7 +1575,8 @@ body.vk-dialog-open { overflow: hidden; }
   .vk-hero-route { max-width: 360px; }
   .vk-toolbar { align-items: center; }
   .vk-toolbar input, .vk-toolbar select { flex-basis: 100%; width: 100%; }
-  .vk-toolbar .vk-segmented { flex: 1 1 220px; width: auto; }
+  .vk-toolbar .vk-toolbar-actions { width: 100%; margin-left: 0; }
+  .vk-toolbar .vk-segmented { flex: 1 1 auto; width: auto; }
   .vk-toolbar .vk-segmented-btn { flex: 1 1 0; justify-content: center; }
   .vk-actions .vk-btn { flex: 1 1 auto; }
   .vk-form { max-width: 100%; }
