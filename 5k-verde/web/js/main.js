@@ -2032,13 +2032,13 @@ function renderPublishSummary() {
     view.hidden = !d.publishedAt;
   }
   const upload = $('publish-upload');
-  if (upload) upload.disabled = !reviewed || submitted;
+  if (upload) upload.disabled = !reviewed || !!d.publishedAt;
   const download = $('publish-download');
   if (download) download.disabled = !reviewed;
   const reviewBtn = $('publish-review');
   if (reviewBtn) reviewBtn.hidden = submitted;
   const publishMsg = $('publish-msg');
-  if (publishMsg && submitted) publishMsg.textContent = 'Evento enviado. Pendiente de aprobación del admin.';
+  if (publishMsg && submitted && !reviewed) publishMsg.textContent = 'Evento enviado. Pendiente de aprobación del admin.';
   renderAdminPublishSummary();
 }
 
@@ -2529,11 +2529,13 @@ function bindField() {
       renderPublishReview(null);
       renderPublishSummary();
       renderAdminPublishSummary();
+      const upload = $('publish-upload'); if (upload) upload.disabled = true;
       if (msg) msg.innerHTML = `<span class="vk-recap-pill is-warn">❌ No se puede publicar</span> ${esc(blocking.join(' '))}`;
       return;
     }
+    const upload = $('publish-upload'); if (upload) upload.disabled = !!loadDraft().publishedAt;
     if (msg) msg.innerHTML = pkg.warnings.length
-      ? `<span class="vk-recap-pill is-warn">⚠️ Validado con ${pkg.warnings.length} aviso(s)</span> Revisa los avisos antes de publicar.`
+      ? `<span class="vk-recap-pill is-warn">⚠️ Validado con ${pkg.warnings.length} aviso(s)</span> Revisa los avisos antes de publicar. Ya puedes publicar en el paso 3.`
       : `<span class="vk-recap-pill is-ok">✅ Todo validado y correcto</span> Ya puedes publicar en el paso 3.`;
   });
   $('publish-review')?.addEventListener('click', async () => {
