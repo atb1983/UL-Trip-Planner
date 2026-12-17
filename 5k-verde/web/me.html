@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1f7a45">
   <link rel="icon" href="/5k-verde/img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/5k-verde/css/fivek-verde.css">
-  <script>(function(){try{var t=localStorage.getItem('fkv_theme');if(t!=='dark'&&t!=='light'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('fkv_theme');if(t!=='dark'&&t!=='light'){t='dark';}document.documentElement.dataset.theme=t;}catch(e){}})();</script>
 </head>
 <body>
   <a class="vk-skip" href="#main">Saltar al contenido</a>
@@ -28,11 +28,11 @@
     <section class="vk-card vk-profile-hero">
       <div class="vk-profile-head">
         <div>
-          <p class="vk-eyebrow">Tu cuenta</p>
+          <p class="vk-eyebrow"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Tu cuenta</p>
           <h1 id="profile-title">Mi perfil</h1>
           <p class="vk-help" id="profile-subtitle">Gestiona tu QR, tus datos y tu cuenta.</p>
         </div>
-        <a id="profile-public-link" class="vk-btn" href="/5k-verde/results/">Ver perfil público</a>
+        <a id="profile-public-link" class="vk-btn" href="/5k-verde/results/"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>Ver perfil público</a>
       </div>
     </section>
 
@@ -45,10 +45,10 @@
     <section class="vk-card vk-tab-panel is-active" id="tab-qr" role="tabpanel" data-tab-panel="qr">
       <div class="vk-profile-qr-layout">
         <div>
-          <h2>Mi código QR</h2>
+          <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></span>Mi código QR</h2>
           <p class="vk-help">Muestra este código en meta para registrar tu resultado. Puedes imprimirlo, llevarlo en el móvil o guardarlo en tu cartera digital.</p>
           <div class="vk-actions">
-            <button id="download-qr" class="vk-btn" type="button" disabled>Descargar QR PNG</button>
+            <button id="download-qr" class="vk-btn" type="button" disabled><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>Descargar QR PNG</button>
           </div>
           <div id="wallet-actions" class="vk-actions" aria-live="polite"></div>
         </div>
@@ -57,7 +57,7 @@
     </section>
 
     <section class="vk-card vk-tab-panel" id="tab-datos" role="tabpanel" data-tab-panel="datos" hidden>
-      <h2>Mis datos</h2>
+      <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>Mis datos</h2>
       <form id="profile-form" class="vk-form">
         <div class="vk-form-grid">
           <label>Nombre<input id="profile-first" name="firstName"></label>
@@ -73,7 +73,7 @@
     </section>
 
     <section class="vk-card vk-tab-panel" id="tab-seguridad" role="tabpanel" data-tab-panel="seguridad" hidden>
-      <h2>Seguridad</h2>
+      <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span>Seguridad</h2>
       <form id="password-form" class="vk-form">
         <label>Contraseña actual<input id="current-password" name="currentPassword" type="password" required></label>
         <label>Nueva contraseña<input id="new-password" name="newPassword" type="password" minlength="8" required></label>

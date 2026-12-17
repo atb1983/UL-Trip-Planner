@@ -24,7 +24,7 @@ function getPreferredTheme() {
     const saved = localStorage.getItem(THEME_KEY);
     if (saved === 'dark' || saved === 'light') return saved;
   } catch {}
-  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return 'dark';
 }
 function applyTheme(theme) {
   const t = theme === 'dark' ? 'dark' : 'light';
@@ -285,13 +285,13 @@ async function loadRunner() {
       ];
       if (r.nextMilestone) cards.push(['Próximo hito', r.nextMilestone]);
       if (r.milestone) cards.push(['Hito', r.milestone]);
-      summary.innerHTML = cards.map(([k,v]) => `<div class="vk-card"><div class="vk-help">${esc(k)}</div><div class="vk-stat-value">${esc(v)}</div></div>`).join('');
+      summary.innerHTML = cards.map(([k,v]) => `<div class="vk-card vk-stat-card"><div class="vk-help">${esc(k)}</div><div class="vk-stat-value">${esc(v)}</div></div>`).join('');
     }
     const rows = data.history || [];
     tbody.innerHTML = rows.length ? rows.map((h) => {
       const pb = h.isPB ? '<span class="vk-badge vk-badge--pb">Mejor marca</span>' : '';
       const course = esc(h.locationName || '5K La Vuelta Verde');
-      return `<tr><td>${esc(fmtDate(h.date))}</td><td><a href="/5k-verde/results/${String(h.date).slice(0,10)}/">#${h.editionNumber}</a></td><td><a href="/5k-verde/course">${course}</a></td><td>${h.position ?? '—'}</td><td>${fmtTime(h.timeSeconds)}</td><td>${h.ageGrade ? Number(h.ageGrade).toFixed(2)+'%' : '—'}</td><td>${pb}</td></tr>`;
+      return `<tr><td data-label="Fecha">${esc(fmtDate(h.date))}</td><td data-label="Evento"><a href="/5k-verde/results/${String(h.date).slice(0,10)}/">#${h.editionNumber}</a></td><td data-label="Recorrido"><a href="/5k-verde/course">${course}</a></td><td data-label="Posición">${h.position ?? '—'}</td><td data-label="Tiempo">${fmtTime(h.timeSeconds)}</td><td data-label="Age Grade">${h.ageGrade ? Number(h.ageGrade).toFixed(2)+'%' : '—'}</td><td data-label="Marca">${pb}</td></tr>`;
     }).join('') : '<tr><td colspan="7">Sin historial.</td></tr>';
   } catch {
     title.textContent = 'Corredor no encontrado';
@@ -1304,11 +1304,13 @@ function setFieldTab(tab) {
   const adminPanel = $('admin-panel');
   if (fieldPanel) fieldPanel.hidden = active !== 'field';
   if (adminPanel) adminPanel.hidden = active !== 'admin';
-  const pageTitle = document.querySelector('.vk-page-head h1');
-  if (pageTitle) pageTitle.textContent = active === 'admin' ? 'Panel de administración' : 'Panel de campo';
-  const pageEyebrow = document.querySelector('.vk-page-head .vk-eyebrow');
-  if (pageEyebrow) pageEyebrow.textContent = active === 'admin' ? 'Administración' : 'Operaciones';
-  document.title = active === 'admin' ? 'Administración · 5K La Vuelta Verde' : 'Modo campo · 5K La Vuelta Verde';
+  if (document.getElementById('field-tools')) {
+    const pageTitle = document.querySelector('.vk-page-head h1');
+    if (pageTitle) pageTitle.textContent = active === 'admin' ? 'Panel de administración' : 'Panel de campo';
+    const pageEyebrow = document.querySelector('.vk-page-head .vk-eyebrow');
+    if (pageEyebrow) pageEyebrow.textContent = active === 'admin' ? 'Administración' : 'Operaciones';
+    document.title = active === 'admin' ? 'Administración · 5K La Vuelta Verde' : 'Modo campo · 5K La Vuelta Verde';
+  }
   const tabField = $('tab-field');
   const tabAdmin = $('tab-admin');
   if (tabField) {
@@ -3066,7 +3068,7 @@ async function loadCourses() {
       const slug = esc(c.slug || c.id || '');
       const name = esc(c.name || c.locationName || 'Recorrido');
       const km = c.distanceKm ? `${esc(c.distanceKm)} km` : '5 km';
-      return `<article class="vk-card"><h2>${name}</h2><p class="vk-help">${km}</p><div class="vk-actions"><a class="vk-btn vk-btn-primary" href="/5k-verde/course/${slug}/">Ver recorrido</a><a class="vk-btn" href="/5k-verde/course/${slug}/results/">Resultados</a></div></article>`;
+      return `<article class="vk-card"><p class="vk-eyebrow">Recorrido</p><h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15"/><path d="M15 6v15"/></svg></span>${name}</h2><p class="vk-help">${km}</p><div class="vk-actions"><a class="vk-btn vk-btn-primary" href="/5k-verde/course/${slug}/"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>Ver recorrido</a><a class="vk-btn" href="/5k-verde/course/${slug}/results/"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16v-5"/><path d="M12 16V8"/><path d="M17 16v-3"/></svg>Resultados</a></div></article>`;
     }).join('');
   } catch {
     host.innerHTML = '<div class="vk-card"><p class="vk-help">No se pudieron cargar los recorridos.</p></div>';
