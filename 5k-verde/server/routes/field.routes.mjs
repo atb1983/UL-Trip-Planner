@@ -48,6 +48,13 @@ const eventStatusSchema = z.object({
   state: z.enum(['normal', 'warning', 'cancelled']),
   message: z.string().trim().max(500).optional().default(''),
 });
+const eventStatusByDateSchema = z.object({
+  courseSlug: z.string().trim().min(1).max(80).optional(),
+  eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  editionNumber: z.number().int().min(1).optional().nullable(),
+  state: z.enum(['normal', 'warning', 'cancelled']),
+  message: z.string().trim().max(500).optional().default(''),
+});
 
 export function createFieldRoutes(deps = {}) {
   const router = express.Router();
@@ -222,6 +229,45 @@ export function createFieldRoutes(deps = {}) {
     } catch {
       logFiveKEvent('admin.audit_prune_failed', { code: 'AUDIT_PRUNE_FAILED' });
       return res.status(500).json({ ok: false, error: 'AUDIT_PRUNE_FAILED' });
+    }
+  });
+
+  router.put('/admin/event-status', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    const parsed = eventStatusByDateSchema.safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    try {
+      const courseSlug = String(parsed.data.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
+      const eventDate = parsed.data.eventDate;
+      const status = await FiveKVerdeEventStatus.findOneAndUpdate(
+        { courseSlug, eventDate },
+        { $set: { courseSlug, eventDate, editionNumber: parsed.data.editionNumber ?? null, state: parsed.data.state, message: parsed.data.state === 'normal' ? '' : (parsed.data.message || ''), updatedByRunnerId: req.fivekField?.runnerId || '' } },
+        { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+      ).lean();
+
+      // If a published event exists for this course+date, update it too.
+      const start = new Date(eventDate + 'T00:00:00.000Z');
+      const end = new Date(eventDate + 'T23:59:59.999Z');
+      const ev = await FiveKVerdeEvent.findOne({ courseSlug, date: { $gte: start, $lte: end } });
+      if (ev) {
+        ev.publicStatus = parsed.data.state;
+        ev.publicStatusMessage = parsed.data.state === 'normal' ? '' : (parsed.data.message || '');
+        await ev.save();
+      }
+
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'event.status_change',
+          targetType: 'event_status',
+          targetId: `${courseSlug}:${eventDate}`,
+          summary: `Admin set event status ${parsed.data.state} for ${courseSlug} ${eventDate}`,
+          metadata: { courseSlug, eventDate, editionNumber: parsed.data.editionNumber ?? null, state: parsed.data.state },
+        });
+      } catch { /* ignore */ }
+      return res.json({ ok: true, status: { courseSlug, eventDate, state: status.state, message: status.message || '' } });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'EVENT_STATUS_UPDATE_FAILED' });
     }
   });
 
