@@ -44,6 +44,8 @@ const newsStatusSchema = z.object({
 const generateReportSchema = z.object({
   editionNumber: z.number().int().min(1),
   courseSlug: z.string().trim().min(1).max(80).optional(),
+  title: z.string().trim().min(1).max(200).optional(),
+  body: z.string().trim().max(20000).optional(),
 });
 const eventStatusSchema = z.object({
   courseSlug: z.string().trim().min(1).max(80).optional(),
@@ -509,6 +511,50 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
+  function maskEmail(email) {
+    const e = String(email || '');
+    const at = e.indexOf('@');
+    if (at <= 1) return e ? '***' : '';
+    return `${e.slice(0, 1)}***${e.slice(at - 1)}`;
+  }
+
+  async function buildNotifyPreview(ev) {
+    const finishers = Array.isArray(ev?.finishers) ? ev.finishers : [];
+    const userIds = [...new Set(finishers.map((f) => f && f.user).filter(Boolean).map((id) => String(id)))];
+    const users = userIds.length ? await usersRepo.findByIdsWithEmail(userIds) : [];
+    const base = String((process.env.APP_BASE_URL || process.env.BASE_URL || '')).replace(/\/+$/, '');
+    const date = new Date(ev.date).toISOString().slice(0, 10);
+    const resultsUrl = base ? `${base}/5k-verde/results/${date}/` : `/5k-verde/results/${date}/`;
+    const recipients = (users || []).filter((u) => u && u.email).map((u) => ({
+      runnerId: u.runnerId || '',
+      displayName: safeName(u),
+      emailMasked: maskEmail(u.email),
+    }));
+    const sample = recipients[0] || { runnerId: '', displayName: 'corredor/a', emailMasked: '' };
+    const email = buildResultsReadyEmail({
+      runnerId: sample.runnerId,
+      displayName: sample.displayName,
+      editionNumber: ev.editionNumber,
+      date,
+      resultsUrl,
+    });
+    return { sent: 0, recipientsCount: recipients.length, recipients, subject: email.subject, html: email.html, text: email.text, resultsUrl, date };
+  }
+
+  router.post('/admin/events/notify-results/preview', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    const editionNumber = Number(req.body?.editionNumber);
+    if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
+    const courseSlug = String(req.body?.courseSlug || '').trim().toLowerCase();
+    try {
+      const ev = await eventsRepo.findByEditionNumberLean(editionNumber, courseSlug);
+      if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      const preview = await buildNotifyPreview(ev);
+      return res.json({ ok: true, editionNumber, ...preview });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'NOTIFY_PREVIEW_FAILED' });
+    }
+  });
+
   router.post('/admin/events/notify-results', requireAdminFieldAuth, adminLimit, async (req, res) => {
     const editionNumber = Number(req.body?.editionNumber);
     if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
@@ -535,43 +581,68 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
+  function buildReportDraft(ev) {
+    const finishers = Array.isArray(ev.finishers) ? ev.finishers : [];
+    const date = new Date(ev.date).toISOString().slice(0, 10);
+    const male = finishers.find((f) => f.genderSnapshot === 'Male' && f.genderPosition === 1);
+    const female = finishers.find((f) => f.genderSnapshot === 'Female' && f.genderPosition === 1);
+    const fmt = (sec) => {
+      const total = Math.round(Number(sec) || 0);
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    };
+    const top = finishers.slice().sort((a,b)=> (a.position||0)-(b.position||0)).slice(0, 10);
+    const lines = [];
+    lines.push(`Edición #${ev.editionNumber} de 5K La Vuelta Verde (${date}).`);
+    lines.push('');
+    lines.push(`Finishers: ${finishers.length}. Voluntarios: ${Number(ev.volunteersCount) || 0}.`);
+    if (male) lines.push(`Primer hombre: ${male.displayNameSnapshot || male.runnerIdSnapshot || '—'} (${fmt(male.timeSeconds)}).`);
+    if (female) lines.push(`Primera mujer: ${female.displayNameSnapshot || female.runnerIdSnapshot || '—'} (${fmt(female.timeSeconds)}).`);
+    if (top.length) {
+      lines.push('');
+      lines.push('Top 10:');
+      for (const f of top) {
+        lines.push(`${f.position}. ${f.displayNameSnapshot || f.runnerIdSnapshot || 'Unknown'} — ${fmt(f.timeSeconds)}`);
+      }
+    }
+    lines.push('');
+    lines.push('Gracias a todas las personas que participaron y al equipo voluntario.');
+    return {
+      title: `Informe de carrera — Edición #${ev.editionNumber} (${date})`,
+      body: lines.join('\n'),
+      editionNumber: ev.editionNumber,
+      date,
+      finishersCount: finishers.length,
+    };
+  }
+
+  router.post('/admin/news/preview-report', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    const parsed = generateReportSchema.safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    try {
+      const ev = await eventsRepo.findByEditionNumberLean(parsed.data.editionNumber, parsed.data.courseSlug || '');
+      if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      const draft = buildReportDraft(ev);
+      return res.json({ ok: true, report: { ...draft, courseSlug: parsed.data.courseSlug || ev.courseSlug || 'ciudad-real-playa-park' } });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'REPORT_PREVIEW_FAILED' });
+    }
+  });
+
   router.post('/admin/news/generate-report', requireAdminFieldAuth, adminLimit, async (req, res) => {
     const parsed = generateReportSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
     try {
       const ev = await eventsRepo.findByEditionNumberLean(parsed.data.editionNumber, parsed.data.courseSlug || '');
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
-      const finishers = Array.isArray(ev.finishers) ? ev.finishers : [];
-      const date = new Date(ev.date).toISOString().slice(0, 10);
+      const draft = buildReportDraft(ev);
       const courseSlug = parsed.data.courseSlug || ev.courseSlug || 'ciudad-real-playa-park';
-      const male = finishers.find((f) => f.genderSnapshot === 'Male' && f.genderPosition === 1);
-      const female = finishers.find((f) => f.genderSnapshot === 'Female' && f.genderPosition === 1);
-      const fmt = (sec) => {
-        const total = Math.round(Number(sec) || 0);
-        const m = Math.floor(total / 60);
-        const s = total % 60;
-        return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-      };
-      const top = finishers.slice().sort((a,b)=> (a.position||0)-(b.position||0)).slice(0, 10);
-      const lines = [];
-      lines.push(`Edición #${ev.editionNumber} de 5K La Vuelta Verde (${date}).`);
-      lines.push('');
-      lines.push(`Finishers: ${finishers.length}. Voluntarios: ${Number(ev.volunteersCount) || 0}.`);
-      if (male) lines.push(`Primer hombre: ${male.displayNameSnapshot || male.runnerIdSnapshot || '—'} (${fmt(male.timeSeconds)}).`);
-      if (female) lines.push(`Primera mujer: ${female.displayNameSnapshot || female.runnerIdSnapshot || '—'} (${fmt(female.timeSeconds)}).`);
-      if (top.length) {
-        lines.push('');
-        lines.push('Top 10:');
-        for (const f of top) {
-          lines.push(`${f.position}. ${f.displayNameSnapshot || f.runnerIdSnapshot || 'Unknown'} — ${fmt(f.timeSeconds)}`);
-        }
-      }
-      lines.push('');
-      lines.push('Gracias a todas las personas que participaron y al equipo voluntario.');
-      const title = `Informe de carrera — Edición #${ev.editionNumber} (${date})`;
+      const title = String(parsed.data.title || '').trim() || draft.title;
+      const body = String(parsed.data.body || '').trim() || draft.body;
       const post = await newsRepo.createPost({
         title,
-        body: lines.join('\n'),
+        body,
         kind: 'report',
         editionNumber: ev.editionNumber,
         courseSlug,
