@@ -176,25 +176,14 @@
         <div id="admin-tab-sim" data-admin-panel="sim" hidden>
         <section class="vk-card">
           <h2>Simulación</h2>
-          <p class="vk-help">Crea un borrador local con 8 corredores ficticios para el recorrido seleccionado.</p>
+          <p class="vk-help">Genera un evento completado simulado (borrador local con 8 corredores ficticios) para revisarlo antes de publicar.</p>
           <div class="vk-actions"><button id="simulate-event" class="vk-btn" type="button" hidden>Simular evento completado</button></div>
           <p id="simulate-msg" class="vk-help" role="status"></p>
-        </section>
-        </div>
-
-        <div id="admin-tab-maint" data-admin-panel="maint" hidden>
-        <section class="vk-card">
-          <h2>Mantenimiento</h2>
-          <p class="vk-help">Copia de seguridad y limpieza de datos de prueba. Los borrados solo afectan datos simulados.</p>
-
-          <h3>Backup</h3>
-          <p class="vk-help">Descarga una copia JSON de las colecciones 5K (sin contraseñas ni tokens).</p>
-          <div class="vk-actions"><button id="backup-download-btn" class="vk-btn" type="button">Descargar backup 5K</button></div>
-          <p id="backup-msg" class="vk-help" role="status"></p>
 
           <hr style="border:none;border-top:1px solid var(--line);margin:1rem 0;">
 
           <h3>Datos simulados</h3>
+          <p class="vk-help">Los borrados solo afectan datos simulados.</p>
           <div class="vk-form">
             <label>Edición simulada<select id="delete-sim-event-edition"><option value="">Selecciona una edición…</option></select></label>
             <div class="vk-actions">
@@ -203,6 +192,18 @@
             </div>
             <p id="delete-sim-msg" class="vk-help" role="status"></p>
           </div>
+        </section>
+        </div>
+
+        <div id="admin-tab-maint" data-admin-panel="maint" hidden>
+        <section class="vk-card">
+          <h2>Mantenimiento</h2>
+          <p class="vk-help">Copia de seguridad y limpieza de datos de prueba.</p>
+
+          <h3>Backup</h3>
+          <p class="vk-help">Descarga una copia JSON de las colecciones 5K (sin contraseñas ni tokens).</p>
+          <div class="vk-actions"><button id="backup-download-btn" class="vk-btn" type="button">Descargar backup 5K</button></div>
+          <p id="backup-msg" class="vk-help" role="status"></p>
         </section>
         </div>
 
