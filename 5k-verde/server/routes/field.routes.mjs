@@ -458,7 +458,8 @@ export function createFieldRoutes(deps = {}) {
         status: ev.status,
         updatedAt: ev.updatedAt || ev.createdAt || null,
       })) });
-    } catch {
+    } catch (err) {
+      console.warn('[5k-verde] admin.events.pending failed', err?.message || err);
       res.status(500).json({ ok: false, error: 'PENDING_EVENTS_FAILED' });
     }
   });

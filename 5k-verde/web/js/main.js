@@ -2178,7 +2178,21 @@ function renderPublishSummary() {
     publishMsg.hidden = true;
   }
   const adminPublishMsg = $('admin-publish-msg');
-  if (adminPublishMsg && d.publishedAt) adminPublishMsg.innerHTML = `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Publicado correctamente</span> Los resultados ya están en la web.`;
+  if (adminPublishMsg) {
+    if (d.publishedAt) {
+      adminPublishMsg.hidden = false;
+      adminPublishMsg.className = 'vk-publish-status is-ok';
+      adminPublishMsg.innerHTML = `<span class="vk-recap-pill is-ok">${svgIcon('checkCircle')} Publicado</span> <span>Los resultados ya están en la web.</span>`;
+    } else if (submitted) {
+      adminPublishMsg.hidden = false;
+      adminPublishMsg.className = 'vk-publish-status is-warn';
+      adminPublishMsg.innerHTML = `<span class="vk-recap-pill is-warn">En revisión</span> <span>Pendiente de aprobación del admin.</span>`;
+    } else {
+      adminPublishMsg.textContent = '';
+      adminPublishMsg.className = 'vk-publish-status';
+      adminPublishMsg.hidden = true;
+    }
+  }
   renderAdminPublishSummary();
 }
 
