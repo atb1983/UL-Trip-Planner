@@ -69,7 +69,7 @@ export function createFieldRoutes(deps = {}) {
   const onRateLimited = () => logFiveKEvent('rate_limit.blocked', { code: 'RATE_LIMITED' });
   const pinLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 20, keyPrefix: '5kv-pin', store: rateStore, onLimited: onRateLimited });
   const syncLimit = createSimpleRateLimit({ windowMs: 60_000, max: 30, keyPrefix: '5kv-sync', store: rateStore, onLimited: onRateLimited });
-  const adminLimit = createSimpleRateLimit({ windowMs: 60_000, max: 20, keyPrefix: '5kv-admin', store: rateStore, onLimited: onRateLimited });
+  const adminLimit = createSimpleRateLimit({ windowMs: 60_000, max: 60, keyPrefix: '5kv-admin', store: rateStore, onLimited: onRateLimited });
 
   router.post('/volunteer-auth/verify', pinLimit, (req, res) => {
     const parsed = verifyPinSchema.safeParse(req.body || {});
