@@ -1,3 +1,5 @@
+> **Nota:** 5K Verde ya es un proyecto independiente. El runbook propio está en [`5k-verde/docs/runbook.md`](../../5k-verde/docs/runbook.md) y el checklist de cutover en [`5k-verde/README.md`](../../5k-verde/README.md).
+
 # 5K Verde — Deployment and operations runbook
 
 5K Verde is served directly from `5k-verde/` by `server/server.js`:
