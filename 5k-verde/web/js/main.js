@@ -101,11 +101,11 @@ async function loadHome() {
         if (st.state === 'cancelled') {
           homeStatus.hidden = false;
           homeStatus.className = 'vk-card vk-status vk-status--cancelled';
-          homeStatus.innerHTML = `<h2>Evento cancelado</h2><p>${esc(st.message || 'El próximo evento está cancelado.')}</p><p><a href="${newsHref}">Más información</a></p>`;
+          homeStatus.innerHTML = `<h2>Quedada cancelada</h2><p>${esc(st.message || 'La próxima quedada está cancelada.')}</p><p><a href="${newsHref}">Más información</a></p>`;
         } else if (st.state === 'ongoing') {
           homeStatus.hidden = false;
           homeStatus.className = 'vk-card vk-status vk-status--ongoing';
-          homeStatus.innerHTML = `<h2>Evento en curso</h2><p>${esc(st.message || 'El evento está en curso ahora mismo.')}</p><p><a href="${newsHref}">Ver noticias</a></p>`;
+          homeStatus.innerHTML = `<h2>Quedada en curso</h2><p>${esc(st.message || 'La quedada está en curso ahora mismo.')}</p><p><a href="${newsHref}">Ver noticias</a></p>`;
         } else {
           homeStatus.hidden = true; homeStatus.innerHTML = '';
         }
@@ -164,7 +164,7 @@ async function loadNews() {
     }
     host.innerHTML = posts.map((p) => {
       const date = p.publishedAt ? fmtDate(p.publishedAt) : '';
-      const tag = p.kind === 'report' ? 'Informe de carrera' : 'Aviso';
+      const tag = p.kind === 'report' ? 'Informe de la quedada' : 'Aviso';
       const body = esc(p.body || '').replace(/\n/g, '<br>');
       const editionLink = p.editionNumber ? ` · <a href="/5k-verde/events/${p.editionNumber}">Edición #${esc(p.editionNumber)}</a>` : '';
       return `<article class="vk-card vk-news-post">
@@ -191,7 +191,7 @@ async function loadEvents() {
       const male = ev.maleFirstFinisher ? `${esc(ev.maleFirstFinisher.name)} ${fmtTime(ev.maleFirstFinisher.timeSeconds)}` : '—';
       const female = ev.femaleFirstFinisher ? `${esc(ev.femaleFirstFinisher.name)} ${fmtTime(ev.femaleFirstFinisher.timeSeconds)}` : '—';
       return `<tr class="vk-row-link" data-event-url="${esc(url)}"><td><a href="${esc(url)}">${ev.editionNumber}</a></td><td>${esc(fmtDate(ev.date))}</td><td>${ev.finishersCount}</td><td>${ev.volunteersCount}</td><td>${male}</td><td>${female}</td></tr>`;
-    }).join('') : '<tr><td colspan="6">No hay eventos todavía.</td></tr>';
+    }).join('') : '<tr><td colspan="6">No hay quedadas todavía.</td></tr>';
     tbody.querySelectorAll('tr[data-event-url]').forEach((row) => {
       row.addEventListener('click', (event) => {
         if (event.target.closest('a, button')) return;
@@ -217,7 +217,7 @@ function renderEventRows(tbody) {
     const timeBadges = `${f.isPB ? ' <span class="vk-badge vk-badge--pb">Mejor marca</span>' : ''}${f.isFirstTimer ? ' <span class="vk-badge vk-badge--first">Primera vez</span>' : ''}`;
     const gender = f.gender ? `${esc(f.gender)}${f.genderPosition ? ` (${f.genderPosition}/${f.genderTotal || '?'})` : ''}` : '—';
     const age = f.ageGroup ? `${esc(f.ageGroup)}${f.ageGrade ? ` · ${Number(f.ageGrade).toFixed(2)}%` : ''}` : '—';
-    return `<tr><td>${f.position}</td><td>${name}${milestone}<div class="vk-sub">${totalRuns} ${totalRuns === 1 ? 'carrera' : 'carreras'}</div></td><td>${gender}</td><td>${age}</td><td>${esc(f.club || '—')}</td><td>${fmtTime(f.timeSeconds)}${timeBadges}</td></tr>`;
+    return `<tr><td>${f.position}</td><td>${name}${milestone}<div class="vk-sub">${totalRuns} ${totalRuns === 1 ? 'quedada' : 'quedadas'}</div></td><td>${gender}</td><td>${age}</td><td>${esc(f.club || '—')}</td><td>${fmtTime(f.timeSeconds)}${timeBadges}</td></tr>`;
   }).join('') : '<tr><td colspan="6">No hay resultados.</td></tr>';
 }
 
@@ -257,8 +257,8 @@ async function loadEventDetail() {
     _eventFinishers = ev.finishers || [];
     renderEventRows(tbody);
   } catch {
-    title.textContent = 'Evento no encontrado';
-    tbody.innerHTML = '<tr><td colspan="6">No se pudo cargar el evento.</td></tr>';
+    title.textContent = 'Quedada no encontrada';
+    tbody.innerHTML = '<tr><td colspan="6">No se pudo cargar la quedada.</td></tr>';
   }
 }
 
@@ -538,7 +538,7 @@ async function loadCourse() {
         const news = await fetchJson(`/api/5k-verde/news?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
         const st = news.status || {};
         if (st.state === 'cancelled') text = `Cancelado · ${whenLabel} · 9:00. ${st.message || ''}`.trim();
-        else if (st.state === 'ongoing') text = `Evento en curso. ${st.message || ''}`.trim();
+        else if (st.state === 'ongoing') text = `Quedada en curso. ${st.message || ''}`.trim();
       } catch { /* keep default */ }
       nextText.textContent = text;
     }
@@ -1261,10 +1261,10 @@ async function loadAdminNews() {
 }
 
 const AUDIT_ACTION_LABELS = {
-  'event.sync': 'Evento sincronizado',
-  'event.correct': 'Evento corregido',
-  'event.status_change': 'Estado de evento',
-  'event.delete_simulated': 'Evento simulado eliminado',
+  'event.sync': 'Quedada sincronizada',
+  'event.correct': 'Quedada corregida',
+  'event.status_change': 'Estado de la quedada',
+  'event.delete_simulated': 'Quedada simulada eliminada',
   'event.notify_results': 'Emails enviados',
   'course.status_change': 'Estado del recorrido',
   'news.create': 'Noticia publicada',
@@ -1383,7 +1383,7 @@ function renderSimulatedEventSummary() {
   const nextPending = (d.finishers || []).find((f) => !String(f.runnerId || '').trim() && !f.noQr);
   const hint = $('manual-add-hint');
   if (hint) {
-    if (blocked) hint.textContent = d.publishedAt ? 'Evento publicado.' : 'Evento enviado para revisión. Las llegadas están bloqueadas.';
+    if (blocked) hint.textContent = d.publishedAt ? 'Quedada publicada.' : 'Quedada enviada para revisión. Las llegadas están bloqueadas.';
     else if (nextPending) hint.textContent = `Siguiente llegada pendiente: #${nextPending.position} · ${fmtTime(Number(nextPending.timeSeconds) || 0)}.`;
     else if ((d.finishers || []).length) hint.textContent = 'No hay llegadas pendientes de asignar.';
     else hint.textContent = `No hay llegadas pendientes. Si asignas sin llegada, se usará el tiempo actual (${fmtTime(swCurrentSeconds())}).`;
@@ -1413,7 +1413,7 @@ function renderSimulatedEventSummary() {
   const resultsHref = `${courseResultsBase(d.courseSlug || currentCourseSlug())}/${encodeURIComponent(date)}/`;
   host.hidden = false;
   host.innerHTML = `
-    <p><strong>Evento simulado:</strong> #${esc(d.editionNumber || '—')} · ${esc(d.locationName || 'Recorrido')}</p>
+    <p><strong>Quedada simulada:</strong> #${esc(d.editionNumber || '—')} · ${esc(d.locationName || 'Recorrido')}</p>
     <p><strong>Fecha:</strong> ${esc(date || '—')} · <strong>Llegadas:</strong> ${total} · <strong>Pendientes:</strong> ${pending} · <strong>Sin QR/desconocidos:</strong> ${unknown}</p>
     <p><strong>Estado:</strong> ${published ? 'Publicado/subido' : 'Borrador local (no publicado)'}</p>
     <div class="vk-actions vk-actions--compact">
@@ -1447,7 +1447,7 @@ function applySimulatedEvent() {
   }
   draft.locationName = draft.locationName || '5K La Vuelta Verde';
   if (!String(draft.notes || '').includes('Evento simulado')) {
-    draft.notes = [draft.notes, 'Evento simulado (datos de prueba)'].filter(Boolean).join(' · ');
+    draft.notes = [draft.notes, 'Quedada simulada (datos de prueba)'].filter(Boolean).join(' · ');
   }
   saveDraft(draft);
   renderDraft();
@@ -1697,7 +1697,7 @@ async function acceptEventSetup() {
   }
   const date = String($('draft-date')?.value || nd.date || '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    void showDialog({ title: 'Fecha inválida', message: 'Selecciona una fecha válida para el evento.', confirmText: 'Aceptar', showCancel: false });
+    void showDialog({ title: 'Fecha inválida', message: 'Selecciona una fecha válida para la quedada.', confirmText: 'Aceptar', showCancel: false });
     return;
   }
   const existing = await loadCourseEditionNumbers(nd.courseSlug || course?.slug || course?.id || currentCourseSlug());
@@ -1926,7 +1926,7 @@ function downloadPublishPackage() {
   const blob = new Blob([JSON.stringify(lastPublishPackage, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `5k-verde-publicacion-${lastPublishPackage.courseSlug || 'evento'}-ed${lastPublishPackage.editionNumber || 'x'}-${lastPublishPackage.date || 'sin-fecha'}.json`;
+  a.download = `5k-verde-publicacion-${lastPublishPackage.courseSlug || 'quedada'}-ed${lastPublishPackage.editionNumber || 'x'}-${lastPublishPackage.date || 'sin-fecha'}.json`;
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(a.href);
 }
