@@ -960,6 +960,17 @@ async function loadProfile() {
     const pub = $('profile-public-link');
     if (pub && u.runnerId) pub.href = `/5k-verde/parkrunner/${encodeURIComponent(u.runnerId)}/`;
 
+    const ms = $('profile-milestone');
+    if (ms && u.runnerId) {
+      fetchJson(`/api/5k-verde/parkrunner/${encodeURIComponent(u.runnerId)}`)
+        .then((pubData) => {
+          const m = pubData?.runner?.milestone;
+          ms.innerHTML = m ? milestoneBadge(m, { className: 'vk-milestone--lg' }) : '';
+          if (m) ms.title = `Hito ${m}`;
+        })
+        .catch(() => { ms.innerHTML = ''; });
+    }
+
     const qrEl = $('my-qr');
     if (qrEl && u.runnerId) {
       qrEl.textContent = '';
