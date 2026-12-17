@@ -1108,7 +1108,8 @@ async function loadAdminCourses() {
 async function loadAdminSimEvents() {
   const simSel = $('delete-sim-event-edition');
   const reportSel = $('news-report-edition');
-  if ((!simSel || simSel.tagName !== 'SELECT') && (!reportSel || reportSel.tagName !== 'SELECT')) return;
+  const eventStatusSel = $('event-status-edition');
+  if ((!simSel || simSel.tagName !== 'SELECT') && (!reportSel || reportSel.tagName !== 'SELECT') && (!eventStatusSel || eventStatusSel.tagName !== 'SELECT')) return;
   try {
     const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(adminCourseSlug())}`);
     const events = Array.isArray(data.results) ? data.results : [];
@@ -1118,12 +1119,14 @@ async function loadAdminSimEvents() {
       sel.innerHTML = `<option value="">${esc(placeholder)}</option>` + events.map((ev) => {
         const n = Number(ev.editionNumber);
         const date = fmtDate(ev.date);
-        return `<option value="${esc(n)}">#${esc(n)} · ${esc(date)} (${esc(ev.finishersCount ?? 0)} finishers)</option>`;
+        const st = ev.publicStatus && ev.publicStatus !== 'normal' ? ` · ${ev.publicStatus}` : '';
+        return `<option value="${esc(n)}">#${esc(n)} · ${esc(date)} (${esc(ev.finishersCount ?? 0)} finishers)${esc(st)}</option>`;
       }).join('');
       if (current) sel.value = current;
     };
     fill(simSel, 'Selecciona una edición…');
     fill(reportSel, 'Selecciona una edición…');
+    fill(eventStatusSel, 'Selecciona una edición…');
   } catch {
     // keep existing options
   }
@@ -1939,6 +1942,38 @@ function bindField() {
         if (msg) msg.textContent = 'No se pudo guardar el estado.';
       } finally {
         newsStatusSave.disabled = false;
+      }
+    });
+  }
+
+  const eventStatusSave = $('event-status-save');
+  if (eventStatusSave) {
+    eventStatusSave.addEventListener('click', async () => {
+      const msg = $('event-status-msg');
+      const editionNumber = Number($('event-status-edition')?.value);
+      const state = $('event-status-state')?.value || 'normal';
+      const message = $('event-status-message')?.value || '';
+      if (!Number.isInteger(editionNumber) || editionNumber < 1) { if (msg) msg.textContent = 'Selecciona una edición.'; return; }
+      try {
+        eventStatusSave.disabled = true;
+        const csrf = await getCsrf();
+        const res = await fetch(`/api/5k-verde/admin/events/${editionNumber}/status`, {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+          body: JSON.stringify({ courseSlug: adminCourseSlug(), state, message }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (msg) msg.textContent = data.error === 'NOT_FOUND' ? `No se encontró la edición #${editionNumber}.` : 'No se pudo guardar el estado del evento.';
+          return;
+        }
+        if (msg) msg.textContent = `Estado de edición #${editionNumber} guardado.`;
+        await loadAdminSimEvents();
+      } catch {
+        if (msg) msg.textContent = 'No se pudo guardar el estado del evento.';
+      } finally {
+        eventStatusSave.disabled = false;
       }
     });
   }

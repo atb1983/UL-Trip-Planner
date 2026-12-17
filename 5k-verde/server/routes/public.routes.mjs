@@ -71,6 +71,8 @@ function eventDto(ev) {
     finishersCount: finishers.length,
     maleFirstFinisher: male ? { name: male.displayNameSnapshot, timeSeconds: male.timeSeconds } : null,
     femaleFirstFinisher: female ? { name: female.displayNameSnapshot, timeSeconds: female.timeSeconds } : null,
+    publicStatus: ev.publicStatus || 'normal',
+    publicStatusMessage: ev.publicStatusMessage || '',
   };
 }
 
