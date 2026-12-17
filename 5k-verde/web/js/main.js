@@ -214,6 +214,25 @@ async function loadEvents() {
   try {
     const data = await fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
     const rows = data.results || [];
+    const statsHost = $('events-stats');
+    if (statsHost) {
+      const eventsCount = rows.length;
+      const finishes = rows.reduce((s, ev) => s + (Number(ev.finishersCount) || 0), 0);
+      const volunteers = rows.reduce((s, ev) => s + (Number(ev.volunteersCount) || 0), 0);
+      const avgFinishers = eventsCount ? (finishes / eventsCount).toFixed(1) : '0';
+      const cards = [
+        { label: 'Quedadas', value: String(eventsCount), icon: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>' },
+        { label: 'Llegadas totales', value: String(finishes), icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
+        { label: 'Voluntariados', value: String(volunteers), icon: '<path d="M20.8 8.6a4.5 4.5 0 0 0-7.8-3L12 6.6l-1-1a4.5 4.5 0 0 0-7.8 3c0 1.3.5 2.5 1.4 3.4L12 19.4l7.4-7.4c.9-.9 1.4-2.1 1.4-3.4z"/>' },
+        { label: 'Media por quedada', value: avgFinishers, icon: '<path d="M3 3v18h18"/><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/>' },
+      ];
+      statsHost.innerHTML = cards.map((c) => `
+        <div class="vk-card vk-stat-card vk-event-stat">
+          <div class="vk-stat-label"><span class="vk-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${c.icon}</svg></span><span>${esc(c.label)}</span></div>
+          <div class="vk-stat-value">${esc(c.value)}</div>
+        </div>`).join('');
+      statsHost.hidden = rows.length === 0;
+    }
     tbody.innerHTML = rows.length ? rows.map((ev) => {
       const date = String(ev.date).slice(0,10);
       const url = `/5k-verde/events/${encodeURIComponent(ev.editionNumber)}?courseSlug=${encodeURIComponent(currentCourseSlug())}`;
