@@ -485,12 +485,12 @@ a:hover { color: var(--green-950); }
   margin: 1rem 0;
 }
 .vk-grid .vk-card { margin: 0; }
-.vk-grid > .vk-card:nth-child(3n+1) { border-top-color: var(--sky); }
-.vk-grid > .vk-card:nth-child(3n+2) { border-top-color: var(--sun); }
-.vk-grid > .vk-card:nth-child(3n+3) { border-top-color: var(--coral); }
+.vk-grid > .vk-card:nth-child(3n+1) { border-top-color: var(--line-strong); }
+.vk-grid > .vk-card:nth-child(3n+2) { border-top-color: var(--line-strong); }
+.vk-grid > .vk-card:nth-child(3n+3) { border-top-color: var(--line-strong); }
 .vk-main > section.vk-card:not(.vk-hero):not(.vk-grid):not(.vk-cta-card):not(.vk-profile-hero):not(.vk-tab-panel) { border-top-color: var(--brand); }
 .vk-main > section.vk-card:nth-of-type(3n+2):not(.vk-hero):not(.vk-grid):not(.vk-cta-card):not(.vk-profile-hero):not(.vk-tab-panel) { border-top-color: var(--sky); }
-.vk-main > section.vk-card:nth-of-type(3n):not(.vk-hero):not(.vk-grid):not(.vk-cta-card):not(.vk-profile-hero):not(.vk-tab-panel) { border-top-color: var(--sun); }
+.vk-main > section.vk-card:nth-of-type(3n):not(.vk-hero):not(.vk-grid):not(.vk-cta-card):not(.vk-profile-hero):not(.vk-tab-panel) { border-top-color: var(--line-strong); }
 .vk-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .vk-stat-value {
   margin-top: 0.3rem;
@@ -531,7 +531,7 @@ a:hover { color: var(--green-950); }
 }
 .vk-home-steps > .vk-card:nth-child(1) { border-top-color: var(--brand); }
 .vk-home-steps > .vk-card:nth-child(2) { border-top-color: var(--sky); }
-.vk-home-steps > .vk-card:nth-child(3) { border-top-color: var(--sun); }
+.vk-home-steps > .vk-card:nth-child(3) { border-top-color: var(--line-strong); }
 .vk-home-steps > .vk-card:nth-child(4) { border-top-color: var(--coral); }
 .vk-grid.vk-home-steps > .vk-card:nth-child(1) .vk-icon-badge { background: var(--brand-soft); color: var(--green-800); }
 .vk-grid.vk-home-steps > .vk-card:nth-child(2) .vk-icon-badge { background: var(--sky-soft); color: var(--sky); }
@@ -1285,12 +1285,12 @@ body.vk-dialog-open { overflow: hidden; }
 #course-overview .vk-card { border-top-color: var(--brand); background: linear-gradient(160deg, var(--glass) 45%, var(--brand-tint) 100%); }
 #course-map { border-top-color: var(--sky); }
 #course-map .vk-icon-badge, #event-history .vk-icon-badge { background: var(--sky-soft); color: var(--sky); }
-#course-info { border-top-color: var(--sun); }
+#course-info { border-top-color: var(--line-strong); }
 #course-info .vk-icon-badge, #latest-results .vk-icon-badge { background: var(--brand-soft); color: var(--brand-strong); }
 #course-safety { border-top-color: var(--brand); }
 #latest-results { border-top-color: var(--line-strong); background: var(--surface); }
 #event-history { border-top-color: var(--sky); background: linear-gradient(180deg, var(--surface) 60%, var(--sky-soft) 100%); }
-#event-info { border-top-color: var(--sun); }
+#event-info { border-top-color: var(--line-strong); }
 #course-description, #course-getting-there { background: var(--surface); }
 
 /* Subnav */
