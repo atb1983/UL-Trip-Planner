@@ -594,15 +594,15 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
   function _mountGearWeightWidgetInner(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
-
-    var items = _getItems();
-    var packed = _getPacked();
-    var packedKeys = _packedKeySet(packed);
+    var snap = props.panelSnapshot || null;
+    var items = (snap && Array.isArray(snap.items)) ? snap.items : _getItems();
+    var packed = (snap && snap.packed) ? snap.packed : _getPacked();
+    var packedKeys = (snap && snap.packedKeys) ? snap.packedKeys : _packedKeySet(packed);
     // Read the two per-row maps once for this paint instead of once per row.
     var wOverrides = {};
-    try { wOverrides = gearPackWeightOverridesMap() || {}; } catch (_) { wOverrides = {}; }
+    try { wOverrides = (snap && snap.overrides) ? snap.overrides : (gearPackWeightOverridesMap() || {}); } catch (_) { wOverrides = {}; }
     var wWornState = {};
-    try { wWornState = gearPackWornStateMap() || {}; } catch (_) { wWornState = {}; }
+    try { wWornState = (snap && snap.wornState) ? snap.wornState : (gearPackWornStateMap() || {}); } catch (_) { wWornState = {}; }
 
     // Weights walk the LIST (an item's weight comes off its own row); the
     // progress numbers come from the checklist itself (below) — two subjects,
@@ -703,7 +703,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // the plan's list ∪ ghost-packed), so this row and its confirm button can
     // never drift apart, and the number moves the moment the user adds or
     // ticks an item.
-    var progress = gearPackChecklistProgress();
+    var progress = (snap && snap.progress) ? snap.progress : gearPackChecklistProgress();
     var packedCount = progress.packed;
     var totalCount = progress.total;
     var pctPacked = progress.pct;
@@ -1078,6 +1078,52 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     } catch (_) {}
   }
 
+  // ── Native panel section API ─────────────────────────────────────────
+  // The Edit Pack panel owns the whole side column. It computes ONE pack
+  // snapshot through this seam and hands the same object to the weight and
+  // advice sections, so the two cards describe one read of the checklist,
+  // overrides, worn map and progress instead of each opening its own.
+  function gearPackWeightPanelSnapshot() {
+    return gearPackWithReadCache(function () {
+      var items = _getItems();
+      var packed = _getPacked();
+      var packedKeys = _packedKeySet(packed);
+      var overrides = {};
+      try { overrides = gearPackWeightOverridesMap() || {}; } catch (_) { overrides = {}; }
+      var wornState = {};
+      try { wornState = gearPackWornStateMap() || {}; } catch (_) { wornState = {}; }
+      var progress = null;
+      try { progress = gearPackChecklistProgress() || null; } catch (_) { progress = null; }
+      var packable = null;
+      try {
+        if (typeof window !== 'undefined' && window.gearPackChecklistProgress && typeof window.gearPackChecklistProgress.packableCount === 'function') {
+          packable = window.gearPackChecklistProgress.packableCount();
+        }
+      } catch (_) { packable = null; }
+      return {
+        items: items,
+        packed: packed,
+        packedKeys: packedKeys,
+        overrides: overrides,
+        wornState: wornState,
+        progress: progress,
+        packable: packable
+      };
+    });
+  }
+
+  function renderGearPackWeightPanelSection(slotEl, panelCtx) {
+    panelCtx = panelCtx || {};
+    var props = Object.assign({}, panelCtx.props || {}, {
+      panelSnapshot: panelCtx.snapshot || null
+    });
+    return mountGearWeightWidget(slotEl, props);
+  }
+
+  function unmountGearPackWeightPanelSection(slotEl) {
+    return unmountGearWeightWidget(slotEl);
+  }
+
   function unmountGearWeightWidget(slotEl) {
     // The Packed Items modal is teleported to <body> — detach it explicitly so
     // no orphaned overlay survives the card wipe. (The NOT-IN-CLOSET modal moved
@@ -1278,4 +1324,4 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
-export { mountGearWeightWidget, unmountGearWeightWidget };
+export { mountGearWeightWidget, unmountGearWeightWidget, gearPackWeightPanelSnapshot, renderGearPackWeightPanelSection, unmountGearPackWeightPanelSection };
