@@ -13,6 +13,9 @@ import { auditRepo } from '../repositories/audit.repo.mjs';
 import { logFiveKEvent } from '../services/log.service.mjs';
 import { seedSimulatedRunners } from '../services/simulate.service.mjs';
 import { newsRepo } from '../repositories/news.repo.mjs';
+import { volunteerRosterRepo } from '../repositories/volunteer-roster.repo.mjs';
+import { volunteerRepo } from '../repositories/volunteer.repo.mjs';
+import { buildRosterDates } from '../services/volunteer-roster.service.mjs';
 import { buildResultsReadyEmail } from '../services/email.service.mjs';
 import { FiveKVerdeEventStatus } from '../models/FiveKVerdeEventStatus.mjs';
 import { FiveKVerdeEvent } from '../models/FiveKVerdeEvent.mjs';
@@ -38,7 +41,7 @@ const newsPostSchema = z.object({
   published: z.boolean().optional().default(true),
 });
 const newsStatusSchema = z.object({
-  state: z.enum(['normal', 'ongoing', 'cancelled']),
+  state: z.enum(['normal', 'ongoing', 'warning', 'cancelled']),
   message: z.string().trim().max(500).optional().default(''),
   courseSlug: z.string().trim().min(1).max(80).optional().default('ciudad-real-playa-park'),
 });
@@ -60,18 +63,32 @@ const eventStatusByDateSchema = z.object({
   state: z.enum(['normal', 'warning', 'cancelled']),
   message: z.string().trim().max(500).optional().default(''),
 });
+const rosterEntrySchema = z.object({
+  courseSlug: z.string().trim().min(1).max(80).optional().default('ciudad-real-playa-park'),
+  date: z.string().trim().refine(isValidCalendarDate, { message: 'INVALID_DATE' }),
+  role: z.string().trim().min(1).max(120),
+  runnerId: z.string().trim().max(20).optional().default(''),
+  name: z.string().trim().max(120).optional().default(''),
+}).refine((v) => !!(v.runnerId || v.name), { message: 'runnerId or name required' });
+const rosterIdSchema = z.string().trim().regex(/^[a-f0-9]{24}$/i);
+const volunteerEntrySchema = z.object({
+  courseSlug: z.string().trim().min(1).max(80).optional().default('ciudad-real-playa-park'),
+  runnerId: z.string().trim().max(20).optional().default(''),
+  name: z.string().trim().max(120).optional().default(''),
+  defaultRole: z.string().trim().min(1).max(120).optional().default('Voluntario'),
+}).refine((v) => !!(v.runnerId || v.name), { message: 'runnerId or name required' });
 
 export function createFieldRoutes(deps = {}) {
   const router = express.Router();
   const env = deps.env || process.env;
-  const { requireFieldAuth, requireAdminFieldAuth } = createFieldAuthMiddleware(env);
+  const { requireFieldAuth, requireAdminFieldAuth, requireRaceDirectorFieldAuth } = createFieldAuthMiddleware(env);
   const rateStore = createRateLimitStore(env);
   const onRateLimited = () => logFiveKEvent('rate_limit.blocked', { code: 'RATE_LIMITED' });
   const pinLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 20, keyPrefix: '5kv-pin', store: rateStore, onLimited: onRateLimited });
   const syncLimit = createSimpleRateLimit({ windowMs: 60_000, max: 30, keyPrefix: '5kv-sync', store: rateStore, onLimited: onRateLimited });
   const adminLimit = createSimpleRateLimit({ windowMs: 60_000, max: 60, keyPrefix: '5kv-admin', store: rateStore, onLimited: onRateLimited });
 
-  router.post('/volunteer-auth/verify', pinLimit, (req, res) => {
+  router.post('/volunteer-auth/verify', pinLimit, async (req, res) => {
     const parsed = verifyPinSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
     if (!isFieldAuthConfigured(env)) {
@@ -81,12 +98,18 @@ export function createFieldRoutes(deps = {}) {
     const hit = verifyPin(parsed.data.pin, env);
     if (!hit) return res.status(401).json({ ok: false, error: 'INVALID_PIN' });
     try {
+      const operatorRunnerId = String(parsed.data.operatorRunnerId || '').trim();
+      let operator = null;
+      if (operatorRunnerId) {
+        const u = await usersRepo.findByNormalizedRunnerId(operatorRunnerId.toLowerCase());
+        if (u) operator = { runnerId: u.runnerId, displayName: safeName(u) };
+      }
       const token = signFieldToken({
         scope: hit.scope,
-        runnerId: parsed.data.operatorRunnerId || '',
+        runnerId: operatorRunnerId,
         exp: Date.now() + (1000 * 60 * 60 * 12), // 12h
       }, env);
-      return res.json({ ok: true, token, scope: hit.scope, expiresInSeconds: 43200 });
+      return res.json({ ok: true, token, scope: hit.scope, expiresInSeconds: 43200, operator });
     } catch {
       return res.status(500).json({ ok: false, error: 'FIELD_AUTH_CONFIG_ERROR' });
     }
@@ -123,6 +146,8 @@ export function createFieldRoutes(deps = {}) {
         editionNumber: event.editionNumber,
         date,
         resultsUrl,
+        subject: payload?.subject || '',
+        text: payload?.text || '',
       });
       await deps.emailService.send({ to: u.email, subject, html, text });
       sent += 1;
@@ -217,7 +242,10 @@ export function createFieldRoutes(deps = {}) {
       ev.locationName = parsed.data.locationName || ev.locationName;
       ev.distanceKm = parsed.data.distanceKm || ev.distanceKm || 5;
       ev.volunteersCount = parsed.data.volunteersCount ?? ev.volunteersCount ?? 0;
+      ev.volunteers = Array.isArray(parsed.data.volunteers) ? parsed.data.volunteers : [];
       ev.notes = parsed.data.notes || '';
+      ev.reviewerNotes = parsed.data.reviewerNotes || '';
+      if (parsed.data.preStartChecklist && typeof parsed.data.preStartChecklist === 'object') ev.preStartChecklist = parsed.data.preStartChecklist;
       ev.finishers = buildFinisherDocs(finishersInput, byNorm, ev.distanceKm);
       ev.status = 'corrected';
       await eventsRepo.saveEvent(ev);
@@ -267,7 +295,7 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
-  router.put('/admin/event-status', requireAdminFieldAuth, adminLimit, async (req, res) => {
+  router.put('/admin/event-status', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
     const parsed = eventStatusByDateSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
     try {
@@ -277,11 +305,44 @@ export function createFieldRoutes(deps = {}) {
         return res.status(400).json({ ok: false, error: 'INVALID_COURSE' });
       }
       const eventDate = parsed.data.eventDate;
+      const nextMessage = parsed.data.state === 'normal' ? '' : (parsed.data.message || '');
+      const previous = await FiveKVerdeEventStatus.findOne({ courseSlug, eventDate }).lean().catch(() => null);
+      const prevState = previous?.state || 'normal';
+      const prevMessage = previous?.message || '';
       const status = await FiveKVerdeEventStatus.findOneAndUpdate(
         { courseSlug, eventDate },
-        { $set: { courseSlug, eventDate, editionNumber: parsed.data.editionNumber ?? null, state: parsed.data.state, message: parsed.data.state === 'normal' ? '' : (parsed.data.message || ''), updatedByRunnerId: req.fivekField?.runnerId || '' } },
+        { $set: { courseSlug, eventDate, editionNumber: parsed.data.editionNumber ?? null, state: parsed.data.state, message: nextMessage, updatedByRunnerId: req.fivekField?.runnerId || '' } },
         { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
       ).lean();
+
+      // Publish a news notice for meaningful status changes (warning, cancelled, or return to normal).
+      let newsPost = null;
+      const statusChanged = parsed.data.state !== prevState || nextMessage !== prevMessage;
+      if (statusChanged && (parsed.data.state !== 'normal' || prevState !== 'normal')) {
+        const [yyyy, mm, dd] = eventDate.split('-');
+        const dateLabel = `${dd}/${mm}/${yyyy}`;
+        const stateWord = parsed.data.state === 'cancelled' ? 'cancelada' : parsed.data.state === 'warning' ? 'con aviso' : 'en estado normal';
+        const title = `Quedada del ${dateLabel}: ${stateWord}`.slice(0, 200);
+        const body = nextMessage
+          ? `${nextMessage}\n\nQuedada del ${dateLabel}.`
+          : parsed.data.state === 'normal'
+            ? `La quedada del ${dateLabel} vuelve a su estado normal.`
+            : `La quedada del ${dateLabel} ${parsed.data.state === 'cancelled' ? 'está cancelada' : 'tiene un aviso'}.`;
+        try {
+          newsPost = await newsRepo.createPost({
+            courseSlug,
+            title,
+            body,
+            kind: 'notice',
+            source: 'event_status',
+            eventDate,
+            editionNumber: parsed.data.editionNumber ?? null,
+            published: true,
+            publishedAt: new Date(),
+            authorRunnerId: req.fivekField?.runnerId || '',
+          });
+        } catch { /* ignore news failure */ }
+      }
 
       // If a published event exists for this course+date, update it too.
       const start = new Date(eventDate + 'T00:00:00.000Z');
@@ -301,16 +362,16 @@ export function createFieldRoutes(deps = {}) {
           targetType: 'event_status',
           targetId: `${courseSlug}:${eventDate}`,
           summary: `Admin set event status ${parsed.data.state} for ${courseSlug} ${eventDate}`,
-          metadata: { courseSlug, eventDate, editionNumber: parsed.data.editionNumber ?? null, state: parsed.data.state },
+          metadata: { courseSlug, eventDate, editionNumber: parsed.data.editionNumber ?? null, state: parsed.data.state, message: parsed.data.state === 'normal' ? '' : (parsed.data.message || ''), actorLabel: req.fivekField?.runnerId || (req.fivekField?.via === 'session' ? 'Admin' : 'Admin (PIN)') },
         });
       } catch { /* ignore */ }
-      return res.json({ ok: true, status: { courseSlug, eventDate, state: status.state, message: status.message || '' } });
+      return res.json({ ok: true, status: { courseSlug, eventDate, state: status.state, message: status.message || '' }, newsPost: newsPost ? { id: String(newsPost._id), title: newsPost.title } : null });
     } catch {
       return res.status(500).json({ ok: false, error: 'EVENT_STATUS_UPDATE_FAILED' });
     }
   });
 
-  router.put('/admin/events/:editionNumber/status', requireAdminFieldAuth, adminLimit, async (req, res) => {
+  router.put('/admin/events/:editionNumber/status', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
     const editionNumber = Number(req.params.editionNumber);
     if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
     const parsed = eventStatusSchema.safeParse(req.body || {});
@@ -396,7 +457,40 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
-  router.post('/admin/news', requireAdminFieldAuth, adminLimit, async (req, res) => {
+  router.get('/admin/news', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
+    try {
+      const courseSlug = String(req.query?.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
+      const [posts, status] = await Promise.all([
+        newsRepo.listPublished(100, courseSlug),
+        newsRepo.getStatus(courseSlug),
+      ]);
+      res.set('Cache-Control', 'no-store');
+      return res.json({
+        ok: true,
+        courseSlug,
+        status: {
+          state: status?.state || 'normal',
+          message: status?.message || '',
+          updatedAt: status?.updatedAt || null,
+        },
+        posts: (posts || []).map((p) => ({
+          id: String(p._id),
+          title: p.title,
+          body: p.body,
+          kind: p.kind || 'notice',
+          source: p.source || 'manual',
+          eventDate: p.eventDate || '',
+          editionNumber: p.editionNumber ?? null,
+          courseSlug: p.courseSlug || courseSlug,
+          publishedAt: p.publishedAt || p.createdAt || null,
+        })),
+      });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'NEWS_FAILED' });
+    }
+  });
+
+  router.post('/admin/news', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
     const parsed = newsPostSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
     try {
@@ -422,7 +516,36 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
-  router.delete('/admin/news/:id', requireAdminFieldAuth, adminLimit, async (req, res) => {
+  router.put('/admin/news/:id', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
+    const id = String(req.params.id || '').trim();
+    if (!/^[a-fA-F0-9]{24}$/.test(id)) return res.status(400).json({ ok: false, error: 'INVALID_ID' });
+    const parsed = newsPostSchema.safeParse({ ...(req.body || {}), kind: req.body?.kind || 'notice', published: true });
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    try {
+      const post = await newsRepo.updatePost(id, {
+        title: parsed.data.title,
+        body: parsed.data.body || '',
+        updatedByRunnerId: req.fivekField?.runnerId || '',
+      });
+      if (!post) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'news.update',
+          targetType: 'news_post',
+          targetId: id,
+          summary: `Admin updated news: ${post.title || ''}`.slice(0, 200),
+          metadata: { courseSlug: post.courseSlug || '' },
+        });
+      } catch { /* ignore */ }
+      return res.json({ ok: true, post: { id: String(post._id), title: post.title, body: post.body || '' } });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'NEWS_UPDATE_FAILED' });
+    }
+  });
+
+  router.delete('/admin/news/:id', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
     const id = String(req.params.id || '').trim();
     if (!/^[a-fA-F0-9]{24}$/.test(id)) return res.status(400).json({ ok: false, error: 'INVALID_ID' });
     try {
@@ -445,7 +568,7 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
-  router.put('/admin/status', requireAdminFieldAuth, adminLimit, async (req, res) => {
+  router.put('/admin/status', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
     const parsed = newsStatusSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
     try {
@@ -472,29 +595,122 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
-  router.get('/admin/events/pending', requireAdminFieldAuth, adminLimit, async (req, res) => {
+  const pendingEventDto = (ev) => ({
+    editionNumber: ev.editionNumber,
+    courseSlug: ev.courseSlug || 'ciudad-real-playa-park',
+    date: ev.date,
+    locationName: ev.locationName || '',
+    volunteersCount: ev.volunteersCount || 0,
+    finishersCount: Array.isArray(ev.finishers) ? ev.finishers.length : 0,
+    recordedByRunnerId: ev.recordedByRunnerId || '',
+    simulated: !!ev.simulated,
+    status: ev.status,
+    notes: ev.notes || '',
+    reviewerNotes: ev.reviewerNotes || '',
+    preStartChecklist: ev.preStartChecklist || {},
+    discardedAt: ev.discardedAt || null,
+    discardedByRunnerId: ev.discardedByRunnerId || '',
+    updatedAt: ev.updatedAt || ev.createdAt || null,
+  });
+
+  router.get('/admin/events/pending', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
     try {
       const courseSlug = String(req.query?.courseSlug || '').trim().toLowerCase();
-      const events = await eventsRepo.listPendingLean(courseSlug);
-      res.json({ ok: true, events: (events || []).map((ev) => ({
-        editionNumber: ev.editionNumber,
-        courseSlug: ev.courseSlug || 'ciudad-real-playa-park',
-        date: ev.date,
-        locationName: ev.locationName || '',
-        volunteersCount: ev.volunteersCount || 0,
-        finishersCount: Array.isArray(ev.finishers) ? ev.finishers.length : 0,
-        recordedByRunnerId: ev.recordedByRunnerId || '',
-        simulated: !!ev.simulated,
-        status: ev.status,
-        updatedAt: ev.updatedAt || ev.createdAt || null,
-      })) });
+      const [events, discarded] = await Promise.all([
+        eventsRepo.listPendingLean(courseSlug),
+        eventsRepo.listDiscardedLean(courseSlug),
+      ]);
+      res.json({
+        ok: true,
+        events: (events || []).map(pendingEventDto),
+        discarded: (discarded || []).map(pendingEventDto),
+      });
     } catch (err) {
       console.warn('[5k-verde] admin.events.pending failed', err?.message || err);
       res.status(500).json({ ok: false, error: 'PENDING_EVENTS_FAILED' });
     }
   });
 
-  router.post('/admin/events/approve', requireAdminFieldAuth, adminLimit, async (req, res) => {
+  router.post('/admin/events/discard', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
+    try {
+      const editionNumber = Number(req.body?.editionNumber);
+      const courseSlug = String(req.body?.courseSlug || '').trim().toLowerCase();
+      if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
+      if (!courseSlug) return res.status(400).json({ ok: false, error: 'COURSE_REQUIRED' });
+      const expected = `DESCARTAR #${editionNumber}`;
+      const typed = String(req.body?.confirmation || '').trim().toUpperCase();
+      if (typed !== expected) return res.status(400).json({ ok: false, error: 'CONFIRMATION_REQUIRED', expected });
+      const ev = await eventsRepo.findPendingByEditionNumber(editionNumber, courseSlug);
+      if (!ev) {
+        const existing = await eventsRepo.findByEditionNumberLean(editionNumber, courseSlug);
+        if (existing?.status === 'discarded') return res.status(409).json({ ok: false, error: 'ALREADY_DISCARDED' });
+        if (existing && (existing.status === 'published' || existing.status === 'corrected')) return res.status(409).json({ ok: false, error: 'ALREADY_PUBLISHED' });
+        return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      }
+      ev.status = 'discarded';
+      ev.discardedAt = new Date();
+      ev.discardedByRunnerId = req.fivekField?.runnerId || '';
+      await eventsRepo.saveEvent(ev);
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'event.discard',
+          targetType: 'event',
+          targetId: String(editionNumber),
+          summary: `Admin discarded event #${editionNumber}`,
+          metadata: { courseSlug, editionNumber, finishers: Array.isArray(ev.finishers) ? ev.finishers.length : 0 },
+        });
+      } catch {}
+      res.json({ ok: true, editionNumber, courseSlug, status: 'discarded' });
+    } catch (err) {
+      console.warn('[5k-verde] admin.events.discard failed', err?.message || err);
+      res.status(500).json({ ok: false, error: 'DISCARD_FAILED' });
+    }
+  });
+
+  router.post('/admin/events/restore', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
+    try {
+      const editionNumber = Number(req.body?.editionNumber);
+      const courseSlug = String(req.body?.courseSlug || '').trim().toLowerCase();
+      if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
+      if (!courseSlug) return res.status(400).json({ ok: false, error: 'COURSE_REQUIRED' });
+      const ev = await eventsRepo.findByEditionNumber(editionNumber, courseSlug);
+      if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      if (ev.status === 'published' || ev.status === 'corrected') return res.status(409).json({ ok: false, error: 'ALREADY_PUBLISHED' });
+      if (ev.status !== 'discarded') return res.status(409).json({ ok: false, error: 'ALREADY_PENDING' });
+      const d = new Date(ev.date);
+      if (!Number.isNaN(d.getTime())) {
+        const start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0, 0, 0));
+        const end = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 59, 59, 999));
+        const sameDay = await eventsRepo.findAnyByDateRange(start, end, courseSlug);
+        if (sameDay && Number(sameDay.editionNumber) !== editionNumber) {
+          return res.status(409).json({ ok: false, error: 'SAME_DAY_CONFLICT', editionNumber: sameDay.editionNumber });
+        }
+      }
+      ev.status = 'pending_review';
+      ev.discardedAt = null;
+      ev.discardedByRunnerId = '';
+      await eventsRepo.saveEvent(ev);
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'event.restore_pending',
+          targetType: 'event',
+          targetId: String(editionNumber),
+          summary: `Admin restored discarded event #${editionNumber} to pending review`,
+          metadata: { courseSlug, editionNumber, finishers: Array.isArray(ev.finishers) ? ev.finishers.length : 0 },
+        });
+      } catch {}
+      res.json({ ok: true, editionNumber, courseSlug, status: 'pending_review', event: ev.toObject() });
+    } catch (err) {
+      console.warn('[5k-verde] admin.events.restore failed', err?.message || err);
+      res.status(500).json({ ok: false, error: 'RESTORE_FAILED' });
+    }
+  });
+
+  router.post('/admin/events/approve', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
     try {
       const editionNumber = Number(req.body?.editionNumber);
       let courseSlug = String(req.body?.courseSlug || '').trim().toLowerCase();
@@ -564,7 +780,7 @@ export function createFieldRoutes(deps = {}) {
     return { sent: 0, recipientsCount: recipients.length, recipients, subject: email.subject, html: email.html, text: email.text, resultsUrl, date };
   }
 
-  router.post('/admin/events/notify-results/preview', requireAdminFieldAuth, adminLimit, async (req, res) => {
+  router.post('/admin/events/notify-results/preview', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
     const editionNumber = Number(req.body?.editionNumber);
     if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
     const courseSlug = String(req.body?.courseSlug || '').trim().toLowerCase();
@@ -578,14 +794,14 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
-  router.post('/admin/events/notify-results', requireAdminFieldAuth, adminLimit, async (req, res) => {
+  router.post('/admin/events/notify-results', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
     const editionNumber = Number(req.body?.editionNumber);
     if (!Number.isInteger(editionNumber) || editionNumber < 1) return res.status(400).json({ ok: false, error: 'INVALID_EDITION' });
     const courseSlug = String(req.body?.courseSlug || '').trim().toLowerCase();
     try {
       const ev = await eventsRepo.findByEditionNumberLean(editionNumber, courseSlug);
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
-      const result = await notifyFinishersResultsReady(ev, { simulated: !!ev.simulated });
+      const result = await notifyFinishersResultsReady(ev, { simulated: !!ev.simulated, subject: String(req.body?.subject || '').slice(0, 200), text: String(req.body?.text || '').slice(0, 20000) });
       logFiveKEvent('field.results_email_manual', { editionNumber, sent: result?.sent || 0 });
       try {
         await auditRepo.createLog({
@@ -604,8 +820,21 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
-  function buildReportDraft(ev) {
+  async function buildReportDraft(ev) {
     const finishers = Array.isArray(ev.finishers) ? ev.finishers : [];
+    const volsRaw = (Array.isArray(ev.volunteers) ? ev.volunteers : [])
+      .map((v) => ({ runnerId: String(v?.runnerId || '').trim(), role: String(v?.role || 'Voluntario').trim() || 'Voluntario' }))
+      .filter((v) => v.runnerId);
+    let userMap = new Map();
+    if (volsRaw.length) {
+      const users = await usersRepo.findByNormalizedRunnerIds(volsRaw.map((v) => v.runnerId.toLowerCase()), { runnerId: 1, firstName: 1, lastName: 1, showFullName: 1 }).catch(() => []);
+      for (const u of users || []) userMap.set(String(u.runnerId || '').toLowerCase(), u);
+    }
+    const volunteers = volsRaw.map((v) => {
+      const u = userMap.get(v.runnerId.toLowerCase());
+      const full = [u?.firstName, u?.lastName].filter(Boolean).join(' ').trim();
+      return { runnerId: v.runnerId, name: (u?.showFullName && full) ? full : (u ? `@${u.runnerId}` : v.runnerId), role: v.role };
+    });
     const date = new Date(ev.date).toISOString().slice(0, 10);
     const male = finishers.find((f) => f.genderSnapshot === 'Male' && f.genderPosition === 1);
     const female = finishers.find((f) => f.genderSnapshot === 'Female' && f.genderPosition === 1);
@@ -619,7 +848,7 @@ export function createFieldRoutes(deps = {}) {
     const lines = [];
     lines.push(`Edición #${ev.editionNumber} de 5K La Vuelta Verde (${date}).`);
     lines.push('');
-    lines.push(`Finishers: ${finishers.length}. Voluntarios: ${Number(ev.volunteersCount) || 0}.`);
+    lines.push(`Finishers: ${finishers.length}. Voluntarios: ${volunteers.length || Number(ev.volunteersCount) || 0}.`);
     if (male) lines.push(`Primer hombre: ${male.displayNameSnapshot || male.runnerIdSnapshot || '—'} (${fmt(male.timeSeconds)}).`);
     if (female) lines.push(`Primera mujer: ${female.displayNameSnapshot || female.runnerIdSnapshot || '—'} (${fmt(female.timeSeconds)}).`);
     if (top.length) {
@@ -629,8 +858,15 @@ export function createFieldRoutes(deps = {}) {
         lines.push(`${f.position}. ${f.displayNameSnapshot || f.runnerIdSnapshot || 'Unknown'} — ${fmt(f.timeSeconds)}`);
       }
     }
+    if (volunteers.length) {
+      lines.push('');
+      lines.push(`Voluntarios (${volunteers.length}):`);
+      for (const v of volunteers) lines.push(`- ${v.name} (${v.runnerId}) — ${v.role}`);
+      lines.push('');
+      lines.push('¡Gracias a todas las personas voluntarias que hicieron posible esta quedada!');
+    }
     lines.push('');
-    lines.push('Gracias a todas las personas que participaron y al equipo voluntario.');
+    lines.push('Gracias a todas las personas que participaron.');
     return {
       title: `Informe de carrera — Edición #${ev.editionNumber} (${date})`,
       body: lines.join('\n'),
@@ -640,14 +876,14 @@ export function createFieldRoutes(deps = {}) {
     };
   }
 
-  router.post('/admin/news/preview-report', requireAdminFieldAuth, adminLimit, async (req, res) => {
+  router.post('/admin/news/preview-report', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
     const parsed = generateReportSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
     try {
       const ev = await eventsRepo.findByEditionNumberLean(parsed.data.editionNumber, parsed.data.courseSlug || '');
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       const courseSlug = parsed.data.courseSlug || ev.courseSlug || 'ciudad-real-playa-park';
-      const draft = buildReportDraft(ev);
+      const draft = await buildReportDraft(ev);
       const existing = await newsRepo.findReportForEvent(ev.editionNumber, courseSlug).catch(() => null);
       if (existing) {
         return res.json({ ok: true, report: { ...draft, title: existing.title || draft.title, body: existing.body || draft.body, courseSlug, existingPostId: String(existing._id) } });
@@ -658,13 +894,13 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
-  router.post('/admin/news/generate-report', requireAdminFieldAuth, adminLimit, async (req, res) => {
+  router.post('/admin/news/generate-report', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
     const parsed = generateReportSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
     try {
       const ev = await eventsRepo.findByEditionNumberLean(parsed.data.editionNumber, parsed.data.courseSlug || '');
       if (!ev) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
-      const draft = buildReportDraft(ev);
+      const draft = await buildReportDraft(ev);
       const courseSlug = parsed.data.courseSlug || ev.courseSlug || 'ciudad-real-playa-park';
       const title = String(parsed.data.title || '').trim() || draft.title;
       const body = String(parsed.data.body || '').trim() || draft.body;
@@ -703,12 +939,223 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
+  router.get('/admin/volunteers', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
+    try {
+      const courseSlug = String(req.query?.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
+      const docs = await volunteerRepo.list(courseSlug);
+      return res.json({
+        ok: true,
+        courseSlug,
+        volunteers: docs.map((v) => ({
+          id: String(v._id || ''),
+          runnerId: v.runnerId || '',
+          name: v.name || '',
+          defaultRole: v.defaultRole || 'Voluntario',
+        })),
+      });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'VOLUNTEERS_FAILED' });
+    }
+  });
+
+  async function normalizeVolunteerInput(data) {
+    const courseSlug = data.courseSlug.trim().toLowerCase() || 'ciudad-real-playa-park';
+    let runnerId = String(data.runnerId || '').trim();
+    let name = String(data.name || '').trim();
+    let normalizedRunnerId = '';
+    if (runnerId) {
+      normalizedRunnerId = runnerId.toLowerCase();
+      const user = await usersRepo.findByNormalizedRunnerId(normalizedRunnerId, { runnerId: 1 });
+      if (!user) return { error: 'RUNNER_NOT_FOUND' };
+      runnerId = String(user.runnerId || runnerId);
+      normalizedRunnerId = runnerId.toLowerCase();
+      name = '';
+    } else {
+      if (!name) return { error: 'INVALID_BODY' };
+    }
+    return {
+      courseSlug,
+      runnerId,
+      normalizedRunnerId,
+      name,
+      normalizedName: name.toLowerCase(),
+      defaultRole: data.defaultRole || 'Voluntario',
+    };
+  }
+
+  router.post('/admin/volunteers', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
+    const parsed = volunteerEntrySchema.safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    try {
+      const normalized = await normalizeVolunteerInput(parsed.data);
+      if (normalized.error) return res.status(404).json({ ok: false, error: normalized.error });
+      const duplicate = await volunteerRepo.findDuplicate(normalized);
+      if (duplicate) return res.status(409).json({ ok: false, error: 'DUPLICATE_VOLUNTEER' });
+      const doc = await volunteerRepo.create({ ...normalized, createdByRunnerId: req.fivekField?.runnerId || '' });
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'volunteer.add',
+          targetType: 'volunteer',
+          targetId: String(doc._id),
+          summary: `Admin added volunteer ${doc.runnerId || doc.name} (${doc.defaultRole})`,
+          metadata: { courseSlug: normalized.courseSlug, role: doc.defaultRole },
+        });
+      } catch { /* ignore audit errors */ }
+      return res.status(201).json({ ok: true, volunteer: { id: String(doc._id), runnerId: doc.runnerId || '', name: doc.name || '', defaultRole: doc.defaultRole || 'Voluntario' } });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'VOLUNTEER_ADD_FAILED' });
+    }
+  });
+
+  router.put('/admin/volunteers/:id', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
+    const parsedId = rosterIdSchema.safeParse(req.params.id);
+    if (!parsedId.success) return res.status(400).json({ ok: false, error: 'INVALID_ID' });
+    const parsed = volunteerEntrySchema.safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    try {
+      const normalized = await normalizeVolunteerInput(parsed.data);
+      if (normalized.error) return res.status(404).json({ ok: false, error: normalized.error });
+      const duplicate = await volunteerRepo.findDuplicate(normalized, parsedId.data);
+      if (duplicate) return res.status(409).json({ ok: false, error: 'DUPLICATE_VOLUNTEER' });
+      const doc = await volunteerRepo.updateById(parsedId.data, normalized);
+      if (!doc) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'volunteer.update',
+          targetType: 'volunteer',
+          targetId: parsedId.data,
+          summary: `Admin updated volunteer ${doc.runnerId || doc.name}`,
+          metadata: { courseSlug: normalized.courseSlug, role: doc.defaultRole },
+        });
+      } catch { /* ignore audit errors */ }
+      return res.json({ ok: true, volunteer: { id: String(doc._id), runnerId: doc.runnerId || '', name: doc.name || '', defaultRole: doc.defaultRole || 'Voluntario' } });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'VOLUNTEER_UPDATE_FAILED' });
+    }
+  });
+
+  router.delete('/admin/volunteers/:id', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
+    const parsedId = rosterIdSchema.safeParse(req.params.id);
+    if (!parsedId.success) return res.status(400).json({ ok: false, error: 'INVALID_ID' });
+    try {
+      const existing = await volunteerRepo.findById(parsedId.data).catch(() => null);
+      const result = await volunteerRepo.deleteById(parsedId.data);
+      if (!result?.deletedCount) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      try {
+        const who = existing?.runnerId || existing?.name || 'voluntario';
+        const role = existing?.defaultRole ? ` (${existing.defaultRole})` : '';
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'volunteer.remove',
+          targetType: 'volunteer',
+          targetId: parsedId.data,
+          summary: `Admin removed volunteer ${who}${role} from team list`,
+          metadata: { courseSlug: existing?.courseSlug || '', runnerId: existing?.runnerId || '', name: existing?.name || '', defaultRole: existing?.defaultRole || '' },
+        });
+      } catch { /* ignore audit errors */ }
+      return res.json({ ok: true });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'VOLUNTEER_DELETE_FAILED' });
+    }
+  });
+
+  router.get('/admin/volunteer-roster', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
+    try {
+      const courseSlug = String(req.query?.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
+      const today = new Date().toISOString().slice(0, 10);
+      const entries = await volunteerRosterRepo.listFrom(courseSlug, today);
+      const dates = await buildRosterDates(entries);
+      return res.json({ ok: true, courseSlug, today, dates });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'ROSTER_FAILED' });
+    }
+  });
+
+  router.post('/admin/volunteer-roster', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
+    const parsed = rosterEntrySchema.safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    const courseSlug = parsed.data.courseSlug.trim().toLowerCase() || 'ciudad-real-playa-park';
+    if (parsed.data.date < new Date().toISOString().slice(0, 10)) {
+      return res.status(400).json({ ok: false, error: 'PAST_DATE_NOT_ALLOWED' });
+    }
+    try {
+      let runnerId = String(parsed.data.runnerId || '').trim();
+      let name = String(parsed.data.name || '').trim();
+      let normalizedRunnerId = '';
+      if (runnerId) {
+        normalizedRunnerId = runnerId.toLowerCase();
+        const user = await usersRepo.findByNormalizedRunnerId(normalizedRunnerId, { runnerId: 1 });
+        if (!user) return res.status(404).json({ ok: false, error: 'RUNNER_NOT_FOUND' });
+        runnerId = String(user.runnerId || runnerId);
+        normalizedRunnerId = runnerId.toLowerCase();
+        name = '';
+      }
+      const duplicate = await volunteerRosterRepo.findDuplicate({ courseSlug, date: parsed.data.date, role: parsed.data.role, normalizedRunnerId, name });
+      if (duplicate) return res.status(409).json({ ok: false, error: 'DUPLICATE_ROSTER_ENTRY' });
+      const doc = await volunteerRosterRepo.create({
+        courseSlug,
+        date: parsed.data.date,
+        role: parsed.data.role,
+        runnerId,
+        normalizedRunnerId,
+        name: runnerId ? '' : name,
+        createdByRunnerId: req.fivekField?.runnerId || '',
+      });
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'roster.add',
+          targetType: 'volunteer_roster',
+          targetId: String(doc._id),
+          summary: `Admin added ${runnerId || name} as ${parsed.data.role} on ${parsed.data.date}`,
+          metadata: { courseSlug, date: parsed.data.date, role: parsed.data.role },
+        });
+      } catch { /* ignore audit errors */ }
+      return res.status(201).json({ ok: true, entry: { id: String(doc._id) } });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'ROSTER_ADD_FAILED' });
+    }
+  });
+
+  router.delete('/admin/volunteer-roster/:id', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
+    const parsedId = rosterIdSchema.safeParse(req.params.id);
+    if (!parsedId.success) return res.status(400).json({ ok: false, error: 'INVALID_ID' });
+    try {
+      const existing = await volunteerRosterRepo.findById(parsedId.data).catch(() => null);
+      const result = await volunteerRosterRepo.deleteById(parsedId.data);
+      if (!result?.deletedCount) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      try {
+        const who = existing?.runnerId || existing?.name || 'voluntario';
+        const role = existing?.role ? ` (${existing.role})` : '';
+        const date = existing?.date ? ` ${existing.date}` : '';
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'roster.remove',
+          targetType: 'volunteer_roster',
+          targetId: parsedId.data,
+          summary: `Admin removed ${who}${role}${date} from roster`,
+          metadata: { courseSlug: existing?.courseSlug || '', date: existing?.date || '', role: existing?.role || '', runnerId: existing?.runnerId || '', name: existing?.name || '' },
+        });
+      } catch { /* ignore audit errors */ }
+      return res.json({ ok: true });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'ROSTER_DELETE_FAILED' });
+    }
+  });
+
   router.get('/admin/backup', requireAdminFieldAuth, adminLimit, async (_req, res) => {
     try {
       const db = getFiveKDb();
       if (!db) return res.status(503).json({ ok: false, error: 'DB_NOT_READY' });
       // Rate-limit keys contain client IPs and are ephemeral, so they are not exported.
-      const names = ['fivek_verde_users', 'fivek_verde_events', 'fivek_verde_event_statuses', 'fivek_verde_news_posts', 'fivek_verde_site_status', 'fivek_verde_audit_logs'];
+      const names = ['fivek_verde_users', 'fivek_verde_events', 'fivek_verde_event_statuses', 'fivek_verde_news_posts', 'fivek_verde_site_status', 'fivek_verde_volunteers', 'fivek_verde_volunteer_roster', 'fivek_verde_audit_logs'];
       const out = { exportedAt: new Date().toISOString(), app: '5k-la-vuelta-verde', collections: {} };
       for (const name of names) {
         const docs = await db.collection(name).find({}).toArray();
@@ -724,6 +1171,7 @@ export function createFieldRoutes(deps = {}) {
       }
       const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Content-Disposition', `attachment; filename="5k-la-vuelta-verde-backup-${stamp}.json"`);
       try {
         await auditRepo.createLog({
@@ -740,6 +1188,64 @@ export function createFieldRoutes(deps = {}) {
     } catch {
       logFiveKEvent('admin.backup_failed', { code: 'BACKUP_FAILED' });
       return res.status(500).json({ ok: false, error: 'BACKUP_FAILED' });
+    }
+  });
+
+  router.get('/admin/event-status-history', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
+    try {
+      const courseSlug = String(req.query?.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
+      const limit = Math.max(1, Math.min(100, Number(req.query?.limit) || 30));
+      const logs = await auditRepo.listEventStatusHistory({ courseSlug, limit });
+      const validDate = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? String(value) : null);
+      return res.json({
+        ok: true,
+        history: logs.map((log) => {
+          const eventDate = validDate(log.metadata?.eventDate);
+          const state = String(log.metadata?.state || '');
+          const [yyyy, mm, dd] = (eventDate || '').split('-');
+          const dateLabel = yyyy ? `${dd}/${mm}/${yyyy}` : '';
+          const fallbackMessage = state === 'normal'
+            ? ''
+            : state === 'cancelled'
+              ? `La quedada del ${dateLabel} está cancelada.`
+              : `La quedada del ${dateLabel} tiene un aviso.`;
+          return {
+            id: String(log._id || ''),
+            createdAt: log.createdAt || null,
+            eventDate,
+            editionNumber: log.metadata?.editionNumber ?? null,
+            state,
+            message: String(log.metadata?.message || fallbackMessage || ''),
+            actorRunnerId: log.actorRunnerId || log.metadata?.actorLabel || (log.actorType === 'system' ? 'Sistema' : 'Admin (PIN)'),
+          };
+        }),
+      });
+    } catch {
+      logFiveKEvent('admin.event_status_history_failed', { code: 'EVENT_STATUS_HISTORY_FAILED' });
+      return res.status(500).json({ ok: false, error: 'EVENT_STATUS_HISTORY_FAILED' });
+    }
+  });
+
+  router.delete('/admin/event-status-history/:id', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    const id = String(req.params.id || '').trim();
+    if (!/^[a-fA-F0-9]{24}$/.test(id)) return res.status(400).json({ ok: false, error: 'INVALID_ID' });
+    try {
+      const result = await auditRepo.deleteEventStatusHistoryById(id);
+      if (!result?.deletedCount) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      try {
+        await auditRepo.createLog({
+          actorType: 'admin',
+          actorRunnerId: req.fivekField?.runnerId || '',
+          action: 'event.status_history_delete',
+          targetType: 'event_status',
+          targetId: id,
+          summary: `Admin deleted status history entry ${id}`,
+          metadata: {},
+        });
+      } catch { /* ignore */ }
+      return res.json({ ok: true });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'EVENT_STATUS_HISTORY_DELETE_FAILED' });
     }
   });
 
@@ -779,6 +1285,32 @@ export function createFieldRoutes(deps = {}) {
     } catch {
       logFiveKEvent('admin.audit_failed', { code: 'AUDIT_LOGS_FAILED' });
       return res.status(500).json({ ok: false, error: 'AUDIT_LOGS_FAILED' });
+    }
+  });
+
+  router.put('/admin/users/:runnerId/volunteer-access', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    try {
+      const runnerId = String(req.params.runnerId || '').trim().toLowerCase();
+      if (!runnerId) return res.status(400).json({ ok: false, error: 'INVALID_RUNNER_ID' });
+      const isVolunteer = req.body?.isVolunteer === true;
+      const user = await usersRepo.setVolunteerAccess(runnerId, isVolunteer);
+      if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      return res.json({ ok: true, user: { runnerId: user.runnerId, isVolunteer: !!user.isVolunteer, isRaceDirector: !!user.isRaceDirector, isAdmin: !!user.isAdmin } });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'VOLUNTEER_ACCESS_UPDATE_FAILED' });
+    }
+  });
+
+  router.put('/admin/users/:runnerId/race-director-access', requireAdminFieldAuth, adminLimit, async (req, res) => {
+    try {
+      const runnerId = String(req.params.runnerId || '').trim().toLowerCase();
+      if (!runnerId) return res.status(400).json({ ok: false, error: 'INVALID_RUNNER_ID' });
+      const isRaceDirector = req.body?.isRaceDirector === true;
+      const user = await usersRepo.setRaceDirectorAccess(runnerId, isRaceDirector);
+      if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      return res.json({ ok: true, user: { runnerId: user.runnerId, isVolunteer: !!user.isVolunteer, isRaceDirector: !!user.isRaceDirector, isAdmin: !!user.isAdmin } });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'RACE_DIRECTOR_ACCESS_UPDATE_FAILED' });
     }
   });
 

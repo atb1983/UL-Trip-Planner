@@ -12,13 +12,25 @@ export function safeName(user) {
 
 function pacePerKm(timeSeconds, distanceKm) {
   const d = Number(distanceKm) || 5;
-  if (!(d > 0)) return 0;
-  return Math.round((Number(timeSeconds) || 0) / d);
+  const time = Number(timeSeconds) || 0;
+  if (!(d > 0) || !(time > 0)) return 0;
+  return Math.max(1, Math.round(time / d));
 }
 
 function canonicalDate(value) {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? String(value || '') : d.toISOString();
+}
+
+export function normalizeVolunteers(payload = {}) {
+  const list = Array.isArray(payload.volunteers) ? payload.volunteers : [];
+  return list
+    .map((v) => ({
+      runnerId: String(v?.runnerId || '').trim(),
+      name: String(v?.name || '').trim().slice(0, 120),
+      role: (String(v?.role || 'Voluntario').trim() || 'Voluntario').slice(0, 120),
+    }))
+    .filter((v) => v.runnerId || v.name);
 }
 
 export function draftFingerprint(payload = {}) {
@@ -29,8 +41,16 @@ export function draftFingerprint(payload = {}) {
     locationName: payload.locationName || '5K La Vuelta Verde',
     distanceKm: Number(payload.distanceKm || 5),
     volunteersCount: Number(payload.volunteersCount || 0),
+    volunteers: normalizeVolunteers(payload),
     recordedByRunnerId: payload.recordedByRunnerId || '',
     notes: payload.notes || '',
+    reviewerNotes: payload.reviewerNotes || '',
+    preStartChecklist: {
+      routeReviewedAt: String(payload?.preStartChecklist?.routeReviewedAt || ''),
+      volunteersAssignedAt: String(payload?.preStartChecklist?.volunteersAssignedAt || ''),
+      timerAssignedAt: String(payload?.preStartChecklist?.timerAssignedAt || ''),
+      scannerReadyAt: String(payload?.preStartChecklist?.scannerReadyAt || ''),
+    },
     finishers: (Array.isArray(payload.finishers) ? payload.finishers : [])
       .slice()
       .sort((a, b) => a.position - b.position)
@@ -168,8 +188,11 @@ export async function syncEventDraft(payload, actor = {}) {
     existing.locationName = payload.locationName || existing.locationName;
     existing.distanceKm = distanceKm;
     existing.volunteersCount = payload.volunteersCount ?? existing.volunteersCount ?? 0;
+    existing.volunteers = normalizeVolunteers(payload);
     existing.recordedByRunnerId = payload.recordedByRunnerId || actor.runnerId || existing.recordedByRunnerId || '';
     existing.notes = payload.notes || '';
+    existing.reviewerNotes = payload.reviewerNotes || '';
+    if (payload.preStartChecklist && typeof payload.preStartChecklist === 'object') existing.preStartChecklist = payload.preStartChecklist;
     existing.draftId = payload.draftId || existing.draftId || null;
     existing.draftFingerprint = payload.draftId ? draftFingerprint(payload) : existing.draftFingerprint;
     existing.finishers = finishers;
@@ -229,8 +252,11 @@ export async function syncEventDraft(payload, actor = {}) {
     locationName: payload.locationName || '5K La Vuelta Verde',
     distanceKm,
     volunteersCount: payload.volunteersCount || 0,
+    volunteers: normalizeVolunteers(payload),
     recordedByRunnerId: payload.recordedByRunnerId || actor.runnerId || '',
     notes: payload.notes || '',
+    reviewerNotes: payload.reviewerNotes || '',
+    preStartChecklist: payload.preStartChecklist && typeof payload.preStartChecklist === 'object' ? payload.preStartChecklist : undefined,
     finishers,
     status,
   });

@@ -19,6 +19,9 @@ import {
   resetPasswordWithToken,
 } from '../services/auth.service.mjs';
 import { usersRepo } from '../repositories/users.repo.mjs';
+import { eventsRepo } from '../repositories/events.repo.mjs';
+import { buildRunnerStats } from '../services/runner-stats.service.mjs';
+import { loadCourses } from '../services/courses.service.mjs';
 import { logFiveKEvent } from '../services/log.service.mjs';
 
 const COOKIE = '5kverde_session';
@@ -170,6 +173,21 @@ export function createAuthRoutes(deps = {}) {
     const user = await getUserByRunnerId(req.fivekUser.sub);
     if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
     res.json({ ok: true, user: publicUser(user) });
+  });
+
+  router.get('/me/stats', requireUser, async (req, res) => {
+    try {
+      const user = await getUserByRunnerId(req.fivekUser.sub);
+      if (!user) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+      const [events, volunteerEvents] = await Promise.all([
+        eventsRepo.findByFinisherUser(user._id),
+        eventsRepo.findByVolunteerRunnerId(user.runnerId),
+      ]);
+      const stats = buildRunnerStats({ user, events, volunteerEvents, courses: loadCourses() });
+      return res.json({ ok: true, ...stats });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'STATS_FAILED' });
+    }
   });
 
   router.get('/me/wallet', requireUser, authLimit, async (req, res) => {

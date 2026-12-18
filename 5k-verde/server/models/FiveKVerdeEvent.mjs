@@ -22,6 +22,12 @@ const finisherSchema = new mongoose.Schema({
   userTotalRunsAtEvent: { type: Number, default: 0 },
 }, { _id: false });
 
+const volunteerSchema = new mongoose.Schema({
+  runnerId: { type: String, default: '', trim: true, maxlength: 20 },
+  name: { type: String, default: '', trim: true, maxlength: 120 },
+  role: { type: String, default: 'Voluntario', trim: true, maxlength: 120 },
+}, { _id: false });
+
 const schema = new mongoose.Schema({
   editionNumber: { type: Number, required: true, min: 1 },
   courseSlug: { type: String, default: 'ciudad-real-playa-park', trim: true, index: true },
@@ -32,11 +38,21 @@ const schema = new mongoose.Schema({
   locationName: { type: String, default: '5K La Vuelta Verde' },
   distanceKm: { type: Number, default: 5.0 },
   volunteersCount: { type: Number, default: 1, min: 0 },
+  volunteers: [volunteerSchema],
   recordedByRunnerId: { type: String, default: '' },
   notes: { type: String, default: '', maxlength: 1000 },
+  reviewerNotes: { type: String, default: '', maxlength: 1000 },
+  preStartChecklist: {
+    routeReviewedAt: { type: String, default: '' },
+    volunteersAssignedAt: { type: String, default: '' },
+    timerAssignedAt: { type: String, default: '' },
+    scannerReadyAt: { type: String, default: '' },
+  },
   simulated: { type: Boolean, default: false },
   finishers: [finisherSchema],
-  status: { type: String, enum: ['pending_review', 'published', 'corrected'], default: 'published' },
+  status: { type: String, enum: ['pending_review', 'published', 'corrected', 'discarded'], default: 'published' },
+  discardedAt: { type: Date, default: null },
+  discardedByRunnerId: { type: String, default: '' },
   publicStatus: { type: String, enum: ['normal', 'warning', 'cancelled'], default: 'normal' },
   publicStatusMessage: { type: String, default: '', trim: true, maxlength: 500 },
 }, { timestamps: true });

@@ -4,8 +4,9 @@ import { ageGroup, ageGradePercent, computePb, isFirstTimer } from './stats.serv
 
 function pacePerKm(timeSeconds, distanceKm) {
   const d = Number(distanceKm) || 5;
-  if (!(d > 0)) return 0;
-  return Math.round((Number(timeSeconds) || 0) / d);
+  const time = Number(timeSeconds) || 0;
+  if (!(d > 0) || !(time > 0)) return 0;
+  return Math.max(1, Math.round(time / d));
 }
 
 function safeName(user) {
@@ -16,6 +17,7 @@ function safeName(user) {
 
 export function recalcStatsFromEvents({ events, users }) {
   const byId = new Map(users.map((u) => [String(u._id || u.id), u]));
+  const byNorm = new Map(users.map((u) => [String(u.normalizedRunnerId || u.runnerId || '').toLowerCase(), u]));
 
   for (const u of users) {
     u.totalRuns = Number(u.simulatedBaseRuns || 0);
@@ -23,6 +25,9 @@ export function recalcStatsFromEvents({ events, users }) {
     u.pbEventNumber = null;
     u.bestPosition = null;
     u.bestAgeGrade = null;
+    u.volunteerCount = 0;
+    u.volunteerRoles = [];
+    u.volunteerCourses = [];
   }
 
   const sorted = [...events].sort((a, b) => {
@@ -32,6 +37,22 @@ export function recalcStatsFromEvents({ events, users }) {
   });
 
   for (const ev of sorted) {
+    // Per-runner volunteer credit: one count per event per runner.
+    const volunteerSeen = new Set();
+    const courseSlug = String(ev.courseSlug || 'ciudad-real-playa-park').toLowerCase();
+    for (const v of ev.volunteers || []) {
+      const rid = String(v?.runnerId || '').trim().toLowerCase();
+      if (!rid || volunteerSeen.has(rid)) continue;
+      const vu = byNorm.get(rid);
+      if (!vu) continue;
+      volunteerSeen.add(rid);
+      const role = String(v?.role || 'Voluntario').trim() || 'Voluntario';
+      vu.volunteerCount = Number(vu.volunteerCount || 0) + 1;
+      if (!Array.isArray(vu.volunteerRoles)) vu.volunteerRoles = [];
+      if (!vu.volunteerRoles.includes(role)) vu.volunteerRoles.push(role);
+      if (!Array.isArray(vu.volunteerCourses)) vu.volunteerCourses = [];
+      if (!vu.volunteerCourses.includes(courseSlug)) vu.volunteerCourses.push(courseSlug);
+    }
     // Published events keep their snapshots. Corrected events were edited by an
     // admin, so recompute their derived stats and runner snapshots.
     const frozen = ev.status === 'published';
@@ -75,11 +96,19 @@ export function recalcStatsFromEvents({ events, users }) {
           f.displayNameSnapshot = safeName(u);
           f.runnerIdSnapshot = u.runnerId;
         } else {
-          // Repair missing snapshots on frozen published events without overwriting existing values.
-          if (typeof f.isFirstTimer !== 'boolean') f.isFirstTimer = isFirstTimer(totalRunsBefore);
-          if (typeof f.isPB !== 'boolean') f.isPB = !!pb.isPB;
-          if (f.userCurrentPBSeconds == null && pb.newPbSeconds != null) f.userCurrentPBSeconds = pb.newPbSeconds;
-          if (!Number(f.userTotalRunsAtEvent)) f.userTotalRunsAtEvent = totalRunsAtEvent;
+          // Published events keep their snapshots. Events saved by sync have
+          // placeholder flags and userTotalRunsAtEvent = 0, so compute their
+          // stats once instead of keeping the placeholder false values.
+          if (!Number(f.userTotalRunsAtEvent)) {
+            f.isFirstTimer = isFirstTimer(totalRunsBefore);
+            f.isPB = !!pb.isPB;
+            f.userCurrentPBSeconds = pb.newPbSeconds;
+            f.userTotalRunsAtEvent = totalRunsAtEvent;
+          } else {
+            if (typeof f.isFirstTimer !== 'boolean') f.isFirstTimer = isFirstTimer(totalRunsBefore);
+            if (typeof f.isPB !== 'boolean') f.isPB = !!pb.isPB;
+            if (f.userCurrentPBSeconds == null && pb.newPbSeconds != null) f.userCurrentPBSeconds = pb.newPbSeconds;
+          }
           if (!f.displayNameSnapshot) f.displayNameSnapshot = safeName(u);
           if (!f.runnerIdSnapshot) f.runnerIdSnapshot = u.runnerId;
         }
