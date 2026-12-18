@@ -30,6 +30,20 @@ export const finisherSchema = z.object({
   timeSeconds: z.number().int().min(0).max(60 * 60 * 24),
 });
 
+export const volunteerEntrySchema = z.object({
+  runnerId: z.string().trim().max(20).optional().default(''),
+  name: z.string().trim().max(120).optional().default(''),
+  role: z.string().trim().max(120).optional().default('Voluntario'),
+}).refine((v) => v.runnerId || v.name, { message: 'VOLUNTEER_ID_OR_NAME_REQUIRED' });
+
+const checklistAtSchema = z.string().trim().max(40).optional().default('');
+const preStartChecklistSchema = z.object({
+  routeReviewedAt: checklistAtSchema,
+  volunteersAssignedAt: checklistAtSchema,
+  timerAssignedAt: checklistAtSchema,
+  scannerReadyAt: checklistAtSchema,
+}).optional().default({ routeReviewedAt: '', volunteersAssignedAt: '', timerAssignedAt: '', scannerReadyAt: '' });
+
 const eventPayloadFields = {
   editionNumber: z.number().int().min(1),
   courseSlug: z.string().trim().min(1).max(80).optional().default('ciudad-real-playa-park'),
@@ -39,8 +53,11 @@ const eventPayloadFields = {
   locationName: z.string().trim().max(120).optional().default('5K La Vuelta Verde'),
   distanceKm: z.number().positive().max(100).optional().default(5),
   volunteersCount: z.number().int().min(0).max(500).optional().default(0),
+  volunteers: z.array(volunteerEntrySchema).max(500).optional().default([]),
   recordedByRunnerId: z.string().trim().max(20).optional().default(''),
   notes: z.string().max(1000).optional().default(''),
+  reviewerNotes: z.string().max(1000).optional().default(''),
+  preStartChecklist: preStartChecklistSchema,
   finishers: z.array(finisherSchema).max(5000),
 };
 

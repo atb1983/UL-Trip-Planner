@@ -56,6 +56,9 @@ export function publicUser(u) {
     club: u.club || '',
     gender: u.gender || '',
     birthYear: u.birthYear ?? null,
+    isAdmin: !!u.isAdmin,
+    isVolunteer: !!u.isVolunteer,
+    isRaceDirector: !!u.isRaceDirector,
     totalRuns: u.totalRuns || 0,
     pbSeconds: u.pbSeconds ?? null,
   };

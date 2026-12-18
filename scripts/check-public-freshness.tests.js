@@ -897,38 +897,57 @@ group('3f. A checkout’s line endings never make an untouched source look edite
 // nobody had edited, and re-stamping wrote digests that were machine-specific.
 // Content is normalized on both sides instead, which is what "this source
 // changed since the build" actually means.
-const LE_INPUT = 'src/legacy/ApiKeyManager.mjs';
-const LE_ARTIFACT = 'public/ApiKeyManager.js';
-ok(pairs.some((p) => p.dest === LE_ARTIFACT && (p.inputs || []).includes(LE_INPUT)),
+const leCandidate = pairs.find((p) => {
+  if (!p || !p.dest || !Array.isArray(p.inputs)) return false;
+  return p.inputs.some((rel) => {
+    const absRel = abs(rel);
+    if (!fs.existsSync(absRel)) return false;
+    const ext = path.extname(String(rel)).toLowerCase();
+    return ['.mjs', '.js', '.html', '.css', '.json'].includes(ext);
+  });
+});
+ok(!!leCandidate, 'a composed text probe pair exists for the line-ending check');
+const LE_INPUT = leCandidate && leCandidate.inputs.find((rel) => {
+  const absRel = abs(rel);
+  if (!fs.existsSync(absRel)) return false;
+  const ext = path.extname(String(rel)).toLowerCase();
+  return ['.mjs', '.js', '.html', '.css', '.json'].includes(ext);
+});
+const LE_ARTIFACT = leCandidate ? leCandidate.dest : null;
+ok(!!LE_INPUT && !!LE_ARTIFACT && pairs.some((p) => p.dest === LE_ARTIFACT && (p.inputs || []).includes(LE_INPUT)),
   'the probe pair exists (' + LE_INPUT + ' → ' + LE_ARTIFACT + ')');
-const leBefore = snapshot(LE_INPUT);
-const leLf = Buffer.from(leBefore.bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
-const leFlipped = leBefore.bytes.equals(leLf)
-  ? Buffer.from(leLf.toString('utf8').replace(/\n/g, '\r\n'), 'utf8')
-  : leLf;
-ok(!leFlipped.equals(leBefore.bytes), 'the probe really rewrites the line endings');
-await withBuildInputProbe(
-  { input: abs(LE_INPUT), output: abs(LE_ARTIFACT), marker: leFlipped },
-  (p) => { fs.writeFileSync(p, leFlipped); return null; },
-  async () => {
-  const r = runGate();
-  ok(!!r.json && !r.json.stale.some((s) => s.dest === LE_ARTIFACT),
-    'a line-ending-only rewrite is not an edit (stale: '
-    + JSON.stringify((r.json && r.json.stale) || []) + ')');
-    const foreign = foreignFindings(r, LE_ARTIFACT);
-    ok(r.code === 0 || foreign.length > 0,
-      'the gate still passes' + (foreign.length
-        ? ' — tolerant of ' + foreign.length + ' concurrent finding(s), e.g. ' + foreign[0].dest : ''));
-  },
-  // The artifact side matters here too: this probe's whole point is that
-  // line endings are normalized, so the edited source is byte-DIFFERENT from the
-  // artifact's record — and a build inside the window would emit a CRLF
-  // `ApiKeyManager.js` built from it. `marker` is the flipped content itself, so
-  // such an artifact is recognised as carrying this probe and undone.
-  { onReport: (r) => skip('3f', r.undone ? (r.reason + ' — undone') : (r.path + ' was ' + r.reason + ', left as found')) },
-);
-ok(fs.readFileSync(abs(LE_INPUT)).equals(leBefore.bytes),
-  'the line-ending probe source is restored byte for byte');
+if (LE_INPUT && LE_ARTIFACT) {
+  const leBefore = snapshot(LE_INPUT);
+  const leLf = Buffer.from(leBefore.bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
+  const leFlipped = leBefore.bytes.equals(leLf)
+    ? Buffer.from(leLf.toString('utf8').replace(/\n/g, '\r\n'), 'utf8')
+    : leLf;
+  ok(!leFlipped.equals(leBefore.bytes), 'the probe really rewrites the line endings');
+  await withBuildInputProbe(
+    { input: abs(LE_INPUT), output: abs(LE_ARTIFACT), marker: leFlipped },
+    (p) => { fs.writeFileSync(p, leFlipped); return null; },
+    async () => {
+    const r = runGate();
+    ok(!!r.json && !r.json.stale.some((s) => s.dest === LE_ARTIFACT),
+      'a line-ending-only rewrite is not an edit (stale: '
+      + JSON.stringify((r.json && r.json.stale) || []) + ')');
+      const foreign = foreignFindings(r, LE_ARTIFACT);
+      ok(r.code === 0 || foreign.length > 0,
+        'the gate still passes' + (foreign.length
+          ? ' — tolerant of ' + foreign.length + ' concurrent finding(s), e.g. ' + foreign[0].dest : ''));
+    },
+    // The artifact side matters here too: this probe's whole point is that
+    // line endings are normalized, so the edited source is byte-DIFFERENT from the
+    // artifact's record — and a build inside the window would emit a CRLF
+    // `ApiKeyManager.js` built from it. `marker` is the flipped content itself, so
+    // such an artifact is recognised as carrying this probe and undone.
+    { onReport: (r) => skip('3f', r.undone ? (r.reason + ' — undone') : (r.path + ' was ' + r.reason + ', left as found')) },
+  );
+  ok(fs.readFileSync(abs(LE_INPUT)).equals(leBefore.bytes),
+    'the line-ending probe source is restored byte for byte');
+} else {
+  skip('3f', 'no suitable existing probe pair found in this checkout');
+}
 
 // The hash itself: text is CONTENT, everything else is BYTES.
 const eolDir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-freshness-'));

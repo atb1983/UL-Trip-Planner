@@ -101,6 +101,16 @@ export function nextMilestone(totalRuns) {
   return MILESTONES.find((m) => m > n) || null;
 }
 
+export function volunteerMilestone(totalVolunteer) {
+  const n = Number(totalVolunteer);
+  return MILESTONES.includes(n) ? n : null;
+}
+
+export function nextVolunteerMilestone(totalVolunteer) {
+  const n = Number(totalVolunteer || 0);
+  return MILESTONES.find((m) => m > n) || null;
+}
+
 export function computePb(totalRunsBeforeThisEvent, previousPbSeconds, timeSeconds) {
   const prevRuns = Number(totalRunsBeforeThisEvent || 0);
   const time = Number(timeSeconds);

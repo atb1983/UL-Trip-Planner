@@ -34,15 +34,19 @@ export function buildVolunteerEmail({ name = '', email = '', message = '' } = {}
   };
 }
 
-export function buildResultsReadyEmail({ runnerId = '', displayName = '', editionNumber = 0, date = '', resultsUrl = '' } = {}) {
+export function buildResultsReadyEmail({ runnerId = '', displayName = '', editionNumber = 0, date = '', resultsUrl = '', subject: customSubject = '', text: customText = '' } = {}) {
   const safeName = escapeHtml(displayName || runnerId || 'corredor/a');
   const safeEdition = escapeHtml(editionNumber);
   const safeDate = escapeHtml(date);
   const safeUrl = escapeHtml(resultsUrl);
   const textUrl = clean(resultsUrl);
-  return {
-    subject: `Resultados listos — 5K La Vuelta Verde edición #${clean(editionNumber)}`,
-    html: `<p>Hola ${safeName},</p><p>Los resultados de <strong>5K La Vuelta Verde edición #${safeEdition}</strong> (${safeDate}) ya están disponibles.</p><p><a href="${safeUrl}">Ver resultados</a></p><p>Si no esperabas este mensaje, puedes ignorarlo.</p>`,
-    text: `Hola ${clean(displayName || runnerId || 'corredor/a')},\n\nLos resultados de 5K La Vuelta Verde edición #${clean(editionNumber)} (${clean(date)}) ya están disponibles.\n\nVer resultados: ${textUrl}\n`,
-  };
+  const defaultSubject = `Resultados listos — 5K La Vuelta Verde edición #${clean(editionNumber)}`;
+  const defaultText = `Hola ${clean(displayName || runnerId || 'corredor/a')},\n\nLos resultados de 5K La Vuelta Verde edición #${clean(editionNumber)} (${clean(date)}) ya están disponibles.\n\nVer resultados: ${textUrl}\n`;
+  const defaultHtml = `<p>Hola ${safeName},</p><p>Los resultados de <strong>5K La Vuelta Verde edición #${safeEdition}</strong> (${safeDate}) ya están disponibles.</p><p><a href="${safeUrl}">Ver resultados</a></p><p>Si no esperabas este mensaje, puedes ignorarlo.</p>`;
+  const subject = clean(customSubject).trim() || defaultSubject;
+  const text = String(customText || '').trim() ? String(customText) : defaultText;
+  const html = String(customText || '').trim()
+    ? text.split(/\n{2,}/).map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>')}</p>`).join('')
+    : defaultHtml;
+  return { subject, html, text };
 }

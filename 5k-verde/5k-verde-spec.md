@@ -33,6 +33,16 @@ Este documento se ha contrastado con el código real de `5k-verde/`. Resumen:
 - Recuperación de contraseña corregida (esquema de `forgot-password` y host local del enlace), validación de registro sin Turnstile configurado, y nombre del recorrido con enlace en el detalle de evento.
 - Índices finales en modelos 5K (`email`, `simulated`, `date+editionNumber`, `createdAt`, `targetType+targetId`), retención de auditoría configurable (`FIVEK_VERDE_AUDIT_RETENTION_DAYS`) y endpoint admin `POST /admin/audit-logs/prune`.
 
+**Implementado (2026-12-18) — funciones tipo app parkrun**
+- **Retos** (`/challenges`): retos calculados por el servidor (`server/services/challenges.service.mjs`) con barras de progreso: Turista, Racha turista, Voluntario (25), Voluntario todoterreno (6 roles), Ratio voluntario (10 %), Turista voluntario y Asiduo (10 quedadas).
+- **Seguimiento de voluntariado por corredor**: cada evento guarda `volunteers[{ runnerId, role }]`; el recálculo agrega `volunteerCount`, `volunteerRoles` y `volunteerCourses` por usuario y el perfil público muestra el historial de voluntariados.
+- **Planificador** en la portada: próximos sábados seleccionables, guardado en el navegador (`fkv_planner`).
+- **Portada personal**: saludo, quedadas y recorridos, mejor marca con recorrido, última quedada y barras de progreso hacia el siguiente hito (quedadas y voluntariado).
+- **Actividades** (`/activities`): tarjetas con tiempo, posición, ritmo, age grade, número de evento, PB de recorrido y PB personal, con búsqueda y contador.
+- **QR a pantalla completa** (`/qr`): QR grande, nombre, ID y botón de pantalla completa (`/barcode` abre la misma página).
+- **Navegación móvil**: Inicio, Actividades, Retos, QR y Perfil; el resto de enlaces pasan a «Más».
+- **Ritmo y PB de recorrido** en el historial del perfil público y nuevo endpoint autenticado `GET /api/5k-verde/me/stats`.
+
 **Pendiente (PR-5KV-14)**
 - Contenido real de contacto, instalaciones, café, transporte y pasos del recorrido (primer patrocinador: Cirineos Running Club).
 - Tabla oficial licenciada de age grade (los valores actuales son aproximados y no sirven para producción).
