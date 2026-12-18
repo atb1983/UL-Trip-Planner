@@ -81,3 +81,33 @@ test('recalcStatsFromEvents refreshes PB and runner snapshots for corrected even
   assert.equal(f.displayNameSnapshot, 'Ana New');
   assert.equal(users[0].pbSeconds, 1100);
 });
+
+test('recalcStatsFromEvents repairs missing snapshots on frozen published events without overwriting existing values', () => {
+  const users = [
+    { _id: 'u1', runnerId: 'A1', firstName: 'Ana', lastName: 'Uno', showFullName: true, gender: 'Female', birthYear: 1990, club: 'Club A' },
+  ];
+  const events = [
+    {
+      editionNumber: 7,
+      date: '2026-06-13T08:00:00.000Z',
+      distanceKm: 5,
+      status: 'published',
+      finishers: [
+        { position: 1, user: 'u1', runnerIdSnapshot: '', displayNameSnapshot: '', timeSeconds: 1300, ageGroupSnapshot: '', clubSnapshot: '' },
+      ],
+    },
+  ];
+  const out = recalcStatsFromEvents({ events, users });
+  const f = out.events[0].finishers[0];
+  // repaired missing snapshots
+  assert.equal(f.userTotalRunsAtEvent, 1);
+  assert.equal(f.displayNameSnapshot, 'Ana Uno');
+  assert.equal(f.runnerIdSnapshot, 'A1');
+  assert.equal(f.ageGroupSnapshot, 'VW35-39');
+  assert.equal(f.clubSnapshot, 'Club A');
+  assert.equal(f.isFirstTimer, true);
+  assert.equal(typeof f.ageGrade, 'number');
+  // user totals still recomputed
+  assert.equal(users[0].totalRuns, 1);
+  assert.equal(users[0].pbSeconds, 1300);
+});
