@@ -1219,7 +1219,7 @@ export function createFieldRoutes(deps = {}) {
     try {
       const updated = await volunteerRequestsRepo.setStatus(parsedId.data, parsed.data.status, req.fivekField?.runnerId || '', parsed.data.reviewNote || '');
       if (!updated) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
-      // When accepted, add to roster as generic "Voluntario" if not already present.
+      // When accepted, add to roster and ensure volunteer exists in team.
       if (parsed.data.status === 'accepted') {
         const entry = {
           courseSlug: updated.courseSlug,
@@ -1232,6 +1232,21 @@ export function createFieldRoutes(deps = {}) {
         };
         const duplicate = await volunteerRosterRepo.findDuplicate(entry).catch(() => null);
         if (!duplicate) await volunteerRosterRepo.create(entry).catch(() => null);
+
+        if (entry.runnerId) {
+          const teamDup = await volunteerRepo.findDuplicate({ courseSlug: updated.courseSlug, normalizedRunnerId: entry.normalizedRunnerId, normalizedName: '' }).catch(() => null);
+          if (!teamDup) {
+            await volunteerRepo.create({
+              courseSlug: updated.courseSlug,
+              runnerId: entry.runnerId,
+              normalizedRunnerId: entry.normalizedRunnerId,
+              name: '',
+              normalizedName: '',
+              defaultRole: 'Voluntario',
+              createdByRunnerId: req.fivekField?.runnerId || '',
+            }).catch(() => null);
+          }
+        }
       }
       return res.json({ ok: true, request: { id: String(updated._id), status: updated.status } });
     } catch {
