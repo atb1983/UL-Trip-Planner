@@ -2799,7 +2799,7 @@ function setFieldTab(tab, { persist = true } = {}) {
   const authCardEl = $('field-auth-card');
   if (authCardEl) authCardEl.hidden = authedField || canAdmin;
   const pageFooter = document.querySelector('.vk-footer');
-  if (pageFooter) pageFooter.hidden = active === 'field' || active === 'admin' || active === 'director';
+  if (pageFooter && document.getElementById('field-tools')) pageFooter.hidden = active === 'field' || active === 'admin' || active === 'director';
   if (document.getElementById('field-tools')) {
     const pageTitle = document.getElementById('field-session-title') || document.querySelector('.vk-page-head h1');
     if (pageTitle) pageTitle.textContent = active === 'field' ? 'Panel de campo' : (active === 'director' ? 'Panel de director de carrera' : 'Panel de administración');
