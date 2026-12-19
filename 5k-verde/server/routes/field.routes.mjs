@@ -911,15 +911,26 @@ export function createFieldRoutes(deps = {}) {
     try {
       const courseSlug = String(req.query?.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
       const docs = await volunteerRepo.list(courseSlug);
+      const runnerIds = [...new Set(docs.map((v) => String(v.normalizedRunnerId || '').trim().toLowerCase()).filter(Boolean))];
+      const users = runnerIds.length
+        ? await usersRepo.findByNormalizedRunnerIds(runnerIds, { runnerId: 1, email: 1, firstName: 1, lastName: 1, showFullName: 1 })
+        : [];
+      const userById = new Map((Array.isArray(users) ? users : []).map((u) => [String(u.runnerId || '').trim().toLowerCase(), u]));
       return res.json({
         ok: true,
         courseSlug,
-        volunteers: docs.map((v) => ({
-          id: String(v._id || ''),
-          runnerId: v.runnerId || '',
-          name: v.name || '',
-          defaultRole: v.defaultRole || 'Voluntario',
-        })),
+        volunteers: docs.map((v) => {
+          const u = userById.get(String(v.normalizedRunnerId || '').trim().toLowerCase());
+          const fullName = [u?.firstName, u?.lastName].filter(Boolean).join(' ').trim();
+          return {
+            id: String(v._id || ''),
+            runnerId: v.runnerId || '',
+            name: v.name || '',
+            defaultRole: v.defaultRole || 'Voluntario',
+            email: String(u?.email || '').trim(),
+            publicName: fullName || '',
+          };
+        }),
       });
     } catch {
       return res.status(500).json({ ok: false, error: 'VOLUNTEERS_FAILED' });
