@@ -8731,23 +8731,32 @@ async function loadVolunteerRoster() {
     const data = await fetchJson('/api/5k-verde/volunteer-roster');
     const dates = Array.isArray(data.dates) ? data.dates : [];
     if (!dates.length) { section.hidden = true; return; }
-    const roles = [];
-    for (const d of dates) {
-      for (const v of (d.volunteers || [])) {
-        if (!roles.includes(v.role)) roles.push(v.role);
-      }
-    }
-    const head = `<tr><th scope="col">Rol</th>${dates.map((d) => `<th scope="col">${esc(fmtDateWithWeekday(d.date))}</th>`).join('')}</tr>`;
-    const rows = roles.map((role) => {
-      const cells = dates.map((d) => {
-        const names = (d.volunteers || []).filter((v) => v.role === role).map((v) => esc(v.displayName || 'Voluntario'));
-        return `<td data-label="${esc(fmtDate(d.date))}">${names.length ? names.map((n) => `<span class="vk-roster-name">${n}</span>`).join('') : '<span class="vk-help">—</span>'}</td>`;
+    const datesWithPeople = dates.filter((d) => Array.isArray(d.volunteers) && d.volunteers.length);
+    if (!datesWithPeople.length) { section.hidden = true; return; }
+    const roleShort = (roleStr) => {
+      const all = ['Voluntario', 'Cronometrador', 'Escáner', 'Meta', 'Director de carrera', 'Revisión del recorrido'];
+      const parts = String(roleStr || 'Voluntario').split('/').map((s) => s.trim()).filter(Boolean);
+      const full = parts.join(' / ') || 'Voluntario';
+      if (!parts.length) return { text: 'Voluntario', full };
+      if (all.every((r) => parts.includes(r)) && parts.length === all.length) return { text: 'Todos los roles', full };
+      const short = { 'Voluntario': 'Vol.', 'Cronometrador': 'Crono', 'Escáner': 'Escáner', 'Meta': 'Meta', 'Director de carrera': 'Director', 'Revisión del recorrido': 'Recorrido' };
+      if (parts.length <= 2) return { text: parts.map((p) => short[p] || p).join(' · '), full };
+      return { text: `${short[parts[0]] || parts[0]} +${parts.length - 1}`, full };
+    };
+    const cards = datesWithPeople.map((d) => {
+      const people = (d.volunteers || []).map((v) => {
+        const role = roleShort(v.role || 'Voluntario');
+        return `<li class="vk-roster-person-row"><span class="vk-roster-name">${esc(v.displayName || 'Voluntario')}</span> <span class="vk-role-compact" title="${esc(role.full)}">${esc(role.text)}</span></li>`;
       }).join('');
-      return `<tr><th scope="row">${esc(role)}</th>${cells}</tr>`;
+      return `<article class="vk-roster-date-card">
+        <h3 class="vk-roster-date-title">${esc(fmtDateWithWeekday(d.date))}</h3>
+        <p class="vk-help" style="margin:.1rem 0 .5rem;">${(d.volunteers || []).length} ${(d.volunteers || []).length === 1 ? 'voluntario' : 'voluntarios'}</p>
+        <ul class="vk-roster-people-list">${people}</ul>
+      </article>`;
     }).join('');
-    host.innerHTML = `<div class="vk-table-wrap vk-roster-wrap"><table class="vk-table vk-roster-table"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
+    host.innerHTML = `<div class="vk-roster-date-grid">${cards}</div>`;
     const help = $('volunteer-roster-help');
-    if (help) help.textContent = `Equipo previsto para las próximas quedadas (${dates.length} ${dates.length === 1 ? 'fecha' : 'fechas'}).`;
+    if (help) help.textContent = `Equipo previsto para las próximas quedadas (${datesWithPeople.length} ${datesWithPeople.length === 1 ? 'fecha' : 'fechas'}).`;
     section.hidden = false;
   } catch {
     section.hidden = true;
