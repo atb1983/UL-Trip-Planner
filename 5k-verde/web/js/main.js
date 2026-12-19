@@ -9561,6 +9561,7 @@ async function loadAdminRoster() {
       const volunteers = d.volunteers || [];
       return volunteers.map((v, idx) => {
         const id = String(v.runnerId || '').trim();
+        const email = String(v.email || '').trim();
         const profileHref = id ? `/5k-verde/parkrunner/${encodeURIComponent(id)}/` : '';
         const nameHtml = profileHref
           ? `<a href="${esc(profileHref)}" target="_blank" rel="noopener noreferrer">${esc(v.displayName)}</a>`
@@ -9568,6 +9569,7 @@ async function loadAdminRoster() {
         const idHtml = id ? ` <span class="vk-help">(${esc(id)})</span>` : '';
         const role = condenseRoles(v.role || 'Voluntario');
         const dateLabel = esc(fmtDateWithWeekday(d.date));
+        const mailto = email ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('5K La Vuelta Verde · Voluntariado')}` : '';
         return `<tr>
         <td data-label="Fecha">${idx === 0 ? dateLabel : `<span class="vk-roster-date-repeat">${dateLabel}</span>`}</td>
         <td data-label="Voluntario"><span class="vk-inline-id">${nameHtml}${idHtml}</span></td>
@@ -9576,6 +9578,7 @@ async function loadAdminRoster() {
           <details class="vk-actions-menu">
             <summary class="vk-btn vk-btn--sm vk-actions-menu-btn" aria-label="Más acciones">⋯</summary>
             <div class="vk-actions-menu-pop">
+              ${mailto ? `<a class="vk-actions-menu-item" href="${esc(mailto)}">Contactar</a>` : ''}
               <button class="vk-actions-menu-item" type="button" data-roster-assign="${esc(id)}" data-roster-assign-name="${esc(v.displayName || '')}">Editar</button>
               <button class="vk-actions-menu-item vk-actions-menu-item--danger" type="button" data-roster-delete="${esc(v.id)}">Quitar</button>
             </div>
