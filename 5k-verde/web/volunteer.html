@@ -67,9 +67,11 @@
       <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6"/><path d="M23 11h-6"/></svg></span>Apuntarme a una quedada</h2>
       <p class="vk-help">Como voluntario, puedes avisar de que puedes ayudar en una próxima quedada. El equipo de organización verá tu solicitud.</p>
       <form id="volunteer-request-form" class="vk-form" style="margin-top:.75rem;">
-        <label>Quedada
-          <select id="volunteer-request-date" name="date" required></select>
-        </label>
+        <div class="vk-field">
+          <span class="vk-help" style="font-weight:700;color:var(--ink);">Elige la quedada</span>
+          <input type="hidden" id="volunteer-request-date" name="date" required>
+          <div id="volunteer-request-dates" class="vk-planner-strip" role="group" aria-label="Próximas quedadas" style="margin-top:.5rem;"></div>
+        </div>
         <label>Nota (opcional)
           <input id="volunteer-request-note" name="note" maxlength="280" placeholder="Ej. puedo ayudar con cronometraje">
         </label>
