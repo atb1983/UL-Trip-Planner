@@ -8860,8 +8860,8 @@ async function initVolunteerRequest() {
         ? `<p class="vk-help" style="margin:.25rem 0 .35rem;"><strong>Tu estado por quedada</strong></p><ul class="vk-list">${items.map((r) => {
             const label = r.assigned ? 'Asignado' : (r.mine === 'accepted' ? 'Eliminada por el equipo' : r.mine === 'declined' ? 'Rechazada' : 'Pendiente');
             const badgeClass = r.assigned ? '' : (r.mine === 'accepted' ? ' vk-badge--warning' : r.mine === 'declined' ? ' vk-badge--danger' : r.mine === 'pending' ? ' vk-badge--pending' : '');
-            const canCancel = !!r.mine && r.mine !== 'accepted';
-            const needsContact = r.mine === 'accepted';
+            const canCancel = !!r.mine && r.mine !== 'accepted' && !r.assigned;
+            const needsContact = r.mine === 'accepted' || r.assigned;
             const contact = needsContact ? `<a class="vk-btn vk-btn--sm" href="/5k-verde/contact">Contactar organización</a>` : '';
             const note = r.reviewNote ? `<span class="vk-help" style="margin:0;">— ${esc(r.reviewNote)}</span>` : '';
             return `<li style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;"><span>${esc(fmtDateWithWeekday(r.date))} — <span class="vk-badge${badgeClass}">${esc(label)}</span></span>${note}${canCancel ? `<button type="button" class="vk-btn vk-btn--sm" data-vol-request-cancel="${esc(r.date)}">Cancelar</button>` : ''}${contact}</li>`;
