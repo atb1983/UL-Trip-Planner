@@ -8783,11 +8783,27 @@ loadEventDetail();
 loadRunner();
 loadCourse();
 loadCourses();
+initCollapsibleSections();
 loadNews();
 updateAccountNav();
 loadProfile();
 loadFooter();
 loadVolunteerRoster();
+
+// Collapsible sections persistence
+function initCollapsibleSections() {
+  document.querySelectorAll('[data-collapse-key]').forEach((el) => {
+    const key = 'fkv_collapse_' + el.dataset.collapseKey;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved !== null) el.open = saved === '1';
+    } catch {}
+    el.addEventListener('toggle', () => {
+      try { localStorage.setItem(key, el.open ? '1' : '0'); } catch {}
+    });
+  });
+}
+
 
 // ---- SPA navigation: swap only <main> content to avoid header flash ----
 function _runInit() {
@@ -8808,6 +8824,7 @@ function _runInit() {
   try { loadFooter(); } catch (e) {}
   try { loadVolunteerRoster(); } catch (e) {}
   try { enhancePasswordToggles(); } catch (e) {}
+  try { initCollapsibleSections(); } catch (e) {}
   try { applyAuthUi(_spaAuthed === true); } catch (e) {}
 }
 
