@@ -2811,6 +2811,7 @@ async function loadEventStatusChoices() {
     return `<option value="${esc(date)}" data-edition="${esc(info.edition || '')}">${esc(parts.join(' · '))}</option>`;
   }).join('');
   if (current && map.has(current)) sel.value = current;
+  renderEventStatusDatePicker._entries = entries;
   renderEventStatusDatePicker(entries, $('event-status-date')?.value || sel.value || '');
 }
 
@@ -2912,7 +2913,7 @@ async function loadEventStatusHistory() {
         <td data-label="Estado"><span class="vk-badge${stateClass}">${esc(stateLabel)}</span></td>
         <td data-label="Mensaje">${esc(h.message || '—')}</td>
         <td data-label="Actor">${actorHtml}</td>
-        <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;"><button class="vk-btn vk-btn--sm" type="button" data-history-edit="${esc(h.eventDate || '')}" data-history-state="${esc(h.state || 'normal')}" data-history-message="${esc(h.message || '')}" data-history-edition="${esc(h.editionNumber || '')}">Cargar datos</button>${canDeleteHistory && h.id ? `<button class="vk-btn vk-btn--danger-outline vk-btn--sm" type="button" data-history-delete="${esc(h.id)}" aria-label="Borrar entrada de historial">${svgIcon('trash')}Borrar</button>` : ''}</div></td>
+        <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;"><button class="vk-btn vk-btn--sm" type="button" data-history-edit="${esc(h.eventDate || '')}" data-history-state="${esc(h.state || 'normal')}" data-history-message="${esc(h.message || '')}" data-history-edition="${esc(h.editionNumber || '')}">Editar</button>${canDeleteHistory && h.id ? `<button class="vk-btn vk-btn--danger-outline vk-btn--sm" type="button" data-history-delete="${esc(h.id)}" aria-label="Borrar entrada de historial">${svgIcon('trash')}Borrar</button>` : ''}</div></td>
       </tr>`;
     }).join('');
     host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Quedada</th><th scope="col">Registrado</th><th scope="col">Estado</th><th scope="col">Mensaje</th><th scope="col">Actor</th><th scope="col"><span class="vk-sr-only">Acciones</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -2929,8 +2930,9 @@ async function loadEventStatusHistory() {
       const pick = $('event-status-pick');
       if (pick) { const opt = Array.from(pick.options).find((o) => o.value === date); if (opt) pick.value = opt.value; }
       if (statusMsg) statusMsg.textContent = `Datos cargados para la quedada ${date || ''}. Guarda para crear una nueva entrada en el historial.`;
-      stateInput?.focus();
-      dateInput?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (renderEventStatusDatePicker._entries) renderEventStatusDatePicker(renderEventStatusDatePicker._entries, date);
+      $('event-status-date-picker')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      stateInput?.focus({ preventScroll: true });
     }));
     host.querySelectorAll('[data-history-delete]').forEach((btn) => btn.addEventListener('click', async () => {
       const id = btn.getAttribute('data-history-delete');
