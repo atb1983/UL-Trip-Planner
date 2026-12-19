@@ -59,17 +59,34 @@ function createFixtureApp() {
     if (req.body?.token === 'valid' && String(req.body?.newPassword || '').length >= 8) return res.json({ ok: true });
     return res.status(400).json({ ok: false, error: 'INVALID_OR_EXPIRED_TOKEN' });
   });
-  app.post('/api/5k-verde/volunteer-auth/verify', (req, res) => {
-    if (req.body?.pin === '9999') return res.json({ ok: true, token: 'admin-token', scope: 'admin', expiresInSeconds: 43200 });
-    if (req.body?.pin !== '1234') return res.status(401).json({ ok: false, error: 'INVALID_PIN' });
-    return res.json({ ok: true, token: 'field-token', scope: 'volunteer', expiresInSeconds: 43200 });
+  function e2eRole(req) {
+    const m = String(req.headers.cookie || '').match(/(?:^|;\s*)e2e_role=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  app.get('/api/5k-verde/me', (req, res) => {
+    const role = e2eRole(req);
+    if (role === 'admin') return res.json({ ok: true, user: { runnerId: 'ADMIN1', displayName: 'Admin', isAdmin: true, isVolunteer: true, isRaceDirector: true } });
+    if (role === 'volunteer') return res.json({ ok: true, user: { runnerId: 'VOL1', displayName: 'Voluntario', isAdmin: false, isVolunteer: true, isRaceDirector: false } });
+    return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
   });
+  app.post('/api/5k-verde/auth/logout', (_req, res) => {
+    res.setHeader('Set-Cookie', 'e2e_role=; Path=/; Max-Age=0');
+    return res.json({ ok: true });
+  });
+  function hasFieldAuth(req) {
+    const role = e2eRole(req);
+    return role === 'admin' || role === 'volunteer' || ['Bearer field-token', 'Bearer admin-token', 'Bearer session'].includes(req.headers.authorization);
+  }
+  function hasAdminAuth(req) {
+    const role = e2eRole(req);
+    return role === 'admin' || req.headers.authorization === 'Bearer admin-token' || (req.headers.authorization === 'Bearer session' && role === 'admin');
+  }
   app.post('/api/5k-verde/admin/simulate-runners', (req, res) => {
-    if (req.headers.authorization !== 'Bearer admin-token') return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
+    if (!hasAdminAuth(req)) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
     return res.json({ ok: true, runners: 8 });
   });
   app.get('/api/5k-verde/field/runners', (req, res) => {
-    if (!['Bearer field-token', 'Bearer admin-token'].includes(req.headers.authorization)) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
+    if (!hasFieldAuth(req)) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
     return res.json({ ok: true, runners: [{ runnerId: 'A100', displayName: 'Ana Uno' }] });
   });
   const syncedDrafts = new Set();
@@ -77,7 +94,7 @@ function createFixtureApp() {
     { id: 'audit-1', createdAt: '2026-01-03T10:00:00.000Z', actorType: 'admin', action: 'event.correct', targetType: 'event', targetId: '42', summary: 'Admin corrected event #42', eventDate: '2026-01-03', url: '/5k-verde/results/2026-01-03/' },
   ];
   app.post('/api/5k-verde/field/events/sync', (req, res) => {
-    if (!['Bearer field-token', 'Bearer admin-token'].includes(req.headers.authorization)) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
+    if (!hasFieldAuth(req)) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
     const draftId = String(req.body?.draftId || '');
     const idempotent = syncedDrafts.has(draftId);
     syncedDrafts.add(draftId);
@@ -101,7 +118,7 @@ function createFixtureApp() {
     });
   });
   app.get('/api/5k-verde/admin/audit-logs', (req, res) => {
-    if (req.headers.authorization !== 'Bearer admin-token') return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
+    if (!hasAdminAuth(req)) return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
     return res.json({ ok: true, logs: auditLogs });
   });
   app.use('/vendor', express.static(path.join(ROOT, 'public', 'vendor')));
@@ -184,14 +201,10 @@ test('5K registration requires terms and shows RUNNER_ID_TAKEN error', async ({ 
 });
 
 test('5K event setup collapses into field mode with editable arrival fields and offline sync', async ({ page }) => {
+  await page.context().addCookies([{ name: 'e2e_role', value: 'volunteer', url: base }]);
   await page.goto(`${base}/5k-verde/admin`);
-  await expect(page.locator('#field-tools')).toBeHidden();
-  await expect(page.locator('#field-auth-card')).toBeVisible();
-  await expect(page.locator('#field-auth-form .vk-password-toggle')).toBeVisible();
-  await page.fill('#field-auth-form input[name="pin"]', '1234');
-  await page.click('#field-auth-form button[type="submit"]');
   await expect(page.locator('#field-auth-card')).toBeHidden();
-  await expect(page.locator('#field-session-role')).toContainText('voluntario');
+  await expect(page.locator('#field-session-role')).toContainText('Voluntario');
   await expect(page.locator('#field-tools')).toBeVisible();
   await expect(page.locator('#runners-cache-status')).toContainText('1 corredores en caché');
   await expect(page.locator('#draft-course')).toHaveValue('ciudad-real-playa-park');
@@ -268,9 +281,8 @@ test('5K event setup collapses into field mode with editable arrival fields and 
 });
 
 test('5K stopwatch shows split and links pending arrival to a runner', async ({ page }) => {
+  await page.context().addCookies([{ name: 'e2e_role', value: 'volunteer', url: base }]);
   await page.goto(`${base}/5k-verde/admin`);
-  await page.fill('#field-auth-form input[name="pin"]', '1234');
-  await page.click('#field-auth-form button[type="submit"]');
   await expect(page.locator('#field-tools')).toBeVisible();
   await expect(page.locator('#draft-course')).toHaveValue('ciudad-real-playa-park');
   await page.click('#event-accept');
@@ -311,17 +323,14 @@ test('5K stopwatch shows split and links pending arrival to a runner', async ({ 
   await page.click('#field-logout');
   await expect(page.locator('#field-auth-card')).toBeVisible();
   await expect(page.locator('#field-tools')).toBeHidden();
-  await expect(page.locator('#field-auth-form input[name="pin"]')).toHaveValue('');
-  await expect(page.locator('#field-auth-form .vk-password-toggle')).toHaveText('Mostrar');
+  await expect(page.locator('#field-login-link')).toBeVisible();
 });
 
 test('5K admin can select a course, simulate a completed event and submit it', async ({ page }) => {
+  await page.context().addCookies([{ name: 'e2e_role', value: 'admin', url: base }]);
   await page.goto(`${base}/5k-verde/admin`);
-  await expect(page.locator('#field-auth-card')).toBeVisible();
-  await page.fill('#field-auth-form input[name="pin"]', '9999');
-  await page.click('#field-auth-form button[type="submit"]');
   await expect(page.locator('#field-auth-card')).toBeHidden();
-  await expect(page.locator('#field-session-role')).toContainText('administrador');
+  await expect(page.locator('#field-session-role')).toContainText('Admin');
   await expect(page.locator('#field-tools')).toBeVisible();
   await expect(page.locator('#draft-course')).toHaveValue('ciudad-real-playa-park');
   await expect(page.locator('#tab-admin')).toBeVisible();
