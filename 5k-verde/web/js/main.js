@@ -2516,19 +2516,20 @@ async function loadAdminCourseSummary() {
     host.innerHTML = `
       <div class="vk-admin-course-summary-item">
         <span class="vk-admin-course-summary-label">Próxima quedada</span>
-        <span class="vk-admin-course-summary-value">${esc(fmtDateWithWeekday(nextDate))}<br><small>Estado: ${esc(statusText)}</small></span>
+        <span class="vk-admin-course-summary-value">${esc(fmtDateWithWeekday(nextDate))}</span>
+        <span class="vk-admin-course-summary-sub">Estado: ${esc(statusText)}</span>
       </div>
       <div class="vk-admin-course-summary-item">
         <span class="vk-admin-course-summary-label">Voluntarios asignados</span>
-        <span class="vk-admin-course-summary-value">${volunteersAssigned} <small>${volunteersAssigned === 1 ? 'voluntario' : 'voluntarios'}</small></span>
+        <span class="vk-admin-course-summary-value">${volunteersAssigned}<small>${volunteersAssigned === 1 ? 'voluntario' : 'voluntarios'}</small></span>
       </div>
       <div class="vk-admin-course-summary-item">
         <span class="vk-admin-course-summary-label">Participantes registrados</span>
-        <span class="vk-admin-course-summary-value">${participants} <small>${participants === 1 ? 'registrado' : 'registrados'}</small></span>
+        <span class="vk-admin-course-summary-value">${participants}<small>${participants === 1 ? 'registrado' : 'registrados'}</small></span>
       </div>
       <div class="vk-admin-course-summary-item">
         <span class="vk-admin-course-summary-label">Noticias publicadas</span>
-        <span class="vk-admin-course-summary-value">${publishedNews} <small>${publishedNews === 1 ? 'noticia' : 'noticias'}</small></span>
+        <span class="vk-admin-course-summary-value">${publishedNews}<small>${publishedNews === 1 ? 'noticia' : 'noticias'}</small></span>
       </div>`;
   } catch {
     host.innerHTML = '<p class="vk-help" style="margin:0;">No se pudo cargar el resumen del recorrido.</p>';
