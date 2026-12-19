@@ -24,10 +24,10 @@ export function createVolunteerRequestsRepo(Model = FiveKVerdeVolunteerRequest) 
         { upsert: true, new: true, setDefaultsOnInsert: true }
       );
     },
-    async setStatus(id, status, reviewedByRunnerId) {
+    async setStatus(id, status, reviewedByRunnerId, reviewNote = '') {
       return Model.findByIdAndUpdate(
         id,
-        { $set: { status, reviewedByRunnerId: reviewedByRunnerId || '', reviewedAt: new Date() } },
+        { $set: { status, reviewedByRunnerId: reviewedByRunnerId || '', reviewedAt: new Date(), reviewNote: String(reviewNote || '').trim().slice(0, 500) } },
         { new: true }
       );
     },

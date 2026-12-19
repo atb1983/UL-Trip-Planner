@@ -8675,6 +8675,7 @@ async function initVolunteerRequest() {
   let countsByDate = new Map();
   let assignedDates = new Set();
   let mineByDate = new Map();
+  let mineNoteByDate = new Map();
   let statusByDate = new Map();
   const myId = String(currentUser?.runnerId || '').trim().toLowerCase();
 
@@ -8682,6 +8683,7 @@ async function initVolunteerRequest() {
     countsByDate = new Map();
     assignedDates = new Set();
     mineByDate = new Map();
+    mineNoteByDate = new Map();
     statusByDate = new Map();
     try {
       const rosterData = await fetchJson(`/api/5k-verde/volunteer-roster?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
@@ -8698,7 +8700,9 @@ async function initVolunteerRequest() {
       const mine = await fetchJson(`/api/5k-verde/volunteer-requests/mine?courseSlug=${encodeURIComponent(currentCourseSlug())}`, { credentials: 'same-origin' });
       for (const r of (Array.isArray(mine?.requests) ? mine.requests : [])) {
         const key = String(r?.date || '').slice(0, 10);
-        if (key) mineByDate.set(key, String(r?.status || 'pending'));
+        if (!key) continue;
+        mineByDate.set(key, String(r?.status || 'pending'));
+        if (r?.reviewNote) mineNoteByDate.set(key, String(r.reviewNote));
       }
     } catch {}
     try {
@@ -8733,7 +8737,7 @@ async function initVolunteerRequest() {
     }).join('');
 
     if (mineHost) {
-      const items = dates.map((d) => ({ date: d, mine: mineByDate.get(d) || '', assigned: assignedDates.has(d) }))
+      const items = dates.map((d) => ({ date: d, mine: mineByDate.get(d) || '', reviewNote: mineNoteByDate.get(d) || '', assigned: assignedDates.has(d) }))
         .filter((x) => x.mine || x.assigned);
       mineHost.innerHTML = items.length
         ? `<p class="vk-help" style="margin:.25rem 0 .35rem;"><strong>Tu estado por quedada</strong></p><ul class="vk-list">${items.map((r) => {
@@ -8741,7 +8745,8 @@ async function initVolunteerRequest() {
             const canCancel = !!r.mine && r.mine !== 'accepted';
             const needsContact = r.mine === 'accepted';
             const contact = needsContact ? `<a class="vk-btn vk-btn--sm" href="/5k-verde/contact">Contactar organización</a>` : '';
-            return `<li style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;"><span>${esc(fmtDateWithWeekday(r.date))} — <span class="vk-badge">${esc(label)}</span></span>${canCancel ? `<button type="button" class="vk-btn vk-btn--sm" data-vol-request-cancel="${esc(r.date)}">Cancelar</button>` : ''}${contact}</li>`;
+            const note = r.reviewNote ? `<span class="vk-help" style="margin:0;">— ${esc(r.reviewNote)}</span>` : '';
+            return `<li style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;"><span>${esc(fmtDateWithWeekday(r.date))} — <span class="vk-badge">${esc(label)}</span></span>${note}${canCancel ? `<button type="button" class="vk-btn vk-btn--sm" data-vol-request-cancel="${esc(r.date)}">Cancelar</button>` : ''}${contact}</li>`;
           }).join('')}</ul>`
         : '';
     }
@@ -8859,19 +8864,32 @@ async function loadAdminVolunteerRequests() {
       else { if (!b) { b = document.createElement('span'); b.className = 'vk-tab-count'; dirTab.appendChild(b); } b.textContent = String(items.length); }
     }
     if (!items.length) { host.innerHTML = '<p class="vk-help">No hay solicitudes pendientes.</p>'; return; }
-    host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Fecha</th><th>Voluntario</th><th>Nota</th><th>Acciones</th></tr></thead><tbody>${items.map((r) => `<tr>
+    host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Fecha</th><th>Voluntario</th><th>Nota</th><th>Acciones</th></tr></thead><tbody>${items.map((r) => {
+      const email = String(r.email || '').trim();
+      const subject = encodeURIComponent(`5K La Vuelta Verde · Solicitud de voluntariado (${r.date || ''})`);
+      const body = encodeURIComponent(`Hola ${r.displayName || 'voluntario/a'},\n\nTe escribimos sobre tu solicitud para la quedada del ${r.date || ''}.\n\n`);
+      const mailto = email ? `mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}` : '';
+      return `<tr>
       <td data-label="Fecha">${esc(fmtDateWithWeekday(r.date))}</td>
-      <td data-label="Voluntario">${esc(r.displayName || r.runnerId || 'Voluntario')}</td>
+      <td data-label="Voluntario">${esc(r.displayName || r.runnerId || 'Voluntario')}${email ? `<div class="vk-help" style="margin:.15rem 0 0;"><a href="${esc(mailto)}">${esc(email)}</a></div>` : ''}</td>
       <td data-label="Nota">${esc(r.note || '—')}</td>
       <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;">
         <button class="vk-btn vk-btn--sm" type="button" data-vol-request-accept="${esc(r.id)}">Aceptar</button>
-        <button class="vk-btn vk-btn--sm vk-btn--danger-outline" type="button" data-vol-request-decline="${esc(r.id)}">Rechazar</button>
+        <button class="vk-btn vk-btn--sm vk-btn--danger-outline" type="button" data-vol-request-decline="${esc(r.id)}" data-vol-request-name="${esc(r.displayName || r.runnerId || 'Voluntario')}" data-vol-request-date="${esc(r.date || '')}" data-vol-request-email="${esc(email)}">Rechazar</button>
+        ${email ? `<a class="vk-btn vk-btn--sm" href="${esc(mailto)}">Contactar</a>` : ''}
       </div></td>
-    </tr>`).join('')}</tbody></table></div>`;
+    </tr>`;
+    }).join('')}</tbody></table></div>`;
     host.querySelectorAll('[data-vol-request-accept],[data-vol-request-decline]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.volRequestAccept || btn.dataset.volRequestDecline;
         const status = btn.dataset.volRequestAccept ? 'accepted' : 'declined';
+        let reviewNote = '';
+        if (status === 'declined') {
+          const entered = window.prompt('Motivo para el voluntario (opcional):', '');
+          if (entered === null) return;
+          reviewNote = entered;
+        }
         btn.disabled = true;
         try {
           const token2 = getFieldToken();
@@ -8879,7 +8897,7 @@ async function loadAdminVolunteerRequests() {
             method: 'PATCH',
             credentials: 'same-origin',
             headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': await getCsrf(), ...(token2 ? { Authorization: `Bearer ${token2}` } : {}) },
-            body: JSON.stringify({ status }),
+            body: JSON.stringify({ status, reviewNote }),
           });
           const data2 = await res2.json().catch(() => ({}));
           if (!res2.ok) throw new Error(data2.error || `HTTP ${res2.status}`);
