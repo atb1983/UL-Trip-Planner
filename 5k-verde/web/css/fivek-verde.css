@@ -3227,10 +3227,14 @@ html { -webkit-tap-highlight-color: transparent; }
 .vk-date-pill.is-ongoing { color:#1d5f3a; background:#eaf8ef; border-color:#cfe9d8; }
 .vk-field-label-row { display:flex; align-items:center; justify-content:space-between; gap:.5rem; flex-wrap:wrap; font-weight:600; font-size:.92rem; color:var(--ink); }
 .vk-edition-display { min-height:44px; display:flex; align-items:center; padding:.65rem .75rem; border:1px solid var(--line); border-radius:12px; background:var(--surface-soft); font-weight:700; }
-.vk-form-row { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:.75rem; align-items:end; }
+.vk-form-row { display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:.75rem; align-items:end; }
 .vk-form-row > .vk-field { min-width:0; }
 .vk-form-row .vk-role-picker,
 .vk-form-row .vk-role-picker-summary { width:100%; }
+.vk-form-row .vk-role-picker-summary { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width: 700px) {
+  .vk-form-row { grid-template-columns: 1fr; }
+}
 .vk-form-row--setup { align-items:end; }
 .vk-field--edition { max-width: 220px; }
 @media (max-width: 720px) { .vk-field--edition { max-width:none; } }
