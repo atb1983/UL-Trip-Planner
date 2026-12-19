@@ -9073,11 +9073,18 @@ async function loadAdminVolunteers() {
   const token = getFieldToken();
   host.innerHTML = '<p class="vk-help">Cargando…</p>';
   try {
-    const res = await fetch(`/api/5k-verde/admin/volunteers?courseSlug=${encodeURIComponent(adminCourseSlug())}`, {
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    });
+    const [res, rosterRes] = await Promise.all([
+      fetch(`/api/5k-verde/admin/volunteers?courseSlug=${encodeURIComponent(adminCourseSlug())}`, {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      }),
+      fetch(`/api/5k-verde/admin/volunteer-roster?courseSlug=${encodeURIComponent(adminCourseSlug())}`, {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      }).catch(() => null),
+    ]);
     const data = await res.json().catch(() => ({}));
+    const rosterData = rosterRes && rosterRes.ok ? await rosterRes.json().catch(() => ({})) : { dates: adminRosterDates || [] };
     if (res.status === 401 || data.error === 'UNAUTHORIZED') {
       host.innerHTML = adminRetryHtml('Sesión caducada. Vuelve a iniciar sesión como admin.', 'team');
       if (select) select.innerHTML = '<option value="">Inicia sesión como admin</option>';
@@ -9086,6 +9093,15 @@ async function loadAdminVolunteers() {
     }
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     adminVolunteers = Array.isArray(data.volunteers) ? data.volunteers : [];
+    const rosterDates = Array.isArray(rosterData?.dates) ? rosterData.dates : (adminRosterDates || []);
+    const assignCountByKey = new Map();
+    for (const d of rosterDates) {
+      for (const rv of (d.volunteers || [])) {
+        const key = String(rv.runnerId || rv.name || rv.displayName || '').trim().toLowerCase();
+        if (!key) continue;
+        assignCountByKey.set(key, (assignCountByKey.get(key) || 0) + 1);
+      }
+    }
     setAdminTabCount('roster', adminVolunteers.length);
     if (select) {
       select.innerHTML = !adminVolunteers.length
@@ -9107,6 +9123,17 @@ async function loadAdminVolunteers() {
       return { runnerId: '', name: val };
     };
 
+    const condenseRoles = (roleStr) => {
+      const all = ['Voluntario', 'Cronometrador', 'Escáner', 'Meta', 'Director de carrera', 'Revisión del recorrido'];
+      const parts = String(roleStr || 'Voluntario').split('/').map((s) => s.trim()).filter(Boolean);
+      if (!parts.length) return { text: 'Voluntario', full: 'Voluntario' };
+      const full = parts.join(' / ');
+      if (all.every((r) => parts.includes(r)) && parts.length === all.length) return { text: 'Todos', full };
+      const short = { 'Voluntario': 'Vol.', 'Cronometrador': 'Crono', 'Escáner': 'Escáner', 'Meta': 'Meta', 'Director de carrera': 'Director', 'Revisión del recorrido': 'Recorrido' };
+      if (parts.length <= 2) return { text: parts.map((p) => short[p] || p).join(' · '), full };
+      return { text: `${short[parts[0]] || parts[0]} +${parts.length - 1}`, full };
+    };
+
     const renderAddRow = () => `
       <tr class="vk-vol-row vk-vol-row--new">
         <td data-label="Voluntario">
@@ -9115,7 +9142,8 @@ async function loadAdminVolunteers() {
             <p class="vk-help" data-vol-new="lookup" style="margin:.15rem 0 0;"></p>
           </div>
         </td>
-        <td data-label="Rol preferido">${teamRolePickerHtml('vol-new', 'Voluntario')}</td>
+        <td data-label="Rol">${teamRolePickerHtml('vol-new', 'Voluntario')}</td>
+        <td data-label="Asignadas" class="vk-help">—</td>
         <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;"><button class="vk-btn vk-btn-primary vk-btn--sm" type="button" data-volunteer-create="1">Añadir</button></div></td>
       </tr>`;
 
@@ -9123,6 +9151,8 @@ async function loadAdminVolunteers() {
       const id = String(v.runnerId || '').trim();
       const name = String(v.name || '');
       const identity = id || name;
+      const assignKey = String(v.runnerId || v.name || v.publicName || '').trim().toLowerCase();
+      const assignCount = assignCountByKey.get(assignKey) || 0;
       return `
       <tr class="vk-vol-row vk-vol-row--editing" data-volunteer-row="${esc(v.id)}">
         <td data-label="Voluntario">
@@ -9131,7 +9161,8 @@ async function loadAdminVolunteers() {
             <p class="vk-help" data-vol-edit="lookup" style="margin:.15rem 0 0;"></p>
           </div>
         </td>
-        <td data-label="Rol preferido">${teamRolePickerHtml('vol-edit', v.defaultRole || 'Voluntario')}</td>
+        <td data-label="Rol">${teamRolePickerHtml('vol-edit', v.defaultRole || 'Voluntario')}</td>
+        <td data-label="Asignadas">${assignCount}</td>
         <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;"><button class="vk-btn vk-btn-primary vk-btn--sm" type="button" data-volunteer-save="${esc(v.id)}">Guardar</button><button class="vk-btn vk-btn--sm" type="button" data-volunteer-cancel-edit="1">Cancelar</button></div></td>
       </tr>`;
     };
@@ -9147,9 +9178,13 @@ async function loadAdminVolunteers() {
         : esc(label);
       const mailto = email ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('5K La Vuelta Verde · Voluntariado')}` : '';
       const metaHtml = (id && publicName) ? `<div class="vk-help" style="margin:.15rem 0 0;">${esc(id)}</div>` : '';
+      const role = condenseRoles(v.defaultRole || 'Voluntario');
+      const assignKey = String(v.runnerId || v.name || v.publicName || '').trim().toLowerCase();
+      const assignCount = assignCountByKey.get(assignKey) || 0;
       return `<tr class="vk-vol-row" data-volunteer-row="${esc(v.id)}">
       <td data-label="Voluntario">${nameHtml}${metaHtml}</td>
-      <td data-label="Rol preferido">${esc(v.defaultRole || 'Voluntario')}</td>
+      <td data-label="Rol"><span class="vk-role-compact" title="${esc(role.full)}">${esc(role.text)}</span></td>
+      <td data-label="Asignadas"><span class="vk-help" style="color:var(--ink);">${assignCount}</span></td>
       <td data-label="Acciones">
         <details class="vk-actions-menu">
           <summary class="vk-btn vk-btn--sm vk-actions-menu-btn" aria-label="Más acciones">⋯</summary>
@@ -9164,7 +9199,7 @@ async function loadAdminVolunteers() {
     };
 
     const rows = adminVolunteers.map((v) => (editingVolunteerId && editingVolunteerId === v.id) ? renderEditRow(v) : renderViewRow(v)).join('');
-    host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Voluntario</th><th scope="col">Rol preferido</th><th scope="col"><span class="vk-sr-only">Acciones</span></th></tr></thead><tbody>${rows}${renderAddRow()}</tbody></table></div>`;
+    host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Voluntario</th><th scope="col">Rol</th><th scope="col">Asignadas</th><th scope="col"><span class="vk-sr-only">Acciones</span></th></tr></thead><tbody>${rows}${renderAddRow()}</tbody></table></div>`;
 
     // Actions menus as popovers (fixed to avoid table overflow clipping)
     if (!window.__vkActionsMenuCloseBound) {
