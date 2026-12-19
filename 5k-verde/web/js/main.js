@@ -2725,14 +2725,17 @@ async function loadEventStatusChoices() {
     map.set(iso, { edition: null, label: fmtDateWithWeekday(iso), participants: 0, volunteers: 0, status: 'normal', pending: false });
   });
   try {
-    const [pubData, pendingRes, rosterData] = await Promise.all([
+    const upcoming = upcomingSaturdays(8).map(isoDate);
+    const [pubData, pendingRes, rosterData, attendanceData] = await Promise.all([
       fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(course)}`),
       fetchAdminPending(course),
       fetchJson(`/api/5k-verde/volunteer-roster?courseSlug=${encodeURIComponent(course)}`).catch(() => ({})),
+      fetchJson(`/api/5k-verde/admin/attendance/counts?courseSlug=${encodeURIComponent(course)}&dates=${encodeURIComponent(upcoming.join(','))}`).catch(() => ({})),
     ]);
     const events = Array.isArray(pubData.results) ? pubData.results : [];
     const pending = (pendingRes.status >= 200 && pendingRes.status < 300) ? (pendingRes.data.events || []) : [];
     const rosterDates = Array.isArray(rosterData?.dates) ? rosterData.dates : [];
+    const attendanceCounts = (attendanceData && typeof attendanceData.counts === 'object' && attendanceData.counts) ? attendanceData.counts : {};
     const volunteersByDate = new Map();
     for (const item of rosterDates) {
       const iso = String(item?.date || '').slice(0, 10);
@@ -2758,9 +2761,13 @@ async function loadEventStatusChoices() {
     pending.forEach((ev) => add(ev, true));
     events.forEach((ev) => add(ev, false));
 
-    // Apply volunteer counts.
+    // Apply volunteer/attendance counts.
     for (const [iso, prev] of map.entries()) {
-      if (prev) prev.volunteers = volunteersByDate.get(iso) || 0;
+      if (prev) {
+        prev.volunteers = volunteersByDate.get(iso) || 0;
+        const apuntados = Number(attendanceCounts[iso]) || 0;
+        if (apuntados > 0) prev.participants = apuntados;
+      }
     }
 
     const candidateEntries = [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-40);
@@ -2792,7 +2799,7 @@ async function loadEventStatusChoices() {
     const parts = [fmtDateWithWeekday(date)];
     if (info.edition) parts.push(`#${info.edition}`);
     parts.push(`${Number(info.volunteers) || 0} vol.`);
-    parts.push(`${Number(info.participants) || 0} participantes`);
+    parts.push(`${Number(info.participants) || 0} apuntados`);
     parts.push(statusLabel(info.status));
     if (info.pending) parts.push('pendiente');
     return `<option value="${esc(date)}" data-edition="${esc(info.edition || '')}">${esc(parts.join(' · '))}</option>`;
