@@ -8825,7 +8825,7 @@ function _runInit() {
   try { loadVolunteerRoster(); } catch (e) {}
   try { enhancePasswordToggles(); } catch (e) {}
   try { initCollapsibleSections(); } catch (e) {}
-  try { applyAuthUi(_spaAuthed === true); } catch (e) {}
+  try { updateAccountNav(); } catch (e) {}
 }
 
 function _updateNavCurrent(path) {
