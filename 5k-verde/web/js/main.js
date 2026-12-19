@@ -8944,6 +8944,7 @@ async function initVolunteerRequest() {
 let adminVolunteers = [];
 let adminRosterDates = [];
 let editingVolunteerId = '';
+let adminVolunteerAssignCounts = new Map();
 function volunteerLabel(v) { return v.runnerId ? `@${v.runnerId}` : (v.name || 'Voluntario'); }
 function resetVolunteerForm() {
   editingVolunteerId = '';
@@ -9102,43 +9103,48 @@ async function loadAdminVolunteerRequests() {
   }
 }
 
-async function loadAdminVolunteers() {
+async function loadAdminVolunteers({ refetch = true } = {}) {
   if (!(isAdminField() || isRaceDirectorField())) return;
   const host = $('admin-volunteer-list');
   const select = $('roster-volunteer');
   const accessSelect = $('field-access-volunteer');
   if (!host) return;
   const token = getFieldToken();
-  host.innerHTML = '<p class="vk-help">Cargando…</p>';
+  if (refetch) host.innerHTML = '<p class="vk-help">Cargando…</p>';
   try {
-    const [res, rosterRes] = await Promise.all([
-      fetch(`/api/5k-verde/admin/volunteers?courseSlug=${encodeURIComponent(adminCourseSlug())}`, {
-        credentials: 'same-origin',
-        headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      }),
-      fetch(`/api/5k-verde/admin/volunteer-roster?courseSlug=${encodeURIComponent(adminCourseSlug())}`, {
-        credentials: 'same-origin',
-        headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      }).catch(() => null),
-    ]);
-    const data = await res.json().catch(() => ({}));
-    const rosterData = rosterRes && rosterRes.ok ? await rosterRes.json().catch(() => ({})) : { dates: adminRosterDates || [] };
-    if (res.status === 401 || data.error === 'UNAUTHORIZED') {
-      host.innerHTML = adminRetryHtml('Sesión caducada. Vuelve a iniciar sesión como admin.', 'team');
-      if (select) select.innerHTML = '<option value="">Inicia sesión como admin</option>';
-      if (accessSelect) accessSelect.innerHTML = '<option value="">Inicia sesión como admin</option>';
-      return;
-    }
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-    adminVolunteers = Array.isArray(data.volunteers) ? data.volunteers : [];
-    const rosterDates = Array.isArray(rosterData?.dates) ? rosterData.dates : (adminRosterDates || []);
-    const assignCountByKey = new Map();
-    for (const d of rosterDates) {
-      for (const rv of (d.volunteers || [])) {
-        const key = String(rv.runnerId || rv.name || rv.displayName || '').trim().toLowerCase();
-        if (!key) continue;
-        assignCountByKey.set(key, (assignCountByKey.get(key) || 0) + 1);
+    let rosterDates = adminRosterDates || [];
+    let assignCountByKey = adminVolunteerAssignCounts || new Map();
+    if (refetch) {
+      const [res, rosterRes] = await Promise.all([
+        fetch(`/api/5k-verde/admin/volunteers?courseSlug=${encodeURIComponent(adminCourseSlug())}`, {
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        }),
+        fetch(`/api/5k-verde/admin/volunteer-roster?courseSlug=${encodeURIComponent(adminCourseSlug())}`, {
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        }).catch(() => null),
+      ]);
+      const data = await res.json().catch(() => ({}));
+      const rosterData = rosterRes && rosterRes.ok ? await rosterRes.json().catch(() => ({})) : { dates: adminRosterDates || [] };
+      if (res.status === 401 || data.error === 'UNAUTHORIZED') {
+        host.innerHTML = adminRetryHtml('Sesión caducada. Vuelve a iniciar sesión como admin.', 'team');
+        if (select) select.innerHTML = '<option value="">Inicia sesión como admin</option>';
+        if (accessSelect) accessSelect.innerHTML = '<option value="">Inicia sesión como admin</option>';
+        return;
       }
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      adminVolunteers = Array.isArray(data.volunteers) ? data.volunteers : [];
+      rosterDates = Array.isArray(rosterData?.dates) ? rosterData.dates : (adminRosterDates || []);
+      assignCountByKey = new Map();
+      for (const d of rosterDates) {
+        for (const rv of (d.volunteers || [])) {
+          const key = String(rv.runnerId || rv.name || rv.displayName || '').trim().toLowerCase();
+          if (!key) continue;
+          assignCountByKey.set(key, (assignCountByKey.get(key) || 0) + 1);
+        }
+      }
+      adminVolunteerAssignCounts = assignCountByKey;
     }
     setAdminTabCount('roster', adminVolunteers.length);
     if (select) {
@@ -9320,12 +9326,12 @@ async function loadAdminVolunteers() {
     host.querySelectorAll('[data-volunteer-edit]').forEach((btn) => btn.addEventListener('click', () => {
       editingVolunteerId = btn.getAttribute('data-volunteer-edit') || '';
       const msg = $('volunteer-msg'); if (msg) msg.textContent = '';
-      void loadAdminVolunteers();
+      void loadAdminVolunteers({ refetch: false });
     }));
     host.querySelectorAll('[data-volunteer-cancel-edit]').forEach((btn) => btn.addEventListener('click', () => {
       editingVolunteerId = '';
       const msg = $('volunteer-msg'); if (msg) msg.textContent = '';
-      void loadAdminVolunteers();
+      void loadAdminVolunteers({ refetch: false });
     }));
     host.querySelectorAll('[data-volunteer-delete]').forEach((btn) => btn.addEventListener('click', async () => {
       const id = btn.getAttribute('data-volunteer-delete');
