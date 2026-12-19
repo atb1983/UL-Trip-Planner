@@ -994,6 +994,9 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 }
 .vk-badge--pb { background: var(--warning-soft); color: var(--warning); border-color: var(--warning-line); }
 .vk-badge--first { background: var(--info-soft); color: var(--info); border-color: var(--info-line); }
+.vk-badge--pending { background: var(--info-soft); color: var(--info); border-color: var(--info-line); }
+.vk-badge--warning { background: var(--warning-soft); color: var(--warning); border-color: var(--warning-line); }
+.vk-badge--danger { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-line); }
 .vk-badge--milestone { background: none; border: 0; padding: 0; margin-left: .4rem; vertical-align: middle; display: inline-flex; align-items: center; justify-content: center; line-height: 1; color: #64748B; }
 .vk-milestone-svg { width: 32px; height: 32px; display: block; flex: 0 0 auto; }
 .vk-milestone--lg .vk-milestone-svg { width: 44px; height: 44px; }
@@ -3996,3 +3999,5 @@ tr.is-error td { background: color-mix(in srgb, var(--danger-soft) 72%, transpar
 
 /* volunteer request chip states */
 .vk-planner-chip.is-confirmed { border-color: var(--brand, #1f7a45); background: var(--brand-soft, #e9f7ef); }
+.vk-planner-chip.is-pending { border-color: var(--info-line, #bfdcff); background: var(--info-soft, #e7f3ff); color: var(--info, #0b5aa5); }
+.vk-planner-chip.is-pending .vk-planner-flag { color: var(--info, #0b5aa5); font-weight: 800; }
