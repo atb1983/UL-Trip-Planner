@@ -3850,6 +3850,14 @@ tr.is-error td { background: color-mix(in srgb, var(--danger-soft) 72%, transpar
   display: flex;
   align-items: center;
   gap: .5rem;
+  padding: .25rem .5rem;
+  margin: -.25rem -.5rem .25rem;
+  border-radius: 8px;
+  transition: background .15s;
+}
+.vk-collapsible > summary:hover,
+.vk-collapsible-grid > summary:hover {
+  background: var(--brand-soft, rgba(0,0,0,.05));
 }
 .vk-collapsible > summary::-webkit-details-marker,
 .vk-collapsible-grid > summary::-webkit-details-marker { display: none; }
