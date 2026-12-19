@@ -9093,14 +9093,22 @@ async function loadAdminVolunteers() {
     }
     const rows = adminVolunteers.map((v) => {
       const id = String(v.runnerId || '').trim();
-      const label = esc(volunteerLabel(v));
-      const nameCell = id
-        ? `<a href="/5k-verde/parkrunner/${encodeURIComponent(id)}/" target="_blank" rel="noopener noreferrer">${label}</a>`
-        : label;
+      const email = String(v.email || '').trim();
+      const publicName = String(v.publicName || '').trim();
+      const label = publicName || (id ? `@${id}` : (v.name || 'Voluntario'));
+      const profileHref = id ? `/5k-verde/parkrunner/${encodeURIComponent(id)}/` : '';
+      const nameHtml = profileHref
+        ? `<a href="${esc(profileHref)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`
+        : esc(label);
+      const mailto = email ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('5K La Vuelta Verde · Voluntariado')}` : '';
+      const metaParts = [];
+      if (id && publicName) metaParts.push(esc(id));
+      if (email) metaParts.push(`<a href="${esc(mailto)}">${esc(email)}</a>`);
+      const metaHtml = metaParts.length ? `<div class="vk-help" style="margin:.15rem 0 0;">${metaParts.join(' · ')}</div>` : '';
       return `<tr>
-      <td data-label="Voluntario">${nameCell}</td>
+      <td data-label="Voluntario">${nameHtml}${metaHtml}</td>
       <td data-label="Rol preferido">${esc(v.defaultRole || 'Voluntario')}</td>
-      <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;"><button class="vk-btn vk-btn--sm" type="button" data-volunteer-edit="${esc(v.id)}">Editar</button><button class="vk-btn vk-btn--danger-outline vk-btn--sm" type="button" data-volunteer-delete="${esc(v.id)}">Quitar</button></div></td>
+      <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;">${mailto ? `<a class="vk-btn vk-btn--sm" href="${esc(mailto)}">Contactar</a>` : ''}<button class="vk-btn vk-btn--sm" type="button" data-volunteer-edit="${esc(v.id)}">Editar</button><button class="vk-btn vk-btn--danger-outline vk-btn--sm" type="button" data-volunteer-delete="${esc(v.id)}">Quitar</button></div></td>
     </tr>`;
     }).join('');
     host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Voluntario</th><th scope="col">Rol preferido</th><th scope="col"><span class="vk-sr-only">Acciones</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
