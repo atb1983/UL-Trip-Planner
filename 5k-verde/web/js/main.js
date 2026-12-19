@@ -9500,7 +9500,10 @@ async function loadAdminRoster() {
         <div class="vk-roster-person">
           <span class="vk-roster-person-name">${nameHtml}${idHtml}</span>
           <span class="vk-roster-person-role">${esc(v.role || 'Voluntario')}</span>
-          <button class="vk-btn vk-btn--danger-outline vk-btn--sm" type="button" data-roster-delete="${esc(v.id)}">Quitar</button>
+          <div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;">
+            <button class="vk-btn vk-btn--sm" type="button" data-roster-assign="${esc(id)}" data-roster-assign-name="${esc(v.displayName || '')}">Editar</button>
+            <button class="vk-btn vk-btn--danger-outline vk-btn--sm" type="button" data-roster-delete="${esc(v.id)}">Quitar</button>
+          </div>
         </div>`;
       }).join('');
       return `<tr>
@@ -9510,6 +9513,21 @@ async function loadAdminRoster() {
     });
     host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Fecha</th><th scope="col">Voluntarios</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
     renderSelectedVolunteerAssignments();
+    host.querySelectorAll('[data-roster-assign]').forEach((btn) => btn.addEventListener('click', () => {
+      const runnerId = String(btn.getAttribute('data-roster-assign') || '').trim().toLowerCase();
+      const name = String(btn.getAttribute('data-roster-assign-name') || '').trim().toLowerCase();
+      const person = adminVolunteers.find((v) => String(v.runnerId || '').trim().toLowerCase() === runnerId && runnerId)
+        || adminVolunteers.find((v) => String(v.name || '').trim().toLowerCase() === name && name)
+        || adminVolunteers.find((v) => String(v.publicName || '').trim().toLowerCase() === name && name);
+      const sel = $('roster-volunteer');
+      if (person && sel) {
+        sel.value = person.id;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        sel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      toast('No se encontró a esta persona en el equipo. Añádela primero al Equipo Voluntario Permanente.');
+    }));
     host.querySelectorAll('[data-roster-delete]').forEach((btn) => btn.addEventListener('click', async () => {
       const id = btn.getAttribute('data-roster-delete');
       if (!id) return;
