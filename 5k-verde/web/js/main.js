@@ -9030,7 +9030,7 @@ async function loadAdminVolunteerRequests() {
       <td data-label="Voluntario"><span class="vk-inline-id">${nameHtml}${runnerId && displayName !== runnerId ? ` <span class="vk-help">(${esc(runnerId)})</span>` : ''}</span></td>
       <td data-label="Nota">${esc(r.note || '—')}</td>
       <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;">
-        <button class="vk-btn vk-btn--sm" type="button" data-vol-request-accept="${esc(r.id)}" data-vol-request-runnerid="${esc(runnerId)}">Aceptar</button>
+        <button class="vk-btn vk-btn--sm" type="button" data-vol-request-accept="${esc(r.id)}" data-vol-request-runnerid="${esc(runnerId)}" data-vol-request-date="${esc(r.date || '')}">Aceptar</button>
         <button class="vk-btn vk-btn--sm vk-btn--danger-outline" type="button" data-vol-request-decline="${esc(r.id)}" data-vol-request-name="${esc(r.displayName || r.runnerId || 'Voluntario')}" data-vol-request-date="${esc(r.date || '')}">Rechazar</button>
         ${email ? `<a class="vk-btn vk-btn--sm" href="${esc(mailto)}">Contactar</a>` : ''}
       </div></td>
@@ -9041,6 +9041,19 @@ async function loadAdminVolunteerRequests() {
         const id = btn.dataset.volRequestAccept || btn.dataset.volRequestDecline;
         const status = btn.dataset.volRequestAccept ? 'accepted' : 'declined';
         const runnerId = String(btn.dataset.volRequestRunnerid || '').trim();
+        const reqDate = String(btn.dataset.volRequestDate || '').trim();
+        if (status === 'accepted' && runnerId && reqDate) {
+          const already = (adminRosterDates || []).some((d) => String(d.date || '').slice(0, 10) === reqDate
+            && (d.volunteers || []).some((rv) => String(rv.runnerId || '').trim().toLowerCase() === runnerId.toLowerCase()));
+          if (already) {
+            const go = await showDialog({
+              title: 'Ya asignado',
+              message: `Este voluntario ya está asignado a ${fmtDateWithWeekday(reqDate)}. ¿Aceptar la solicitud igualmente?`,
+              confirmText: 'Aceptar igualmente',
+            });
+            if (!go) return;
+          }
+        }
         let reviewNote = '';
         if (status === 'declined') {
           const entered = window.prompt('Motivo para el voluntario (opcional):', '');
