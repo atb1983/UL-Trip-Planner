@@ -1368,6 +1368,13 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 .vk-vol-inline .vk-cell-input { width: 100%; max-width: 100%; }
 .vk-vol-row--new td, .vk-vol-row--editing td { vertical-align: top; }
 .vk-role-compact { display: inline-block; padding: .15rem .5rem; border-radius: 999px; background: var(--surface-muted); border: 1px solid var(--line); font-size: .8rem; color: var(--ink); white-space: nowrap; }
+.vk-roster-date-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .75rem; }
+.vk-roster-date-card { padding: .85rem .9rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-muted, #f8faf8); }
+.vk-roster-date-title { margin: 0; font-size: .98rem; color: var(--ink); }
+.vk-roster-people-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.vk-roster-person-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.vk-roster-person-row .vk-roster-name { font-weight: 600; color: var(--ink); }
+
 
 .vk-status-line { margin-top: 0.75rem; }
 .vk-publish-head { margin-bottom: 0.25rem; }
