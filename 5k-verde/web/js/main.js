@@ -8670,7 +8670,21 @@ async function initVolunteerRequest() {
   if (contactSection) contactSection.hidden = true;
 
   const dates = upcomingSaturdays(8).map(isoDate).filter((d) => d >= new Date().toISOString().slice(0, 10));
-  dateSel.innerHTML = dates.map((d) => `<option value="${esc(d)}">${esc(fmtDateWithWeekday(d))}</option>`).join('');
+  let countsByDate = new Map();
+  try {
+    const rosterData = await fetchJson(`/api/5k-verde/volunteer-roster?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
+    const rd = Array.isArray(rosterData?.dates) ? rosterData.dates : [];
+    for (const item of rd) {
+      const key = String(item?.date || '').slice(0, 10);
+      const vols = Array.isArray(item?.volunteers) ? item.volunteers : [];
+      if (key) countsByDate.set(key, vols.length);
+    }
+  } catch {}
+  dateSel.innerHTML = dates.map((d) => {
+    const count = countsByDate.get(d) || 0;
+    const suffix = count ? ` — ${count} voluntario${count === 1 ? '' : 's'}` : ' — sin voluntarios';
+    return `<option value="${esc(d)}">${esc(fmtDateWithWeekday(d))}${esc(suffix)}</option>`;
+  }).join('');
 
   async function loadMine() {
     if (!mineHost) return;
