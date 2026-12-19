@@ -1126,6 +1126,7 @@ export function createFieldRoutes(deps = {}) {
   });
   const volunteerRequestStatusSchema = z.object({
     status: z.enum(['accepted', 'declined']),
+    reviewNote: z.string().trim().max(500).optional().default(''),
   });
 
   router.get('/volunteer-requests/mine', requireFieldAuth, adminLimit, async (req, res) => {
@@ -1135,7 +1136,7 @@ export function createFieldRoutes(deps = {}) {
       if (!runnerId) return res.status(400).json({ ok: false, error: 'RUNNER_ID_REQUIRED' });
       const today = new Date().toISOString().slice(0, 10);
       const requests = await volunteerRequestsRepo.listMine(courseSlug, runnerId.toLowerCase(), today);
-      return res.json({ ok: true, requests: requests.map((r) => ({ id: String(r._id), date: r.date, status: r.status, note: r.note || '' })) });
+      return res.json({ ok: true, requests: requests.map((r) => ({ id: String(r._id), date: r.date, status: r.status, note: r.note || '', reviewNote: r.reviewNote || '' })) });
     } catch {
       return res.status(500).json({ ok: false, error: 'VOLUNTEER_REQUESTS_FAILED' });
     }
@@ -1191,7 +1192,20 @@ export function createFieldRoutes(deps = {}) {
       const courseSlug = String(req.query?.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
       const today = new Date().toISOString().slice(0, 10);
       const requests = await volunteerRequestsRepo.listPending(courseSlug, today);
-      return res.json({ ok: true, requests: requests.map((r) => ({ id: String(r._id), date: r.date, runnerId: r.runnerId || '', displayName: r.displayName || '', note: r.note || '', status: r.status, createdAt: r.createdAt })) });
+      const runnerIds = [...new Set(requests.map((r) => String(r.normalizedRunnerId || '').trim().toLowerCase()).filter(Boolean))];
+      const users = runnerIds.length ? await usersRepo.findByNormalizedRunnerIds(runnerIds, { runnerId: 1, email: 1, firstName: 1, lastName: 1 }) : [];
+      const emailById = new Map((Array.isArray(users) ? users : []).map((u) => [String(u.runnerId || '').toLowerCase(), String(u.email || '').trim()]));
+      return res.json({ ok: true, requests: requests.map((r) => ({
+        id: String(r._id),
+        date: r.date,
+        runnerId: r.runnerId || '',
+        displayName: r.displayName || '',
+        email: emailById.get(String(r.normalizedRunnerId || r.runnerId || '').toLowerCase()) || '',
+        note: r.note || '',
+        reviewNote: r.reviewNote || '',
+        status: r.status,
+        createdAt: r.createdAt,
+      })) });
     } catch {
       return res.status(500).json({ ok: false, error: 'VOLUNTEER_REQUESTS_FAILED' });
     }
@@ -1203,7 +1217,7 @@ export function createFieldRoutes(deps = {}) {
     const parsed = volunteerRequestStatusSchema.safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
     try {
-      const updated = await volunteerRequestsRepo.setStatus(parsedId.data, parsed.data.status, req.fivekField?.runnerId || '');
+      const updated = await volunteerRequestsRepo.setStatus(parsedId.data, parsed.data.status, req.fivekField?.runnerId || '', parsed.data.reviewNote || '');
       if (!updated) return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
       // When accepted, add to roster as generic "Voluntario" if not already present.
       if (parsed.data.status === 'accepted') {

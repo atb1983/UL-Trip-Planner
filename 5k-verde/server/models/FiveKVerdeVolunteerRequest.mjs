@@ -11,6 +11,7 @@ const schema = new mongoose.Schema({
   status: { type: String, enum: ['pending', 'accepted', 'declined'], default: 'pending', index: true },
   reviewedByRunnerId: { type: String, default: '', trim: true },
   reviewedAt: { type: Date, default: null },
+  reviewNote: { type: String, default: '', trim: true, maxlength: 500 },
 }, { timestamps: true });
 
 schema.index({ courseSlug: 1, date: 1, status: 1 });
