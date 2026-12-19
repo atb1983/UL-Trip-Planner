@@ -3954,7 +3954,7 @@ tr.is-error td { background: color-mix(in srgb, var(--danger-soft) 72%, transpar
   display: grid;
   place-items: center;
   border-radius: 18px;
-  background: linear-gradient(180deg, var(--brand-soft, #e9f7ef), #fff);
+  background: linear-gradient(180deg, var(--brand-soft, #e9f7ef), var(--surface, #fff));
   margin-bottom: .2rem;
 }
 .vk-vol-role h3 {
@@ -3968,6 +3968,12 @@ tr.is-error td { background: color-mix(in srgb, var(--danger-soft) 72%, transpar
   font-size: .8rem;
   line-height: 1.35;
   color: var(--ink-muted, #5e7468);
+}
+:root[data-theme="dark"] .vk-vol-role {
+  box-shadow: none;
+}
+:root[data-theme="dark"] .vk-vol-role-art {
+  background: linear-gradient(180deg, var(--brand-soft, #163328), var(--surface-2, #1a2922));
 }
 @media (max-width: 980px) {
   .vk-vol-roles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
