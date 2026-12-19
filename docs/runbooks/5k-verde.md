@@ -52,7 +52,7 @@ FIVEK_VERDE_AUDIT_RETENTION_DAYS=180
 ```
 
 Notes:
-- 5K Verde uses its own MongoDB database (`5k-verde` by default) on the same MongoDB deployment as Trip Dialed. It does not read or write Trip Dialed collections. `FIVEK_VERDE_MONGO_DB` overrides the database name.
+- 5K Verde uses its own MongoDB database (`5k-verde` by default). By default it connects using the main app Mongo URI; set `FIVEK_VERDE_MONGO_URI` to use a dedicated Mongo deployment for 5K Verde. It does not read or write Trip Dialed collections. `FIVEK_VERDE_MONGO_DB` overrides the database name.
 - `FIVEK_VERDE_ADMIN_EMAIL` is not read; use `FIVEK_VERDE_VOLUNTEER_EMAIL` (fallback: `ADMIN_EMAIL`).
 - Field/admin access uses a normal logged-in 5K Verde account with the appropriate role (volunteer, director, or admin). There is no PIN-based field login.
 - If `TURNSTILE_SECRET_KEY` or `TURNSTILE_SITE_KEY` is missing in production, register/forgot-password/volunteer fail closed. In local development, if the secret is set but `TURNSTILE_SITE_KEY` is missing, `/api/5k-verde/config` exposes Cloudflare's test site key (`1x00000000000000000000AA`) so the widget renders, and server verification is skipped for that half-configured development mode. Production requires both real keys.
