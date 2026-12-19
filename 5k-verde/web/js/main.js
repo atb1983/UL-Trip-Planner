@@ -2527,6 +2527,8 @@ async function loadAdminCourseSummary() {
     const volClass = volunteersAssigned === 0 ? (urgent ? ' is-danger' : ' is-warn') : '';
     const partClass = participants === 0 ? (urgent ? ' is-danger' : ' is-warn') : '';
 
+    const goingCount = plannedCount;
+    const goingClass = goingCount === 0 ? (urgent ? ' is-danger' : ' is-warn') : '';
     host.innerHTML = `
       <div class="vk-admin-course-summary-item">
         <span class="vk-admin-course-summary-label">Próxima quedada</span>
@@ -2537,13 +2539,9 @@ async function loadAdminCourseSummary() {
         <span class="vk-admin-course-summary-label">Voluntarios asignados</span>
         <span class="vk-admin-course-summary-value">${volunteersAssigned}<small>${volunteersAssigned === 1 ? 'voluntario' : 'voluntarios'}</small></span>
       </div>
-      <div class="vk-admin-course-summary-item">
-        <span class="vk-admin-course-summary-label">Apuntados (plan)</span>
-        <span class="vk-admin-course-summary-value">${plannedCount}<small>${plannedCount === 1 ? 'persona' : 'personas'}</small></span>
-      </div>
-      <div class="vk-admin-course-summary-item${partClass}">
-        <span class="vk-admin-course-summary-label">Participantes registrados</span>
-        <span class="vk-admin-course-summary-value">${participants}<small>${participants === 1 ? 'registrado' : 'registrados'}</small></span>
+      <div class="vk-admin-course-summary-item${goingClass}">
+        <span class="vk-admin-course-summary-label">Participantes apuntados</span>
+        <span class="vk-admin-course-summary-value">${goingCount}<small>${goingCount === 1 ? 'apuntado' : 'apuntados'}</small></span>
       </div>
       <div class="vk-admin-course-summary-item">
         <span class="vk-admin-course-summary-label">Noticias publicadas</span>
