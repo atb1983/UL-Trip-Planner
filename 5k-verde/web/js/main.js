@@ -8660,82 +8660,123 @@ async function loadVolunteerRoster() {
 async function initVolunteerRequest() {
   const section = $('volunteer-request-section');
   const form = $('volunteer-request-form');
-  const dateInput = $('volunteer-request-date');
   const datesHost = $('volunteer-request-dates');
   const mineHost = $('volunteer-request-mine');
   const msg = $('volunteer-request-msg');
   const contactSection = $('volunteer-contact-section');
-  if (!section || !form || !dateInput || !datesHost) return;
+  if (!section || !form || !datesHost) return;
   if (!currentUser?.isVolunteer) { section.hidden = true; if (contactSection) contactSection.hidden = false; return; }
   section.hidden = false;
   if (contactSection) contactSection.hidden = true;
 
   const dates = upcomingSaturdays(8).map(isoDate).filter((d) => d >= new Date().toISOString().slice(0, 10));
+  const selected = new Set();
   let countsByDate = new Map();
-  try {
-    const rosterData = await fetchJson(`/api/5k-verde/volunteer-roster?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
-    const rd = Array.isArray(rosterData?.dates) ? rosterData.dates : [];
-    for (const item of rd) {
-      const key = String(item?.date || '').slice(0, 10);
-      const vols = Array.isArray(item?.volunteers) ? item.volunteers : [];
-      if (key) countsByDate.set(key, vols.length);
-    }
-  } catch {}
-  const selectedDate = dateInput.value || dates[0] || '';
-  dateInput.value = selectedDate;
-  datesHost.innerHTML = dates.map((d) => {
-    const dt = new Date(d + 'T00:00:00');
-    const wd = dt.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '');
-    const mon = dt.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
-    const count = countsByDate.get(d) || 0;
-    const countLabel = count ? `${count} vol.` : '0 vol.';
-    const selected = d === dateInput.value;
-    return `<button type="button" class="vk-planner-chip${selected ? ' is-active' : ''}" data-vol-request-date="${esc(d)}" aria-pressed="${selected ? 'true' : 'false'}">
-      <span class="vk-planner-day">${esc(wd)}</span>
-      <span class="vk-planner-num">${dt.getDate()}</span>
-      <span class="vk-planner-mon">${esc(mon)}</span>
-      <span class="vk-planner-flag">${esc(countLabel)}</span>
-    </button>`;
-  }).join('');
-  datesHost.querySelectorAll('[data-vol-request-date]').forEach((btn) => btn.addEventListener('click', () => {
-    const d = String(btn.getAttribute('data-vol-request-date') || '');
-    dateInput.value = d;
-    datesHost.querySelectorAll('[data-vol-request-date]').forEach((b) => {
-      const on = b.getAttribute('data-vol-request-date') === d;
-      b.classList.toggle('is-active', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-  }));
+  let assignedDates = new Set();
+  let mineByDate = new Map();
+  let statusByDate = new Map();
+  const myId = String(currentUser?.runnerId || '').trim().toLowerCase();
 
-  async function loadMine() {
-    if (!mineHost) return;
+  async function loadData() {
+    countsByDate = new Map();
+    assignedDates = new Set();
+    mineByDate = new Map();
+    statusByDate = new Map();
     try {
-      const data = await fetchJson(`/api/5k-verde/volunteer-requests/mine?courseSlug=${encodeURIComponent(currentCourseSlug())}`, { credentials: 'same-origin' });
-      const items = Array.isArray(data.requests) ? data.requests : [];
-      mineHost.innerHTML = items.length
-        ? `<p class="vk-help" style="margin:.25rem 0 .35rem;"><strong>Mis solicitudes</strong></p><ul class="vk-list">${items.map((r) => `<li>${esc(fmtDateWithWeekday(r.date))} — <span class="vk-badge">${esc(r.status === 'accepted' ? 'Aceptada' : r.status === 'declined' ? 'Rechazada' : 'Pendiente')}</span></li>`).join('')}</ul>`
-        : '';
-    } catch { mineHost.innerHTML = ''; }
+      const rosterData = await fetchJson(`/api/5k-verde/volunteer-roster?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
+      const rd = Array.isArray(rosterData?.dates) ? rosterData.dates : [];
+      for (const item of rd) {
+        const key = String(item?.date || '').slice(0, 10);
+        const vols = Array.isArray(item?.volunteers) ? item.volunteers : [];
+        if (!key) continue;
+        countsByDate.set(key, vols.length);
+        if (myId && vols.some((v) => String(v?.runnerId || '').trim().toLowerCase() === myId)) assignedDates.add(key);
+      }
+    } catch {}
+    try {
+      const mine = await fetchJson(`/api/5k-verde/volunteer-requests/mine?courseSlug=${encodeURIComponent(currentCourseSlug())}`, { credentials: 'same-origin' });
+      for (const r of (Array.isArray(mine?.requests) ? mine.requests : [])) {
+        const key = String(r?.date || '').slice(0, 10);
+        if (key) mineByDate.set(key, String(r?.status || 'pending'));
+      }
+    } catch {}
+    try {
+      const st = await fetchJson(`/api/5k-verde/news?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
+      // no per-date status from this endpoint; keep best-effort empty
+      if (st?.status?.date) statusByDate.set(String(st.status.date).slice(0, 10), st.status);
+    } catch {}
   }
 
-  await loadMine();
+  function render() {
+    datesHost.innerHTML = dates.map((d) => {
+      const dt = new Date(d + 'T00:00:00');
+      const wd = dt.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '');
+      const mon = dt.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
+      const count = countsByDate.get(d) || 0;
+      const mine = mineByDate.get(d) || '';
+      const assigned = assignedDates.has(d);
+      const isSelected = selected.has(d);
+      const flags = [];
+      if (assigned) flags.push('Asignado');
+      else if (mine === 'accepted') flags.push('Aceptada');
+      else if (mine === 'pending') flags.push('Pendiente');
+      else if (mine === 'declined') flags.push('Rechazada');
+      flags.push(`${count} vol.`);
+      return `<button type="button" class="vk-planner-chip${isSelected ? ' is-active' : ''}${assigned || mine === 'accepted' ? ' is-confirmed' : ''}" data-vol-request-date="${esc(d)}" aria-pressed="${isSelected ? 'true' : 'false'}">
+        <span class="vk-planner-day">${esc(wd)}</span>
+        <span class="vk-planner-num">${dt.getDate()}</span>
+        <span class="vk-planner-mon">${esc(mon)}</span>
+        <span class="vk-planner-flag">${esc(flags.join(' · '))}</span>
+      </button>`;
+    }).join('');
+
+    if (mineHost) {
+      const items = dates.map((d) => ({ date: d, mine: mineByDate.get(d) || '', assigned: assignedDates.has(d) }))
+        .filter((x) => x.mine || x.assigned);
+      mineHost.innerHTML = items.length
+        ? `<p class="vk-help" style="margin:.25rem 0 .35rem;"><strong>Tu estado por quedada</strong></p><ul class="vk-list">${items.map((r) => {
+            const label = r.assigned ? 'Asignado' : (r.mine === 'accepted' ? 'Aceptada' : r.mine === 'declined' ? 'Rechazada' : 'Pendiente');
+            return `<li>${esc(fmtDateWithWeekday(r.date))} — <span class="vk-badge">${esc(label)}</span></li>`;
+          }).join('')}</ul>`
+        : '';
+    }
+  }
+
+  await loadData();
+  render();
+
+  datesHost.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-vol-request-date]');
+    if (!btn) return;
+    const d = String(btn.getAttribute('data-vol-request-date') || '');
+    if (!d) return;
+    // allow toggling selection; assigned/pending are still selectable to re-request/change? keep simple: toggle
+    if (selected.has(d)) selected.delete(d); else selected.add(d);
+    render();
+  });
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const picked = [...selected];
+    if (!picked.length) { if (msg) msg.textContent = 'Selecciona al menos una quedada.'; return; }
     if (msg) msg.textContent = 'Enviando…';
     try {
-      const selectedDate = String(dateInput.value || '').trim();
-      if (!selectedDate) { if (msg) msg.textContent = 'Selecciona una quedada.'; return; }
-      const res = await fetch('/api/5k-verde/volunteer-requests', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': await getCsrf() },
-        body: JSON.stringify({ courseSlug: currentCourseSlug(), date: selectedDate, note: $('volunteer-request-note')?.value || '' }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      if (msg) msg.textContent = 'Solicitud enviada. El equipo la revisará.';
-      const note = $('volunteer-request-note'); if (note) note.value = '';
-      await loadMine();
+      const note = $('volunteer-request-note')?.value || '';
+      for (const date of picked) {
+        const res = await fetch('/api/5k-verde/volunteer-requests', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': await getCsrf() },
+          body: JSON.stringify({ courseSlug: currentCourseSlug(), date, note }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      selected.clear();
+      if (msg) msg.textContent = picked.length === 1 ? 'Solicitud enviada. El equipo la revisará.' : `${picked.length} solicitudes enviadas. El equipo las revisará.`;
+      const noteEl = $('volunteer-request-note'); if (noteEl) noteEl.value = '';
+      await loadData();
+      render();
     } catch (err) {
       if (msg) msg.textContent = err?.message === 'VOLUNTEER_ONLY' ? 'Solo los voluntarios pueden solicitar quedadas.' : 'No se pudo enviar la solicitud.';
     }
