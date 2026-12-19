@@ -1168,6 +1168,20 @@ export function createFieldRoutes(deps = {}) {
     }
   });
 
+  router.delete('/volunteer-requests/mine', requireFieldAuth, adminLimit, async (req, res) => {
+    const parsed = volunteerRequestSchema.pick({ courseSlug: true, date: true }).safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    const courseSlug = parsed.data.courseSlug.trim().toLowerCase() || 'ciudad-real-playa-park';
+    const runnerId = String(req.fivekField?.runnerId || '').trim();
+    if (!runnerId) return res.status(400).json({ ok: false, error: 'RUNNER_ID_REQUIRED' });
+    try {
+      await volunteerRequestsRepo.deleteMine(courseSlug, parsed.data.date, runnerId.toLowerCase());
+      return res.json({ ok: true });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'VOLUNTEER_REQUEST_DELETE_FAILED' });
+    }
+  });
+
   router.get('/admin/volunteer-requests', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
     try {
       const courseSlug = String(req.query?.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
