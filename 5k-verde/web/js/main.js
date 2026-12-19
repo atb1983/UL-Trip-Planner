@@ -8792,6 +8792,8 @@ async function initVolunteerRequest() {
     mineByDate = new Map();
     mineNoteByDate = new Map();
     statusByDate = new Map();
+    clearFetchJsonCache('/api/5k-verde/volunteer-requests/mine');
+    clearFetchJsonCache('/api/5k-verde/volunteer-roster');
     try {
       const rosterData = await fetchJson(`/api/5k-verde/volunteer-roster?courseSlug=${encodeURIComponent(currentCourseSlug())}`);
       const rd = Array.isArray(rosterData?.dates) ? rosterData.dates : [];
@@ -8844,7 +8846,8 @@ async function initVolunteerRequest() {
     }).join('');
 
     if (mineHost) {
-      const items = dates.map((d) => ({ date: d, mine: mineByDate.get(d) || '', reviewNote: mineNoteByDate.get(d) || '', assigned: assignedDates.has(d) }))
+      const allDates = [...new Set([...dates, ...mineByDate.keys(), ...assignedDates])].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+      const items = allDates.map((d) => ({ date: d, mine: mineByDate.get(d) || '', reviewNote: mineNoteByDate.get(d) || '', assigned: assignedDates.has(d) }))
         .filter((x) => x.mine || x.assigned);
       mineHost.innerHTML = items.length
         ? `<p class="vk-help" style="margin:.25rem 0 .35rem;"><strong>Tu estado por quedada</strong></p><ul class="vk-list">${items.map((r) => {
