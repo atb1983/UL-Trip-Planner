@@ -3981,3 +3981,6 @@ tr.is-error td { background: color-mix(in srgb, var(--danger-soft) 72%, transpar
   .vk-vol-role { flex-direction: row; text-align: left; align-items: flex-start; gap: .75rem; }
   .vk-vol-role-art { width: 56px; height: 56px; flex: 0 0 auto; margin-bottom: 0; }
 }
+
+/* volunteer request chip states */
+.vk-planner-chip.is-confirmed { border-color: var(--brand, #1f7a45); background: var(--brand-soft, #e9f7ef); }
