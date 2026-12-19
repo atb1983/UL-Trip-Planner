@@ -9286,7 +9286,19 @@ async function loadAdminVolunteers() {
       const id = btn.getAttribute('data-volunteer-delete');
       const person = adminVolunteers.find((v) => v.id === id);
       if (!id) return;
-      const ok = await showDialog({ title: 'Quitar del equipo', message: `${person ? volunteerLabel(person) : 'Esta persona'} dejará de estar en el equipo. Sus asignaciones a fechas se mantienen.`, confirmText: 'Quitar', danger: true });
+      const key = String(person?.runnerId || person?.name || person?.publicName || '').trim().toLowerCase();
+      const assignedDates = (rosterDates || [])
+        .filter((d) => (d.volunteers || []).some((rv) => String(rv.runnerId || rv.name || rv.displayName || '').trim().toLowerCase() === key))
+        .map((d) => fmtDateWithWeekday(d.date));
+      const datesMsg = assignedDates.length
+        ? `\n\nFechas asignadas (${assignedDates.length}): ${assignedDates.join(', ')}.`
+        : '';
+      const ok = await showDialog({
+        title: 'Quitar del equipo',
+        message: `${person ? (person.publicName || volunteerLabel(person)) : 'Esta persona'} dejará de estar en el equipo.${datesMsg}\n\nLas asignaciones en el roster se mantienen (quítalas desde Roster futuro si hace falta).`,
+        confirmText: 'Quitar',
+        danger: true,
+      });
       if (!ok) return;
       try {
         btn.disabled = true;
