@@ -8847,6 +8847,7 @@ async function loadAdminVolunteerRequests() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     const items = Array.isArray(data.requests) ? data.requests : [];
+    setAdminTabCount('roster', items.length);
     if (!items.length) { host.innerHTML = '<p class="vk-help">No hay solicitudes pendientes.</p>'; return; }
     host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Fecha</th><th>Voluntario</th><th>Nota</th><th>Acciones</th></tr></thead><tbody>${items.map((r) => `<tr>
       <td data-label="Fecha">${esc(fmtDateWithWeekday(r.date))}</td>
