@@ -6813,11 +6813,16 @@ function bindField() {
   $('publish-export')?.addEventListener('click', async () => {
     const btn = $('publish-export');
     if (!btn || btn.disabled) return;
+    btn.closest('details')?.removeAttribute('open');
     const oldLabel = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Validando…';
     try { await exportResultsShare(); }
     finally { btn.disabled = false; btn.textContent = oldLabel; }
+  });
+  $('publish-print')?.addEventListener('click', (e) => {
+    e.target.closest('details')?.removeAttribute('open');
+    window.print();
   });
   $('publish-add-volunteer-qr')?.addEventListener('click', () => { void addVolunteerByQr(); });
   $('volunteer-add-toggle')?.addEventListener('click', () => {
