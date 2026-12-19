@@ -9208,7 +9208,6 @@ async function loadAdminVolunteers({ refetch = true } = {}) {
       }
       adminVolunteerAssignCounts = assignCountByKey;
     }
-    setAdminTabCount('roster', adminVolunteers.length);
     if (select) {
       select.innerHTML = !adminVolunteers.length
         ? '<option value="">Primero añade una persona al equipo</option>'
