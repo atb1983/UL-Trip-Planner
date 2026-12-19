@@ -2513,6 +2513,13 @@ async function loadAdminCourseSummary() {
     const matchEvent = [...pendingEvents, ...events].find((ev) => String(ev?.date || '').slice(0, 10) === nextDate && String(ev?.courseSlug || course) === String(course));
     const participants = Number(matchEvent?.finishersCount) || (Array.isArray(matchEvent?.finishers) ? matchEvent.finishers.length : 0);
 
+    // "Apuntados" (planner attendance intents) for next date.
+    let plannedCount = 0;
+    try {
+      const ac = await fetchJson(`/api/5k-verde/admin/attendance/counts?courseSlug=${encodeURIComponent(course)}&dates=${encodeURIComponent(nextDate)}`);
+      plannedCount = Number(ac?.counts?.[nextDate]) || 0;
+    } catch { /* optional */ }
+
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const nextD = new Date(`${nextDate}T00:00:00`);
     const diffDays = Math.round((nextD - today) / 86400000);
@@ -2529,6 +2536,10 @@ async function loadAdminCourseSummary() {
       <div class="vk-admin-course-summary-item${volClass}">
         <span class="vk-admin-course-summary-label">Voluntarios asignados</span>
         <span class="vk-admin-course-summary-value">${volunteersAssigned}<small>${volunteersAssigned === 1 ? 'voluntario' : 'voluntarios'}</small></span>
+      </div>
+      <div class="vk-admin-course-summary-item">
+        <span class="vk-admin-course-summary-label">Apuntados (plan)</span>
+        <span class="vk-admin-course-summary-value">${plannedCount}<small>${plannedCount === 1 ? 'persona' : 'personas'}</small></span>
       </div>
       <div class="vk-admin-course-summary-item${partClass}">
         <span class="vk-admin-course-summary-label">Participantes registrados</span>
@@ -8242,6 +8253,28 @@ function googleCalendarUrl(iso, course) {
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
+async function syncAttendanceIntent(courseSlug, date, method) {
+  const runnerId = String(currentUser?.runnerId || '').trim();
+  if (!runnerId) return;
+  try {
+    const csrf = await getCsrf().catch(() => '');
+    await fetch('/api/5k-verde/attendance' + (method === 'DELETE' ? '/mine' : ''), {
+      method,
+      credentials: 'same-origin',
+      headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) },
+      body: JSON.stringify({ courseSlug, date }),
+    }).catch(() => null);
+  } catch { /* best-effort */ }
+}
+async function loadAttendanceMine(courseSlug) {
+  const runnerId = String(currentUser?.runnerId || '').trim();
+  if (!runnerId) return null;
+  try {
+    const data = await fetchJson(`/api/5k-verde/attendance/mine?courseSlug=${encodeURIComponent(courseSlug)}`);
+    return Array.isArray(data?.dates) ? data.dates : [];
+  } catch { return null; }
+}
+
 function initPlanner() {
   const host = $('home-planner');
   if (!host) return;
@@ -8393,6 +8426,18 @@ function initPlanner() {
         }
       }),
     ]);
+    // Sync planner with server (logged-in users) so admin can see "Apuntados".
+    const mine = await loadAttendanceMine(courseSlug);
+    if (mine) {
+      const local = readPlanner(courseSlug).filter((iso) => /^\d{4}-\d{2}-\d{2}$/.test(iso));
+      const serverSet = new Set(mine);
+      const todayIso = isoDate(new Date());
+      for (const iso of local) {
+        if (!serverSet.has(iso) && iso >= todayIso) void syncAttendanceIntent(courseSlug, iso, 'POST');
+      }
+      const merged = [...new Set([...mine, ...local.filter((iso) => iso >= todayIso)])].sort();
+      writePlanner(merged, courseSlug);
+    }
     state.loading = false;
     render();
   };
@@ -8421,6 +8466,7 @@ function initPlanner() {
       const i = list.indexOf(iso);
       if (i >= 0) list.splice(i, 1); else list.push(iso);
       writePlanner(list);
+      void syncAttendanceIntent(state.courseSlug, iso, i >= 0 ? 'DELETE' : 'POST');
       render();
       return;
     }
@@ -8428,6 +8474,7 @@ function initPlanner() {
     if (removeBtn) {
       const iso = removeBtn.getAttribute('data-planner-remove');
       writePlanner(readPlanner().filter((x) => x !== iso));
+      void syncAttendanceIntent(state.courseSlug, iso, 'DELETE');
       render();
       return;
     }

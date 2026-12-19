@@ -15,6 +15,7 @@ import { newsRepo } from '../repositories/news.repo.mjs';
 import { volunteerRosterRepo } from '../repositories/volunteer-roster.repo.mjs';
 import { volunteerRepo } from '../repositories/volunteer.repo.mjs';
 import { volunteerRequestsRepo } from '../repositories/volunteer-requests.repo.mjs';
+import { attendanceRepo } from '../repositories/attendance.repo.mjs';
 import { buildRosterDates } from '../services/volunteer-roster.service.mjs';
 import { buildResultsReadyEmail } from '../services/email.service.mjs';
 import { FiveKVerdeEventStatus } from '../models/FiveKVerdeEventStatus.mjs';
@@ -1195,6 +1196,75 @@ export function createFieldRoutes(deps = {}) {
       return res.json({ ok: true });
     } catch {
       return res.status(500).json({ ok: false, error: 'VOLUNTEER_REQUEST_DELETE_FAILED' });
+    }
+  });
+
+  // Attendance intent ("Me apunto" / planner sync). Any logged-in user.
+  const attendanceSchema = z.object({
+    courseSlug: z.string().trim().min(1).max(80).optional().default('ciudad-real-playa-park'),
+    date: z.string().trim().refine(isValidCalendarDate, { message: 'INVALID_DATE' }),
+  });
+
+  router.get('/attendance/mine', requireFieldAuth, adminLimit, async (req, res) => {
+    try {
+      const courseSlug = String(req.query?.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
+      const runnerId = String(req.fivekField?.runnerId || '').trim();
+      if (!runnerId) return res.status(400).json({ ok: false, error: 'RUNNER_ID_REQUIRED' });
+      const today = new Date().toISOString().slice(0, 10);
+      const items = await attendanceRepo.listMine(courseSlug, runnerId.toLowerCase(), today);
+      return res.json({ ok: true, dates: items.map((r) => r.date) });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'ATTENDANCE_FAILED' });
+    }
+  });
+
+  router.post('/attendance', requireFieldAuth, adminLimit, async (req, res) => {
+    const parsed = attendanceSchema.safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    const courseSlug = parsed.data.courseSlug.trim().toLowerCase() || 'ciudad-real-playa-park';
+    const today = new Date().toISOString().slice(0, 10);
+    if (parsed.data.date < today) return res.status(400).json({ ok: false, error: 'PAST_DATE_NOT_ALLOWED' });
+    const runnerId = String(req.fivekField?.runnerId || '').trim();
+    if (!runnerId) return res.status(400).json({ ok: false, error: 'RUNNER_ID_REQUIRED' });
+    try {
+      const user = await usersRepo.findByNormalizedRunnerId(runnerId.toLowerCase(), { runnerId: 1, firstName: 1, lastName: 1 });
+      if (!user) return res.status(404).json({ ok: false, error: 'USER_NOT_FOUND' });
+      const displayName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim() || `@${user.runnerId || runnerId}`;
+      await attendanceRepo.upsert({
+        courseSlug,
+        date: parsed.data.date,
+        runnerId: String(user.runnerId || runnerId),
+        normalizedRunnerId: String(user.runnerId || runnerId).toLowerCase(),
+        displayName,
+      });
+      return res.status(201).json({ ok: true });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'ATTENDANCE_CREATE_FAILED' });
+    }
+  });
+
+  router.delete('/attendance/mine', requireFieldAuth, adminLimit, async (req, res) => {
+    const parsed = attendanceSchema.safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
+    const courseSlug = parsed.data.courseSlug.trim().toLowerCase() || 'ciudad-real-playa-park';
+    const runnerId = String(req.fivekField?.runnerId || '').trim();
+    if (!runnerId) return res.status(400).json({ ok: false, error: 'RUNNER_ID_REQUIRED' });
+    try {
+      await attendanceRepo.deleteMine(courseSlug, parsed.data.date, runnerId.toLowerCase());
+      return res.json({ ok: true });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'ATTENDANCE_DELETE_FAILED' });
+    }
+  });
+
+  router.get('/admin/attendance/counts', requireRaceDirectorFieldAuth, adminLimit, async (req, res) => {
+    try {
+      const courseSlug = String(req.query?.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
+      const dates = String(req.query?.dates || '').split(',').map((s) => s.trim().slice(0, 10)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 20);
+      const counts = await attendanceRepo.countByDates(courseSlug, dates);
+      return res.json({ ok: true, counts: Object.fromEntries(counts.entries()) });
+    } catch {
+      return res.status(500).json({ ok: false, error: 'ATTENDANCE_COUNTS_FAILED' });
     }
   });
 
