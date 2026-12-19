@@ -1808,8 +1808,8 @@ body.vk-dialog-open { overflow: hidden; }
 .vk-home-planner { margin-top: 0; }
 .vk-planner-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; flex-wrap: wrap; margin-bottom: .65rem; }
 .vk-planner-head .vk-eyebrow { margin-bottom: .2rem; }
-.vk-planner-strip { display: flex; gap: .5rem; overflow-x: auto; padding: .15rem 0 .35rem; -webkit-overflow-scrolling: touch; }
-.vk-planner-chip { appearance: none; flex: 0 0 auto; display: grid; justify-items: center; gap: .05rem; min-width: 58px; min-height: 74px; padding: .45rem .5rem; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.vk-planner-strip { display: flex; flex-wrap: wrap; gap: .65rem; padding: .2rem 0 .35rem; }
+.vk-planner-chip { appearance: none; flex: 0 0 auto; display: grid; justify-items: center; gap: .1rem; min-width: 72px; min-height: 82px; padding: .55rem .65rem; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
 .vk-planner-chip:hover { border-color: var(--brand); }
 .vk-planner-chip.is-active { background: var(--brand-fill); border-color: var(--brand-fill); color: var(--on-brand); }
 .vk-planner-day, .vk-planner-mon { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; opacity: .85; }
@@ -1922,7 +1922,7 @@ body.vk-dialog-open { overflow: hidden; }
 @media (max-width: 640px) {
   .vk-home-personal, .vk-home-planner { padding: .9rem .95rem; }
   .vk-planner-head .vk-section-title { font-size: 1rem; }
-  .vk-planner-chip { min-width: 48px; min-height: 60px; }
+  .vk-planner-chip { min-width: 58px; min-height: 66px; }
   .vk-planner-plan-row { align-items: flex-start; }
 }
 
@@ -2910,8 +2910,8 @@ html { -webkit-tap-highlight-color: transparent; }
   .vk-form .vk-actions .vk-btn, .vk-form button.vk-btn { width: 100%; }
   .vk-form .vk-actions { flex-direction: column; align-items: stretch; }
   .vk-form .vk-actions .vk-btn { flex: 1 1 auto; }
-  .vk-planner-strip { scroll-snap-type: x proximity; padding: .25rem .1rem .35rem; }
-  .vk-planner-chip { scroll-snap-align: start; min-width: 56px; min-height: 68px; }
+  .vk-planner-strip { padding: .25rem .1rem .35rem; gap: .55rem; }
+  .vk-planner-chip { min-width: 64px; min-height: 72px; }
   .vk-planner-alert { font-size: .84rem; padding: .5rem .6rem; }
   .vk-tabs { gap: .35rem; }
   .vk-tab { min-height: 40px; padding-inline: .75rem; }
