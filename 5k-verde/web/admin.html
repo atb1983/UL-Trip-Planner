@@ -326,8 +326,12 @@
             <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg></span>Estado de una quedada</h2>
             <p class="vk-help">Elige una quedada próxima o una fecha. Cada guardado añade una nueva entrada al historial.</p>
             <div class="vk-form">
-              <label>Elegir quedada o fecha<select id="event-status-pick"><option value="">Cargando fechas…</option></select></label>
-              <label>Fecha de la quedada<input id="event-status-date" type="date"></label>
+              <div class="vk-field">
+                <span class="vk-help" style="font-weight:700;color:var(--ink);">Quedada</span>
+                <div id="event-status-date-picker" class="vk-date-picker" aria-label="Próximas quedadas" style="margin-top:.35rem;"></div>
+                <select id="event-status-pick" hidden aria-hidden="true"><option value="">Cargando fechas…</option></select>
+              </div>
+              <label id="event-status-date-manual-wrap" hidden>Otra fecha<input id="event-status-date" type="date"></label>
               <label>Estado<select id="event-status-state"><option value="normal">Normal</option><option value="warning">Aviso</option><option value="cancelled">Cancelado</option></select></label>
               <label>Mensaje (opcional)<input id="event-status-message" maxlength="500" placeholder="Ej. Salida retrasada 10 min"></label>
               <div class="vk-actions"><button id="event-status-save" class="vk-btn" type="button"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>Guardar estado de la quedada</button></div>

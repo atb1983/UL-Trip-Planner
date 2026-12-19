@@ -2805,6 +2805,46 @@ async function loadEventStatusChoices() {
     return `<option value="${esc(date)}" data-edition="${esc(info.edition || '')}">${esc(parts.join(' · '))}</option>`;
   }).join('');
   if (current && map.has(current)) sel.value = current;
+  renderEventStatusDatePicker(entries, $('event-status-date')?.value || sel.value || '');
+}
+
+function renderEventStatusDatePicker(entries, selectedDate) {
+  const host = $('event-status-date-picker');
+  if (!host) return;
+  const expanded = host.dataset.expanded === '1';
+  const visible = expanded ? entries : entries.slice(0, 4);
+  const hiddenCount = Math.max(0, entries.length - visible.length);
+  const statusClass = (st) => st === 'cancelled' ? 'is-cancelled' : (st === 'warning' ? 'is-warning' : (st === 'ongoing' ? 'is-ongoing' : ''));
+  const statusPill = (st) => st === 'cancelled' ? '<span class="vk-date-pill is-cancelled">Cancelada</span>' : st === 'warning' ? '<span class="vk-date-pill is-warning">Aviso</span>' : st === 'ongoing' ? '<span class="vk-date-pill is-ongoing">En curso</span>' : '<span class="vk-date-pill is-ok">Normal</span>';
+  const showManual = !!(selectedDate && !entries.some(([d]) => d === selectedDate));
+  const renderBtn = ([date, info]) => {
+    const isSelected = date === selectedDate;
+    const volCount = Number(info.volunteers) || 0;
+    const going = Number(info.participants) || 0;
+    const meta = `${statusPill(info.status)}<span class="vk-date-pill ${volCount ? 'is-ok' : ''}">${volCount} vol.</span><span class="vk-date-pill">${going} apuntados</span>`;
+    return `<button type="button" class="vk-date-pick ${isSelected ? 'is-selected' : ''} ${statusClass(info.status)}" data-event-pick-date="${esc(date)}">
+      <span class="vk-date-pick-main"><span class="vk-date-pick-date">${esc(fmtDateWithWeekday(date))}</span></span>
+      <span class="vk-date-pick-meta">${meta}</span>
+    </button>`;
+  };
+  host.innerHTML = `<div class="vk-date-picker-head"><span class="vk-help" style="margin:0;font-weight:700;color:var(--ink);">Próximas quedadas</span><span class="vk-help" style="margin:0;">Toca una fecha</span></div>
+  <div class="vk-date-picker-list">${visible.map(renderBtn).join('')}
+    ${hiddenCount > 0 ? `<button type="button" class="vk-date-pick vk-date-pick--more" data-event-pick-more="1"><span class="vk-date-pick-main"><span class="vk-date-pick-date">Ver más fechas</span><span class="vk-date-picker-names">${hiddenCount} más</span></span></button>` : (entries.length > 4 ? `<button type="button" class="vk-date-pick vk-date-pick--more" data-event-pick-less="1"><span class="vk-date-pick-main"><span class="vk-date-pick-date">Ver menos</span></span></button>` : '')}
+    <button type="button" class="vk-date-pick vk-date-pick--other ${showManual ? 'is-selected' : ''}" data-event-pick-other="1"><span class="vk-date-pick-main"><span class="vk-date-pick-date">Otra fecha…</span><span class="vk-date-picker-names">Elegir en el calendario</span></span><span class="vk-date-pick-meta"><span class="vk-date-pill">Calendario</span></span></button>
+  </div>`;
+  host.querySelectorAll('[data-event-pick-date]').forEach((btn) => btn.addEventListener('click', () => {
+    const date = String(btn.getAttribute('data-event-pick-date') || '').slice(0, 10);
+    const input = $('event-status-date');
+    if (input) { input.value = date; input.dispatchEvent(new Event('change', { bubbles: true })); }
+    const manual = $('event-status-date-manual-wrap'); if (manual) manual.hidden = true;
+    renderEventStatusDatePicker(entries, date);
+  }));
+  host.querySelector('[data-event-pick-more]')?.addEventListener('click', () => { host.dataset.expanded = '1'; renderEventStatusDatePicker(entries, selectedDate); });
+  host.querySelector('[data-event-pick-less]')?.addEventListener('click', () => { host.dataset.expanded = '0'; renderEventStatusDatePicker(entries, selectedDate); });
+  host.querySelector('[data-event-pick-other]')?.addEventListener('click', () => {
+    const manual = $('event-status-date-manual-wrap'); if (manual) manual.hidden = false;
+    $('event-status-date')?.focus();
+  });
 }
 
 async function loadEventStatusForDate(date) {
@@ -7192,7 +7232,16 @@ function bindField() {
       pendingEvents.forEach((ev) => rows.push({ kind: 'pending', ev }));
       discardedEvents.forEach((ev) => rows.push({ kind: 'discarded', ev }));
       events.forEach((ev) => rows.push({ kind: 'published', ev }));
-      if (!rows.length) { host.innerHTML = '<p class="vk-help">No hay quedadas todavía.</p>'; return; }
+      const block = host.closest('#admin-published-block');
+      const filters = block?.querySelector('.vk-admin-list-filters');
+      const importBox = block?.querySelector('#admin-event-import');
+      if (!rows.length) {
+        if (filters) filters.hidden = true;
+        host.innerHTML = '<p class="vk-help">No hay quedadas publicadas ni pendientes.</p>';
+        return;
+      }
+      if (filters) filters.hidden = false;
+      if (importBox) importBox.hidden = false;
 
       const statusCell = (kind, ev) => kind === 'pending'
         ? '<span class="vk-recap-pill is-warn">Pendiente</span>'
