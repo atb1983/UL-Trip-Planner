@@ -1680,6 +1680,7 @@ function applyAuthUi(authed) {
 }
 async function updateAccountNav() {
   const link = document.querySelector('.vk-nav-account');
+  document.documentElement.dataset.auth = 'guest';
   try {
     await fetchCurrentUser();
     if (link) { link.href = '/5k-verde/me/'; link.textContent = 'Mi perfil'; }
