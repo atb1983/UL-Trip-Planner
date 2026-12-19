@@ -8737,7 +8737,7 @@ async function initVolunteerRequest() {
         .filter((x) => x.mine || x.assigned);
       mineHost.innerHTML = items.length
         ? `<p class="vk-help" style="margin:.25rem 0 .35rem;"><strong>Tu estado por quedada</strong></p><ul class="vk-list">${items.map((r) => {
-            const label = r.assigned ? 'Asignado' : (r.mine === 'accepted' ? 'Aceptada (retirada del equipo)' : r.mine === 'declined' ? 'Rechazada' : 'Pendiente');
+            const label = r.assigned ? 'Asignado' : (r.mine === 'accepted' ? 'Eliminada por el equipo' : r.mine === 'declined' ? 'Rechazada' : 'Pendiente');
             const canCancel = !!r.mine && r.mine !== 'accepted';
             const needsContact = r.mine === 'accepted';
             const contact = needsContact ? `<a class="vk-btn vk-btn--sm" href="/5k-verde/contact">Contactar organización</a>` : '';
