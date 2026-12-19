@@ -9012,11 +9012,11 @@ async function loadAdminVolunteerRequests() {
       const mailto = email ? `mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}` : '';
       return `<tr>
       <td data-label="Fecha">${esc(fmtDateWithWeekday(r.date))}</td>
-      <td data-label="Voluntario">${nameHtml}${runnerId && displayName !== runnerId ? `<div class="vk-help" style="margin:.15rem 0 0;">${esc(runnerId)}</div>` : ''}${email ? `<div class="vk-help" style="margin:.15rem 0 0;"><a href="${esc(mailto)}">${esc(email)}</a></div>` : ''}</td>
+      <td data-label="Voluntario">${nameHtml}${runnerId && displayName !== runnerId ? `<div class="vk-help" style="margin:.15rem 0 0;">${esc(runnerId)}</div>` : ''}</td>
       <td data-label="Nota">${esc(r.note || '—')}</td>
       <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;">
         <button class="vk-btn vk-btn--sm" type="button" data-vol-request-accept="${esc(r.id)}" data-vol-request-runnerid="${esc(runnerId)}">Aceptar</button>
-        <button class="vk-btn vk-btn--sm vk-btn--danger-outline" type="button" data-vol-request-decline="${esc(r.id)}" data-vol-request-name="${esc(r.displayName || r.runnerId || 'Voluntario')}" data-vol-request-date="${esc(r.date || '')}" data-vol-request-email="${esc(email)}">Rechazar</button>
+        <button class="vk-btn vk-btn--sm vk-btn--danger-outline" type="button" data-vol-request-decline="${esc(r.id)}" data-vol-request-name="${esc(r.displayName || r.runnerId || 'Voluntario')}" data-vol-request-date="${esc(r.date || '')}">Rechazar</button>
         ${email ? `<a class="vk-btn vk-btn--sm" href="${esc(mailto)}">Contactar</a>` : ''}
       </div></td>
     </tr>`;
