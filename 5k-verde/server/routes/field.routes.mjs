@@ -1175,6 +1175,10 @@ export function createFieldRoutes(deps = {}) {
     const runnerId = String(req.fivekField?.runnerId || '').trim();
     if (!runnerId) return res.status(400).json({ ok: false, error: 'RUNNER_ID_REQUIRED' });
     try {
+      const existing = await volunteerRequestsRepo.findMineOne?.(courseSlug, parsed.data.date, runnerId.toLowerCase());
+      if (existing?.status === 'accepted') {
+        return res.status(409).json({ ok: false, error: 'ACCEPTED_REQUEST_CONTACT_ADMIN' });
+      }
       await volunteerRequestsRepo.deleteMine(courseSlug, parsed.data.date, runnerId.toLowerCase());
       return res.json({ ok: true });
     } catch {
