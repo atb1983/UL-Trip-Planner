@@ -3192,6 +3192,9 @@ html { -webkit-tap-highlight-color: transparent; }
 .vk-roster-person-role { color: var(--muted); font-size: .85rem; }
 .vk-roster-person .vk-btn { margin-left: auto; }
 
+.vk-roster-date-repeat { color: var(--muted); font-size: .85em; }
+.vk-actions-cell { width: 1%; white-space: nowrap; text-align: right; }
+
 /* Volunteer checklist */
 .vk-checklist-grid { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:.25rem .75rem; }
 .vk-checklist-grid .vk-role-check { padding:.3rem 0; }
