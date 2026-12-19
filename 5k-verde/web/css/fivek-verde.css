@@ -1923,7 +1923,7 @@ body.vk-dialog-open { overflow: hidden; }
 @media (max-width: 640px) {
   .vk-home-personal, .vk-home-planner { padding: .9rem .95rem; }
   .vk-planner-head .vk-section-title { font-size: 1rem; }
-  .vk-planner-chip { flex-basis: 74px; width: 74px; min-height: 80px; }
+  .vk-planner-chip { flex: 1 0 74px; min-width: 74px; min-height: 80px; }
   .vk-planner-plan-row { align-items: flex-start; }
 }
 
@@ -2912,7 +2912,7 @@ html { -webkit-tap-highlight-color: transparent; }
   .vk-form .vk-actions { flex-direction: column; align-items: stretch; }
   .vk-form .vk-actions .vk-btn { flex: 1 1 auto; }
   .vk-planner-strip { gap: .55rem; }
-  .vk-planner-chip { flex-basis: 78px; width: 78px; min-height: 84px; }
+  .vk-planner-chip { flex: 1 0 78px; min-width: 78px; min-height: 84px; }
   .vk-planner-alert { font-size: .84rem; padding: .5rem .6rem; }
   .vk-tabs { gap: .35rem; }
   .vk-tab { min-height: 40px; padding-inline: .75rem; }
