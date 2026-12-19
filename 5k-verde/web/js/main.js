@@ -9099,12 +9099,19 @@ async function loadAdminVolunteers() {
         : `<option value="">Selecciona del equipo (opcional)…</option>${withId.map((v) => `<option value="${esc(v.runnerId)}">${esc(volunteerLabel(v))} · ${esc(v.defaultRole || 'Voluntario')}</option>`).join('')}`;
     }
 
+    const parseVolunteerIdentity = (raw) => {
+      const val = String(raw || '').trim();
+      if (!val) return { runnerId: '', name: '' };
+      // Runner IDs look like V166040 / A12345; names contain spaces or are longer words.
+      if (/^[A-Za-z]{1,4}\d{3,}$/i.test(val)) return { runnerId: val.toUpperCase(), name: '' };
+      return { runnerId: '', name: val };
+    };
+
     const renderAddRow = () => `
       <tr class="vk-vol-row vk-vol-row--new">
         <td data-label="Voluntario">
           <div class="vk-vol-inline">
-            <input class="vk-cell-input" data-vol-new="runnerId" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="ID (opcional) ej. V123456">
-            <input class="vk-cell-input" data-vol-new="name" type="text" maxlength="120" placeholder="Nombre visible (si no hay ID)">
+            <input class="vk-cell-input" data-vol-new="identity" type="text" maxlength="120" autocomplete="off" placeholder="ID (ej. V123456) o nombre">
             <p class="vk-help" data-vol-new="lookup" style="margin:.15rem 0 0;"></p>
           </div>
         </td>
@@ -9115,12 +9122,12 @@ async function loadAdminVolunteers() {
     const renderEditRow = (v) => {
       const id = String(v.runnerId || '').trim();
       const name = String(v.name || '');
+      const identity = id || name;
       return `
       <tr class="vk-vol-row vk-vol-row--editing" data-volunteer-row="${esc(v.id)}">
         <td data-label="Voluntario">
           <div class="vk-vol-inline">
-            <input class="vk-cell-input" data-vol-edit="runnerId" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" value="${esc(id)}" placeholder="ID (opcional)">
-            <input class="vk-cell-input" data-vol-edit="name" type="text" maxlength="120" value="${esc(name)}" placeholder="Nombre visible (si no hay ID)">
+            <input class="vk-cell-input" data-vol-edit="identity" type="text" maxlength="120" autocomplete="off" value="${esc(identity)}" placeholder="ID (ej. V123456) o nombre">
             <p class="vk-help" data-vol-edit="lookup" style="margin:.15rem 0 0;"></p>
           </div>
         </td>
@@ -9163,20 +9170,21 @@ async function loadAdminVolunteers() {
     host.querySelectorAll('[data-role-picker="vol-new"]').forEach((el) => bindInlineRolePicker(el, 'vol-new'));
     host.querySelectorAll('[data-role-picker="vol-edit"]').forEach((el) => bindInlineRolePicker(el, 'vol-edit'));
 
-    // Runner ID lookup for add row
-    const newIdInput = host.querySelector('[data-vol-new="runnerId"]');
+    // Runner ID lookup for add/edit row
+    const newIdInput = host.querySelector('[data-vol-new="identity"]');
     const newLookup = host.querySelector('[data-vol-new="lookup"]');
     let newLookupTimer = null;
     const doLookup = async (input, out) => {
-      const id = String(input?.value || '').trim();
+      const raw = String(input?.value || '').trim();
+      const { runnerId } = parseVolunteerIdentity(raw);
       if (!out) return;
-      if (!id) { out.textContent = ''; return; }
+      if (!runnerId) { out.textContent = ''; return; }
       out.textContent = 'Comprobando ID…';
       try {
-        const d = await fetchJson(`/api/5k-verde/parkrunner/${encodeURIComponent(id)}`);
+        const d = await fetchJson(`/api/5k-verde/parkrunner/${encodeURIComponent(runnerId)}`);
         const runner = d?.runner || {};
         const name = [runner.firstName, runner.lastName].filter(Boolean).join(' ').trim() || runner.displayName || '';
-        out.textContent = name ? `Encontrado: ${name} (${runner.runnerId || id})` : `Encontrado: ${runner.runnerId || id}`;
+        out.textContent = name ? `Encontrado: ${name} (${runner.runnerId || runnerId})` : `Encontrado: ${runner.runnerId || runnerId}`;
       } catch (e) {
         out.textContent = e?.status === 404 ? 'No existe ningún usuario con ese ID.' : 'No se pudo comprobar el ID ahora.';
       }
@@ -9184,7 +9192,7 @@ async function loadAdminVolunteers() {
     newIdInput?.addEventListener('input', () => { clearTimeout(newLookupTimer); if (newLookup) newLookup.textContent = ''; newLookupTimer = setTimeout(() => { void doLookup(newIdInput, newLookup); }, 350); });
     newIdInput?.addEventListener('blur', () => { clearTimeout(newLookupTimer); void doLookup(newIdInput, newLookup); });
 
-    const editIdInput = host.querySelector('[data-vol-edit="runnerId"]');
+    const editIdInput = host.querySelector('[data-vol-edit="identity"]');
     const editLookup = host.querySelector('[data-vol-edit="lookup"]');
     let editLookupTimer = null;
     editIdInput?.addEventListener('input', () => { clearTimeout(editLookupTimer); if (editLookup) editLookup.textContent = ''; editLookupTimer = setTimeout(() => { void doLookup(editIdInput, editLookup); }, 350); });
@@ -9254,8 +9262,8 @@ async function loadAdminVolunteers() {
 
     host.querySelector('[data-volunteer-create]')?.addEventListener('click', async (e) => {
       const row = e.currentTarget.closest('tr');
-      const runnerId = String(row?.querySelector('[data-vol-new="runnerId"]')?.value || '').trim();
-      const name = String(row?.querySelector('[data-vol-new="name"]')?.value || '').trim();
+      const identity = String(row?.querySelector('[data-vol-new="identity"]')?.value || '').trim();
+      const { runnerId, name } = parseVolunteerIdentity(identity);
       const picker = row?.querySelector('[data-role-picker="vol-new"]');
       const defaultRole = picker ? readRolePicker(picker, 'vol-new') : 'Voluntario';
       await saveVolunteer({ id: '', runnerId, name, defaultRole, btn: e.currentTarget });
@@ -9264,8 +9272,8 @@ async function loadAdminVolunteers() {
     host.querySelectorAll('[data-volunteer-save]').forEach((btn) => btn.addEventListener('click', async () => {
       const id = btn.getAttribute('data-volunteer-save') || '';
       const row = btn.closest('tr');
-      const runnerId = String(row?.querySelector('[data-vol-edit="runnerId"]')?.value || '').trim();
-      const name = String(row?.querySelector('[data-vol-edit="name"]')?.value || '').trim();
+      const identity = String(row?.querySelector('[data-vol-edit="identity"]')?.value || '').trim();
+      const { runnerId, name } = parseVolunteerIdentity(identity);
       const picker = row?.querySelector('[data-role-picker="vol-edit"]');
       const defaultRole = picker ? readRolePicker(picker, 'vol-edit') : 'Voluntario';
       await saveVolunteer({ id, runnerId, name, defaultRole, btn });
