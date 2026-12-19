@@ -1373,6 +1373,7 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 .vk-actions-menu-item--danger { color: var(--danger); }
 .vk-vol-inline { display: grid; gap: .35rem; }
 .vk-vol-inline .vk-cell-input { width: 100%; max-width: 100%; }
+.vk-vol-inline .vk-help:empty { display: none; }
 .vk-vol-row--new td, .vk-vol-row--editing td { vertical-align: middle; }
 .vk-vol-row td { vertical-align: middle; }
 .vk-role-compact { display: inline-block; padding: .15rem .5rem; border-radius: 999px; background: var(--surface-muted); border: 1px solid var(--line); font-size: .8rem; color: var(--ink); white-space: nowrap; }
