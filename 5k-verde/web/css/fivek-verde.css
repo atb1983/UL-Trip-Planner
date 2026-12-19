@@ -3343,9 +3343,9 @@ tr.is-warning td { background: rgba(255, 247, 230, 0.7); }
   margin-left: .35rem;
   padding: 0 .4rem;
   border-radius: 999px;
-  background: var(--danger-soft);
-  color: var(--danger);
-  border: 1px solid var(--danger-line);
+  background: #dc2626;
+  color: #fff;
+  border: 1px solid #dc2626;
   font-size: .68rem;
   font-weight: 800;
   line-height: 1;
