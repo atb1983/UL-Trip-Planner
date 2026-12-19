@@ -1690,16 +1690,19 @@ function applyAuthUi(authed) {
   }
   // Guests see every nav link inline (no "Más" dropdown), so force the details open.
   document.querySelectorAll('.vk-nav-more').forEach((d) => { d.open = !authed; });
-  // Admin link in desktop header for logged-in users with isAdmin=true.
+  // Field/admin link in desktop header for logged-in users with staff roles.
   const nav = document.querySelector('.vk-nav');
   if (nav) {
     let adminLink = nav.querySelector('a[data-admin-link]');
     const morePanel = nav.querySelector('.vk-nav-more-panel');
-    if (authed && currentUser?.isAdmin === true) {
+    const isAdmin = authed && currentUser?.isAdmin === true;
+    const isDirector = authed && currentUser?.isRaceDirector === true && !isAdmin;
+    const isVolunteer = authed && currentUser?.isVolunteer === true && !isAdmin && !isDirector;
+    const staffLabel = isAdmin ? 'Panel de equipo' : isDirector ? 'Panel de carrera' : isVolunteer ? 'Modo campo' : '';
+    if (staffLabel) {
       if (!adminLink) {
         adminLink = document.createElement('a');
         adminLink.href = '/5k-verde/admin';
-        adminLink.textContent = 'Panel de equipo';
         adminLink.dataset.adminLink = '1';
         if (location.pathname.startsWith('/5k-verde/admin')) adminLink.setAttribute('aria-current', 'page');
         if (morePanel) morePanel.appendChild(adminLink);
@@ -1708,6 +1711,7 @@ function applyAuthUi(authed) {
           if (account) nav.insertBefore(adminLink, account); else nav.appendChild(adminLink);
         }
       }
+      adminLink.textContent = staffLabel;
     } else if (adminLink) {
       adminLink.remove();
     }
@@ -1830,7 +1834,16 @@ async function loadProfile() {
     const pub = $('profile-public-link');
     if (pub && u.runnerId) pub.href = `/5k-verde/parkrunner/${encodeURIComponent(u.runnerId)}/`;
     const adminCta = $('profile-admin-link');
-    if (adminCta) adminCta.hidden = u.isAdmin !== true;
+    if (adminCta) {
+      const isAdmin = u.isAdmin === true;
+      const isDirector = u.isRaceDirector === true && !isAdmin;
+      const isVolunteer = u.isVolunteer === true && !isAdmin && !isDirector;
+      const ctaLabel = isAdmin ? 'Entrar en modo admin' : isDirector ? 'Entrar en modo director' : isVolunteer ? 'Entrar en modo campo' : '';
+      adminCta.hidden = !ctaLabel;
+      if (ctaLabel) {
+        adminCta.innerHTML = `<svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg>${esc(ctaLabel)}`;
+      }
+    }
 
     const ms = $('profile-milestone');
     let profileRunMs = null;
