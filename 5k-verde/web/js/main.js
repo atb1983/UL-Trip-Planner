@@ -8993,7 +8993,7 @@ async function loadAdminVolunteerRequests() {
       <td data-label="Voluntario">${nameHtml}${runnerId && displayName !== runnerId ? `<div class="vk-help" style="margin:.15rem 0 0;">${esc(runnerId)}</div>` : ''}${email ? `<div class="vk-help" style="margin:.15rem 0 0;"><a href="${esc(mailto)}">${esc(email)}</a></div>` : ''}</td>
       <td data-label="Nota">${esc(r.note || '—')}</td>
       <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;">
-        <button class="vk-btn vk-btn--sm" type="button" data-vol-request-accept="${esc(r.id)}">Aceptar</button>
+        <button class="vk-btn vk-btn--sm" type="button" data-vol-request-accept="${esc(r.id)}" data-vol-request-runnerid="${esc(runnerId)}">Aceptar</button>
         <button class="vk-btn vk-btn--sm vk-btn--danger-outline" type="button" data-vol-request-decline="${esc(r.id)}" data-vol-request-name="${esc(r.displayName || r.runnerId || 'Voluntario')}" data-vol-request-date="${esc(r.date || '')}" data-vol-request-email="${esc(email)}">Rechazar</button>
         ${email ? `<a class="vk-btn vk-btn--sm" href="${esc(mailto)}">Contactar</a>` : ''}
       </div></td>
@@ -9003,6 +9003,7 @@ async function loadAdminVolunteerRequests() {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.volRequestAccept || btn.dataset.volRequestDecline;
         const status = btn.dataset.volRequestAccept ? 'accepted' : 'declined';
+        const runnerId = String(btn.dataset.volRequestRunnerid || '').trim();
         let reviewNote = '';
         if (status === 'declined') {
           const entered = window.prompt('Motivo para el voluntario (opcional):', '');
@@ -9012,14 +9013,31 @@ async function loadAdminVolunteerRequests() {
         btn.disabled = true;
         try {
           const token2 = getFieldToken();
+          const csrf = await getCsrf();
           const res2 = await fetch(`/api/5k-verde/admin/volunteer-requests/${encodeURIComponent(id)}`, {
             method: 'PATCH',
             credentials: 'same-origin',
-            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': await getCsrf(), ...(token2 ? { Authorization: `Bearer ${token2}` } : {}) },
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, ...(token2 ? { Authorization: `Bearer ${token2}` } : {}) },
             body: JSON.stringify({ status, reviewNote }),
           });
           const data2 = await res2.json().catch(() => ({}));
           if (!res2.ok) throw new Error(data2.error || `HTTP ${res2.status}`);
+
+          // Defensive: ensure accepted volunteer exists in team (dedupe-safe).
+          if (status === 'accepted' && runnerId) {
+            try {
+              const addRes = await fetch('/api/5k-verde/admin/volunteers', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, ...(token2 ? { Authorization: `Bearer ${token2}` } : {}) },
+                body: JSON.stringify({ courseSlug: adminCourseSlug(), runnerId, defaultRole: 'Voluntario' }),
+              });
+              if (!addRes.ok && addRes.status !== 409) {
+                // ignore; backend accept may already have added it
+              }
+            } catch { /* ignore */ }
+          }
+
           await loadAdminVolunteerRequests();
           if (status === 'accepted') { void loadAdminRoster(); void loadAdminVolunteers(); }
         } catch {
