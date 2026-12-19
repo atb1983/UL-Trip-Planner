@@ -2550,10 +2550,12 @@ body:not(.vk-dialog-open) { overflow-y: auto; overflow-x: clip; }
   .vk-field-settings { display: none !important; }
 }
 
-/* Desktop header: group secondary links under "Más" for logged-in users */
-.vk-nav-more { display: contents; }
-.vk-nav-more-btn { display: none !important; }
-.vk-nav-more-panel { display: contents !important; }
+/* Desktop header: group secondary links under "Más" for logged-in users.
+   Guest mode shows every link inline. Scope these to guests so they never
+   override the logged-in dropdown ("Más" button must stay visible). */
+html:not([data-auth="user"]) .vk-nav-more { display: contents; }
+html:not([data-auth="user"]) .vk-nav-more-btn { display: none !important; }
+html:not([data-auth="user"]) .vk-nav-more-panel { display: contents !important; }
 html[data-auth="user"] .vk-nav-more { display: block; position: relative; }
 html[data-auth="user"] .vk-nav-more-btn {
   display: inline-flex; align-items: center; gap: .2rem; list-style: none; cursor: pointer;
@@ -3801,7 +3803,7 @@ tr.is-error td { background: color-mix(in srgb, var(--danger-soft) 72%, transpar
 /* About page: how-it-works step illustrations */
 .vk-faq > div { display: flex; flex-direction: column; gap: .15rem; }
 .vk-step-art { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto .55rem; flex: 0 0 auto; }
-.vk-section-art { display: block; float: right; width: 80px; height: auto; margin: 0 0 .5rem .75rem; opacity: .6; }
+.vk-section-art { display: block; float: right; width: 104px; height: auto; margin: 0 0 .6rem .9rem; opacity: .75; }
 .vk-step-art .a-frame { fill: var(--surface); stroke: var(--line); stroke-width: 2; }
 .vk-step-art .a-soft { fill: var(--brand-soft); }
 .vk-step-art .a-sky-soft { fill: var(--sky-soft); }
@@ -3831,6 +3833,9 @@ tr.is-error td { background: color-mix(in srgb, var(--danger-soft) 72%, transpar
 .vk-section-art .a-muted-fill { fill: var(--line-strong); }
 .vk-section-art .a-onbrand-fill { fill: var(--on-brand); }
 .vk-section-art .a-onbrand-line { fill: none; stroke: var(--on-brand); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.vk-section-art .a-brand-line { fill: none; stroke: var(--brand); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.vk-section-art .a-sky-line { fill: none; stroke: var(--sky); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.vk-section-art .a-sun-line { fill: none; stroke: var(--sun); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .vk-section-art .a-brand-stroke { fill: none; stroke: var(--brand); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
 .vk-section-art .a-ink-line { fill: none; stroke: var(--text); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
 .vk-section-art .a-muted-line { fill: none; stroke: var(--line-strong); stroke-width: 3; stroke-linecap: round; }
