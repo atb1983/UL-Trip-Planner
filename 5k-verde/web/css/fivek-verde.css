@@ -264,7 +264,21 @@ a:hover { color: var(--green-950); }
 /* Mobile bottom nav (small screens only) */
 .vk-bottom-nav { display: none; }
 .vk-more-sheet { display: none; }
-.vk-event-summary-toggle { display: none; }
+.vk-event-summary-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: .75rem; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.vk-event-summary-toggle-main { min-width: 0; display:flex; align-items:baseline; gap:.5rem; flex-wrap:wrap; }
+.vk-event-summary-toggle-title { font-size: .95rem; font-weight: 800; color: var(--green-950); }
+.vk-event-summary-toggle-meta { font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vk-event-summary-toggle-icon { flex: 0 0 auto; width: 18px; height: 18px; transition: transform .15s ease; }
+#event-setup-card.is-collapsed .vk-event-summary-toggle-icon { transform: rotate(-90deg); }
+#event-setup-card:not(.is-collapsed) .vk-event-summary-toggle-meta { opacity:.75; }
+#event-setup-card.is-collapsed #event-setup-summary > #event-summary-text,
+#event-setup-card.is-collapsed #event-setup-summary > .vk-actions { display: none !important; }
+#event-setup-card #event-summary-text { margin-top: .4rem; }
+#event-setup-card #event-summary-text .vk-event-main { display:block; font-size:.88rem; margin-bottom:.35rem; }
+#event-setup-card #event-summary-text .vk-event-recap { gap: .35rem; margin-top: 0; }
+#event-setup-card .vk-recap-pill { padding: .25rem .55rem; font-size: .76rem; }
+#event-setup-card #event-setup-summary > .vk-actions { margin-top: .6rem; gap: .4rem; }
+#event-setup-card #event-setup-summary > .vk-actions .vk-btn { padding: .45rem .7rem; font-size: .84rem; }
 
 /* Stroke icons */
 .vk-icon {
@@ -1782,15 +1796,7 @@ body.vk-dialog-open { overflow: hidden; }
   .vk-header #field-logout .vk-icon { width: 18px; height: 18px; }
   #event-setup-card.is-collapsed { padding: .7rem .9rem; }
   #event-setup-card.is-collapsed #event-setup-summary > .vk-section-title,
-  #event-setup-card.is-collapsed #event-setup-summary > #event-summary-text,
-  #event-setup-card.is-collapsed #event-setup-summary > .vk-actions { display: none !important; }
-  #event-setup-card .vk-event-summary-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: .75rem; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: left; }
-  #event-setup-card .vk-event-summary-toggle-main { min-width: 0; }
-  #event-setup-card .vk-event-summary-toggle-title { display: block; font-size: .95rem; font-weight: 800; color: var(--green-950); }
-  #event-setup-card .vk-event-summary-toggle-meta { display: block; font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: .15rem; }
-  #event-setup-card .vk-event-summary-toggle-icon { flex: 0 0 auto; width: 18px; height: 18px; transition: transform .15s ease; }
-  #event-setup-card.is-collapsed .vk-event-summary-toggle-icon { transform: rotate(-90deg); }
-  #event-setup-card:not(.is-collapsed) .vk-event-summary-toggle-meta { display: none; }
+
   .vk-admin-course-row { flex-direction: column; align-items: stretch; }
   .vk-admin-course-select { min-width: 0; width: 100%; }
   .vk-admin-course-meta { margin-left: 0; }
