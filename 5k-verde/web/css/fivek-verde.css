@@ -2552,8 +2552,8 @@ body:not(.vk-dialog-open) { overflow-y: auto; overflow-x: clip; }
 
 /* Desktop header: group secondary links under "Más" for logged-in users */
 .vk-nav-more { display: contents; }
-.vk-nav-more-btn { display: none; }
-.vk-nav-more-panel { display: contents; }
+.vk-nav-more-btn { display: none !important; }
+.vk-nav-more-panel { display: contents !important; }
 html[data-auth="user"] .vk-nav-more { display: block; position: relative; }
 html[data-auth="user"] .vk-nav-more-btn {
   display: inline-flex; align-items: center; gap: .2rem; list-style: none; cursor: pointer;
