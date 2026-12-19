@@ -8800,9 +8800,12 @@ async function loadVolunteerRoster() {
         const role = roleShort(v.role || 'Voluntario');
         return `<li class="vk-roster-person-row"><span class="vk-roster-name">${esc(v.displayName || 'Voluntario')}</span> <span class="vk-role-compact" title="${esc(role.full)}">${esc(role.text)}</span></li>`;
       }).join('');
+      const count = (d.volunteers || []).length;
       return `<article class="vk-roster-date-card">
-        <h3 class="vk-roster-date-title">${esc(fmtDateWithWeekday(d.date))}</h3>
-        <p class="vk-help" style="margin:.1rem 0 .5rem;">${(d.volunteers || []).length} ${(d.volunteers || []).length === 1 ? 'voluntario' : 'voluntarios'}</p>
+        <div class="vk-roster-date-head">
+          <h3 class="vk-roster-date-title">${esc(fmtDateWithWeekday(d.date))}</h3>
+          <span class="vk-roster-count">${count}</span>
+        </div>
         <ul class="vk-roster-people-list">${people}</ul>
       </article>`;
     }).join('');
