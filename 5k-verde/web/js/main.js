@@ -3783,6 +3783,7 @@ function buildPublishPackage() {
   const pendingPositions = finishers
     .filter((f) => !String(f.runnerId || '').trim() && !f.noQr)
     .map((f) => Number(f.position));
+  const pending = pendingPositions.length;
   const unknown = finishers.filter((f) => !!f.noQr || (!!f.isUnknown && !String(f.runnerId || '').trim())).length;
   if (pendingPositions.length > 0) {
     warnings.push(`${pendingPositions.length} llegada(s) pendiente(s) de asignar (${pendingPositions.map((p) => `#${p}`).join(', ')}).`);
