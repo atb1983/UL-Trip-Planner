@@ -8973,12 +8973,18 @@ async function loadAdminVolunteerRequests() {
     if (!items.length) { host.innerHTML = '<p class="vk-help">No hay solicitudes pendientes.</p>'; return; }
     host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Fecha</th><th>Voluntario</th><th>Nota</th><th>Acciones</th></tr></thead><tbody>${items.map((r) => {
       const email = String(r.email || '').trim();
+      const runnerId = String(r.runnerId || '').trim();
+      const profileHref = runnerId ? `/5k-verde/parkrunner/${encodeURIComponent(runnerId)}/` : '';
+      const displayName = r.displayName || runnerId || 'Voluntario';
+      const nameHtml = profileHref
+        ? `<a href="${esc(profileHref)}" target="_blank" rel="noopener noreferrer">${esc(displayName)}</a>`
+        : esc(displayName);
       const subject = encodeURIComponent(`5K La Vuelta Verde · Solicitud de voluntariado (${r.date || ''})`);
       const body = encodeURIComponent(`Hola ${r.displayName || 'voluntario/a'},\n\nTe escribimos sobre tu solicitud para la quedada del ${r.date || ''}.\n\n`);
       const mailto = email ? `mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}` : '';
       return `<tr>
       <td data-label="Fecha">${esc(fmtDateWithWeekday(r.date))}</td>
-      <td data-label="Voluntario">${esc(r.displayName || r.runnerId || 'Voluntario')}${email ? `<div class="vk-help" style="margin:.15rem 0 0;"><a href="${esc(mailto)}">${esc(email)}</a></div>` : ''}</td>
+      <td data-label="Voluntario">${nameHtml}${runnerId && displayName !== runnerId ? `<div class="vk-help" style="margin:.15rem 0 0;">${esc(runnerId)}</div>` : ''}${email ? `<div class="vk-help" style="margin:.15rem 0 0;"><a href="${esc(mailto)}">${esc(email)}</a></div>` : ''}</td>
       <td data-label="Nota">${esc(r.note || '—')}</td>
       <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;">
         <button class="vk-btn vk-btn--sm" type="button" data-vol-request-accept="${esc(r.id)}">Aceptar</button>
@@ -9057,11 +9063,18 @@ async function loadAdminVolunteers() {
       host.innerHTML = '<p class="vk-help">El equipo está vacío. Añade la primera persona arriba.</p>';
       return;
     }
-    const rows = adminVolunteers.map((v) => `<tr>
-      <td data-label="Voluntario">${esc(volunteerLabel(v))}</td>
+    const rows = adminVolunteers.map((v) => {
+      const id = String(v.runnerId || '').trim();
+      const label = esc(volunteerLabel(v));
+      const nameCell = id
+        ? `<a href="/5k-verde/parkrunner/${encodeURIComponent(id)}/" target="_blank" rel="noopener noreferrer">${label}</a>`
+        : label;
+      return `<tr>
+      <td data-label="Voluntario">${nameCell}</td>
       <td data-label="Rol preferido">${esc(v.defaultRole || 'Voluntario')}</td>
       <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;"><button class="vk-btn vk-btn--sm" type="button" data-volunteer-edit="${esc(v.id)}">Editar</button><button class="vk-btn vk-btn--danger-outline vk-btn--sm" type="button" data-volunteer-delete="${esc(v.id)}">Quitar</button></div></td>
-    </tr>`).join('');
+    </tr>`;
+    }).join('');
     host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Voluntario</th><th scope="col">Rol preferido</th><th scope="col"><span class="vk-sr-only">Acciones</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
     host.querySelectorAll('[data-volunteer-edit]').forEach((btn) => btn.addEventListener('click', () => {
       const person = adminVolunteers.find((v) => v.id === btn.getAttribute('data-volunteer-edit'));
@@ -9169,12 +9182,20 @@ async function loadAdminRoster() {
       return;
     }
     const rows = groups.map((d) => {
-      const people = (d.volunteers || []).map((v) => `
+      const people = (d.volunteers || []).map((v) => {
+        const id = String(v.runnerId || '').trim();
+        const profileHref = id ? `/5k-verde/parkrunner/${encodeURIComponent(id)}/` : '';
+        const nameHtml = profileHref
+          ? `<a href="${esc(profileHref)}" target="_blank" rel="noopener noreferrer">${esc(v.displayName)}</a>`
+          : esc(v.displayName);
+        const idHtml = id ? ` <span class="vk-help">(${esc(id)})</span>` : '';
+        return `
         <div class="vk-roster-person">
-          <span class="vk-roster-person-name">${esc(v.displayName)}${v.runnerId ? ` <span class="vk-help">(${esc(v.runnerId)})</span>` : ''}</span>
+          <span class="vk-roster-person-name">${nameHtml}${idHtml}</span>
           <span class="vk-roster-person-role">${esc(v.role || 'Voluntario')}</span>
           <button class="vk-btn vk-btn--danger-outline vk-btn--sm" type="button" data-roster-delete="${esc(v.id)}">Quitar</button>
-        </div>`).join('');
+        </div>`;
+      }).join('');
       return `<tr>
         <td data-label="Fecha">${esc(fmtDateWithWeekday(d.date))}</td>
         <td data-label="Voluntarios"><div class="vk-roster-people">${people}</div></td>
