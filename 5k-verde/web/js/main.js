@@ -8660,11 +8660,12 @@ async function loadVolunteerRoster() {
 async function initVolunteerRequest() {
   const section = $('volunteer-request-section');
   const form = $('volunteer-request-form');
-  const dateSel = $('volunteer-request-date');
+  const dateInput = $('volunteer-request-date');
+  const datesHost = $('volunteer-request-dates');
   const mineHost = $('volunteer-request-mine');
   const msg = $('volunteer-request-msg');
   const contactSection = $('volunteer-contact-section');
-  if (!section || !form || !dateSel) return;
+  if (!section || !form || !dateInput || !datesHost) return;
   if (!currentUser?.isVolunteer) { section.hidden = true; if (contactSection) contactSection.hidden = false; return; }
   section.hidden = false;
   if (contactSection) contactSection.hidden = true;
@@ -8680,11 +8681,31 @@ async function initVolunteerRequest() {
       if (key) countsByDate.set(key, vols.length);
     }
   } catch {}
-  dateSel.innerHTML = dates.map((d) => {
+  const selectedDate = dateInput.value || dates[0] || '';
+  dateInput.value = selectedDate;
+  datesHost.innerHTML = dates.map((d) => {
+    const dt = new Date(d + 'T00:00:00');
+    const wd = dt.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '');
+    const mon = dt.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
     const count = countsByDate.get(d) || 0;
-    const suffix = count ? ` — ${count} voluntario${count === 1 ? '' : 's'}` : ' — sin voluntarios';
-    return `<option value="${esc(d)}">${esc(fmtDateWithWeekday(d))}${esc(suffix)}</option>`;
+    const countLabel = count ? `${count} vol.` : '0 vol.';
+    const selected = d === dateInput.value;
+    return `<button type="button" class="vk-planner-chip${selected ? ' is-active' : ''}" data-vol-request-date="${esc(d)}" aria-pressed="${selected ? 'true' : 'false'}">
+      <span class="vk-planner-day">${esc(wd)}</span>
+      <span class="vk-planner-num">${dt.getDate()}</span>
+      <span class="vk-planner-mon">${esc(mon)}</span>
+      <span class="vk-planner-flag">${esc(countLabel)}</span>
+    </button>`;
   }).join('');
+  datesHost.querySelectorAll('[data-vol-request-date]').forEach((btn) => btn.addEventListener('click', () => {
+    const d = String(btn.getAttribute('data-vol-request-date') || '');
+    dateInput.value = d;
+    datesHost.querySelectorAll('[data-vol-request-date]').forEach((b) => {
+      const on = b.getAttribute('data-vol-request-date') === d;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }));
 
   async function loadMine() {
     if (!mineHost) return;
@@ -8702,11 +8723,13 @@ async function initVolunteerRequest() {
     e.preventDefault();
     if (msg) msg.textContent = 'Enviando…';
     try {
+      const selectedDate = String(dateInput.value || '').trim();
+      if (!selectedDate) { if (msg) msg.textContent = 'Selecciona una quedada.'; return; }
       const res = await fetch('/api/5k-verde/volunteer-requests', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': await getCsrf() },
-        body: JSON.stringify({ courseSlug: currentCourseSlug(), date: dateSel.value, note: $('volunteer-request-note')?.value || '' }),
+        body: JSON.stringify({ courseSlug: currentCourseSlug(), date: selectedDate, note: $('volunteer-request-note')?.value || '' }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
