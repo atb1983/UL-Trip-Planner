@@ -1682,6 +1682,12 @@ function applyAuthUi(authed) {
   });
   document.querySelectorAll('.vk-guest-only').forEach((el) => { el.hidden = !!authed; });
   document.querySelectorAll('.vk-user-only').forEach((el) => { el.hidden = !authed; });
+  const accountLink = document.querySelector('.vk-nav-account.vk-user-only');
+  if (accountLink) {
+    const label = (authed && (currentUser?.displayName || currentUser?.runnerId)) || 'Mi perfil';
+    accountLink.textContent = label;
+    accountLink.href = '/5k-verde/me/';
+  }
   // Guests see every nav link inline (no "Más" dropdown), so force the details open.
   document.querySelectorAll('.vk-nav-more').forEach((d) => { d.open = !authed; });
   // Admin link in desktop header for logged-in users with isAdmin=true.
@@ -1726,7 +1732,11 @@ async function updateAccountNav() {
   document.documentElement.dataset.auth = 'guest';
   try {
     await fetchCurrentUser();
-    if (link) { link.href = '/5k-verde/me/'; link.textContent = 'Mi perfil'; }
+    if (link) {
+      const label = currentUser?.displayName || currentUser?.runnerId || 'Mi perfil';
+      link.href = '/5k-verde/me/';
+      link.textContent = label;
+    }
     _spaAuthed = true;
     applyAuthUi(true);
     if (document.getElementById('field-auth-card')) updateFieldTools?.();
