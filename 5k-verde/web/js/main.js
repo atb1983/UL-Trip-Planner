@@ -2048,11 +2048,12 @@ function checklistSummaryHtml(d = loadDraft()) {
   const done = CHECKLIST_ITEMS.filter(([key]) => Boolean(c[key])).length;
   const rows = CHECKLIST_ITEMS.map(([key, label]) => {
     const at = c[key];
-    return `<li class="vk-checklist-item${at ? ' is-done' : ''}"><span class="vk-checklist-mark" aria-hidden="true">${at ? svgIcon('check') : ''}</span><span class="vk-checklist-label">${esc(label)}</span>${at ? `<time class="vk-checklist-time" datetime="${esc(at)}">${esc(fmtDateTime(at))}</time>` : '<span class="vk-checklist-time is-pending">Pendiente</span>'}</li>`;
+    const short = ({ 'Recorrido revisado': 'Recorrido', 'Voluntarios asignados': 'Voluntarios', 'Responsable del tiempo': 'Tiempo', 'Escáner/QR listo': 'QR' })[label] || label;
+    return `<span class="vk-checklist-chip${at ? ' is-done' : ''}" title="${esc(label)}${at ? ` · ${esc(fmtDateTime(at))}` : ' · Pendiente'}">${at ? '✓ ' : ''}${esc(short)}</span>`;
   }).join('');
-  return `<div class="vk-checklist-summary">
+  return `<div class="vk-checklist-summary is-compact">
     <div class="vk-checklist-summary-head"><strong>Antes de empezar</strong><span class="vk-badge ${done === CHECKLIST_ITEMS.length ? 'is-ok' : 'is-warn'}">${done}/${CHECKLIST_ITEMS.length}</span></div>
-    <ul class="vk-checklist-list">${rows}</ul>
+    <div class="vk-checklist-chips">${rows}</div>
   </div>`;
 }
 function hydratePreStartChecklist(d = loadDraft()) {
@@ -5236,9 +5237,8 @@ function renderAdminPublishSummary() {
       ${String(d.reviewerNotes || '').trim() ? `<p class="vk-note-callout is-review"><span class="vk-note-callout-label">Nota para admin/revisor</span><span>${esc(String(d.reviewerNotes || '').trim())}</span></p>` : ''}
     </div>` : ''}
     <div class="vk-publish-stats">
-      <div class="vk-publish-stat"><span>Llegadas</span><strong>${total}</strong></div>
-      <div class="vk-publish-stat ${assigned > 0 ? 'is-ok' : ''}"><span>Asignadas</span><strong>${assigned}</strong></div>
-      <div class="vk-publish-stat ${pending > 0 ? 'is-warn' : 'is-ok'}"><span>Sin asignar</span><strong>${pending}</strong></div>
+      <div class="vk-publish-stat ${pending === 0 && total > 0 ? 'is-ok' : ''}"><span>Asignados</span><strong>${assigned}/${total}</strong></div>
+      ${pending > 0 ? `<div class="vk-publish-stat is-warn"><span>Sin asignar</span><strong>${pending}</strong></div>` : ''}
       ${noQr > 0 ? `<div class="vk-publish-stat"><span>Sin QR</span><strong>${noQr}</strong></div>` : ''}
       <div class="vk-publish-stat"><span>Voluntarios</span><strong>${esc(volunteerCountFor(d))}</strong></div>
     </div>
@@ -5631,9 +5631,8 @@ function renderPublishSummary() {
       ${statusPill}
     </div>
     <div class="vk-publish-stats">
-      <div class="vk-publish-stat"><span>Llegadas</span><strong>${total}</strong></div>
-      <div class="vk-publish-stat"><span>Asignadas</span><strong>${assigned}</strong></div>
-      <div class="vk-publish-stat"><span>Sin asignar</span><strong>${pending}</strong></div>
+      <div class="vk-publish-stat ${pending === 0 && total > 0 ? 'is-ok' : ''}"><span>Asignados</span><strong>${assigned}/${total}</strong></div>
+      ${pending > 0 ? `<div class="vk-publish-stat is-warn"><span>Sin asignar</span><strong>${pending}</strong></div>` : ''}
       ${noQr > 0 ? `<div class="vk-publish-stat"><span>Sin QR</span><strong>${noQr}</strong></div>` : ''}
     </div>
     ${checklistSummaryHtml(d)}
@@ -5646,7 +5645,7 @@ function renderPublishSummary() {
     view.hidden = !d.publishedAt;
   }
   const upload = $('publish-upload');
-  if (upload) { upload.hidden = !!d.publishedAt; upload.disabled = !reviewed || !!d.publishedAt; upload.textContent = d.publishedAt ? 'Publicado' : 'Enviar para aprobación'; }
+  if (upload) { upload.hidden = !!d.publishedAt; upload.disabled = !reviewed || !!d.publishedAt; upload.textContent = d.publishedAt ? 'Publicado' : 'Enviar para revisión del admin'; }
   const download = $('publish-download');
   if (download) download.disabled = !reviewed;
   const reviewBtn = $('publish-review');
@@ -6988,7 +6987,7 @@ function bindField() {
     }
     const warningCount = pkg.warnings.length;
     const ok = await showDialog({
-      title: 'Enviar para revisión',
+      title: 'Enviar para revisión del admin',
       message: warningCount
         ? `Vas a enviar la edición #${pkg.editionNumber} para revisión del admin con ${warningCount} aviso(s):`
         : `Vas a enviar la edición #${pkg.editionNumber} (${pkg.date}) para revisión del admin. ¿Continuar?`,
@@ -7087,12 +7086,12 @@ function bindField() {
 
     const warningCount = pkg.warnings.length;
     const ok = await showDialog({
-      title: admin ? 'Publicar quedada' : 'Enviar para aprobación',
+      title: admin ? 'Publicar quedada' : 'Enviar para revisión del admin',
       message: warningCount
         ? `Vas a ${admin ? 'publicar' : 'enviar para aprobación'} la edición #${pkg.editionNumber} con ${warningCount} aviso(s). ${admin ? '' : 'No se publicará hasta que un admin la apruebe.'}`
         : `Vas a ${admin ? 'publicar' : 'enviar para aprobación'} la edición #${pkg.editionNumber} (${pkg.date}). ${admin ? '' : 'No se publicará hasta que un admin la apruebe.'}`,
       details: pkg.warnings,
-      confirmText: admin ? 'Publicar' : 'Enviar para aprobación',
+      confirmText: admin ? 'Publicar' : 'Enviar para revisión del admin',
       cancelText: 'Cancelar',
     });
     if (!ok) return;
@@ -7489,12 +7488,12 @@ function bindField() {
     renderPublishReview(pkg);
     const warningCount = pkg.warnings.length;
     const ok = await showDialog({
-      title: 'Enviar para revisión',
+      title: 'Enviar para revisión del admin',
       message: warningCount
         ? `Vas a enviar la quedada #${d.editionNumber || '—'} (${String(d.date || '').slice(0,10) || 'sin fecha'}) con ${warningCount} aviso(s). No se publicará hasta que el admin la apruebe.`
         : `Vas a enviar la quedada #${d.editionNumber || '—'} (${String(d.date || '').slice(0,10) || 'sin fecha'}) para revisión del admin. No se publicará hasta que el admin la apruebe.`,
       details: warningCount ? pkg.warnings : [],
-      confirmText: warningCount ? 'Enviar igualmente' : 'Enviar para revisión',
+      confirmText: warningCount ? 'Enviar igualmente' : 'Enviar para revisión del admin',
       cancelText: 'Cancelar',
     });
     if (!ok) return;
