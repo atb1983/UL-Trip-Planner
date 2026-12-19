@@ -9226,17 +9226,7 @@ async function loadAdminVolunteers() {
     const rows = adminVolunteers.map((v) => (editingVolunteerId && editingVolunteerId === v.id) ? renderEditRow(v) : renderViewRow(v)).join('');
     host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Voluntario</th><th scope="col">Rol</th><th scope="col">Asignadas</th><th scope="col"><span class="vk-sr-only">Acciones</span></th></tr></thead><tbody>${rows}${renderAddRow()}</tbody></table></div>`;
 
-    // Actions menus as popovers (fixed to avoid table overflow clipping)
-    const positionMenu = (menu) => {
-      const summary = menu.querySelector('summary');
-      const pop = menu.querySelector('.vk-actions-menu-pop');
-      if (!summary || !pop) return;
-      const r = summary.getBoundingClientRect();
-      const width = 180;
-      const left = Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8));
-      pop.style.top = `${Math.round(r.bottom + 6)}px`;
-      pop.style.left = `${Math.round(left)}px`;
-    };
+    // Actions menus as popovers
     if (!window.__vkActionsMenuCloseBound) {
       window.__vkActionsMenuCloseBound = true;
       document.addEventListener('click', (e) => {
@@ -9249,9 +9239,19 @@ async function loadAdminVolunteers() {
         if (menu.dataset.menuBound) return;
         menu.dataset.menuBound = '1';
         menu.addEventListener('toggle', () => {
-          if (!menu.open) return;
-          document.querySelectorAll('.vk-actions-menu[open]').forEach((m) => { if (m !== menu) m.open = false; });
-          positionMenu(menu);
+          const wrap = menu.closest('.vk-table-wrap');
+          if (!menu.open) {
+            if (wrap) wrap.style.overflow = '';
+            return;
+          }
+          document.querySelectorAll('.vk-actions-menu[open]').forEach((m) => {
+            if (m !== menu) {
+              const w = m.closest('.vk-table-wrap');
+              if (w) w.style.overflow = '';
+              m.open = false;
+            }
+          });
+          if (wrap) wrap.style.overflow = 'visible';
         });
       });
     };
