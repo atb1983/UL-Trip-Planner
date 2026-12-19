@@ -359,33 +359,17 @@
             <div id="admin-volunteer-requests"><p class="vk-help">Cargando…</p></div>
           </section>
           <section class="vk-card">
-            <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6"/><path d="M23 11h-6"/></svg></span>Equipo voluntario</h2>
-            <p class="vk-help">Añade personas voluntarias una vez. Después puedes asignarlas a una o varias fechas.</p>
-            <div class="vk-form">
-              <label>ID del voluntario (opcional)<input id="volunteer-runner-id" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ej. V123456"></label>
-              <p id="volunteer-runner-lookup" class="vk-help" role="status"></p>
-              <label>Nombre visible (si no hay ID)<input id="volunteer-name" type="text" maxlength="120" placeholder="Ej. Ana García"></label>
-              <div class="vk-field">
-                <span class="vk-help">Rol preferido</span>
-                <details class="vk-role-picker" id="team-role-picker">
-                  <summary class="vk-role-picker-summary" id="team-role-summary">Voluntario</summary>
-                  <div class="vk-role-picker-popover" id="team-role-options">
-                    <label class="vk-role-check"><input type="checkbox" name="team-role" value="Voluntario" checked> Voluntario</label>
-                    <label class="vk-role-check"><input type="checkbox" name="team-role" value="Cronometrador"> Cronometrador</label>
-                    <label class="vk-role-check"><input type="checkbox" name="team-role" value="Escáner"> Escáner</label>
-                    <label class="vk-role-check"><input type="checkbox" name="team-role" value="Meta"> Meta</label>
-                    <label class="vk-role-check"><input type="checkbox" name="team-role" value="Director de carrera"> Director de carrera</label>
-                    <label class="vk-role-check"><input type="checkbox" name="team-role" value="Revisión del recorrido"> Revisión del recorrido</label>
-                  </div>
-                </details>
+            <div class="vk-actions vk-actions--between" style="align-items:center; margin-bottom:.25rem; gap:.5rem; flex-wrap:wrap;">
+              <div>
+                <h2 class="vk-section-title" style="margin:0;"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6"/><path d="M23 11h-6"/></svg></span>Equipo voluntario</h2>
+                <p class="vk-help" style="margin:.2rem 0 0;">Añade y edita directamente en la tabla.</p>
               </div>
-              <div class="vk-actions"><button id="volunteer-save" class="vk-btn vk-btn-primary" type="button">Añadir al equipo</button><button id="volunteer-cancel" class="vk-btn" type="button" hidden>Cancelar edición</button></div>
-              <p id="volunteer-msg" class="vk-help" role="status"></p>
+              <div class="vk-actions" style="gap:.5rem; flex-wrap:wrap;">
+                <button id="admin-volunteer-export-json" class="vk-btn vk-btn--sm" type="button">Exportar JSON</button>
+                <button id="admin-volunteer-export-pdf" class="vk-btn vk-btn--sm" type="button">Exportar PDF</button>
+              </div>
             </div>
-            <div class="vk-actions" style="margin:.75rem 0 .25rem; gap:.5rem; flex-wrap:wrap;">
-              <button id="admin-volunteer-export-json" class="vk-btn vk-btn--sm" type="button">Exportar JSON</button>
-              <button id="admin-volunteer-export-pdf" class="vk-btn vk-btn--sm" type="button">Exportar PDF</button>
-            </div>
+            <p id="volunteer-msg" class="vk-help" role="status" style="min-height:1.2em;"></p>
             <div id="admin-volunteer-list"><p class="vk-help">Cargando…</p></div>
           </section>
           <section class="vk-card">

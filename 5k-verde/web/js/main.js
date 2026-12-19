@@ -7719,76 +7719,40 @@ function bindField() {
     w.document.close();
   });
 
-  const volunteerSaveBtn = $('volunteer-save');
-  if (volunteerSaveBtn) {
-    volunteerSaveBtn.addEventListener('click', async () => {
-      const msg = $('volunteer-msg');
-      const runnerId = ($('volunteer-runner-id')?.value || '').trim();
-      const name = ($('volunteer-name')?.value || '').trim();
-      const defaultRole = formatVolunteerRoles(getRolePickerValues('team-role'));
-      if (!runnerId && !name) { if (msg) msg.textContent = 'Escribe un ID o un nombre visible.'; return; }
-      try {
-        volunteerSaveBtn.disabled = true;
-        const csrf = await getCsrf();
-        const editing = editingVolunteerId;
-        const res = await fetch(editing ? `/api/5k-verde/admin/volunteers/${encodeURIComponent(editing)}` : '/api/5k-verde/admin/volunteers', {
-          method: editing ? 'PUT' : 'POST', credentials: 'same-origin',
-          headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
-          body: JSON.stringify({ courseSlug: adminCourseSlug(), runnerId, name, defaultRole }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const err = data.error === 'RUNNER_NOT_FOUND' ? 'No existe un usuario con ese ID.'
-            : data.error === 'DUPLICATE_VOLUNTEER' ? 'Esa persona ya está en el equipo.'
-            : data.error === 'UNAUTHORIZED' ? 'Sesión caducada. Vuelve a iniciar sesión.'
-            : 'No se pudo guardar la persona voluntaria.';
-          if (msg) msg.textContent = err;
-          return;
-        }
-        if (msg) msg.textContent = editing ? 'Persona voluntaria actualizada.' : 'Persona añadida al equipo.';
-        resetVolunteerForm();
-        await loadAdminVolunteers();
-        void loadAuditLogs();
-      } catch {
-        if (msg) msg.textContent = 'No se pudo guardar la persona voluntaria.';
-      } finally {
-        volunteerSaveBtn.disabled = false;
-      }
-    });
+  function resetVolunteerForm() {
+    editingVolunteerId = '';
+    const msg = $('volunteer-msg');
+    if (msg && /Editando/.test(msg.textContent || '')) msg.textContent = '';
   }
-  $('volunteer-cancel')?.addEventListener('click', () => { resetVolunteerForm(); const msg = $('volunteer-msg'); if (msg) msg.textContent = ''; });
-  bindRolePickerSummary('team-role', 'team-role-summary');
+
+  function teamRolePickerHtml(prefix, selectedValue) {
+    const roles = ['Voluntario', 'Cronometrador', 'Escáner', 'Meta', 'Director de carrera', 'Revisión del recorrido'];
+    const selected = new Set(String(selectedValue || 'Voluntario').split('/').map((x) => x.trim()).filter(Boolean));
+    if (!selected.size) selected.add('Voluntario');
+    const summary = [...selected].join(' / ');
+    return `<details class="vk-role-picker vk-role-picker--inline" data-role-picker="${esc(prefix)}">
+      <summary class="vk-role-picker-summary" data-role-summary="${esc(prefix)}">${esc(summary)}</summary>
+      <div class="vk-role-picker-popover">
+        ${roles.map((role) => `<label class="vk-role-check"><input type="checkbox" name="${esc(prefix)}-role" value="${esc(role)}"${selected.has(role) ? ' checked' : ''}> ${esc(role)}</label>`).join('')}
+      </div>
+    </details>`;
+  }
+
+  function readRolePicker(container, prefix) {
+    const checks = Array.from(container.querySelectorAll(`input[type="checkbox"][name="${prefix}-role"]`));
+    const values = checks.filter((c) => c.checked).map((c) => String(c.value || '').trim()).filter(Boolean);
+    return formatVolunteerRoles(values);
+  }
+
+  function bindInlineRolePicker(container, prefix) {
+    const checks = Array.from(container.querySelectorAll(`input[type="checkbox"][name="${prefix}-role"]`));
+    const summary = container.querySelector(`[data-role-summary="${prefix}"]`);
+    const sync = () => { if (summary) summary.textContent = formatVolunteerRoles(checks.filter((c) => c.checked).map((c) => c.value)) || 'Voluntario'; };
+    checks.forEach((c) => c.addEventListener('change', sync));
+    sync();
+  }
+
   bindRolePickerSummary('roster-role', 'roster-role-summary');
-  const volunteerRunnerIdInput = $('volunteer-runner-id');
-  let volunteerLookupTimer = null;
-  async function lookupVolunteerRunnerId() {
-    const id = String(volunteerRunnerIdInput?.value || '').trim();
-    const out = $('volunteer-runner-lookup');
-    if (!out) return;
-    if (!id) { out.textContent = ''; out.className = 'vk-help'; return; }
-    out.className = 'vk-help';
-    out.textContent = 'Comprobando ID…';
-    try {
-      const data = await fetchJson(`/api/5k-verde/parkrunner/${encodeURIComponent(id)}`);
-      const runner = data?.runner || {};
-      const name = [runner.firstName, runner.lastName].filter(Boolean).join(' ').trim() || runner.displayName || '';
-      out.textContent = name ? `Encontrado: ${name} (${runner.runnerId || id})` : `Encontrado: ${runner.runnerId || id}`;
-      out.className = 'vk-help';
-    } catch (e) {
-      if (e?.status === 404) {
-        out.textContent = 'No existe ningún usuario con ese ID.';
-      } else {
-        out.textContent = 'No se pudo comprobar el ID ahora.';
-      }
-    }
-  }
-  volunteerRunnerIdInput?.addEventListener('input', () => {
-    clearTimeout(volunteerLookupTimer);
-    const out = $('volunteer-runner-lookup');
-    if (out) { out.textContent = ''; out.className = 'vk-help'; }
-    volunteerLookupTimer = setTimeout(() => { void lookupVolunteerRunnerId(); }, 350);
-  });
-  volunteerRunnerIdInput?.addEventListener('blur', () => { clearTimeout(volunteerLookupTimer); void lookupVolunteerRunnerId(); });
   $('roster-volunteer')?.addEventListener('change', () => {
     const person = adminVolunteers.find((v) => v.id === $('roster-volunteer')?.value);
     if (person) setRolePickerValues('roster-role', 'roster-role-summary', person.defaultRole || 'Voluntario');
@@ -8993,12 +8957,8 @@ let editingVolunteerId = '';
 function volunteerLabel(v) { return v.runnerId ? `@${v.runnerId}` : (v.name || 'Voluntario'); }
 function resetVolunteerForm() {
   editingVolunteerId = '';
-  const rid = $('volunteer-runner-id'); if (rid) rid.value = '';
-  const nm = $('volunteer-name'); if (nm) nm.value = '';
-  setRolePickerValues('team-role', 'team-role-summary', 'Voluntario');
-  const lookup = $('volunteer-runner-lookup'); if (lookup) { lookup.textContent = ''; lookup.className = 'vk-help'; }
-  const btn = $('volunteer-save'); if (btn) btn.textContent = 'Añadir al equipo';
-  const cancel = $('volunteer-cancel'); if (cancel) cancel.hidden = true;
+  const msg = $('volunteer-msg');
+  if (msg && /Editando/i.test(msg.textContent || '')) msg.textContent = '';
 }
 function renderRosterDateOptions() {
   const host = $('roster-date-options');
@@ -9107,7 +9067,7 @@ async function loadAdminVolunteers() {
   const host = $('admin-volunteer-list');
   const select = $('roster-volunteer');
   const accessSelect = $('field-access-volunteer');
-  if (!host || !select) return;
+  if (!host) return;
   const token = getFieldToken();
   host.innerHTML = '<p class="vk-help">Cargando…</p>';
   try {
@@ -9118,27 +9078,56 @@ async function loadAdminVolunteers() {
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 || data.error === 'UNAUTHORIZED') {
       host.innerHTML = adminRetryHtml('Sesión caducada. Vuelve a iniciar sesión como admin.', 'team');
-      select.innerHTML = '<option value="">Inicia sesión como admin</option>';
+      if (select) select.innerHTML = '<option value="">Inicia sesión como admin</option>';
       if (accessSelect) accessSelect.innerHTML = '<option value="">Inicia sesión como admin</option>';
       return;
     }
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     adminVolunteers = Array.isArray(data.volunteers) ? data.volunteers : [];
     setAdminTabCount('roster', adminVolunteers.length);
-    select.innerHTML = !adminVolunteers.length
-      ? '<option value="">Primero añade una persona al equipo</option>'
-      : `<option value="">Selecciona una persona…</option>${adminVolunteers.map((v) => `<option value="${esc(v.id)}">${esc(volunteerLabel(v))} · ${esc(v.defaultRole || 'Voluntario')}</option>`).join('')}`;
+    if (select) {
+      select.innerHTML = !adminVolunteers.length
+        ? '<option value="">Primero añade una persona al equipo</option>'
+        : `<option value="">Selecciona una persona…</option>${adminVolunteers.map((v) => `<option value="${esc(v.id)}">${esc(volunteerLabel(v))} · ${esc(v.defaultRole || 'Voluntario')}</option>`).join('')}`;
+    }
     if (accessSelect) {
       const withId = adminVolunteers.filter((v) => String(v.runnerId || '').trim());
       accessSelect.innerHTML = !withId.length
         ? '<option value="">No hay voluntarios con ID</option>'
         : `<option value="">Selecciona del equipo (opcional)…</option>${withId.map((v) => `<option value="${esc(v.runnerId)}">${esc(volunteerLabel(v))} · ${esc(v.defaultRole || 'Voluntario')}</option>`).join('')}`;
     }
-    if (!adminVolunteers.length) {
-      host.innerHTML = '<p class="vk-help">El equipo está vacío. Añade la primera persona arriba.</p>';
-      return;
-    }
-    const rows = adminVolunteers.map((v) => {
+
+    const renderAddRow = () => `
+      <tr class="vk-vol-row vk-vol-row--new">
+        <td data-label="Voluntario">
+          <div class="vk-vol-inline">
+            <input class="vk-cell-input" data-vol-new="runnerId" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="ID (opcional) ej. V123456">
+            <input class="vk-cell-input" data-vol-new="name" type="text" maxlength="120" placeholder="Nombre visible (si no hay ID)">
+            <p class="vk-help" data-vol-new="lookup" style="margin:.15rem 0 0;"></p>
+          </div>
+        </td>
+        <td data-label="Rol preferido">${teamRolePickerHtml('vol-new', 'Voluntario')}</td>
+        <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;"><button class="vk-btn vk-btn-primary vk-btn--sm" type="button" data-volunteer-create="1">Añadir</button></div></td>
+      </tr>`;
+
+    const renderEditRow = (v) => {
+      const id = String(v.runnerId || '').trim();
+      const name = String(v.name || '');
+      return `
+      <tr class="vk-vol-row vk-vol-row--editing" data-volunteer-row="${esc(v.id)}">
+        <td data-label="Voluntario">
+          <div class="vk-vol-inline">
+            <input class="vk-cell-input" data-vol-edit="runnerId" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" value="${esc(id)}" placeholder="ID (opcional)">
+            <input class="vk-cell-input" data-vol-edit="name" type="text" maxlength="120" value="${esc(name)}" placeholder="Nombre visible (si no hay ID)">
+            <p class="vk-help" data-vol-edit="lookup" style="margin:.15rem 0 0;"></p>
+          </div>
+        </td>
+        <td data-label="Rol preferido">${teamRolePickerHtml('vol-edit', v.defaultRole || 'Voluntario')}</td>
+        <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;"><button class="vk-btn vk-btn-primary vk-btn--sm" type="button" data-volunteer-save="${esc(v.id)}">Guardar</button><button class="vk-btn vk-btn--sm" type="button" data-volunteer-cancel-edit="1">Cancelar</button></div></td>
+      </tr>`;
+    };
+
+    const renderViewRow = (v) => {
       const id = String(v.runnerId || '').trim();
       const email = String(v.email || '').trim();
       const publicName = String(v.publicName || '').trim();
@@ -9149,7 +9138,7 @@ async function loadAdminVolunteers() {
         : esc(label);
       const mailto = email ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('5K La Vuelta Verde · Voluntariado')}` : '';
       const metaHtml = (id && publicName) ? `<div class="vk-help" style="margin:.15rem 0 0;">${esc(id)}</div>` : '';
-      return `<tr>
+      return `<tr class="vk-vol-row" data-volunteer-row="${esc(v.id)}">
       <td data-label="Voluntario">${nameHtml}${metaHtml}</td>
       <td data-label="Rol preferido">${esc(v.defaultRole || 'Voluntario')}</td>
       <td data-label="Acciones">
@@ -9163,20 +9152,52 @@ async function loadAdminVolunteers() {
         </details>
       </td>
     </tr>`;
-    }).join('');
-    host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Voluntario</th><th scope="col">Rol preferido</th><th scope="col"><span class="vk-sr-only">Acciones</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    };
+
+    const rows = adminVolunteers.map((v) => (editingVolunteerId && editingVolunteerId === v.id) ? renderEditRow(v) : renderViewRow(v)).join('');
+    host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Voluntario</th><th scope="col">Rol preferido</th><th scope="col"><span class="vk-sr-only">Acciones</span></th></tr></thead><tbody>${rows}${renderAddRow()}</tbody></table></div>`;
+
+    // Bind inline role pickers
+    host.querySelectorAll('[data-role-picker="vol-new"]').forEach((el) => bindInlineRolePicker(el, 'vol-new'));
+    host.querySelectorAll('[data-role-picker="vol-edit"]').forEach((el) => bindInlineRolePicker(el, 'vol-edit'));
+
+    // Runner ID lookup for add row
+    const newIdInput = host.querySelector('[data-vol-new="runnerId"]');
+    const newLookup = host.querySelector('[data-vol-new="lookup"]');
+    let newLookupTimer = null;
+    const doLookup = async (input, out) => {
+      const id = String(input?.value || '').trim();
+      if (!out) return;
+      if (!id) { out.textContent = ''; return; }
+      out.textContent = 'Comprobando ID…';
+      try {
+        const d = await fetchJson(`/api/5k-verde/parkrunner/${encodeURIComponent(id)}`);
+        const runner = d?.runner || {};
+        const name = [runner.firstName, runner.lastName].filter(Boolean).join(' ').trim() || runner.displayName || '';
+        out.textContent = name ? `Encontrado: ${name} (${runner.runnerId || id})` : `Encontrado: ${runner.runnerId || id}`;
+      } catch (e) {
+        out.textContent = e?.status === 404 ? 'No existe ningún usuario con ese ID.' : 'No se pudo comprobar el ID ahora.';
+      }
+    };
+    newIdInput?.addEventListener('input', () => { clearTimeout(newLookupTimer); if (newLookup) newLookup.textContent = ''; newLookupTimer = setTimeout(() => { void doLookup(newIdInput, newLookup); }, 350); });
+    newIdInput?.addEventListener('blur', () => { clearTimeout(newLookupTimer); void doLookup(newIdInput, newLookup); });
+
+    const editIdInput = host.querySelector('[data-vol-edit="runnerId"]');
+    const editLookup = host.querySelector('[data-vol-edit="lookup"]');
+    let editLookupTimer = null;
+    editIdInput?.addEventListener('input', () => { clearTimeout(editLookupTimer); if (editLookup) editLookup.textContent = ''; editLookupTimer = setTimeout(() => { void doLookup(editIdInput, editLookup); }, 350); });
+    editIdInput?.addEventListener('blur', () => { clearTimeout(editLookupTimer); void doLookup(editIdInput, editLookup); });
+
+    // Actions
     host.querySelectorAll('[data-volunteer-edit]').forEach((btn) => btn.addEventListener('click', () => {
-      const person = adminVolunteers.find((v) => v.id === btn.getAttribute('data-volunteer-edit'));
-      if (!person) return;
-      editingVolunteerId = person.id;
-      const rid = $('volunteer-runner-id'); if (rid) rid.value = person.runnerId || '';
-      const nm = $('volunteer-name'); if (nm) nm.value = person.name || '';
-      setRolePickerValues('team-role', 'team-role-summary', person.defaultRole || 'Voluntario');
-      const save = $('volunteer-save'); if (save) save.textContent = 'Guardar cambios';
-      const cancel = $('volunteer-cancel'); if (cancel) cancel.hidden = false;
-      const msg = $('volunteer-msg'); if (msg) msg.textContent = `Editando a ${volunteerLabel(person)}.`;
-      rid?.focus();
-      rid?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      editingVolunteerId = btn.getAttribute('data-volunteer-edit') || '';
+      const msg = $('volunteer-msg'); if (msg) msg.textContent = '';
+      void loadAdminVolunteers();
+    }));
+    host.querySelectorAll('[data-volunteer-cancel-edit]').forEach((btn) => btn.addEventListener('click', () => {
+      editingVolunteerId = '';
+      const msg = $('volunteer-msg'); if (msg) msg.textContent = '';
+      void loadAdminVolunteers();
     }));
     host.querySelectorAll('[data-volunteer-delete]').forEach((btn) => btn.addEventListener('click', async () => {
       const id = btn.getAttribute('data-volunteer-delete');
@@ -9192,14 +9213,65 @@ async function loadAdminVolunteers() {
           headers: { Accept: 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
         });
         if (!delRes.ok) { toast('No se pudo quitar del equipo.'); return; }
-        if (editingVolunteerId === id) resetVolunteerForm();
+        if (editingVolunteerId === id) editingVolunteerId = '';
         await loadAdminVolunteers();
         void loadAuditLogs();
       } catch { toast('No se pudo quitar del equipo.'); }
     }));
+
+    const saveVolunteer = async ({ id, runnerId, name, defaultRole, btn }) => {
+      const msg = $('volunteer-msg');
+      if (!runnerId && !name) { if (msg) msg.textContent = 'Escribe un ID o un nombre visible.'; return; }
+      try {
+        btn.disabled = true;
+        const csrf = await getCsrf();
+        const res = await fetch(id ? `/api/5k-verde/admin/volunteers/${encodeURIComponent(id)}` : '/api/5k-verde/admin/volunteers', {
+          method: id ? 'PUT' : 'POST', credentials: 'same-origin',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, 'Authorization': `Bearer ${getFieldToken()}` },
+          body: JSON.stringify({ courseSlug: adminCourseSlug(), runnerId, name, defaultRole }),
+        });
+        const data2 = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const err = data2.error === 'RUNNER_NOT_FOUND' ? 'No existe un usuario con ese ID.'
+            : data2.error === 'DUPLICATE_VOLUNTEER' ? 'Esa persona ya está en el equipo.'
+            : data2.error === 'UNAUTHORIZED' ? 'Sesión caducada. Vuelve a iniciar sesión.'
+            : 'No se pudo guardar la persona voluntaria.';
+          if (msg) msg.textContent = err;
+          return;
+        }
+        if (msg) msg.textContent = id ? 'Persona voluntaria actualizada.' : 'Persona añadida al equipo.';
+        editingVolunteerId = '';
+        await loadAdminVolunteers();
+        void loadAuditLogs();
+      } catch {
+        if (msg) msg.textContent = 'No se pudo guardar la persona voluntaria.';
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    host.querySelector('[data-volunteer-create]')?.addEventListener('click', async (e) => {
+      const row = e.currentTarget.closest('tr');
+      const runnerId = String(row?.querySelector('[data-vol-new="runnerId"]')?.value || '').trim();
+      const name = String(row?.querySelector('[data-vol-new="name"]')?.value || '').trim();
+      const picker = row?.querySelector('[data-role-picker="vol-new"]');
+      const defaultRole = picker ? readRolePicker(picker, 'vol-new') : 'Voluntario';
+      await saveVolunteer({ id: '', runnerId, name, defaultRole, btn: e.currentTarget });
+    });
+
+    host.querySelectorAll('[data-volunteer-save]').forEach((btn) => btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-volunteer-save') || '';
+      const row = btn.closest('tr');
+      const runnerId = String(row?.querySelector('[data-vol-edit="runnerId"]')?.value || '').trim();
+      const name = String(row?.querySelector('[data-vol-edit="name"]')?.value || '').trim();
+      const picker = row?.querySelector('[data-role-picker="vol-edit"]');
+      const defaultRole = picker ? readRolePicker(picker, 'vol-edit') : 'Voluntario';
+      await saveVolunteer({ id, runnerId, name, defaultRole, btn });
+    }));
+
   } catch {
     host.innerHTML = adminRetryHtml('No se pudo cargar el equipo voluntario.', 'team');
-    select.innerHTML = '<option value="">No se pudo cargar</option>';
+    if (select) select.innerHTML = '<option value="">No se pudo cargar</option>';
   }
 }
 

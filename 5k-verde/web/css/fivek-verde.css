@@ -1364,6 +1364,9 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 .vk-actions-menu-item { display: block; width: 100%; text-align: left; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface, #fff); color: var(--ink); font: inherit; font-size: .85rem; text-decoration: none; cursor: pointer; }
 .vk-actions-menu-item:hover { background: var(--surface-muted); }
 .vk-actions-menu-item--danger { color: var(--danger); border-color: var(--danger-line); background: var(--danger-soft); }
+.vk-vol-inline { display: grid; gap: .35rem; }
+.vk-vol-inline .vk-cell-input { width: 100%; max-width: 100%; }
+.vk-vol-row--new td, .vk-vol-row--editing td { vertical-align: top; }
 .vk-status-line { margin-top: 0.75rem; }
 .vk-publish-head { margin-bottom: 0.25rem; }
 .vk-publish-summary { margin: 0.75rem 0; }
