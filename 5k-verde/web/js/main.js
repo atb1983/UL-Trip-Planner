@@ -9103,6 +9103,17 @@ async function loadAdminVolunteerRequests() {
   }
 }
 
+function condenseRoles(roleStr) {
+  const all = ['Voluntario', 'Cronometrador', 'Escáner', 'Meta', 'Director de carrera', 'Revisión del recorrido'];
+  const parts = String(roleStr || 'Voluntario').split('/').map((s) => s.trim()).filter(Boolean);
+  if (!parts.length) return { text: 'Voluntario', full: 'Voluntario' };
+  const full = parts.join(' / ');
+  if (all.every((r) => parts.includes(r)) && parts.length === all.length) return { text: 'Todos', full };
+  const short = { 'Voluntario': 'Vol.', 'Cronometrador': 'Crono', 'Escáner': 'Escáner', 'Meta': 'Meta', 'Director de carrera': 'Director', 'Revisión del recorrido': 'Recorrido' };
+  if (parts.length <= 2) return { text: parts.map((p) => short[p] || p).join(' · '), full };
+  return { text: `${short[parts[0]] || parts[0]} +${parts.length - 1}`, full };
+}
+
 async function loadAdminVolunteers({ refetch = true } = {}) {
   if (!(isAdminField() || isRaceDirectorField())) return;
   const host = $('admin-volunteer-list');
@@ -9150,13 +9161,19 @@ async function loadAdminVolunteers({ refetch = true } = {}) {
     if (select) {
       select.innerHTML = !adminVolunteers.length
         ? '<option value="">Primero añade una persona al equipo</option>'
-        : `<option value="">Selecciona una persona…</option>${adminVolunteers.map((v) => `<option value="${esc(v.id)}">${esc(volunteerLabel(v))} · ${esc(v.defaultRole || 'Voluntario')}</option>`).join('')}`;
+        : `<option value="">Selecciona una persona…</option>${adminVolunteers.map((v) => {
+            const role = condenseRoles(v.defaultRole || 'Voluntario');
+            return `<option value="${esc(v.id)}">${esc(volunteerLabel(v))} · ${esc(role.text)}</option>`;
+          }).join('')}`;
     }
     if (accessSelect) {
       const withId = adminVolunteers.filter((v) => String(v.runnerId || '').trim());
       accessSelect.innerHTML = !withId.length
         ? '<option value="">No hay voluntarios con ID</option>'
-        : `<option value="">Selecciona del equipo (opcional)…</option>${withId.map((v) => `<option value="${esc(v.runnerId)}">${esc(volunteerLabel(v))} · ${esc(v.defaultRole || 'Voluntario')}</option>`).join('')}`;
+        : `<option value="">Selecciona del equipo (opcional)…</option>${withId.map((v) => {
+            const role = condenseRoles(v.defaultRole || 'Voluntario');
+            return `<option value="${esc(v.runnerId)}">${esc(volunteerLabel(v))} · ${esc(role.text)}</option>`;
+          }).join('')}`;
     }
 
     const parseVolunteerIdentity = (raw) => {
@@ -9165,17 +9182,6 @@ async function loadAdminVolunteers({ refetch = true } = {}) {
       // Runner IDs look like V166040 / A12345; names contain spaces or are longer words.
       if (/^[A-Za-z]{1,4}\d{3,}$/i.test(val)) return { runnerId: val.toUpperCase(), name: '' };
       return { runnerId: '', name: val };
-    };
-
-    const condenseRoles = (roleStr) => {
-      const all = ['Voluntario', 'Cronometrador', 'Escáner', 'Meta', 'Director de carrera', 'Revisión del recorrido'];
-      const parts = String(roleStr || 'Voluntario').split('/').map((s) => s.trim()).filter(Boolean);
-      if (!parts.length) return { text: 'Voluntario', full: 'Voluntario' };
-      const full = parts.join(' / ');
-      if (all.every((r) => parts.includes(r)) && parts.length === all.length) return { text: 'Todos', full };
-      const short = { 'Voluntario': 'Vol.', 'Cronometrador': 'Crono', 'Escáner': 'Escáner', 'Meta': 'Meta', 'Director de carrera': 'Director', 'Revisión del recorrido': 'Recorrido' };
-      if (parts.length <= 2) return { text: parts.map((p) => short[p] || p).join(' · '), full };
-      return { text: `${short[parts[0]] || parts[0]} +${parts.length - 1}`, full };
     };
 
     const renderAddRow = () => `
@@ -9506,14 +9512,18 @@ async function loadAdminRoster() {
           ? `<a href="${esc(profileHref)}" target="_blank" rel="noopener noreferrer">${esc(v.displayName)}</a>`
           : esc(v.displayName);
         const idHtml = id ? ` <span class="vk-help">(${esc(id)})</span>` : '';
+        const role = condenseRoles(v.role || 'Voluntario');
         return `
         <div class="vk-roster-person">
           <span class="vk-roster-person-name">${nameHtml}${idHtml}</span>
-          <span class="vk-roster-person-role">${esc(v.role || 'Voluntario')}</span>
-          <div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;">
-            <button class="vk-btn vk-btn--sm" type="button" data-roster-assign="${esc(id)}" data-roster-assign-name="${esc(v.displayName || '')}">Editar</button>
-            <button class="vk-btn vk-btn--danger-outline vk-btn--sm" type="button" data-roster-delete="${esc(v.id)}">Quitar</button>
-          </div>
+          <span class="vk-roster-person-role vk-role-compact" title="${esc(role.full)}">${esc(role.text)}</span>
+          <details class="vk-actions-menu">
+            <summary class="vk-btn vk-btn--sm vk-actions-menu-btn" aria-label="Más acciones">⋯</summary>
+            <div class="vk-actions-menu-pop">
+              <button class="vk-actions-menu-item" type="button" data-roster-assign="${esc(id)}" data-roster-assign-name="${esc(v.displayName || '')}">Editar</button>
+              <button class="vk-actions-menu-item vk-actions-menu-item--danger" type="button" data-roster-delete="${esc(v.id)}">Quitar</button>
+            </div>
+          </details>
         </div>`;
       }).join('');
       return `<tr>
@@ -9523,6 +9533,34 @@ async function loadAdminRoster() {
     });
     host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Fecha</th><th scope="col">Voluntarios</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
     renderSelectedVolunteerAssignments();
+
+    // Bind action menus (same behavior as team table).
+    if (!window.__vkActionsMenuCloseBound) {
+      window.__vkActionsMenuCloseBound = true;
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('.vk-actions-menu')) return;
+        document.querySelectorAll('.vk-actions-menu[open]').forEach((m) => { m.open = false; });
+      }, true);
+    }
+    host.querySelectorAll('.vk-actions-menu').forEach((menu) => {
+      if (menu.dataset.menuBound) return;
+      menu.dataset.menuBound = '1';
+      menu.addEventListener('toggle', () => {
+        const wrap = menu.closest('.vk-table-wrap');
+        if (!menu.open) {
+          if (wrap) wrap.style.overflow = '';
+          return;
+        }
+        document.querySelectorAll('.vk-actions-menu[open]').forEach((m) => {
+          if (m !== menu) {
+            const w = m.closest('.vk-table-wrap');
+            if (w) w.style.overflow = '';
+            m.open = false;
+          }
+        });
+        if (wrap) wrap.style.overflow = 'visible';
+      });
+    });
     host.querySelectorAll('[data-roster-assign]').forEach((btn) => btn.addEventListener('click', () => {
       const runnerId = String(btn.getAttribute('data-roster-assign') || '').trim().toLowerCase();
       const name = String(btn.getAttribute('data-roster-assign-name') || '').trim().toLowerCase();
