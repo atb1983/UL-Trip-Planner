@@ -8997,6 +8997,7 @@ async function loadAdminVolunteerRequests() {
   if (!(isAdminField() || isRaceDirectorField())) return;
   const host = $('admin-volunteer-requests');
   if (!host) return;
+  const card = host.closest('section');
   host.innerHTML = '<p class="vk-help">Cargando…</p>';
   try {
     const token = getFieldToken();
@@ -9014,7 +9015,12 @@ async function loadAdminVolunteerRequests() {
       if (!items.length) { if (b) b.remove(); }
       else { if (!b) { b = document.createElement('span'); b.className = 'vk-tab-count'; dirTab.appendChild(b); } b.textContent = String(items.length); }
     }
-    if (!items.length) { host.innerHTML = '<p class="vk-help">No hay solicitudes pendientes.</p>'; return; }
+    if (!items.length) {
+      host.innerHTML = '<p class="vk-help">No hay solicitudes pendientes.</p>';
+      if (card) card.hidden = true;
+      return;
+    }
+    if (card) card.hidden = false;
     host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Fecha</th><th>Voluntario</th><th>Nota</th><th>Acciones</th></tr></thead><tbody>${items.map((r) => {
       const email = String(r.email || '').trim();
       const runnerId = String(r.runnerId || '').trim();
@@ -9504,8 +9510,9 @@ async function loadAdminRoster() {
       renderSelectedVolunteerAssignments();
       return;
     }
-    const rows = groups.map((d) => {
-      const people = (d.volunteers || []).map((v) => {
+    const rows = groups.flatMap((d) => {
+      const volunteers = d.volunteers || [];
+      return volunteers.map((v, idx) => {
         const id = String(v.runnerId || '').trim();
         const profileHref = id ? `/5k-verde/parkrunner/${encodeURIComponent(id)}/` : '';
         const nameHtml = profileHref
@@ -9513,10 +9520,12 @@ async function loadAdminRoster() {
           : esc(v.displayName);
         const idHtml = id ? ` <span class="vk-help">(${esc(id)})</span>` : '';
         const role = condenseRoles(v.role || 'Voluntario');
-        return `
-        <div class="vk-roster-person">
-          <span class="vk-roster-person-name">${nameHtml}${idHtml}</span>
-          <span class="vk-roster-person-role vk-role-compact" title="${esc(role.full)}">${esc(role.text)}</span>
+        const dateLabel = esc(fmtDateWithWeekday(d.date));
+        return `<tr>
+        <td data-label="Fecha">${idx === 0 ? dateLabel : `<span class="vk-roster-date-repeat">${dateLabel}</span>`}</td>
+        <td data-label="Voluntario"><span class="vk-inline-id">${nameHtml}${idHtml}</span></td>
+        <td data-label="Rol"><span class="vk-role-compact" title="${esc(role.full)}">${esc(role.text)}</span></td>
+        <td data-label="Acciones" class="vk-actions-cell">
           <details class="vk-actions-menu">
             <summary class="vk-btn vk-btn--sm vk-actions-menu-btn" aria-label="Más acciones">⋯</summary>
             <div class="vk-actions-menu-pop">
@@ -9524,14 +9533,11 @@ async function loadAdminRoster() {
               <button class="vk-actions-menu-item vk-actions-menu-item--danger" type="button" data-roster-delete="${esc(v.id)}">Quitar</button>
             </div>
           </details>
-        </div>`;
-      }).join('');
-      return `<tr>
-        <td data-label="Fecha">${esc(fmtDateWithWeekday(d.date))}</td>
-        <td data-label="Voluntarios"><div class="vk-roster-people">${people}</div></td>
+        </td>
       </tr>`;
+      });
     });
-    host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Fecha</th><th scope="col">Voluntarios</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+    host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Fecha</th><th scope="col">Voluntario</th><th scope="col">Rol</th><th scope="col"><span class="vk-sr-only">Acciones</span></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
     renderSelectedVolunteerAssignments();
 
     // Bind action menus (same behavior as team table).
