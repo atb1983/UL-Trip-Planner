@@ -1684,10 +1684,12 @@ async function updateAccountNav() {
   try {
     await fetchCurrentUser();
     if (link) { link.href = '/5k-verde/me/'; link.textContent = 'Mi perfil'; }
+    _spaAuthed = true;
     applyAuthUi(true);
     if (document.getElementById('field-auth-card')) updateFieldTools?.();
   } catch {
     if (link) { link.href = '/5k-verde/login'; link.textContent = 'Entrar'; }
+    _spaAuthed = false;
     applyAuthUi(false);
   }
 }
@@ -8785,3 +8787,98 @@ updateAccountNav();
 loadProfile();
 loadFooter();
 loadVolunteerRoster();
+
+// ---- SPA navigation: swap only <main> content to avoid header flash ----
+let _spaAuthed = null;
+function _runInit() {
+  try { loadHome(); } catch (e) {}
+  try { loadPersonalHome(); } catch (e) {}
+  try { initPlanner(); } catch (e) {}
+  try { renderMilestoneCatalog(); } catch (e) {}
+  try { loadChallenges(); } catch (e) {}
+  try { loadActivities(); } catch (e) {}
+  try { loadBarcode(); } catch (e) {}
+  try { loadEvents(); } catch (e) {}
+  try { loadEventDetail(); } catch (e) {}
+  try { loadRunner(); } catch (e) {}
+  try { loadCourse(); } catch (e) {}
+  try { loadCourses(); } catch (e) {}
+  try { loadNews(); } catch (e) {}
+  try { loadProfile(); } catch (e) {}
+  try { loadFooter(); } catch (e) {}
+  try { loadVolunteerRoster(); } catch (e) {}
+  try { enhancePasswordToggles(); } catch (e) {}
+  try { updateAccountNav(); } catch (e) {}
+}
+
+function _updateNavCurrent(path) {
+  const p = (path || '').replace(/\/+$/, '') || '/5k-verde';
+  document.querySelectorAll('.vk-nav a, .vk-bottom-nav a').forEach((a) => {
+    const href = (a.getAttribute('href') || '').replace(/\/+$/, '') || '/5k-verde';
+    if (href === p) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+}
+
+async function navigateTo(url, push) {
+  let u;
+  try { u = new URL(url, location.origin); } catch { location.href = url; return; }
+  if (u.origin !== location.origin) { location.href = u.href; return; }
+  if (u.pathname.startsWith('/api/')) { location.href = u.href; return; }
+  if (u.pathname.includes('/admin')) { location.href = u.href; return; }
+  // skip if same page
+  if (u.pathname === location.pathname && u.search === location.search && !u.hash) return;
+  try {
+    const res = await fetch(u.href, { credentials: 'same-origin' });
+    if (!res.ok) throw new Error('bad status ' + res.status);
+    const html = await res.text();
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const newMain = doc.querySelector('main#main') || doc.querySelector('main');
+    const curMain = document.querySelector('main#main') || document.querySelector('main');
+    if (!newMain || !curMain) throw new Error('no main');
+    // swap body class
+    const newBodyClass = doc.body.getAttribute('class') || '';
+    document.body.setAttribute('class', newBodyClass);
+    // swap content
+    curMain.innerHTML = newMain.innerHTML;
+    // update title
+    const newTitle = doc.querySelector('title');
+    if (newTitle) document.title = newTitle.textContent;
+    // update nav current
+    _updateNavCurrent(u.pathname);
+    // update url
+    if (push) history.pushState({ spa: true }, '', u.href);
+    // run init
+    _runInit();
+    // scroll top
+    window.scrollTo(0, 0);
+  } catch (e) {
+    location.href = u.href;
+  }
+}
+
+// intercept clicks on internal links
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a');
+  if (!a) return;
+  const href = a.getAttribute('href');
+  if (!href) return;
+  if (href.startsWith('#')) {
+    // let browser handle hash navigation
+    return;
+  }
+  if (href.startsWith('mailto:') || href.startsWith('tel:')) return;
+  if (a.target === '_blank' || a.hasAttribute('download')) return;
+  let u;
+  try { u = new URL(href, location.origin); } catch { return; }
+  if (u.origin !== location.origin) return;
+  if (u.pathname.startsWith('/api/')) return;
+  if (u.pathname.includes('/admin')) return;
+  e.preventDefault();
+  navigateTo(u.href, true);
+});
+
+// handle back/forward
+window.addEventListener('popstate', () => {
+  navigateTo(location.href, false);
+});
