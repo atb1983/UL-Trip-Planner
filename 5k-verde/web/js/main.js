@@ -8967,13 +8967,21 @@ function teamRolePickerHtml(prefix, selectedValue) {
 function readRolePicker(container, prefix) {
   const checks = Array.from(container.querySelectorAll(`input[type="checkbox"][name="${prefix}-role"]`));
   const values = checks.filter((c) => c.checked).map((c) => String(c.value || '').trim()).filter(Boolean);
-  return formatVolunteerRoles(values);
+  return formatVolunteerRoles(values) || 'Voluntario';
 }
 
 function bindInlineRolePicker(container, prefix) {
   const checks = Array.from(container.querySelectorAll(`input[type="checkbox"][name="${prefix}-role"]`));
   const summary = container.querySelector(`[data-role-summary="${prefix}"]`);
-  const sync = () => { if (summary) summary.textContent = formatVolunteerRoles(checks.filter((c) => c.checked).map((c) => c.value)) || 'Voluntario'; };
+  const sync = () => {
+    const selected = checks.filter((c) => c.checked);
+    if (!selected.length) {
+      const fallback = checks.find((c) => c.value === 'Voluntario') || checks[0];
+      if (fallback) fallback.checked = true;
+    }
+    const finalSelected = checks.filter((c) => c.checked).map((c) => c.value);
+    if (summary) summary.textContent = formatVolunteerRoles(finalSelected) || 'Voluntario';
+  };
   checks.forEach((c) => c.addEventListener('change', sync));
   sync();
 }
