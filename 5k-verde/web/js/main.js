@@ -2888,7 +2888,7 @@ async function loadEventStatusHistory() {
     }
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     const history = Array.isArray(data.history) ? data.history : [];
-    setAdminTabCount('status', history.length || 0);
+
     if (!history.length) {
       host.innerHTML = '<p class="vk-help">Todavía no hay cambios de estado guardados.</p>';
       return;
@@ -2896,13 +2896,16 @@ async function loadEventStatusHistory() {
     const canDeleteHistory = isAdminField();
     const rows = history.map((h) => {
       const stateLabel = h.state === 'cancelled' ? 'Cancelada' : h.state === 'warning' ? 'Aviso' : h.state === 'ongoing' ? 'En curso' : 'Normal';
-      const stateClass = h.state === 'cancelled' ? ' vk-status--cancelled' : h.state === 'ongoing' ? ' vk-status--ongoing' : '';
+      const stateClass = h.state === 'cancelled' ? ' vk-status--cancelled' : h.state === 'ongoing' ? ' vk-status--ongoing' : (h.state === 'warning' ? ' vk-status--warning' : '');
+      const actor = String(h.actorRunnerId || '').trim();
+      const actorHref = actor && /^[A-Za-z]{1,4}\d{3,}$/i.test(actor) ? `/5k-verde/parkrunner/${encodeURIComponent(actor)}/` : '';
+      const actorHtml = actorHref ? `<a href="${esc(actorHref)}" target="_blank" rel="noopener noreferrer">${esc(actor)}</a>` : esc(actor || 'Admin (PIN)');
       return `<tr>
         <td data-label="Quedada">${esc(h.eventDate ? fmtDate(h.eventDate) : '—')}${h.editionNumber ? ` · #${esc(h.editionNumber)}` : ''}</td>
         <td data-label="Registrado">${esc(h.createdAt ? fmtDateTime(h.createdAt) : '—')}</td>
         <td data-label="Estado"><span class="vk-badge${stateClass}">${esc(stateLabel)}</span></td>
         <td data-label="Mensaje">${esc(h.message || '—')}</td>
-        <td data-label="Actor">${esc(h.actorRunnerId || 'Admin (PIN)')}</td>
+        <td data-label="Actor">${actorHtml}</td>
         <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;"><button class="vk-btn vk-btn--sm" type="button" data-history-edit="${esc(h.eventDate || '')}" data-history-state="${esc(h.state || 'normal')}" data-history-message="${esc(h.message || '')}" data-history-edition="${esc(h.editionNumber || '')}">Cargar datos</button>${canDeleteHistory && h.id ? `<button class="vk-btn vk-btn--danger-outline vk-btn--sm" type="button" data-history-delete="${esc(h.id)}" aria-label="Borrar entrada de historial">${svgIcon('trash')}Borrar</button>` : ''}</div></td>
       </tr>`;
     }).join('');
