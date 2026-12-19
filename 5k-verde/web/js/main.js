@@ -8837,7 +8837,9 @@ async function initVolunteerRequest() {
       else if (mine === 'declined') flags.push('Rechazada');
       flags.push(`${count} vol.`);
       const removed = !assigned && mine === 'accepted';
-      return `<button type="button" class="vk-planner-chip${isSelected ? ' is-active' : ''}${assigned ? ' is-confirmed' : ''}${removed ? ' is-warning' : ''}" data-vol-request-date="${esc(d)}" aria-pressed="${isSelected ? 'true' : 'false'}">
+      const isPending = !assigned && mine === 'pending';
+      const isDeclined = !assigned && mine === 'declined';
+      return `<button type="button" class="vk-planner-chip${isSelected ? ' is-active' : ''}${assigned ? ' is-confirmed' : ''}${removed ? ' is-warning' : ''}${isPending ? ' is-pending' : ''}${isDeclined ? ' is-warning' : ''}" data-vol-request-date="${esc(d)}" aria-pressed="${isSelected ? 'true' : 'false'}">
         <span class="vk-planner-day">${esc(wd)}</span>
         <span class="vk-planner-num">${dt.getDate()}</span>
         <span class="vk-planner-mon">${esc(mon)}</span>
@@ -8852,11 +8854,12 @@ async function initVolunteerRequest() {
       mineHost.innerHTML = items.length
         ? `<p class="vk-help" style="margin:.25rem 0 .35rem;"><strong>Tu estado por quedada</strong></p><ul class="vk-list">${items.map((r) => {
             const label = r.assigned ? 'Asignado' : (r.mine === 'accepted' ? 'Eliminada por el equipo' : r.mine === 'declined' ? 'Rechazada' : 'Pendiente');
+            const badgeClass = r.assigned ? '' : (r.mine === 'accepted' ? ' vk-badge--warning' : r.mine === 'declined' ? ' vk-badge--danger' : r.mine === 'pending' ? ' vk-badge--pending' : '');
             const canCancel = !!r.mine && r.mine !== 'accepted';
             const needsContact = r.mine === 'accepted';
             const contact = needsContact ? `<a class="vk-btn vk-btn--sm" href="/5k-verde/contact">Contactar organización</a>` : '';
             const note = r.reviewNote ? `<span class="vk-help" style="margin:0;">— ${esc(r.reviewNote)}</span>` : '';
-            return `<li style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;"><span>${esc(fmtDateWithWeekday(r.date))} — <span class="vk-badge">${esc(label)}</span></span>${note}${canCancel ? `<button type="button" class="vk-btn vk-btn--sm" data-vol-request-cancel="${esc(r.date)}">Cancelar</button>` : ''}${contact}</li>`;
+            return `<li style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;"><span>${esc(fmtDateWithWeekday(r.date))} — <span class="vk-badge${badgeClass}">${esc(label)}</span></span>${note}${canCancel ? `<button type="button" class="vk-btn vk-btn--sm" data-vol-request-cancel="${esc(r.date)}">Cancelar</button>` : ''}${contact}</li>`;
           }).join('')}</ul>`
         : '';
     }
