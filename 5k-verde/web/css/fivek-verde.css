@@ -1359,7 +1359,7 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 .vk-actions-menu { position: relative; display: inline-block; }
 .vk-actions-menu-btn { list-style: none; min-width: 2rem; padding-left: .55rem; padding-right: .55rem; font-weight: 700; cursor: pointer; }
 .vk-actions-menu-btn::-webkit-details-marker { display: none; }
-.vk-actions-menu-pop { position: absolute; right: 0; top: calc(100% + .3rem); z-index: 30; display: flex; flex-direction: column; gap: .2rem; min-width: 160px; padding: .35rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.vk-actions-menu-pop { position: fixed; z-index: 1000; display: flex; flex-direction: column; gap: .2rem; min-width: 180px; padding: .35rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
 .vk-actions-menu:not([open]) .vk-actions-menu-pop { display: none; }
 .vk-actions-menu-item { display: block; width: 100%; text-align: left; padding: .5rem .65rem; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: .85rem; text-decoration: none; cursor: pointer; }
 .vk-actions-menu-item:hover { background: var(--surface-muted); }
