@@ -5624,19 +5624,18 @@ function renderPublishSummary() {
     <div class="vk-publish-summary-top">
       <div>
         <h3 class="vk-publish-title">${esc(course)} · Edición #${esc(d.editionNumber || '—')}</h3>
-        <p class="vk-help">${esc(date ? fmtDateWithWeekday(date) : 'Sin fecha')} · ${esc(volCount)} ${volCount === 1 ? 'voluntario' : 'voluntarios'}</p>
+        <p class="vk-help" style="margin:.15rem 0 0;">${esc(date ? fmtDateWithWeekday(date) : 'Sin fecha')} · ${esc(volCount)} ${volCount === 1 ? 'voluntario' : 'voluntarios'}${notes ? ` · ${esc(notes)}` : ''}</p>
         ${volunteerCreditLine(d)}
-        ${notes ? `<p class="vk-help">Notas: ${esc(notes)}</p>` : ''}
       </div>
       ${statusPill}
     </div>
-    <div class="vk-publish-stats">
+    <div class="vk-publish-stats" style="margin-top:.6rem;">
       <div class="vk-publish-stat ${pending === 0 && total > 0 ? 'is-ok' : ''}"><span>Asignados</span><strong>${assigned}/${total}</strong></div>
       ${pending > 0 ? `<div class="vk-publish-stat is-warn"><span>Sin asignar</span><strong>${pending}</strong></div>` : ''}
       ${noQr > 0 ? `<div class="vk-publish-stat"><span>Sin QR</span><strong>${noQr}</strong></div>` : ''}
     </div>
     ${checklistSummaryHtml(d)}
-    <p class="vk-help vk-publish-note">${esc(note)}</p>
+    ${note ? `<p class="vk-help vk-publish-note" style="margin:.4rem 0 0;">${esc(note)}</p>` : ''}
   `;
   const view = $('publish-view-results');
   if (view) {
