@@ -2513,17 +2513,24 @@ async function loadAdminCourseSummary() {
     const matchEvent = [...pendingEvents, ...events].find((ev) => String(ev?.date || '').slice(0, 10) === nextDate && String(ev?.courseSlug || course) === String(course));
     const participants = Number(matchEvent?.finishersCount) || (Array.isArray(matchEvent?.finishers) ? matchEvent.finishers.length : 0);
 
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const nextD = new Date(`${nextDate}T00:00:00`);
+    const diffDays = Math.round((nextD - today) / 86400000);
+    const urgent = diffDays >= 0 && diffDays <= 1; // today/tomorrow
+    const volClass = volunteersAssigned === 0 ? (urgent ? ' is-danger' : ' is-warn') : '';
+    const partClass = participants === 0 ? (urgent ? ' is-danger' : ' is-warn') : '';
+
     host.innerHTML = `
       <div class="vk-admin-course-summary-item">
         <span class="vk-admin-course-summary-label">Próxima quedada</span>
         <span class="vk-admin-course-summary-value">${esc(fmtDateWithWeekday(nextDate))}</span>
         <span class="vk-admin-course-summary-sub">Estado: ${esc(statusText)}</span>
       </div>
-      <div class="vk-admin-course-summary-item">
+      <div class="vk-admin-course-summary-item${volClass}">
         <span class="vk-admin-course-summary-label">Voluntarios asignados</span>
         <span class="vk-admin-course-summary-value">${volunteersAssigned}<small>${volunteersAssigned === 1 ? 'voluntario' : 'voluntarios'}</small></span>
       </div>
-      <div class="vk-admin-course-summary-item">
+      <div class="vk-admin-course-summary-item${partClass}">
         <span class="vk-admin-course-summary-label">Participantes registrados</span>
         <span class="vk-admin-course-summary-value">${participants}<small>${participants === 1 ? 'registrado' : 'registrados'}</small></span>
       </div>

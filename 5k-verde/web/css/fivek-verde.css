@@ -1356,6 +1356,13 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 .vk-admin-course-summary-value { display: block; font-size: .95rem; color: var(--ink); line-height: 1.25; font-weight: 700; }
 .vk-admin-course-summary-value small { color: var(--muted); font-size: .78rem; font-weight: 500; margin-left: .2rem; }
 .vk-admin-course-summary-sub { display: block; margin-top: .1rem; font-size: .78rem; font-weight: 500; color: var(--muted); }
+.vk-admin-course-summary-item.is-warn { border-color: #e6c87a; background: #fffaf0; }
+.vk-admin-course-summary-item.is-warn .vk-admin-course-summary-value { color: #9a6700; }
+.vk-admin-course-summary-item.is-danger { border-color: var(--danger-line); background: var(--danger-soft); }
+.vk-admin-course-summary-item.is-danger .vk-admin-course-summary-value { color: var(--danger); }
+:root[data-theme="dark"] .vk-admin-course-summary-item.is-warn { border-color: #8a6a1f; background: #2a2414; }
+:root[data-theme="dark"] .vk-admin-course-summary-item.is-warn .vk-admin-course-summary-value { color: #f2d48a; }
+
 .vk-actions-menu { position: relative; display: inline-block; }
 .vk-actions-menu-btn { list-style: none; min-width: 2rem; padding-left: .55rem; padding-right: .55rem; font-weight: 700; cursor: pointer; }
 .vk-actions-menu-btn::-webkit-details-marker { display: none; }
