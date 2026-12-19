@@ -9226,13 +9226,6 @@ async function loadAdminVolunteers() {
     host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Voluntario</th><th scope="col">Rol</th><th scope="col">Asignadas</th><th scope="col"><span class="vk-sr-only">Acciones</span></th></tr></thead><tbody>${rows}${renderAddRow()}</tbody></table></div>`;
 
     // Actions menus as popovers (fixed to avoid table overflow clipping)
-    if (!window.__vkActionsMenuCloseBound) {
-      window.__vkActionsMenuCloseBound = true;
-      document.addEventListener('click', (e) => {
-        if (e.target.closest('.vk-actions-menu')) return;
-        document.querySelectorAll('.vk-actions-menu[open]').forEach((m) => { m.open = false; });
-      }, true);
-    }
     const positionMenu = (menu) => {
       const summary = menu.querySelector('summary');
       const pop = menu.querySelector('.vk-actions-menu-pop');
@@ -9243,13 +9236,26 @@ async function loadAdminVolunteers() {
       pop.style.top = `${Math.round(r.bottom + 6)}px`;
       pop.style.left = `${Math.round(left)}px`;
     };
-    host.querySelectorAll('.vk-actions-menu').forEach((menu) => {
-      menu.addEventListener('toggle', () => {
-        if (!menu.open) return;
-        host.querySelectorAll('.vk-actions-menu[open]').forEach((m) => { if (m !== menu) m.open = false; });
-        positionMenu(menu);
+    if (!window.__vkActionsMenuCloseBound) {
+      window.__vkActionsMenuCloseBound = true;
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('.vk-actions-menu')) return;
+        document.querySelectorAll('.vk-actions-menu[open]').forEach((m) => { m.open = false; });
+      }, true);
+    }
+    const bindMenus = (root) => {
+      root.querySelectorAll('.vk-actions-menu').forEach((menu) => {
+        if (menu.dataset.menuBound) return;
+        menu.dataset.menuBound = '1';
+        menu.addEventListener('toggle', () => {
+          if (!menu.open) return;
+          document.querySelectorAll('.vk-actions-menu[open]').forEach((m) => { if (m !== menu) m.open = false; });
+          positionMenu(menu);
+        });
       });
-    });
+    };
+    bindMenus(host);
+    bindMenus(document);
 
 
     // Bind inline role pickers
