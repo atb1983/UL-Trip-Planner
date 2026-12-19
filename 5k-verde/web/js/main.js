@@ -1639,6 +1639,8 @@ function applyAuthUi(authed) {
   });
   document.querySelectorAll('.vk-guest-only').forEach((el) => { el.hidden = !!authed; });
   document.querySelectorAll('.vk-user-only').forEach((el) => { el.hidden = !authed; });
+  // Guests see every nav link inline (no "Más" dropdown), so force the details open.
+  document.querySelectorAll('.vk-nav-more').forEach((d) => { d.open = !authed; });
   // Admin link in desktop header for logged-in users with isAdmin=true.
   const nav = document.querySelector('.vk-nav');
   if (nav) {
