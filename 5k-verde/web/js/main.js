@@ -3372,12 +3372,18 @@ async function renderDraftDatePicker() {
   const showManual = selected && !uniqDates.includes(selected);
   const manual = $('draft-date-manual');
   if (manual) manual.hidden = !showManual;
-  host.innerHTML = `<div class="vk-date-picker-head"><span class="vk-help" style="margin:0;font-weight:700;color:var(--ink);">Próximas quedadas</span><span class="vk-help" style="margin:0;">Toca una fecha para seleccionarla</span></div>
-  <div class="vk-date-picker-list">${uniqDates.map((date) => {
+
+  const expanded = host.dataset.expanded === '1';
+  const primaryDates = [];
+  if (uniqDates[0]) primaryDates.push(uniqDates[0]);
+  if (selected && uniqDates.includes(selected) && !primaryDates.includes(selected)) primaryDates.push(selected);
+  const visibleDates = expanded ? uniqDates : primaryDates;
+  const hiddenCount = Math.max(0, uniqDates.length - visibleDates.length);
+
+  const renderDateBtn = (date) => {
     const vols = rosterByDate.get(date) || [];
     const st = statusByDate.get(date) || { state: 'normal', message: '' };
     const isSelected = date === selected;
-    const isPast = date < today;
     const volCount = vols.length;
     const names = vols.slice(0, 2).map((v) => esc(v.displayName || v.runnerId || 'Voluntario')).join(', ');
     const more = volCount > 2 ? ` +${volCount - 2}` : '';
@@ -3399,7 +3405,11 @@ async function renderDraftDatePicker() {
       </span>
       <span class="vk-date-pick-meta">${metaParts.join('')}</span>
     </button>`;
-  }).join('')}
+  };
+
+  host.innerHTML = `<div class="vk-date-picker-head"><span class="vk-help" style="margin:0;font-weight:700;color:var(--ink);">Próximas quedadas</span><span class="vk-help" style="margin:0;">Toca una fecha para seleccionarla</span></div>
+  <div class="vk-date-picker-list">${visibleDates.map(renderDateBtn).join('')}
+    ${hiddenCount > 0 ? `<button type="button" class="vk-date-pick vk-date-pick--more" data-pick-more="1"><span class="vk-date-pick-main"><span class="vk-date-pick-date">Ver más fechas</span><span class="vk-date-picker-names">${hiddenCount} más</span></span></button>` : (uniqDates.length > 1 ? `<button type="button" class="vk-date-pick vk-date-pick--more" data-pick-less="1"><span class="vk-date-pick-main"><span class="vk-date-pick-date">Ver menos</span></span></button>` : '')}
     <button type="button" class="vk-date-pick vk-date-pick--other ${showManual ? 'is-selected' : ''}" data-pick-date-other="1">
       <span class="vk-date-pick-main">
         <span class="vk-date-pick-date">Otra fecha…</span>
@@ -3416,6 +3426,8 @@ async function renderDraftDatePicker() {
     const manual = $('draft-date-manual');
     if (manual) manual.hidden = true;
   }));
+  host.querySelector('[data-pick-more]')?.addEventListener('click', () => { host.dataset.expanded = '1'; void renderDraftDatePicker(); });
+  host.querySelector('[data-pick-less]')?.addEventListener('click', () => { host.dataset.expanded = '0'; void renderDraftDatePicker(); });
   host.querySelector('[data-pick-date-other]')?.addEventListener('click', () => {
     const manual = $('draft-date-manual');
     if (manual) {
