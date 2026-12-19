@@ -2627,9 +2627,12 @@ async function loadAdminSimEvents() {
 }
 
 async function loadAdminNews() {
-  if (!(isAdminField() || isRaceDirectorField())) return;
   const hosts = [$('admin-news-list'), $('admin-news-list-status')].filter(Boolean);
   if (!hosts.length) return;
+  if (!(isAdminField() || isRaceDirectorField())) {
+    hosts.forEach((host) => { host.innerHTML = '<p class="vk-help">No disponible.</p>'; });
+    return;
+  }
   try {
     const token = getFieldToken();
     const res = await fetch(`/api/5k-verde/admin/news?courseSlug=${encodeURIComponent(adminCourseSlug())}`, {
