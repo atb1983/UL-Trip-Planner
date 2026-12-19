@@ -1726,7 +1726,51 @@ function applyAuthUi(authed) {
     else if (hero && hero.nextElementSibling !== updates) hero.after(updates);
   }
   window.__vkBottomNavSetAuth?.(!!authed);
+  if (authed) renderProfileBanner();
+  else $('profile-complete-banner')?.remove();
 }
+const PROFILE_BANNER_DISMISS_KEY = 'fkv_profile_banner_dismissed';
+function missingProfileFields(u) {
+  const missing = [];
+  if (!u) return missing;
+  if (!String(u.firstName || '').trim()) missing.push('nombre');
+  if (!String(u.lastName || '').trim()) missing.push('apellidos');
+  if (!String(u.gender || '').trim()) missing.push('género');
+  if (!u.birthYear) missing.push('año de nacimiento');
+  return missing;
+}
+function renderProfileBanner() {
+  const existing = $('profile-complete-banner');
+  if (existing) existing.remove();
+  const main = document.querySelector('main#main') || document.querySelector('main');
+  if (!main || !currentUser) return;
+  const p = location.pathname.replace(/\/+$/, '');
+  if (p === '/5k-verde/me') return;
+  const missing = missingProfileFields(currentUser);
+  if (!missing.length) return;
+  let dismissed = '';
+  try { dismissed = localStorage.getItem(PROFILE_BANNER_DISMISS_KEY) || ''; } catch {}
+  if (dismissed && dismissed === String(currentUser.runnerId || '')) return;
+  const el = document.createElement('section');
+  el.id = 'profile-complete-banner';
+  el.className = 'vk-card vk-profile-banner';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<div class="vk-profile-banner-copy">
+      <p class="vk-eyebrow">Tu perfil</p>
+      <p><strong>Completa tus datos</strong></p>
+      <p class="vk-help">Te falta: ${esc(missing.join(', '))}. Así tus resultados muestran tu nombre y tu categoría.</p>
+    </div>
+    <div class="vk-actions vk-actions--tight">
+      <a class="vk-btn vk-btn-primary" href="/5k-verde/me/#datos">Ir a Mis datos</a>
+      <button type="button" class="vk-btn vk-profile-banner-close" aria-label="Cerrar aviso" title="Cerrar aviso"><svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>`;
+  el.querySelector('.vk-profile-banner-close')?.addEventListener('click', () => {
+    try { localStorage.setItem(PROFILE_BANNER_DISMISS_KEY, String(currentUser?.runnerId || '')); } catch {}
+    el.remove();
+  });
+  main.prepend(el);
+}
+
 async function updateAccountNav() {
   const link = document.querySelector('.vk-nav-account');
   document.documentElement.dataset.auth = 'guest';
@@ -1891,7 +1935,14 @@ async function loadProfile() {
         birthYear: $('profile-birth-year')?.value ? Number($('profile-birth-year').value) : null,
         showFullName: !!$('profile-show-full')?.checked,
       };
-      await putApi('/api/5k-verde/me', body);
+      const saved = await putApi('/api/5k-verde/me', body);
+      if (saved?.user) {
+        currentUser = saved.user;
+        mePromise = null;
+        const navLink = document.querySelector('.vk-nav-account');
+        if (navLink) navLink.textContent = currentUser.displayName || currentUser.runnerId || 'Mi perfil';
+      }
+      renderProfileBanner();
       if (msg) msg.textContent = 'Perfil guardado.';
     } catch { if (msg) msg.textContent = 'No se pudo guardar el perfil.'; }
   });

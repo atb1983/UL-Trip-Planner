@@ -3902,3 +3902,26 @@ tr.is-error td { background: color-mix(in srgb, var(--danger-soft) 72%, transpar
 .vk-collapsible-grid > summary.vk-card .vk-icon-badge { background: var(--brand-soft); color: var(--brand-strong); }
 .vk-collapsible-grid > summary.vk-card::after { content: '▾'; margin-left: auto; }
 .vk-collapsible-grid:not([open]) > summary.vk-card::after { transform: rotate(-90deg); }
+
+/* Incomplete profile banner */
+.vk-profile-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+  margin-top: 0;
+  border-color: var(--brand);
+  background: var(--brand-soft, var(--surface));
+}
+.vk-profile-banner-copy p { margin: 0; }
+.vk-profile-banner-copy .vk-eyebrow { margin-bottom: .15rem; }
+.vk-profile-banner .vk-btn { min-height: 44px; }
+.vk-profile-banner-close {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
