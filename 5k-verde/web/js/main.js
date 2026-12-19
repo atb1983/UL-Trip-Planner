@@ -8135,9 +8135,13 @@ async function loadFooter() {
     if (socialNav) socialNav.hidden = !Array.from(socialLinks).some((a) => !a.hidden);
     const contact = footer.contact || {};
     if (contact.email) {
+      window.__vkContactEmail = String(contact.email);
       const emailEl = $('contact-email');
       if (emailEl) { emailEl.textContent = ''; const a = document.createElement('a'); a.href = `mailto:${contact.email}`; a.textContent = contact.email; emailEl.appendChild(a); }
-      document.querySelectorAll('a[href="/5k-verde/contact"]').forEach((a) => { if (!a.dataset.fixed && a.closest('.vk-footer')) a.href = `mailto:${contact.email}`; });
+      document.querySelectorAll('a[href="/5k-verde/contact"]').forEach((a) => {
+        if (a.dataset.fixed) return;
+        if (a.closest('.vk-footer') || a.dataset.contactMailto === '1') a.href = `mailto:${contact.email}`;
+      });
     }
   } catch {}
 }
@@ -8913,7 +8917,9 @@ async function initVolunteerRequest() {
             const badgeClass = r.assigned ? '' : (r.mine === 'accepted' ? ' vk-badge--warning' : r.mine === 'declined' ? ' vk-badge--danger' : r.mine === 'pending' ? ' vk-badge--pending' : '');
             const canCancel = !!r.mine && r.mine !== 'accepted' && !r.assigned;
             const needsContact = r.mine === 'accepted' || r.assigned;
-            const contact = needsContact ? `<a class="vk-btn vk-btn--sm" href="/5k-verde/contact">Contactar organización</a>` : '';
+            const contactEmail = String(window.__vkContactEmail || '').trim();
+            const contactHref = contactEmail ? `mailto:${encodeURIComponent(contactEmail)}` : '/5k-verde/contact';
+            const contact = needsContact ? `<a class="vk-btn vk-btn--sm" data-contact-mailto="1" href="${esc(contactHref)}">Contactar organización</a>` : '';
             const note = r.reviewNote ? `<span class="vk-help" style="margin:0;">— ${esc(r.reviewNote)}</span>` : '';
             return `<li style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;"><span>${esc(fmtDateWithWeekday(r.date))} — <span class="vk-badge${badgeClass}">${esc(label)}</span></span>${note}${canCancel ? `<button type="button" class="vk-btn vk-btn--sm" data-vol-request-cancel="${esc(r.date)}">Cancelar</button>` : ''}${contact}</li>`;
           }).join('')}</ul>`
