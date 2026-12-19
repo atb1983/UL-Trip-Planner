@@ -31,6 +31,9 @@ export function createVolunteerRequestsRepo(Model = FiveKVerdeVolunteerRequest) 
         { new: true }
       );
     },
+    deleteMine(courseSlug, date, normalizedRunnerId) {
+      return Model.deleteOne({ courseSlug, date, normalizedRunnerId });
+    },
   };
 }
 

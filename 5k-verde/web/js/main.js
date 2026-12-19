@@ -8736,7 +8736,8 @@ async function initVolunteerRequest() {
       mineHost.innerHTML = items.length
         ? `<p class="vk-help" style="margin:.25rem 0 .35rem;"><strong>Tu estado por quedada</strong></p><ul class="vk-list">${items.map((r) => {
             const label = r.assigned ? 'Asignado' : (r.mine === 'accepted' ? 'Aceptada' : r.mine === 'declined' ? 'Rechazada' : 'Pendiente');
-            return `<li>${esc(fmtDateWithWeekday(r.date))} — <span class="vk-badge">${esc(label)}</span></li>`;
+            const canCancel = !r.assigned && !!r.mine;
+            return `<li style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;"><span>${esc(fmtDateWithWeekday(r.date))} — <span class="vk-badge">${esc(label)}</span></span>${canCancel ? `<button type="button" class="vk-btn vk-btn--sm" data-vol-request-cancel="${esc(r.date)}">Cancelar</button>` : ''}</li>`;
           }).join('')}</ul>`
         : '';
     }
@@ -8755,6 +8756,30 @@ async function initVolunteerRequest() {
     // allow toggling selection; assigned/pending are still selectable to re-request/change? keep simple: toggle
     if (selected.has(d)) selected.delete(d); else selected.add(d);
     render();
+  });
+
+  mineHost?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-vol-request-cancel]');
+    if (!btn) return;
+    const date = String(btn.getAttribute('data-vol-request-cancel') || '');
+    if (!date) return;
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/5k-verde/volunteer-requests/mine', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': await getCsrf() },
+        body: JSON.stringify({ courseSlug: currentCourseSlug(), date }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      if (msg) msg.textContent = 'Solicitud cancelada.';
+      await loadData();
+      render();
+    } catch {
+      btn.disabled = false;
+      if (msg) msg.textContent = 'No se pudo cancelar la solicitud.';
+    }
   });
 
   form.addEventListener('submit', async (e) => {
