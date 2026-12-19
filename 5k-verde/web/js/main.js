@@ -3090,10 +3090,13 @@ function updateFieldTools() {
   const directorTab = $('tab-director');
   if (directorTab) directorTab.hidden = !canDirector;
   applyPublishRoleUi();
-  let savedMode = 'field';
-  try { savedMode = localStorage.getItem(FIELD_MODE_KEY) || 'field'; } catch {}
-  if (!authed && currentUser?.isAdmin) savedMode = 'admin';
-  if (!authed && isDirector) savedMode = 'director';
+  let savedMode = '';
+  try { savedMode = localStorage.getItem(FIELD_MODE_KEY) || ''; } catch {}
+  if (!savedMode) {
+    savedMode = 'field';
+    if (!authed && currentUser?.isAdmin) savedMode = 'admin';
+    if (!authed && isDirector) savedMode = 'director';
+  }
   if (savedMode === 'admin' && !isAdmin) savedMode = isDirector ? 'director' : 'field';
   if (savedMode === 'director' && !canDirector) savedMode = isAdmin ? 'admin' : 'field';
   setFieldTab(savedMode);
