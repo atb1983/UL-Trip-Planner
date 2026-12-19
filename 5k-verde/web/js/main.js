@@ -9166,6 +9166,35 @@ async function loadAdminVolunteers() {
     const rows = adminVolunteers.map((v) => (editingVolunteerId && editingVolunteerId === v.id) ? renderEditRow(v) : renderViewRow(v)).join('');
     host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Voluntario</th><th scope="col">Rol preferido</th><th scope="col"><span class="vk-sr-only">Acciones</span></th></tr></thead><tbody>${rows}${renderAddRow()}</tbody></table></div>`;
 
+    // Actions menus as popovers (fixed to avoid table overflow clipping)
+    if (!window.__vkActionsMenuCloseBound) {
+      window.__vkActionsMenuCloseBound = true;
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('.vk-actions-menu')) return;
+        document.querySelectorAll('.vk-actions-menu[open]').forEach((m) => { m.open = false; });
+      });
+    }
+    host.querySelectorAll('.vk-actions-menu').forEach((menu) => {
+      menu.addEventListener('toggle', () => {
+        if (!menu.open) {
+          const pop = menu.querySelector('.vk-actions-menu-pop');
+          if (pop) { pop.style.position = ''; pop.style.top = ''; pop.style.left = ''; pop.style.right = ''; }
+          return;
+        }
+        host.querySelectorAll('.vk-actions-menu[open]').forEach((m) => { if (m !== menu) m.open = false; });
+        const summary = menu.querySelector('summary');
+        const pop = menu.querySelector('.vk-actions-menu-pop');
+        if (!summary || !pop) return;
+        const r = summary.getBoundingClientRect();
+        pop.style.position = 'fixed';
+        pop.style.top = `${Math.round(r.bottom + 6)}px`;
+        pop.style.left = `${Math.round(Math.min(r.right - 180, window.innerWidth - 190))}px`;
+        pop.style.right = 'auto';
+        pop.style.minWidth = '180px';
+      });
+    });
+
+
     // Bind inline role pickers
     host.querySelectorAll('[data-role-picker="vol-new"]').forEach((el) => bindInlineRolePicker(el, 'vol-new'));
     host.querySelectorAll('[data-role-picker="vol-edit"]').forEach((el) => bindInlineRolePicker(el, 'vol-edit'));
