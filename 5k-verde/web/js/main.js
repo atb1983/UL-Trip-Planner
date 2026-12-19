@@ -7672,6 +7672,53 @@ function bindField() {
     });
   }
 
+  $('admin-volunteer-export-json')?.addEventListener('click', () => {
+    const data = adminVolunteers.map((v) => ({
+      runnerId: v.runnerId || '',
+      publicName: v.publicName || '',
+      name: v.name || '',
+      email: v.email || '',
+      defaultRole: v.defaultRole || 'Voluntario',
+    }));
+    const blob = new Blob([JSON.stringify({ courseSlug: adminCourseSlug(), exportedAt: new Date().toISOString(), volunteers: data }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `5k-verde-voluntarios-${adminCourseSlug()}-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(a.href);
+  });
+
+  $('admin-volunteer-export-pdf')?.addEventListener('click', () => {
+    const rows = adminVolunteers.map((v) => {
+      const name = esc(v.publicName || v.name || v.runnerId || 'Voluntario');
+      const id = esc(v.runnerId || '—');
+      const role = esc(v.defaultRole || 'Voluntario');
+      const email = esc(v.email || '—');
+      return `<tr><td>${name}</td><td>${id}</td><td>${role}</td><td>${email}</td></tr>`;
+    }).join('');
+    const title = `Equipo voluntario · 5K La Vuelta Verde`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
+  <style>
+    body{font-family:system-ui,-apple-system,sans-serif;padding:24px;color:#111}
+    h1{font-size:20px;margin:0 0 4px} p{color:#555;margin:0 0 16px}
+    table{width:100%;border-collapse:collapse} th,td{border:1px solid #ddd;padding:8px;text-align:left;font-size:13px;vertical-align:top}
+    th{background:#f5f5f5} @media print{body{padding:0}}
+  </style></head>
+  <body>
+    <h1>${esc(title)}</h1>
+    <p>Recorrido: ${esc(adminCourseSlug())} · Exportado: ${esc(new Date().toLocaleString('es-ES'))}</p>
+    <table><thead><tr><th>Nombre</th><th>ID</th><th>Rol</th><th>Email</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Sin voluntarios</td></tr>'}</tbody></table>
+    <script>window.onload=function(){window.print();};<\/script>
+  </body></html>`;
+    const w = window.open('', '_blank');
+    if (!w) { alert('No se pudo abrir la ventana de impresión.'); return; }
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+  });
+
   const volunteerSaveBtn = $('volunteer-save');
   if (volunteerSaveBtn) {
     volunteerSaveBtn.addEventListener('click', async () => {
@@ -9101,14 +9148,20 @@ async function loadAdminVolunteers() {
         ? `<a href="${esc(profileHref)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`
         : esc(label);
       const mailto = email ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('5K La Vuelta Verde · Voluntariado')}` : '';
-      const metaParts = [];
-      if (id && publicName) metaParts.push(esc(id));
-      if (email) metaParts.push(`<a href="${esc(mailto)}">${esc(email)}</a>`);
-      const metaHtml = metaParts.length ? `<div class="vk-help" style="margin:.15rem 0 0;">${metaParts.join(' · ')}</div>` : '';
+      const metaHtml = (id && publicName) ? `<div class="vk-help" style="margin:.15rem 0 0;">${esc(id)}</div>` : '';
       return `<tr>
       <td data-label="Voluntario">${nameHtml}${metaHtml}</td>
       <td data-label="Rol preferido">${esc(v.defaultRole || 'Voluntario')}</td>
-      <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;">${mailto ? `<a class="vk-btn vk-btn--sm" href="${esc(mailto)}">Contactar</a>` : ''}<button class="vk-btn vk-btn--sm" type="button" data-volunteer-edit="${esc(v.id)}">Editar</button><button class="vk-btn vk-btn--danger-outline vk-btn--sm" type="button" data-volunteer-delete="${esc(v.id)}">Quitar</button></div></td>
+      <td data-label="Acciones">
+        <details class="vk-actions-menu">
+          <summary class="vk-btn vk-btn--sm vk-actions-menu-btn" aria-label="Más acciones">⋯</summary>
+          <div class="vk-actions-menu-pop">
+            ${mailto ? `<a class="vk-actions-menu-item" href="${esc(mailto)}">Contactar</a>` : ''}
+            <button class="vk-actions-menu-item" type="button" data-volunteer-edit="${esc(v.id)}">Editar</button>
+            <button class="vk-actions-menu-item vk-actions-menu-item--danger" type="button" data-volunteer-delete="${esc(v.id)}">Quitar</button>
+          </div>
+        </details>
+      </td>
     </tr>`;
     }).join('');
     host.innerHTML = `<div class="vk-table-wrap vk-table-wrap--stack"><table class="vk-table vk-table--stack"><thead><tr><th scope="col">Voluntario</th><th scope="col">Rol preferido</th><th scope="col"><span class="vk-sr-only">Acciones</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
