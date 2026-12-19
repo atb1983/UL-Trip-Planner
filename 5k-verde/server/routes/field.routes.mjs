@@ -1049,7 +1049,7 @@ export function createFieldRoutes(deps = {}) {
       const courseSlug = String(req.query?.courseSlug || 'ciudad-real-playa-park').trim().toLowerCase() || 'ciudad-real-playa-park';
       const today = new Date().toISOString().slice(0, 10);
       const entries = await volunteerRosterRepo.listFrom(courseSlug, today);
-      const dates = await buildRosterDates(entries);
+      const dates = await buildRosterDates(entries, { includeEmail: true });
       return res.json({ ok: true, courseSlug, today, dates });
     } catch {
       return res.status(500).json({ ok: false, error: 'ROSTER_FAILED' });
