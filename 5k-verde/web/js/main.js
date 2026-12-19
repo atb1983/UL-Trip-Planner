@@ -8875,6 +8875,9 @@ document.addEventListener('click', (e) => {
   if (u.pathname.startsWith('/api/')) return;
   if (u.pathname.includes('/admin')) return;
   e.preventDefault();
+  // close bottom sheet if open
+  const sheet = document.querySelector('.vk-more-sheet');
+  if (sheet) sheet.hidden = true;
   navigateTo(u.href, true);
 });
 
