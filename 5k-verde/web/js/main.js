@@ -2484,6 +2484,9 @@ let postActionKey = () => '';
 let markPostAction = () => {};
 let getPostAction = () => null;
 async function loadAdminCourseSummary() {
+  const _now = Date.now();
+  if (loadAdminCourseSummary._at && _now - loadAdminCourseSummary._at < 1500) return;
+  loadAdminCourseSummary._at = _now;
   if (!(isAdminField() || isRaceDirectorField())) return;
   const host = $('admin-course-summary');
   if (!host) return;
@@ -2628,6 +2631,9 @@ async function loadAdminSimEvents() {
 }
 
 async function loadAdminNews() {
+  const _now = Date.now();
+  if (loadAdminNews._at && _now - loadAdminNews._at < 1500) return;
+  loadAdminNews._at = _now;
   const hosts = [$('admin-news-list'), $('admin-news-list-status')].filter(Boolean);
   if (!hosts.length) return;
   if (!(isAdminField() || isRaceDirectorField())) {
@@ -2726,6 +2732,9 @@ async function loadAdminNews() {
 
 async function loadEventStatusChoices() {
   if (!(isAdminField() || isRaceDirectorField())) return;
+  const _now = Date.now();
+  if (loadEventStatusChoices._at && _now - loadEventStatusChoices._at < 1500) return;
+  loadEventStatusChoices._at = _now;
   const sel = $('event-status-pick');
   if (!sel) return;
   const course = adminCourseSlug();
@@ -2879,6 +2888,9 @@ async function loadEventStatusForDate(date) {
 }
 
 async function loadEventStatusHistory() {
+  const _now = Date.now();
+  if (loadEventStatusHistory._at && _now - loadEventStatusHistory._at < 1500) return;
+  loadEventStatusHistory._at = _now;
   if (!(isAdminField() || isRaceDirectorField())) return;
   const host = $('event-status-history');
   if (!host) return;
@@ -3025,6 +3037,9 @@ function renderAuditLogsList(logs) {
 
 async function loadAuditLogs() {
   if (!isAdminField()) return;
+  const _now = Date.now();
+  if (loadAuditLogs._at && _now - loadAuditLogs._at < 1500) return;
+  loadAuditLogs._at = _now;
   const host = $('audit-logs');
   const token = getFieldToken();
   const isAdmin = isAdminField();
@@ -3430,6 +3445,7 @@ function applyEventMode(d) {
         if (!card) return;
         const collapsed = card.classList.toggle('is-collapsed');
         toggle.setAttribute('aria-expanded', String(!collapsed));
+        try { localStorage.setItem('fkv_event_setup_collapsed', collapsed ? '1' : '0'); } catch {}
       });
     }
     const dateLabel = fmtDateWithWeekday(d.date);
@@ -3438,11 +3454,16 @@ function applyEventMode(d) {
     if (metaEl) metaEl.textContent = meta;
     const activeSub = (() => { try { return localStorage.getItem(FIELD_SUBTAB_KEY) || 'timer'; } catch { return 'timer'; } })();
     const autoCollapsed = !published && !submittedPending && !!d.eventConfirmed && (activeSub === 'timer' || activeSub === 'arrivals' || activeSub === 'volunteers' || activeSub === 'publish');
+    let collapsed = autoCollapsed;
+    try {
+      const saved = localStorage.getItem('fkv_event_setup_collapsed');
+      if (saved === '1' || saved === '0') collapsed = saved === '1';
+    } catch {}
     toggle.hidden = submittedPending;
     const h2 = summaryWrap.querySelector('h2.vk-section-title');
     if (h2) h2.hidden = !submittedPending;
     const card = $('event-setup-card');
-    if (card) { card.classList.toggle('is-collapsed', autoCollapsed); toggle.setAttribute('aria-expanded', String(!autoCollapsed)); }
+    if (card) { card.classList.toggle('is-collapsed', collapsed); toggle.setAttribute('aria-expanded', String(!collapsed)); }
   }
   const locked = isDraftLockedForVolunteer(d);
   const submitted = isDraftSubmitted(d);
