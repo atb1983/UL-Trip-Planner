@@ -16,7 +16,7 @@ const app = express();
 // Render sits in front of the app; trust one proxy hop so req.ip is the client.
 app.set('trust proxy', 1);
 const port = Number(process.env.PORT || 3010);
-const mongoUri = process.env.FIVEK_VERDE_MONGO_URI || process.env.MONGO_URI || process.env.MONGO_URI_LOCAL || process.env.MONGODB_URI || '';
+const mongoUri = process.env.FIVEK_VERDE_MONGO_URI || process.env.FIVEK_VERDE_MONGODB_URI || process.env.MONGO_URI || process.env.MONGO_URI_LOCAL || process.env.MONGODB_URI || '';
 if (process.env.NODE_ENV === 'production') {
   const missing = [];
   if (!mongoUri) missing.push('FIVEK_VERDE_MONGO_URI or MONGO_URI');

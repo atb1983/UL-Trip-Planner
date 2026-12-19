@@ -740,7 +740,7 @@ async function setupAuthentication() {
     const fiveKVerdeEmailUrl = require('url').pathToFileURL(path.join(__dirname, '../5k-verde/server/services/email.service.mjs')).href;
     const fiveKVerdeDbUrl = require('url').pathToFileURL(path.join(__dirname, '../5k-verde/server/db.mjs')).href;
     const { connectFiveKDatabase, getFiveKDbName } = await import(fiveKVerdeDbUrl);
-    const fiveKMongoUri = process.env.FIVEK_VERDE_MONGO_URI || runtimeConfig.mongoUri;
+    const fiveKMongoUri = process.env.FIVEK_VERDE_MONGO_URI || process.env.FIVEK_VERDE_MONGODB_URI || runtimeConfig.mongoUri;
     await connectFiveKDatabase(fiveKMongoUri, process.env);
     bootLog('DB', `5K Verde database: "${getFiveKDbName(process.env)}"`);
     const { createFiveKVerdeApiRouter, createFiveKVerdePagesRouter } = await import(fiveKVerdeUrl);
