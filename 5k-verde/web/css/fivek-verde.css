@@ -3818,6 +3818,22 @@ tr.is-error td { background: color-mix(in srgb, var(--danger-soft) 72%, transpar
 .vk-step-art .a-brand-stroke { fill: none; stroke: var(--brand); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
 .vk-step-art .a-ink-line { fill: none; stroke: var(--text); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
 .vk-step-art .a-muted-line { fill: none; stroke: var(--line-strong); stroke-width: 3; stroke-linecap: round; }
+.vk-section-art .a-frame { fill: var(--surface); stroke: var(--line); stroke-width: 2; }
+.vk-section-art .a-soft { fill: var(--brand-soft); }
+.vk-section-art .a-sky-soft { fill: var(--sky-soft); }
+.vk-section-art .a-device { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 2.5; }
+.vk-section-art .a-screen { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.vk-section-art .a-screen-fill { fill: var(--surface); }
+.vk-section-art .a-brand-fill { fill: var(--brand); }
+.vk-section-art .a-sky-fill { fill: var(--sky); }
+.vk-section-art .a-sun-fill { fill: var(--sun); }
+.vk-section-art .a-ink-fill { fill: var(--text); }
+.vk-section-art .a-muted-fill { fill: var(--line-strong); }
+.vk-section-art .a-onbrand-fill { fill: var(--on-brand); }
+.vk-section-art .a-onbrand-line { fill: none; stroke: var(--on-brand); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.vk-section-art .a-brand-stroke { fill: none; stroke: var(--brand); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
+.vk-section-art .a-ink-line { fill: none; stroke: var(--text); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.vk-section-art .a-muted-line { fill: none; stroke: var(--line-strong); stroke-width: 3; stroke-linecap: round; }
 .vk-step-art .a-road { fill: none; stroke: var(--surface-3); stroke-width: 18; stroke-linecap: round; }
 .vk-step-art .a-dash-road { fill: none; stroke: var(--line-strong); stroke-width: 2; stroke-dasharray: 7 9; stroke-linecap: round; }
 .vk-step-art .a-dash-line { fill: none; stroke: var(--line-strong); stroke-width: 2.5; stroke-dasharray: 4 6; stroke-linecap: round; }
