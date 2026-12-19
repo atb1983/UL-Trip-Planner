@@ -758,7 +758,7 @@ async function setupAuthentication() {
         await emailService.send({ to: admin, ...buildVolunteerEmail({ name, email, message }) });
       },
     }));
-    app.use('/5k-verde', express.static(path.join(__dirname, '../5k-verde/web'), { index: false }));
+    app.use('/5k-verde', express.static(path.join(__dirname, '../5k-verde/web'), { index: false, maxAge: '1d', etag: true }));
     app.use('/5k-verde', createFiveKVerdePagesRouter({}));
   } catch (err) {
     console.warn('[5KVERDE] routes unavailable:', err && err.message ? err.message : err);
