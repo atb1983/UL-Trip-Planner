@@ -7725,32 +7725,6 @@ function bindField() {
     if (msg && /Editando/.test(msg.textContent || '')) msg.textContent = '';
   }
 
-  function teamRolePickerHtml(prefix, selectedValue) {
-    const roles = ['Voluntario', 'Cronometrador', 'Escáner', 'Meta', 'Director de carrera', 'Revisión del recorrido'];
-    const selected = new Set(String(selectedValue || 'Voluntario').split('/').map((x) => x.trim()).filter(Boolean));
-    if (!selected.size) selected.add('Voluntario');
-    const summary = [...selected].join(' / ');
-    return `<details class="vk-role-picker vk-role-picker--inline" data-role-picker="${esc(prefix)}">
-      <summary class="vk-role-picker-summary" data-role-summary="${esc(prefix)}">${esc(summary)}</summary>
-      <div class="vk-role-picker-popover">
-        ${roles.map((role) => `<label class="vk-role-check"><input type="checkbox" name="${esc(prefix)}-role" value="${esc(role)}"${selected.has(role) ? ' checked' : ''}> ${esc(role)}</label>`).join('')}
-      </div>
-    </details>`;
-  }
-
-  function readRolePicker(container, prefix) {
-    const checks = Array.from(container.querySelectorAll(`input[type="checkbox"][name="${prefix}-role"]`));
-    const values = checks.filter((c) => c.checked).map((c) => String(c.value || '').trim()).filter(Boolean);
-    return formatVolunteerRoles(values);
-  }
-
-  function bindInlineRolePicker(container, prefix) {
-    const checks = Array.from(container.querySelectorAll(`input[type="checkbox"][name="${prefix}-role"]`));
-    const summary = container.querySelector(`[data-role-summary="${prefix}"]`);
-    const sync = () => { if (summary) summary.textContent = formatVolunteerRoles(checks.filter((c) => c.checked).map((c) => c.value)) || 'Voluntario'; };
-    checks.forEach((c) => c.addEventListener('change', sync));
-    sync();
-  }
 
   bindRolePickerSummary('roster-role', 'roster-role-summary');
   $('roster-volunteer')?.addEventListener('change', () => {
@@ -8960,6 +8934,34 @@ function resetVolunteerForm() {
   const msg = $('volunteer-msg');
   if (msg && /Editando/i.test(msg.textContent || '')) msg.textContent = '';
 }
+
+function teamRolePickerHtml(prefix, selectedValue) {
+  const roles = ['Voluntario', 'Cronometrador', 'Escáner', 'Meta', 'Director de carrera', 'Revisión del recorrido'];
+  const selected = new Set(String(selectedValue || 'Voluntario').split('/').map((x) => x.trim()).filter(Boolean));
+  if (!selected.size) selected.add('Voluntario');
+  const summary = [...selected].join(' / ');
+  return `<details class="vk-role-picker vk-role-picker--inline" data-role-picker="${esc(prefix)}">
+    <summary class="vk-role-picker-summary" data-role-summary="${esc(prefix)}">${esc(summary)}</summary>
+    <div class="vk-role-picker-popover">
+      ${roles.map((role) => `<label class="vk-role-check"><input type="checkbox" name="${esc(prefix)}-role" value="${esc(role)}"${selected.has(role) ? ' checked' : ''}> ${esc(role)}</label>`).join('')}
+    </div>
+  </details>`;
+}
+
+function readRolePicker(container, prefix) {
+  const checks = Array.from(container.querySelectorAll(`input[type="checkbox"][name="${prefix}-role"]`));
+  const values = checks.filter((c) => c.checked).map((c) => String(c.value || '').trim()).filter(Boolean);
+  return formatVolunteerRoles(values);
+}
+
+function bindInlineRolePicker(container, prefix) {
+  const checks = Array.from(container.querySelectorAll(`input[type="checkbox"][name="${prefix}-role"]`));
+  const summary = container.querySelector(`[data-role-summary="${prefix}"]`);
+  const sync = () => { if (summary) summary.textContent = formatVolunteerRoles(checks.filter((c) => c.checked).map((c) => c.value)) || 'Voluntario'; };
+  checks.forEach((c) => c.addEventListener('change', sync));
+  sync();
+}
+
 function renderRosterDateOptions() {
   const host = $('roster-date-options');
   if (!host) return;
