@@ -9254,6 +9254,18 @@ async function loadAdminVolunteers() {
           if (wrap) wrap.style.overflow = 'visible';
         });
       });
+
+      // Role pickers also need overflow escape inside table-wrap.
+      root.querySelectorAll('.vk-role-picker').forEach((picker) => {
+        if (picker.dataset.overflowBound) return;
+        picker.dataset.overflowBound = '1';
+        picker.addEventListener('toggle', () => {
+          const wrap = picker.closest('.vk-table-wrap');
+          if (!wrap) return;
+          const anyOpen = !!wrap.querySelector('.vk-role-picker[open], .vk-actions-menu[open]');
+          wrap.style.overflow = anyOpen ? 'visible' : '';
+        });
+      });
     };
     bindMenus(host);
     bindMenus(document);
