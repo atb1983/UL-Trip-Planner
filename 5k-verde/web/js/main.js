@@ -9217,24 +9217,25 @@ async function loadAdminVolunteers() {
         if (e.target.closest('.vk-actions-menu')) return;
         document.querySelectorAll('.vk-actions-menu[open]').forEach((m) => { m.open = false; });
       });
+      document.addEventListener('scroll', () => {
+        document.querySelectorAll('.vk-actions-menu[open]').forEach((m) => { m.open = false; });
+      }, true);
     }
     host.querySelectorAll('.vk-actions-menu').forEach((menu) => {
       menu.addEventListener('toggle', () => {
+        const pop = menu.querySelector('.vk-actions-menu-pop');
         if (!menu.open) {
-          const pop = menu.querySelector('.vk-actions-menu-pop');
-          if (pop) { pop.style.position = ''; pop.style.top = ''; pop.style.left = ''; pop.style.right = ''; }
+          if (pop) { pop.style.top = ''; pop.style.left = ''; }
           return;
         }
         host.querySelectorAll('.vk-actions-menu[open]').forEach((m) => { if (m !== menu) m.open = false; });
         const summary = menu.querySelector('summary');
-        const pop = menu.querySelector('.vk-actions-menu-pop');
         if (!summary || !pop) return;
         const r = summary.getBoundingClientRect();
-        pop.style.position = 'fixed';
+        const width = 180;
+        const left = Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8));
         pop.style.top = `${Math.round(r.bottom + 6)}px`;
-        pop.style.left = `${Math.round(Math.min(r.right - 180, window.innerWidth - 190))}px`;
-        pop.style.right = 'auto';
-        pop.style.minWidth = '180px';
+        pop.style.left = `${Math.round(left)}px`;
       });
     });
 
