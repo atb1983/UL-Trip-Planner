@@ -6287,7 +6287,6 @@ function bindField() {
       history.replaceState(null, '', u.pathname + (u.search || '') + (u.hash || ''));
     }
   } catch {}
-  $('field-auth-refresh')?.addEventListener('click', () => { void refreshFieldSessionAccess(); });
   void refreshFieldSessionAccess({ silent: true });
   $('field-logout')?.addEventListener('click', async () => {
     stopQrScan();
