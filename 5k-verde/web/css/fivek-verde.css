@@ -1357,13 +1357,13 @@ input.is-invalid, select.is-invalid, textarea.is-invalid {
 .vk-admin-course-summary-value small { color: var(--muted); font-size: .78rem; font-weight: 500; margin-left: .2rem; }
 .vk-admin-course-summary-sub { display: block; margin-top: .1rem; font-size: .78rem; font-weight: 500; color: var(--muted); }
 .vk-actions-menu { position: relative; display: inline-block; }
-.vk-actions-menu-btn { list-style: none; min-width: 2rem; padding-left: .55rem; padding-right: .55rem; font-weight: 700; }
+.vk-actions-menu-btn { list-style: none; min-width: 2rem; padding-left: .55rem; padding-right: .55rem; font-weight: 700; cursor: pointer; }
 .vk-actions-menu-btn::-webkit-details-marker { display: none; }
-.vk-actions-menu-pop { display: flex; flex-direction: column; gap: .2rem; margin-top: .35rem; min-width: 140px; }
+.vk-actions-menu-pop { position: absolute; right: 0; top: calc(100% + .3rem); z-index: 30; display: flex; flex-direction: column; gap: .2rem; min-width: 160px; padding: .35rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
 .vk-actions-menu:not([open]) .vk-actions-menu-pop { display: none; }
-.vk-actions-menu-item { display: block; width: 100%; text-align: left; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface, #fff); color: var(--ink); font: inherit; font-size: .85rem; text-decoration: none; cursor: pointer; }
+.vk-actions-menu-item { display: block; width: 100%; text-align: left; padding: .5rem .65rem; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: .85rem; text-decoration: none; cursor: pointer; }
 .vk-actions-menu-item:hover { background: var(--surface-muted); }
-.vk-actions-menu-item--danger { color: var(--danger); border-color: var(--danger-line); background: var(--danger-soft); }
+.vk-actions-menu-item--danger { color: var(--danger); }
 .vk-vol-inline { display: grid; gap: .35rem; }
 .vk-vol-inline .vk-cell-input { width: 100%; max-width: 100%; }
 .vk-vol-row--new td, .vk-vol-row--editing td { vertical-align: top; }
