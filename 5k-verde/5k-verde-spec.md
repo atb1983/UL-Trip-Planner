@@ -706,4 +706,3 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [ ] Configurar credenciales reales de Apple Wallet y Google Wallet y probar los pases en dispositivos.
 - [x] Limpieza de stubs TODO y revisión de cobertura (E2E completo: 8/8).
 
-**Bloqueos externos restantes para cerrar PR-5KV-14:** tabla oficial licenciada de age grade (fuente/licencia), contenido real de instalaciones/café/transporte/contacto/pasos, revisión legal RGPD/LOPDGDD/cookies/salvaguarda, credenciales reales de Apple/Google Wallet y prueba en dispositivos, despliegue + smoke en Render y configuración de alertas externas sobre `GET /api/5k-verde/health`.
