@@ -6287,6 +6287,52 @@ async function scanEventQrForPublish() {
   if (msg) msg.textContent = `Aviso: el QR es de la edición #${editionNumber} (${fmtDate(date)}) y el borrador es #${d.editionNumber} (${fmtDate(d.date)}). No se envió nada.`;
   playBeep('scanErr');
 }
+function exportDraftPdf() {
+  const d = loadDraft();
+  const course = d.locationName || '5K La Vuelta Verde';
+  const edition = d.editionNumber || '—';
+  const date = String(d.date || '').slice(0, 10);
+  const dateLabel = date ? fmtDateWithWeekday(date) : 'Sin fecha';
+  const volunteers = Array.isArray(d.volunteers) ? d.volunteers : [];
+  const finishers = Array.isArray(d.finishers) ? d.finishers : [];
+  const escHtml = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const volRows = volunteers.map((v, i) => `<tr><td>${i+1}</td><td>${escHtml(v.runnerId || v.name || '—')}</td><td>${escHtml(v.name || '')}</td><td>${escHtml(v.role || 'Voluntario')}</td></tr>`).join('') || '<tr><td colspan="4">Sin voluntarios</td></tr>';
+  const finRows = finishers.map((f) => `<tr><td>${escHtml(f.position ?? '')}</td><td>${escHtml(f.runnerId || (f.isUnknown ? 'Desconocido' : '—'))}</td><td>${escHtml(f.time || fmtTime(f.timeSeconds) || '—')}</td><td>${escHtml(f.isUnknown ? 'Sí' : '')}</td></tr>`).join('') || '<tr><td colspan="4">Sin llegadas</td></tr>';
+  const notes = String(d.notes || '').trim();
+  const reviewerNotes = String(d.reviewerNotes || '').trim();
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>5K La Vuelta Verde #${escHtml(edition)}</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:24px;color:#111;}
+    h1{margin:0 0 4px;font-size:22px;} h2{margin:20px 0 8px;font-size:16px;}
+    p{margin:4px 0;color:#444;} table{width:100%;border-collapse:collapse;margin-top:8px;}
+    th,td{border:1px solid #ddd;padding:6px 8px;text-align:left;font-size:13px;} th{background:#f6f6f6;}
+    .meta{margin-bottom:16px;} .muted{color:#666;}
+    @media print{body{margin:0;}}
+  </style></head><body>
+  <h1>5K La Vuelta Verde</h1>
+  <div class="meta">
+    <p><strong>Recorrido:</strong> ${escHtml(course)}</p>
+    <p><strong>Edición:</strong> #${escHtml(edition)}</p>
+    <p><strong>Fecha:</strong> ${escHtml(dateLabel)}</p>
+    <p><strong>Voluntarios:</strong> ${volunteers.length} · <strong>Llegadas:</strong> ${finishers.length}</p>
+    ${notes ? `<p><strong>Notas:</strong> ${escHtml(notes)}</p>` : ''}
+    ${reviewerNotes ? `<p><strong>Notas revisor:</strong> ${escHtml(reviewerNotes)}</p>` : ''}
+  </div>
+  <h2>Voluntarios</h2>
+  <table><thead><tr><th>#</th><th>ID</th><th>Nombre</th><th>Rol</th></tr></thead><tbody>${volRows}</tbody></table>
+  <h2>Participantes / Llegadas</h2>
+  <table><thead><tr><th>Pos</th><th>ID</th><th>Tiempo</th><th>Desconocido</th></tr></thead><tbody>${finRows}</tbody></table>
+  <p class="muted" style="margin-top:20px;font-size:12px;">Generado desde 5K La Vuelta Verde</p>
+  </body></html>`;
+  const w = window.open('', '_blank');
+  if (!w) { window.print(); return; }
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  w.focus();
+  setTimeout(() => { try { w.print(); } catch {} }, 250);
+}
+
 async function exportResultsShare() {
   const msg = $('publish-event-qr-msg');
   const publishMsg = $('publish-msg');
@@ -6829,7 +6875,7 @@ function bindField() {
   });
   $('publish-print')?.addEventListener('click', (e) => {
     e.target.closest('details')?.removeAttribute('open');
-    window.print();
+    exportDraftPdf();
   });
   $('publish-add-volunteer-qr')?.addEventListener('click', () => { void addVolunteerByQr(); });
   $('volunteer-add-toggle')?.addEventListener('click', () => {
