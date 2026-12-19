@@ -2637,7 +2637,10 @@ async function loadAdminNews() {
       cache: 'no-store',
       headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
-    if (res.status === 401) return;
+    if (res.status === 401) {
+      hosts.forEach((host) => { host.innerHTML = adminRetryHtml('Sesión caducada. Vuelve a iniciar sesión como admin.', 'news'); });
+      return;
+    }
     if (!res.ok) throw new Error('NEWS_FAILED');
     const data = await res.json().catch(() => ({}));
     const status = data.status || {};
