@@ -4,7 +4,6 @@ import { createSimpleRateLimit } from '../middleware/rate-limit.mjs';
 import { createRateLimitStore } from '../middleware/rate-limit-store.mjs';
 import { syncEventSchema, adminEventUpdateSchema, isValidCalendarDate } from '../schemas/sync.schemas.mjs';
 import { createFieldAuthMiddleware } from '../middleware/field-auth.mjs';
-import { signFieldToken, verifyPin, isFieldAuthConfigured } from '../services/field-auth.service.mjs';
 import { syncEventDraft, assertUniqueFinishers, buildFinisherDocs, safeName } from '../services/sync.service.mjs';
 import { recalcAllStats } from '../services/recalc.service.mjs';
 import { eventsRepo } from '../repositories/events.repo.mjs';
@@ -22,10 +21,6 @@ import { FiveKVerdeEvent } from '../models/FiveKVerdeEvent.mjs';
 import { loadCourses } from '../services/courses.service.mjs';
 import { getFiveKDb } from '../db.mjs';
 
-const verifyPinSchema = z.object({
-  pin: z.string().min(1).max(100),
-  operatorRunnerId: z.string().trim().max(20).optional().default(''),
-});
 const auditQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional().default(50),
 });
@@ -84,36 +79,8 @@ export function createFieldRoutes(deps = {}) {
   const { requireFieldAuth, requireAdminFieldAuth, requireRaceDirectorFieldAuth } = createFieldAuthMiddleware(env);
   const rateStore = createRateLimitStore(env);
   const onRateLimited = () => logFiveKEvent('rate_limit.blocked', { code: 'RATE_LIMITED' });
-  const pinLimit = createSimpleRateLimit({ windowMs: 15 * 60_000, max: 20, keyPrefix: '5kv-pin', store: rateStore, onLimited: onRateLimited });
   const syncLimit = createSimpleRateLimit({ windowMs: 60_000, max: 30, keyPrefix: '5kv-sync', store: rateStore, onLimited: onRateLimited });
   const adminLimit = createSimpleRateLimit({ windowMs: 60_000, max: 60, keyPrefix: '5kv-admin', store: rateStore, onLimited: onRateLimited });
-
-  router.post('/volunteer-auth/verify', pinLimit, async (req, res) => {
-    const parsed = verifyPinSchema.safeParse(req.body || {});
-    if (!parsed.success) return res.status(400).json({ ok: false, error: 'INVALID_BODY' });
-    if (!isFieldAuthConfigured(env)) {
-      logFiveKEvent('field.auth_not_configured', { code: 'FIELD_AUTH_NOT_CONFIGURED' });
-      return res.status(503).json({ ok: false, error: 'FIELD_AUTH_NOT_CONFIGURED' });
-    }
-    const hit = verifyPin(parsed.data.pin, env);
-    if (!hit) return res.status(401).json({ ok: false, error: 'INVALID_PIN' });
-    try {
-      const operatorRunnerId = String(parsed.data.operatorRunnerId || '').trim();
-      let operator = null;
-      if (operatorRunnerId) {
-        const u = await usersRepo.findByNormalizedRunnerId(operatorRunnerId.toLowerCase());
-        if (u) operator = { runnerId: u.runnerId, displayName: safeName(u) };
-      }
-      const token = signFieldToken({
-        scope: hit.scope,
-        runnerId: operatorRunnerId,
-        exp: Date.now() + (1000 * 60 * 60 * 12), // 12h
-      }, env);
-      return res.json({ ok: true, token, scope: hit.scope, expiresInSeconds: 43200, operator });
-    } catch {
-      return res.status(500).json({ ok: false, error: 'FIELD_AUTH_CONFIG_ERROR' });
-    }
-  });
 
   router.get('/field/runners', requireFieldAuth, async (_req, res) => {
     try {

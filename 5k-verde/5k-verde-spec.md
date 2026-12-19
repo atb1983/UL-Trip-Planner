@@ -511,8 +511,6 @@ El módulo NO se edita en `public/`: se sirve directamente desde `5k-verde/web` 
 # 5K Verde
 FIVEK_VERDE_JWT_SECRET=replace-with-long-random-secret
 FIVEK_VERDE_FIELD_TOKEN_SECRET=replace-with-long-random-secret
-FIVEK_VERDE_VOLUNTEER_PIN=replace-with-strong-pin
-FIVEK_VERDE_ADMIN_PIN=replace-with-strong-pin
 # Destinatario del formulario de voluntariado (si falta, cae a ADMIN_EMAIL)
 FIVEK_VERDE_VOLUNTEER_EMAIL=voluntarios@example.com
 
