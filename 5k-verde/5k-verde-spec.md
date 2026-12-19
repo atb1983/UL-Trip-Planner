@@ -701,8 +701,3 @@ Estado: `TODO` / `DOING` / `DONE`.
 - [x] Limpieza de stubs TODO y revisión de cobertura (E2E completo: 8/8).
 
 **Bloqueos externos restantes para cerrar PR-5KV-14:** tabla oficial licenciada de age grade (fuente/licencia), contenido real de instalaciones/café/transporte/contacto/pasos, revisión legal RGPD/LOPDGDD/cookies/salvaguarda, credenciales reales de Apple/Google Wallet y prueba en dispositivos, despliegue + smoke en Render y configuración de alertas externas sobre `GET /api/5k-verde/health`.
- XHR 
-GET
-http://localhost:3000/api/5k-verde/course/ciudad-real-playa-park
-[HTTP/1.1 404 Not Found 125ms]
-
