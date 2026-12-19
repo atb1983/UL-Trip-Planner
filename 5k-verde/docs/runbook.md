@@ -4,7 +4,7 @@
 
 - Pages: `/5k-verde`
 - API: `/api/5k-verde`
-- Database: `5k-verde` (separate from Trip Dialed; override with `FIVEK_VERDE_MONGO_DB`)
+- Database: `5k-verde` in production, `5k-verde-dev` in local/dev (separate from Trip Dialed; override with `FIVEK_VERDE_MONGO_DB`)
 - Collections: `fivek_verde_users`, `fivek_verde_events`, `fivek_verde_audit_logs`, `fivek_verde_rate_limits` (only with shared limiter store)
 - Course content: `5k-verde/data/course-config.json`
 - Spec: `docs/5k-verde-spec.md`
