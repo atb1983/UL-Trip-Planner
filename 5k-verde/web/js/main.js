@@ -9027,7 +9027,7 @@ async function loadAdminVolunteerRequests() {
       const mailto = email ? `mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}` : '';
       return `<tr>
       <td data-label="Fecha">${esc(fmtDateWithWeekday(r.date))}</td>
-      <td data-label="Voluntario">${nameHtml}${runnerId && displayName !== runnerId ? `<div class="vk-help" style="margin:.15rem 0 0;">${esc(runnerId)}</div>` : ''}</td>
+      <td data-label="Voluntario"><span class="vk-inline-id">${nameHtml}${runnerId && displayName !== runnerId ? ` <span class="vk-help">(${esc(runnerId)})</span>` : ''}</span></td>
       <td data-label="Nota">${esc(r.note || '—')}</td>
       <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;">
         <button class="vk-btn vk-btn--sm" type="button" data-vol-request-accept="${esc(r.id)}" data-vol-request-runnerid="${esc(runnerId)}">Aceptar</button>
@@ -9202,12 +9202,12 @@ async function loadAdminVolunteers() {
         ? `<a href="${esc(profileHref)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`
         : esc(label);
       const mailto = email ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('5K La Vuelta Verde · Voluntariado')}` : '';
-      const metaHtml = (id && publicName) ? `<div class="vk-help" style="margin:.15rem 0 0;">${esc(id)}</div>` : '';
+      const metaHtml = (id && publicName) ? ` <span class="vk-help">(${esc(id)})</span>` : '';
       const role = condenseRoles(v.defaultRole || 'Voluntario');
       const assignKey = String(v.runnerId || v.name || v.publicName || '').trim().toLowerCase();
       const assignCount = assignCountByKey.get(assignKey) || 0;
       return `<tr class="vk-vol-row" data-volunteer-row="${esc(v.id)}">
-      <td data-label="Voluntario">${nameHtml}${metaHtml}</td>
+      <td data-label="Voluntario"><span class="vk-inline-id">${nameHtml}${metaHtml}</span></td>
       <td data-label="Rol"><span class="vk-role-compact" title="${esc(role.full)}">${esc(role.text)}</span></td>
       <td data-label="Asignadas"><span class="vk-help" style="color:var(--ink);">${assignCount}</span></td>
       <td data-label="Acciones">
