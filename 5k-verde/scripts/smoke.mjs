@@ -128,7 +128,7 @@ const checks = [
     status: 403,
     validate: async (res) => {
       const data = await res.json();
-      if (data?.error !== 'CSRF_ORIGIN') throw new Error('unexpected CSRF response');
+      if (data?.code !== 'CSRF_ORIGIN_MISMATCH') throw new Error('unexpected CSRF response');
     },
   },
 ];
