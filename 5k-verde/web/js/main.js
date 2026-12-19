@@ -2990,6 +2990,7 @@ function updateFieldTools() {
   if (savedMode === 'admin' && !isAdmin) savedMode = isDirector ? 'director' : 'field';
   if (savedMode === 'director' && !canDirector) savedMode = isAdmin ? 'admin' : 'field';
   setFieldTab(savedMode);
+  if (isAdmin || isDirector) { void loadAdminCourses(); }
   if (isAdmin) { loadAuditLogs(); void loadAdminVolunteers(); void loadAdminVolunteerRequests(); void loadAdminRoster(); void loadEventStatusHistory(); }
   if (isDirector) { void loadAdminVolunteers(); void loadAdminVolunteerRequests(); void loadAdminRoster(); void loadEventStatusHistory(); }
 }
@@ -8848,6 +8849,12 @@ async function loadAdminVolunteerRequests() {
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     const items = Array.isArray(data.requests) ? data.requests : [];
     setAdminTabCount('roster', items.length);
+    const dirTab = $('tab-director');
+    if (dirTab) {
+      let b = dirTab.querySelector('.vk-tab-count');
+      if (!items.length) { if (b) b.remove(); }
+      else { if (!b) { b = document.createElement('span'); b.className = 'vk-tab-count'; dirTab.appendChild(b); } b.textContent = String(items.length); }
+    }
     if (!items.length) { host.innerHTML = '<p class="vk-help">No hay solicitudes pendientes.</p>'; return; }
     host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Fecha</th><th>Voluntario</th><th>Nota</th><th>Acciones</th></tr></thead><tbody>${items.map((r) => `<tr>
       <td data-label="Fecha">${esc(fmtDateWithWeekday(r.date))}</td>
