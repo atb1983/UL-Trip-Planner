@@ -6591,6 +6591,10 @@ function bindField() {
   $('tab-scanner')?.addEventListener('click', () => setFieldSubTab('scanner'));
   $('tab-publish')?.addEventListener('click', () => setFieldSubTab('publish'));
   $('open-scanner')?.addEventListener('click', () => setFieldSubTab('scanner'));
+
+  $('sw-scan')?.addEventListener('click', () => { $('open-scanner')?.click(); });
+  $('sw-reset')?.addEventListener('pointerdown', (e) => e.stopPropagation());
+
   $('scanner-back-arrivals')?.addEventListener('click', () => setFieldSubTab('arrivals'));
   document.querySelectorAll('.vk-stepper .vk-step[data-step]').forEach((btn) => {
     btn.addEventListener('click', () => {
