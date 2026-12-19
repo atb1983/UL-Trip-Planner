@@ -3801,6 +3801,7 @@ tr.is-error td { background: color-mix(in srgb, var(--danger-soft) 72%, transpar
 /* About page: how-it-works step illustrations */
 .vk-faq > div { display: flex; flex-direction: column; gap: .15rem; }
 .vk-step-art { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto .55rem; flex: 0 0 auto; }
+.vk-section-art { display: block; width: 100%; max-width: 200px; height: auto; margin: .5rem auto; opacity: .85; }
 .vk-step-art .a-frame { fill: var(--surface); stroke: var(--line); stroke-width: 2; }
 .vk-step-art .a-soft { fill: var(--brand-soft); }
 .vk-step-art .a-sky-soft { fill: var(--sky-soft); }
