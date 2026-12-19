@@ -4050,3 +4050,21 @@ tr.is-error td { background: color-mix(in srgb, var(--danger-soft) 72%, transpar
 .vk-planner-chip.is-confirmed { border-color: var(--brand, #1f7a45); background: var(--brand-soft, #e9f7ef); }
 .vk-planner-chip.is-pending { border-color: var(--info-line, #bfdcff); background: var(--info-soft, #e7f3ff); color: var(--info, #0b5aa5); }
 .vk-planner-chip.is-pending .vk-planner-flag { color: var(--info, #0b5aa5); font-weight: 800; }
+
+/* Timer reset icon button inside display */
+.vk-timer-display { position: relative; }
+.vk-timer-reset {
+  position: absolute;
+  top: .6rem;
+  right: .6rem;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  opacity: .85;
+}
+.vk-timer-reset .vk-icon { width: 16px; height: 16px; }
