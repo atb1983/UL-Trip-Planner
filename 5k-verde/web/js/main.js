@@ -1369,7 +1369,7 @@ async function loadCourse() {
         else if (st.state === 'warning') text = `En curso con avisos. ${st.message || ''}`.trim();
         else if (st.state === 'ongoing') text = `Quedada en curso. ${st.message || ''}`.trim();
       } catch { /* keep default */ }
-      nextText.textContent = text;
+      nextRaceText.textContent = text;
       const nextCard = $('course-next-card');
       if (nextCard) {
         nextCard.classList.toggle('is-cancelled', courseState === 'cancelled');
