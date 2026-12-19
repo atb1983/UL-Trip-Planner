@@ -1,6 +1,6 @@
 # Especificación técnica y funcional: 5K Verde (aplicación independiente)
 
-## 0. Estado de la auditoría (2026-12-16)
+## 0. Estado de la auditoría (2026-12-19)
 
 Este documento se ha contrastado con el código real de `5k-verde/`. Resumen:
 
@@ -42,6 +42,12 @@ Este documento se ha contrastado con el código real de `5k-verde/`. Resumen:
 - **QR a pantalla completa** (`/qr`): QR grande, nombre, ID y botón de pantalla completa (`/barcode` abre la misma página).
 - **Navegación móvil**: Inicio, Actividades, Retos, QR y Perfil; el resto de enlaces pasan a «Más».
 - **Ritmo y PB de recorrido** en el historial del perfil público y nuevo endpoint autenticado `GET /api/5k-verde/me/stats`.
+
+**Implementado (2026-12-19) — documentación, tests y seguridad**
+- Documentación de cada página en `5k-verde/docs/pages.md`.
+- Auditoría de seguridad de datos de usuario y admin en `5k-verde/docs/security-audit.md`.
+- Flujo de envío de eventos (voluntario, director de carrera, admin) en `5k-verde/docs/event-submission-flow.md`.
+- Tests unitarios para `buildRunnerStats` en `server/services/runner-stats.service.tests.mjs`.
 
 **Pendiente (PR-5KV-14)**
 - Contenido real de contacto, instalaciones, café, transporte y pasos del recorrido (primer patrocinador: Cirineos Running Club).
