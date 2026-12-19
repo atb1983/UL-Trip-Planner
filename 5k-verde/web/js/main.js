@@ -9234,6 +9234,7 @@ async function loadAdminVolunteers({ refetch = true } = {}) {
           <summary class="vk-btn vk-btn--sm vk-actions-menu-btn" aria-label="Más acciones">⋯</summary>
           <div class="vk-actions-menu-pop">
             ${mailto ? `<a class="vk-actions-menu-item" href="${esc(mailto)}">Contactar</a>` : ''}
+            <button class="vk-actions-menu-item" type="button" data-volunteer-assignments="${esc(v.id)}">Asignar fechas</button>
             <button class="vk-actions-menu-item" type="button" data-volunteer-edit="${esc(v.id)}">Editar</button>
             <button class="vk-actions-menu-item vk-actions-menu-item--danger" type="button" data-volunteer-delete="${esc(v.id)}">Quitar</button>
           </div>
@@ -9323,6 +9324,15 @@ async function loadAdminVolunteers({ refetch = true } = {}) {
     editIdInput?.addEventListener('blur', () => { clearTimeout(editLookupTimer); void doLookup(editIdInput, editLookup); });
 
     // Actions
+    host.querySelectorAll('[data-volunteer-assignments]').forEach((btn) => btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-volunteer-assignments') || '';
+      const sel = $('roster-volunteer');
+      if (id && sel) {
+        sel.value = id;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        sel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }));
     host.querySelectorAll('[data-volunteer-edit]').forEach((btn) => btn.addEventListener('click', () => {
       editingVolunteerId = btn.getAttribute('data-volunteer-edit') || '';
       const msg = $('volunteer-msg'); if (msg) msg.textContent = '';
