@@ -8719,11 +8719,12 @@ async function initVolunteerRequest() {
       const isSelected = selected.has(d);
       const flags = [];
       if (assigned) flags.push('Asignado');
-      else if (mine === 'accepted') flags.push('Aceptada');
+      else if (mine === 'accepted') flags.push('Retirada');
       else if (mine === 'pending') flags.push('Pendiente');
       else if (mine === 'declined') flags.push('Rechazada');
       flags.push(`${count} vol.`);
-      return `<button type="button" class="vk-planner-chip${isSelected ? ' is-active' : ''}${assigned || mine === 'accepted' ? ' is-confirmed' : ''}" data-vol-request-date="${esc(d)}" aria-pressed="${isSelected ? 'true' : 'false'}">
+      const removed = !assigned && mine === 'accepted';
+      return `<button type="button" class="vk-planner-chip${isSelected ? ' is-active' : ''}${assigned ? ' is-confirmed' : ''}${removed ? ' is-warning' : ''}" data-vol-request-date="${esc(d)}" aria-pressed="${isSelected ? 'true' : 'false'}">
         <span class="vk-planner-day">${esc(wd)}</span>
         <span class="vk-planner-num">${dt.getDate()}</span>
         <span class="vk-planner-mon">${esc(mon)}</span>
@@ -8736,7 +8737,7 @@ async function initVolunteerRequest() {
         .filter((x) => x.mine || x.assigned);
       mineHost.innerHTML = items.length
         ? `<p class="vk-help" style="margin:.25rem 0 .35rem;"><strong>Tu estado por quedada</strong></p><ul class="vk-list">${items.map((r) => {
-            const label = r.assigned ? 'Asignado' : (r.mine === 'accepted' ? 'Aceptada' : r.mine === 'declined' ? 'Rechazada' : 'Pendiente');
+            const label = r.assigned ? 'Asignado' : (r.mine === 'accepted' ? 'Aceptada (retirada del equipo)' : r.mine === 'declined' ? 'Rechazada' : 'Pendiente');
             const canCancel = !r.assigned && !!r.mine;
             return `<li style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;"><span>${esc(fmtDateWithWeekday(r.date))} — <span class="vk-badge">${esc(label)}</span></span>${canCancel ? `<button type="button" class="vk-btn vk-btn--sm" data-vol-request-cancel="${esc(r.date)}">Cancelar</button>` : ''}</li>`;
           }).join('')}</ul>`
