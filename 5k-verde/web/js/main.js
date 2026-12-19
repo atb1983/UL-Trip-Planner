@@ -1756,9 +1756,7 @@ function renderProfileBanner() {
   el.className = 'vk-card vk-profile-banner';
   el.setAttribute('role', 'status');
   el.innerHTML = `<div class="vk-profile-banner-copy">
-      <p class="vk-eyebrow">Tu perfil</p>
-      <p><strong>Completa tus datos</strong></p>
-      <p class="vk-help">Te falta: ${esc(missing.join(', '))}. Así tus resultados muestran tu nombre y tu categoría.</p>
+      <p><strong>Completa tus datos</strong> <span class="vk-help">Te falta: ${esc(missing.join(', '))}. Así tus resultados muestran tu nombre y tu categoría.</span></p>
     </div>
     <div class="vk-actions vk-actions--tight">
       <a class="vk-btn vk-btn-primary" href="/5k-verde/me/#datos">Ir a Mis datos</a>
