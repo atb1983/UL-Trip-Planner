@@ -6590,7 +6590,11 @@ function bindField() {
   $('tab-arrivals')?.addEventListener('click', () => setFieldSubTab('arrivals'));
   $('tab-scanner')?.addEventListener('click', () => setFieldSubTab('scanner'));
   $('tab-publish')?.addEventListener('click', () => setFieldSubTab('publish'));
-  $('open-scanner')?.addEventListener('click', () => setFieldSubTab('scanner'));
+  $('open-scanner')?.addEventListener('click', async () => {
+    const raw = await scanOneQr({ title: 'Escanear QR', hint: 'Escanea el QR del participante.' });
+    if (!raw) return;
+    handleArrivalScan(raw);
+  });
 
   $('sw-scan')?.addEventListener('click', () => { $('open-scanner')?.click(); });
   $('sw-reset')?.addEventListener('pointerdown', (e) => e.stopPropagation());
