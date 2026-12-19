@@ -372,6 +372,7 @@ function initMobileBottomNav() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) { closeMore(); nav.querySelector('.vk-bottom-more-btn')?.focus(); } });
 }
 
+let _spaAuthed = null;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function statCardIcon(label) {
@@ -8789,7 +8790,6 @@ loadFooter();
 loadVolunteerRoster();
 
 // ---- SPA navigation: swap only <main> content to avoid header flash ----
-let _spaAuthed = null;
 function _runInit() {
   try { loadHome(); } catch (e) {}
   try { loadPersonalHome(); } catch (e) {}
@@ -8808,7 +8808,7 @@ function _runInit() {
   try { loadFooter(); } catch (e) {}
   try { loadVolunteerRoster(); } catch (e) {}
   try { enhancePasswordToggles(); } catch (e) {}
-  try { updateAccountNav(); } catch (e) {}
+  try { applyAuthUi(_spaAuthed === true); } catch (e) {}
 }
 
 function _updateNavCurrent(path) {
