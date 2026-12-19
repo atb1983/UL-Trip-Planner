@@ -364,10 +364,13 @@
                 <h2 class="vk-section-title" style="margin:0;"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6"/><path d="M23 11h-6"/></svg></span>Equipo voluntario</h2>
                 <p class="vk-help" style="margin:.2rem 0 0;">Añade y edita directamente en la tabla.</p>
               </div>
-              <div class="vk-actions" style="gap:.5rem; flex-wrap:wrap;">
-                <button id="admin-volunteer-export-json" class="vk-btn vk-btn--sm" type="button">Exportar JSON</button>
-                <button id="admin-volunteer-export-pdf" class="vk-btn vk-btn--sm" type="button">Exportar PDF</button>
-              </div>
+              <details class="vk-actions-menu">
+                <summary class="vk-btn vk-btn--sm vk-actions-menu-btn" aria-label="Más acciones">⋯</summary>
+                <div class="vk-actions-menu-pop">
+                  <button id="admin-volunteer-export-json" class="vk-actions-menu-item" type="button">Exportar JSON</button>
+                  <button id="admin-volunteer-export-pdf" class="vk-actions-menu-item" type="button">Exportar PDF</button>
+                </div>
+              </details>
             </div>
             <p id="volunteer-msg" class="vk-help" role="status" style="min-height:1.2em;"></p>
             <div id="admin-volunteer-list"><p class="vk-help">Cargando…</p></div>
