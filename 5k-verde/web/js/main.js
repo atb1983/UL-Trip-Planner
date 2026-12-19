@@ -2482,6 +2482,59 @@ let _publishedEventKeys = new Set();
 let postActionKey = () => '';
 let markPostAction = () => {};
 let getPostAction = () => null;
+async function loadAdminCourseSummary() {
+  if (!(isAdminField() || isRaceDirectorField())) return;
+  const host = $('admin-course-summary');
+  if (!host) return;
+  const course = adminCourseSlug();
+  const nextDate = isoDate(upcomingSaturdays(1)[0]);
+  host.innerHTML = '<p class="vk-help" style="margin:0;">Cargando resumen del recorrido…</p>';
+  try {
+    const [rosterData, newsData, statusData, pubData, pendingRes] = await Promise.all([
+      fetchJson(`/api/5k-verde/volunteer-roster?courseSlug=${encodeURIComponent(course)}`).catch(() => ({})),
+      fetchJson(`/api/5k-verde/admin/news?courseSlug=${encodeURIComponent(course)}`, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json', ...(getFieldToken() ? { Authorization: `Bearer ${getFieldToken()}` } : {}) } }).catch(() => ({})),
+      fetchJson(`/api/5k-verde/event-status?date=${encodeURIComponent(nextDate)}&courseSlug=${encodeURIComponent(course)}`).catch(() => ({})),
+      fetchJson(`/api/5k-verde/results?courseSlug=${encodeURIComponent(course)}`).catch(() => ({})),
+      fetchAdminPending(course).catch(() => ({ status: 0, data: {} })),
+    ]);
+
+    const rosterDates = Array.isArray(rosterData?.dates) ? rosterData.dates : [];
+    const rosterItem = rosterDates.find((d) => String(d?.date || '').slice(0, 10) === nextDate);
+    const volunteersAssigned = Array.isArray(rosterItem?.volunteers) ? rosterItem.volunteers.length : 0;
+
+    const allNews = Array.isArray(newsData?.posts) ? newsData.posts : [];
+    const publishedNews = allNews.length;
+
+    const status = String(statusData?.status?.state || 'normal');
+    const statusText = status === 'cancelled' ? 'Cancelada' : status === 'warning' ? 'Aviso' : status === 'ongoing' ? 'En curso' : 'Normal';
+
+    const events = Array.isArray(pubData?.results) ? pubData.results : [];
+    const pendingEvents = (pendingRes?.status >= 200 && pendingRes?.status < 300 && Array.isArray(pendingRes?.data?.events)) ? pendingRes.data.events : [];
+    const matchEvent = [...pendingEvents, ...events].find((ev) => String(ev?.date || '').slice(0, 10) === nextDate && String(ev?.courseSlug || course) === String(course));
+    const participants = Number(matchEvent?.finishersCount) || (Array.isArray(matchEvent?.finishers) ? matchEvent.finishers.length : 0);
+
+    host.innerHTML = `
+      <div class="vk-admin-course-summary-item">
+        <span class="vk-admin-course-summary-label">Próxima quedada</span>
+        <span class="vk-admin-course-summary-value">${esc(fmtDateWithWeekday(nextDate))}<br><small>Estado: ${esc(statusText)}</small></span>
+      </div>
+      <div class="vk-admin-course-summary-item">
+        <span class="vk-admin-course-summary-label">Voluntarios asignados</span>
+        <span class="vk-admin-course-summary-value">${volunteersAssigned} <small>${volunteersAssigned === 1 ? 'voluntario' : 'voluntarios'}</small></span>
+      </div>
+      <div class="vk-admin-course-summary-item">
+        <span class="vk-admin-course-summary-label">Participantes registrados</span>
+        <span class="vk-admin-course-summary-value">${participants} <small>${participants === 1 ? 'registrado' : 'registrados'}</small></span>
+      </div>
+      <div class="vk-admin-course-summary-item">
+        <span class="vk-admin-course-summary-label">Noticias publicadas</span>
+        <span class="vk-admin-course-summary-value">${publishedNews} <small>${publishedNews === 1 ? 'noticia' : 'noticias'}</small></span>
+      </div>`;
+  } catch {
+    host.innerHTML = '<p class="vk-help" style="margin:0;">No se pudo cargar el resumen del recorrido.</p>';
+  }
+}
+
 async function loadAdminCourses() {
   if (!(isAdminField() || isRaceDirectorField())) return;
   const sel = $('admin-course-slug');
@@ -2500,7 +2553,8 @@ async function loadAdminCourses() {
     if (!sel.options.length) sel.innerHTML = `<option value="${esc(DEFAULT_COURSE_SLUG)}">Ciudad Real - Playa Park</option>`;
   }
   updateAdminNewsLink();
-  sel.onchange = () => { updateAdminNewsLink(); void loadAdminNews(); void loadAdminSimEvents(); void loadPendingServerEvents(); void loadAdminVolunteers(); void loadAdminVolunteerRequests(); void loadAdminRoster(); void loadEventStatusHistory(); void loadEventStatusChoices(); };
+  sel.onchange = () => { updateAdminNewsLink(); void loadAdminNews(); void loadAdminSimEvents(); void loadPendingServerEvents(); void loadAdminVolunteers(); void loadAdminVolunteerRequests(); void loadAdminRoster(); void loadEventStatusHistory(); void loadEventStatusChoices(); void loadAdminCourseSummary(); };
+  void loadAdminCourseSummary();
 }
 
 let _adminPendingFetch = { key: '', at: 0, promise: null };
