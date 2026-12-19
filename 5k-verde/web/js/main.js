@@ -2500,7 +2500,7 @@ async function loadAdminCourses() {
     if (!sel.options.length) sel.innerHTML = `<option value="${esc(DEFAULT_COURSE_SLUG)}">Ciudad Real - Playa Park</option>`;
   }
   updateAdminNewsLink();
-  sel.onchange = () => { updateAdminNewsLink(); void loadAdminNews(); void loadAdminSimEvents(); void loadPendingServerEvents(); void loadAdminVolunteers(); void loadAdminRoster(); void loadEventStatusHistory(); void loadEventStatusChoices(); };
+  sel.onchange = () => { updateAdminNewsLink(); void loadAdminNews(); void loadAdminSimEvents(); void loadPendingServerEvents(); void loadAdminVolunteers(); void loadAdminVolunteerRequests(); void loadAdminRoster(); void loadEventStatusHistory(); void loadEventStatusChoices(); };
 }
 
 let _adminPendingFetch = { key: '', at: 0, promise: null };
@@ -2990,8 +2990,8 @@ function updateFieldTools() {
   if (savedMode === 'admin' && !isAdmin) savedMode = isDirector ? 'director' : 'field';
   if (savedMode === 'director' && !canDirector) savedMode = isAdmin ? 'admin' : 'field';
   setFieldTab(savedMode);
-  if (isAdmin) { loadAuditLogs(); void loadAdminVolunteers(); void loadAdminRoster(); void loadEventStatusHistory(); }
-  if (isDirector) { void loadAdminVolunteers(); void loadAdminRoster(); void loadEventStatusHistory(); }
+  if (isAdmin) { loadAuditLogs(); void loadAdminVolunteers(); void loadAdminVolunteerRequests(); void loadAdminRoster(); void loadEventStatusHistory(); }
+  if (isDirector) { void loadAdminVolunteers(); void loadAdminVolunteerRequests(); void loadAdminRoster(); void loadEventStatusHistory(); }
 }
 
 function renderSimulatedEventSummary() {
@@ -8644,6 +8644,54 @@ async function loadVolunteerRoster() {
   }
 }
 
+async function initVolunteerRequest() {
+  const section = $('volunteer-request-section');
+  const form = $('volunteer-request-form');
+  const dateSel = $('volunteer-request-date');
+  const mineHost = $('volunteer-request-mine');
+  const msg = $('volunteer-request-msg');
+  const contactSection = $('volunteer-contact-section');
+  if (!section || !form || !dateSel) return;
+  if (!currentUser?.isVolunteer) { section.hidden = true; if (contactSection) contactSection.hidden = false; return; }
+  section.hidden = false;
+  if (contactSection) contactSection.hidden = true;
+
+  const dates = upcomingSaturdays(8).map(isoDate).filter((d) => d >= new Date().toISOString().slice(0, 10));
+  dateSel.innerHTML = dates.map((d) => `<option value="${esc(d)}">${esc(fmtDateWithWeekday(d))}</option>`).join('');
+
+  async function loadMine() {
+    if (!mineHost) return;
+    try {
+      const data = await fetchJson(`/api/5k-verde/volunteer-requests/mine?courseSlug=${encodeURIComponent(currentCourseSlug())}`, { credentials: 'same-origin' });
+      const items = Array.isArray(data.requests) ? data.requests : [];
+      mineHost.innerHTML = items.length
+        ? `<p class="vk-help" style="margin:.25rem 0 .35rem;"><strong>Mis solicitudes</strong></p><ul class="vk-list">${items.map((r) => `<li>${esc(fmtDateWithWeekday(r.date))} — <span class="vk-badge">${esc(r.status === 'accepted' ? 'Aceptada' : r.status === 'declined' ? 'Rechazada' : 'Pendiente')}</span></li>`).join('')}</ul>`
+        : '';
+    } catch { mineHost.innerHTML = ''; }
+  }
+
+  await loadMine();
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (msg) msg.textContent = 'Enviando…';
+    try {
+      const res = await fetch('/api/5k-verde/volunteer-requests', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': await getCsrf() },
+        body: JSON.stringify({ courseSlug: currentCourseSlug(), date: dateSel.value, note: $('volunteer-request-note')?.value || '' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      if (msg) msg.textContent = 'Solicitud enviada. El equipo la revisará.';
+      const note = $('volunteer-request-note'); if (note) note.value = '';
+      await loadMine();
+    } catch (err) {
+      if (msg) msg.textContent = err?.message === 'VOLUNTEER_ONLY' ? 'Solo los voluntarios pueden solicitar quedadas.' : 'No se pudo enviar la solicitud.';
+    }
+  });
+}
+
 let adminVolunteers = [];
 let adminRosterDates = [];
 let editingVolunteerId = '';
@@ -8663,6 +8711,58 @@ function renderRosterDateOptions() {
   const dates = upcomingSaturdays(6).map(isoDate);
   host.innerHTML = dates.map((d) => `<label class="vk-check-inline"><input type="checkbox" value="${esc(d)}"> ${esc(fmtDateWithWeekday(d))}</label>`).join('');
 }
+async function loadAdminVolunteerRequests() {
+  if (!(isAdminField() || isRaceDirectorField())) return;
+  const host = $('admin-volunteer-requests');
+  if (!host) return;
+  host.innerHTML = '<p class="vk-help">Cargando…</p>';
+  try {
+    const token = getFieldToken();
+    const res = await fetch(`/api/5k-verde/admin/volunteer-requests?courseSlug=${encodeURIComponent(adminCourseSlug())}`, {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const items = Array.isArray(data.requests) ? data.requests : [];
+    if (!items.length) { host.innerHTML = '<p class="vk-help">No hay solicitudes pendientes.</p>'; return; }
+    host.innerHTML = `<div class="vk-table-wrap"><table class="vk-table"><thead><tr><th>Fecha</th><th>Voluntario</th><th>Nota</th><th>Acciones</th></tr></thead><tbody>${items.map((r) => `<tr>
+      <td data-label="Fecha">${esc(fmtDateWithWeekday(r.date))}</td>
+      <td data-label="Voluntario">${esc(r.displayName || r.runnerId || 'Voluntario')}</td>
+      <td data-label="Nota">${esc(r.note || '—')}</td>
+      <td data-label="Acciones"><div class="vk-actions" style="gap:.35rem;flex-wrap:wrap;">
+        <button class="vk-btn vk-btn--sm" type="button" data-vol-request-accept="${esc(r.id)}">Aceptar</button>
+        <button class="vk-btn vk-btn--sm vk-btn--danger-outline" type="button" data-vol-request-decline="${esc(r.id)}">Rechazar</button>
+      </div></td>
+    </tr>`).join('')}</tbody></table></div>`;
+    host.querySelectorAll('[data-vol-request-accept],[data-vol-request-decline]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.volRequestAccept || btn.dataset.volRequestDecline;
+        const status = btn.dataset.volRequestAccept ? 'accepted' : 'declined';
+        btn.disabled = true;
+        try {
+          const token2 = getFieldToken();
+          const res2 = await fetch(`/api/5k-verde/admin/volunteer-requests/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': await getCsrf(), ...(token2 ? { Authorization: `Bearer ${token2}` } : {}) },
+            body: JSON.stringify({ status }),
+          });
+          const data2 = await res2.json().catch(() => ({}));
+          if (!res2.ok) throw new Error(data2.error || `HTTP ${res2.status}`);
+          await loadAdminVolunteerRequests();
+          if (status === 'accepted') { void loadAdminRoster(); void loadAdminVolunteers(); }
+        } catch {
+          btn.disabled = false;
+          alert('No se pudo actualizar la solicitud.');
+        }
+      });
+    });
+  } catch {
+    host.innerHTML = '<p class="vk-help">No se pudieron cargar las solicitudes.</p>';
+  }
+}
+
 async function loadAdminVolunteers() {
   if (!(isAdminField() || isRaceDirectorField())) return;
   const host = $('admin-volunteer-list');
@@ -8864,7 +8964,7 @@ function activateAdminTab(tab, focus = false, persist = true) {
   });
   document.querySelectorAll('[data-admin-panel]').forEach((p) => { p.hidden = p.dataset.adminPanel !== next; });
   if (next === 'publish') { renderPublishSummary(); renderAdminPublishSummary(); }
-  if (next === 'roster') { void loadAdminVolunteers(); void loadAdminRoster(); }
+  if (next === 'roster') { void loadAdminVolunteers(); void loadAdminVolunteerRequests(); void loadAdminRoster(); }
   if (next === 'status') { void loadEventStatusChoices(); void loadEventStatusHistory(); }
 }
 document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
@@ -8899,7 +8999,7 @@ loadCourse();
 loadCourses();
 initCollapsibleSections();
 loadNews();
-updateAccountNav();
+updateAccountNav().then(() => { try { initVolunteerRequest(); } catch {} });
 loadProfile();
 loadFooter();
 loadVolunteerRoster();
