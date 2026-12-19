@@ -9077,6 +9077,7 @@ async function loadAdminVolunteerRequests() {
 
           await loadAdminVolunteerRequests();
           if (status === 'accepted') { void loadAdminRoster(); void loadAdminVolunteers(); }
+          toast(status === 'accepted' ? 'Solicitud aceptada. Voluntario añadido al equipo/roster.' : 'Solicitud rechazada.');
         } catch {
           btn.disabled = false;
           alert('No se pudo actualizar la solicitud.');
