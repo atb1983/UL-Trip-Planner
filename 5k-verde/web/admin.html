@@ -379,9 +379,13 @@
             <div id="admin-volunteer-list"><p class="vk-help">Cargando…</p></div>
           </section>
           <section class="vk-card">
-            <h2 class="vk-section-title"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M8 6h13"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M3 12h.01"/><path d="M8 18h13"/><path d="M3 18h.01"/></svg></span>Asignar a fechas</h2>
-            <p class="vk-help" style="margin-bottom:.75rem;">Elige una persona, marca su rol y selecciona las fechas. Se verá en la página de Voluntariado.</p>
-            <div class="vk-form">
+            <div class="vk-actions vk-actions--between" style="align-items:flex-start; gap:.75rem; margin-bottom:.25rem;">
+              <div>
+                <h2 class="vk-section-title" style="margin:0;"><span class="vk-icon-badge" aria-hidden="true"><svg class="vk-icon" viewBox="0 0 24 24"><path d="M8 6h13"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M3 12h.01"/><path d="M8 18h13"/><path d="M3 18h.01"/></svg></span>Asignar a fechas</h2>
+                <p class="vk-help" style="margin:.2rem 0 0;">Elige una persona, marca su rol y guarda las fechas. Se verá en Voluntariado.</p>
+              </div>
+            </div>
+            <div class="vk-form" style="gap:1rem;">
               <div class="vk-form-row">
                 <label class="vk-field">Voluntario
                   <select id="roster-volunteer"><option value="">Cargando…</option></select>
@@ -402,17 +406,24 @@
                 </div>
               </div>
 
-              <fieldset class="vk-card--inset" style="border:1px solid var(--line);padding:.75rem;margin:0;border-radius:12px;">
-                <div class="vk-actions vk-actions--between" style="align-items:center; margin-bottom:.5rem; gap:.5rem;">
-                  <legend style="padding:0;margin:0;font-weight:700;font-size:.9rem;color:var(--ink);">Próximas fechas</legend>
+              <fieldset class="vk-card--inset" style="border:1px solid var(--line);padding:.85rem;margin:0;border-radius:12px;">
+                <div class="vk-actions vk-actions--between" style="align-items:center; margin-bottom:.65rem; gap:.5rem; flex-wrap:wrap;">
+                  <div>
+                    <legend style="padding:0;margin:0;font-weight:700;font-size:.9rem;color:var(--ink);">Próximas fechas</legend>
+                    <p class="vk-help" style="margin:.15rem 0 0;">Marca las quedadas donde ayudará esta persona.</p>
+                  </div>
                   <button id="roster-dates-toggle-all" class="vk-btn vk-btn--sm" type="button">Seleccionar todo</button>
                 </div>
                 <div id="roster-date-options" class="vk-roster-date-options"></div>
-                <label style="margin-top:.75rem;">Otra fecha (opcional)<input id="roster-date" type="date"></label>
+                <div style="margin-top:.85rem; padding-top:.75rem; border-top:1px solid var(--line);">
+                  <label class="vk-field" style="max-width:260px;">Otra fecha (opcional)
+                    <input id="roster-date" type="date">
+                  </label>
+                </div>
               </fieldset>
 
-              <div class="vk-actions vk-actions--between" style="align-items:center; gap:.75rem;">
-                <p id="roster-msg" class="vk-help" role="status" style="margin:0;"></p>
+              <div class="vk-actions vk-actions--between" style="align-items:center; gap:.75rem; flex-wrap:wrap;">
+                <p id="roster-msg" class="vk-help" role="status" style="margin:0; min-height:1.2em;"></p>
                 <button id="roster-add" class="vk-btn vk-btn-primary" type="button">Guardar fechas</button>
               </div>
               <div id="roster-volunteer-assignments" class="vk-roster-assignments"></div>
