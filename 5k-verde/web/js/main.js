@@ -8740,6 +8740,8 @@ async function initVolunteerRequest() {
           }).join('')}</ul>`
         : '';
     }
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = selected.size === 0;
   }
 
   await loadData();
@@ -8759,6 +8761,8 @@ async function initVolunteerRequest() {
     e.preventDefault();
     const picked = [...selected];
     if (!picked.length) { if (msg) msg.textContent = 'Selecciona al menos una quedada.'; return; }
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
     if (msg) msg.textContent = 'Enviando…';
     try {
       const note = $('volunteer-request-note')?.value || '';
@@ -8779,6 +8783,8 @@ async function initVolunteerRequest() {
       render();
     } catch (err) {
       if (msg) msg.textContent = err?.message === 'VOLUNTEER_ONLY' ? 'Solo los voluntarios pueden solicitar quedadas.' : 'No se pudo enviar la solicitud.';
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = selected.size === 0;
     }
   });
 }
