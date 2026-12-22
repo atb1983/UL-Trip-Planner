@@ -27184,6 +27184,73 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'a pack list change clears the cached sheet list');
   });
 
+  await tester.group('the card\u2019s recommended extras are in the offer list before count, preview and press (2026-12-18)', (t) => {
+    const CLOSET = [
+      { name: 'Backpack Aonijie 18 L', category: 'Backpack', subcategory: 'Backpack>Pack', weight: 330, bestForTemp: 'any' },
+      { name: 'Backpack Naturehike - Rain Cover', category: 'Backpack', subcategory: 'Backpack>Waterproof Cover', weight: 30, bestForTemp: 'any' },
+      { name: 'Running T-shirt Yellow Merino', category: 'Clothing', subcategory: 'Clothing>Active Layer', weight: 113, bestForTemp: '5-8' },
+      { name: 'Pants Black', category: 'Clothing', subcategory: 'Clothing>Bottoms', weight: 200, bestForTemp: '5-8' },
+      { name: 'Shoes', category: 'Clothing', subcategory: 'Clothing>Shoes', weight: 250, bestForTemp: 'any' },
+      { name: 'Socks', category: 'Clothing', subcategory: 'Clothing>Socks', weight: 33, bestForTemp: '5-8' },
+      { name: 'Windbreaker Blue', category: 'Clothing', subcategory: 'Clothing>Shell', weight: 120, bestForTemp: '5-8' },
+      { name: 'Fleece', category: 'Clothing', subcategory: 'Clothing>Static', weight: 180, bestForTemp: '5-8' },
+      { name: 'Thin Gloves', category: 'Clothing', subcategory: 'Clothing>Gloves', weight: 21, bestForTemp: '5-8' },
+      { name: 'Blue Neck Warmer Merino', category: 'Clothing', subcategory: 'Clothing>Neck', weight: 54, bestForTemp: '5-8' },
+      { name: 'Hat', category: 'Clothing', subcategory: 'Clothing>Head', weight: 40, bestForTemp: '5-8' },
+      { name: 'Water Filter System', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Filter', weight: 81, bestForTemp: 'any' },
+      { name: 'Water Pouch 250ml', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Bottle', weight: 16, bestForTemp: 'any' },
+      { name: 'Watch Garmin 255', category: 'Essentials', subcategory: 'Essentials>Navigation', weight: 49, bestForTemp: 'any' },
+      { name: 'Emergency Whistle Black', category: 'Essentials', subcategory: 'Essentials>First Aid', weight: 19, bestForTemp: 'any' },
+      { name: 'Suction tool', category: 'Essentials', subcategory: 'Essentials>Repair', weight: 12, bestForTemp: 'any' },
+      { name: 'Lips sunprotection bar', category: 'Essentials', subcategory: 'Essentials>Sun Protection', weight: 14, bestForTemp: 'any' },
+      { name: 'Titanium Shovel Spade Toilet', category: 'Other', subcategory: 'Other>Hygiene', weight: 17, bestForTemp: 'any' },
+    ];
+    const sb = buildSandbox({
+      gear: CLOSET.map((c) => Object.assign({}, c)),
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 7, activity: 'walking', nights: 0 }),
+        'td_weather_current': JSON.stringify({ temp: 6, feels_like: 5, weather: [{ main: 'Clouds' }], wind: { speed: 12 }, rain: { '1h': 0 } }),
+        'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 5, max: 7 } }], hourly: [] }),
+      },
+    });
+    sb.sandbox.window.__userIdentity = { isDeveloper: true };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    const decode = (s) => String(s).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    const recDrawn = [...html.matchAll(/class="gp-item gp-item-rec[^"]*" data-gp-item="([^"]*)"/g)].map((m) => decode(m[1]));
+    const rdAt = html.indexOf('id="gp-af-dev-list-recommended"');
+    const block = rdAt === -1 ? '' : html.slice(rdAt, html.indexOf('</ol>', rdAt));
+    const listed = [...block.matchAll(/class="gp-af-dev-name">([^<]*)</g)].map((m) => decode(m[1]));
+    const promised = Number((html.match(/Add (\d+) recommended gear rows/) || [])[1]);
+    t.assert(recDrawn.length > 0 && listed.length > 0,
+      'precondition: the card draws recommended rows and the sheet names a list');
+    const missingFromList = recDrawn.filter((n) => listed.indexOf(n) === -1);
+    t.assert(missingFromList.length === 0,
+      'every recommended row the card draws is part of the offer list (missing: '
+        + JSON.stringify(missingFromList) + ')');
+    t.assert(listed.indexOf('Backpack Naturehike - Rain Cover') !== -1,
+      'the optional rain cover pick is a member of the list and its preview (listed: '
+        + JSON.stringify(listed) + ')');
+    t.assert(promised === listed.length,
+      'the CTA count is the list\u2019s own length (promised ' + promised + ', listed ' + listed.length + ')');
+    // The list builder itself folds the card extras in, so a list read before
+    // the deferred scan published `_gpOfferExtraRows` still names them.
+    sb.sandbox._gpOfferExtraRows = [];
+    sb.sandbox._gpOfferExtraMode = '';
+    const builtEarly = sb.sandbox._gpStrategyRows('recommended');
+    t.assert(builtEarly && builtEarly.names.indexOf('Backpack Naturehike - Rain Cover') !== -1,
+      'the list names the card\u2019s extras even before the deferred scan runs');
+    sb.sandbox._gpSwitchModeWithList('recommended');
+    const written = Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}'));
+    t.assert(written.indexOf('Backpack Naturehike - Rain Cover') !== -1,
+      'and the press writes the rain cover the sheet named');
+    t.assert(written.length === listed.length,
+      'the press writes the exact list the sheet named (wrote ' + written.length + ', listed ' + listed.length + ')');
+  });
+
   return tester.report();
 }
 
