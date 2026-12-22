@@ -90,6 +90,15 @@
 .tint-combo-preview[data-combo-render="crt-green"] .tint-combo-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(18,16,16,0) 50%, rgba(0,0,0,0.25) 50%); background-size: 100% 4px; }
 .tint-combo-preview[data-combo-render="retro"] .tint-combo-stage { filter: sepia(35%) hue-rotate(-8deg) saturate(120%) contrast(105%); }
 .tint-combo-preview[data-combo-render="retro"] .tint-combo-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(60,30,10,0.3) 100%); }
+.tint-combo-preview[data-combo-render="flat"] .tint-combo-card,
+.tint-combo-preview[data-combo-render="flat"] .tint-combo-card-btn,
+.tint-combo-preview[data-combo-render="flat"] .tint-combo-card-chip,
+.tint-combo-preview[data-combo-render="flat"] .tint-combo-line { background-image: none; box-shadow: none; }
+.tint-combo-preview[data-combo-render="flat"] .tint-combo-card { border-radius: 8px; box-shadow: none; }
+.tint-combo-preview[data-combo-render="flat"] .tint-combo-card-chip { background: #1f2937; color: #94a3b8; }
+.tint-combo-preview[data-combo-render="flat"] .tint-combo-line { background: #334155; }
+.tint-combo-preview[data-combo-render="flat"] .tint-combo-line-accent { background: var(--accent, #06b6d4); opacity: 0.7; }
+.tint-combo-preview[data-combo-render="flat"] .tint-combo-card-btn { box-shadow: none; }
 
 .tod-buckets { margin-bottom: 12px; padding: 10px 12px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; }
 .tod-buckets-title { font-size: 10px; font-weight: 700; color: var(--accent, #06b6d4); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
@@ -300,6 +309,69 @@ html[data-render-mode="retro"] body::before {
   background: radial-gradient(ellipse at center, transparent 55%, rgba(60, 30, 10, 0.25) 100%);
   z-index: 999;
   pointer-events: none;
+}
+
+html[data-render-mode="flat"] {
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow: none;
+}
+
+/* Flat Minimal: no gradients on components/widgets/cards, low color (accent only). */
+html[data-render-mode="flat"] .card,
+html[data-render-mode="flat"] .widget,
+html[data-render-mode="flat"] .mini-widget,
+html[data-render-mode="flat"] .glass-card,
+html[data-render-mode="flat"] .panel,
+html[data-render-mode="flat"] .shell-panel,
+html[data-render-mode="flat"] .rail-sheet-panel,
+html[data-render-mode="flat"] .insp-subpanel-panel,
+html[data-render-mode="flat"] .modal,
+html[data-render-mode="flat"] .dialog,
+html[data-render-mode="flat"] .popover,
+html[data-render-mode="flat"] .menu,
+html[data-render-mode="flat"] .dropdown-menu,
+html[data-render-mode="flat"] .toast,
+html[data-render-mode="flat"] .chip,
+html[data-render-mode="flat"] .badge,
+html[data-render-mode="flat"] .pill,
+html[data-render-mode="flat"] .tag,
+html[data-render-mode="flat"] .label,
+html[data-render-mode="flat"] .tint-btn,
+html[data-render-mode="flat"] .tint-pill-btn,
+html[data-render-mode="flat"] .tint-swatch,
+html[data-render-mode="flat"] .btn,
+html[data-render-mode="flat"] .button,
+html[data-render-mode="flat"] button,
+html[data-render-mode="flat"] input,
+html[data-render-mode="flat"] select,
+html[data-render-mode="flat"] textarea,
+html[data-render-mode="flat"] .meter-bar,
+html[data-render-mode="flat"] .progress-bar,
+html[data-render-mode="flat"] .weight-bar,
+html[data-render-mode="flat"] .bar-fill,
+html[data-render-mode="flat"] progress {
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+/* Keep decorative surfaces neutral; accent remains via --accent/text/borders. */
+html[data-render-mode="flat"] .card,
+html[data-render-mode="flat"] .widget,
+html[data-render-mode="flat"] .mini-widget,
+html[data-render-mode="flat"] .glass-card,
+html[data-render-mode="flat"] .panel,
+html[data-render-mode="flat"] .shell-panel,
+html[data-render-mode="flat"] .rail-sheet-panel,
+html[data-render-mode="flat"] .insp-subpanel-panel,
+html[data-render-mode="flat"] .modal,
+html[data-render-mode="flat"] .dialog,
+html[data-render-mode="flat"] .popover,
+html[data-render-mode="flat"] .menu,
+html[data-render-mode="flat"] .dropdown-menu,
+html[data-render-mode="flat"] .toast {
+  border-color: rgba(148, 163, 184, 0.22) !important;
 }
 
 /* SVG Backdrop Container */
