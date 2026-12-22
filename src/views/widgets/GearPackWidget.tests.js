@@ -11493,6 +11493,7 @@ async function runTests() {
       storage: Object.assign({ 'td_gear_pack_strategy': 'manual' }, TRIP_WEATHER),
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox._gpSheetLists = { recommended: { names: new Array(20).fill('Row') } };
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const frames = [];
@@ -11517,16 +11518,81 @@ async function runTests() {
     t.assert(pressed.disabled === true && attrs['aria-busy'] === 'true',
       'the pressed button is disabled and aria-busy while it waits');
     t.assert(classes.has('is-applying'), 'and wears the spinner state class');
-    t.assert(label.textContent === 'Applying\u2026',
-      'the button label states that work is in progress (got ' + label.textContent + ')');
+    t.assert(/^Adding \d+ recommended gear rows\u2026$/.test(label.textContent),
+      'the button text names what is being added (got ' + label.textContent + ')');
     t.assert(frames.length > 0, 'a paint frame was requested');
     while (frames.length) frames.shift()();
     t.assert(sb.storage['td_gear_pack_strategy'] === 'recommended',
       'and once the frame runs the list is applied');
-    t.assert(/\.gp-af-opt\.is-applying \.gp-af-opt-ico::after/.test(mjsSrc)
+    t.assert(/\.gp-af-opt\.is-applying \.gp-af-opt-t::before/.test(mjsSrc)
+      && !/\.gp-af-opt\.is-applying \.gp-af-opt-ico::after/.test(mjsSrc)
       && /@keyframes gp-af-spin/.test(mjsSrc)
-      && /prefers-reduced-motion: reduce[^\n]*gp-af-opt\.is-applying/.test(mjsSrc),
-      'the spinner CSS ships with a reduced-motion fallback');
+      && /prefers-reduced-motion: reduce[^\n]*gp-af-opt\.is-applying[^\n]*gp-af-opt-t::before/.test(mjsSrc),
+      'the spinner sits beside the text, the option icon stays, and reduced motion stops it');
+  });
+
+  await tester.group('Clear all items and Remove from list show a busy state before they write (2026-12-18)', (t) => {
+    // User request: "show that loading indicator when clearing or removing too".
+    const sb = buildSandbox({
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const frames = [];
+    sb.sandbox.window.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
+    const busyBtn = () => {
+      const attrs = {};
+      const classes = new Set();
+      return {
+        disabled: false,
+        textContent: 'Clear all items from your gear checklist',
+        setAttribute: (k, v) => { attrs[k] = String(v); },
+        removeAttribute: (k) => { delete attrs[k]; },
+        getAttribute: (k) => (k === 'data-gp-reset-checklist' ? '1' : (k === 'data-gp-delete' ? 'Puffy Jacket' : (attrs[k] || null))),
+        classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) },
+        _attrs: attrs,
+        _classes: classes,
+      };
+    };
+
+    const delBtn = busyBtn();
+    slot._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-delete]' ? delBtn : null) },
+    });
+    t.assert(delBtn._classes.has('is-applying') && delBtn._attrs['aria-busy'] === 'true',
+      'the Remove control shows the busy state before the removal runs');
+    t.assert(/Removing/.test(String(delBtn.textContent)),
+      'and its text says what it is doing (got ' + delBtn.textContent + ')');
+    t.assert(frames.length > 0, 'the delete press queues a paint frame');
+    while (frames.length) frames.shift()();
+    t.assert(JSON.parse(sb.storage['td_gear_checklist'] || '{}')['Puffy Jacket'] !== true,
+      'the delete press removes the row once the frame runs');
+
+    const clearBtn = busyBtn();
+    let asked = null;
+    sb.sandbox.window.globalShowConfirmDialogV2 = (opts) => { asked = opts; };
+    slot._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-reset-checklist]' ? clearBtn : null) },
+    });
+    t.assert(!!asked, 'Clear all items still asks first');
+    if (asked && typeof asked.onConfirm === 'function') asked.onConfirm();
+    t.assert(clearBtn._classes.has('is-applying') && clearBtn._attrs['aria-busy'] === 'true',
+      'the Clear all items control shows the busy state before the clear runs');
+    t.assert(/Clearing your gear checklist/.test(String(clearBtn.textContent)),
+      'and its text says what it is doing (got ' + clearBtn.textContent + ')');
+    while (frames.length) frames.shift()();
+    t.assert(sb.storage['td_gear_checklist'] === '{}',
+      'the clear runs once the frame paints the busy state');
+    t.assert(/\.gp-busy-btn\.is-applying::before/.test(mjsSrc),
+      'the shared busy CSS draws the spinner on plain-text controls');
   });
 
   await tester.group('a retired stage key is cleared and applies nothing', (t) => {

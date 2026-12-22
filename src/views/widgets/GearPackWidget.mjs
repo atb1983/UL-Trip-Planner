@@ -2878,6 +2878,70 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       });
     } catch (_) { fn(); }
   }
+  // THE BUSY LINE NAMES THE WORK (user request 2026-12-18: "[remove the]
+  // loading indicator here ... this is where we need the loading indicator and
+  // some text so we know what it is doing"). The pressed option states the
+  // count and the list it is adding instead of a bare "Applying...".
+  function _gpApplyBusyLabel(mode) {
+    var n = 0;
+    try {
+      var built = _gpSheetLists && _gpSheetLists[mode];
+      if (built && built.names) n = built.names.length;
+    } catch (_) { n = 0; }
+    if (n > 0) {
+      return mode === 'ultralight'
+        ? _tGpFormat('widget.gearpack.autofill.applyingUltralight', 'Adding {n} ultralight gear rows\u2026', { n: String(n) })
+        : _tGpFormat('widget.gearpack.autofill.applyingRecommended', 'Adding {n} recommended gear rows\u2026', { n: String(n) });
+    }
+    return _tGp('widget.gearpack.autofill.applying', 'Applying\u2026');
+  }
+  // ONE busy seam for the plain-text controls too (Clear all items, Remove from
+  // list): disable, set aria-busy, and swap the words for a spinner + message.
+  function _gpSetButtonBusy(btn, busy, busyText) {
+    if (!btn) return;
+    try {
+      if (busy) {
+        if (btn._gpBusyActive) return;
+        btn._gpBusyActive = true;
+        try { btn._gpPrevBusyDisabled = !!btn.disabled; btn.disabled = true; } catch (_) {}
+        if (btn.classList) {
+          try { btn.classList.add('gp-busy-btn'); btn.classList.add('is-applying'); } catch (_) {}
+        }
+        if (btn.setAttribute) {
+          try {
+            btn.setAttribute('aria-disabled', 'true');
+            btn.setAttribute('aria-busy', 'true');
+          } catch (_) {}
+        }
+        if (busyText != null) {
+          try {
+            if (typeof btn.innerHTML === 'string') btn._gpPrevBusyHtml = btn.innerHTML;
+            if (typeof btn.textContent === 'string') btn._gpPrevBusyText = btn.textContent;
+            if (typeof btn.textContent === 'string') btn.textContent = busyText;
+            else if (typeof btn.innerHTML === 'string') btn.innerHTML = _esc(busyText);
+          } catch (_) {}
+        }
+      } else if (btn._gpBusyActive) {
+        btn._gpBusyActive = false;
+        try { btn.disabled = !!btn._gpPrevBusyDisabled; } catch (_) {}
+        delete btn._gpPrevBusyDisabled;
+        if (btn.classList) {
+          try { btn.classList.remove('is-applying'); btn.classList.remove('gp-busy-btn'); } catch (_) {}
+        }
+        if (btn.removeAttribute) {
+          try { btn.removeAttribute('aria-busy'); btn.removeAttribute('aria-disabled'); } catch (_) {}
+        }
+        if (typeof btn._gpPrevBusyHtml === 'string') {
+          try { btn.innerHTML = btn._gpPrevBusyHtml; } catch (_) {}
+          delete btn._gpPrevBusyHtml;
+          delete btn._gpPrevBusyText;
+        } else if (typeof btn._gpPrevBusyText === 'string') {
+          try { btn.textContent = btn._gpPrevBusyText; } catch (_) {}
+          delete btn._gpPrevBusyText;
+        }
+      }
+    } catch (_) {}
+  }
   function _gpSetApplyBusy(slotEl, pressed, mode, busy) {
     var list = [];
     try {
@@ -2901,9 +2965,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         if (isPressed && typeof b.querySelector === 'function') {
           try {
             var t = b.querySelector('.gp-af-opt-t');
-            if (t && t.textContent !== _tGp('widget.gearpack.autofill.applying', 'Applying\u2026')) {
+            var busyTxt = _gpApplyBusyLabel(b.getAttribute ? (b.getAttribute('data-gp-af-apply') || mode) : mode);
+            if (t && t.textContent !== busyTxt) {
               b._gpPrevLabel = t.textContent;
-              t.textContent = _tGp('widget.gearpack.autofill.applying', 'Applying\u2026');
+              t.textContent = busyTxt;
             }
           } catch (_) {}
         }
@@ -3929,7 +3994,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return out;
   }
 
-  function _deleteItemFromPack(slotEl, props, name) {
+  function _deleteItemFromPack(slotEl, props, name, btn) {
     if (!name) return;
     var doDelete = function () {
       // ── CAPTURE, THEN REMOVE ─────────────────────────────────────────────
@@ -4043,7 +4108,11 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // press takes a row off THIS trip's list; it never deletes the item from
     // the closet, so there is nothing destructive to confirm — and the dialog
     // sat between the user and an action they had already stated.
-    doDelete();
+    // The press paints the busy state first, then removes on the next frame.
+    _gpSetButtonBusy(btn, true, _tGp('widget.gearpack.removingItem', 'Removing\u2026'));
+    _gpAfterPaint(function () {
+      try { doDelete(); } finally { _gpSetButtonBusy(btn, false); }
+    });
   }
 
   // V3 parity: mobile sticky summary bar (body-level so it survives the
@@ -11626,7 +11695,6 @@ function _mountGearPackWidgetInner(slotEl, props) {
         // the button read as inert (user report 2026-11-30: "Restablecer
         // checklist doesn't work"). Dismissing first means the answer is always
         // visible, and the outcome is now stated instead of assumed.
-        _closeStrategyPop(slotEl, false);
         var resetScope = (typeof gearPackIsSimulatorSurface === 'function' && gearPackIsSimulatorSurface()) ? 'simulator' : 'trip';
         // NOTHING IS READ OFF THE CARD BEFORE THE REPAINT. This press used to
         // collect every row the list was holding (drawn · checklist · published)
@@ -11636,6 +11704,12 @@ function _mountGearPackWidgetInner(slotEl, props) {
         // with the hydration nutrition, only unpack it if reset but that is, do
         // not remove items here"), which `keepPlanRows` already states.
         var doClearAll = function () {
+          // Paint a busy state on the pressed row, then clear on the next frame
+          // so the UI shows what is happening instead of freezing.
+          _gpSetButtonBusy(resetChecklistBtn, true,
+            _tGp('widget.gearpack.clearingChecklist', 'Clearing your gear checklist\u2026'));
+          _gpAfterPaint(function () {
+          try {
           var clearedOk = true;
           try { _resetTripPack(resetScope, { keepPlanRows: true }); } catch (_) { clearedOk = false; }
           // AN EMPTY LIST NEEDS THE MODE THAT HAS NO SUGGESTIONS (user report
@@ -11683,6 +11757,11 @@ function _mountGearPackWidgetInner(slotEl, props) {
               }
             }
           } catch (_) {}
+          } finally {
+            _gpSetButtonBusy(resetChecklistBtn, false);
+            try { _closeStrategyPop(slotEl, false); } catch (_) {}
+          }
+          });
         };
         // IT ASKS FIRST (user request 2026-11-30: "don't say reset, we need to
         // remove all items in the gear checklist if pressing this button (with a
@@ -11705,7 +11784,7 @@ function _mountGearPackWidgetInner(slotEl, props) {
               cancelLabel: clearCancel,
               danger: true,
               onConfirm: doClearAll,
-              onCancel: function () {}
+              onCancel: function () { try { _closeStrategyPop(slotEl, false); } catch (_) {} }
             });
             return;
           }
@@ -13079,7 +13158,7 @@ function _mountGearPackWidgetInner(slotEl, props) {
       // Delete item from pack
       var delBtn = e.target.closest('[data-gp-delete]');
       if (delBtn) {
-        _deleteItemFromPack(slotEl, props, delBtn.getAttribute('data-gp-delete'));
+        _deleteItemFromPack(slotEl, props, delBtn.getAttribute('data-gp-delete'), delBtn);
         return;
       }
 
@@ -15056,14 +15135,14 @@ function _mountGearPackWidgetInner(slotEl, props) {
       '.gp-af-opt--ultralight:hover:not([disabled]) { border-color:rgba(52,211,153,0.62); background:rgba(52,211,153,0.16); } ' +
       '.gp-af-opt:focus-visible { outline:2px solid var(--accent,#7dd3fc); outline-offset:2px; } ' +
       '.gp-af-opt[disabled] { opacity:0.45; cursor:not-allowed; } ' +
-      // The pressed apply row shows a spinner and a busy label while the pack
-      // rebuilds; reduced motion keeps the label but stops the rotation.
+      // The pressed apply row shows a spinner beside its busy label while the
+      // pack rebuilds (the option icon stays visible); reduced motion keeps the
+      // label but stops the rotation.
       '.gp-af-opt.is-applying { cursor:progress; opacity:0.9; } ' +
-      '.gp-af-opt.is-applying .gp-af-opt-ico { position:relative; } ' +
-      '.gp-af-opt.is-applying .gp-af-opt-ico > * { visibility:hidden; } ' +
-      '.gp-af-opt.is-applying .gp-af-opt-ico::after { content:""; width:14px; height:14px; border-radius:50%; border:2px solid currentColor; border-top-color:transparent; animation:gp-af-spin 0.8s linear infinite; } ' +
+      '.gp-busy-btn.is-applying { cursor:progress; opacity:0.9; } ' +
+      '.gp-af-opt.is-applying .gp-af-opt-t::before, .gp-busy-btn.is-applying::before { content:""; display:inline-block; width:11px; height:11px; margin-right:6px; vertical-align:-1px; border-radius:50%; border:2px solid currentColor; border-top-color:transparent; animation:gp-af-spin 0.8s linear infinite; } ' +
       '@keyframes gp-af-spin { to { transform:rotate(360deg); } } ' +
-      '@media (prefers-reduced-motion: reduce) { .gp-af-opt.is-applying .gp-af-opt-ico::after { animation:none; } } ' +
+      '@media (prefers-reduced-motion: reduce) { .gp-af-opt.is-applying .gp-af-opt-t::before, .gp-busy-btn.is-applying::before { animation:none; } } ' +
       '.gp-af-opt-ico { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:8px; background:rgba(125,211,252,0.16); color:#bae6fd; box-shadow:inset 0 0 0 1px rgba(125,211,252,0.24); font-size:15px; } ' +
       '.gp-af-opt--ultralight .gp-af-opt-ico { background:rgba(52,211,153,0.16); color:#a7f3d0; box-shadow:inset 0 0 0 1px rgba(52,211,153,0.26); } ' +
       '.gp-af-opt-body { display:grid; gap:3px; min-width:0; } ' +
