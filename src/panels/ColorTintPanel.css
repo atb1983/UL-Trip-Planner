@@ -351,7 +351,22 @@ html[data-render-mode="flat"] .meter-bar,
 html[data-render-mode="flat"] .progress-bar,
 html[data-render-mode="flat"] .weight-bar,
 html[data-render-mode="flat"] .bar-fill,
-html[data-render-mode="flat"] progress {
+html[data-render-mode="flat"] progress,
+html[data-render-mode="flat"] [class*="banner"],
+html[data-render-mode="flat"] [class*="sidebar"],
+html[data-render-mode="flat"] .rail,
+html[data-render-mode="flat"] #shell-rail,
+html[data-render-mode="flat"] #shell-topbar,
+html[data-render-mode="flat"] .shell-topbar,
+html[data-render-mode="flat"] .topbar,
+html[data-render-mode="flat"] .inspector,
+html[data-render-mode="flat"] #shell-inspector,
+html[data-render-mode="flat"] .side-panel,
+html[data-render-mode="flat"] .tripdesigner-view,
+html[data-render-mode="flat"] .tripdesigner-view [class^="td-"],
+html[data-render-mode="flat"] .tripdesigner-view [class*=" td-"],
+html[data-render-mode="flat"] [class^="at-"],
+html[data-render-mode="flat"] [class*=" at-"] {
   background-image: none !important;
   box-shadow: none !important;
 }
@@ -370,7 +385,22 @@ html[data-render-mode="flat"] .dialog,
 html[data-render-mode="flat"] .popover,
 html[data-render-mode="flat"] .menu,
 html[data-render-mode="flat"] .dropdown-menu,
-html[data-render-mode="flat"] .toast {
+html[data-render-mode="flat"] .toast,
+html[data-render-mode="flat"] [class*="banner"],
+html[data-render-mode="flat"] [class*="sidebar"],
+html[data-render-mode="flat"] .rail,
+html[data-render-mode="flat"] #shell-rail,
+html[data-render-mode="flat"] #shell-topbar,
+html[data-render-mode="flat"] .shell-topbar,
+html[data-render-mode="flat"] .topbar,
+html[data-render-mode="flat"] .inspector,
+html[data-render-mode="flat"] #shell-inspector,
+html[data-render-mode="flat"] .side-panel,
+html[data-render-mode="flat"] .tripdesigner-view,
+html[data-render-mode="flat"] .tripdesigner-view [class^="td-"],
+html[data-render-mode="flat"] .tripdesigner-view [class*=" td-"],
+html[data-render-mode="flat"] [class^="at-"],
+html[data-render-mode="flat"] [class*=" at-"] {
   border-color: rgba(148, 163, 184, 0.22) !important;
 }
 
