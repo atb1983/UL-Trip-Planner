@@ -3054,6 +3054,15 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * count, the preview and the press all name one collection.
    */
   var _gpOfferExtraRows = [];
+  // THE CARD'S OWN DRAWN ROWS, captured by the paint. `_gpOfferExtraRows` is
+  // published later (eagerly for a developer, after the first paint otherwise),
+  // so a sheet or DEV preview that read `_gpStrategyRows` before that publish
+  // saw a list without the card's recommended extras. The list builder now
+  // folds these rows in itself, before count, preview or press, so the extras
+  // are part of the list from the start (user direction 2026-12-18: "offer
+  // extras should be part already of the list before").
+  var _gpOfferCardRows = [];
+  var _gpOfferCardMode = '';
   // …AND THE MODE THAT RENDER WAS IN. They are that mode's own recommended
   // rows; a list built for the OTHER mode must not inherit them. Inheriting
   // them made a mode switch treat the leaving list's rows as its own new
@@ -3065,6 +3074,40 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // The list the autofill sheet last showed for each mode (see
   // `_gpOfferCounts`). The press writes this exact list — rows AND count agree.
   var _gpSheetLists = {};
+
+  function _gpOfferExtrasFromRows(rows, mode) {
+    var out = [];
+    try {
+      var rec = _tierWord('RECOMMENDED');
+      var opt = _tierWord('OPTIONAL');
+      var picks = {};
+      try { picks = gearPackPickMap() || {}; } catch (_) { picks = {}; }
+      for (var i = 0; i < (rows || []).length; i++) {
+        var row = rows[i];
+        if (!row || row._ghost || row._derivedHydration || row._planSource) continue;
+        var tier = row._badge;
+        var name = row._name || row.name || row.item;
+        if (!name) continue;
+        var pickTier = '';
+        try { pickTier = String(picks[_normGearName(name)] || ''); } catch (_) { pickTier = ''; }
+        var listedRow = tier === rec
+          || (tier === opt && row._pick === true)
+          || row._recPick === true
+          || pickTier === rec
+          || pickTier === opt;
+        if (!listedRow) continue;
+        out.push({
+          name: name,
+          cat: row._displayCategory || _catOfItem(row),
+          wt: Number(row.weight) || 0,
+          layerCls: _layer(row).cls,
+          must: false,
+          tier: pickTier || tier
+        });
+      }
+    } catch (_) { out = []; }
+    return out;
+  }
 
   function _gpStrategyRows(mode, offer) {
     var rows = null;
@@ -3164,6 +3207,14 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // instead of promising one row fewer than the card shows.
     var offerRows = (offer && Array.isArray(offer.rows)) ? offer.rows : _gpOfferExtraRows;
     var offerMode = (offer && typeof offer.mode === 'string') ? offer.mode : _gpOfferExtraMode;
+    // A list built before the deferred offer scan published the extras still
+    // names every recommended row the card draws: the card rows are the source,
+    // not a later post-pass.
+    if (!offer && (!offerRows || !offerRows.length) && _gpOfferCardRows.length
+        && _gpOfferCardMode && _gpListMode(_gpOfferCardMode) === _gpListMode(mode)) {
+      offerRows = _gpOfferExtrasFromRows(_gpOfferCardRows, _gpOfferCardMode);
+      offerMode = _gpOfferCardMode;
+    }
     var _extrasMode = '';
     try { _extrasMode = _gpListMode(offerMode); } catch (_) { _extrasMode = ''; }
     if (_extrasMode && _extrasMode === _gpListMode(mode)) {
@@ -10609,54 +10660,17 @@ function _mountGearPackWidgetInner(slotEl, props) {
     // and the deferred scan must answer for the list the card actually drew.
     var _gpOfferFiltered = filtered.slice();
     var _gpOfferStrategy = currentStrategy;
+    _gpOfferCardRows = _gpOfferFiltered;
+    _gpOfferCardMode = _gpOfferStrategy;
     var _gpCollectOfferExtras = function () {
       var out = { rows: [], mode: '', ctx: _gpOfferBuildCtx() };
       try {
-        var _oeRec = _tierWord('RECOMMENDED');
-        // A ROW ALREADY ON THE LIST IS NOT AN OFFER. Counting a present row as an
-        // extra turned the sheet's own count up by one after every press (the
-        // user's Waist Black Sport Belt: 20 promised, 21 on the list) and made
-        // the next press rewrite the reader's own row.
         // ONLY A ROW THE CARD DRAWS AS RECOMMENDED IS AN OFFER: a RECOMMENDED row,
-        // or an OPTIONAL row that IS the shared pick for its section (`_pick`,
-        // the same pair `_wearsRecMark` prints ✨ for — that is Blue Sunglasses).
-        // A plain OPTIONAL alternative is not an offer (user report 2026-12-15:
-        // the Waist Black Sport Belt, OPTIONAL, made the sheet say 21 while the
-        // preview the user counts lists 20).
-        var _oeOpt = _tierWord('OPTIONAL');
-        var _oePicks = {};
-        try { _oePicks = gearPackPickMap() || {}; } catch (_) { _oePicks = {}; }
-        for (var _oe = 0; _oe < _gpOfferFiltered.length; _oe++) {
-          var _oeRow = _gpOfferFiltered[_oe];
-          if (!_oeRow || _oeRow._ghost || _oeRow._derivedHydration || _oeRow._planSource) continue;
-          var _oeTier = _oeRow._badge;
-          var _oeName = _oeRow._name || _oeRow.name || _oeRow.item;
-          if (!_oeName) continue;
-          // A ROW THE LIST OWNS IS PART OF THE LIST EVEN WHEN IT IS ALREADY ON
-          // THE CHECKLIST: the sheet states every row the card draws as this
-          // list's (including its OPTIONAL picks), so the count, the preview,
-          // the carried weight and the checklist after the press are one set
-          // (user report 2026-12-16: 20 promised while the checklist held 22
-          // rows, with the two optional picks left out). A plain OPTIONAL
-          // alternative with no pick — a compatible extra the list never chose
-          // — is still not an offer.
-          var _oePickTier = '';
-          try { _oePickTier = String(_oePicks[_normGearName(_oeName)] || ''); } catch (_) { _oePickTier = ''; }
-          var _oeListRow = _oeTier === _oeRec
-            || (_oeTier === _oeOpt && _oeRow._pick === true)
-            || _oeRow._recPick === true
-            || _oePickTier === _oeRec
-            || _oePickTier === _oeOpt;
-          if (!_oeListRow) continue;
-          out.rows.push({
-            name: _oeName,
-            cat: _oeRow._displayCategory || _catOfItem(_oeRow),
-            wt: Number(_oeRow.weight) || 0,
-            layerCls: _layer(_oeRow).cls,
-            must: false,
-            tier: _oePickTier || _oeTier
-          });
-        }
+        // an OPTIONAL row that is the shared pick for its section (`_pick`),
+        // or a row the pick record names — the same rules `_wearsRecMark` and
+        // `_rowPickTierCurrent` print ✨ for. A plain OPTIONAL alternative is
+        // not an offer.
+        out.rows = _gpOfferExtrasFromRows(_gpOfferFiltered, _gpOfferStrategy);
         out.mode = _gpOfferStrategy;
       } catch (_) { out = { rows: [], mode: '', ctx: out.ctx }; }
       return out;
@@ -11163,6 +11177,39 @@ function _mountGearPackWidgetInner(slotEl, props) {
           if (w) { wEl.innerHTML = w; wEl.hidden = false; }
           else { wEl.innerHTML = ''; wEl.hidden = true; }
         }
+        // The DEV preview list is the same list as the button's count: refresh
+        // it too when the deferred scan lands, so an open preview never keeps
+        // the pre-extras rows.
+        try {
+          var prev = (slotEl.querySelectorAll)
+            ? slotEl.querySelector('[data-gp-af-dev="' + om + '"]') : null;
+          var listEl = prev && prev.getAttribute
+            ? slotEl.querySelector('[data-gp-af-dev-list="' + om + '"]') : null;
+          if (prev && listEl) {
+            var previewNow = _gpStrategyDevPreview(om);
+            if (previewNow) {
+              var rowsHtmlNow = '';
+              for (var pj = 0; pj < previewNow.items.length; pj++) {
+                rowsHtmlNow += '<li class="gp-af-dev-row">'
+                  + '<span class="gp-af-dev-n">' + _esc(String(pj + 1)) + '</span>'
+                  + '<span class="gp-af-dev-name">' + _esc(previewNow.items[pj].name) + '</span>'
+                  + '<span class="gp-af-dev-meta">' + _esc(previewNow.items[pj].meta) + '</span>'
+                  + '</li>';
+              }
+              listEl.innerHTML = rowsHtmlNow;
+              if (prev.setAttribute) {
+                prev.setAttribute('title', previewNow.title);
+                prev.setAttribute('aria-label', _tGpFormat('widget.gearpack.autofill.devPreviewAria',
+                  'Preview the {n} gear rows this list will add', { n: String(previewNow.items.length) }));
+              }
+              var lblEl = prev.querySelector ? prev.querySelector('.gp-af-dev-lbl') : null;
+              if (lblEl) {
+                lblEl.textContent = _tGpFormat('widget.gearpack.autofill.devPreview',
+                  'Preview {n} items', { n: String(previewNow.items.length) });
+              }
+            }
+          }
+        } catch (_) { /* a bare DOM harness has no preview nodes */ }
       }
     };
     var _gpEnsureOfferSummary = function () {
@@ -14038,7 +14085,11 @@ function _mountGearPackWidgetInner(slotEl, props) {
         slotEl.__gpScheduledProps = null;
         slotEl.__gpEnsureOfferSummary = null;
         slotEl.__gpPatchBulkPack = null;
-        if (_gpEnsureOfferSlot === slotEl) _gpEnsureOfferSlot = null;
+        if (_gpEnsureOfferSlot === slotEl) {
+          _gpEnsureOfferSlot = null;
+          _gpOfferCardRows = [];
+          _gpOfferCardMode = '';
+        }
       }
     } catch (_) {}
     // The plugin-gate wire is per slot and must not outlive it: a detached card
