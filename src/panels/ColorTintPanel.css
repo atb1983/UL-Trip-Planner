@@ -371,6 +371,23 @@ html[data-render-mode="flat"] [class*=" at-"] {
   box-shadow: none !important;
 }
 
+/* Flat surfaces stay readable (no glass blur/transparency wash). */
+html[data-render-mode="flat"] #shell-inspector .rail-sheet-panel,
+html[data-render-mode="flat"] #shell-inspector .insp-subpanel-panel,
+html[data-render-mode="flat"] .rail-sheet-panel,
+html[data-render-mode="flat"] .insp-subpanel-panel {
+  background-color: rgba(15, 20, 30, 0.96) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-render-mode="flat"] .hnp-card,
+html[data-render-mode="flat"] .hnp-panel,
+html[data-render-mode="flat"] .hnp-hero,
+html[data-render-mode="flat"] .hnp-section {
+  background-color: rgba(24, 30, 42, 0.96) !important;
+}
+
 /* Keep decorative surfaces neutral; accent remains via --accent/text/borders. */
 html[data-render-mode="flat"] .card,
 html[data-render-mode="flat"] .widget,
