@@ -1991,6 +1991,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.colorTint.render.crt-green.desc': 'Phosphor scanlines',
     'preferences.colorTint.render.retro': 'Retro TV',
     'preferences.colorTint.render.retro.desc': 'Warm VHS-era glow',
+    'preferences.colorTint.render.flat': 'Flat Minimal',
+    'preferences.colorTint.render.flat.desc': 'No gradients, low color',
     // Render pill mini-preview copy
     'preferences.colorTint.preview.render.demo.optimize': 'OPTIMIZE',
     'preferences.colorTint.preview.render.demo.start': '[START]',
@@ -2000,6 +2002,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.colorTint.preview.render.demo.noirMode': 'Noir Mode',
     'preferences.colorTint.preview.render.demo.parchmentView': 'Parchment View',
     'preferences.colorTint.preview.render.demo.warm70s': 'Warm 70s television warmth',
+    'preferences.colorTint.preview.render.flat.note': 'Flat surfaces, accent only',
     'preferences.colorTint.preview.render.standard.title': 'Sierra Trail',
     'preferences.colorTint.preview.render.standard.badge': '4.8 kg · 12 km',
     'preferences.colorTint.preview.render.standard.weather': 'Weather: Clear 18°C',
@@ -2015,6 +2018,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.colorTint.preview.render.crtGreen.sysok': '[SYS_OK]',
     'preferences.colorTint.preview.render.retro.title': 'Sierra Retro',
     'preferences.colorTint.preview.render.retro.badge': 'VHS Glow',
+    'preferences.colorTint.preview.render.flat.title': 'Sierra Trail',
+    'preferences.colorTint.preview.render.flat.badge': '4.8 kg · 12 km',
     'preferences.fontSize': 'Font Size',
     'preferences.fontSize.desc': 'Adjust the app text size from Small to XX-Large.',
     // ── Preferences sub-view panels (Units / Font Size / Language) ──
@@ -16227,6 +16232,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.colorTint.render.crt-green.desc': 'Líneas de barrido de fósforo',
     'preferences.colorTint.render.retro': 'TV retro',
     'preferences.colorTint.render.retro.desc': 'Resplandor cálido de la era VHS',
+    'preferences.colorTint.render.flat': 'Plano mínimo',
+    'preferences.colorTint.render.flat.desc': 'Sin degradados, poco color',
     // Texto de las mini-vistas previas de renderizado
     'preferences.colorTint.preview.render.demo.optimize': 'OPTIMIZAR',
     'preferences.colorTint.preview.render.demo.start': '[INICIAR]',
@@ -16236,6 +16243,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.colorTint.preview.render.demo.noirMode': 'Modo noir',
     'preferences.colorTint.preview.render.demo.parchmentView': 'Vista pergamino',
     'preferences.colorTint.preview.render.demo.warm70s': 'Calidez televisiva de los 70',
+    'preferences.colorTint.preview.render.flat.note': 'Superficies planas, solo acento',
     'preferences.colorTint.preview.render.standard.title': 'Sendero Sierra',
     'preferences.colorTint.preview.render.standard.badge': '4.8 kg · 12 km',
     'preferences.colorTint.preview.render.standard.weather': 'Clima: Despejado 18°C',
@@ -16251,6 +16259,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.colorTint.preview.render.crtGreen.sysok': '[SYS_OK]',
     'preferences.colorTint.preview.render.retro.title': 'Sierra Retro',
     'preferences.colorTint.preview.render.retro.badge': 'Resplandor VHS',
+    'preferences.colorTint.preview.render.flat.title': 'Sendero Sierra',
+    'preferences.colorTint.preview.render.flat.badge': '4.8 kg · 12 km',
     'preferences.fontSize': 'Tamaño de letra',
     'preferences.fontSize.desc': 'Ajusta el tamaño del texto de la aplicación de Pequeño a XX-Grande.',
     // ── Paneles de subvista de Preferencias (Unidades / Tamaño de letra / Idioma) ──
