@@ -254,7 +254,7 @@
 
 /* ── Badge grid (3D Flow Cards) ─────────────────────────────────── */
 #achievements-grid-view { display: flex; flex-direction: column; }
-.stats-badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.stats-badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; padding-inline: 4px; }
 .stats-badge-card {
   position: relative;
   background: linear-gradient(160deg, #101726 0%, #090e17 100%);
