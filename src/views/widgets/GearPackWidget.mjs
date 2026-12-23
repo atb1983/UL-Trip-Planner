@@ -2960,6 +2960,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       if (list[i] === pressed) found = true;
     }
     if (pressed && !found) list = Array.prototype.slice.call(list).concat([pressed]);
+    // The CTA that opened the sheet states the work too: the pressed option
+    // lives inside the popover, and the main button stays visible above it.
+    try {
+      var afTrigger = (slotEl && typeof slotEl.querySelector === 'function')
+        ? slotEl.querySelector('[data-gp-autofill]') : null;
+      if (afTrigger) {
+        _gpSetButtonBusy(afTrigger, busy,
+          busy ? _tGp('widget.gearpack.autofill.applyingShort', 'Adding\u2026') : null);
+      }
+    } catch (_) { /* the option's own busy state still stands */ }
     for (var j = 0; j < list.length; j++) {
       var b = list[j];
       if (!b) continue;
@@ -12421,6 +12431,13 @@ function _mountGearPackWidgetInner(slotEl, props) {
         } catch (_) { /* the derivation above is still a valid subject */ }
         if (!planNames.length) return;
         _capturePackSnapshot();
+        var _planSecBtn = planPackBtn || planUnpackBtn;
+        if (_planSecBtn) {
+          _gpSetButtonBusy(_planSecBtn, true,
+            planUnpackBtn
+              ? _tGp('widget.gearpack.unpackingAll', 'Unpacking\u2026')
+              : _tGp('widget.gearpack.packingAll', 'Packing\u2026'));
+        }
         // PAINT THE PRESS IN THIS FRAME (user report 2026-12-11: "it takes like
         // 2-3 seconds to pack"). The write is instant, but the card is re-mounted
         // right after it, and until that finishes the band the user just pressed
@@ -12479,10 +12496,12 @@ function _mountGearPackWidgetInner(slotEl, props) {
         var _secRemount = function () {
           _gpSecRemountQueued = false;
           try { mountGearPackWidget(slotEl, props); } catch (_) {}
+          finally { if (_planSecBtn) _gpSetButtonBusy(_planSecBtn, false); }
           try { _refreshSideWidgets(); } catch (_) {}
         };
         if (_gpSecRemountQueued) {
           // A remount is already scheduled; it reads the state as it is by then.
+          if (_planSecBtn) _gpSetButtonBusy(_planSecBtn, false);
           return;
         }
         _gpSecRemountQueued = true;
@@ -12761,6 +12780,20 @@ function _mountGearPackWidgetInner(slotEl, props) {
           var _packCatShown = (categorized[packCat] || []).filter(function (pcs) {
             return pcs && !pcs._derivedHydration && pcs._planSource !== true;
           });
+          if (packCatBtn._gpBusyActive) return;
+          var _catAllPackedNow = packCatRecs.length === 0;
+          if (_catAllPackedNow) {
+            for (var _cpchk = 0; _cpchk < _packCatShown.length; _cpchk++) {
+              var _cpRow = _packCatShown[_cpchk];
+              if (_cpRow && !_packedKeyHas(packedKeys, _cpRow._name)) { _catAllPackedNow = false; break; }
+            }
+          }
+          _gpSetButtonBusy(packCatBtn, true,
+            _catAllPackedNow
+              ? _tGp('widget.gearpack.unpackingAll', 'Unpacking\u2026')
+              : _tGp('widget.gearpack.packingAll', 'Packing\u2026'));
+          _gpAfterPaint(function () {
+          try {
           var categoryResult = gearPackChecklistMutation('category', {
             items: _packCatShown,
             recs: packCatRecs,
@@ -12819,6 +12852,10 @@ function _mountGearPackWidgetInner(slotEl, props) {
             window.globalShowToast(pAnyUnpacked ? '\u2713 Category packed' : '\uD83D\uDD04 Category unpacked',
               pAnyUnpacked ? 'All ' + _catLabel(packCat) + ' items marked packed.' : 'All ' + _catLabel(packCat) + ' items unmarked.');
           }
+          } finally {
+            _gpSetButtonBusy(packCatBtn, false);
+          }
+          });
         }
         return;
       }
