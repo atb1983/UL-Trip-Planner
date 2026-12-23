@@ -235,19 +235,32 @@
   var _gearReadDepth = 0;
   var _gearReadCache = null;
   var _gearMemo = null;
+  // Per-paint identity caches for the classifiers (`_layer`, `_catOfItem`,
+  // owned-slot facts). One mount asks the same questions about the same 500
+  // closet rows thousands of times; the string-key caches still rebuilt a key
+  // string on every call. WeakMap lookups are per object and die with the
+  // paint (or on any write, through `_gearReadClear`).
+  var _paintWeak = null;
+  function _weakPerPaint(kind) {
+    if (!_paintWeak || typeof WeakMap !== 'function') return null;
+    if (!_paintWeak[kind]) _paintWeak[kind] = new WeakMap();
+    return _paintWeak[kind];
+  }
   function gearPackWithReadCache(fn) {
     if (typeof fn !== 'function') return undefined;
     if (_gearReadDepth > 0) return fn();
     _gearReadDepth = 1;
     _gearReadCache = {};
     _gearMemo = {};
-    try { return fn(); } finally { _gearReadDepth = 0; _gearReadCache = null; _gearMemo = null; }
+    _paintWeak = {};
+    try { return fn(); } finally { _gearReadDepth = 0; _gearReadCache = null; _gearMemo = null; _paintWeak = null; }
   }
   function _gearReadClear() {
     if (_gearReadCache) _gearReadCache = {};
     // A derived value (progress, plan rows) is only valid for the reads that
     // answered it; any pack write clears the paint memo with the raw cache.
     if (_gearMemo) _gearMemo = {};
+    if (_paintWeak) _paintWeak = {};
   }
   // Per-paint memo for derived work: one answer per key inside the active
   // `gearPackWithReadCache` scope. Outside a paint it computes every time.
@@ -6659,6 +6672,24 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     return false;
   }
 
+  function _ownedItemFacts(it) {
+    var obj = (it && typeof it === 'object') ? it : null;
+    var wm = obj ? _weakPerPaint('ownedItemFacts') : null;
+    if (wm) {
+      try { var hit = wm.get(obj); if (hit) return hit; } catch (_) {}
+    }
+    var catKey = _catKey(_catOfItem(it));
+    var layerKey = '';
+    try {
+      var gk = _gk();
+      if (gk && typeof gk.layerFor === 'function') layerKey = String(gk.layerFor(it, catKey) || '').trim().toLowerCase();
+    } catch (_) { layerKey = ''; }
+    var out = { catKey: catKey, layerKey: layerKey };
+    if (wm && obj) {
+      try { wm.set(obj, out); } catch (_) {}
+    }
+    return out;
+  }
   function _ownedRowForSlot(category, slotCls, plan, mode, slotLayer, slotRequired, accSub, loadG) {
     var gk = _gk();
     if (!gk || typeof gk.matchAxes !== 'function') return null;
@@ -6678,9 +6709,9 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       // test missed roles such as `poles`, so the owned Ultralight Carbon
       // Trekking Poles never answered the poles slot and Apply wrote the
       // catalogue row instead (user report 2026-12-23).
-      var _itLayerKey = '';
-      var _itCatKey = _catKey(_catOfItem(it));
-      try { if (gk && typeof gk.layerFor === 'function') _itLayerKey = String(gk.layerFor(it, _itCatKey) || '').trim().toLowerCase(); } catch (_) { _itLayerKey = ''; }
+      var _itFact = _ownedItemFacts(it);
+      var _itLayerKey = _itFact.layerKey;
+      var _itCatKey = _itFact.catKey;
       var _engineMatch = !!(_slotLayerKey && _itLayerKey && _slotLayerKey === _itLayerKey);
       // Other has distinct roles (electronics, hygiene, other): the old broad
       // `_satisfiesLayer('other')` let any Other row answer any Other slot, so
@@ -6704,7 +6735,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       // A pack and a phone are filed wherever the user put them —
       // `_satisfiesLayer` already carries those two category exceptions.
       if (slotCls !== 'carry' && slotCls !== 'phone'
-          && _catKey(_catOfItem(it)) !== wantedCat) continue;
+          && _itCatKey !== wantedCat) continue;
       cands.push(it);
       var ax = null;
       try { ax = gk.matchAxes(it, plan.bandKey, plan.actKey); } catch (_) { ax = null; }
@@ -8346,6 +8377,10 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   var _layerCacheN = 0;
   function _layer(item) {
     if (!item) return LAYERS.accessory;
+    var _wm = (typeof item === 'object') ? _weakPerPaint('layer') : null;
+    if (_wm) {
+      try { var _wHit = _wm.get(item); if (_wHit) return _wHit; } catch (_) {}
+    }
     var ck = '';
     try {
       ck = (_gk() ? 'G' : '-') + (_tax() ? 'T' : '-') + '\u0001'
@@ -8362,6 +8397,9 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     if (ck) {
       if (_layerCacheN >= 1000) { _layerCache = {}; _layerCacheN = 0; }
       _layerCache[ck] = out; _layerCacheN++;
+    }
+    if (_wm) {
+      try { _wm.set(item, out); } catch (_) {}
     }
     return out;
   }
@@ -9862,10 +9900,13 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   }
 
   function _catKey(cat) {
-    var tx = _tax();
-    if (tx) return tx.normalizeCategory(cat);
     var raw = String(cat || '').trim();
-    return raw || 'Other';
+    var cache = _paintWeak ? (_paintWeak.catKeyMap || (_paintWeak.catKeyMap = {})) : null;
+    if (cache && Object.prototype.hasOwnProperty.call(cache, raw)) return cache[raw];
+    var tx = _tax();
+    var out = tx ? tx.normalizeCategory(cat) : (raw || 'Other');
+    if (cache) cache[raw] = out;
+    return out;
   }
   // MissionPlanner's planned items carry `categoryType` ('clothing', 'sleep',
   // 'nutrition', 'base', 'safety', 'dog', 'other'), NOT the taxonomy
@@ -10017,6 +10058,10 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   var _catOfItemCacheN = 0;
   function _catOfItem(item) {
     if (!item) return 'Other';
+    var _wm = (typeof item === 'object') ? _weakPerPaint('cat') : null;
+    if (_wm) {
+      try { var _wHit = _wm.get(item); if (_wHit) return _wHit; } catch (_) {}
+    }
     var ck = '';
     try {
       ck = (_tax() ? 'T' : '-') + '\u0001'
@@ -10031,6 +10076,9 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     if (ck) {
       if (_catOfItemCacheN >= 1000) { _catOfItemCache = {}; _catOfItemCacheN = 0; }
       _catOfItemCache[ck] = out; _catOfItemCacheN++;
+    }
+    if (_wm) {
+      try { _wm.set(item, out); } catch (_) {}
     }
     return out;
   }
@@ -12416,6 +12464,14 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   var _closetRaw = null;
   var _closetVal = null;
   function _getOwnedClosetItems() {
+    // ONE closet list per paint. The store returns a fresh copy on every read,
+    // so without this the 40 slot scans classified 40 different sets of item
+    // objects and the per-item WeakMap caches never hit; a 500-item closet was
+    // asked for its layer ~20,000 times in one mount (audit 2026-12-23).
+    if (_gearMemo && Object.prototype.hasOwnProperty.call(_gearMemo, 'ownedClosetItems')) {
+      var memoed = _gearMemo.ownedClosetItems;
+      return Array.isArray(memoed) ? memoed.slice() : memoed;
+    }
     var closet = [];
     // THE canonical closet store first (the same list the Gear Optimizer
     // reads), so both surfaces classify the same rows. Direct globals/storage
@@ -12424,7 +12480,10 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       var store = window.gearClosetStore;
       if (store && typeof store.read === 'function') {
         var stored = store.read();
-        if (Array.isArray(stored) && stored.length > 0) return stored.slice();
+        if (Array.isArray(stored) && stored.length > 0) {
+          if (_gearMemo) _gearMemo.ownedClosetItems = stored;
+          return stored.slice();
+        }
       }
     } catch (_) {}
     try {
@@ -12437,13 +12496,16 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       try {
         var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache'));
         if (raw) {
-          if (raw === _closetRaw && _closetVal) return _closetVal.slice();
-          closet = JSON.parse(raw);
-          if (Array.isArray(closet)) { _closetRaw = raw; _closetVal = closet; }
+          if (raw === _closetRaw && _closetVal) closet = _closetVal.slice();
+          else {
+            closet = JSON.parse(raw);
+            if (Array.isArray(closet)) { _closetRaw = raw; _closetVal = closet; }
+          }
         }
       } catch (_) {}
     }
-    return closet;
+    if (_gearMemo) _gearMemo.ownedClosetItems = closet;
+    return Array.isArray(closet) ? closet.slice() : closet;
   }
 
   function _getAllClosetItems() {
