@@ -203,9 +203,8 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     if (envCard && envCard.classList) envCard.classList.add('td-env-compact');
   })();
 
-  // Navigation transition (user request): entering the Trip Designer
-  // derives its direction from the previous mode — deployed → back (slide
-  // in from the left), dashboard → forward (slide in from the right).
+  // Navigation transition (user request): entering the Trip Designer slides
+  // in from the right moving left, like every view transition.
   try {
     if (typeof window.globalAnimateCanvasEnter === 'function') {
       window.globalAnimateCanvasEnter();

@@ -3467,6 +3467,17 @@ async function runTests() {
       'Plan New Trip clears busy when no view swap is pending');
   });
 
+  // Group 42 — return transition mounts dashboard widgets together so the
+  // whole view slides as one surface (no one-card-per-frame draw-in).
+  await tester.group('Return transition mounts dashboard widgets synchronously', (t) => {
+    t.assert(/_dashAsyncWidgets\s*=\s*!\(typeof window[\s\S]{0,220}?previousMode[\s\S]{0,120}?currentMode === 'dashboard'\)/.test(mjsSrc),
+      'dashboard disables async widget stagger while previousMode is active');
+    t.assert(/mountProfile\([\s\S]{0,260}?async: _dashAsyncWidgets/.test(mjsSrc),
+      'focus/profile widgets use the return-aware async flag');
+    t.assert(/mountSlots\(secGrid[\s\S]{0,120}?async: _dashAsyncWidgets/.test(mjsSrc),
+      'secondary widgets use the return-aware async flag');
+  });
+
   return tester.report();
 }
 
