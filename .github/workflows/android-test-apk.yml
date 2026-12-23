@@ -1,0 +1,86 @@
+name: Android test APK
+
+# Trigger options:
+#   - Push a tag that starts with "test-" (for example: test-20261222-01).
+#   - Or run this workflow manually from the Actions tab (Run workflow).
+# The runner builds the debug/test APK of the Capacitor mobile shell and
+# uploads it as a workflow artifact only. It never creates a GitHub release,
+# so nothing appears in Releases. Download the APK from the run page
+# (Artifacts) after signing in to GitHub.
+
+on:
+  push:
+    tags:
+      - 'test-*'
+  workflow_dispatch:
+
+concurrency:
+  group: android-test-apk
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Ensure Android SDK 35
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"; fi
+          if [ -n "$SDKMANAGER" ]; then yes | "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" > /dev/null || true; fi
+
+      - name: Sync web assets to Android project
+        working-directory: mobile
+        run: npx cap sync android
+
+      - name: Build test APK (debug)
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Stage test APK
+        run: |
+          set -euo pipefail
+          mkdir -p stage
+          cp mobile/android/app/build/outputs/apk/debug/app-debug.apk stage/trip-dialed-test.apk
+          ls -lh stage/trip-dialed-test.apk
+
+      - name: Upload test APK artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: trip-dialed-test-apk
+          path: stage/trip-dialed-test.apk
+          retention-days: 30
+          if-no-files-found: error

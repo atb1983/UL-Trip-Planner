@@ -97,6 +97,8 @@
     "rotate:strict": "node scripts/rotate-tool/rotate-tool.mjs --strict",
     "rotate": "node scripts/rotate-tool/rotate-tool.mjs --dry-run",
     "test": "node scripts/run-all-tests.mjs && node scripts/audit-server-routes.mjs && node scripts/audit-shared-modal-anchor.mjs",
+    "backup": "node scripts/backup-mongo.mjs",
+    "restore": "node scripts/restore-mongo.mjs",
     "assets:generate": "python3 scripts/generate-brand-assets.py",
     "assets:update-sources": "python3 scripts/update-favicons.py sources",
     "assets:update-static": "python3 scripts/update-favicons.py static",

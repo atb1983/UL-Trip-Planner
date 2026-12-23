@@ -16,10 +16,10 @@
  *   request ID, limiter name, and retry-after seconds. No credentials,
  *   tokens, or request bodies are ever logged.
  *
- * Documented limitation: buckets live in process memory. A multi-instance
- * deployment must replace this with a shared store (Mongo/Redis) so the
- * effective limit holds across instances. Single-instance deployments —
- * the current architecture — are fully covered. See roadmap PR-R0.3.
+ * Shared store: pass `store` (see server/rate-limit-store.js, enabled with
+ * RATE_LIMIT_STORE=mongo) to keep counters across instances. If the store
+ * fails, the limiter falls back to its in-memory buckets so traffic is still
+ * bounded. Without a store, buckets live in process memory.
  */
 
 const DEFAULT_WINDOW_MS = 60 * 1000;
@@ -56,6 +56,7 @@ function rejectJson(res, retryAfterSeconds) {
  * @param {Function} [options.skip]   (req, res) => boolean; bypass when true.
  * @param {boolean}  [options.headers=true] Emit X-RateLimit-* headers.
  * @param {Function} [options.onReject] (req, res, { retryAfterSeconds }) hook.
+ * @param {Object} [options.store] Shared store with increment(key, { windowMs, now }).
  * @param {Function} [options.log] Override the default structured logger
  *   (entry) => void. Tests pass a no-op to keep output clean.
  */
@@ -67,6 +68,7 @@ function createRateLimiter(options) {
     ...options,
     keyFn: options.keyFn || defaultKeyFn,
   };
+  const store = opts.store && typeof opts.store.increment === 'function' ? opts.store : null;
 
   /** @type {Map<string, { count: number, resetAt: number }>} */
   const buckets = new Map();
@@ -80,31 +82,29 @@ function createRateLimiter(options) {
     }
   }
 
-  function middleware(req, res, next) {
-    if (typeof opts.skip === 'function' && opts.skip(req, res)) {
-      return next();
-    }
-
-    const key = opts.keyFn(req);
-    const now = Date.now();
+  function incrementLocal(key, now, windowMs) {
     sweep(now);
-
     let bucket = buckets.get(key);
     if (!bucket || bucket.resetAt <= now) {
-      bucket = { count: 0, resetAt: now + opts.windowMs };
+      bucket = { count: 0, resetAt: now + windowMs };
       buckets.set(key, bucket);
     }
     bucket.count += 1;
+    return bucket;
+  }
 
-    const retryAfterSeconds = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
-    const remaining = Math.max(0, opts.max - bucket.count);
+  function applyResult(req, res, next, bucket, now) {
+    const resetAt = Number.isFinite(Number(bucket && bucket.resetAt)) ? Number(bucket.resetAt) : now + opts.windowMs;
+    const count = Number.isFinite(Number(bucket && bucket.count)) ? Number(bucket.count) : 1;
+    const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - now) / 1000));
+    const remaining = Math.max(0, opts.max - count);
 
     if (opts.headers) {
       res.setHeader('X-RateLimit-Limit', String(opts.max));
       res.setHeader('X-RateLimit-Remaining', String(remaining));
     }
 
-    if (bucket.count > opts.max) {
+    if (count > opts.max) {
       if (typeof opts.onReject === 'function') {
         opts.onReject(req, res, { retryAfterSeconds });
       }
@@ -120,11 +120,34 @@ function createRateLimiter(options) {
       return rejectJson(res, retryAfterSeconds);
     }
 
-    next();
+    return next();
+  }
+
+  function middleware(req, res, next) {
+    if (typeof opts.skip === 'function' && opts.skip(req, res)) {
+      return next();
+    }
+
+    const key = opts.keyFn(req);
+    const now = Date.now();
+
+    if (store) {
+      const storeKey = `${opts.name || 'rate'}:${key}`;
+      Promise.resolve()
+        .then(() => store.increment(storeKey, { windowMs: opts.windowMs, now }))
+        .then((bucket) => applyResult(req, res, next, bucket, now))
+        .catch(() => applyResult(req, res, next, incrementLocal(key, now, opts.windowMs), now));
+      return;
+    }
+
+    return applyResult(req, res, next, incrementLocal(key, now, opts.windowMs), now);
   }
 
   middleware.clear = function clear() {
     buckets.clear();
+    if (store && typeof store.reset === 'function') {
+      Promise.resolve(store.reset()).catch(() => {});
+    }
   };
 
   // Test/observability hook — do not rely on this in production code.

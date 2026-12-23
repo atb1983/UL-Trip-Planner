@@ -70,6 +70,11 @@ means there is nothing to ship.
 - TLS-terminating reverse proxy (nginx, Caddy, Cloudflare, etc.)
 - Domain with HTTPS
 
+## Environment Variables (Recommended options)
+
+- `RATE_LIMIT_STORE=mongo` enables the shared MongoDB rate-limit store (`rate_limits` collection, TTL cleanup). Leave unset or `memory` for per-process buckets. If the store fails, limiters fall back to memory.
+- `GOOGLE_AUTH_CLIENT_ID` + `GOOGLE_AUTH_CLIENT_SECRET` enable Google sign-in (see Google sign-in configuration below).
+
 ## Environment Variables (Required)
 ```bash
 NODE_ENV=production
@@ -117,8 +122,29 @@ TURNSTILE_SECRET_KEY=<your-secret-key-from-cloudflare-dashboard>
 4. Verify `GET /api/health` returns `{ ok: true, db: true }`
 5. Monitor error rates for 5 minutes
 
+## Google sign-in configuration
+
+Google sign-in is optional and uses Passport's OAuth 2.0 web flow:
+
+1. In Google Cloud Console → Google Auth Platform → Clients, create a **Web application** client.
+2. Add the authorized redirect URI exactly: `{APP_BASE_URL}/api/auth/google/callback` (https in production).
+3. Set both `GOOGLE_AUTH_CLIENT_ID` and `GOOGLE_AUTH_CLIENT_SECRET` in the deployment environment. Setting only one fails the boot contract; unset both to disable Google sign-in.
+4. For the Android shell (`com.tripdialed.mobile`), create an **Android** OAuth client in the same Google Cloud project: package name `com.tripdialed.mobile` plus the SHA-1 of the release signing key (and the Play App Signing SHA-1 if published on Google Play). Use the Web client ID as the server client ID for native sign-in.
+5. Google rejects OAuth in embedded WebViews (`disallowed_useragent`). The mobile shell must complete Google sign-in in the system browser (Custom Tabs / `ASWebAuthenticationSession`) or with Android Credential Manager; never force the web OAuth page inside the WebView.
+
 ## Backup & Restore
-- **MongoDB:** Use Atlas automated backups (or `mongodump` for self-hosted)
-- **Recovery:** Restore from backup, verify indexes via `server/db-lifecycle.js`
-- **Sessions:** Session data is stored in MongoDB; restoring the database restores sessions
-- **No file-system state:** Application is stateless; no local file backups needed
+
+- **Scripts:** `npm run backup` writes an EJSON + gzip backup of the application collections to `backups/` (mode `0600`; `backups/` is gitignored). `npm run restore` replaces collections after validation.
+  ```bash
+  npm run backup -- --out backups
+  npm run restore -- --file backups/trip-dialed-backup-<stamp>.json.gz --dry-run
+  npm run restore -- --file backups/trip-dialed-backup-<stamp>.json.gz --yes
+  ```
+- **Backup scope:** application collections (`users`, trips, gear, favourites, planned trips, saved routes, POI, mission states, crew, trip logs, drafts, feedbacks, location shares). Ephemeral `sessions`, `push_tokens`, and `rate_limits` are excluded.
+- **Daily encrypted backup:** `.github/workflows/mongo-backup.yml` runs daily (and on demand), encrypts the backup with `openssl enc -aes-256-cbc -pbkdf2` using the `BACKUP_ENCRYPTION_KEY` repository secret, uploads the encrypted artifact + SHA256 checksum for 90 days, and requires the `MONGO_URI` secret (optional `MONGO_DB` repository variable).
+- **Restore safety:** the restore script validates the EJSON structure, allows only known application collections, refuses a backup with no users, requires `--yes` for a real restore, and supports `--dry-run`. Test restores on a non-production database first.
+- **Atlas:** Atlas automated backups/PITR also work; keep network access restricted to Render/known IPs and use a least-privilege database user.
+- **Recovery:** Restore from backup, verify indexes via `server/db-lifecycle.js`.
+- **Sessions:** Session data is stored in MongoDB; restoring sessions is intentionally not part of the backup, so users re-authenticate after a restore.
+- **No file-system state:** Application is stateless; no local file backups needed.
+- Never commit backups: they contain personal data and password hashes.

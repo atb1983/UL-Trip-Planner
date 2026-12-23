@@ -6,7 +6,8 @@
 | `SESSION_SECRET` | `.env` / deployment env | Invalidates all existing sessions |
 | `API_KEY_ENCRYPTION_KEY` | `.env` / deployment env | Makes encrypted API keys undecryptable (fail-loud, safe) |
 | `MONGO_URI` (credentials) | `.env` / deployment env | Requires database credential update |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | `.env` / deployment env | Google OAuth stops working until updated in Google Console |
+| `GOOGLE_AUTH_CLIENT_ID` / `GOOGLE_AUTH_CLIENT_SECRET` | `.env` / deployment env | Google OAuth stops working until updated in Google Console |
+| `BACKUP_ENCRYPTION_KEY` | GitHub Actions secret | Older encrypted backup artifacts need the old key to decrypt (keep it until they expire) |
 | `RESEND_API_KEY` | `.env` / deployment env | Transactional email stops working |
 | `OPENWEATHER_KEY` | User-stored (encrypted in DB) | Users must re-enter key in Preferences |
 | `NASA_API_KEY` | User-stored (encrypted in DB) | Users must re-enter key in Preferences |

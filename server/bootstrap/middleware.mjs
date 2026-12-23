@@ -31,9 +31,14 @@ const {
 const { createRequestIdMiddleware } = require('../request-context');
 const { createCsrfProtection } = require('../csrf');
 const { createPublicFixtureHandler } = require('../public-fixtures');
-const { createRateLimiter, defaultKeyFn: keyByIp, keyByUserFn: keyByUser } = require('../rate-limit');
+const { createRateLimiter: baseCreateRateLimiter, defaultKeyFn: keyByIp, keyByUserFn: keyByUser } = require('../rate-limit');
+const { createRateLimitStore } = require('../rate-limit-store');
 
-export function setupRateLimits() {
+export function setupRateLimits(env = process.env) {
+  // Shared fixed-window counters when RATE_LIMIT_STORE=mongo; otherwise
+  // per-process memory. A store failure falls back to memory in rate-limit.js.
+  const sharedStore = createRateLimitStore(env);
+  const createRateLimiter = (options) => baseCreateRateLimiter({ ...options, store: sharedStore });
   return {
     register: createRateLimiter({ name: 'auth:register', windowMs: 60 * 60 * 1000, max: 10, keyFn: keyByIp }),
     login: createRateLimiter({ name: 'auth:login', windowMs: 15 * 60 * 1000, max: 10, keyFn: keyByIp }),
