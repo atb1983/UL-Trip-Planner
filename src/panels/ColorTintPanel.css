@@ -438,6 +438,18 @@ html[data-render-mode="flat"] .panel {
   background-color: rgba(15, 20, 30, 0.96) !important;
 }
 
+/* Flat Minimal: flatten gradients/shadows inside all panel + modal content. */
+html[data-render-mode="flat"] .rail-sheet-panel *,
+html[data-render-mode="flat"] .insp-subpanel-panel *,
+html[data-render-mode="flat"] .shared-modal-overlay *,
+html[data-render-mode="flat"] .modal *,
+html[data-render-mode="flat"] .dialog *,
+html[data-render-mode="flat"] .panel *,
+html[data-render-mode="flat"] .shell-panel * {
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
 /* Keep decorative surfaces neutral; accent remains via --accent/text/borders. */
 html[data-render-mode="flat"] .card,
 html[data-render-mode="flat"] .widget,
