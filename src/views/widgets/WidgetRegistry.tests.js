@@ -591,6 +591,44 @@ async function runTests() {
     t.assert(slotScore.innerHTML === '', 'skipped slot cleared');
   });
 
+  // ─── 12a. Deferred (paint-first) mount: priority sync, rest per frame ──
+  await tester.group('WidgetRegistry: async mount mounts priority widgets now and queues the rest one per frame', function (t) {
+    var frames = [];
+    var events = [];
+    var sb = buildSandbox({
+      requestAnimationFrame: function (cb) { frames.push(cb); return frames.length; },
+      CustomEvent: function (type) { this.type = type; },
+    });
+    sb.document = { dispatchEvent: function (e) { events.push(e.type); } };
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+    var calls = [];
+    wr.register('First', { mount: function () { calls.push('First'); } });
+    wr.register('Second', { mount: function () { calls.push('Second'); } });
+    wr.register('Third', { mount: function () { calls.push('Third'); } });
+    wr.setProfile('p', ['First', 'Second', 'Third']);
+    var s1 = buildMockContainer('s1'); s1._dataWidget = 'First';
+    var s2 = buildMockContainer('s2'); s2._dataWidget = 'Second';
+    var s3 = buildMockContainer('s3'); s3._dataWidget = 'Third';
+    var parent = buildMockParent([s1, s2, s3]);
+
+    var result = wr.mountProfile(parent, 'p', {}, { async: true, priority: ['First'] });
+    t.assert(calls.length === 1 && calls[0] === 'First', 'priority widget mounts synchronously');
+    t.assert(result.mounted.length === 3, 'mounted list still reports all three');
+    t.assert(frames.length === 1, 'the queue waits for one frame before the first deferred widget');
+    t.assert(s2.getAttribute('data-widget-mounted') === 'Second', 'queued slot is marked so a second arrange does not duplicate it');
+
+    frames.shift()();
+    t.assert(calls.length === 2 && calls[1] === 'Second', 'first frame mounts one deferred widget');
+    t.assert(frames.length === 1, 'the next deferred widget waits for the next frame');
+    frames.shift()();
+    t.assert(calls.length === 3 && calls[2] === 'Third', 'last frame mounts the last deferred widget');
+    t.assert(events.length === 1 && events[0] === 'td:view-widgets-mounted', 'queue drain announces completion once');
+
+    var again = wr.mountProfile(parent, 'p', {}, { async: true, skipMounted: true });
+    t.assert(again.mounted.length === 3 && calls.length === 3, 'a second arrange skips the queued slots (no duplicate mount)');
+  });
+
   // ─── 12b. Plugin gate: disabled owning plugin never mounts ──
   await tester.group('WidgetRegistry: widgets with a disabled owning plugin never mount (mountSlots + mountProfile)', function (t) {
     // Regression (user request): the AT view showed the Forecast widget

@@ -532,6 +532,51 @@
     } catch (_) { /* non-DOM slot */ }
   };
 
+  // ── Deferred (paint-first) widget mounting ─────────────────────
+  // A view mounts 10–15 widgets in one turn; a few of them (Gear Pack earlier)
+  // take hundreds of milliseconds each, so the whole page stays blocked before
+  // its first paint. With `opts.async` the registry mounts the priority widgets
+  // now (the slots later code reads) and queues the rest one per animation
+  // frame, each over its loading scaffold. Without rAF (tests, old hosts) the
+  // caller keeps the synchronous contract.
+  var _tdAsyncMountQueue = [];
+  var _tdAsyncMountPump = false;
+  function _tdEnqueueAsyncMount(task) {
+    if (typeof task !== 'function') return;
+    _tdAsyncMountQueue.push(task);
+    _tdAsyncMountKick();
+  }
+  function _tdAsyncMountKick() {
+    if (_tdAsyncMountPump || !_tdAsyncMountQueue.length) return;
+    _tdAsyncMountPump = true;
+    var w = (typeof window !== 'undefined') ? window : null;
+    var schedule = function (fn) {
+      try {
+        if (w && typeof w.requestAnimationFrame === 'function') {
+          w.requestAnimationFrame(fn);
+          return;
+        }
+        if (typeof setTimeout === 'function') {
+          setTimeout(fn, 0);
+          return;
+        }
+      } catch (_) { /* fall through */ }
+      fn();
+    };
+    schedule(function () {
+      var task = _tdAsyncMountQueue.shift();
+      if (task) { try { task(); } catch (_) {} }
+      _tdAsyncMountPump = false;
+      if (_tdAsyncMountQueue.length) { _tdAsyncMountKick(); return; }
+      try {
+        if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function'
+            && typeof window !== 'undefined' && typeof window.CustomEvent === 'function') {
+          document.dispatchEvent(new window.CustomEvent('td:view-widgets-mounted'));
+        }
+      } catch (_) {}
+    });
+  }
+
   /** Mark a slot as mounted for the given widget (after a successful mount). */
   WidgetRegistry.prototype._markMounted = function (slot, name) {
     if (slot && typeof slot.setAttribute === 'function') {
@@ -731,6 +776,11 @@
 
     props = props || {};
     opts = opts || {};
+    var asyncOnSlots = opts.async === true && typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function';
+    var prioritySlots = {};
+    if (Array.isArray(opts.priority)) {
+      for (var _psi = 0; _psi < opts.priority.length; _psi++) prioritySlots[opts.priority[_psi]] = true;
+    }
     var slots = parentEl.querySelectorAll('[data-widget]');
     for (var i = 0; i < slots.length; i++) {
       var slot = slots[i];
@@ -786,6 +836,12 @@
         this._noteMountAttempt(slot, name, { willSkip: _willSkip });
         if (_willSkip) {
           mounted.push(name);
+          continue;
+        }
+        if (asyncOnSlots && !prioritySlots[name]) {
+          this._markMounted(slot, name);
+          mounted.push(name);
+          this._enqueueSlotMount(slot, name, slotProps, mountFn, 'mount');
           continue;
         }
         // Card-sized scaffold BEFORE the mount: an unpainted slot holds its
@@ -1161,6 +1217,11 @@
     var missing = [];
     var errored = [];
     var skipped = [];
+    var asyncOn = opts.async === true && typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function';
+    var priorityMap = {};
+    if (Array.isArray(opts.priority)) {
+      for (var _pri = 0; _pri < opts.priority.length; _pri++) priorityMap[opts.priority[_pri]] = true;
+    }
 
     if (!parentEl || typeof parentEl.querySelectorAll !== 'function') {
       return { mounted: mounted, missing: missing, errored: errored, skipped: skipped };
@@ -1232,6 +1293,12 @@
           mounted.push(name);
           continue;
         }
+        if (asyncOn && !priorityMap[name]) {
+          this._markMounted(slot, name);
+          mounted.push(name);
+          this._enqueueSlotMount(slot, name, slotProps, mountFn, 'mountProfile "' + profileName + '"');
+          continue;
+        }
         // Card-sized scaffold BEFORE the mount: an unpainted slot holds its
         // box instead of collapsing the grid, and the fade runs when the
         // widget's first paint retires it.
@@ -1249,6 +1316,25 @@
     }
 
     return { mounted: mounted, missing: missing, errored: errored, skipped: skipped };
+  };
+
+  /** Queue one widget slot for the next paint frames. The slot already shows
+   *  the loading scaffold and carries its mounted marker so a second arrange
+   *  pass in the same turn does not enqueue a duplicate. */
+  WidgetRegistry.prototype._enqueueSlotMount = function (slot, name, slotProps, mountFn, scope) {
+    var self = this;
+    this._beginMountScaffold(slot);
+    _tdEnqueueAsyncMount(function () {
+      if (!slot || slot.isConnected === false) return;
+      try {
+        try { mountFn(slot, slotProps); } finally { self._endMountScaffold(slot); }
+      } catch (err) {
+        try { self._clearMountMarker(slot); } catch (_) {}
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[WidgetRegistry] deferred ' + scope + ' "' + name + '" threw:', err && err.message);
+        }
+      }
+    });
   };
 
   /**
