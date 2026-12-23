@@ -110,9 +110,21 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
       editActivePending = !!window.__tdEditActivePending;
       window.__tdEditActivePending = false;
     }
+    // A RESUMED created draft is an existing trip, not a new one: the create
+    // handler must keep its pack, its identity and its one-time autofill
+    // already spent. Treat it like an edit for those guards (an Inspiration
+    // prefill is a new-trip handoff and stays a create).
+    var resumeExistingDraft = false;
+    if (resumePending) {
+      try {
+        var _resumeExisting = (typeof tdReadCreatedDraft === 'function')
+          ? tdReadCreatedDraft() : null;
+        resumeExistingDraft = !!(_resumeExisting && _resumeExisting.created);
+      } catch (_) { resumeExistingDraft = false; }
+    }
     // Remember whether this mount is an edit of an existing trip so the
     // create handler can clear the packed checklist only for fresh creates.
-    globalThis.tdEditModeActive = editActivePending;
+    globalThis.tdEditModeActive = editActivePending || resumeExistingDraft;
     if (!resumePending) {
       try { tdStateStore.reset(); } catch (_) {}
     }

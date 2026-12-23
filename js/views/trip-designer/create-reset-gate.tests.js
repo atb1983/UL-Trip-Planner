@@ -293,5 +293,29 @@ check('an edit leaves every key alone', () => {
   if (removed.length !== 0) throw new Error('editing a trip cleared ' + removed.join(', '));
 });
 
+console.log('\n7. The gear autofill arms on create only, after the draft is written');
+
+check('the create handler arms autofill only for a new trip, after the save', () => {
+  const saveAt = wiringSrc.indexOf('_tdLocalSaveOk = window.localStorage.getItem(_tdDraftKey) !== null');
+  const armAt = wiringSrc.indexOf('window.gearPackChecklistProgress.armAutofillOnCreate()');
+  if (saveAt === -1 || armAt === -1 || armAt < saveAt) {
+    throw new Error('the creation autofill must be armed after the new draft is written');
+  }
+  const guard = wiringSrc.slice(Math.max(0, armAt - 300), armAt);
+  if (!/_tdLocalSaveOk && !tdEditModeActive/.test(guard)) {
+    throw new Error('the creation autofill is not guarded by a successful new-trip save');
+  }
+});
+
+check('a resumed created draft is treated as an existing trip', () => {
+  const mountSrc = fs.readFileSync(path.join(__dirname, 'mount.mjs'), 'utf8');
+  if (!/resumeExistingDraft\s*=\s*!!\(_resumeExisting && _resumeExisting\.created\)/.test(mountSrc)) {
+    throw new Error('a resumed created draft is no longer detected');
+  }
+  if (!/tdEditModeActive = editActivePending \|\| resumeExistingDraft/.test(mountSrc)) {
+    throw new Error('a resumed created draft is no longer guarded from fresh-create resets');
+  }
+});
+
 console.log('\ncreate-reset-gate tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

@@ -2597,15 +2597,33 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     _gpAutofillOnCreate = '';
     _gpAutofillOnCreateTrip = null;
     if (!mode || !arm) return '';
-    // The SAME trip is the one whose ARM matches on either identity: the stamp
-    // when both knew it, the fingerprint when the arm predated the stamp. An
-    // older trip in the same session matches neither, so it still cannot spend
-    // this request (the 2026-12-04 rule stands).
+    // The SAME trip is the one whose ARM matches on its creation stamp when
+    // both carry one; the fingerprint is only the legacy fallback for a draft
+    // without a stamp. A different trip that happens to share place and date
+    // still cannot spend this arm (2026-12-04 rule), and a resume never arms
+    // one in the first place — the arm is set only after a NEW trip is written.
     var now = _gpAutofillTripIds();
-    var sameTrip = (!!arm.created && !!now.created && arm.created === now.created)
-      || (!!arm.fp && arm.fp === now.fp);
+    var sameTrip = (!!arm.created && !!now.created)
+      ? (arm.created === now.created)
+      : (!!arm.fp && arm.fp === now.fp);
     if (!sameTrip) return '';
     return mode;
+  }
+  // A NEW trip arms the one-shot AFTER its draft is written, so the identity
+  // is the trip that was just created. Clearing trip-scoped state must never
+  // arm it: a resume/teardown also clears state, and resuming is a read.
+  function _gpArmAutofillOnCreate() {
+    var prefs = _gpAutofillPrefs();
+    var chosen = prefs.mode || 'recommended';
+    if (prefs.auto) {
+      _gpAutofillOnCreate = chosen;
+      _gpAutofillOnCreateTrip = _gpAutofillTripIds();
+    } else {
+      _gpAutofillOnCreate = '';
+      _gpAutofillOnCreateTrip = null;
+      try { _setGearMode('manual'); } catch (_) {}
+      try { _gpSetAutofillPref('mode', chosen); } catch (_) {}
+    }
   }
   // A RETIRED KEY IS REMOVED, NOT IGNORED (2026-12-01). `td_gp_staged_strategy`
   // held a pick WAITING for a second press on the CTA. The menu's rows APPLY the
@@ -17267,38 +17285,18 @@ function _mountGearPackWidgetInner(slotEl, props) {
     // already-packed rows on the next trip.
     window.gearPackChecklistProgress.clearTripScoped = function () {
       try { _clearTripScopedPackState(); } catch (_) {}
-      // …AND THE AUTO-APPLY PREFERENCE IS HONOURED HERE, because this IS the
-      // fresh-trip path (the two creation call sites, never the user's checklist
-      // Reset, which goes through `_resetTripPack`). BOTH states are decisions:
-      //
-      //   ON  — the new trip comes up on the chosen list, automatically.
-      //   OFF — the new trip comes up EMPTY (Manual) and the chosen list is
-      //         STAGED, so `Rellenar` still names it and one press fills it.
-      //
-      // The OFF branch is the bug this fixes (user report 2026-11-30: "I created
-      // a trip and it did autofilled automatically even with that option
-      // disabled"): applying a list IS the remembered strategy here, so without
-      // this the pack inherited the last trip's mode and the switch changed
-      // nothing at all. Arming the one-shot rather than writing the list means
-      // the rows are drawn by the next pack MOUNT — its render is what paints
-      // them.
-      try {
-        var _autoPrefs = _gpAutofillPrefs();
-        var _autoChosen = _autoPrefs.mode || 'recommended';
-        if (_autoPrefs.auto) {
-          _gpAutofillOnCreate = _autoChosen;
-          _gpAutofillOnCreateTrip = _gpAutofillTripIds();
-        } else {
-          // OFF means this trip comes up empty — including the one-shot a
-          // previous, differently-configured creation left armed.
-          _gpAutofillOnCreate = '';
-          _gpAutofillOnCreateTrip = null;
-          try { _setGearMode('manual'); } catch (_) {}
-          // The list the switch names is RECORDED, not staged: the menu applies
-          // on its own press now, and `prefs.mode` is what the switch reads.
-          try { _gpSetAutofillPref('mode', _autoChosen); } catch (_) {}
-        }
-      } catch (_) { /* a build without the preference simply does not arm */ }
+      // Clearing state is NOT creating a trip: teardown and resume paths both
+      // call this. Disarm any creation one-shot so it can never be spent on a
+      // resumed trip. The genuine creation path calls `armAutofillOnCreate`
+      // after it writes the new draft.
+      _gpAutofillOnCreate = '';
+      _gpAutofillOnCreateTrip = null;
+    };
+    // Called by the create handler AFTER the new trip's draft is written. Arms
+    // the one-shot for that exact identity (ON), or records Manual + the chosen
+    // list (OFF) so a new trip comes up empty while `Rellenar` still names it.
+    window.gearPackChecklistProgress.armAutofillOnCreate = function () {
+      try { _gpArmAutofillOnCreate(); } catch (_) { /* no preference → no arm */ }
     };
     // Locked-step surface (Active Trip): open the same full-screen Edit
     // Pack modal the summary card's ✏️ Edit Pack button opens. `slotEl`
