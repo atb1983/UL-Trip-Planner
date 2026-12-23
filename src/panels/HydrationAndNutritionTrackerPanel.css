@@ -690,7 +690,7 @@
 .hnp-cook-status{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 @media (pointer:coarse){.hnp-cook-reset,.hnp-cook-dot-btn,.hnp-cook-gk,.hnp-cook-nav .hnp-btn{min-height:44px}.hnp-cook-dot-btn{width:44px;height:44px}}
 @media (prefers-reduced-motion:reduce){.hnp-cook-ring-fill,.hnp-cook-t-fill,.hnp-cook-dot-btn{transition:none}.hnp-cook-tick-ring,.hnp-cook-tick-mark{animation:none;stroke-dashoffset:0}}
-.hnp-more{position:relative;display:flex;flex:0 0 auto}
+.hnp-more{position:relative;display:flex;flex:0 0 auto;margin-left:6px}
 .hnp-more-toggle{min-width:38px;justify-content:center;font:800 13px/1 Inter,system-ui,sans-serif;letter-spacing:1px;padding:0 8px}
 .hnp-more-toggle[aria-expanded="true"]{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);color:#bae6fd}
 /* Opens UPWARD and to the LEFT: the footer is the last element in a
@@ -1783,11 +1783,12 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 .hnp-col-all .hnp-svg{width:14px;height:14px}
 .hnp-more-toggle{display:inline-flex;align-items:center;justify-content:center;min-height:34px}
 @media (pointer:coarse){.hnp-more-toggle{min-width:44px;min-height:44px}}
-.hnp-more-toggle .hnp-svg{width:14px;height:14px}
+.hnp-more-toggle .hnp-svg{width:14px;height:14px;margin:0;display:block}
 .hnp-menu-item .hnp-svg{width:14px;height:14px;margin-right:2px}
 .hnp-recipe-caret .hnp-svg{width:12px;height:12px;display:block}
 .hnp-icon-more .hnp-svg{width:14px;height:14px}
 .hnp-details-switch .hnp-svg,.hnp-btn .hnp-svg{width:14px;height:14px;margin-right:4px}
+.hnp-btn.hnp-more-toggle .hnp-svg{margin:0;display:block}
 
 /* ── Meal editor · "Activities it suits" bubbles ───────────────────────────
    The same gesture as the gear editor's tag bubbles, at this modal's density:
