@@ -408,6 +408,7 @@
   var _htfpConsumeDocWired = false;
   var _htfpSlot = null;
   var _htfpProps = null;
+  var _htfpLastDispatchSig = null;
   function _wirePackLiveSync(refresh) {
     _htfpLiveRefresh = refresh;
     if (typeof window !== 'undefined' && window.addEventListener && !_htfpPackWired) {
@@ -1793,6 +1794,15 @@
     // (test sandboxes).
     function _dispatchHydrationChanged(result) {
       try {
+        // ONE announcement per answer: two cards (hidden inspector + side
+        // card) mount the same plan, and each local mount used to dispatch its
+        // own event. Every event remounted Gear Pack and the compact card on
+        // the next frame for the same figures. Keep the last announced result
+        // at module scope so the second mount is silent.
+        var sig = '';
+        try { sig = JSON.stringify(result || null) || ''; } catch (_e) { sig = ''; }
+        if (sig && sig === _htfpLastDispatchSig) return;
+        if (sig) _htfpLastDispatchSig = sig;
         if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function' &&
             typeof window !== 'undefined' && typeof window.CustomEvent === 'function') {
           document.dispatchEvent(new window.CustomEvent('td:hydration-changed', { detail: { result: result, trip: true } }));

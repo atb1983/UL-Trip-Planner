@@ -21028,6 +21028,16 @@ function globalActiveTripOnModeChange(mode) {
     } else {
       wr.mountSlots(canvas, atWidgetProps, { skipMounted: true });
     }
+    // The profile just mounted Gear Pack for this open. globalUpdateTripUI
+    // runs right after this block and would rebuild the whole card again
+    // with the same confirm state; mark the slot so that pass records its
+    // signature and skips the duplicate mount.
+    try {
+      var gpInitSlot = canvas.querySelector('#slot-gearpack-at');
+      if (gpInitSlot && gpInitSlot.querySelector && gpInitSlot.querySelector('.gp-card')) {
+        gpInitSlot.__gpAtFreshMount = true;
+      }
+    } catch (_) { /* the later sync still guards on its own signature */ }
     // Record the profile actually applied to this canvas so a mid-session
     // state change (pre-deploy → active) can re-run mountProfile (see
     // globalUpdateTripUI) instead of leaving new-profile widgets unmounted.
@@ -27832,7 +27842,26 @@ function globalUpdateTripUI(canvas) {
       // No progressHost (user request): the progress bar + Pack Summary /
       // Clear packed stay inside the widget card — the side panel only
       // carries the weight + category breakdown cards.
-      window.mountGearPackWidget(gpSlot, { showConfirm: true });
+      // A FRESH PROFILE MOUNT IS ALREADY THIS CARD. Re-mounting it here with
+      // the same state cost a second full Gear Pack build before first paint
+      // (audit 2026-12-23: ~250-400 ms for a 500-item closet). Only re-mount
+      // when the slot has no card or the confirm state that flips the card
+      // actually changed.
+      var gpSig = [
+        cs.tripState || '',
+        cs.packedComplete === true ? '1' : '0',
+        tdTripConfirmState && tdTripConfirmState.tripState ? tdTripConfirmState.tripState : '',
+        atIsPluginEnabled('gearManager') ? '1' : '0',
+        atIsPluginEnabled('hydrationNutrition') ? '1' : '0'
+      ].join('|');
+      var gpHasCard = !!(gpSlot.querySelector && gpSlot.querySelector('.gp-card'));
+      var gpFresh = gpSlot.__gpAtFreshMount === true;
+      gpSlot.__gpAtFreshMount = false;
+      if (gpFresh) gpSlot.__atGpConfirmSig = gpSig;
+      if (!gpHasCard || (!gpFresh && gpSlot.__atGpConfirmSig !== gpSig)) {
+        gpSlot.__atGpConfirmSig = gpSig;
+        window.mountGearPackWidget(gpSlot, { showConfirm: true });
+      }
     }
   } catch (_) {}
 
