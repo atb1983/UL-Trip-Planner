@@ -203,7 +203,7 @@ function _buildHtml(slotIdx) {
   var h = window.BaseWidget.header('💎', titleText + ' <span class="widget-dev-badge" aria-label="' + ((window.globalT&&window.globalT('common.devOnly')!=='common.devOnly')?window.globalT('common.devOnly'):'Developer only') + '">DEV ONLY</span>', null, { titleId: 'sponsor-title' });
 
   var miniPreview = '<div class="widget-mini-preview sp-mini" style="--item-accent:' + _esc(s.accent || '#06b6d4') + ';">' +
-    '<div class="sp-mini-ico" aria-hidden="true">💎</div>' +
+    '<div class="sp-mini-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M6 3h12l4 6-10 12L2 9l4-6z"></path><path d="M11 3 8 9l4 12 4-12-3-6"></path><path d="M2 9h20"></path></svg></div>' +
     '<div class="sp-mini-name">' + _esc(s.name) + '</div>' +
     '<div class="sp-mini-brand">' + _esc(s.brand) + '</div>' +
   '</div>';
