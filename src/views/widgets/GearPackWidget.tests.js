@@ -27381,6 +27381,45 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(names.indexOf('Pack Liner (Trash bag)') !== -1, 'the owned pack liner is packed');
   });
 
+  await tester.group('the autofill press writes every row the sheet promised, including distinct Other roles (2026-12-23)', (t) => {
+    // User report 2026-12-23: the sheet promised 26 rows, the press added 23 —
+    // powerbank, shovel and cable were dropped because their pack layer class
+    // all folded into `other` and the write deduped them as one slot.
+    const CLOSET = [
+      { name: 'Backpack Black/Blue Aonijie Running 18L Fastpacking', category: 'Backpack', subcategory: 'Backpack>Pack', weight: 325, temp: ['any'], act: ['any'] },
+      { name: 'Backpack Naturehike - Rain Cover', category: 'Backpack', subcategory: 'Backpack>Waterproof Cover', temp: ['any'], act: ['any'], weight: 30 },
+      { name: 'Ultralight Carbon Trekking Poles', category: 'Essentials', subcategory: 'Essentials>Poles', temp: ['any'], act: ['any'], weight: 130 },
+      { name: 'Cable USB-C + Micro USB + Garmin Adapter', category: 'Essentials', subcategory: 'Essentials>Electronics', temp: ['any'], act: ['any'], weight: 11 },
+      { name: 'Backpack Camera Holder Clip', category: 'Other', subcategory: 'Other>Other', temp: ['any'], act: ['any'], weight: 70 },
+      { name: 'Small battery pack - powerbank', category: 'Other', subcategory: 'Other>Electronics', temp: ['any'], act: ['any'], weight: 129 },
+      { name: 'Titanium Shovel Spade Toilet', category: 'Other', subcategory: 'Other>Hygiene', temp: ['any'], act: ['any'], weight: 17 },
+    ];
+    const storage = {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hiking', tempLow: 3, tempHigh: 3, nights: 0 }),
+      'td_weather_current': JSON.stringify({ temp: 3, feels_like: 3, weather: [{ main: 'Clear' }], wind: { speed: 5 }, rain: { '1h': 0 } }),
+      'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 3, max: 3 } }], hourly: [] }),
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': '{}',
+      'td_gear_closet': JSON.stringify(CLOSET),
+    };
+    const sb = buildSandbox({ storage, gear: [] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.mountGearPackWidget(buildMockSlot());
+    const sheet = sb.sandbox._gpStrategyRows('recommended');
+    const added = sb.sandbox._gpWriteStrategyList('recommended', '');
+    const written = Object.keys(JSON.parse(storage['td_gear_checklist'] || '{}'));
+    t.assert(sheet && sheet.names.length > 0, 'the sheet has a list');
+    t.assert(added === sheet.names.length && written.length === sheet.names.length,
+      'the press writes every promised row (promised ' + (sheet ? sheet.names.length : 0)
+        + ', added ' + added + ', written ' + written.length + ')');
+    const missing = sheet.names.filter((n) => written.indexOf(n) === -1);
+    t.assert(missing.length === 0,
+      'no promised row is dropped at write time (missing: ' + JSON.stringify(missing) + ')');
+    for (const want of ['Cable USB-C + Micro USB + Garmin Adapter', 'Small battery pack - powerbank', 'Titanium Shovel Spade Toilet']) {
+      t.assert(written.indexOf(want) !== -1, 'the written list keeps ' + want + ' (written: ' + JSON.stringify(written) + ')');
+    }
+  });
+
   return tester.report();
 }
 

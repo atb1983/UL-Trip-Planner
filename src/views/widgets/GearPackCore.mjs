@@ -13998,7 +13998,13 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
         if (!lRowCat) {
           try { lRowCat = String(_catOfItem({ name: lName }) || ''); } catch (_) { lRowCat = ''; }
         }
-        var lSlotKey = lLayerCls ? ((lRowCat ? _catKey(lRowCat) + '::' : '') + lLayerCls) : '';
+        // The engine role key when the pick carries one: the pack's broad
+        // `other` class is shared by electronics / hygiene / other, and that
+        // collapsed three distinct Other rows to one at write time.
+        var lSlotRole = lMetaRow.layerKey
+          ? String(lMetaRow.layerKey).trim().toLowerCase()
+          : lLayerCls;
+        var lSlotKey = lSlotRole ? ((lRowCat ? _catKey(lRowCat) + '::' : '') + lSlotRole) : '';
         if (lLayerCls === 'acc' || lLayerCls === 'accessory') {
           var lAccSub = '';
           try { lAccSub = _accessorySubForName({ _name: lName, name: lName }) || ''; } catch (_) { lAccSub = ''; }

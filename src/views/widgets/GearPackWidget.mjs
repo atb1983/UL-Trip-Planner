@@ -3313,6 +3313,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         category: row.cat,
         weight: row.wt,
         layer: row.layerCls,
+        // The engine's own role key (electronics / hygiene / power …): the
+        // pack's presentation class folds several roles into `other`, and the
+        // write dedupes by category+role — without the key the second Other
+        // row was skipped at write time while the sheet still promised it
+        // (user report 2026-12-23: promised 26, added 23).
+        layerKey: row.layer || '',
         must: row.must,
         // The pick's own tier, so the packed row keeps its ✨ (the ghost's
         // `rec` flag alone can only say "optional") — EXCEPT WHEN THIS ROW IS
@@ -3368,6 +3374,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
           category: ex.cat,
           weight: ex.wt,
           layer: ex.layerCls,
+          layerKey: ex.layer || '',
           must: !!ex.must,
           tier: ex.tier || 'recommended',
           owned: true
