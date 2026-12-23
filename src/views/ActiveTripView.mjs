@@ -2947,9 +2947,9 @@ var AT_CANVAS_TEMPLATE =
     // Trip Designer's (user request). The stage a trip is really at is stated
     // below by the roadmap's three phases, which name the same stages from the
     // same owner.
-    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" data-i18n-aria-label="at.nav.backDashboardAria" aria-label="Back to Home" data-i18n="at.nav.backDashboard">← Home</button>' +
-    // Both nav pills use a back arrow for consistent affordance (user request).
-    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" data-i18n-aria-label="at.nav.backDesignerAria" aria-label="Back to Trip Designer" data-i18n="at.nav.backDesigner">← Trip Designer</button>' +
+    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" data-i18n-aria-label="at.nav.backDashboardAria" aria-label="Back to Home" data-i18n="at.nav.backDashboard">Home</button>' +
+    // Both nav pills look like simple hyperlink-style navigation (user request).
+    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" data-i18n-aria-label="at.nav.backDesignerAria" aria-label="Back to Trip Designer" data-i18n="at.nav.backDesigner">Trip Designer</button>' +
     '<div class="at-canvas-title-group">' +
       // A LABEL, not a heading: the surface name is shell chrome, and the
       // hero's trip title is the page's one heading. As an h2 it landed in the
@@ -8165,7 +8165,7 @@ function atSyncCanvasHeadLock(canvas) {
       if (typeof designerBtn.classList !== 'undefined' && designerBtn.classList) {
         designerBtn.classList.remove('at-qa-btn--locked');
       }
-      designerBtn.textContent = _atT('at.nav.backToDesigner', '← Trip Designer');
+      designerBtn.textContent = _atT('at.nav.backToDesigner', 'Trip Designer');
       designerBtn.title = '';
       designerBtn.setAttribute('aria-label', _atT('at.nav.backToDesignerAria', 'Back to Trip Designer'));
     }
