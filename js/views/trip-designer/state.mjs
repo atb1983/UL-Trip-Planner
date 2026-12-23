@@ -1480,23 +1480,10 @@ globalThis.ROUTE_PICKER_CANVAS_TEMPLATE = `
 </aside>
 `;
 globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesigner-view">' +
-        /* The back control names itself from its VISIBLE label (translated by
-           the i18n walker onto the inner span), so there is no hand-written
-           English aria-label to drift out of sync in Spanish — and the arrow is
-           decoration, hidden from the accessible name. */
-        '<div class="canvas-head"><button type="button" id="td-btn-back" class="td-qa-btn td-qa-btn-back"><span class="td-qa-btn-back-arrow" aria-hidden="true">←</span><span data-i18n="designer.action.back">Home</span></button>'
-        /* Lead group: the surface's NAME and the trip's JOURNEY on ONE line
-           (title · Plan → Brief → Depart), with the tools still pinned right.
-           The band is resolved at mount (PrepSteps.mjs, tdResolvePrepSteps) and
-           lives here — in the canvas head, OUTSIDE the collapsible preview
-           panel, which is where it used to be the panel's first child: collapsing
-           that panel hid the trip's stages with it, and the band shared the
-           panel's top-right corner with its collapse toggle (measured 12x28px). */
+        /* Breadcrumb-style nav, consistent with Active Trip: Home / Trip Designer. */
+        '<div class="canvas-head"><button type="button" id="td-btn-back" class="td-qa-btn td-qa-btn-back"><span data-i18n="designer.action.back">Home</span></button>'
+        + '<span class="td-nav-sep" aria-hidden="true">/</span>'
         + '<div class="canvas-head-lead">'
-        /* A LABEL, not a heading: the surface name is shell chrome, and the
-           canvas head renders before the start band, so an h2 here landed
-           ABOVE the page's only h1 (the trip's own name) — a heading list that
-           opens at level 2 and then jumps back to 1. */
         + '<p class="canvas-title" data-i18n="designer.canvas.title">Trip Designer</p>'
         + PREP_STEPS_CANVAS_HOST
         + '</div></div>' +
