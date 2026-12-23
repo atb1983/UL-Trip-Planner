@@ -47,9 +47,9 @@ export class ShellMode {
   }
 
   /** @returns {string|null} the mode we were in before the last successful
-   *  set() (null before any transition). Lets views decide their entrance
-   *  animation direction: moving forward (dashboard→designing→deployed)
-   *  slides in from the right, moving back slides in from the left. */
+   *  set() (null before any transition). Lets views decide whether a mount is
+   *  a return transition (dashboard arrival mounts its widgets together so the
+   *  whole view slides as one right-to-left motion). */
   get previousMode() {
     return this._previousMode;
   }

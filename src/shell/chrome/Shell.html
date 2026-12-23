@@ -209,7 +209,8 @@
   /* View-entrance navigation animation — the shell canvas slides in
      when a view mounts (globalAnimateCanvasEnter in ChromeMounts.mjs
      toggles these classes; direction derived from the mode transition:
-     forward = from the right, back = from the left).
+     forward = from the right, back = from the right (user request
+     2026-12-23: return transitions move right-to-left, not diagonally).
 
      WHY IT LOOKED LIKE NOTHING (user report: "when we go from the dashboard to
      the trip designer there is not a nice animation"). Measured in Chromium
@@ -226,8 +227,9 @@
      The travel is wider (64px), the easing settles rather than stops, and it
      is ONE motion of the whole canvas: an earlier child cascade moved the
      view's own blocks a second time in the same direction and read as a jerk /
-     double slide (user report 2026-12-23). The direction carries the meaning:
-     forward enters from the right, back enters from the left. The start is
+     double slide (user report 2026-12-23). Both directions stay horizontal
+     and enter from the right moving left (user request 2026-12-23: return
+     transitions must read as a smooth right-to-left motion). The start is
      deferred one frame (ChromeMounts) so a synchronous mount cannot freeze the
      animation mid-flight. */
   @keyframes td-canvas-enter-fwd {
@@ -235,8 +237,8 @@
     to   { opacity: 1; transform: translateX(0) scale(1); }
   }
   @keyframes td-canvas-enter-back {
-    from { opacity: 0; transform: translateX(-64px) scale(0.985); }
-    to   { opacity: 1; transform: translateX(0) scale(1); }
+    from { opacity: 0; transform: translateX(64px); }
+    to   { opacity: 1; transform: translateX(0); }
   }
   #shell-canvas.td-canvas-enter-fwd {
     animation: td-canvas-enter-fwd 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -1123,8 +1125,8 @@
      replaced the canvas instantly with nothing marking that the page under
      the chrome had changed. One animation lives here, on the container, so
      every surface inherits the same transition instead of each view
-     inventing one, and it travels in the DIRECTION of the change: forward
-     enters from the right, back enters from the left (`previousMode`).
+     inventing one, and it travels horizontally right-to-left in both
+     directions (user request 2026-12-23).
 
      `ShellMode._markCanvasTransition` adds the marker classes for the length
      of one animation and removes them again, so the canvas never keeps a

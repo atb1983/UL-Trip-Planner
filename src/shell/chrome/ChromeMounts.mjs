@@ -5266,7 +5266,7 @@ function globalMountKeyboardShortcuts() {
  *   'fwd'  — NEXT navigation (dashboard → designing → deployed): the new
  *            view slides in from the right.
  *   'back' — BACK navigation (any → dashboard, deployed → designing): the
- *            new view slides in from the left.
+ *            new view also enters from the right moving left.
  *
  * When no explicit direction is given, it is derived from
  * globalShellMode.previousMode (dashboard < designing < deployed): moving

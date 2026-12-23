@@ -1172,6 +1172,13 @@ function globalArrangeDashboardWidgets() {
   // Re-apply the current profile to the focus grid only (non-profile
   // widgets stay in the secondary grid via mountSlots).
   var profileName = determineDashboardProfile();
+  // Return transitions (previousMode set, current dashboard) mount every
+  // widget together so the dashboard arrives as ONE right-to-left surface
+  // instead of cards appearing one frame at a time. Initial boot keeps the
+  // paint-first queue.
+  var _dashAsyncWidgets = !(typeof window !== 'undefined' &&
+    window.globalShellMode && window.globalShellMode.previousMode &&
+    window.globalShellMode.currentMode === 'dashboard');
   if (typeof window.WidgetRegistry === 'object' &&
       typeof window.WidgetRegistry.mountProfile === 'function') {
     // WAM (⋯) is preserved across arrange passes: mountProfile/mountSlots
@@ -1179,7 +1186,6 @@ function globalArrangeDashboardWidgets() {
     // The idempotent attach loop below + WAM's self-heal/deferred reapply
     // cover async widget re-renders that wipe innerHTML. (The old blanket
     // detach-reattach caused a visible flash on every redundant arrange.)
-
     try {
       var focusGridEl = document.getElementById('dw-focus-grid');
       if (focusGridEl) {
@@ -1187,7 +1193,7 @@ function globalArrangeDashboardWidgets() {
           focusGridEl,
           profileName,
           { locale: detectLocale() },
-          { skipMounted: true, async: true, priority: ['TripDialer', 'Forecast'] }
+          { skipMounted: true, async: _dashAsyncWidgets, priority: ['TripDialer', 'Forecast'] }
         );
       }
     } catch (_) { /* best-effort */ }
@@ -1331,7 +1337,7 @@ function globalArrangeDashboardWidgets() {
   try {
     if (typeof window.WidgetRegistry === 'object' &&
         typeof window.WidgetRegistry.mountSlots === 'function') {
-      window.WidgetRegistry.mountSlots(secGrid, { locale: detectLocale() }, { skipMounted: true, async: true });
+      window.WidgetRegistry.mountSlots(secGrid, { locale: detectLocale() }, { skipMounted: true, async: _dashAsyncWidgets });
     }
   } catch (_) { /* best-effort */ }
 
@@ -2841,8 +2847,8 @@ function globalMountDashboardView(canvasEl, props) {
   canvasEl.innerHTML = localized;
 
   // Navigation transition (user request): returning to the Dashboard is a
-  // BACK navigation — direction derives from the previous mode (deployed /
-  // designing → slide in from the left; first boot → subtle right slide).
+  // BACK navigation — it slides in from the right moving left (user request
+  // 2026-12-23).
   try {
     if (typeof window.globalAnimateCanvasEnter === 'function') {
       window.globalAnimateCanvasEnter();

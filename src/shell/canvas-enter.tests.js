@@ -59,8 +59,8 @@ t.test('the canvas transition is one motion, not a second child cascade', () => 
   assert.ok(!/#shell-canvas\.td-canvas-enter-fwd > \* > \*\s*\{/.test(css),
     'no child-level animation rule may ride along with the canvas animation');
   const back = css.match(/@keyframes td-canvas-enter-back\s*\{([\s\S]*?)\}/);
-  assert.ok(back && /translateX\(-\d+px\)/.test(back[1]),
-    'back enters from the left (negative travel)');
+  assert.ok(back && /translateX\((\d+)px\)/.test(back[1]),
+    'back enters from the right (positive travel, moving right to left)');
 });
 
 t.test('reduced motion silences the entrance', () => {
