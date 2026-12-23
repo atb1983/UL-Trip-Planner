@@ -17300,6 +17300,13 @@ function _mountGearPackWidgetInner(slotEl, props) {
     window.gearPackChecklistProgress.armAutofillOnCreate = function () {
       try { _gpArmAutofillOnCreate(); } catch (_) { /* no preference → no arm */ }
     };
+    // The create navigation has finished and Gear Pack did not mount during it
+    // (plugin off, card not in the profile). Disarm the one-shot: it must not
+    // wait for a later resume of the same trip and fill the list then.
+    window.gearPackChecklistProgress.cancelAutofillOnCreate = function () {
+      _gpAutofillOnCreate = '';
+      _gpAutofillOnCreateTrip = null;
+    };
     // Locked-step surface (Active Trip): open the same full-screen Edit
     // Pack modal the summary card's ✏️ Edit Pack button opens. `slotEl`
     // defaults to the AT gearpack slot; `props` default to the AT mount

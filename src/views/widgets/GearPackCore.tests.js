@@ -4356,6 +4356,30 @@ async function runTests() {
       'ghost map entry removed immediately once the item is in the closet');
   });
 
+  await tester.group('the mount purge never edits the checklist while the closet is cold', (t) => {
+    // The mount-time governance pass calls `gearPackPurgeRemovedClosetItems`
+    // directly, without the drift check's cold-closet guard. On a resume the
+    // closet can still be loading, so every snapshot-owned row looked deleted
+    // and was removed from the checklist.
+    const storage = {
+      'td_gear_closet': JSON.stringify([
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      ]),
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Rain Shell': false }),
+    };
+    const { api: win } = buildCore({ storage: storage });
+    win._capturePackSnapshot();
+    // Next session: the checklist is restored before the closet has loaded.
+    storage['td_gear_closet'] = JSON.stringify([]);
+    const removed = win.gearPackPurgeRemovedClosetItems();
+    t.assert(removed.length === 0,
+      'a cold closet removes no rows (got ' + JSON.stringify(removed) + ')');
+    const left = JSON.parse(storage['td_gear_checklist']);
+    t.assert(left['Puffy Jacket'] === true && left['Rain Shell'] === false,
+      'both rows and their ticks survive (got ' + JSON.stringify(left) + ')');
+  });
+
   await tester.group('a closet item deleted with its ROW on the list leaves no row behind (user report 2026-12-13)', (t) => {
     // The row was on the list but NOT packed: the purge skipped every unticked
     // row, so deleting the item from the closet left an orphan row in the gear
