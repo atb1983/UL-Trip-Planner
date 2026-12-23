@@ -49,29 +49,25 @@ t.test('the entrance travels far enough to read as a transition', () => {
     'the entrance should start fully transparent (a 0.2 start reads as a flash, not a transition)');
 });
 
-t.test('the view content cascades in behind the canvas', () => {
-  assert.ok(/#shell-canvas\.td-canvas-enter-fwd > \* > \*/.test(css),
-    'the cascade must target one level into the view root');
-  assert.ok(/td-canvas-cascade/.test(css), 'the cascade keyframes must exist');
-  // The stagger is what makes it read as a sequence. Four or more distinct
-  // delays, or the blocks all arrive together and it is one flat fade.
-  const delays = [...css.matchAll(/nth-child\((\d+)\) \{ animation-delay: ([\d.]+)s; \}/g)]
-    .map((m) => Number(m[2]));
-  assert.ok(delays.length >= 4, `expected >=4 staggered steps, found ${delays.length}`);
-  assert.ok(new Set(delays).size === delays.length, 'each stagger step must be distinct');
-  for (let i = 1; i < delays.length; i++) {
-    assert.ok(delays[i] > delays[i - 1], 'delays must increase (the cascade must go forward)');
-  }
-  const cap = Math.max(...delays) + 0.5;
-  assert.ok(cap > 0.5, 'sanity');
+t.test('the canvas transition is one motion, not a second child cascade', () => {
+  assert.ok(/#shell-canvas\.td-canvas-enter-fwd\s*\{/.test(css),
+    'the forward class must animate the canvas itself');
+  assert.ok(/#shell-canvas\.td-canvas-enter-back\s*\{/.test(css),
+    'the back class must animate the canvas itself');
+  assert.ok(!/td-canvas-cascade/.test(css),
+    'child cascade was removed: it moved content a second time in the same direction (jerky double slide)');
+  assert.ok(!/#shell-canvas\.td-canvas-enter-fwd > \* > \*\s*\{/.test(css),
+    'no child-level animation rule may ride along with the canvas animation');
+  const back = css.match(/@keyframes td-canvas-enter-back\s*\{([\s\S]*?)\}/);
+  assert.ok(back && /translateX\(-\d+px\)/.test(back[1]),
+    'back enters from the left (negative travel)');
 });
 
-t.test('reduced motion silences the cascade too, not just the canvas', () => {
+t.test('reduced motion silences the entrance', () => {
   const block = css.match(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n  \}/);
   assert.ok(block, 'a reduced-motion block must exist for the entrance');
-  assert.ok(/td-canvas-enter-fwd > \* > \*/.test(block[1]) && /animation:\s*none/.test(block[1]),
-    'the cascade children must also be disabled under prefers-reduced-motion — '
-    + 'a user who asked for less motion must not get a staggered cascade instead');
+  assert.ok(/td-canvas-enter-fwd/.test(block[1]) && /animation:\s*none/.test(block[1]),
+    'the entrance must be disabled under prefers-reduced-motion');
 });
 
 t.test('the animationend handler ignores events bubbling up from the cascade', () => {

@@ -5297,6 +5297,13 @@ function globalAnimateCanvasEnter(dir) {
     var prev = (sm && sm.previousMode) ? order[sm.previousMode] : 0;
     dir = (cur !== undefined && prev !== undefined && cur < prev) ? 'back' : 'fwd';
   }
+  // Start the entrance on the next frame in a browser: the view's onChange
+  // handler still runs synchronous work after inserting its HTML. Adding the
+  // animation class now would start the clock before that work finishes, so
+  // the animation freezes mid-flight and then jumps (the jerky transition).
+  // One rAF lets the mount task finish first; the loading bar stays up until
+  // then. Hosts without rAF (unit tests) apply it immediately.
+  var _applyCanvasEnter = function () {
   // The view mounted: retire the navigation loading bar. This function is the
   // ONE owner of the canvas entrance animation; ShellMode only paints the bar.
   try {
@@ -5361,6 +5368,14 @@ function globalAnimateCanvasEnter(dir) {
       if (_canvasEnterCleanup) _canvasEnterCleanup();
     }, 1000);
   } catch (_) {}
+  };
+  if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+    try {
+      window.requestAnimationFrame(_applyCanvasEnter);
+      return;
+    } catch (_) { /* fall through */ }
+  }
+  _applyCanvasEnter();
 }
 
 // Auto-register with the shell registry when this module evaluates.

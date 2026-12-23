@@ -1187,7 +1187,7 @@ function globalArrangeDashboardWidgets() {
           focusGridEl,
           profileName,
           { locale: detectLocale() },
-          { skipMounted: true }
+          { skipMounted: true, async: true, priority: ['TripDialer', 'Forecast'] }
         );
       }
     } catch (_) { /* best-effort */ }
@@ -1331,7 +1331,7 @@ function globalArrangeDashboardWidgets() {
   try {
     if (typeof window.WidgetRegistry === 'object' &&
         typeof window.WidgetRegistry.mountSlots === 'function') {
-      window.WidgetRegistry.mountSlots(secGrid, { locale: detectLocale() }, { skipMounted: true });
+      window.WidgetRegistry.mountSlots(secGrid, { locale: detectLocale() }, { skipMounted: true, async: true });
     }
   } catch (_) { /* best-effort */ }
 
