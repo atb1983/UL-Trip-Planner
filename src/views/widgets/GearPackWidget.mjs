@@ -3028,17 +3028,18 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       }
     }
   }
-  function _gpApplyStrategyConfirmed(slotEl, props, mode, pressedBtn) {
+  function _gpApplyStrategyConfirmed(slotEl, props, mode, pressedBtn, opts) {
     if (_gpApplyingStrategy) return;
+    var silent = !!(opts && opts.silent);
     _gpApplyingStrategy = true;
-    _gpSetApplyBusy(slotEl, pressedBtn, mode, true);
+    if (!silent) _gpSetApplyBusy(slotEl, pressedBtn, mode, true);
     var apply = function () {
       try {
         var added = _gpSwitchModeWithList(mode, slotEl);
         _applyPackStrategy(slotEl, props, mode, added);
       } finally {
         _gpApplyingStrategy = false;
-        _gpSetApplyBusy(slotEl, pressedBtn, mode, false);
+        if (!silent) _gpSetApplyBusy(slotEl, pressedBtn, mode, false);
         try { _closeAfPop(slotEl, false); } catch (_) {}
       }
     };
@@ -3046,6 +3047,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // press UNPACKED the whole checklist — a destructive act worth a question.
     // It now replaces the previous autofill's rows and leaves the user's own
     // rows exactly as they are, so there is nothing to warn about.
+    if (silent) { try { _closeAfPop(slotEl, false); } catch (_) {} }
     _gpAfterPaint(apply);
   }
 
@@ -11825,7 +11827,7 @@ function _mountGearPackWidgetInner(slotEl, props) {
         var afSheetMode = afSheetApply.getAttribute('data-gp-af-apply');
         if ((afSheetMode === 'recommended' || afSheetMode === 'ultralight') && hasWeather) {
           try { _gpSetAutofillPref('mode', afSheetMode); } catch (_) {}
-          _gpApplyStrategyConfirmed(slotEl, props, afSheetMode, afSheetApply);
+          _gpApplyStrategyConfirmed(slotEl, props, afSheetMode, afSheetApply, { silent: true });
         }
         return;
       }
