@@ -133,7 +133,7 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     // registry hides every other direct child in mini mode (the whole card
     // went blank because the empty state had no preview at all).
     var miniPreview = '<div class="widget-mini-preview dash-map-mini">'
-      + '<div class="dash-map-mini-ico" aria-hidden="true">📍</div>'
+      + '<div class="dash-map-mini-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg></div>'
       + '<div class="dash-map-mini-body">'
         + '<div class="dash-map-mini-name" data-i18n="widget.map.emptyTitle">No location set</div>'
         + '<div class="dash-map-mini-coords" data-i18n="widget.map.emptyDesc">Set home base for local info</div>'
@@ -159,7 +159,7 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     var h = _headerHtml(isActive);
 
     var miniPreview = '<div class="widget-mini-preview dash-map-mini">'
-      + '<div class="dash-map-mini-ico" aria-hidden="true">📍</div>'
+      + '<div class="dash-map-mini-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg></div>'
       + '<div class="dash-map-mini-body">'
         + '<div class="dash-map-mini-name" data-bind="map-name">--</div>'
         + '<div class="dash-map-mini-coords" data-bind="map-coords">--</div>'

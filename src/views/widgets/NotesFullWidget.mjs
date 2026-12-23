@@ -36,7 +36,10 @@
     else if (em === '⚠️') key = 'svgAlert';
     else if (em === '🔥') key = 'svgFlame';
     else if (em === '💧') key = 'svgCloudRain';
-    else if (em === '🎒') key = 'svgBox';
+    else if (em === '🎒') {
+      var backpackSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6.5a3 3 0 0 1 6 0V8H9V6.5z"></path><path d="M6 8h12v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8z"></path><path d="M9 12h6"></path><path d="M10 12v2"></path></svg>';
+      return backpackSvg + '<span style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">' + _esc(em) + '</span>';
+    }
     var icons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
     var svg = (key && icons[key]) ? icons[key] : '';
     if (!svg) return _esc(em);
