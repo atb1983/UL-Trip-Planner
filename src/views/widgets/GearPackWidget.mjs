@@ -2785,7 +2785,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // `strategyPickRows`, and the sheet used to call it a second time here
       // (plus `_strategyModeWeights` called it twice more per render).
       var built = null;
-      try { built = _gpStrategyRows(mode, offer); } catch (_) { built = null; }
+      try {
+        var modeOffer = offer;
+        if (offer && offer.byMode && Array.isArray(offer.byMode[mode])) {
+          modeOffer = Object.assign({}, offer, { rows: offer.byMode[mode], mode: mode });
+        }
+        built = _gpStrategyRows(mode, modeOffer);
+      } catch (_) { built = null; }
       if (!built || !built.names) { try { delete _gpSheetLists[mode]; } catch (_) {} continue; }
       // THE SHEET'S OWN LIST, KEPT FOR ITS PRESS (user report 2026-12-15: "it
       // says that it will add 20 items but I see one more that it is added").
@@ -3063,6 +3069,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // extras should be part already of the list before").
   var _gpOfferCardRows = [];
   var _gpOfferCardMode = '';
+  // The card's own extras for EACH list mode the autofill sheet offers. The
+  // paint only draws one mode, but the sheet states both counts and previews;
+  // the other mode's extras are its own `selectStrategyItems` projection over
+  // the same badged closet rows, so the offer list for a mode is complete
+  // before its count, preview or press (user report 2026-12-23: a Rain Cover
+  // row the Ultralight card draws was absent from the Recommended preview).
+  var _gpOfferCardByMode = null;
   // …AND THE MODE THAT RENDER WAS IN. They are that mode's own recommended
   // rows; a list built for the OTHER mode must not inherit them. Inheriting
   // them made a mode switch treat the leaving list's rows as its own new
@@ -3090,7 +3103,21 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         if (!name) continue;
         var pickTier = '';
         try { pickTier = String(picks[_normGearName(name)] || ''); } catch (_) { pickTier = ''; }
-        var listedRow = tier === rec
+        // THE CARD'S OWN BADGE RULE, ASKED DIRECTLY. The renderer paints the
+        // ✨ from `_packedRowBadges` (`_rowPickTierCurrent` / `_wearsRecMark`),
+        // so a row it classes `gp-item-rec` is a row the reader sees as
+        // recommended — whatever combination of pick record, `_pick`, `_recPick`
+        // or `_badge` produced that class. Reading the same function here means
+        // the sheet cannot miss a ✨ row again (user report 2026-12-23: a
+        // Rain Cover drawn with ✨ + Optional was absent from the preview while
+        // the card showed 21 rows and the button promised 20).
+        var markedRec = false;
+        try {
+          var pb = (typeof _packedRowBadges === 'function') ? _packedRowBadges(row) : null;
+          markedRec = !!(pb && /\bgp-item-rec\b/.test(String(pb.cls || '')));
+        } catch (_) { markedRec = false; }
+        var listedRow = markedRec
+          || tier === rec
           || (tier === opt && row._pick === true)
           || row._recPick === true
           || pickTier === rec
@@ -3101,6 +3128,106 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
           cat: row._displayCategory || _catOfItem(row),
           wt: Number(row.weight) || 0,
           layerCls: _layer(row).cls,
+          must: false,
+          tier: pickTier || tier
+        });
+      }
+    } catch (_) { out = []; }
+    return out;
+  }
+
+  // The card's recommended/optional-pick rows for a mode that is NOT the one
+  // painted right now. `baseRows` is the paint's badged row set captured
+  // BEFORE the strategy narrowing; the selection is the same GearKit
+  // `selectStrategyItems` pass the paint runs for its own mode, and the rec
+  // mark is asked of `_packedRowBadges` — the same function that paints it.
+  function _gpOfferExtrasForMode(mode, baseRows, env) {
+    var out = [];
+    try {
+      env = env || {};
+      var rows = baseRows || [];
+      var gk = _gk();
+      var rec = _tierWord('RECOMMENDED');
+      var opt = _tierWord('OPTIONAL');
+      var picks = {};
+      try { picks = gearPackPickMap() || {}; } catch (_) { picks = {}; }
+      var present = env.present || {};
+      var haveSel = !!(gk && typeof gk.selectStrategyItems === 'function' && env.band);
+      var selMap = {};
+      if (haveSel) {
+        var byName = {};
+        var candidates = [];
+        for (var ci = 0; ci < rows.length; ci++) {
+          var cr = rows[ci];
+          if (!cr || cr._ghost || cr._derivedHydration || cr._planSource) continue;
+          if (!cr._badge) continue;
+          if (!(_gpGrams(cr.weight) > 0)) continue;
+          var cname = cr._name || cr.name || cr.item;
+          if (!cname) continue;
+          if (!byName[cname]) byName[cname] = cr;
+          candidates.push({
+            name: cname,
+            category: _catOfItem(cr),
+            layer: _layer(cr).cls,
+            weight: cr.weight,
+            bestForTemp: cr.bestForTemp,
+            bestForActivity: cr.bestForActivity
+          });
+        }
+        var selected = [];
+        try {
+          selected = gk.selectStrategyItems({
+            mode: mode,
+            tempKey: env.band,
+            actKey: env.act,
+            shape: env.shape,
+            closetItems: candidates
+          }) || [];
+        } catch (_) { selected = []; }
+        for (var si = 0; si < selected.length; si++) {
+          var sn = selected[si] && (selected[si]._name || selected[si].name || selected[si].item);
+          if (sn) selMap[sn] = true;
+        }
+      }
+      for (var j = 0; j < rows.length; j++) {
+        var row = rows[j];
+        if (!row || row._ghost || row._derivedHydration || row._planSource) continue;
+        var name = row._name || row.name || row.item;
+        if (!name) continue;
+        if (_gpIsPackExcluded(name)) continue;
+        try { if (_gpIsSectionExcluded(row)) continue; } catch (_) {}
+        var cls = _layer(row).cls;
+        var presentRow = _packedKeyHas(present, name);
+        if (!presentRow && !(_gpGrams(row.weight) > 0)) continue;
+        var isCarry = _isCarryItem(row);
+        var isPick = !!selMap[name];
+        var tier = row._badge;
+        if (!tier && !presentRow && !isCarry) continue;
+        if (haveSel) {
+          // THIS MODE'S OWN LIST: a row the mode's selector did not choose is
+          // not carried over from the checklist the leaving list wrote — that
+          // is what makes a mode switch replace the old rows (2026-12-15).
+          if (!isPick && !isCarry) continue;
+          if (tier === rec && !isPick && !isCarry) tier = opt;
+          if (tier === opt && !isPick) continue;
+        }
+        var pickFlag = row._pick === true && isPick;
+        if (!pickFlag && isPick && tier === opt
+            && (cls === 'carry' || cls === 'liner' || cls === 'cover')) pickFlag = true;
+        if (tier === opt && !presentRow && !pickFlag
+            && _catKey(_catOfItem(row)) === 'Backpack' && !isCarry) continue;
+        if (env.frozen && !presentRow && !isCarry) continue;
+        var temp = Object.assign({}, row, { _badge: tier, _pick: pickFlag });
+        var pb = null;
+        try { pb = (typeof _packedRowBadges === 'function') ? _packedRowBadges(temp) : null; } catch (_) { pb = null; }
+        if (!(pb && /\bgp-item-rec\b/.test(String(pb.cls || '')))) continue;
+        var pickTier = '';
+        try { pickTier = String(picks[_normGearName(name)] || ''); } catch (_) { pickTier = ''; }
+        out.push({
+          name: name,
+          cat: row._displayCategory || _catOfItem(row),
+          wt: Number(row.weight) || 0,
+          layerCls: cls,
           must: false,
           tier: pickTier || tier
         });
@@ -3205,13 +3332,23 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // the list the card draws — the press writes their checklist entry (an
     // unpacked row, like every other row of the list) and the count states them
     // instead of promising one row fewer than the card shows.
+    var modeKey = _gpListMode(mode) || mode;
     var offerRows = (offer && Array.isArray(offer.rows)) ? offer.rows : _gpOfferExtraRows;
     var offerMode = (offer && typeof offer.mode === 'string') ? offer.mode : _gpOfferExtraMode;
-    // A list built before the deferred offer scan published the extras still
-    // names every recommended row the card draws: the card rows are the source,
-    // not a later post-pass.
-    if (!offer && (!offerRows || !offerRows.length) && _gpOfferCardRows.length
-        && _gpOfferCardMode && _gpListMode(_gpOfferCardMode) === _gpListMode(mode)) {
+    // EACH MODE'S OWN EXTRAS: the sheet offers two lists, and the card paints
+    // one. A list built for the other mode folds that mode's own extras, so
+    // both previews and counts are complete before the press.
+    if (offer && offer.byMode && Array.isArray(offer.byMode[modeKey])) {
+      offerRows = offer.byMode[modeKey];
+      offerMode = mode;
+    } else if (!offer && _gpOfferCardByMode && Array.isArray(_gpOfferCardByMode[modeKey])) {
+      offerRows = _gpOfferCardByMode[modeKey];
+      offerMode = mode;
+    } else if (!offer && _gpOfferCardRows.length && _gpOfferCardMode
+        && _gpListMode(_gpOfferCardMode) === _gpListMode(mode)) {
+      // A list built before the deferred offer scan published the extras still
+      // names every recommended row the card draws: the card rows are the source,
+      // not a later post-pass.
       offerRows = _gpOfferExtrasFromRows(_gpOfferCardRows, _gpOfferCardMode);
       offerMode = _gpOfferCardMode;
     }
@@ -9489,6 +9626,10 @@ function _mountGearPackWidgetInner(slotEl, props) {
       if (item._badge && currentStrategy === 'manual') item._badge = null;
       filtered.push(item);
     }
+    // THE BADGED ROWS BEFORE THE MODE NARROWING. The narrowing below mutates
+    // `_badge` / `_pick` for the CURRENT mode, so copies keep the trip's
+    // badge facts intact for the other mode's own extras projection.
+    var _gpOfferBaseRows = filtered.map(function (r) { return Object.assign({}, r); });
 
     // ── The auto modes' LIST rule (user request: "recommended mode must list
     // ONLY the user's manual (trip) items + the recommended ones (today it
@@ -10663,7 +10804,7 @@ function _mountGearPackWidgetInner(slotEl, props) {
     _gpOfferCardRows = _gpOfferFiltered;
     _gpOfferCardMode = _gpOfferStrategy;
     var _gpCollectOfferExtras = function () {
-      var out = { rows: [], mode: '', ctx: _gpOfferBuildCtx() };
+      var out = { rows: [], mode: '', ctx: _gpOfferBuildCtx(), byMode: {} };
       try {
         // ONLY A ROW THE CARD DRAWS AS RECOMMENDED IS AN OFFER: a RECOMMENDED row,
         // an OPTIONAL row that is the shared pick for its section (`_pick`),
@@ -10672,13 +10813,33 @@ function _mountGearPackWidgetInner(slotEl, props) {
         // not an offer.
         out.rows = _gpOfferExtrasFromRows(_gpOfferFiltered, _gpOfferStrategy);
         out.mode = _gpOfferStrategy;
-      } catch (_) { out = { rows: [], mode: '', ctx: out.ctx }; }
+        // …AND THE OTHER OFFER MODE'S OWN EXTRAS. The sheet states both counts
+        // and previews while the card paints one mode; a list for the mode not
+        // on screen folds that mode's own card extras too, so its count,
+        // preview and press name the rows its card will draw.
+        var curKey = _gpListMode(_gpOfferStrategy) || _gpOfferStrategy;
+        out.byMode[curKey] = out.rows;
+        if (_gpOfferStrategy !== 'manual') {
+          var env = { band: null, act: '', shape: '', present: {}, frozen: false };
+          try { env.band = _sharedBand || null; } catch (_) { env.band = null; }
+          try { env.act = _tripActivityKey(); } catch (_) {}
+          try { env.shape = _tripShape(draft); } catch (_) {}
+          try { env.present = _checklistPresentSet(packed); } catch (_) { env.present = {}; }
+          try { env.frozen = !!_recFrozen; } catch (_) { env.frozen = false; }
+          var modes = ['recommended', 'ultralight'];
+          for (var mm = 0; mm < modes.length; mm++) {
+            if (out.byMode[modes[mm]]) continue;
+            out.byMode[modes[mm]] = _gpOfferExtrasForMode(modes[mm], _gpOfferBaseRows, env);
+          }
+        }
+      } catch (_) { out = { rows: [], mode: '', ctx: out.ctx, byMode: {} }; }
       return out;
     };
     var _gpSetOfferGlobals = function (offer) {
       _gpOfferExtras = offer || { rows: [], mode: '' };
       _gpOfferExtraRows = _gpOfferExtras.rows;
       _gpOfferExtraMode = _gpOfferExtras.mode;
+      _gpOfferCardByMode = (offer && offer.byMode) ? offer.byMode : null;
     };
     _gpOfferExtraRows = [];
     _gpOfferExtraMode = '';
@@ -14089,6 +14250,7 @@ function _mountGearPackWidgetInner(slotEl, props) {
           _gpEnsureOfferSlot = null;
           _gpOfferCardRows = [];
           _gpOfferCardMode = '';
+          _gpOfferCardByMode = null;
         }
       }
     } catch (_) {}
