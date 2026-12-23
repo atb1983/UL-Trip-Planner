@@ -27018,14 +27018,26 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       innerHTML: '',
       querySelector: (sel) => (sel === '.gp-group' ? newGroup : null),
     });
+    const packAttrs = {};
+    const packClasses = new Set();
     const packBtn = {
-      getAttribute: (a) => (a === 'data-gp-pack-cat' ? 'Clothing' : null),
+      disabled: false,
+      textContent: 'Pack all',
+      getAttribute: (a) => (a === 'data-gp-pack-cat' ? 'Clothing' : (packAttrs[a] || null)),
+      setAttribute: (k, v) => { packAttrs[k] = String(v); },
+      removeAttribute: (k) => { delete packAttrs[k]; },
+      classList: { add: (c) => packClasses.add(c), remove: (c) => packClasses.delete(c), contains: (c) => packClasses.has(c) },
       closest: (sel) => (sel === '.gp-group' ? oldGroup : null),
     };
     slot._card.fire('click', {
       preventDefault() {}, stopPropagation() {},
       target: { closest: (sel) => (sel === '.gp-pack-btn[data-gp-pack-cat]' ? packBtn : null) },
     });
+    t.assert(packBtn.disabled === true && packAttrs['aria-busy'] === 'true'
+      && packClasses.has('is-applying')
+      && packBtn.textContent === 'Packing\u2026',
+      'the group Pack all button shows a busy spinner before the category write');
+    for (let drain = 0; drain < 4 && frames.length; drain++) frames.shift()();
     const checklistNow = JSON.parse(sb.storage['td_gear_checklist']);
     t.assert(checklistNow['Rain Shell'] === true, 'the category write lands on the click');
     t.assert(builtCalls.length === 1 && builtCalls[0].categories.length === 1

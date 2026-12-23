@@ -508,6 +508,7 @@ function injectGearPackEditModalStyles(doc) {
     // card ends.
     + '.gp-em-foot .gw-progress-card>.gw-pp-actions,.gp-em-foot .gw-progress-card>.gp-em-foot-export,.gp-em-foot .gw-progress-card>.gw-confirm-wrap{justify-self:end;align-self:center;} ' +
     '.gp-em-foot .gw-pp-col{min-width:0;display:flex;flex-direction:column;gap:4px;} .gp-em-foot .gw-pp-track{height:5px;width:100%;} .gp-em-foot .gw-pp-status{font-size:11px;} .gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:0;max-width:100%;width:fit-content;} .gp-em-foot .gw-confirm-subtext{display:none;} .gp-em-foot .gw-confirm-btn{min-height:44px;white-space:normal;padding:8px 14px;max-width:100%;width:fit-content;flex:0 0 auto;} .gp-em-foot .gw-confirm-lbl{white-space:nowrap;overflow-wrap:normal;word-break:normal;} .gp-em-foot .gw-pack-btn{min-height:44px;} ' +
+    '.gp-em-foot .gw-pack-btn.is-applying{cursor:progress;opacity:.85;} .gp-em-foot .gw-pack-btn.is-applying::before{content:"";display:inline-block;width:11px;height:11px;margin-right:6px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:gp-em-spin 0.8s linear infinite;} @keyframes gp-em-spin{to{transform:rotate(360deg);}} @media (prefers-reduced-motion:reduce){.gp-em-foot .gw-pack-btn.is-applying::before{animation:none;}} ' +
     /* THE ACTIONS ROW IS ONE ROW, and always was meant to be: `.gw-pp-actions` had
        NO base rule at all, so its four buttons were inline-blocks that wrapped the
        moment their labels stopped fitting — which is why the footer changed shape
@@ -2177,8 +2178,43 @@ function renderGearPackEditFooter(footEl, context) {
     if (!button || !button.addEventListener) return;
     button.addEventListener('click', function (event) {
       if (event && event.stopPropagation) event.stopPropagation();
-      try { handler(); } catch (_) {}
+      try { handler(button, event); } catch (_) {}
     });
+  }
+  // Paint-first busy state for the two BULK footer presses (Pack All / Unpack
+  // All): show a spinner + label, give the browser a frame, then do the write.
+  function setFootBusy(btn, busy, label) {
+    if (!btn) return;
+    try {
+      if (busy) {
+        if (btn._gpFootBusy) return;
+        btn._gpFootBusy = true;
+        try { btn._gpPrevFootDisabled = !!btn.disabled; btn.disabled = true; } catch (_) {}
+        try { if (typeof btn.innerHTML === 'string') btn._gpPrevFootHtml = btn.innerHTML; } catch (_) {}
+        try { if (typeof btn.textContent === 'string' && label) btn.textContent = label; } catch (_) {}
+        try {
+          if (btn.classList) { btn.classList.add('gp-busy-btn'); btn.classList.add('is-applying'); }
+          if (btn.setAttribute) { btn.setAttribute('aria-busy', 'true'); btn.setAttribute('aria-disabled', 'true'); }
+        } catch (_) {}
+      } else if (btn._gpFootBusy) {
+        btn._gpFootBusy = false;
+        try { btn.disabled = !!btn._gpPrevFootDisabled; delete btn._gpPrevFootDisabled; } catch (_) {}
+        try { if (typeof btn._gpPrevFootHtml === 'string') { btn.innerHTML = btn._gpPrevFootHtml; delete btn._gpPrevFootHtml; } } catch (_) {}
+        try {
+          if (btn.classList) { btn.classList.remove('gp-busy-btn'); btn.classList.remove('is-applying'); }
+          if (btn.removeAttribute) { btn.removeAttribute('aria-busy'); btn.removeAttribute('aria-disabled'); }
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+  function afterFootPaint(fn) {
+    var w = (typeof window !== 'undefined') ? window : null;
+    if (!w || typeof w.requestAnimationFrame !== 'function') { fn(); return; }
+    try {
+      w.requestAnimationFrame(function () {
+        try { w.requestAnimationFrame(fn); } catch (_) { fn(); }
+      });
+    } catch (_) { fn(); }
   }
   // ── ONE EXPORT PILL, THREE SUBJECTS ──────────────────────────────────────
   // How to Pack prints the Load Map, Summary prints the trip summary, and Dead
@@ -2497,7 +2533,8 @@ function renderGearPackEditFooter(footEl, context) {
     } catch (_) { /* not a plan line */ }
     return false;
   }
-  bind('[data-gw-pack-all]', function () {
+  bind('[data-gw-pack-all]', function (btn) {
+    if (btn && btn._gpFootBusy) return;
     // …AND PACK ALL NEVER TOUCHES THE PLAN (user request 2026-12-12). The plan's
     // rows are a mirror of the planner card, so a bulk press must not turn them
     // into checklist rows — the same rule the single row follows: there is
@@ -2507,18 +2544,33 @@ function renderGearPackEditFooter(footEl, context) {
       if (isPlanLineName(visibleNames[pn])) continue;
       toPack.push(visibleNames[pn]);
     }
-    // A host that repainted the list in place returns `true` and refreshes the
-    // footer/side column itself; only an unhandled press repaints the canvas.
-    var handled = false;
-    if (typeof context.onPackAll === 'function') handled = context.onPackAll(toPack) === true;
-    if (!handled) refresh();
+    setFootBusy(btn, true, t('widget.gearpack.packingAll', 'Packing\u2026'));
+    afterFootPaint(function () {
+      try {
+        // A host that repainted the list in place returns `true` and refreshes the
+        // footer/side column itself; only an unhandled press repaints the canvas.
+        var handled = false;
+        if (typeof context.onPackAll === 'function') handled = context.onPackAll(toPack) === true;
+        if (!handled) refresh();
+      } finally {
+        setFootBusy(btn, false);
+      }
+    });
   });
-  bind('[data-gw-unpack-all]', function () {
-    // A host that repainted the list in place returns `true` and refreshes the
-    // footer/side column itself; only an unhandled press repaints the canvas.
-    var handled = false;
-    if (typeof context.onUnpackAll === 'function') handled = context.onUnpackAll() === true;
-    if (!handled) refresh();
+  bind('[data-gw-unpack-all]', function (btn) {
+    if (btn && btn._gpFootBusy) return;
+    setFootBusy(btn, true, t('widget.gearpack.unpackingAll', 'Unpacking\u2026'));
+    afterFootPaint(function () {
+      try {
+        // A host that repainted the list in place returns `true` and refreshes the
+        // footer/side column itself; only an unhandled press repaints the canvas.
+        var handled = false;
+        if (typeof context.onUnpackAll === 'function') handled = context.onUnpackAll() === true;
+        if (!handled) refresh();
+      } finally {
+        setFootBusy(btn, false);
+      }
+    });
   });
   bind('[data-gw-confirm]', function () {
     // No empty-pack gate: the pack is optional, so an empty checklist confirms
