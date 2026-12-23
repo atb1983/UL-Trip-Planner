@@ -388,6 +388,35 @@ html[data-render-mode="flat"] .hnp-section {
   background-color: rgba(24, 30, 42, 0.96) !important;
 }
 
+/* Consistent widget surfaces: keep the top tint accent (::before), flatten the card bg. */
+html[data-render-mode="flat"] .widget,
+html[data-render-mode="flat"] .mini-widget {
+  background-color: #171d2a !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Flat hero backgrounds (keep content readable, no gradient washes). */
+html[data-render-mode="flat"] [class*="hero"] {
+  background-color: #171d2a !important;
+  background-image: none !important;
+}
+html[data-render-mode="flat"] [class*="hero"]::before,
+html[data-render-mode="flat"] [class*="hero"]::after {
+  background-image: none !important;
+}
+
+/* Full modal/panel surfaces: solid, consistent background. */
+html[data-render-mode="flat"] .modal,
+html[data-render-mode="flat"] .dialog,
+html[data-render-mode="flat"] .rail-sheet-panel,
+html[data-render-mode="flat"] .insp-subpanel-panel,
+html[data-render-mode="flat"] .shell-panel,
+html[data-render-mode="flat"] .panel {
+  background-color: rgba(15, 20, 30, 0.96) !important;
+}
+
 /* Keep decorative surfaces neutral; accent remains via --accent/text/borders. */
 html[data-render-mode="flat"] .card,
 html[data-render-mode="flat"] .widget,
