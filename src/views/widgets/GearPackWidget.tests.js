@@ -27251,6 +27251,88 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the press writes the exact list the sheet named (wrote ' + written.length + ', listed ' + listed.length + ')');
   });
 
+  await tester.group('each offered list already includes that mode\u2019s own card extras (2026-12-23)', (t) => {
+    // User report 2026-12-23: the card drew 21 rows (Backpack Naturehike - Rain
+    // Cover, \u2728 Optional, was row 21) while the sheet's Recommended option
+    // said "Add 20 recommended gear rows" and its preview left the rain cover
+    // out. The sheet offers BOTH lists while the card paints one mode, and the
+    // list for the mode not on screen was missing that mode's own extras.
+    const CLOSET = [
+      { name: 'Backpack Aonijie 18 L', category: 'Backpack', subcategory: 'Backpack>Pack', weight: 330, bestForTemp: 'any' },
+      { name: 'Backpack Naturehike - Rain Cover', category: 'Backpack', subcategory: 'Backpack>Waterproof Cover', weight: 30, bestForTemp: 'any' },
+      { name: 'Running T-shirt Yellow Merino', category: 'Clothing', subcategory: 'Clothing>Active Layer', weight: 113, bestForTemp: '5-8' },
+      { name: 'Pants Black', category: 'Clothing', subcategory: 'Clothing>Bottoms', weight: 200, bestForTemp: '5-8' },
+      { name: 'Shoes', category: 'Clothing', subcategory: 'Clothing>Shoes', weight: 250, bestForTemp: 'any' },
+      { name: 'Socks', category: 'Clothing', subcategory: 'Clothing>Socks', weight: 33, bestForTemp: '5-8' },
+      { name: 'Windbreaker Blue', category: 'Clothing', subcategory: 'Clothing>Shell', weight: 120, bestForTemp: '5-8' },
+      { name: 'Fleece', category: 'Clothing', subcategory: 'Clothing>Static', weight: 180, bestForTemp: '5-8' },
+      { name: 'Thin Gloves', category: 'Clothing', subcategory: 'Clothing>Gloves', weight: 21, bestForTemp: '5-8' },
+      { name: 'Blue Neck Warmer Merino', category: 'Clothing', subcategory: 'Clothing>Neck', weight: 54, bestForTemp: '5-8' },
+      { name: 'Hat', category: 'Clothing', subcategory: 'Clothing>Head', weight: 40, bestForTemp: '5-8' },
+      { name: 'Water Filter System', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Filter', weight: 81, bestForTemp: 'any' },
+      { name: 'Water Pouch 250ml', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Bottle', weight: 16, bestForTemp: 'any' },
+      { name: 'Watch Garmin 255', category: 'Essentials', subcategory: 'Essentials>Navigation', weight: 49, bestForTemp: 'any' },
+      { name: 'Emergency Whistle Black', category: 'Essentials', subcategory: 'Essentials>First Aid', weight: 19, bestForTemp: 'any' },
+      { name: 'Suction tool', category: 'Essentials', subcategory: 'Essentials>Repair', weight: 12, bestForTemp: 'any' },
+      { name: 'Lips sunprotection bar', category: 'Essentials', subcategory: 'Essentials>Sun Protection', weight: 14, bestForTemp: 'any' },
+      { name: 'Titanium Shovel Spade Toilet', category: 'Other', subcategory: 'Other>Hygiene', weight: 17, bestForTemp: 'any' },
+    ];
+    const RAIN = 'Backpack Naturehike - Rain Cover';
+    const decode = (s) => String(s).replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    const mount = (strategy) => {
+      const storage = {
+        'td_gear_pack_strategy': strategy,
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 7, activity: 'walking', nights: 0 }),
+        'td_weather_current': JSON.stringify({ temp: 6, feels_like: 5, weather: [{ main: 'Clouds' }], wind: { speed: 12 }, rain: { '1h': 0 } }),
+        'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 5, max: 7 } }], hourly: [] }),
+      };
+      const sb = buildSandbox({ gear: CLOSET.map((c) => Object.assign({}, c)), storage });
+      sb.sandbox.window.__userIdentity = { isDeveloper: true };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      const html = String(slot._innerHTML);
+      const lists = {};
+      const counts = {};
+      for (const mode of ['recommended', 'ultralight']) {
+        const at = html.indexOf('id="gp-af-dev-list-' + mode + '"');
+        const block = at === -1 ? '' : html.slice(at, html.indexOf('</ol>', at));
+        lists[mode] = [...block.matchAll(/class="gp-af-dev-name">([^<]*)</g)].map((m) => decode(m[1]));
+        counts[mode] = Number((html.match(new RegExp('Add (\\d+) ' + mode + ' gear rows')) || [])[1]);
+      }
+      const drawn = [...html.matchAll(/class="gp-item gp-item-rec[^"]*" data-gp-item="([^"]*)"/g)].map((m) => decode(m[1]));
+      return { sb, html, lists, counts, drawn };
+    };
+    for (const cardMode of ['recommended', 'ultralight']) {
+      const card = mount(cardMode);
+      for (const mode of ['recommended', 'ultralight']) {
+        t.assert(card.lists[mode].indexOf(RAIN) !== -1,
+          cardMode + ' card, ' + mode + ' preview names the rain cover (listed: '
+            + JSON.stringify(card.lists[mode]) + ')');
+        t.assert(card.counts[mode] === card.lists[mode].length,
+          cardMode + ' card, ' + mode + ' count is the list\u2019s own (promised '
+            + card.counts[mode] + ', listed ' + card.lists[mode].length + ')');
+      }
+      if (cardMode === 'recommended') {
+        t.assert(card.drawn.length > 0, 'precondition: the card draws recommended rows');
+        const missing = card.drawn.filter((n) => card.lists.recommended.indexOf(n) === -1);
+        t.assert(missing.length === 0,
+          'every recommended row the card draws is in its own offer list (missing: '
+            + JSON.stringify(missing) + ')');
+      }
+      // The press of the OTHER mode writes the exact list its preview names.
+      const other = cardMode === 'recommended' ? 'ultralight' : 'recommended';
+      card.sb.sandbox._gpSwitchModeWithList(other);
+      const written = Object.keys(JSON.parse(card.sb.storage['td_gear_checklist'] || '{}'));
+      t.assert(written.indexOf(RAIN) !== -1,
+        'pressing the ' + other + ' list from the ' + cardMode + ' card writes the rain cover it names');
+      t.assert(written.length === card.lists[other].length,
+        'and the press writes the exact ' + other + ' list (wrote ' + written.length
+          + ', listed ' + card.lists[other].length + ')');
+    }
+  });
+
   return tester.report();
 }
 
