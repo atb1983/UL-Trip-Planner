@@ -198,7 +198,7 @@
   /* Alarms popover: same surface as the network popover (moved to body
      with fixed positioning — footer is overflow:hidden). */
   .footer-alarms-popover {
-    width: 280px !important;
+    width: 300px !important;
     padding: 12px 14px !important;
     border-radius: 10px !important;
     background: #0f172a !important;
@@ -216,16 +216,22 @@
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 8px !important;
-    margin-bottom: 8px !important;
+    gap: 10px !important;
+    margin-bottom: 2px !important;
     font-weight: 800 !important;
-    letter-spacing: 0.4px !important;
+    letter-spacing: 0.2px !important;
+  }
+  .footer-alarms-title {
+    font-size: 12px !important;
+    color: #f8fafc !important;
   }
   .footer-alarms-sec {
     display: flex !important;
     flex-direction: column !important;
-    gap: 6px !important;
-    margin-bottom: 10px !important;
+    gap: 8px !important;
+    margin-bottom: 12px !important;
+    padding-top: 10px !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
   }
   .footer-alarms-sec:last-child { margin-bottom: 0 !important; }
   .footer-alarms-sec-label {
@@ -246,12 +252,32 @@
     gap: 6px !important;
     flex-wrap: wrap !important;
   }
+  .footer-alarms-row--stack {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+  .footer-alarms-row--timers {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  .footer-alarms-row--stopwatch {
+    justify-content: space-between !important;
+    gap: 10px !important;
+    flex-wrap: nowrap !important;
+  }
+  .footer-alarms-sw-actions {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-shrink: 0 !important;
+  }
   .footer-alarms-chip,
   .footer-alarms-toggle {
     display: inline-flex !important;
     align-items: center !important;
     gap: 5px !important;
-    padding: 5px 9px !important;
+    padding: 7px 10px !important;
     border-radius: 8px !important;
     border: 1px solid rgba(255, 255, 255, 0.12) !important;
     background: rgba(255, 255, 255, 0.05) !important;
@@ -259,6 +285,42 @@
     font-size: 10px !important;
     font-weight: 700 !important;
     cursor: pointer !important;
+    min-height: 32px !important;
+  }
+  .footer-alarms-toggle {
+    width: 100% !important;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+  }
+  .footer-alarms-toggle-ico {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 16px !important;
+    flex-shrink: 0 !important;
+    opacity: 0.9 !important;
+  }
+  .footer-alarms-toggle-label { flex: 1 1 auto !important; text-align: left !important; }
+  .footer-alarms-toggle-state {
+    width: 28px !important;
+    height: 16px !important;
+    border-radius: 999px !important;
+    background: rgba(148, 163, 184, 0.35) !important;
+    border: 1px solid rgba(255,255,255,0.12) !important;
+    position: relative !important;
+    flex-shrink: 0 !important;
+    transition: background 0.15s ease !important;
+  }
+  .footer-alarms-toggle-state::after {
+    content: "" !important;
+    position: absolute !important;
+    top: 2px !important;
+    left: 2px !important;
+    width: 10px !important;
+    height: 10px !important;
+    border-radius: 50% !important;
+    background: rgba(248, 250, 252, 0.9) !important;
+    transition: transform 0.15s ease !important;
   }
   .footer-alarms-chip:hover,
   .footer-alarms-toggle:hover { background: rgba(255, 255, 255, 0.1) !important; }
@@ -268,24 +330,48 @@
     outline-offset: 2px !important;
   }
   .footer-alarms-toggle[aria-pressed="true"] {
-    border-color: rgba(45, 212, 191, 0.6) !important;
-    color: #5eead4 !important;
+    border-color: rgba(45, 212, 191, 0.45) !important;
+    background: rgba(45, 212, 191, 0.1) !important;
+    color: #ccfbf1 !important;
+  }
+  .footer-alarms-toggle[aria-pressed="true"] .footer-alarms-toggle-state {
+    background: rgba(45, 212, 191, 0.75) !important;
+  }
+  .footer-alarms-toggle[aria-pressed="true"] .footer-alarms-toggle-state::after {
+    transform: translateX(12px) !important;
   }
   /* The RUNNING quick timer's chip keeps its selected state (user report:
      "quick timers don't seem to remain selected when I have one active").
      Pressing it again cancels, so the chip is also the timer's off switch. */
+  .footer-alarms-chip {
+    justify-content: center !important;
+  }
+  .footer-alarms-chip--action { min-width: 56px !important; }
+  .footer-alarms-chip--muted { color: rgba(203, 213, 225, 0.9) !important; }
   .footer-alarms-chip[aria-pressed="true"] {
     border-color: rgba(45, 212, 191, 0.6) !important;
     background: rgba(45, 212, 191, 0.16) !important;
     color: #5eead4 !important;
   }
   .footer-alarms-sw-readout {
-    font-family: var(--font-mono, monospace) !important;
-    font-size: 13px !important;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace) !important;
+    font-size: 18px !important;
     font-weight: 800 !important;
     letter-spacing: 0.5px !important;
+    color: #f8fafc !important;
+    min-width: 64px !important;
+    line-height: 1 !important;
   }
-  .footer-alarms-status { color: rgba(148, 163, 184, 0.95) !important; font-size: 10px !important; }
+  .footer-alarms-status {
+    color: rgba(148, 163, 184, 0.95) !important;
+    font-size: 9px !important;
+    font-weight: 700 !important;
+    padding: 3px 8px !important;
+    border-radius: 999px !important;
+    background: rgba(255,255,255,0.05) !important;
+    border: 1px solid rgba(255,255,255,0.08) !important;
+    white-space: nowrap !important;
+  }
 
   @media (max-width: 760px) {
     #shell-footer .footer-datetime {

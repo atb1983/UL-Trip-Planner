@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "ce2313c91b4d6ba1",
+      "dest": "dafd1f8cfdfe54e4",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -168,9 +168,9 @@
         "src/shell/AppEventBus.mjs": "81d5b2718527c5f0",
         "src/shell/InspectorSlot.mjs": "0d737fe72df52502",
         "src/shell/TripDialedBridge.mjs": "a965d19688145770",
-        "src/shell/chrome/ChromeMounts.mjs": "1c81c933f822939f",
+        "src/shell/chrome/ChromeMounts.mjs": "34d2f53a2a26b0fb",
         "src/shell/chrome/CommandPalette.mjs": "8c7a2be1ccbc703a",
-        "src/shell/chrome/Footer.html": "949d5340dc5a1ec0",
+        "src/shell/chrome/Footer.html": "51612da6e1e6cd6e",
         "src/shell/chrome/MobileBar.mjs": "ab63fd7934d1d1c5",
         "src/shell/chrome/OfflineBlockedModal.mjs": "9a2bab935fe534b3",
         "src/shell/chrome/OfflineGate.mjs": "397bf14ba2437b36",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "979dbab397847a80",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "03c1de3720a174b2",
+        "src/utils/ver.html": "68713b1e58f7ba4c",
         "src/views/ActiveTripView.html": "e5e97a56f3461a5a",
         "src/views/ActiveTripView.mjs": "7556a4be4695cebd",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "2211f9ddbe582e87",
+      "dest": "6c9ff73a85b70165",
       "inputs": {
         "src/views/Landing.html": "645011295865cd9d"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "4b7353a6bfa8c7cd",
+      "dest": "ce4d5fe6ae05655c",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"
