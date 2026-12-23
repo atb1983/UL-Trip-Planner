@@ -770,26 +770,28 @@
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 8px !important;
-    margin-bottom: 8px !important;
+    gap: 10px !important;
+    margin-bottom: 10px !important;
   }
 
   .footer-net-pop-title {
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 800 !important;
-    letter-spacing: 0.3px !important;
-    color: rgba(248, 250, 252, 0.9) !important;
+    letter-spacing: 0.2px !important;
+    color: #f8fafc !important;
   }
 
   .footer-net-pop-state {
     font-size: 9px !important;
     font-weight: 800 !important;
-    letter-spacing: 0.5px !important;
+    letter-spacing: 0.4px !important;
     text-transform: uppercase !important;
-    padding: 2px 8px !important;
-    border-radius: 8px !important;
+    padding: 3px 8px !important;
+    border-radius: 999px !important;
     background: color-mix(in srgb, var(--palette-success, #2ecc71) 14%, transparent) !important;
     color: var(--palette-success, #2ecc71) !important;
+    border: 1px solid color-mix(in srgb, var(--palette-success, #2ecc71) 22%, transparent) !important;
+    white-space: nowrap !important;
   }
 
   .footer-net-pop-state[data-net-state="degraded"] {
@@ -809,22 +811,27 @@
 
   .footer-net-pop-grid {
     display: grid !important;
-    grid-template-columns: auto 1fr !important;
-    gap: 4px 10px !important;
+    grid-template-columns: minmax(96px, auto) 1fr !important;
+    gap: 8px 12px !important;
     margin: 0 !important;
+    padding: 10px 0 !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
   }
 
   .footer-net-pop-grid dt {
-    color: rgba(248, 250, 252, 0.45) !important;
+    color: rgba(148, 163, 184, 0.9) !important;
     font-weight: 600 !important;
+    font-size: 10px !important;
   }
 
   .footer-net-pop-grid dd {
     margin: 0 !important;
     text-align: right !important;
     font-weight: 700 !important;
-    color: rgba(248, 250, 252, 0.85) !important;
+    color: rgba(248, 250, 252, 0.92) !important;
     word-break: break-word !important;
+    font-size: 10px !important;
   }
 
   .footer-net-pop-grid dd[data-net-sync] {
@@ -849,21 +856,22 @@
   .footer-gps-live-cell {
     display: flex !important;
     flex-direction: column !important;
-    gap: 2px !important;
-    padding: 8px 10px !important;
+    gap: 4px !important;
+    padding: 10px 12px !important;
     border-radius: 10px !important;
     border: 1px solid rgba(148, 163, 184, 0.16) !important;
-    background: rgba(255, 255, 255, 0.03) !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    min-width: 0 !important;
   }
   .footer-gps-k {
     font-size: 9px !important;
     font-weight: 800 !important;
-    letter-spacing: 0.5px !important;
+    letter-spacing: 0.6px !important;
     text-transform: uppercase !important;
-    color: rgba(248, 250, 252, 0.45) !important;
+    color: rgba(148, 163, 184, 0.9) !important;
   }
   .footer-gps-v {
-    font-size: 16px !important;
+    font-size: 18px !important;
     font-weight: 800 !important;
     /* The emoji families are named LAST in every chrome stack: this element
        sets its own family, so it cannot inherit the body's, and a missing
@@ -872,10 +880,11 @@
     font-variant-numeric: tabular-nums !important;
     color: var(--accent, #06b6d4) !important;
     white-space: nowrap !important;
+    line-height: 1.1 !important;
   }
   .footer-gps-desc {
     margin: 10px 0 0 !important;
-    font: 500 12px/1.45 'Inter', sans-serif !important;
+    font: 500 10px/1.5 'Inter', sans-serif !important;
     color: var(--text-tertiary, #94a3b8) !important;
   }
   .footer-gps-actions {
