@@ -3340,12 +3340,32 @@ function globalMountDashboardView(canvasEl, props) {
     return false;
   }
 
+  // Loading state for the hero CTAs: the shell swaps the whole canvas for the
+  // designer or active trip, so the button that was pressed disappears with
+  // the old view. Mark it busy (spinner + repeat-click lock) before the swap.
+  function _setDashCtaBusy(btn, busy) {
+    if (!btn) return;
+    try {
+      if (busy) {
+        if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-busy', 'true');
+      } else if (typeof btn.removeAttribute === 'function') {
+        btn.removeAttribute('aria-busy');
+      } else if (typeof btn.setAttribute === 'function') {
+        btn.setAttribute('aria-busy', 'false');
+      }
+    } catch (_) { /* decorative state — never block navigation */ }
+  }
+
   // `opts.sfx` lets a caller that DISCARDED something on the way hear that
   // instead of the create sound — two sounds at once read as noise, and the
   // discard is the event the user just confirmed.
   function startNewTrip(opts) {
+    if (planCta && typeof planCta.getAttribute === 'function' &&
+        planCta.getAttribute('aria-busy') === 'true') return;
+    _setDashCtaBusy(planCta, true);
     clearCompletedTripBeforeNewTrip();
     var changed = false;
+    var mounted = false;
     if (typeof window !== 'undefined' && window.globalShellMode &&
         typeof window.globalShellMode.set === 'function') {
       try { changed = window.globalShellMode.set('designing'); } catch (e) {
@@ -3356,8 +3376,15 @@ function globalMountDashboardView(canvasEl, props) {
     }
     if (!changed && typeof window !== 'undefined' &&
         typeof window.globalMountTripDesignerView === 'function') {
-      window.globalMountTripDesignerView(canvasEl);
+      try {
+        window.globalMountTripDesignerView(canvasEl);
+        mounted = true;
+      } catch (e) {
+        _setDashCtaBusy(planCta, false);
+        throw e;
+      }
     }
+    if (!changed && !mounted) _setDashCtaBusy(planCta, false);
     _playSfx((opts && opts.sfx) || 'create');
   }
 
@@ -3461,12 +3488,20 @@ function globalMountDashboardView(canvasEl, props) {
   const resumeCta2 = heroRoot.querySelector('#dashboard-btn-resume-trip');
   if (resumeCta2 && typeof resumeCta2.addEventListener === 'function') {
     resumeCta2.addEventListener('click', function () {
+      if (typeof resumeCta2.getAttribute === 'function' &&
+          resumeCta2.getAttribute('aria-busy') === 'true') return;
+      _setDashCtaBusy(resumeCta2, true);
       try {
         if (typeof window !== 'undefined' && window.globalShellMode &&
             typeof window.globalShellMode.set === 'function') {
-          window.globalShellMode.set('deployed');
+          var changed = window.globalShellMode.set('deployed');
+          if (changed === false) _setDashCtaBusy(resumeCta2, false);
+        } else {
+          _setDashCtaBusy(resumeCta2, false);
         }
-      } catch (_) { /* best-effort */ }
+      } catch (_) {
+        _setDashCtaBusy(resumeCta2, false);
+      }
     });
   }
   // ── P2.8: Wire Resume Draft + Import CSV click handlers ──────────────────────

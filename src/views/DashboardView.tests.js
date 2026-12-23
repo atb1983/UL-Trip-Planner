@@ -3412,9 +3412,59 @@ async function runTests() {
         'the helper collapses the bar');
       t.assert(sb.canvas.querySelector('#dashboard-filters-ctrl').getAttribute('aria-expanded') === 'false',
         'the helper keeps aria-expanded in sync');
-      t.assert(sb.sandbox.window.localStorage.getItem('td_filtersBarExpanded') === 'false',
-        'the helper persists the collapsed state');
+          t.assert(sb.sandbox.window.localStorage.getItem('td_filtersBarExpanded') === 'false',
+      'the helper persists the collapsed state');
     }
+  });
+
+  // Group 41 — heavy hero CTA loading indicator: busy state + repeat-click lock.
+  await tester.group('Hero CTAs show aria-busy while heavy view swaps run', (t) => {
+    const i18n = minimalI18nDict();
+
+    const resumeModes = [];
+    const sbR = buildSandbox({ dateHour: 10, overrides: {
+      i18nDict: i18n,
+      shellMode: { set: function (m) { resumeModes.push(m); return true; }, onChange() {} },
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbR.sandbox);
+    sbR.sandbox.window.globalMountDashboardView(sbR.canvas);
+    const resumeBtn = sbR.canvas.querySelector('#dashboard-btn-resume-trip');
+    resumeBtn.dispatchEvent(new sbR.sandbox.window.Event('click', { bubbles: true }));
+    t.assert(resumeBtn.getAttribute('aria-busy') === 'true',
+      'Resume Trip marks itself busy while switching to deployed mode');
+    t.assert(resumeModes.indexOf('deployed') !== -1,
+      'Resume Trip still requests the deployed mode');
+    resumeBtn.dispatchEvent(new sbR.sandbox.window.Event('click', { bubbles: true }));
+    t.assert(resumeModes.filter(function (m) { return m === 'deployed'; }).length === 1,
+      'Resume Trip ignores repeat clicks while busy');
+
+    const planModes = [];
+    const sbP = buildSandbox({ dateHour: 10, overrides: {
+      i18nDict: i18n,
+      shellMode: { set: function (m) { planModes.push(m); return true; }, onChange() {} },
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbP.sandbox);
+    sbP.sandbox.window.globalMountDashboardView(sbP.canvas);
+    const planBtn = sbP.canvas.querySelector('#dashboard-btn-plan-new');
+    planBtn.dispatchEvent(new sbP.sandbox.window.Event('click', { bubbles: true }));
+    t.assert(planBtn.getAttribute('aria-busy') === 'true',
+      'Plan New Trip marks itself busy while switching to designing mode');
+    t.assert(planModes.indexOf('designing') !== -1,
+      'Plan New Trip still requests the designing mode');
+    planBtn.dispatchEvent(new sbP.sandbox.window.Event('click', { bubbles: true }));
+    t.assert(planModes.filter(function (m) { return m === 'designing'; }).length === 1,
+      'Plan New Trip ignores repeat clicks while busy');
+
+    const sbF = buildSandbox({ dateHour: 10, overrides: {
+      i18nDict: i18n,
+      shellMode: { set: function () { return false; }, onChange() {} },
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbF.sandbox);
+    sbF.sandbox.window.globalMountDashboardView(sbF.canvas);
+    const planBtnF = sbF.canvas.querySelector('#dashboard-btn-plan-new');
+    planBtnF.dispatchEvent(new sbF.sandbox.window.Event('click', { bubbles: true }));
+    t.assert(planBtnF.getAttribute('aria-busy') !== 'true',
+      'Plan New Trip clears busy when no view swap is pending');
   });
 
   return tester.report();

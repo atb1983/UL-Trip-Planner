@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "503e503a25a97d8f",
+      "dest": "6c717c06576dda7b",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -235,16 +235,16 @@
         "src/utils/UiKit.html": "979dbab397847a80",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "04118cd6232183ae",
+        "src/utils/ver.html": "5e3c4aae32a49d69",
         "src/views/ActiveTripView.html": "deb7791e9f0624d1",
         "src/views/ActiveTripView.mjs": "d6933cea4394063b",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
-        "src/views/DashboardView.html": "fda8fbf77602e679",
-        "src/views/DashboardView.mjs": "975d0e7c0811323f",
+        "src/views/DashboardView.html": "2a19d69348c3b92e",
+        "src/views/DashboardView.mjs": "bd6c160d579d84b0",
         "src/views/EnvironmentView.html": "dbb643fa5ac1012a",
         "src/views/JournalView.html": "0ff491c7e691fe70",
         "src/views/PackingView.html": "441112ead5402d17",
-        "src/views/TripDesignerView.html": "de1a7bc89e1bf7ee",
+        "src/views/TripDesignerView.html": "daa20d6754c69dcb",
         "src/views/active-trip/calculations.mjs": "d4bfa6f6f7ffd786",
         "src/views/active-trip/state.mjs": "57f39c96a5f6362c",
         "src/views/index-shell.html": "a9c7546e232a624c",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "124613e1a254e723",
+      "dest": "78e7f9d5e5c78e87",
       "inputs": {
         "src/views/Landing.html": "645011295865cd9d"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "d04992f440b95121",
+      "dest": "1c41521695a2cb9a",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"

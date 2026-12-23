@@ -263,9 +263,28 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
   }
   // CREATE TRIP — P3.2: stores a trip draft + shows success toast.
   var _tdCreateBusy = false;
+  var _tdSetCreateBusy = function (busy) {
+    var selectors = ['#td-btn-deploy-sticky', '#td-btn-create'];
+    for (var i = 0; i < selectors.length; i++) {
+      var btn = null;
+      try { btn = canvasEl.querySelector(selectors[i]); } catch (_) { btn = null; }
+      if (!btn) continue;
+      try {
+        if (busy) {
+          if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-busy', 'true');
+        } else if (typeof btn.removeAttribute === 'function') {
+          btn.removeAttribute('aria-busy');
+        } else if (typeof btn.setAttribute === 'function') {
+          btn.setAttribute('aria-busy', 'false');
+        }
+      } catch (_) { /* best-effort — the busy flag still blocks repeats */ }
+    }
+  };
   var createHandler = async function () {
     const state = tdGetState();
     if (!tdAllRequiredComplete(state) || _tdCreateBusy) return; // disabled guard
+    _tdCreateBusy = true;
+    _tdSetCreateBusy(true);
     // A trip created NOW starts from the conditions it will actually meet (user
     // request 2026-11: "if the user creates trips we should refresh the forecast
     // automatically, then cache it"). The card's Stale chip and the per-place
@@ -487,6 +506,8 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
             '\u23F0 Pick a start date and time in the future — a trip can\'t start in the past.'), 'warning');
         } catch (_) {}
       }
+      _tdCreateBusy = false;
+      _tdSetCreateBusy(false);
       return;
     }
     // Fresh-trip reset (user request): a NEW trip starts with nothing the
@@ -1074,6 +1095,8 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
             'Not saved — storage full. Free up space and try again.'), 'error');
         } catch (_) {}
       }
+      _tdCreateBusy = false;
+      _tdSetCreateBusy(false);
       return; // do NOT flip to deployed — nothing was saved
     }
     // Show success / status toast if available.
@@ -1139,9 +1162,15 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
       }
     } catch (_) { /* silent when audio is unavailable */ }
     // Flip to deployed mode (cyan).
+    var _tdDeployBusyStuck = true;
     if (typeof window !== 'undefined' && window.globalShellMode &&
         typeof window.globalShellMode.set === 'function') {
-      try { window.globalShellMode.set('deployed'); } catch (_) {}
+      try {
+        // A false return means the mode did not change (or no shell exists),
+        // so the button stays in the DOM — release its busy state instead of
+        // leaving a spinner behind. A successful flip replaces the view.
+        _tdDeployBusyStuck = (window.globalShellMode.set('deployed') === false);
+      } catch (_) {}
     }
     // Announce the write (at:draft_saved) — the ONE seam for "the deployed
     // draft changed on THIS tab". `localStorage` fires `storage` only in OTHER
@@ -1166,6 +1195,10 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           durationDays: state.durationDays
         });
       } catch (_) { /* never let the announcement break the deploy it describes */ }
+    }
+    if (_tdDeployBusyStuck) {
+      _tdCreateBusy = false;
+      _tdSetCreateBusy(false);
     }
   };
 
