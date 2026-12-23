@@ -2952,7 +2952,7 @@ var AT_CANVAS_TEMPLATE =
     // "back": it opens the plan, and nothing is being returned to. Two arrows
     // side by side read as two backs, so the arrow belongs to the badge that
     // actually goes back (user request: "is there a way to improve the ui ux").
-    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" data-i18n-aria-label="at.nav.backDesignerAria" aria-label="Back to Trip Designer" data-i18n="at.nav.backDesigner">Trip Designer</button>' +
+    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" data-i18n-aria-label="at.nav.backDesignerAria" aria-label="Back to Trip Designer" data-i18n="at.nav.backDesigner">Trip Designer →</button>' +
     '<div class="at-canvas-title-group">' +
       // A LABEL, not a heading: the surface name is shell chrome, and the
       // hero's trip title is the page's one heading. As an h2 it landed in the
@@ -8167,7 +8167,7 @@ function atSyncCanvasHeadLock(canvas) {
       if (typeof designerBtn.classList !== 'undefined' && designerBtn.classList) {
         designerBtn.classList.remove('at-qa-btn--locked');
       }
-      designerBtn.textContent = _atT('at.nav.backToDesigner', 'Trip Designer');
+      designerBtn.textContent = _atT('at.nav.backToDesigner', 'Trip Designer →');
       designerBtn.title = '';
       designerBtn.setAttribute('aria-label', _atT('at.nav.backToDesignerAria', 'Back to Trip Designer'));
     }
