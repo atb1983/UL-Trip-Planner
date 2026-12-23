@@ -4872,21 +4872,32 @@
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
   }
-  /* Back nav pills: white underlined text so they read as tappable navigation. */
+  /* Back nav pills: white underlined hyperlink-style navigation. */
   .at-qa-btn-back {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 4px 2px !important;
     color: #ffffff !important;
     text-decoration: underline;
     text-underline-offset: 3px;
-    text-decoration-color: rgba(255, 255, 255, 0.55);
+    text-decoration-color: rgba(255, 255, 255, 0.65);
+    font-size: 11px;
+    letter-spacing: 0.2px;
+    text-transform: none;
   }
   .at-qa-btn-back:hover {
     color: #ffffff !important;
-    text-decoration-color: rgba(255, 255, 255, 0.95);
+    text-decoration-color: rgba(255, 255, 255, 1);
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
   }
   .at-qa-btn-back.at-qa-btn--locked,
   .at-qa-btn-back.at-qa-btn--locked:hover {
     color: var(--text-tertiary, #64748b) !important;
     text-decoration: none;
+    cursor: not-allowed;
   }
 
   /* ═══════════════════════════════════════════════════════════════
