@@ -1492,10 +1492,8 @@ function _dashboardReadinessRows(locale, home, gear, routes, contact, draft) {
     ? (crewStats.humans + (typeof crewStats.pets === 'number' ? crewStats.pets : 0)) : 0;
   // The emergency contact is a travelHelper capability, so this row — which is
   // owned by adventureTeam — may only require it while that plugin is on. It
-  // used to require it unconditionally, which made the row permanently
-  // unsatisfiable for a user who switched Emergency Contact off: a "Fix" line
-  // asking for a field their Profile no longer shows (user report 2026-11).
-  var crewDone = (!sosEnabled || hasSos) && crewCount > 0;
+  // Crew readiness is independent from Emergency Contact (SOS has its own row).
+  var crewDone = crewCount > 0;
   // The HNP row states what the plan actually holds, in the plan's own units.
   var hnpInfo = _readHnpReadiness(draft);
   var hnpParts = [];
@@ -1519,12 +1517,8 @@ function _dashboardReadinessRows(locale, home, gear, routes, contact, draft) {
       desc: !crewEnabled
         ? _t(locale, 'dashboard.widget.tripDialerFull.pluginNa', 'Plugin disabled — n/a.')
         : (crewDone
-          ? (sosEnabled
-            ? _t(locale, 'dashboard.widget.tripDialerFull.readinessCrewDescSet', '{n} crew synced · emergency contact ready', { n: crewCount })
-            : _t(locale, 'dashboard.widget.tripDialerFull.readinessCrewDescSetNoSos', '{n} crew synced', { n: crewCount }))
-          : (sosEnabled
-            ? _t(locale, 'dashboard.widget.tripDialerFull.readinessCrewDescMissing', 'Add crew members and an emergency contact in Profile')
-            : _t(locale, 'dashboard.widget.tripDialerFull.readinessCrewDescMissingNoSos', 'Add crew members in Profile'))),
+          ? _t(locale, 'dashboard.widget.tripDialerFull.readinessCrewDescSetNoSos', '{n} crew synced', { n: crewCount })
+          : _t(locale, 'dashboard.widget.tripDialerFull.readinessCrewDescMissingNoSos', 'Add crew members in Profile')),
       done: crewEnabled && crewDone, na: !crewEnabled },
     { key: 'gear', icon: '🎒', title: _t(locale, 'dashboard.widget.tripDialerFull.readinessGear', 'Gear Closet Initialized'),
       desc: gearEnabled
