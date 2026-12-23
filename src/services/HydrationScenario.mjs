@@ -3432,14 +3432,59 @@ function _mealPickedFigures(draft) {
   } catch (_) { return null; }
 }
 
+// Per-render memo for the one plan answer. Every view mounts several cards
+// that ask for the trip's plan in the same paint; each one used to re-read the
+// draft, meals and regulators and recompute the scenario. The cache holds the
+// last answer keyed by the draft version + stepped amounts + frozen snapshot
+// (+ the live inputs the engine prices from). A write changes the key, so the
+// next paint recomputes; callers in one paint get the same answer once.
+var _tripPlanCache = null;
+var _planDraftIdSeq = 0;
+var _planDraftIds = (typeof WeakMap === 'function') ? new WeakMap() : null;
+function _tripPlanSafeJson(value) {
+  try { return JSON.stringify(value); } catch (_) { return String(value); }
+}
+function _tripPlanDraftVersion(draft, store) {
+  try {
+    if (draft && typeof draft === 'object') {
+      try { return 'o:' + JSON.stringify(draft); } catch (_) {
+        if (_planDraftIds) {
+          var id = _planDraftIds.get(draft);
+          if (!id) { id = ++_planDraftIdSeq; _planDraftIds.set(draft, id); }
+          return 'w:' + id;
+        }
+        return 'o:' + String(draft);
+      }
+    }
+    var w = (typeof window !== 'undefined') ? window : null;
+    try {
+      if (w && typeof w.tdReadCreatedDraft === 'function') {
+        var created = w.tdReadCreatedDraft();
+        if (created && typeof created === 'object') return 'c:' + JSON.stringify(created);
+      }
+    } catch (_) {}
+    var st = store || (w && w.localStorage) || null;
+    return 'r:' + String(st ? (st.getItem('td_shell_designer_draft') || '') : '');
+  } catch (_) { return ''; }
+}
+
 function tripPlanResult(draft, store, opts) {
   try {
     var adj = readPlanAdjust(draft, store);
-    var base = null;
     var frozen = frozenTripResult(store);
+    // A FROZEN PLAN IS ALREADY COMPLETE. Return it before the meal seam below
+    // reads the meal library and planner — those reads cannot change a frozen
+    // answer, and they were paid on every mount of a started trip.
+    if (frozen) {
+      var fKey = 'F|' + _tripPlanSafeJson(frozen) + '|' + _tripPlanSafeJson(adj);
+      if (_tripPlanCache && _tripPlanCache.key === fKey) return _tripPlanCache.value;
+      var frozenOut = applyPlanAdjust(frozen, adj);
+      _tripPlanCache = { key: fKey, value: frozenOut };
+      return frozenOut;
+    }
     // `opts.cookWaterL` is the meal picks' water (see `MealPlanner`): the caller
     // that owns the meal list states it, and the plan then prices the bottles
-    // and the resupply legs with it. A frozen plan already carries its own.
+    // and the resupply legs with it.
     //
     // WAS IT STATED AT ALL? A figure of 0 and "this caller does not know the
     // meals' water" are different answers, and the snapshot below cannot tell
@@ -3467,19 +3512,39 @@ function tripPlanResult(draft, store, opts) {
         if (!foodStated && seam.foodKgCarried > 0) foodKg = seam.foodKgCarried;
       }
     }
-    if (frozen) base = frozen;
-    // A CREATED TRIP IS PRICED ON ITS OWN FORECAST, not on the designer's band
-    // picker. The picker is the dashboard's what-if ("price it as if it were
-    // hot"); the trip has a window and a forecast over it, and that is the
-    // condition the plan states. Without the flag the picker's saved band won
-    // and a 0–8 °C trip was priced at cool's 12 °C (user report 2026-12-11,
-    // showing the basis beside the environment banner).
-    else if (draft && typeof draft === 'object') base = calculateScenario(_carriedScenario(tripDraftScenario(draft, { weatherPrimary: true }), adj, cook, foodKg));
-    else base = calculateScenario(_carriedScenario(readTripDraftScenario(), adj, cook, foodKg));
-    // The user's own stepped amounts outrank the engine's requirement and the
-    // snapshot alike (see `applyPlanAdjust`): they are the figure every surface
-    // has to state, with the planner open or closed.
-    var out = applyPlanAdjust(base, adj);
+    // Live cache key: draft version + plan adjust (the requested pair) plus
+    // the other live inputs that can move a figure (meal water/food, weather,
+    // body profile, crew roster). All are cheap reads; none is the scenario.
+    var keyDraft = (draft && typeof draft === 'object') ? draft : _adjustDraft(draft);
+    var tempSig = '';
+    try { tempSig = String(resolveTripTempC(keyDraft, { weatherPrimary: true })); } catch (_) { tempSig = ''; }
+    var profileSig = '';
+    try { profileSig = _tripPlanSafeJson(readProfileBody()); } catch (_) { profileSig = ''; }
+    var crewSig = '';
+    try { crewSig = _tripPlanSafeJson(readCrewMembers()); } catch (_) { crewSig = ''; }
+    var cacheKey = 'L|' + _tripPlanDraftVersion(draft, store)
+      + '|' + _tripPlanSafeJson(adj)
+      + '|cs' + (cookStated ? '1' : '0') + ':' + cook
+      + '|fs' + (foodStated ? '1' : '0') + ':' + foodKg
+      + '|t:' + tempSig + '|p:' + profileSig + '|c:' + crewSig;
+    var cached = (_tripPlanCache && _tripPlanCache.key === cacheKey) ? _tripPlanCache.value : null;
+    var out = cached;
+    if (!out) {
+      var base = null;
+      // A CREATED TRIP IS PRICED ON ITS OWN FORECAST, not on the designer's band
+      // picker. The picker is the dashboard's what-if ("price it as if it were
+      // hot"); the trip has a window and a forecast over it, and that is the
+      // condition the plan states. Without the flag the picker's saved band won
+      // and a 0–8 °C trip was priced at cool's 12 °C (user report 2026-12-11,
+      // showing the basis beside the environment banner).
+      if (draft && typeof draft === 'object') base = calculateScenario(_carriedScenario(tripDraftScenario(draft, { weatherPrimary: true }), adj, cook, foodKg));
+      else base = calculateScenario(_carriedScenario(readTripDraftScenario(), adj, cook, foodKg));
+      // The user's own stepped amounts outrank the engine's requirement and the
+      // snapshot alike (see `applyPlanAdjust`): they are the figure every surface
+      // has to state, with the planner open or closed.
+      out = applyPlanAdjust(base, adj);
+      if (out && typeof out === 'object') _tripPlanCache = { key: cacheKey, value: out };
+    }
     // A CREATED TRIP RECORDS ITS PLAN HERE — NOT ONLY WHEN THE PLANNER HAPPENS TO
     // OPEN. The snapshot existed so a mid-trip draft edit could not move the
     // recommendation, but it was written by the planner's own confirm: a trip
@@ -3501,14 +3566,13 @@ function tripPlanResult(draft, store, opts) {
     // later read — the pack, the card, the dialer — would quote it.
     // …AND NEITHER IS A PLAN THAT DOES NOT KNOW THE MEALS' WATER. The snapshot
     // is a promise, and the figure it lacks is the one no later caller can add:
-    // a frozen plan is returned AS IS (`if (frozen) base = frozen` above), so
-    // `opts.cookWaterL` handed in afterwards is ignored and the meals' share
-    // reads 0 for the life of the trip. A caller that states the figure (the
-    // planner panel, the gear pack — the surfaces that own the meal picks) still
-    // records the trip's plan; one that does not simply answers live and leaves
-    // the recording to them.
+    // a frozen plan is returned AS IS, so `opts.cookWaterL` handed in afterwards
+    // is ignored and the meals' share reads 0 for the life of the trip. A caller
+    // that states the figure (the planner panel, the gear pack — the surfaces
+    // that own the meal picks) still records the trip's plan; one that does not
+    // simply answers live and leaves the recording to them.
     try {
-      if (!frozen && cookStated && out && typeof out === 'object' && !_planPartyIsGuessed(draft)) {
+      if (cookStated && out && typeof out === 'object' && !_planPartyIsGuessed(draft)) {
         freezeTripResult(out, store);
       }
     } catch (_) { /* the answer stands whether or not it could be recorded */ }

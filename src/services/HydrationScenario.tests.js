@@ -3824,5 +3824,78 @@ function loadDashboardSandbox(store, extraWindow) {
     'and re-parses once for the new raw value (parsed ' + (parses - before) + ')');
 })();
 
+
+// PER-RENDER PLAN CACHE (2026-12-23): several cards mount in one paint and each
+// asked tripPlanResult for the same trip; the live path cached by draft
+// version + stepped amounts, and a frozen trip skips the meal library read.
+(function tripPlanResultCacheAndFrozenMealGate() {
+  const memory = new Map([
+    ['td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'hike', duration: 6 })],
+  ]);
+  const store = {
+    getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+    setItem: (k, v) => memory.set(k, String(v)),
+    removeItem: (k) => memory.delete(k),
+  };
+  let mealReads = 0;
+  let mealLibrary = null;
+  let mealPlanner = null;
+  const window = { NUTRITION_CONFIG, localStorage: store };
+  Object.defineProperty(window, 'MealLibrary', {
+    configurable: true,
+    get() { return mealLibrary; }
+  });
+  Object.defineProperty(window, 'MealPlanner', {
+    configurable: true,
+    get() { return mealPlanner; }
+  });
+  const sandbox = {
+    window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date,
+    WeakMap, setTimeout, clearTimeout
+  };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const draft = { origin: 'Sierra', activity: 'hike', duration: 6 };
+  const first = sandbox.tripPlanResult(draft);
+  const second = sandbox.tripPlanResult(draft);
+  assert(first && second && first === second,
+    'same draft + stepped amounts return the cached plan in one render');
+
+  // A draft edit changes the version key and recomputes.
+  const hotter = { origin: 'Sierra', activity: 'hike', duration: 6, temperature: 35 };
+  const edited = sandbox.tripPlanResult(hotter);
+  assert(edited && edited !== first && edited.totalWater > first.totalWater,
+    'a draft change invalidates the cached plan');
+
+  // A stepped amount changes the adjust key and recomputes.
+  mealLibrary = {
+    surfaceTripKey: () => 'trip:test',
+    getSelection: () => { mealReads += 1; return {}; },
+    listLibrary: () => { mealReads += 1; return []; }
+  };
+  mealPlanner = {
+    cookWaterForSelection: () => { mealReads += 1; return 0; },
+    pickedFoodKg: () => { mealReads += 1; return 0; }
+  };
+  const adjKey = sandbox.planAdjustKey(hotter);
+  store.setItem('td_hnp_plan_adjust', JSON.stringify({ [adjKey]: { water: 7 } }));
+  const stepped = sandbox.tripPlanResult(hotter);
+  assert(stepped && stepped !== edited && Number(stepped.totalWater) === 7,
+    'a stepped amount invalidates the cached plan');
+
+  // A frozen plan is already complete: return it without reading meals.
+  store.removeItem('td_hnp_plan_adjust');
+  store.setItem('mission_deployed_at', String(Date.now()));
+  assert(sandbox.freezeTripResult({ totalWater: 4.2, humanWater: 3.8 }, store) === true,
+    'precondition: the started trip recorded its plan');
+  const beforeMeals = mealReads;
+  const frozen = sandbox.tripPlanResult(draft, store);
+  assert(frozen && frozen.totalWater === 4.2,
+    'the frozen plan answers before the meal seam');
+  assert(mealReads === beforeMeals,
+    'a frozen plan does not read the meal library/planner (reads: ' + (mealReads - beforeMeals) + ')');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
