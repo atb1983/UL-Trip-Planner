@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "2db0bc3cf0b65849",
+      "dest": "96c7744d9d6df551",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -100,7 +100,7 @@
         "src/panels/CelestialOutlookConfigPanel.mjs": "72584bc6b94c03e1",
         "src/panels/CelestialOutlookPanel.css": "e1b29329038b4e39",
         "src/panels/CelestialOutlookPanel.mjs": "40095e835e3df529",
-        "src/panels/ColorTintPanel.css": "590b3881ca858bf4",
+        "src/panels/ColorTintPanel.css": "76a0d240c02d0b13",
         "src/panels/ColorTintPanel.mjs": "28be80caed8973b1",
         "src/panels/CrewPanel.css": "ecfae5b62a9e7372",
         "src/panels/CrewPanel.mjs": "794d778d311e5ce4",
@@ -235,9 +235,9 @@
         "src/utils/UiKit.html": "979dbab397847a80",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "0cf806f3922d21d3",
+        "src/utils/ver.html": "161a6a9d29ca47fb",
         "src/views/ActiveTripView.html": "e5e97a56f3461a5a",
-        "src/views/ActiveTripView.mjs": "7556a4be4695cebd",
+        "src/views/ActiveTripView.mjs": "f95504b9830525a1",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
         "src/views/DashboardView.html": "fda8fbf77602e679",
         "src/views/DashboardView.mjs": "33364fef35511695",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "da1932c2d4270eaf",
+      "dest": "b944a258c120c555",
       "inputs": {
         "src/views/Landing.html": "645011295865cd9d"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "54b8b800176e4330",
+      "dest": "fd553d32b22e57c9",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"
