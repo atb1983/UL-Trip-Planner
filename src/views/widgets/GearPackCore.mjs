@@ -6669,10 +6669,25 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     var hits = [];
     var reuse = [];
     var cands = [];
+    var _slotLayerKey = String(slotLayer || '').trim().toLowerCase();
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       if (!it) continue;
-      if (!_satisfiesLayer(it, slotCls, plan.bandKey, category)) continue;
+      // The ENGINE's layer classifier answers the slot too (`GearKit.layerFor`,
+      // the same mapping the Optimizer's matrix uses): the pack's older name
+      // test missed roles such as `poles`, so the owned Ultralight Carbon
+      // Trekking Poles never answered the poles slot and Apply wrote the
+      // catalogue row instead (user report 2026-12-23).
+      var _itLayerKey = '';
+      var _itCatKey = _catKey(_catOfItem(it));
+      try { if (gk && typeof gk.layerFor === 'function') _itLayerKey = String(gk.layerFor(it, _itCatKey) || '').trim().toLowerCase(); } catch (_) { _itLayerKey = ''; }
+      var _engineMatch = !!(_slotLayerKey && _itLayerKey && _slotLayerKey === _itLayerKey);
+      // Other has distinct roles (electronics, hygiene, other): the old broad
+      // `_satisfiesLayer('other')` let any Other row answer any Other slot, so
+      // one pick stood in for all three. Trust the engine's role when it
+      // answers.
+      if (wantedCat === 'Other' && _slotLayerKey && _itLayerKey && !_engineMatch) continue;
+      if (!_engineMatch && !_satisfiesLayer(it, slotCls, plan.bandKey, category)) continue;
       // THE SECTION IS PART OF THE SLOT (user report 2026-12-06: "neck too" —
       // no Neck section in the trip). `_satisfiesLayer(it, 'accessory')` admits
       // ANY accessory, so the Neck slot took the beanie the Head slot had just
@@ -7029,6 +7044,129 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
         // re-derives the axes from the item the row names).
         reuse: !!(ownedRow && ownedRow.reuse),
         owned: !!ownedIt
+      });
+    }
+    // OWNED GEAR OUTSIDE THE CATALOGUE PLAN — the Optimizer's simulated pack
+    // walks every owned row of every in-shape category (one per category+layer)
+    // while this list used to read only the plan's suggestion slots, so the
+    // Optimizer packed Companion, cookware, kit and Other rows Apply never
+    // added (user report 2026-12-23: "same conditions, same activity, same
+    // strategy … you are not respecting the 1 source of truth"). Mirror the
+    // Optimizer: group owned items by the engine's layer classifier and add the
+    // one owned answer for each slot the plan did not already answer.
+    var ownedAll = [];
+    try { ownedAll = _getOwnedClosetItems() || []; } catch (_) { ownedAll = []; }
+    var checklistOnTrip = {};
+    try {
+      var rawCl = _gearGet('td_gear_checklist');
+      var clMap = rawCl ? (typeof rawCl === 'string' ? JSON.parse(rawCl) : rawCl) : {};
+      for (var clk in clMap) {
+        if (Object.prototype.hasOwnProperty.call(clMap, clk)) checklistOnTrip[_normGearName(clk)] = true;
+      }
+    } catch (_) { checklistOnTrip = {}; }
+    var gkOwned = _gk();
+    var ownedBySlot = {};
+    for (var oi = 0; oi < ownedAll.length; oi++) {
+      var oit = ownedAll[oi];
+      if (!oit) continue;
+      var ocat = _catKey(_catOfItem(oit));
+      var oplanCat = plan.categories[ocat] || null;
+      if (!oplanCat || oplanCat.inShape === false) continue;
+      if (!_isCategoryAllowed(ocat, draft)) continue;
+      if (!_ownsMode(oit, mode)) continue;
+      var olayer = '';
+      try { if (gkOwned && typeof gkOwned.layerFor === 'function') olayer = gkOwned.layerFor(oit, ocat); } catch (_) { olayer = ''; }
+      if (!olayer) continue;
+      var olayerKey = String(olayer).trim().toLowerCase();
+      // Backpack only answers its own roles (the pack, the liner, the cover):
+      // a belt or pouch filed Backpack>Other is an optional card row, not a
+      // recommendation the autofill should add.
+      if (ocat === 'Backpack' && olayerKey !== 'carry' && olayerKey !== 'liner' && olayerKey !== 'cover') continue;
+      var osub = (ocat === 'Clothing' && olayerKey === 'acc') ? (_accessorySubForName(oit) || 'Head') : '';
+      var okey = ocat + '::' + olayerKey + (osub ? ':' + osub : '');
+      if (!ownedBySlot[okey]) ownedBySlot[okey] = { cat: ocat, layer: olayerKey, sub: osub, items: [] };
+      ownedBySlot[okey].items.push(oit);
+    }
+    var answeredOwnedSlot = {};
+    for (var ar = 0; ar < rows.length; ar++) {
+      var arow = rows[ar];
+      if (!arow) continue;
+      var acat = _catKey(arow.cat);
+      var al = String(arow.layer || '').trim().toLowerCase();
+      if (!al) continue;
+      var asub = (acat === 'Clothing' && al === 'acc') ? (_accessorySubForName({ name: arow.name }) || 'Head') : '';
+      answeredOwnedSlot[acat + '::' + al + (asub ? ':' + asub : '')] = true;
+    }
+    var ownedSlotKeys = Object.keys(ownedBySlot);
+    for (var sk = 0; sk < ownedSlotKeys.length; sk++) {
+      var skey = ownedSlotKeys[sk];
+      var oslot = ownedBySlot[skey];
+      if (answeredOwnedSlot[skey]) continue;
+      var oslotDup = false;
+      for (var osr = 0; osr < rows.length; osr++) {
+        var orow = rows[osr];
+        if (!orow) continue;
+        if (_catKey(orow.cat) !== oslot.cat) continue;
+        if (String(orow.layer || '').trim().toLowerCase() !== oslot.layer) continue;
+        if (oslot.sub && _accessorySubForName({ name: orow.name }) !== oslot.sub) continue;
+        oslotDup = true; break;
+      }
+      if (oslotDup) continue;
+      var ocands = oslot.items;
+      if (oslot.layer === 'carry' && carryLoadG != null) {
+        var ofits = [];
+        for (var ofi = 0; ofi < ocands.length; ofi++) {
+          if (_packHoldsTrip(ocands[ofi], carryLoadG)) ofits.push(ocands[ofi]);
+        }
+        if (ofits.length) ocands = ofits;
+      }
+      var oreqList = [];
+      var ospec = oplanCat ? oplanCat.required : null;
+      if (Array.isArray(ospec)) {
+        for (var ori = 0; ori < ospec.length; ori++) oreqList.push(String(ospec[ori] || '').trim().toLowerCase());
+      } else if (ospec) {
+        var oreqArr = ospec.req || [];
+        for (var orj = 0; orj < oreqArr.length; orj++) oreqList.push(String(oreqArr[orj] || '').trim().toLowerCase());
+        var oany = ospec.anyOf || [];
+        for (var org = 0; org < oany.length; org++) {
+          var ogrp = oany[org] || [];
+          for (var ork = 0; ork < ogrp.length; ork++) oreqList.push(String(ogrp[ork] || '').trim().toLowerCase());
+        }
+      }
+      var orequired = oreqList.indexOf(oslot.layer) !== -1;
+      var oans = null;
+      try {
+        if (gkOwned && typeof gkOwned.ownedSlotAnswer === 'function') {
+          oans = gkOwned.ownedSlotAnswer(ocands, {
+            tempKey: plan.bandKey, actKey: plan.actKey, mode: mode,
+            required: orequired, layer: oslot.layer
+          });
+        }
+      } catch (_) { oans = null; }
+      if (!oans || !oans.item) continue;
+      var opick = oans.item;
+      var oname = String(opick.name || opick.item || '');
+      if (!oname || seen[oname]) continue;
+      if (checklistOnTrip[_normGearName(oname)]) continue;
+      seen[oname] = true;
+      seenSlot[oslot.cat + '::' + oslot.layer] = true;
+      var ocls = '';
+      try {
+        var osp = SUG_LAYER_MAP[oslot.layer];
+        if (osp) ocls = osp.cls;
+      } catch (_) { ocls = ''; }
+      if (!ocls) { try { ocls = _layer(opick).cls || ''; } catch (_) { ocls = ''; } }
+      var owt = opick.wt != null ? opick.wt : opick.weight;
+      rows.push({
+        name: oname,
+        cat: oslot.cat,
+        layer: oslot.layer,
+        layerCls: ocls,
+        wt: _parseGrams(owt),
+        must: orequired,
+        tier: 'recommended',
+        reuse: !!oans.reuse,
+        owned: true
       });
     }
     // EVERY ACCESSORY SECTION THE CATALOGUE NAMES FOR THIS TRIP GETS ITS ROW
@@ -8443,6 +8581,13 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     if (sub.indexOf('carry') >= 0 || sub.indexOf('pack') >= 0 || sub.indexOf('backpack') >= 0) return LAYERS.carry;
 
     var name = ((item && (item.name || item.item)) || '').toLowerCase();
+    // Trekking poles: their own Essentials role, checked before the generic
+    // `lamp` name rule and before any sub keyword can claim them ('Ultralight
+    // Carbon Trekking Poles' was falling to the generic accessory role). Kept
+    // in step with `GearKit.layerFor`.
+    var _poleCat = _statedCategory(item);
+    if ((!_poleCat || _poleCat === 'Essentials')
+        && (sub.indexOf('pole') >= 0 || (name.indexOf('pole') >= 0 && /\bpoles?\b/.test(name)))) return LAYERS.poles;
     if (name.indexOf('pad') >= 0 || name.indexOf('xlite') >= 0 || name.indexOf('neoair') >= 0) return LAYERS.pad;
     if (name.indexOf('quilt') >= 0 || name.indexOf('sleeping bag') >= 0 || name.indexOf('aegismax') >= 0) return LAYERS.bag;
     // A ground cloth answers BEFORE the shelter does, on the NAME as well as
@@ -8895,6 +9040,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     // Backpack-as-gear: an owned backpack (explicit flag or carry-layer
     // classification via _isCarryItem) satisfies the carry recommendation —
     // the missing scan must not claim NOT-IN-CLOSET when the user owns a pack.
+    if (cls === 'poles') return lyr.cls === 'poles' || nm.indexOf('pole') >= 0 || nm.indexOf('bast') >= 0;
     if (cls === 'carry') {
       return _isCarryItem(it);
     }
