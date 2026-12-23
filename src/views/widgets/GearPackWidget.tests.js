@@ -27333,6 +27333,54 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     }
   });
 
+  await tester.group('the applied list packs the same owned gear the optimizer names (2026-12-23)', (t) => {
+    // User report 2026-12-23: at 3 °C the Optimizer named the owned Ultralight
+    // Carbon Trekking Poles, the owned cookware, Companion and kit/Other rows,
+    // while Apply wrote the catalogue "Trekking Poles" and skipped the owned
+    // items the plan did not name. Both lists must come from one engine answer.
+    const CLOSET = [
+      { name: 'Backpack Yellow Hiking 25L', category: 'Backpack', subcategory: 'Backpack>Pack', temp: ['any'], act: ['hiking', 'walk'], weight: 480 },
+      { name: 'Backpack Naturehike - Rain Cover', category: 'Backpack', subcategory: 'Backpack>Waterproof Cover', temp: ['any'], act: ['any'], weight: 30 },
+      { name: 'Pack Liner (Trash bag)', category: 'Backpack', subcategory: 'Backpack>Pack Liner', temp: ['any'], act: ['any'], weight: 5 },
+      { name: 'Ultralight Carbon Trekking Poles', category: 'Essentials', subcategory: 'Essentials>Poles', temp: ['any'], act: ['hiking', 'walk'], weight: 130 },
+      { name: 'Blue foldable spoon-fork', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Cookware', temp: ['any'], act: ['any'], weight: 11 },
+      { name: 'Bike Bottle Bag', category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Bottle', temp: ['any'], act: ['any'], weight: 80 },
+      { name: 'Small battery pack - powerbank', category: 'Other', subcategory: 'Other>Electronics', temp: ['any'], act: ['any'], weight: 129 },
+      { name: 'Titanium Shovel Spade Toilet', category: 'Other', subcategory: 'Other>Hygiene', temp: ['any'], act: ['any'], weight: 17 },
+      { name: 'Backpack Camera Holder Clip', category: 'Other', subcategory: 'Other>Other', temp: ['any'], act: ['any'], weight: 70 },
+      { name: 'Dog - Yellow windbreaker 3-layer', category: 'Companion', subcategory: 'Companion>Dog', temp: ['range2_5', 'range5_8'], act: ['any'], weight: 37 },
+    ];
+    const draft = { origin: 'Sierra', activity: 'hiking', tempLow: 3, tempHigh: 3, nights: 0, dogComing: true };
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify(draft),
+        'td_gear_closet': JSON.stringify(CLOSET),
+      },
+      gear: CLOSET,
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const rows = sb.sandbox.strategyPickRows('recommended',
+      { tempLow: 3, tempHigh: 3, rain: 0, windKmh: 5, tripTempKnown: true }, draft) || [];
+    const names = rows.map((r) => String(r.name || ''));
+    const poles = rows.filter((r) => r.layer === 'poles');
+    t.assert(poles.length === 1 && poles[0].name === 'Ultralight Carbon Trekking Poles' && poles[0].owned === true,
+      'the owned trekking poles answer the poles slot (got ' + JSON.stringify(poles) + ')');
+    t.assert(names.indexOf('Trekking Poles') === -1,
+      'and the catalogue Trekking Poles is not listed beside them');
+    for (const want of ['Blue foldable spoon-fork', 'Bike Bottle Bag', 'Dog - Yellow windbreaker 3-layer']) {
+      t.assert(names.indexOf(want) !== -1,
+        'the owned item the plan does not name is packed: ' + want + ' (list: ' + JSON.stringify(names) + ')');
+    }
+    for (const want of ['Small battery pack - powerbank', 'Titanium Shovel Spade Toilet', 'Backpack Camera Holder Clip']) {
+      t.assert(names.indexOf(want) !== -1,
+        'the Other role is named: ' + want + ' (list: ' + JSON.stringify(names) + ')');
+    }
+    t.assert(names.indexOf('Backpack Yellow Hiking 25L') !== -1, 'the owned pack is packed');
+    t.assert(names.indexOf('Backpack Naturehike - Rain Cover') !== -1, 'the owned rain cover is packed');
+    t.assert(names.indexOf('Pack Liner (Trash bag)') !== -1, 'the owned pack liner is packed');
+  });
+
   return tester.report();
 }
 
