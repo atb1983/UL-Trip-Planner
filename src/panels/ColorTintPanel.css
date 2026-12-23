@@ -415,8 +415,14 @@ html[data-render-mode="flat"] [class*="hero"]::after {
   background-image: none !important;
   box-shadow: none !important;
 }
-/* Dashboard hero: keep the card surface, make the outer wrapper transparent to avoid double grey. */
-html[data-render-mode="flat"] .dashboard-hero {
+/* Dashboard hero: keep the card surface, make the outer wrapper/inner layout blocks transparent to avoid double grey. */
+html[data-render-mode="flat"] .dashboard-hero,
+html[data-render-mode="flat"] .dashboard-hero .dashboard-hero-greeting,
+html[data-render-mode="flat"] .dashboard-hero .dashboard-hero-header-row,
+html[data-render-mode="flat"] .dashboard-hero .dashboard-hero-meta,
+html[data-render-mode="flat"] .dashboard-hero .dashboard-hero-actions,
+html[data-render-mode="flat"] .dashboard-hero .dashboard-hero-emoji,
+html[data-render-mode="flat"] .dashboard-hero .dashboard-hero-sub {
   background-color: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
