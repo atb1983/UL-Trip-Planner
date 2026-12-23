@@ -78,7 +78,7 @@
     + '.spt-mini-cta{margin-left:auto;font-size:10px;font-weight:800;color:var(--warning,#f59e0b);text-decoration:none;white-space:nowrap}'
     + '.spt-mini-cta:hover{color:#fbbf24;text-decoration:underline}';
 
-  var _sptCoffeeSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 8h1a3 3 0 0 1 0 6h-1"></path><path d="M4 8h13v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"></path><path d="M7 2v2"></path><path d="M11 2v2"></path></svg>';
+  var _sptCoffeeSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"></path></svg>';
   var SUPPORT_MINI = '<div class="widget-mini-preview">'
     + '<span style="font-size:15px;display:inline-flex;align-items:center;" aria-hidden="true">' + _sptCoffeeSvg + '</span>'
     + '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" data-i18n="dashboard.widget.support.title">Enjoying Trip Dialed?</span>'
