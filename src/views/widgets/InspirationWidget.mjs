@@ -26,7 +26,6 @@
     // flex column stay as Inspiration identity.
     + '.insp-widget{border-color:rgba(167,139,250,0.3);display:flex;flex-direction:column}'
     + '.insp-widget .w-title{color:var(--palette-purple,#a78bfa)}'
-    + '.insp-widget::before{display:none}'
     + '.insp-hero{flex:1;border-radius:var(--radius,#12px);background-color:var(--glass-strong,#0f172a);padding:18px;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-height:200px;position:relative;overflow:hidden;background-size:cover;background-position:center;transition:transform 0.3s cubic-bezier(0.25,0.8,0.25,1),box-shadow 0.3s ease;cursor:pointer}'
     // Glass overlay: stronger scrim + frosted backdrop so text and buttons
     // stay readable over bright photos (TODO: inspiration bg needs glass overlay).
