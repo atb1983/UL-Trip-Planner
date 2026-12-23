@@ -1190,22 +1190,20 @@ async function runTests() {
       'ShellMode marks the canvas for the change');
     t.assert(/this\._applyClass\(mode\);\s*\/\/[\s\S]{0,400}?this\._markCanvasTransition\(this\._previousMode \|\| mode, mode\);\s*this\._notify\(mode\);/.test(shellModeSrc),
       'before the subscribers mount, so the new surface is inside the animating container on its first frame');
-    t.assert(/rank\(to\) < rank\(from\) \? 'shell-view-back' : 'shell-view-forward'/.test(shellModeSrc),
-      'forward enters from the right, back from the left (`previousMode` answers it)');
-    t.assert(/addEventListener\('animationend', clear, \{ once: true \}\)/.test(shellModeSrc)
-      && /setTimeout\(clear, 600\)/.test(shellModeSrc),
-      'and the markers are removed after one animation — a lingering transform would capture fixed children');
-    t.assert(/@keyframes shell-view-in-forward/.test(shellHtmlSrc)
-      && /@keyframes shell-view-in-back/.test(shellHtmlSrc),
-      'Shell.html owns both directions');
-    t.assert(/#shell-canvas\.shell-view-enter\.shell-view-forward \{[\s\S]{0,200}?animation: shell-view-in-forward 260ms/.test(shellHtmlSrc),
-      'the canvas plays them (one animation lives on the container, not in each view)');
-    t.assert(/@keyframes shell-view-in-forward \{\s*from \{ opacity: 0; transform: translate3d\(18px, 4px, 0\); \}/.test(shellHtmlSrc),
-      'the surface fades up and rises from the side it travels from');
-    t.assert(/will-change: opacity, transform;/.test(shellHtmlSrc),
-      'and the compositor hint is on the marker only, never for the whole session');
-    t.assert(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]{0,300}?#shell-canvas\.shell-view-enter/.test(shellHtmlSrc),
-      'and reduced motion turns the slide off (the surface still changes)');
+    t.assert(/shell-view-loading/.test(shellModeSrc) && /requestAnimationFrame/.test(shellModeSrc),
+      'ShellMode paints a loading marker and yields one frame before mounting the view');
+    t.assert(/this\._clearCanvasTransition\(\)/.test(shellModeSrc),
+      'and the loading marker has one clear seam');
+    t.assert(/@keyframes td-canvas-enter-fwd/.test(shellHtmlSrc)
+      && /@keyframes td-canvas-enter-back/.test(shellHtmlSrc),
+      'the canvas has ONE entrance animation (globalAnimateCanvasEnter), not a second shell-view copy');
+    t.assert(!/\.shell-view-enter\.shell-view-forward/.test(shellHtmlSrc),
+      'the old second shell-view animation is gone (it made the canvas move twice)');
+    t.assert(/@keyframes shell-nav-progress/.test(shellHtmlSrc)
+      && /#shell\.shell-view-loading::after/.test(shellHtmlSrc),
+      'Shell.html paints the navigation loading bar');
+    t.assert(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]{0,300}?shell-view-loading/.test(shellHtmlSrc),
+      'and reduced motion makes the loading bar static');
   });
 
   await tester.group('ShellMode: constructor + initial state', (t) => {

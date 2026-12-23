@@ -36,6 +36,7 @@ export class ShellMode {
   constructor() {
     this._currentMode = DEFAULT_MODE;
     this._previousMode = null;
+    this._notifySeq = 0;
     this._listeners = [];
     this.VALID_MODES = new Set(['dashboard', 'designing', 'deployed', 'field']);
   }
@@ -201,43 +202,60 @@ export class ShellMode {
   }
 
   /**
-   * Mark `#shell-canvas` for ONE entrance animation, in the direction of the
-   * change: forward (dashboard → designer → trip) enters from the right, back
-   * enters from the left. The views swap the canvas by assigning innerHTML, so
-   * without this marker the switch is instant and unmarked.
-   *
-   * The markers are removed when the animation ends (and by a timeout, for a
-   * reduced-motion or animation-less environment) because a lingering
-   * transform makes the canvas a containing block for any fixed child.
+   * Mark the shell as navigating so the lightweight top progress bar paints
+   * before the heavy view mount runs. The ONE canvas entrance animation lives
+   * in `globalAnimateCanvasEnter` (ChromeMounts + Shell.html); this method
+   * must not add a second animation, which is what made the canvas move twice.
    */
   _markCanvasTransition(from, to) {
     if (typeof document === 'undefined') return;
-    let canvas = null;
-    try { canvas = document.getElementById('shell-canvas'); } catch (_) { return; }
-    if (!canvas || !canvas.classList) return;
-    const rank = (m) => (m === 'dashboard' ? 0 : (m === 'designing' ? 1 : 2));
-    const dir = rank(to) < rank(from) ? 'shell-view-back' : 'shell-view-forward';
-    const clear = () => {
-      try { canvas.classList.remove('shell-view-enter', 'shell-view-forward', 'shell-view-back'); } catch (_) {}
-    };
     try {
-      clear();
-      // Force a style flush so re-adding the class restarts the animation — a
-      // second dashboard → trip move in one session must animate too.
-      if (typeof canvas.getBoundingClientRect === 'function') canvas.getBoundingClientRect();
-      canvas.classList.add(dir, 'shell-view-enter');
-      if (typeof canvas.addEventListener === 'function') canvas.addEventListener('animationend', clear, { once: true });
-    } catch (_) { return; }
-    try { setTimeout(clear, 600); } catch (_) { /* no timers → the class stays, which is harmless */ }
+      const shell = document.getElementById('shell');
+      if (shell && shell.classList) shell.classList.add('shell-view-loading');
+    } catch (_) {}
+    try {
+      const canvas = document.getElementById('shell-canvas');
+      if (canvas && canvas.classList) canvas.classList.add('shell-view-loading');
+    } catch (_) {}
+    try { setTimeout(() => { this._clearCanvasTransition(); }, 2500); } catch (_) { /* no timers → harmless */ }
+  }
+
+  _clearCanvasTransition() {
+    if (typeof document === 'undefined') return;
+    try {
+      const shell = document.getElementById('shell');
+      if (shell && shell.classList) shell.classList.remove('shell-view-loading');
+    } catch (_) {}
+    try {
+      const canvas = document.getElementById('shell-canvas');
+      if (canvas && canvas.classList) canvas.classList.remove('shell-view-loading');
+    } catch (_) {}
   }
 
   _notify(mode) {
-    for (const cb of this._listeners) {
-      try { cb(mode); } catch (err) {
-        // console.error is sanctioned (AGENTS §4.5 — the no-console ban covers log/debug/info only)
-        console.error('[ShellMode] subscriber threw:', err);
+    const run = () => {
+      for (const cb of this._listeners) {
+        try { cb(mode); } catch (err) {
+          // console.error is sanctioned (AGENTS §4.5 — the no-console ban covers log/debug/info only)
+          console.error('[ShellMode] subscriber threw:', err);
+        }
       }
+    };
+    // Paint-first: give the browser one frame to show the loading bar and keep
+    // the chrome interactive before the heavy innerHTML/widget mount runs.
+    // Sandboxes and test VM hosts without rAF keep the synchronous contract.
+    const w = (typeof window !== 'undefined') ? window : null;
+    if (w && typeof w.requestAnimationFrame === 'function') {
+      const seq = ++this._notifySeq;
+      try {
+        w.requestAnimationFrame(() => {
+          if (seq !== this._notifySeq) return;
+          run();
+        });
+        return;
+      } catch (_) { /* fall through to synchronous notify */ }
     }
+    run();
   }
 }
 
