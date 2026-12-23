@@ -757,7 +757,7 @@ function _formatSunDisplay(raw) {
 // arrived at different sizes, weights and colours from each other and from the
 // pill's own type — and one of them could not draw at all. These strokes take
 // the pill's currentColor and match the rest of the shell's icon set.
-var TOPBAR_SUNRISE_SVG = '<svg class="tw-ico-svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 19h18"></path><path d="M7 19a5 5 0 0 1 10 0"></path><path d="M12 8V3"></path><path d="M9.5 5.5 12 3l2.5 2.5"></path></svg>';
+var TOPBAR_SUNRISE_SVG = '<svg class="tw-ico-svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 18h18"></path><path d="M7 18a5 5 0 0 1 10 0"></path><path d="M12 3v5"></path><path d="M5.5 10.5 7.2 12.2"></path><path d="M18.5 10.5 16.8 12.2"></path></svg>';
 var TOPBAR_SUNSET_SVG = '<svg class="tw-ico-svg" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 19h18"></path><path d="M7 19a5 5 0 0 1 10 0"></path><path d="M12 3v5"></path><path d="M9.5 5.5 12 8l2.5-2.5"></path></svg>';
 // The pill's leading glyph is the REAL condition emoji (user request 2026-11),
 // not a thermometer: the degrees print right beside it, so the icon's job is
