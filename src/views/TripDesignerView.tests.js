@@ -23119,6 +23119,47 @@ async function runTests() {
       'refresh: the shown place is not fetched twice by the place loop');
   });
 
+  // Group 41 — deploy CTA loading indicator: aria-busy through heavy save,
+  // cleared on a guard that stops the deploy before any view swap.
+  await tester.group('deploy CTA shows aria-busy while creating and clears on failed guard', async (t) => {
+    const i18n = minimalI18nDict();
+    const futureISO = new Date(Date.now() + 4 * 86400000).toISOString();
+
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.win.globalMountTripDesignerView(sb.canvas);
+    const st = sb.win.__tripDesignerState;
+    st.origin = 'Lone Pine, CA';
+    st.activity = 'hike';
+    st.intensity = 'mod';
+    st.crew = 'solo';
+    st.startDate = futureISO;
+    st.durationDays = 2;
+    st.forecastSource = 'live';
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const deploy = sb.canvas.querySelector('#td-btn-deploy-sticky');
+    (deploy._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(deploy.getAttribute('aria-busy') === 'true',
+      'deploy CTA marks itself busy while the save and view swap run');
+
+    const sbPast = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbPast);
+    sbPast.win.globalMountTripDesignerView(sbPast.canvas);
+    const stPast = sbPast.win.__tripDesignerState;
+    stPast.origin = 'Lone Pine, CA';
+    stPast.activity = 'hike';
+    stPast.intensity = 'mod';
+    stPast.crew = 'solo';
+    stPast.startDate = new Date(Date.now() - 2 * 86400000).toISOString();
+    stPast.durationDays = 2;
+    stPast.forecastSource = 'live';
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const deployPast = sbPast.canvas.querySelector('#td-btn-deploy-sticky');
+    (deployPast._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(deployPast.getAttribute('aria-busy') !== 'true',
+      'past-start guard clears deploy busy state when the view does not swap');
+  });
+
   return tester.report();
 }
 

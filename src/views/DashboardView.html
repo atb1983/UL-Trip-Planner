@@ -242,6 +242,37 @@
     display: none !important;
   }
 
+  /* Heavy view swaps (Resume / Plan New Trip) can take a beat; show a spinner
+     on the pressed CTA and lock repeat clicks until the shell swaps views. */
+  .dashboard-hero-actions .ul-cta[aria-busy="true"] {
+    cursor: progress;
+    pointer-events: none;
+    opacity: .85;
+  }
+  .dashboard-hero-actions .ul-cta[aria-busy="true"] > span[aria-hidden="true"] {
+    display: none;
+  }
+  .dashboard-hero-actions .ul-cta[aria-busy="true"]::before {
+    content: "";
+    width: 12px;
+    height: 12px;
+    flex: 0 0 12px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: dashboard-cta-spin .7s linear infinite;
+  }
+  @keyframes dashboard-cta-spin {
+    to { transform: rotate(360deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dashboard-hero-actions .ul-cta[aria-busy="true"]::before {
+      animation: none;
+      border-right-color: currentColor;
+      opacity: .65;
+    }
+  }
+
   /* Resume Trip (active-trip state) — cyan/brand to read as "continue". */
   .dashboard-resume-cta {
     /* Deep accent fill: the tint accent is a "glow on dark" color, so a

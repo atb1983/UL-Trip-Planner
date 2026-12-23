@@ -8556,6 +8556,38 @@
         inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
 
+    /* Heavy deploy loading indicator: show a spinner beside the label and
+       lock repeat clicks (#td-btn-deploy-sticky) until the view flips. */
+    .td-sticky-deploy .td-deploy-btn[aria-busy="true"] {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: progress;
+      pointer-events: none;
+      opacity: .88;
+    }
+    .td-sticky-deploy .td-deploy-btn[aria-busy="true"]::before {
+      content: "";
+      width: 14px;
+      height: 14px;
+      flex: 0 0 14px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: td-deploy-spin .7s linear infinite;
+    }
+    @keyframes td-deploy-spin {
+      to { transform: rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .td-sticky-deploy .td-deploy-btn[aria-busy="true"]::before {
+        animation: none;
+        border-right-color: currentColor;
+        opacity: .65;
+      }
+    }
+
     .td-sticky-deploy .td-deploy-btn:hover {
       background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 84%, #0f172a) 0%, color-mix(in srgb, var(--td-success, #10b981) 74%, #0b1220) 100%);
       box-shadow:
