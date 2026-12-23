@@ -3211,7 +3211,8 @@ function globalMountFooter(container) {
   var _footerSwElapsedMs = 0;
   var _footerSwStartedAt = null;
   const _footerAlarmsGet = function () {
-    var out = { sunsetWarn: true, tripStart: true };
+    // New users default to no alarm presets enabled; stored prefs still win.
+    var out = { sunsetWarn: false, tripStart: false };
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         var raw = window.localStorage.getItem('td_footer_alarms');
@@ -4556,19 +4557,27 @@ function globalMountFooter(container) {
         </div>
         <div class="footer-alarms-popover" id="footer-alarms-popover" role="dialog" aria-label="${_topbarT('shell.footer.alarms.title', 'Alarms & timers')}" hidden="">
           <div class="footer-alarms-pop-head">
-            <span data-i18n="shell.footer.alarms.title">${_topbarT('shell.footer.alarms.title', 'Alarms & timers')}</span>
+            <span class="footer-alarms-title" data-i18n="shell.footer.alarms.title">${_topbarT('shell.footer.alarms.title', 'Alarms & timers')}</span>
             <span class="footer-alarms-status" id="footer-alarms-status"></span>
           </div>
           <div class="footer-alarms-sec">
             <div class="footer-alarms-sec-label" data-i18n="shell.footer.alarms.presets">${_topbarT('shell.footer.alarms.presets', 'Presets')}</div>
-            <div class="footer-alarms-row">
-              <button type="button" class="footer-alarms-toggle" data-alarm-preset="sunsetWarn" aria-pressed="${alarmState.sunsetWarn ? 'true' : 'false'}"><span aria-hidden="true">${(window.UL_ICONS && window.UL_ICONS.svgSunset) || '🌇'}</span> <span data-i18n="shell.footer.alarm.sunset">${_topbarT('shell.footer.alarm.sunset', 'Warn before sunset')}</span></button>
-              <button type="button" class="footer-alarms-toggle" data-alarm-preset="tripStart" aria-pressed="${alarmState.tripStart ? 'true' : 'false'}"><span aria-hidden="true">${(window.UL_ICONS && window.UL_ICONS.svgFootprints) || ''}</span> <span data-i18n="shell.footer.alarm.trip">${_topbarT('shell.footer.alarm.trip', 'Alarm at trip start')}</span></button>
+            <div class="footer-alarms-row footer-alarms-row--stack">
+              <button type="button" class="footer-alarms-toggle" data-alarm-preset="sunsetWarn" aria-pressed="${alarmState.sunsetWarn ? 'true' : 'false'}">
+                <span class="footer-alarms-toggle-ico" aria-hidden="true">${(window.UL_ICONS && window.UL_ICONS.svgSunset) || '🌇'}</span>
+                <span class="footer-alarms-toggle-label" data-i18n="shell.footer.alarm.sunset">${_topbarT('shell.footer.alarm.sunset', 'Warn before sunset')}</span>
+                <span class="footer-alarms-toggle-state" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="footer-alarms-toggle" data-alarm-preset="tripStart" aria-pressed="${alarmState.tripStart ? 'true' : 'false'}">
+                <span class="footer-alarms-toggle-ico" aria-hidden="true">${(window.UL_ICONS && window.UL_ICONS.svgFootprints) || ''}</span>
+                <span class="footer-alarms-toggle-label" data-i18n="shell.footer.alarm.trip">${_topbarT('shell.footer.alarm.trip', 'Alarm at trip start')}</span>
+                <span class="footer-alarms-toggle-state" aria-hidden="true"></span>
+              </button>
             </div>
           </div>
           <div class="footer-alarms-sec">
             <div class="footer-alarms-sec-label" data-i18n="shell.footer.timers">${_topbarT('shell.footer.timers', 'Quick timers')}</div>
-            <div class="footer-alarms-row">
+            <div class="footer-alarms-row footer-alarms-row--timers">
               <button type="button" class="footer-alarms-chip" data-timer-min="5"${_qChipAttrs(5)}>5m</button>
               <button type="button" class="footer-alarms-chip" data-timer-min="15"${_qChipAttrs(15)}>15m</button>
               <button type="button" class="footer-alarms-chip" data-timer-min="30"${_qChipAttrs(30)}>30m</button>
@@ -4577,10 +4586,12 @@ function globalMountFooter(container) {
           </div>
           <div class="footer-alarms-sec">
             <div class="footer-alarms-sec-label" data-i18n="shell.footer.stopwatch">${_topbarT('shell.footer.stopwatch', 'Stopwatch')}</div>
-            <div class="footer-alarms-row">
+            <div class="footer-alarms-row footer-alarms-row--stopwatch">
               <span class="footer-alarms-sw-readout" id="footer-sw-readout">00:00</span>
-              <button type="button" class="footer-alarms-chip" id="footer-sw-toggle"><span id="footer-sw-label">${_topbarT('shell.footer.swStart', 'Start')}</span></button>
-              <button type="button" class="footer-alarms-chip" id="footer-sw-reset">${_topbarT('shell.footer.swReset', 'Reset')}</button>
+              <div class="footer-alarms-sw-actions">
+                <button type="button" class="footer-alarms-chip footer-alarms-chip--action" id="footer-sw-toggle"><span id="footer-sw-label">${_topbarT('shell.footer.swStart', 'Start')}</span></button>
+                <button type="button" class="footer-alarms-chip footer-alarms-chip--action footer-alarms-chip--muted" id="footer-sw-reset">${_topbarT('shell.footer.swReset', 'Reset')}</button>
+              </div>
             </div>
           </div>
         </div>
