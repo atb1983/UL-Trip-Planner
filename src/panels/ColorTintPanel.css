@@ -401,10 +401,13 @@ html[data-render-mode="flat"] .mini-widget {
 html[data-render-mode="flat"] [class*="hero"] {
   background-color: #171d2a !important;
   background-image: none !important;
+  box-shadow: none !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
 }
 html[data-render-mode="flat"] [class*="hero"]::before,
 html[data-render-mode="flat"] [class*="hero"]::after {
   background-image: none !important;
+  box-shadow: none !important;
 }
 
 /* Full modal/panel surfaces: solid, consistent background. */
