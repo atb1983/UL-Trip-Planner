@@ -5286,6 +5286,17 @@ function globalAnimateCanvasEnter(dir) {
     var prev = (sm && sm.previousMode) ? order[sm.previousMode] : 0;
     dir = (cur !== undefined && prev !== undefined && cur < prev) ? 'back' : 'fwd';
   }
+  // The view mounted: retire the navigation loading bar. This function is the
+  // ONE owner of the canvas entrance animation; ShellMode only paints the bar.
+  try {
+    canvas.classList.remove('shell-view-loading');
+    var sh = document.getElementById('shell');
+    if (sh && sh.classList) sh.classList.remove('shell-view-loading');
+  } catch (_) {}
+  try {
+    var smClr = (typeof window !== 'undefined' && window.globalShellMode) || null;
+    if (smClr && typeof smClr._clearCanvasTransition === 'function') smClr._clearCanvasTransition();
+  } catch (_) {}
   var cls = dir === 'back' ? 'td-canvas-enter-back' : 'td-canvas-enter-fwd';
   canvas.classList.remove('td-canvas-enter-fwd', 'td-canvas-enter-back');
   if (typeof canvas.offsetWidth === 'number') void canvas.offsetWidth; // restart animation on quick re-mounts

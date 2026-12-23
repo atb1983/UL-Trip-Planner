@@ -588,6 +588,45 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     return true;
   }
 
+  // Paint-first busy state for the heavy bulk buttons (Pack All / Unpack All,
+  // user request 2026-12-23). A host without rAF (Node tests) runs the work
+  // synchronously so the click contract stays intact.
+  function _gwAfterPaint(fn) {
+    var w = (typeof window !== 'undefined') ? window : null;
+    if (!w || typeof w.requestAnimationFrame !== 'function') { fn(); return; }
+    try {
+      w.requestAnimationFrame(function () {
+        try { w.requestAnimationFrame(fn); } catch (_) { fn(); }
+      });
+    } catch (_) { fn(); }
+  }
+  function _gwSetBusy(btn, busy, label) {
+    if (!btn) return;
+    try {
+      if (busy) {
+        if (btn._gwBusyActive) return;
+        btn._gwBusyActive = true;
+        btn._gwWasDisabled = !!btn.disabled;
+        try { btn.disabled = true; } catch (_) {}
+        if (btn.classList) { try { btn.classList.add('is-busy'); } catch (_) {} }
+        if (btn.setAttribute) { try { btn.setAttribute('aria-busy', 'true'); btn.setAttribute('aria-disabled', 'true'); } catch (_) {} }
+        try {
+          if (typeof btn.innerHTML === 'string') btn._gwPrevHtml = btn.innerHTML;
+          if (label && typeof btn.textContent === 'string') btn.textContent = label;
+        } catch (_) {}
+      } else if (btn._gwBusyActive) {
+        btn._gwBusyActive = false;
+        try { btn.disabled = !!btn._gwWasDisabled; } catch (_) {}
+        if (btn.classList) { try { btn.classList.remove('is-busy'); } catch (_) {} }
+        if (btn.removeAttribute) { try { btn.removeAttribute('aria-busy'); btn.removeAttribute('aria-disabled'); } catch (_) {} }
+        if (typeof btn._gwPrevHtml === 'string') {
+          try { btn.innerHTML = btn._gwPrevHtml; } catch (_) {}
+          delete btn._gwPrevHtml;
+        }
+      }
+    } catch (_) {}
+  }
+
   function mountGearWeightWidget(slotEl, props) {
     return gearPackWithReadCache(function () { return _mountGearWeightWidgetInner(slotEl, props); });
   }
@@ -983,6 +1022,10 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       var packAllBtn = slotEl.querySelector('[data-gw-pack-all]');
       if (packAllBtn && packAllBtn.addEventListener) {
         packAllBtn.addEventListener('click', function () {
+          if (packAllBtn._gwBusyActive) return;
+          _gwSetBusy(packAllBtn, true, ((window.globalT && window.globalT('widget.gearWeight.packingAll', 'Packing\u2026')) || 'Packing\u2026'));
+          _gwAfterPaint(function () {
+            try {
           // The badge above counts `gearPackChecklistProgress` — the checklist
           // ∪ the plan's derived rows (Water Carry, Electrolyte Tabs, Pet
           // Water, Pet Food). The mutation with NO names packs Core's gear
@@ -1006,14 +1049,26 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
           }
           _refreshSideAndPack();
           if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('widget.gear.actions.packAll','Pack All'))||'Pack All'), count === 1 ? ((window.globalT&&window.globalT('widget.gear.toast.packAllDone','{count} checklist item packed.',{count:count}))||('{count} checklist item packed.').replace('{count}',count)) : ((window.globalT&&window.globalT('widget.gear.toast.packAllDonePlural','{count} checklist items packed.',{count:count}))||('{count} checklist items packed.').replace('{count}',count)));
+            } finally {
+              _gwSetBusy(packAllBtn, false);
+            }
+          });
         });
       }
       var unpackAllBtn = slotEl.querySelector('[data-gw-unpack-all]');
       if (unpackAllBtn && unpackAllBtn.addEventListener) {
         unpackAllBtn.addEventListener('click', function () {
-          gearPackChecklistMutation('unpackAll');
-          _refreshSideAndPack();
-          if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('widget.gear.actions.unpackAll','Unpack All'))||'Unpack All'), ((window.globalT&&window.globalT('widget.gear.toast.unpackAll','Every row unticked \u2014 your checklist is unchanged.'))||'Every row unticked \u2014 your checklist is unchanged.'));
+          if (unpackAllBtn._gwBusyActive) return;
+          _gwSetBusy(unpackAllBtn, true, ((window.globalT && window.globalT('widget.gearWeight.unpackingAll', 'Unpacking\u2026')) || 'Unpacking\u2026'));
+          _gwAfterPaint(function () {
+            try {
+              gearPackChecklistMutation('unpackAll');
+              _refreshSideAndPack();
+              if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('widget.gear.actions.unpackAll','Unpack All'))||'Unpack All'), ((window.globalT&&window.globalT('widget.gear.toast.unpackAll','Every row unticked \u2014 your checklist is unchanged.'))||'Every row unticked \u2014 your checklist is unchanged.'));
+            } finally {
+              _gwSetBusy(unpackAllBtn, false);
+            }
+          });
         });
       }
       var confirmBtn = slotEl.querySelector('[data-gw-confirm]');
@@ -1249,6 +1304,8 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       '.gw-pack-btn--reverse:hover { background:rgba(245,158,11,0.24); border-color:rgba(245,158,11,0.70); color:#fef3c7; } ' +
       '.gw-pack-btn:hover { background:rgba(255,255,255,0.16); color:#fff; border-color:rgba(255,255,255,0.28); transform:translateY(-1px); } ' +
       '.gw-pack-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
+      '.gw-pack-btn.is-busy::before { content:""; display:inline-block; width:10px; height:10px; margin-right:5px; vertical-align:-1px; border-radius:50%; border:2px solid currentColor; border-top-color:transparent; animation:gw-busy-spin 0.8s linear infinite; } ' +
+      '@keyframes gw-busy-spin { to { transform:rotate(360deg); } } ' +
       // Disabled is now stated by the BUTTON, not only by the group: the modal
       // disables Pack All / Unpack All / Summary / Load Map independently, so a
       // group-only rule would leave a single dead button wearing the live
@@ -1306,7 +1363,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       '.gw-summary-modal .gp-sm-role.role-consumable { background:rgba(245,158,11,0.14); color:#fcd34d; border:1px solid rgba(245,158,11,0.4); } ' +
       '.gw-summary-modal .gp-sm-empty { font-size:11px; color:var(--text-secondary,#94a3b8); padding:14px; text-align:center; } ' +
       '@keyframes scaleCelebrate { 0% { transform:scale(1); } 30% { transform:scale(1.03); } 60% { transform:scale(0.98); } 100% { transform:scale(1); } } ' +
-      '@media (prefers-reduced-motion:reduce){.gw-card,.gw-bpw-hero,.gw-wbar-fill,.gw-progress-card,.gw-pack-btn,.gw-confirm-btn,.gw-tip{transition:none!important}.gw-bpw-hero.celebrate{animation:none!important}} ';
+      '@media (prefers-reduced-motion:reduce){.gw-card,.gw-bpw-hero,.gw-wbar-fill,.gw-progress-card,.gw-pack-btn,.gw-confirm-btn,.gw-tip{transition:none!important}.gw-bpw-hero.celebrate{animation:none!important}.gw-pack-btn.is-busy::before{animation:none!important}} ';
 
     document.head.appendChild(style);
   }
