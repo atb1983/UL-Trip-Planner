@@ -2948,6 +2948,7 @@ var AT_CANVAS_TEMPLATE =
     // below by the roadmap's three phases, which name the same stages from the
     // same owner.
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" data-i18n-aria-label="at.nav.backDashboardAria" aria-label="Back to Home" data-i18n="at.nav.backDashboard">Home</button>' +
+    '<span class="at-nav-sep" aria-hidden="true">/</span>' +
     // Both nav pills look like simple hyperlink-style navigation (user request).
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" data-i18n-aria-label="at.nav.backDesignerAria" aria-label="Back to Trip Designer" data-i18n="at.nav.backDesigner">Trip Designer</button>' +
     '<div class="at-canvas-title-group">' +

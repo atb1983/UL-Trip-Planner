@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "f8fd2e1a343d79a3",
+      "dest": "4ed1f9d2b7b1d6cf",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -177,7 +177,7 @@
         "src/shell/chrome/Rail.html": "ad36c71d0f693d0c",
         "src/shell/chrome/RailContextMenu.mjs": "dd2091405e81d3a3",
         "src/shell/chrome/RailMounts.mjs": "5b298800b8a3ffdd",
-        "src/shell/chrome/Shell.html": "7d631d7f8f6b54b7",
+        "src/shell/chrome/Shell.html": "c4c58730bd4c2a5c",
         "src/shell/chrome/SidebarState.mjs": "601893d62577258a",
         "src/shell/chrome/Topbar.html": "bd778da423fd621b",
         "src/shell/globalMountShell.mjs": "ffae0577a82b89e3",
@@ -235,9 +235,9 @@
         "src/utils/UiKit.html": "979dbab397847a80",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "8896bc6b8dc366f1",
-        "src/views/ActiveTripView.html": "5cbf8ad756d32e5c",
-        "src/views/ActiveTripView.mjs": "ad21b0d6b44c93e2",
+        "src/utils/ver.html": "3adaec537745f594",
+        "src/views/ActiveTripView.html": "f9b0020ed6d161e7",
+        "src/views/ActiveTripView.mjs": "d6933cea4394063b",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
         "src/views/DashboardView.html": "fda8fbf77602e679",
         "src/views/DashboardView.mjs": "975d0e7c0811323f",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "429b871122004796",
+      "dest": "692dff07bfb4356e",
       "inputs": {
         "src/views/Landing.html": "645011295865cd9d"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "5b3e94418fd1c019",
+      "dest": "fc853a92c94c88df",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"
