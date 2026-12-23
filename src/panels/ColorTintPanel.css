@@ -415,6 +415,12 @@ html[data-render-mode="flat"] [class*="hero"]::after {
   background-image: none !important;
   box-shadow: none !important;
 }
+/* Dashboard hero: keep the card surface, make the outer wrapper transparent to avoid double grey. */
+html[data-render-mode="flat"] .dashboard-hero {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
 
 /* Full modal/panel surfaces: solid, consistent background. */
 html[data-render-mode="flat"] .modal,
