@@ -809,7 +809,9 @@ export class InspectorSlot {
             else if (_wMap && _wMap[_pid]) _panelSvg = _wMap[_pid];
           }
         }
-        if (_panelSvg) {
+        if (panelId === 'TripDialerFull' || panelId === 'trip-dialer') {
+          iconEl.textContent = '🤖';
+        } else if (_panelSvg) {
           iconEl.innerHTML = '<img class="sheet-title-icon-img" src="' + _panelSvg.replace(/ /g, '%20') + '" alt="" aria-hidden="true" draggable="false">';
         } else {
           var _iconVal = ICONS[panelId]
