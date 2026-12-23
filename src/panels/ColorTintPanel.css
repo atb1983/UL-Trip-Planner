@@ -388,13 +388,19 @@ html[data-render-mode="flat"] .hnp-section {
   background-color: rgba(24, 30, 42, 0.96) !important;
 }
 
-/* Consistent widget surfaces: keep the top tint accent (::before), flatten the card bg. */
+/* Consistent widget surfaces: neutral body, keep category color on the top line. */
 html[data-render-mode="flat"] .widget,
 html[data-render-mode="flat"] .mini-widget {
   background-color: #171d2a !important;
   background-image: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+/* Keep the category tint as a solid top line (no gradient) so widget type is scannable. */
+html[data-render-mode="flat"] .widget::before,
+html[data-render-mode="flat"] .mini-widget::before {
+  background: var(--widget-accent, var(--accent, #06b6d4)) !important;
+  opacity: 0.9;
 }
 
 /* Flat hero backgrounds (keep content readable, no gradient washes). */
