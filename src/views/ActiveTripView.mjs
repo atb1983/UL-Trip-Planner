@@ -25208,6 +25208,19 @@ function globalMountActiveTripView(canvasEl, props) {
       window.globalShellMode.set('deployed');
     }
   } catch (_) { window.globalShellMode.set('deployed'); }
+  // A creation navigation mounts Gear Pack synchronously (priority). If the
+  // card is not there now (plugin off or hidden), disarm the creation autofill
+  // one-shot. Otherwise it would stay in memory and fill the list when this
+  // same trip is resumed later.
+  try {
+    var _gpSlot = (canvasEl && canvasEl.querySelector ? canvasEl.querySelector('#slot-gearpack-at') : null)
+      || (typeof document !== 'undefined' ? document.getElementById('slot-gearpack-at') : null);
+    var _gpCardMounted = !!(_gpSlot && _gpSlot.querySelector && _gpSlot.querySelector('.gp-card'));
+    if (!_gpCardMounted && window.gearPackChecklistProgress
+        && typeof window.gearPackChecklistProgress.cancelAutofillOnCreate === 'function') {
+      window.gearPackChecklistProgress.cancelAutofillOnCreate();
+    }
+  } catch (_) { /* best-effort */ }
 }
 
 /**

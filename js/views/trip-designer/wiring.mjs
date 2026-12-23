@@ -1172,6 +1172,18 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         _tdDeployBusyStuck = (window.globalShellMode.set('deployed') === false);
       } catch (_) {}
     }
+    // The create navigation just mounted Active Trip. Gear Pack mounts in that
+    // same turn (priority widget). If no card is in the slot after the flip
+    // (plugin off or hidden), disarm the creation autofill one-shot so it can
+    // never wait and apply when this same trip is resumed later.
+    try {
+      var _tdGpSlot = typeof document !== 'undefined' ? document.getElementById('slot-gearpack-at') : null;
+      var _tdGpMounted = !!(_tdGpSlot && _tdGpSlot.querySelector && _tdGpSlot.querySelector('.gp-card'));
+      if (!_tdGpMounted && window.gearPackChecklistProgress
+          && typeof window.gearPackChecklistProgress.cancelAutofillOnCreate === 'function') {
+        window.gearPackChecklistProgress.cancelAutofillOnCreate();
+      }
+    } catch (_) { /* best-effort */ }
     // Announce the write (at:draft_saved) — the ONE seam for "the deployed
     // draft changed on THIS tab". `localStorage` fires `storage` only in OTHER
     // tabs, so without this every reader on this tab keeps the previous

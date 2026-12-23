@@ -4978,6 +4978,12 @@ function _ghostRow(name, entry) {
     try {
       var snap = _readPackSnapshot();
       if (!snap || !snap.items) return removed;
+      // A COLD CLOSET IS NOT AN EMPTY ONE (same rule as
+      // `gearPackCheckClosetDrift`). The closet arrives from the server; while
+      // it is still empty, every snapshot-owned row would look like a deleted
+      // item and this purge would edit the checklist on a resume where the user
+      // changed nothing. An explicit delete uses `gearPackDropClosetItem`.
+      if (!_getOwnedClosetItems().length) return removed;
       var packed = _getPackedState() || {};
       var byName = _closetByName();
       var byKey = _closetByKey();
