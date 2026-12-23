@@ -6692,8 +6692,11 @@ async function runTests() {
       }, TRIP_WEATHER)
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    // The designer's creation path arms the one-shot.
+    // The designer's creation path resets then arms the one-shot AFTER the
+    // new draft is written.
+    sb.sandbox.window.gearPackChecklistProgress.resetTripPack();
     sb.sandbox.window.gearPackChecklistProgress.clearTripScoped();
+    sb.sandbox.window.gearPackChecklistProgress.armAutofillOnCreate();
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const strategyAfterCreate = String(sb.storage['td_gear_pack_strategy'] || '');
@@ -6710,6 +6713,17 @@ async function runTests() {
       'and writes no rows of its own (got '
         + Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length
         + ' vs ' + countAfterCreate + ')');
+
+    // clearTripScoped is also called by resume/teardown paths: clearing state
+    // must never arm the autofill (the resume bug).
+    sb.sandbox.window.gearPackChecklistProgress.resetTripPack();
+    sb.sandbox.window.gearPackChecklistProgress.clearTripScoped();
+    t.assert(Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length === 0,
+      'clearTripScoped empties the trip pack but does not arm autofill');
+    sb.sandbox.window.mountGearPackWidget(buildMockSlot());
+    t.assert(Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length === 0,
+      'a mount after clearTripScoped (resume path) applies no autofill rows (got '
+        + Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length + ')');
   });
 
   await tester.group('a started trip no longer locks the pack strategy (user request 2026-11-30)', (t) => {
@@ -26470,8 +26484,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       ]),
     }});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    // The fresh-trip path the two creation call sites go through.
+    // The fresh-trip path the creation call sites go through.
+    sb.sandbox.window.gearPackChecklistProgress.resetTripPack();
     sb.sandbox.window.gearPackChecklistProgress.clearTripScoped();
+    sb.sandbox.window.gearPackChecklistProgress.armAutofillOnCreate();
     sb.sandbox.window.mountGearPackWidget(buildMockSlot());
     const mode = sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy');
     t.assert(mode === 'recommended',

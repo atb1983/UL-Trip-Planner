@@ -977,6 +977,15 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           // A WRITE NOBODY CAN READ IS NOT A SAVE: read it back before claiming
           // the trip is deployed locally.
           _tdLocalSaveOk = window.localStorage.getItem(_tdDraftKey) !== null;
+          // The creation autofill is armed AFTER the draft is written so its
+          // identity is the NEW trip's own stamp; a resume/edit never arms it.
+          try {
+            if (_tdLocalSaveOk && !tdEditModeActive
+                && window.gearPackChecklistProgress
+                && typeof window.gearPackChecklistProgress.armAutofillOnCreate === 'function') {
+              window.gearPackChecklistProgress.armAutofillOnCreate();
+            }
+          } catch (_) { /* autofill is optional — the deploy still stands */ }
           // …AND THE LEFT-BEHIND FINGERPRINT BUCKETS GO. A bucket named by
           // `origin|destination|startDate` can only be read by a trip that will
           // never be edited (and so never migrate), and the same name was shared
