@@ -493,16 +493,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // order, against the same draft — and applies the reader's stepped amounts
     // on top of whichever answer wins (the card's `_readPlanAdjust`).
     var draft = _gpPlanDraft();
-    var cookWaterL = _gpCookWaterL(draft);
     try {
       var frozen = frozenTripResult();
       if (frozen) {
         // A frozen plan already carries the cook water it was priced with, so
-        // the option is a no-op there; a plan frozen by a build that had no
-        // such figure is the case it rescues.
-        var frozenPlan = tripPlanResult(draft, null, { cookWaterL: cookWaterL });
+        // do not read the meal library/planner here: the frozen answer cannot
+        // change from that read (and `tripPlanResult` skips it too).
+        var frozenPlan = tripPlanResult(draft, null);
         return frozenPlan || applyPlanAdjust(frozen, readPlanAdjust(draft));
       }
+      var cookWaterL = _gpCookWaterL(draft);
       // …AND IN A TRIP THE ANSWER STOPS HERE. Questions 1 and 2 above are a
       // DASHBOARD's, on a surface the user is simulating on; a running trip's
       // gear follows the trip's plan (`tripPlanResult`: frozen plan, else the

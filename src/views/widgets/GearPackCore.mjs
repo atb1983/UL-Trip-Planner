@@ -241,6 +241,11 @@
   // string on every call. WeakMap lookups are per object and die with the
   // paint (or on any write, through `_gearReadClear`).
   var _paintWeak = null;
+  // Owned-item index: one record per closet item per mount. A pack write
+  // clears the read cache (`_gearReadClear`) but must NOT discard this index —
+  // category/layer/mode/axes depend on the item and the taxonomy, not on what
+  // was ticked.
+  var _ownedFactsWeak = null;
   function _weakPerPaint(kind) {
     if (!_paintWeak || typeof WeakMap !== 'function') return null;
     if (!_paintWeak[kind]) _paintWeak[kind] = new WeakMap();
@@ -253,7 +258,8 @@
     _gearReadCache = {};
     _gearMemo = {};
     _paintWeak = {};
-    try { return fn(); } finally { _gearReadDepth = 0; _gearReadCache = null; _gearMemo = null; _paintWeak = null; }
+    _ownedFactsWeak = (typeof WeakMap === 'function') ? new WeakMap() : null;
+    try { return fn(); } finally { _gearReadDepth = 0; _gearReadCache = null; _gearMemo = null; _paintWeak = null; _ownedFactsWeak = null; }
   }
   function _gearReadClear() {
     if (_gearReadCache) _gearReadCache = {};
@@ -6672,23 +6678,107 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     return false;
   }
 
+  // One index record per closet item per paint (cleared by a gear write):
+  // category, layer, engine layer role, mode ownership, match axes and the
+  // cached `_satisfiesLayer` answers. A slot scan over a 500-item closet used
+  // to re-run every classifier and catalogue lookup for each slot; now each
+  // question is answered once per item per paint.
   function _ownedItemFacts(it) {
     var obj = (it && typeof it === 'object') ? it : null;
-    var wm = obj ? _weakPerPaint('ownedItemFacts') : null;
+    var wm = obj ? _ownedFactsWeak : null;
     if (wm) {
       try { var hit = wm.get(obj); if (hit) return hit; } catch (_) {}
     }
     var catKey = _catKey(_catOfItem(it));
+    var lyr = null;
+    try { lyr = _layer(it); } catch (_) { lyr = null; }
     var layerKey = '';
     try {
       var gk = _gk();
       if (gk && typeof gk.layerFor === 'function') layerKey = String(gk.layerFor(it, catKey) || '').trim().toLowerCase();
     } catch (_) { layerKey = ''; }
-    var out = { catKey: catKey, layerKey: layerKey };
+    var nm = ((it.name || it.item || '') + ' ' + (it.category || '')).toLowerCase();
+    var accRole = '';
+    try {
+      var _taxObj = _tax();
+      if (_taxObj && typeof _taxObj.accessorySubForName === 'function') {
+        accRole = String(_taxObj.accessorySubForName(nm) || '');
+      }
+    } catch (_) { accRole = ''; }
+    var out = {
+      catKey: catKey,
+      layer: lyr,
+      layerCls: (lyr && lyr.cls) || '',
+      layerKey: layerKey,
+      nm: nm,
+      accRole: accRole,
+      accessorySub: undefined,
+      modeOwned: {},
+      matchAxes: {},
+      satisfies: {},
+      activityMatch: {},
+      bandReach: {},
+      bandActivity: {}
+    };
     if (wm && obj) {
       try { wm.set(obj, out); } catch (_) {}
     }
     return out;
+  }
+  function _itemModeOwned(facts, it, mode) {
+    var m = String(mode == null ? '' : mode).trim().toLowerCase() || 'recommended';
+    if (Object.prototype.hasOwnProperty.call(facts.modeOwned, m)) return facts.modeOwned[m];
+    var ok = true;
+    try { ok = _ownsMode(it, mode); } catch (_) { ok = true; }
+    facts.modeOwned[m] = ok;
+    return ok;
+  }
+  function _itemMatchAxes(facts, it, bandKey, actKey) {
+    var gk = _gk();
+    if (!gk || typeof gk.matchAxes !== 'function') return null;
+    var key = String(bandKey == null ? '' : bandKey) + '|' + String(actKey == null ? '' : actKey);
+    if (Object.prototype.hasOwnProperty.call(facts.matchAxes, key)) return facts.matchAxes[key];
+    var ax = null;
+    try { ax = gk.matchAxes(it, bandKey, actKey); } catch (_) { ax = null; }
+    facts.matchAxes[key] = ax;
+    return ax;
+  }
+  function _itemMatchForActivity(facts, it, actKey) {
+    var gk = _gk();
+    if (!gk || typeof gk.matchForActivity !== 'function') return true;
+    var key = String(actKey == null ? '' : actKey);
+    if (Object.prototype.hasOwnProperty.call(facts.activityMatch, key)) return facts.activityMatch[key];
+    var ok = true;
+    try { ok = gk.matchForActivity(it, actKey); } catch (_) { ok = false; }
+    facts.activityMatch[key] = ok;
+    return ok;
+  }
+  function _itemWithinBandReach(facts, it, bandKey) {
+    var gk = _gk();
+    if (!gk || typeof gk.withinBandReach !== 'function') return true;
+    var key = String(bandKey == null ? '' : bandKey);
+    if (Object.prototype.hasOwnProperty.call(facts.bandReach, key)) return facts.bandReach[key];
+    var ok = true;
+    try { ok = gk.withinBandReach(it, bandKey); } catch (_) { ok = true; }
+    facts.bandReach[key] = ok;
+    return ok;
+  }
+  function _itemMatchForBandActivity(facts, it, bandKey, actKey) {
+    var gk = _gk();
+    if (!gk || typeof gk.matchForBandActivity !== 'function') return true;
+    var key = String(bandKey == null ? '' : bandKey) + '|' + String(actKey == null ? '' : actKey);
+    if (Object.prototype.hasOwnProperty.call(facts.bandActivity, key)) return facts.bandActivity[key];
+    var ok = true;
+    try { ok = gk.matchForBandActivity(it, bandKey, actKey); } catch (_) { ok = false; }
+    facts.bandActivity[key] = ok;
+    return ok;
+  }
+  function _itemAccessorySub(facts, it) {
+    if (facts.accessorySub !== undefined) return facts.accessorySub;
+    var sub = '';
+    try { sub = _accessorySubForName(it) || ''; } catch (_) { sub = ''; }
+    facts.accessorySub = sub;
+    return sub;
   }
   function _ownedRowForSlot(category, slotCls, plan, mode, slotLayer, slotRequired, accSub, loadG) {
     var gk = _gk();
@@ -6718,7 +6808,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       // one pick stood in for all three. Trust the engine's role when it
       // answers.
       if (wantedCat === 'Other' && _slotLayerKey && _itLayerKey && !_engineMatch) continue;
-      if (!_engineMatch && !_satisfiesLayer(it, slotCls, plan.bandKey, category)) continue;
+      if (!_engineMatch && !_itemSatisfiesLayer(_itFact, it, slotCls, plan.bandKey, category)) continue;
       // THE SECTION IS PART OF THE SLOT (user report 2026-12-06: "neck too" —
       // no Neck section in the trip). `_satisfiesLayer(it, 'accessory')` admits
       // ANY accessory, so the Neck slot took the beanie the Head slot had just
@@ -6727,18 +6817,17 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       // pack carried only the beanie. A Head slot admits headwear, a Neck slot
       // neckwear, nothing else (the same narrower gate the missing-row
       // promotion already applies).
-      if (accSub && slotCls === 'accessory' && _accessorySubForName(it) !== accSub) continue;
+      if (accSub && slotCls === 'accessory' && _itemAccessorySub(_itFact, it) !== accSub) continue;
       // …AND IT MUST BE A ROW THIS MODE'S LIST CAN ANSWER AT ALL (see
       // `_ownsMode`): the user's copy of an ultralight-only row does not
       // stand in for the recommended pick.
-      if (!_ownsMode(it, mode)) continue;
+      if (!_itemModeOwned(_itFact, it, mode)) continue;
       // A pack and a phone are filed wherever the user put them —
       // `_satisfiesLayer` already carries those two category exceptions.
       if (slotCls !== 'carry' && slotCls !== 'phone'
           && _itCatKey !== wantedCat) continue;
       cands.push(it);
-      var ax = null;
-      try { ax = gk.matchAxes(it, plan.bandKey, plan.actKey); } catch (_) { ax = null; }
+      var ax = _itemMatchAxes(_itFact, it, plan.bandKey, plan.actKey);
       if (ax && ax.covers) { hits.push(it); continue; }
       // THE DASHED CHIP IS A ROW TOO. The simulator answers a REQUIRED layer
       // with the user's own item rated for the SAME band and another activity —
@@ -8942,6 +9031,29 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
 
   function _satisfiesLayer(it, cls, band, category, _pre) {
     if (!it) return false;
+    if (!_pre && typeof it === 'object') {
+      return _itemSatisfiesLayer(_ownedItemFacts(it), it, cls, band, category);
+    }
+    return _satisfiesLayerUncached(it, cls, band, category, _pre);
+  }
+  function _itemSatisfiesLayer(facts, it, cls, band, category) {
+    if (!it) return false;
+    var key = String(cls) + '\u0001' + (band == null ? '' : String(band))
+      + '\u0001' + (category == null ? '' : _catKey(category));
+    if (Object.prototype.hasOwnProperty.call(facts.satisfies, key)) return facts.satisfies[key];
+    var out = false;
+    try {
+      out = _satisfiesLayerUncached(it, cls, band, category, {
+        nm: facts.nm,
+        lyr: facts.layer,
+        actualCat: facts.catKey
+      });
+    } catch (_) { out = false; }
+    facts.satisfies[key] = out;
+    return out;
+  }
+  function _satisfiesLayerUncached(it, cls, band, category, _pre) {
+    if (!it) return false;
     // The category guard, with ONE documented exception: the phone. A phone is
     // whatever it is called and wherever the user filed it — `_layer` resolves
     // it by NAME first, precisely so a phone filed under Accessories still reads
@@ -9094,8 +9206,18 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   // null; when null (a test sandbox that has not injected the taxonomy, or a
   // failed load) the helpers degrade to a raw-label pass-through so the
   // widget never throws — the real enum is NOT duplicated here.
+  var _taxCacheSrc;
+  var _taxCacheVal = null;
+  var _taxCacheSet = false;
   function _tax() {
-    try { return (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { return null; }
+    try {
+      var tx = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+      if (_taxCacheSet && tx === _taxCacheSrc) return _taxCacheVal;
+      _taxCacheSrc = tx;
+      _taxCacheVal = tx;
+      _taxCacheSet = true;
+      return tx;
+    } catch (_) { return null; }
   }
 
   // GearKit — canonical gear recommendation vocabulary (src/services/GearKit.mjs)
@@ -11017,10 +11139,11 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     for (var i = 0; i < allItems.length; i++) {
       var it = allItems[i];
       if (!it) continue;
-      var nm = ((it.name || it.item || '') + ' ' + (it.category || '')).toLowerCase();
-      var lyr = _layer(it);
-      // One classification per row for this whole scan (8 layer checks below).
-      var _pre = { nm: nm, lyr: lyr, actualCat: _catKey(_catOfItem(it)) };
+      var _facts = _ownedItemFacts(it);
+      var nm = _facts.nm;
+      var lyr = _facts.layer;
+      // One item index record per row for this whole scan (8 layer checks
+      // below read its cached answers instead of re-classifying).
       // A worn role may confirm its own word by NAME, never another worn
       // role's (WORN_ROLE_CLS — the same guard `_satisfiesLayer` carries).
       // Without it a socks item named "Water shoes socks" marked shoes as
@@ -11046,11 +11169,11 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       // Bottoms: the trip carried no trousers and the pack still withheld the
       // row. The predicate is the same one the recommendation's coverage check
       // uses, so presence and coverage cannot disagree about the same pair.
-      if (_satisfiesLayer(it, 'active', null, 'Clothing', _pre)) hasActive = true;
-      if (_satisfiesLayer(it, 'bottom', null, 'Clothing', _pre)) hasBottom = true;
-      if (_satisfiesLayer(it, 'shoes', null, 'Clothing', _pre)) hasShoes = true;
-      if (_satisfiesLayer(it, 'socks', null, 'Clothing', _pre)) hasSocks = true;
-      if (_satisfiesLayer(it, 'gloves', null, 'Clothing', _pre)) hasGloves = true;
+      if (_itemSatisfiesLayer(_facts, it, 'active', null, 'Clothing')) hasActive = true;
+      if (_itemSatisfiesLayer(_facts, it, 'bottom', null, 'Clothing')) hasBottom = true;
+      if (_itemSatisfiesLayer(_facts, it, 'shoes', null, 'Clothing')) hasShoes = true;
+      if (_itemSatisfiesLayer(_facts, it, 'socks', null, 'Clothing')) hasSocks = true;
+      if (_itemSatisfiesLayer(_facts, it, 'gloves', null, 'Clothing')) hasGloves = true;
       // THE SHARED TAXONOMY OWNS THE WORDS (user report 2026-11-29: a Spanish pack
       // that carried "Braga de cuello" still warned "2 piezas obligatorias fuera
       // del armario (Warm Beanie, Buff / Neck Gaiter)"). Every token list in this
@@ -11061,13 +11184,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       // 'cuello', 'pañuelo', 'gorro', 'sombrero' — so the scan asks it instead of
       // growing a second vocabulary. The English tokens stay as the fallback for
       // a boot without the taxonomy bridge.
-      var accRole = '';
-      try {
-        var _accTax = _tax();
-        if (_accTax && typeof _accTax.accessorySubForName === 'function') {
-          accRole = String(_accTax.accessorySubForName(nm) || '');
-        }
-      } catch (_) { accRole = ''; }
+      var accRole = _facts.accRole;
       // HEAD is not WARM: a sun cap files as Head too, and the sub-freezing bands
       // ask for a warm hat specifically. So the taxonomy answers the ROLE and the
       // words still decide the warmth.
@@ -11099,8 +11216,8 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       if (warmHat) hasWarmHat = true;
       // Same category guard for the outer layers: a dog's fleece or a pack's
       // rain cover is not the garment this trip wears.
-      if (_satisfiesLayer(it, 'insulation', null, 'Clothing', _pre)) hasInsulation = true;
-      if (_satisfiesLayer(it, 'shell', null, 'Clothing', _pre)) hasShell = true;
+      if (_itemSatisfiesLayer(_facts, it, 'insulation', null, 'Clothing')) hasInsulation = true;
+      if (_itemSatisfiesLayer(_facts, it, 'shell', null, 'Clothing')) hasShell = true;
     }
 
     var tempLow = wxCtx && wxCtx.tempLow != null ? wxCtx.tempLow : null;
@@ -11708,7 +11825,8 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
         for (var cov = 0; cov < allItems.length; cov++) {
           var covItem = allItems[cov];
           if (!covItem) continue;
-          if (!(_satisfiesLayer(covItem, layerObj.cls, rank, winCat)
+          var covFacts = _ownedItemFacts(covItem);
+          if (!(_itemSatisfiesLayer(covFacts, covItem, layerObj.cls, rank, winCat)
             || (winCat === 'Sleep' && kl === 'acc' && _isAnyTempSleepAccessory(covItem)))) continue;
           if (covLoadG != null && !_packHoldsTrip(covItem, covLoadG)) {
             // …EXCEPT A ROW THE LIST ALREADY RECOMMENDS (user report
@@ -11819,10 +11937,12 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       var bestMatch = null;
       var bestScore = -Infinity;
       var wantWt = _typicalWeight(mm);
+      var mmNeck = (mm._layer.cls === 'accessory' && _accessorySubForName(mm) === 'Neck');
       for (var oi = 0; oi < owned.length; oi++) {
         var oit = owned[oi];
         var oname = (oit.name || oit.item || '');
         if (!oname || inTrip[oname]) continue;
+        var oitFacts = _ownedItemFacts(oit);
         // THE STAND-IN OBEYS THE MODE'S OWN POLICY (user direction 2026-12-16):
         // Recommended is the SAFE mode, so an owned item answers only when it
         // matches BOTH trip axes (exact band/any × activity/any) — no off-band
@@ -11833,29 +11953,27 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
         // is empty.
         if (plan && gk) {
           if (typeof gk.matchForActivity === 'function'
-              && !gk.matchForActivity(oit, plan.actKey)) continue;
+              && !_itemMatchForActivity(oitFacts, oit, plan.actKey)) continue;
           if (typeof gk.matchAxes === 'function') {
-            var ownAx = gk.matchAxes(oit, plan.bandKey, plan.actKey);
+            var ownAx = _itemMatchAxes(oitFacts, oit, plan.bandKey, plan.actKey);
             if (gearMode === 'recommended') {
               if (!ownAx || !ownAx.covers) continue;
             } else if (gearMode === 'ultralight') {
-              var ownReach = typeof gk.withinBandReach === 'function'
-                ? gk.withinBandReach(oit, plan.bandKey) : true;
+              var ownReach = _itemWithinBandReach(oitFacts, oit, plan.bandKey);
               if (!ownAx || !((ownAx.temp || ownAx.act) && ownReach)) continue;
             }
           }
         }
         // Band-aware accessory match: the same band rank that decided the
         // acc requirement (warm hat vs any headwear) decides what satisfies it.
-        if (!(_satisfiesLayer(oit, mm._layer.cls, rank, mm.category)
+        if (!(_itemSatisfiesLayer(oitFacts, oit, mm._layer.cls, rank, mm.category)
           || (mm.category === 'Sleep' && mm._layer.cls === 'accessory' && _isAnyTempSleepAccessory(oit)))) continue;
         // A NECK row is answered by NECKWEAR, never by the nearest beanie. The
         // layer test above accepts any accessory, so the Buff row's stand-in
         // match picked the user's spare beanie and drew it a second time under
         // Neck (own test: "and the substitute twin is not drawn either"). The
         // row's own filing is the narrower gate.
-        if (mm._layer.cls === 'accessory' && _accessorySubForName(mm) === 'Neck'
-            && _accessorySubForName(oit) !== 'Neck') continue;
+        if (mmNeck && _itemAccessorySub(oitFacts, oit) !== 'Neck') continue;
         // A WEIGHTLESS ITEM IS NOT AN ANSWER (user report 2026-11-25: an owned
         // pair of socks with no recorded grams carried the ✨ RECOMMENDED badge
         // and a `--` weight on the socks row). The checklist projection already
@@ -11891,13 +12009,14 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
             var xit = owned[xi];
             var xname = (xit.name || xit.item || '');
             if (!xname || inTrip[xname]) continue;
+            var xFacts = _ownedItemFacts(xit);
             var xLayerOk = false;
             for (var xl = 0; xl < sleepFrom.length; xl++) {
-              if (_satisfiesLayer(xit, sleepFrom[xl])) { xLayerOk = true; break; }
+              if (_itemSatisfiesLayer(xFacts, xit, sleepFrom[xl])) { xLayerOk = true; break; }
             }
             if (!xLayerOk) continue;
             if (typeof gk.matchForBandActivity === 'function'
-                && !gk.matchForBandActivity(xit, plan.bandKey, 'any')) continue;
+                && !_itemMatchForBandActivity(xFacts, xit, plan.bandKey, 'any')) continue;
             var xWt = Number(xit.weight);
             if (!isFinite(xWt) || xWt <= 0) continue;
             var xScore = 0;
