@@ -1,0 +1,16 @@
+name: "CodeQL config"
+
+# Native toolchains are generated/vendored code with their own build systems.
+# Keep JavaScript analysis focused on application source (server, src, js,
+# scripts, fixtures, Utils) and root configuration.
+paths-ignore:
+  - mobile/android/**
+  - mobile/ios/**
+  - mobile/node_modules/**
+  - desktop/node_modules/**
+  - public/**
+  - node_modules/**
+  - "**/build/**"
+  - "**/.gradle/**"
+  - "**/Pods/**"
+  - e2e/**

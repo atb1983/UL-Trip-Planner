@@ -23,6 +23,9 @@ __pycache__/
 public/*
 !public/.gitkeep
 
+# Local MongoDB backups contain personal data and credential hashes.
+backups/
+
 # Phase 112 PR-N: external editor/backup-file safety net. The login-screens
 # bugfix (see ARCHITECTURE.md §11.3) was complicated by a `server.js.bak`
 # stranded in the working tree after an early `sed -i.bak` mistype during

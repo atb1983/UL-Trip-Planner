@@ -160,6 +160,25 @@ npm run upload:ios:internal
 `scripts/upload-ios-internal.sh` builds web assets, runs `cap sync ios`, archives, then exports/uploads using `ios/ExportOptions.internal.plist` (`destination=upload`). Add internal testers in App Store Connect → TestFlight → Internal Testing.
 
 
+## Google sign-in (Android)
+
+Native Google sign-in uses an **Android OAuth client** in the same Google Cloud
+project as the web client:
+
+1. Create the web OAuth client used by the server (`GOOGLE_AUTH_CLIENT_ID` /
+   `GOOGLE_AUTH_CLIENT_SECRET`; callback `{APP_BASE_URL}/api/auth/google/callback`).
+2. Create an Android OAuth client with package name `com.tripdialed.mobile`
+   and the SHA-1 of the release signing key (plus the Play App Signing SHA-1
+   when published on Google Play).
+3. Use the Web client ID as the server client ID for Android Credential Manager.
+
+Google blocks OAuth pages inside embedded WebViews
+(`disallowed_useragent`), so the mobile shell must not open
+`/api/auth/google` inside its WebView. Complete Google sign-in with Android
+Credential Manager (ID token) or the system browser (Custom Tabs), then send
+the result to the hosted backend over HTTPS. Keep CSRF and origin checks
+enabled; never disable them to make sign-in work.
+
 ## API origin
 
 The bundled app talks to the hosted backend over HTTPS. Configure it for

@@ -37,6 +37,15 @@ services:
         sync: false
       - key: TURNSTILE_SECRET_KEY
         sync: false
+      # Shared rate-limit counters across instances (falls back to memory).
+      - key: RATE_LIMIT_STORE
+        value: mongo
+      # Google OAuth web client (optional, must be set as a pair). Android
+      # sign-in uses the same project with an Android OAuth client.
+      - key: GOOGLE_AUTH_CLIENT_ID
+        sync: false
+      - key: GOOGLE_AUTH_CLIENT_SECRET
+        sync: false
       # Verification email is the only way an account becomes usable; without
       # these, registration succeeds but the link can never be delivered.
       - key: RESEND_API_KEY

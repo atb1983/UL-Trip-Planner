@@ -17,3 +17,24 @@ updates:
     labels:
       - dependencies
       - security
+
+  # Separate dependency trees owned by the mobile and desktop shells.
+  - package-ecosystem: npm
+    directory: "/mobile"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - security
+      - mobile
+
+  - package-ecosystem: npm
+    directory: "/desktop"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - security
+      - desktop
