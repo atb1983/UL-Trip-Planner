@@ -2948,11 +2948,8 @@ var AT_CANVAS_TEMPLATE =
     // below by the roadmap's three phases, which name the same stages from the
     // same owner.
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" data-i18n-aria-label="at.nav.backDashboardAria" aria-label="Back to Home" data-i18n="at.nav.backDashboard">← Home</button>' +
-    // …and only ONE of them wears the ←. The designer badge is not a second
-    // "back": it opens the plan, and nothing is being returned to. Two arrows
-    // side by side read as two backs, so the arrow belongs to the badge that
-    // actually goes back (user request: "is there a way to improve the ui ux").
-    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" data-i18n-aria-label="at.nav.backDesignerAria" aria-label="Back to Trip Designer" data-i18n="at.nav.backDesigner">Trip Designer →</button>' +
+    // Both nav pills use a back arrow for consistent affordance (user request).
+    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" data-i18n-aria-label="at.nav.backDesignerAria" aria-label="Back to Trip Designer" data-i18n="at.nav.backDesigner">← Trip Designer</button>' +
     '<div class="at-canvas-title-group">' +
       // A LABEL, not a heading: the surface name is shell chrome, and the
       // hero's trip title is the page's one heading. As an h2 it landed in the
@@ -8151,7 +8148,8 @@ function atSyncCanvasHeadLock(canvas) {
       if (typeof designerBtn.classList !== 'undefined' && designerBtn.classList) {
         designerBtn.classList.add('at-qa-btn--locked');
       }
-      designerBtn.textContent = _atT('at.nav.tripStarted', '🔒 Trip started');
+      var _lockSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 1 1 8 0v3"></path><path d="M12 14v2"></path></svg>';
+      designerBtn.innerHTML = _lockSvg + ' <span>' + _atT('at.nav.tripStarted', 'Trip started') + '</span>';
       designerBtn.title = _atT('at.nav.tripStartedTitle', 'Trip has started — the itinerary is locked');
       designerBtn.setAttribute('aria-label', _atT('at.nav.tripStartedAria', 'Trip has started — editing is locked'));
     } else if (finished) {
@@ -8167,7 +8165,7 @@ function atSyncCanvasHeadLock(canvas) {
       if (typeof designerBtn.classList !== 'undefined' && designerBtn.classList) {
         designerBtn.classList.remove('at-qa-btn--locked');
       }
-      designerBtn.textContent = _atT('at.nav.backToDesigner', 'Trip Designer →');
+      designerBtn.textContent = _atT('at.nav.backToDesigner', '← Trip Designer');
       designerBtn.title = '';
       designerBtn.setAttribute('aria-label', _atT('at.nav.backToDesignerAria', 'Back to Trip Designer'));
     }
@@ -20768,6 +20766,20 @@ function globalActiveTripOnModeChange(mode) {
   const canvas = document.getElementById('shell-canvas');
   if (!canvas) return;
   canvas.innerHTML = AT_CANVAS_TEMPLATE;
+  // Heavy optional mounts (inspector Full widgets, side gear widgets) wait
+  // one paint frame so the canvas shows first and stays interactive. In hosts
+  // without rAF (tests) they stay synchronous.
+  var _atAfterPaint = function (fn) {
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      try {
+        window.requestAnimationFrame(function () {
+          try { setTimeout(fn, 0); } catch (_) { fn(); }
+        });
+        return;
+      } catch (_) { /* fall through to sync */ }
+    }
+    fn();
+  };
   // The template ships [data-i18n] chrome; translate it now that it is in the
   // DOM (the bridge's boot walk ran before this injection).
   atReapplyI18n();
@@ -21024,9 +21036,9 @@ function globalActiveTripOnModeChange(mode) {
     // widget wipes live content, re-runs its fetches and restarts its paint —
     // the identical pass the dashboard's arrange seam already skips.
     if (typeof wr.mountProfile === 'function') {
-      wr.mountProfile(canvas, profileName, atWidgetProps, { skipMounted: true });
+      wr.mountProfile(canvas, profileName, atWidgetProps, { skipMounted: true, async: true, priority: ['GearPack'] });
     } else {
-      wr.mountSlots(canvas, atWidgetProps, { skipMounted: true });
+      wr.mountSlots(canvas, atWidgetProps, { skipMounted: true, async: true, priority: ['GearPack'] });
     }
     // The profile just mounted Gear Pack for this open. globalUpdateTripUI
     // runs right after this block and would rebuild the whole card again
@@ -21143,6 +21155,18 @@ function globalActiveTripOnModeChange(mode) {
     };
     setTimeout(_atReapplyAfterAsync, 500);
     setTimeout(_atReapplyAfterAsync, 1500);
+    // Deferred widgets mount one per frame; re-apply WAM/state and refresh
+    // the category pills once the queue drains.
+    try {
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        var _atOnWidgetsMounted = function () {
+          try { document.removeEventListener('td:view-widgets-mounted', _atOnWidgetsMounted); } catch (_) {}
+          try { _atReapplyAfterAsync(); } catch (_) {}
+          try { atUpdateCanvasTools(); } catch (_) {}
+        };
+        document.addEventListener('td:view-widgets-mounted', _atOnWidgetsMounted);
+      }
+    } catch (_) {}
   }
   else {
     // Legacy fallback for smoke tests that may not have WidgetRegistry.
@@ -21169,40 +21193,43 @@ function globalActiveTripOnModeChange(mode) {
       window.globalRightInspector.setContent(AT_INSPECTOR_TEMPLATE);
     } catch (e) {}
   }
-  // Mount Full widgets (journal + inspector panels)
-  try { if (window.mountJournalFull) window.mountJournalFull(document.getElementById('at-insp-journal')); } catch (_) {}
-  // Mount Full widgets (extracted inspector panels) — each reads draft + hydrates.
-  try { if (window.mountWeatherFull) window.mountWeatherFull(document.getElementById('at-insp-weather')); } catch (_) {}
-  try { if (window.mountInsightsFull) window.mountInsightsFull(document.getElementById('at-insp-insights')); } catch (_) {}
-  try { if (window.mountScoreFull) window.mountScoreFull(document.getElementById('at-insp-score')); } catch (_) {}
-  try { if (window.mountCelestialFull) window.mountCelestialFull(document.getElementById('at-insp-celestial')); } catch (_) {}
-  try { if (window.mountTimerFull) window.mountTimerFull(document.getElementById('at-insp-timer')); } catch (_) {}
-  // User request (2026-08): the legacy Hydration panel (at-insp-hydration /
-  // HydrationFullWidget) is REMOVED — the Hydration Tracker Full is the
-  // canonical hydration surface and the only one mounted.
-  try { if (window.mountHydrationTrackerFull) window.mountHydrationTrackerFull(document.getElementById('at-insp-hydration-tracker')); } catch (_) {}
-  try { if (window.mountPackWeightSummaryFull) window.mountPackWeightSummaryFull(document.getElementById('at-insp-pack-weight')); } catch (_) {}
-  try {
-    // activeTripSummary is the flag the elevation surfaces branch on to describe
-    // the TRIP's own route (js/elevation-profile.mjs resolveRoute) — the same
-    // signal MapWidget/JournalWidget use. Without it this panel charted whatever
-    // the saved-route library happened to hold first, i.e. a route the trip was
-    // not on (user report). `routeId` stays for the library association.
-    var _epDraft = atReadTripDraft() || {};
-    if (window.mountElevationProfileFull) {
-      window.mountElevationProfileFull(document.getElementById('at-insp-elevation'), {
-        routeId: _epDraft.routeId || null,
-        activeTripSummary: true
-      });
-    }
-  } catch (_) {}
-  try { if (window.mountGearFull) window.mountGearFull(document.getElementById('at-insp-gear')); } catch (_) {}
-  try { if (window.mountMapFull) window.mountMapFull(document.getElementById('at-insp-map')); } catch (_) {}
-  // Legacy DebriefFull retired (user request): the routed 'summary' panel
-  // (mountSummaryFull) is the single right-panel summary — no duplicate
-  // tiles mount here anymore.
-  try { if (window.mountPitchFull) window.mountPitchFull(document.getElementById('at-insp-pitch')); } catch (_) {}
-  try { if (window.mountNotesFull) window.mountNotesFull(document.getElementById('at-insp-notes')); } catch (_) {}
+  // Mount Full widgets (journal + inspector panels) after first paint so
+  // the hidden right-panel widgets do not delay the main canvas.
+  _atAfterPaint(function () {
+    try { if (window.mountJournalFull) window.mountJournalFull(document.getElementById('at-insp-journal')); } catch (_) {}
+    // Mount Full widgets (extracted inspector panels) — each reads draft + hydrates.
+    try { if (window.mountWeatherFull) window.mountWeatherFull(document.getElementById('at-insp-weather')); } catch (_) {}
+    try { if (window.mountInsightsFull) window.mountInsightsFull(document.getElementById('at-insp-insights')); } catch (_) {}
+    try { if (window.mountScoreFull) window.mountScoreFull(document.getElementById('at-insp-score')); } catch (_) {}
+    try { if (window.mountCelestialFull) window.mountCelestialFull(document.getElementById('at-insp-celestial')); } catch (_) {}
+    try { if (window.mountTimerFull) window.mountTimerFull(document.getElementById('at-insp-timer')); } catch (_) {}
+    // User request (2026-08): the legacy Hydration panel (at-insp-hydration /
+    // HydrationFullWidget) is REMOVED — the Hydration Tracker Full is the
+    // canonical hydration surface and the only one mounted.
+    try { if (window.mountHydrationTrackerFull) window.mountHydrationTrackerFull(document.getElementById('at-insp-hydration-tracker')); } catch (_) {}
+    try { if (window.mountPackWeightSummaryFull) window.mountPackWeightSummaryFull(document.getElementById('at-insp-pack-weight')); } catch (_) {}
+    try {
+      // activeTripSummary is the flag the elevation surfaces branch on to describe
+      // the TRIP's own route (js/elevation-profile.mjs resolveRoute) — the same
+      // signal MapWidget/JournalWidget use. Without it this panel charted whatever
+      // the saved-route library happened to hold first, i.e. a route the trip was
+      // not on (user report). `routeId` stays for the library association.
+      var _epDraft = atReadTripDraft() || {};
+      if (window.mountElevationProfileFull) {
+        window.mountElevationProfileFull(document.getElementById('at-insp-elevation'), {
+          routeId: _epDraft.routeId || null,
+          activeTripSummary: true
+        });
+      }
+    } catch (_) {}
+    try { if (window.mountGearFull) window.mountGearFull(document.getElementById('at-insp-gear')); } catch (_) {}
+    try { if (window.mountMapFull) window.mountMapFull(document.getElementById('at-insp-map')); } catch (_) {}
+    // Legacy DebriefFull retired (user request): the routed 'summary' panel
+    // (mountSummaryFull) is the single right-panel summary — no duplicate
+    // tiles mount here anymore.
+    try { if (window.mountPitchFull) window.mountPitchFull(document.getElementById('at-insp-pitch')); } catch (_) {}
+    try { if (window.mountNotesFull) window.mountNotesFull(document.getElementById('at-insp-notes')); } catch (_) {}
+  });
 
   // ── Populate the Gear Pack right panel when GearPack is in the active
   // profile (user request: the weight/category cards are wrapped in ONE
@@ -21213,7 +21240,7 @@ function globalActiveTripOnModeChange(mode) {
   var gearPackVisible = gearPackSlot && gearPackSlot.children.length > 0 &&
     gearPackSlot.querySelector('.at-card');
   if (gearPackVisible) {
-    atMountGearSideWidgets();
+    _atAfterPaint(atMountGearSideWidgets);
     // NO CLOSET-DRIFT CHECK ON RESUME (user report 2026-12-11: "when we resume
     // a trip sometimes I see - Gear closet changed TOAST. we should never do
     // that, the issue is not the toast, the issue is that it should not change

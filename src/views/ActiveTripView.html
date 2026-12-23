@@ -4872,6 +4872,22 @@
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
   }
+  /* Back nav pills: white underlined text so they read as tappable navigation. */
+  .at-qa-btn-back {
+    color: #ffffff !important;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: rgba(255, 255, 255, 0.55);
+  }
+  .at-qa-btn-back:hover {
+    color: #ffffff !important;
+    text-decoration-color: rgba(255, 255, 255, 0.95);
+  }
+  .at-qa-btn-back.at-qa-btn--locked,
+  .at-qa-btn-back.at-qa-btn--locked:hover {
+    color: var(--text-tertiary, #64748b) !important;
+    text-decoration: none;
+  }
 
   /* ═══════════════════════════════════════════════════════════════
      COMPACT HERO (Option A) — ~132px vs 212px
