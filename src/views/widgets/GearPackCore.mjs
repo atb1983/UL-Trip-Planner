@@ -5623,7 +5623,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
   }
 
   // Fold ONE hourly slot into a band accumulator, on the same three readings the
-  // day rows carry: air, the effective (Trip Dialer Real Feel) value, and the
+  // day rows carry: air, the effective (Trip Dialed Real Feel) value, and the
   // provider's feels-like. The union of air and effective is used exactly as
   // `_dayEffectiveLowC`/`HighC` do it, so a slot and a day are priced alike.
   function _scanFoldSlot(acc, slot) {
@@ -5890,7 +5890,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     // reached GearKit as rain-only and never selected wind protection.
     var ctx = { dayTemp: '--', nightTemp: '--', wind: '--', precip: '--', sky: '⛅',
                 tempHigh: null, tempLow: null, rain: null, windKmh: null, uvi: null,
-                // Effective-only extremes (Trip Dialer Real Feel min/max when available)
+                // Effective-only extremes (Trip Dialed Real Feel min/max when available)
                 activeLow: null, activeHigh: null,
                 activeLowMeta: null, activeLowAir: null, activeLowFeel: null,
                 rawTempLow: null, rawTempHigh: null,
@@ -10910,7 +10910,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       var color = (_gradeTempColor && _gradeTempColor(valN)) || (mode === 'tripdialer' ? '#22d3ee' : '#67e8f9');
       var label = showActive ? _t('widget.forecastFull.active', 'Real feel') : _t('widget.forecastFull.feels', 'Feels');
       var shortLabel = _t('widget.gearpack.trigger.coldestRealFeel', 'COLDEST REAL FEEL');
-      var titleTxt = (showActive ? _t('widget.forecast.activeExplainRealFeel', 'Trip Dialer Real Feel') : _t('widget.forecast.activeExplainProviderFeels', 'Feels like')) + ': ' + Math.round(valN) + '°C';
+      var titleTxt = (showActive ? _t('widget.forecast.activeExplainRealFeel', 'Trip Dialed Real Feel') : _t('widget.forecast.activeExplainProviderFeels', 'Feels like')) + ': ' + Math.round(valN) + '°C';
       var vStyle = ' style="color:' + color + ';"';
       var tint = ' style="background:' + _fcHexToRgba(color, 0.10) + ';border-color:' + _fcHexToRgba(color, 0.30) + ';"';
       var explain = null;
@@ -10924,7 +10924,7 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
       }
       var attrs = '';
       if (showActive && explain) {
-        attrs = ' data-feel-kind="active" data-feel-explain="' + _esc(encodeURIComponent(JSON.stringify(explain))) + '" role="button" tabindex="0" aria-label="' + _esc(_t('widget.forecast.activeExplainAria', 'Trip Dialer Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(Math.round(valN)))) + '" title="' + _esc(_t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialer Real Feel temperature')) + '"';
+        attrs = ' data-feel-kind="active" data-feel-explain="' + _esc(encodeURIComponent(JSON.stringify(explain))) + '" role="button" tabindex="0" aria-label="' + _esc(_t('widget.forecast.activeExplainAria', 'Trip Dialed Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(Math.round(valN)))) + '" title="' + _esc(_t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialed Real Feel temperature')) + '"';
       } else {
         attrs = ' title="' + _esc(titleTxt) + '"';
       }
@@ -12157,8 +12157,8 @@ var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
     // beside it — this chip says which of the two sizes the pack.
     if (ctx && (ctx.activeLow != null || ctx.activeHigh != null)) {
       chips += _tripRuleChip(_gpWxIconWrap('temp', 'gp-wx-tint-basis'), _t('widget.gearpack.rules.basis', 'Basis'),
-        _t('widget.gearpack.rules.basisValue', 'Trip Dialer Real Feel'),
-        _t('widget.gearpack.rules.basisWhy', 'Trip Dialer Real Feel adjusts the air reading for sun, wind, ground, and trend.'));
+        _t('widget.gearpack.rules.basisValue', 'Trip Dialed Real Feel'),
+        _t('widget.gearpack.rules.basisWhy', 'Trip Dialed Real Feel adjusts the air reading for sun, wind, ground, and trend.'));
     }
     // A companion is stated only when one is actually coming — "no dog" is the
     // absence the strip already stopped announcing (user request), so the rules

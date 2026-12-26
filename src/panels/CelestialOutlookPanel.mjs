@@ -4275,7 +4275,7 @@ if (typeof window !== 'undefined') {
       if (window.globalShowToast) window.globalShowToast((S && typeof S.t === 'function' ? S.t('panel.celestial.noEventsToExport', 'No upcoming events to export') : 'No upcoming events to export'), 'info');
       return;
     }
-    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Trip Dialer//Celestial Outlook//EN'];
+    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Trip Dialed//Celestial Outlook//EN'];
     for (var e = 0; e < list.length; e++) {
       var ev = list[e];
       var dt = ev.date;
@@ -4285,7 +4285,7 @@ if (typeof window !== 'undefined') {
       lines.push('DTSTART:' + _celICSStamp(dt));
       lines.push('DTEND:' + _celICSStamp(new Date(dt.getTime() + 3600000)));
       lines.push('SUMMARY:' + _celICSsafe(ev.name || 'Celestial Event'));
-      lines.push('DESCRIPTION:' + _celICSsafe((ev.type || 'celestial') + ' event from Trip Dialer'));
+      lines.push('DESCRIPTION:' + _celICSsafe((ev.type || 'celestial') + ' event from Trip Dialed'));
       lines.push('END:VEVENT');
     }
     lines.push('END:VCALENDAR');
@@ -4332,7 +4332,7 @@ if (typeof window !== 'undefined') {
     var url = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='
       + encodeURIComponent(name)
       + '&dates=' + start + '/' + end
-      + '&details=' + encodeURIComponent('Celestial event from Trip Dialer');
+      + '&details=' + encodeURIComponent('Celestial event from Trip Dialed');
     window.open(url, '_blank', 'noopener');
   };
 

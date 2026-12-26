@@ -548,7 +548,7 @@ function _exportLunarICS(eventDate, eventTitle, eventDesc) {
     var url = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='
       + encodeURIComponent(eventTitle)
       + '&dates=' + start + '/' + end
-      + '&details=' + encodeURIComponent(eventDesc || _lunarT('lunar.icsDescription', 'Lunar event from Trip Dialer'));
+      + '&details=' + encodeURIComponent(eventDesc || _lunarT('lunar.icsDescription', 'Lunar event from Trip Dialed'));
     if (typeof window.globalShowToast === 'function') {
       window.globalShowToast(_lunarT('lunar.calendarOpeningToast', '📅 Opening Google Calendar for {title}').replace('{title}', eventTitle), 'info');
     }
@@ -559,7 +559,7 @@ function _exportLunarICS(eventDate, eventTitle, eventDesc) {
   var L = LU();
   if (!L) return;
   var newMoons = L.lunarNextNewMoons(3);
-  var icsData = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Trip Dialer//Lunar Forecast//EN'];
+  var icsData = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Trip Dialed//Lunar Forecast//EN'];
   for (var i = 0; i < newMoons.length; i++) {
     var nm = newMoons[i];
     var dtStr = nm.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';

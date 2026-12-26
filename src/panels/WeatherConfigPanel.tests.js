@@ -176,7 +176,7 @@ function loadPanel(opts) {
 
   const feelInputs = slot._inputs('weathcfg-feel');
   assert.strictEqual(feelInputs.length, 2, 'two temperature feel options are offered');
-  assert.strictEqual(feelInputs.find((i) => i.checked).value, 'tripdialer', 'Trip Dialer Real Feel is enabled by default');
+  assert.strictEqual(feelInputs.find((i) => i.checked).value, 'tripdialer', 'Trip Dialed Real Feel is enabled by default');
   assert.ok(slot.innerHTML.includes('td_weather') === false, 'no storage key leaks into the markup');
 }
 
@@ -250,13 +250,13 @@ function loadPanel(opts) {
 
 {
   const a = loadPanel();
-  assert.strictEqual(a.win.getWeatherFeelMode(), 'tripdialer', 'Trip Dialer Real Feel is enabled by default');
+  assert.strictEqual(a.win.getWeatherFeelMode(), 'tripdialer', 'Trip Dialed Real Feel is enabled by default');
 
   const b = loadPanel({ storage: { td_weather_feel_mode: 'openweather' } });
   assert.strictEqual(b.win.getWeatherFeelMode(), 'openweather', 'an explicit feel-mode pick is honored');
 
   const c = loadPanel({ storage: { td_weather_feel_mode: 'garbage' } });
-  assert.strictEqual(c.win.getWeatherFeelMode(), 'tripdialer', 'a corrupt feel-mode value falls back to Trip Dialer Real Feel');
+  assert.strictEqual(c.win.getWeatherFeelMode(), 'tripdialer', 'a corrupt feel-mode value falls back to Trip Dialed Real Feel');
 
   const panel = loadPanel();
   const slot = makeSlot();

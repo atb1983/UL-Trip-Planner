@@ -11635,7 +11635,7 @@ function _mountGearPackWidgetInner(slotEl, props) {
           if (data && window.WeatherFeelDisplay && typeof window.WeatherFeelDisplay.showRealFeelExplanation === 'function') {
             window.WeatherFeelDisplay.showRealFeelExplanation(data);
           } else if (data && typeof window.globalShowSharedModal === 'function') {
-            window.globalShowSharedModal({ id: 'fc-active-temp-explain', title: 'Trip Dialer Real Feel', bodyHtml: '<div style="padding:8px 0;">Real feel ' + (data.activeC != null ? Math.round(data.activeC) + '°' : '—') + '</div>' });
+            window.globalShowSharedModal({ id: 'fc-active-temp-explain', title: 'Trip Dialed Real Feel', bodyHtml: '<div style="padding:8px 0;">Real feel ' + (data.activeC != null ? Math.round(data.activeC) + '°' : '—') + '</div>' });
           }
         } catch (_) {}
         return;

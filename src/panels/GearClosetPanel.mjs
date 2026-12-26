@@ -1432,7 +1432,7 @@
   }
 
   // ═══ Trip Dialed Recommendations ════════════════════════════════════════
-  // The ⋯ menu's "Trip Dialer Recommendations" modal composes the closet's
+  // The ⋯ menu's "Trip Dialed Recommendations" modal composes the closet's
   // weight snapshot, band × activity coverage, the most pressing gaps, and
   // duplicate / redundant items ("things to sell") into one read-only
   // digest. The coverage + layer primitives reuse the SAME exported GearKit
@@ -3139,8 +3139,8 @@
         + (recoData
           // ONE summary pill (user request): the four findings pills + the
           // separate shortcut collapsed into a single pill that opens the
-          // full Trip Dialer Recommendations modal on click.
-          ? '<button type="button" class="gc-hero-reco-btn" title="' + _t('panel.gearCloset.recoBtnTitle', 'Open Trip Dialer Recommendations — coverage, gaps, duplicates &amp; things to sell') + '">' + _recoSummaryPill(recoData.findings || {}) + '</button>'
+          // full Trip Dialed Recommendations modal on click.
+          ? '<button type="button" class="gc-hero-reco-btn" title="' + _t('panel.gearCloset.recoBtnTitle', 'Open Trip Dialed Recommendations — coverage, gaps, duplicates &amp; things to sell') + '">' + _recoSummaryPill(recoData.findings || {}) + '</button>'
           : '')
         + '</div>'
         + '</div>'
@@ -3180,7 +3180,7 @@
         + '</div>'
         + '</div>'
         + '<div class="ov-divider"></div>'
-        + '<button class="ov-action gc-ov-reco" role="menuitem" title="' + _t('panel.gearCloset.recoTitle', 'Summary of your closet — coverage, gaps, duplicates &amp; things to sell') + '"><span class="ov-ico" aria-hidden="true">' + _gcSvg('svgChart', _gcSvg('svgTarget','')) + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.reco', 'Trip Dialer Recommendations')) + '</span></button>'
+        + '<button class="ov-action gc-ov-reco" role="menuitem" title="' + _t('panel.gearCloset.recoTitle', 'Summary of your closet — coverage, gaps, duplicates &amp; things to sell') + '"><span class="ov-ico" aria-hidden="true">' + _gcSvg('svgChart', _gcSvg('svgTarget','')) + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.reco', 'Trip Dialed Recommendations')) + '</span></button>'
         + '<div class="ov-divider"></div>'
         + '<button class="ov-action gc-ov-import"' + (_importJobBusy() ? ' disabled aria-disabled="true" aria-busy="true" title="' + _esc(_t('panel.gearCloset.waitImportTitle', 'Waiting for the current import to finish')) + '"' : '') + ' role="menuitem"><span class="gc-btn-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgImport || '📥') + '</span> ' + (_importJobBusy() ? _esc(_t('panel.gearCloset.importing', 'Importing…')) : _t('panel.gearCloset.importData', 'Import Data').replace(/^📥\s*/, '')) + '</button>'
         + '<button class="ov-action gc-ov-export" role="menuitem"><span class="ov-ico" aria-hidden="true">' + _gcSvg('svgExport', _gcSvg('svgShare','')) + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.exportData', 'Export Data')) + '</span></button>' + '</div>'
@@ -4739,7 +4739,7 @@
     });
 
     // Refresh
-    // Trip Dialer Recommendations — composes the closet's weight snapshot,
+    // Trip Dialed Recommendations — composes the closet's weight snapshot,
     // band × activity coverage, top gaps and duplicate / "things to sell"
     // candidates into one modal (reuses the shared GearKit coverage engine,
     // so it agrees with the Gear Optimizer). `updateCount` is the bind-scoped
@@ -4747,7 +4747,7 @@
     _onAll('.gc-ov-reco', function () {
       _openRecommendations(slotEl, updateCount);
     });
-    // Full-hero shortcut chip — opens the SAME Trip Dialer Recommendations
+    // Full-hero shortcut chip — opens the SAME Trip Dialed Recommendations
     // modal as the ⋯ menu action (hero chips are computed from the same
     // engine, so the button deepens rather than duplicates).
     _onAll('.gc-hero-reco-btn', function () {
@@ -7395,7 +7395,7 @@
   // into a compact line — e.g. "📊 90% coverage · 2 gaps · 1 dup · 1
   // redundant" — and falls back to a plain "📊 Recommendations" when there
   // is nothing to report (no Clothing, or a perfect closet). The pill opens
-  // the SAME Trip Dialer Recommendations modal.
+  // the SAME Trip Dialed Recommendations modal.
   function _recoSummaryPill(f) {
     var parts = [];
     var ico = '<span class="gc-stat-ico" aria-hidden="true">' + _gcSvg('svgChart', _gcSvg('svgTarget', '')) + '</span> ';
@@ -7867,7 +7867,7 @@
     }
   }
 
-  // Open the Trip Dialer Recommendations modal (teleported to <body> like the
+  // Open the Trip Dialed Recommendations modal (teleported to <body> like the
   // other shared dialogs). `updater` is the bind-scoped bulk-selection
   // refresher so "Select in closet" highlights the sell candidates and shows
   // the bulk bar.
