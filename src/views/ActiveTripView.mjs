@@ -19264,7 +19264,7 @@ function atWireWrapHub(canvas) {
       }
       // Footer
       ctx.fillStyle = 'rgba(148,163,184,0.6)'; ctx.font = '500 30px sans-serif';
-      ctx.fillText('Trip Dialer', 540, 1240);
+      ctx.fillText('Trip Dialed', 540, 1240);
 
       var url = canvas.toDataURL('image/png');
       var a = document.createElement('a');
@@ -19814,7 +19814,7 @@ function atHydrateWeatherFocusCard(canvas, draft) {
     var nowLow = atTodayHiLo(wData).lo;
     atSetBind(canvas, 'ov-wx-temp', (nowTemp != null ? nowTemp : '--') + '°C');
     atSetBind(canvas, 'ov-wx-lo', nowLow != null ? ' / ' + Math.round(nowLow) + '°C' : '');
-    // Feel: respect weather feel mode (Trip Dialer Real Feel vs provider feels-like)
+    // Feel: respect weather feel mode (Trip Dialed Real Feel vs provider feels-like)
     // and make Real Feel tappable for explanation when shown.
     var _ovAir = (typeof wData.current.temp === 'number' && isFinite(wData.current.temp)) ? Math.round(wData.current.temp) : null;
     var _feelRaw = window.parseFeel(wData.current.feel, NaN);
@@ -19836,7 +19836,7 @@ function atHydrateWeatherFocusCard(canvas, draft) {
           _ovDescEl.setAttribute('role', 'button');
           _ovDescEl.setAttribute('tabindex', '0');
           _ovDescEl.style.cursor = 'pointer';
-          _ovDescEl.title = 'Tap to learn why this is the Trip Dialer Real Feel temperature';
+          _ovDescEl.title = 'Tap to learn why this is the Trip Dialed Real Feel temperature';
           var _ovExplain = { airC: _ovAir, feelsC: _ovProviderFeel, activeC: _ovActive, effectiveMeta: wData.current.effectiveMeta || null };
           var _ovOpenExplain = function (ev) {
             if (ev && ev.stopPropagation) ev.stopPropagation();

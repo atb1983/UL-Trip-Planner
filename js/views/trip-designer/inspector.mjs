@@ -1473,9 +1473,9 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     var _showEnvFeelExplanation = function (el) {
       var data = el && el.__tdEnvFeelExplain ? el.__tdEnvFeelExplain : null;
       if (!data) return;
-      var title = tdI18nText('widget.forecast.activeExplainDialogTitle', 'Why “Trip Dialer Real Feel”?');
+      var title = tdI18nText('widget.forecast.activeExplainDialogTitle', 'Why “Trip Dialed Real Feel”?');
       var intro = tdI18nText('widget.forecast.activeExplainIntroSimple',
-        'Trip Dialer Real Feel adjusts for conditions and movement, so it can differ from air temperature and feels-like.');
+        'Trip Dialed Real Feel adjusts for conditions and movement, so it can differ from air temperature and feels-like.');
       function _fmtTemp(v) { return (typeof v === 'number' && isFinite(v)) ? (Math.round(v) + '°') : '—'; }
       function _fmtDelta(v) {
         if (typeof v !== 'number' || !isFinite(v) || Math.abs(v) < 0.05) return '';
@@ -1507,7 +1507,7 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       var activeTxt = _fmtTemp(data.activeC);
       var airLabel = providerName + ' — ' + tdI18nText('widget.forecast.activeExplainAirTemp', 'Air temperature');
       var feelsLabel = providerName + ' — ' + tdI18nText('widget.forecast.activeExplainProviderFeels', 'Feels like');
-      var realFeelLabel = tdI18nText('widget.forecast.activeExplainRealFeel', 'Trip Dialer Real Feel');
+      var realFeelLabel = tdI18nText('widget.forecast.activeExplainRealFeel', 'Trip Dialed Real Feel');
       var rows = [
         { ico: _svg('air'), label: airLabel, sub: tdI18nText('widget.forecast.activeExplainAirSub', 'Normal temperature'), value: airTxt },
         { ico: _svg('feels'), label: feelsLabel, value: feelsTxt },
@@ -1578,8 +1578,8 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
         _feelEl.setAttribute('role', 'button');
         _feelEl.setAttribute('tabindex', '0');
         _feelEl.setAttribute('data-feel-kind', 'active');
-        _feelEl.setAttribute('aria-label', tdI18nFmt('widget.forecast.activeExplainAria', 'Trip Dialer Real Feel: {temp}°. Tap to learn why.', { temp: String(effectiveNum) }));
-        _feelEl.title = tdI18nText('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialer Real Feel temperature');
+        _feelEl.setAttribute('aria-label', tdI18nFmt('widget.forecast.activeExplainAria', 'Trip Dialed Real Feel: {temp}°. Tap to learn why.', { temp: String(effectiveNum) }));
+        _feelEl.title = tdI18nText('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialed Real Feel temperature');
         _feelEl.style.cursor = 'pointer';
         _feelEl.__tdEnvFeelExplain = {
           airC: (typeof wxAll.temp === 'number') ? wxAll.temp : null,

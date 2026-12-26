@@ -8034,7 +8034,7 @@
             '<button type="button" class="gop-ov-chk' + (_showGaps ? ' active' : '') + '" id="gop-gaps-toggle">' + ((window.UL_ICONS || {}).svgEye || '') + ' ' + _t('panel.gearOptimizer.showGaps', 'Show Gaps') + ' (' + (_showGaps ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + ')</button>' +
           '</div>' +
           '<div class="gop-ov-row">' +
-            '<button type="button" class="gop-ov-chk" id="gop-reco-action" title="' + _escAttr(_t('panel.gearOptimizer.recoTitle', 'Open the shared Trip Dialer Recommendations digest — coverage, gaps, duplicates & things to sell')) + '"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('chart','📊') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.closetRecs', 'Closet Recommendations'))) + '</button>' +
+            '<button type="button" class="gop-ov-chk" id="gop-reco-action" title="' + _escAttr(_t('panel.gearOptimizer.recoTitle', 'Open the shared Trip Dialed Recommendations digest — coverage, gaps, duplicates & things to sell')) + '"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('chart','📊') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.closetRecs', 'Closet Recommendations'))) + '</button>' +
           '</div>' +
           // The reuse-anywhere switch is retired: reuse is now offered for
           // every layer unconditionally, so there is no preference left for a
@@ -9685,7 +9685,7 @@
           _softRefreshAll();
         });
       }
-      // Closet Recommendations — opens the SAME Trip Dialer Recommendations
+      // Closet Recommendations — opens the SAME Trip Dialed Recommendations
       // modal the Gear Closet's ⋯ menu opens (shared share view). Pass no
       // slot/updater: the modal reads the same closet cache and its
       // select-in-closet action simply has no checkboxes to target here.
@@ -9698,7 +9698,7 @@
             && typeof window.GearClosetPanel.openRecommendations === 'function') {
             try { window.GearClosetPanel.openRecommendations(null, null); } catch (_) {}
           } else if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast(_t('panel.gearOptimizer.toastReco', '📊 Open the Gear Closet and use ⋯ → Trip Dialer Recommendations.'));
+            window.globalShowToast(_t('panel.gearOptimizer.toastReco', '📊 Open the Gear Closet and use ⋯ → Trip Dialed Recommendations.'));
           }
         });
       }

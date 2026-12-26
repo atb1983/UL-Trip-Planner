@@ -63,7 +63,7 @@ function _xmlEsc(s) {
  *     route object anyway.
  */
 export function buildGpx(opts) {
-  var name = (opts && opts.name) || 'Trip Dialer Route';
+  var name = (opts && opts.name) || 'Trip Dialed Route';
   var wps = (opts && opts.waypoints) || [];
   var track = (opts && Array.isArray(opts.track) && opts.track.length) ? opts.track : null;
   if (!wps.length && !track) return null;
@@ -84,7 +84,7 @@ export function buildGpx(opts) {
   // re-import count every stop twice.
   var derived = !track;
   var gpx = '<?xml version="1.0" encoding="UTF-8"?>\n'
-    + '<gpx version="1.1" creator="Trip Dialer" xmlns="http://www.topografix.com/GPX/1/1"'
+    + '<gpx version="1.1" creator="Trip Dialed" xmlns="http://www.topografix.com/GPX/1/1"'
     + ' xmlns:ul="https://tripdialed.app/gpx/1">\n'
     // The route's own name in the document metadata, so a tool that lists files
     // by metadata shows the name the user gave the route, not the filename.

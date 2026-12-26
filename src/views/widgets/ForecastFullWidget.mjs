@@ -885,7 +885,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // The NOW reading's own amount, then the day's peak: the live block and
     // the day are different statements, so the live one wins when it exists.
     var nowMm = precipMmText(typeof cur.precipMm === 'number' ? cur.precipMm : stats.precipMm);
-    // The seasonally-aware reading (Trip Dialer Real Feel). Show either provider
+    // The seasonally-aware reading (Trip Dialed Real Feel). Show either provider
     // feels-like or Real Feel based on the weather feel preference; deltas live
     // in the explanation dialog, not the hero row.
     var _feelMode = 'tripdialer';
@@ -901,14 +901,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     }
     if (temp == null && feel == null && active == null && !cond) return '';
     var activeTitle = _t('widget.forecastFull.activeTitle',
-      'Trip Dialer Real Feel — seasonally adjusted for sun, wind, ground, trend, terrain and humidity');
+      'Trip Dialed Real Feel — seasonally adjusted for sun, wind, ground, trend, terrain and humidity');
     var main = '<span class="fcf-hero-now-live" aria-hidden="true"></span>' +
       '<span class="fcf-hero-now-tag">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
       (cond ? '<span class="fcf-hero-now-ico" aria-hidden="true">' + _condEmoji(cond) + '</span>' : '') +
       (cond ? '<span class="fcf-hero-now-cond">' + _esc(_shortCond(cond)) + '</span>' : '') +
       (temp != null ? '<span class="fcf-hero-now-temp fcf-grade-' + _tempGrade(temp) + '">' + _esc(Math.round(temp) + '°') + '</span>' : '') +
       (showFeels ? '<span class="fcf-hero-now-feel fcf-grade-' + _tempGrade(feel) + '">' + _esc(_t('widget.forecastFull.feels', 'Feels')) + ' ' + _esc(Math.round(feel) + '°') + '</span>' : '') +
-      (showActive ? '<button type="button" class="fcf-hero-now-active" data-fcf-active-explain="1" aria-label="' + _esc(_t('widget.forecast.activeExplainAria', 'Trip Dialer Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(Math.round(active)))) + '" title="' + _esc(_t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialer Real Feel temperature')) + '">'
+      (showActive ? '<button type="button" class="fcf-hero-now-active" data-fcf-active-explain="1" aria-label="' + _esc(_t('widget.forecast.activeExplainAria', 'Trip Dialed Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(Math.round(active)))) + '" title="' + _esc(_t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialed Real Feel temperature')) + '">'
         + _esc(_t('widget.forecastFull.active', 'Real feel')) + ' ' + _esc(Math.round(active) + '°') + '</button>' : '');
     var _ffIco = function (name, fallbackSvg) {
       try { var ic = (typeof window !== 'undefined' && window.UL_ICONS) || {}; if (name && ic[name]) return ic[name]; } catch (_) {}
@@ -1289,9 +1289,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   }
 
   function _showFcfActiveFeelExplanation(slotEl) {
-    var title = _t('widget.forecast.activeExplainDialogTitle', 'Why “Trip Dialer Real Feel”?');
+    var title = _t('widget.forecast.activeExplainDialogTitle', 'Why “Trip Dialed Real Feel”?');
     var intro = _t('widget.forecast.activeExplainIntroSimple',
-      'Trip Dialer Real Feel adjusts for conditions and movement, so it can differ from air temperature and feels-like.');
+      'Trip Dialed Real Feel adjusts for conditions and movement, so it can differ from air temperature and feels-like.');
     var data = null;
     try { data = slotEl && slotEl.__fcfNowFeelExplain ? slotEl.__fcfNowFeelExplain : null; } catch (_) { data = null; }
 
@@ -1333,7 +1333,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       var activeTxt = _fmtTemp(data.activeC != null ? data.activeC : data.displayC);
       var airLabel = providerName + ' — ' + _t('widget.forecast.activeExplainAirTemp', 'Air temperature');
       var feelsLabel = providerName + ' — ' + _t('widget.forecast.activeExplainProviderFeels', 'Feels like');
-      var realFeelLabel = _t('widget.forecast.activeExplainRealFeel', 'Trip Dialer Real Feel');
+      var realFeelLabel = _t('widget.forecast.activeExplainRealFeel', 'Trip Dialed Real Feel');
       var rows = [
         { ico: _svg('air'), label: airLabel, sub: _t('widget.forecast.activeExplainAirSub', 'Normal temperature'), value: airTxt },
         { ico: _svg('feels'), label: feelsLabel, value: feelsTxt },

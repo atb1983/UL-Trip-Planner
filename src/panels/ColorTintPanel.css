@@ -589,7 +589,7 @@ html[data-backdrop="cyber"] #shell-canvas {
   background-color: #050711;
 }
 
-/* Trip Dialer Robot wallpaper (user request): the app mascot on a bright
+/* Trip Dialed Robot wallpaper (user request): the app mascot on a bright
    blue-sky scene (assets/svg/wallpaper 2.svg). Full-bleed cover; a solid blue
    fallback covers the gap while the image loads. */
 .td-svg-backdrop-layer[data-svg-mode="robot"] {

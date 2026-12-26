@@ -27,7 +27,7 @@ var WEATHER_SOURCE_KEY = 'td_weather_source';
 var WEATHER_MOCK_SCENARIO_KEY = 'td_weather_mock_scenario';
 var WEATHER_FEEL_MODE_KEY = 'td_weather_feel_mode';
 var WEATHCFG_DEFAULT_TTL = 21600; // 6 hours — matches APP_CONSTANTS.WEATHER.CACHE_TTL
-var WEATHCFG_DEFAULT_FEEL_MODE = 'tripdialer'; // Trip Dialer Real Feel enabled by default
+var WEATHCFG_DEFAULT_FEEL_MODE = 'tripdialer'; // Trip Dialed Real Feel enabled by default
 
 // Weather sources offered in the picker. `live` is the OpenWeatherMap
 // provider (the user's own key); `weathernext` is the server-configured
@@ -209,7 +209,7 @@ function _weathcfgRepaintWeatherSurfaces() {
   return false;
 }
 
-// Display preference: "tripdialer" = Trip Dialer Real Feel (default), "openweather" = provider feels-like.
+// Display preference: "tripdialer" = Trip Dialed Real Feel (default), "openweather" = provider feels-like.
 function _weathcfgReadFeelMode() {
   try {
     var raw = localStorage.getItem(WEATHER_FEEL_MODE_KEY);
@@ -306,7 +306,7 @@ function _weathcfgScenarioHtml() {
 
 function _weathcfgFeelOptionsHtml(current) {
   var opts = [
-    { id: 'tripdialer', labelKey: 'panel.weather.feel.tripdialer', labelFallback: 'Trip Dialer Real Feel (recommended)' },
+    { id: 'tripdialer', labelKey: 'panel.weather.feel.tripdialer', labelFallback: 'Trip Dialed Real Feel (recommended)' },
     { id: 'openweather', labelKey: 'panel.weather.feel.openweather', labelFallback: 'OpenWeather feels like' }
   ];
   return opts.map(function (o) {
@@ -493,7 +493,7 @@ function weatherConfigPanelMount(slotEl) {
     +   '</div>'
     +   '<div class="weathcfg-card" style="margin-top:12px">'
     +     '<div class="weathcfg-card-title">' + _weathcfgEsc(_weathcfgT('panel.weather.feel.title', 'Temperature feel')) + '</div>'
-    +     '<div class="weathcfg-card-desc">' + _weathcfgEsc(_weathcfgT('panel.weather.feel.desc', 'Choose whether forecast cards show Trip Dialer Real Feel or OpenWeather feels-like temperature.')) + '</div>'
+    +     '<div class="weathcfg-card-desc">' + _weathcfgEsc(_weathcfgT('panel.weather.feel.desc', 'Choose whether forecast cards show Trip Dialed Real Feel or OpenWeather feels-like temperature.')) + '</div>'
     +     '<div class="weathcfg-options" role="radiogroup" aria-label="' + _weathcfgEsc(_weathcfgT('panel.weather.feel.group', 'Temperature feel')) + '">'
     +       _weathcfgFeelOptionsHtml(currentFeel)
     +     '</div>'
@@ -556,7 +556,7 @@ var WeatherConfigPanel = {
     // every weather call that passes the 'auto' sentinel; it is the single
     // owner of `td_weather_source`.
     window.getWeatherSource = _weathcfgReadSource;
-    // Forecast display preference: Trip Dialer Real Feel vs provider feels-like.
+    // Forecast display preference: Trip Dialed Real Feel vs provider feels-like.
     window.getWeatherFeelMode = _weathcfgReadFeelMode;
   }
 })();

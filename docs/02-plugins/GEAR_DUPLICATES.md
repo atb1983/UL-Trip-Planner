@@ -19,7 +19,7 @@ Coverage/layer primitives reuse `src/services/GearKit.mjs`
 | Surface | Entry point |
 |---|---|
 | Gear Closet (full) — hero | **📊 Recommendations** chip in `gc-hero-stats` |
-| Gear Closet (full) — ⋯ overflow menu | **📊 Trip Dialer Recommendations** (`gc-ov-reco`) |
+| Gear Closet (full) — ⋯ overflow menu | **📊 Trip Dialed Recommendations** (`gc-ov-reco`) |
 | Gear Optimizer — ⋯ overflow menu | **📊 Closet Recommendations** (`gop-reco-action` → `window.GearClosetPanel.openRecommendations(null, null)`) |
 
 The digest has four sections:
@@ -162,7 +162,7 @@ the modal (no-op select) — the digest stays read-only there.
 
 `src/panels/panel-content.tests.js` covers the contract:
 
-- **Trip Dialer Recommendations** group — coverage matrix shape (8×4), gap detection,
+- **Trip Dialed Recommendations** group — coverage matrix shape (8×4), gap detection,
   snapshot weights + backpack verdict, duplicate clustering (exact + same-role),
   modal sections, `data-gcr-select` targets, ⋯ menu wiring, and the behavioral
   select-in-closet flow.

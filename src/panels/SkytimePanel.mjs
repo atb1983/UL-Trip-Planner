@@ -1248,7 +1248,7 @@
       var start = yyyy + mm + dd + 'T' + hh + mi + '00Z';
       var endH = String((dt.getHours() + 1) % 24).padStart(2, '0');
       var end = yyyy + mm + dd + 'T' + endH + mi + '00Z';
-      var url = 'https://www.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(name) + '&dates=' + start + '/' + end + '&details=' + encodeURIComponent('Sky event from Trip Dialer');
+      var url = 'https://www.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(name) + '&dates=' + start + '/' + end + '&details=' + encodeURIComponent('Sky event from Trip Dialed');
       window.open(url, '_blank', 'noopener');
     };
 

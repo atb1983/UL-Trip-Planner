@@ -189,7 +189,7 @@
 }
 .gc-hero-stats span:hover { background: none; border-color: transparent; }
 
-/* Full-hero shortcut to Trip Dialer Recommendations — same pill shape as the
+/* Full-hero shortcut to Trip Dialed Recommendations — same pill shape as the
    findings pills but interactive. Neutralizes the legacy unscoped
    `button { width: 100% }` leak. Muted/neutral to avoid loud red+blue clash. */
 .gc-hero-reco-btn {

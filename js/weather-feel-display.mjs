@@ -1,5 +1,5 @@
 /**
- * Shared helpers for displaying weather "feels like" / Trip Dialer Real Feel.
+ * Shared helpers for displaying weather "feels like" / Trip Dialed Real Feel.
  * Respects td_weather_feel_mode (window.getWeatherFeelMode): "tripdialer" (default)
  * prefers effectiveC/Real Feel, "openweather" prefers provider feels-like.
  */
@@ -121,12 +121,12 @@ function _svg(kind) {
 
 export function showRealFeelExplanation(data) {
   data = data || {};
-  var title = _t('widget.forecast.activeExplainDialogTitle', 'Why “Trip Dialer Real Feel”?');
-  var intro = _t('widget.forecast.activeExplainIntroSimple', 'Trip Dialer Real Feel adjusts for conditions and movement, so it can differ from air temperature and feels-like.');
+  var title = _t('widget.forecast.activeExplainDialogTitle', 'Why “Trip Dialed Real Feel”?');
+  var intro = _t('widget.forecast.activeExplainIntroSimple', 'Trip Dialed Real Feel adjusts for conditions and movement, so it can differ from air temperature and feels-like.');
   var providerName = _providerName();
   var airLabel = providerName + ' — ' + _t('widget.forecast.activeExplainAirTemp', 'Air temperature');
   var feelsLabel = providerName + ' — ' + _t('widget.forecast.activeExplainProviderFeels', 'Feels like');
-  var realFeelLabel = _t('widget.forecast.activeExplainRealFeel', 'Trip Dialer Real Feel');
+  var realFeelLabel = _t('widget.forecast.activeExplainRealFeel', 'Trip Dialed Real Feel');
   var rows = [
     { ico: _svg('air'), label: airLabel, sub: _t('widget.forecast.activeExplainAirSub', 'Normal temperature'), value: _fmtTemp(data.airC), accent: false },
     { ico: _svg('feels'), label: feelsLabel, value: _fmtTemp(data.providerFeelC != null ? data.providerFeelC : data.feelsC), accent: false },

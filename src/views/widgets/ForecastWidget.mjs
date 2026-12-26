@@ -1296,8 +1296,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
                 _feelEl.textContent = _t('widget.forecastFull.active', 'Real feel') + ' ' + _feelTempTxt;
                 _feelEl.setAttribute('data-fcf-active-explain', '1');
                 _feelEl.removeAttribute('data-feel-kind');
-                _feelEl.setAttribute('aria-label', _t('widget.forecast.activeExplainAria', 'Trip Dialer Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(Math.round(nowFeel))));
-                _feelEl.setAttribute('title', _t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialer Real Feel temperature'));
+                _feelEl.setAttribute('aria-label', _t('widget.forecast.activeExplainAria', 'Trip Dialed Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(Math.round(nowFeel))));
+                _feelEl.setAttribute('title', _t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialed Real Feel temperature'));
                 _feelEl.disabled = false;
               } else {
                 if (_feelEl.tagName !== 'SPAN') {
@@ -2434,9 +2434,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   }
 
   function _showActiveFeelExplanation(slotEl) {
-    var title = _t('widget.forecast.activeExplainDialogTitle', 'Why “Trip Dialer Real Feel”?');
+    var title = _t('widget.forecast.activeExplainDialogTitle', 'Why “Trip Dialed Real Feel”?');
     var intro = _t('widget.forecast.activeExplainIntroSimple',
-      'Trip Dialer Real Feel adjusts for conditions and movement, so it can differ from air temperature and feels-like.');
+      'Trip Dialed Real Feel adjusts for conditions and movement, so it can differ from air temperature and feels-like.');
     var data = null;
     try { data = slotEl && slotEl.__fcNowFeelExplain ? slotEl.__fcNowFeelExplain : null; } catch (_) { data = null; }
 
@@ -2478,7 +2478,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       var activeTxt = _fmtTemp(data.activeC != null ? data.activeC : data.displayC);
       var airLabel = providerName + ' — ' + _t('widget.forecast.activeExplainAirTemp', 'Air temperature');
       var feelsLabel = providerName + ' — ' + _t('widget.forecast.activeExplainProviderFeels', 'Feels like');
-      var realFeelLabel = _t('widget.forecast.activeExplainRealFeel', 'Trip Dialer Real Feel');
+      var realFeelLabel = _t('widget.forecast.activeExplainRealFeel', 'Trip Dialed Real Feel');
       var rows = [
         { ico: _svg('air'), label: airLabel, sub: _t('widget.forecast.activeExplainAirSub', 'Normal temperature'), value: airTxt },
         { ico: _svg('feels'), label: feelsLabel, value: feelsTxt },

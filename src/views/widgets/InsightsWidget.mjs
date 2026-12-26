@@ -359,7 +359,7 @@ import {
     return (typeof f === 'number' && isFinite(f)) ? Math.round(f) : null;
   }
 
-  /** The Trip Dialer Real Feel the weather pipeline attached to a slot
+  /** The Trip Dialed Real Feel the weather pipeline attached to a slot
    *  (`effectiveC`, js/effective-temperature.mjs), rounded, or null. */
   function _wxEffectiveC(slot) {
     if (!slot || typeof slot !== 'object' || slot.effectiveC == null) return null;

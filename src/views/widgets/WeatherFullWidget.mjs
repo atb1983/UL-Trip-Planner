@@ -212,7 +212,7 @@
     if (feelValue != null) {
       if (showActive) {
         var explain = encodeURIComponent(JSON.stringify({ airC: airN, feelsC: providerFeelN, activeC: activeN, effectiveMeta: c.effectiveMeta || null }));
-        feelHtml = '<span class="wfw-feel-badge" data-feel-kind="active" data-feel-explain="' + explain + '" role="button" tabindex="0" aria-label="' + _esc(_t('widget.weatherFull.feelAria', 'Trip Dialer Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(feelValue))) + '" title="' + _esc(_t('widget.weatherFull.feelTitle', 'Tap to learn why this is the Trip Dialer Real Feel temperature')) + '" style="cursor:pointer;border-bottom:1px dotted rgba(148,163,184,0.45);">' + _esc(feelLabel) + ' ' + feelValue + '°C</span>';
+        feelHtml = '<span class="wfw-feel-badge" data-feel-kind="active" data-feel-explain="' + explain + '" role="button" tabindex="0" aria-label="' + _esc(_t('widget.weatherFull.feelAria', 'Trip Dialed Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(feelValue))) + '" title="' + _esc(_t('widget.weatherFull.feelTitle', 'Tap to learn why this is the Trip Dialed Real Feel temperature')) + '" style="cursor:pointer;border-bottom:1px dotted rgba(148,163,184,0.45);">' + _esc(feelLabel) + ' ' + feelValue + '°C</span>';
       } else {
         feelHtml = '<span class="wfw-feel-badge">' + _esc(feelLabel) + ' ' + feelValue + '°C</span>';
       }
@@ -969,7 +969,7 @@
           return;
         }
         if (typeof window.globalShowSharedModal === 'function') {
-          window.globalShowSharedModal({ id: 'fc-active-temp-explain', title: 'Trip Dialer Real Feel', bodyHtml: '<div style="padding:8px 0;">Real feel ' + (data.activeC != null ? Math.round(data.activeC) + '°' : '—') + '</div>' });
+          window.globalShowSharedModal({ id: 'fc-active-temp-explain', title: 'Trip Dialed Real Feel', bodyHtml: '<div style="padding:8px 0;">Real feel ' + (data.activeC != null ? Math.round(data.activeC) + '°' : '—') + '</div>' });
         }
       } catch (_) {}
     };

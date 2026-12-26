@@ -1193,7 +1193,7 @@ async function runTests() {
   await tester.group('a cold row states the air temperature beside the real feel', (t) => {
     // User report: the hazards review read "Cold temperatures — feels like
     // 4°C" with no way to tell whether 4 was the air or the feel, and the
-    // number was never the Trip Dialer Real Feel the dialer shows. The row now
+    // number was never the Trip Dialed Real Feel the dialer shows. The row now
     // states BOTH, and labels the feel for what it actually is: the engine's
     // real feel when the payload carries `effectiveC`, the provider's
     // feels-like when it does not.
@@ -1220,7 +1220,7 @@ async function runTests() {
     }));
     t.assert(!!withReal, 'precondition: a cold advisory derives');
     t.assert(!!withReal && withReal.title === 'Cold temperatures — 4°C, real feel 1°C',
-      'the row names the air low AND the Trip Dialer Real Feel (got "' + (withReal && withReal.title) + '")');
+      'the row names the air low AND the Trip Dialed Real Feel (got "' + (withReal && withReal.title) + '")');
 
     const withFeels = coldOf(derive({
       current: { wind: 6, temp: 7, feel: 3, rain: 0 },

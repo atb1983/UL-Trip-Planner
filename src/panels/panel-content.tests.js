@@ -7090,14 +7090,14 @@ async function runTests() {
       'link icon points at the product URL and opens safely in a new tab');
   });
 
-  // ─── GearClosetPanel Trip Dialer Recommendations ───────────────
-  // The ⋯ menu's "Trip Dialer Recommendations" composes the closet snapshot,
+  // ─── GearClosetPanel Trip Dialed Recommendations ───────────────
+  // The ⋯ menu's "Trip Dialed Recommendations" composes the closet snapshot,
   // Clothing band × activity coverage, top gaps, and duplicate / "things to
   // sell" candidates. Coverage + layers reuse the shared GearKit engine so
   // it agrees with the Gear Optimizer; duplicates are the new detection. The
   // "Select in closet" action checks the sell candidates' row boxes and
   // refreshes the bulk bar (user decision: duplicates → select in closet).
-  await tester.group('GearClosetPanel: Trip Dialer Recommendations — coverage, gaps, duplicates + select-in-closet', (t) => {
+  await tester.group('GearClosetPanel: Trip Dialed Recommendations — coverage, gaps, duplicates + select-in-closet', (t) => {
     const items = [
       { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' }, // keep (lightest)
       { id: '2', name: 'Rain Shell', weight: 340, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' }, // exact duplicate → sell
@@ -8988,7 +8988,7 @@ async function runTests() {
   // The full hero no longer repeats the analytics donut's base/worn split:
   // it shows optimizer-style insight chips (coverage %, gap bands, duplicate
   // count + shed weight) and a 📊 Recommendations shortcut that opens the SAME
-  // Trip Dialer Recommendations modal as the ⋯ menu action (user request).
+  // Trip Dialed Recommendations modal as the ⋯ menu action (user request).
   await tester.group('GearClosetPanel: full hero shows gear insights + a Recommendations shortcut that opens the modal', (t) => {
     const heroItems = [
       { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
@@ -9036,7 +9036,7 @@ async function runTests() {
     t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 0, 'modal is closed before the click');
     recoBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
     t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 1,
-      'clicking the hero shortcut opens the Trip Dialer Recommendations modal');
+      'clicking the hero shortcut opens the Trip Dialed Recommendations modal');
   });
 
   // ─── GearClosetPanel findings pills filter the closet (hero + modal) ──
@@ -9147,7 +9147,7 @@ async function runTests() {
 
   // ─── GearClosetPanel gaps pill opens the dialog focused on Top gaps ──
   // Gaps are MISSING layers — there are no items to filter to, so the gaps
-  // pill opens the Trip Dialer Recommendations dialog with the 🩹 Top gaps
+  // pill opens the Trip Dialed Recommendations dialog with the 🩹 Top gaps
   // section scrolled into view + highlight-pulsed (user request). In the
   // modal, the gaps pill scrolls to the section in place.
   await tester.group('GearClosetPanel: gaps pill deep-links to the Top gaps section of the dialog', (t) => {
@@ -9982,13 +9982,13 @@ async function runTests() {
     t.assert(tintCss.includes('data-svg-mode="invaders"') && tintCss.includes('.space-invaders-game') && tintCss.includes('siFleetSway'),
       'Space Invaders arcade game CSS rules, sprites, and animations are defined');
 
-    // User request: Trip Dialer Robot backdrop (assets/svg/wallpaper 2.svg),
+    // User request: Trip Dialed Robot backdrop (assets/svg/wallpaper 2.svg),
     // placed right after the time-of-day backdrop in the picker. The robot
     // wallpaper is a bright sky scene — it also flags data-bg-tone=light so
     // the light-canvas readability rules (dark chrome + section-head glass)
     // keep text legible over it.
     t.assert(tintMjs.indexOf("id: 'robot'") !== -1 && tintMjs.indexOf("id: 'tod'") < tintMjs.indexOf("id: 'robot'"),
-      'Trip Dialer Robot backdrop mode is defined AFTER the time-of-day mode');
+      'Trip Dialed Robot backdrop mode is defined AFTER the time-of-day mode');
     const robotToneIdx = tintMjs.indexOf("backdropMode === 'robot'");
     t.assert(robotToneIdx !== -1 && tintMjs.indexOf("tone = 'light'", robotToneIdx) !== -1
       && tintMjs.indexOf("tone = 'light'", robotToneIdx) < tintMjs.indexOf("doc.setAttribute('data-bg-tone'", robotToneIdx),
@@ -10002,11 +10002,11 @@ async function runTests() {
     // preview copy, intro, and tone label is routed through _t AND has
     // EN + ES dict entries — spot-check the robot keys + one classic mode.
     const dictSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-    t.assert(dictSrc.indexOf("'preferences.colorTint.backdrop.robot': 'Trip Dialer Robot'") !== -1
-      && dictSrc.indexOf("'preferences.colorTint.backdrop.robot': 'Robot de Trip Dialer'") !== -1,
+    t.assert(dictSrc.indexOf("'preferences.colorTint.backdrop.robot': 'Trip Dialed Robot'") !== -1
+      && dictSrc.indexOf("'preferences.colorTint.backdrop.robot': 'Robot de Trip Dialed'") !== -1,
       'robot backdrop label has EN + ES dict entries');
-    t.assert(dictSrc.includes("'preferences.colorTint.preview.backdrop.robot.title': 'Trip Dialer Robot'")
-      && dictSrc.includes("'preferences.colorTint.preview.backdrop.robot.title': 'Robot de Trip Dialer'"),
+    t.assert(dictSrc.includes("'preferences.colorTint.preview.backdrop.robot.title': 'Trip Dialed Robot'")
+      && dictSrc.includes("'preferences.colorTint.preview.backdrop.robot.title': 'Robot de Trip Dialed'"),
       'robot preview title has EN + ES dict entries');
     t.assert(dictSrc.includes("'preferences.colorTint.preview.backdrop.aurora.title': 'Lighter Aurora'")
       && dictSrc.includes("'preferences.colorTint.preview.backdrop.aurora.title': 'Aurora clara'"),
@@ -15131,11 +15131,11 @@ async function runTests() {
     }
   });
 
-  // ─── GearOptimizerPanel ⋯ → shared Trip Dialer Recommendations ──
-  // User request: the Trip Dialer Recommendations digest is a SHARED share
+  // ─── GearOptimizerPanel ⋯ → shared Trip Dialed Recommendations ──
+  // User request: the Trip Dialed Recommendations digest is a SHARED share
   // view — the Gear Closet's ⋯ menu and the Gear Optimizer's ⋯ menu open
   // the SAME modal (one implementation via GearClosetPanel.openRecommendations).
-  await tester.group('GearOptimizerPanel: ⋯ opens the shared Trip Dialer Recommendations modal', (t) => {
+  await tester.group('GearOptimizerPanel: ⋯ opens the shared Trip Dialed Recommendations modal', (t) => {
     let opened = 0;
     const win = loadPanel('GearOptimizerPanel.mjs', {
       cachedGearItems: [

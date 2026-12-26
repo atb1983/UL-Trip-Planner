@@ -1193,7 +1193,7 @@
       statCards,
       '</div>',
       sections || '<p>No trip data available to render. Resolve data before exporting.</p>',
-      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • Generated ' + _dateLabel(new Date()) + '</div>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialed</span> • Generated ' + _dateLabel(new Date()) + '</div>',
       '</div><\/body><\/html>'
     ].join('');
   }
@@ -1953,7 +1953,7 @@
         _esc(_gt('panel.hydrationNutrition.reportLog', 'Consumption log')) + '</h2></div>' + log : ''),
       '<p class="meta" style="font-size:10px;color:#64748b;">' +
         _esc(_gt('panel.hydrationNutrition.reportFooter', 'Planning estimate, not a medical prescription. Drink to thirst and adjust for conditions.')) + '</p>',
-      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> \u2022 Hydration &amp; Nutrition</div>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialed</span> \u2022 Hydration &amp; Nutrition</div>',
       '</div><\/body><\/html>'
     ].join('');
   }
@@ -2107,7 +2107,7 @@
         '<div class="meta">' + _esc(_gt('print.loadmap.sub', 'WHERE EACH ITEM GOES')) + '</div>' +
         '<h1>' + _esc(title) + '</h1></div>',
       _loadMapSectionHtml(p, false),
-      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • ' + _esc(_gt('print.loadmap.footer', 'Pack Load Map Export')) + '</div>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialed</span> • ' + _esc(_gt('print.loadmap.footer', 'Pack Load Map Export')) + '</div>',
       '</div><\/body><\/html>'
     ].join('');
   }
@@ -2370,7 +2370,7 @@
       '<div class="hero"><div class="hero-activity">🎒 Gear Pack</div><div class="meta">GEAR CHECKLIST</div><h1>Gear Pack</h1></div>',
       body || '<p>No gear packed to export yet.</p>',
       map ? _loadMapSectionHtml(map, true) : '',
-      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • Gear Pack Export</div>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialed</span> • Gear Pack Export</div>',
       '</div><\/body><\/html>'
     ].join('');
   }
@@ -2413,7 +2413,7 @@
       '<div class="hero"><div class="hero-activity">⚖️ ' + _esc(title) + '</div><div class="meta">' +
         _esc(_gt('print.pack.deadWeightSub', 'UNUSED GEAR')) + '</div><h1>' + _esc(title) + '</h1></div>',
       body || '<p>No unused gear to export.</p>',
-      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • ' + _esc(title) + '</div>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialed</span> • ' + _esc(title) + '</div>',
       '</div><\/body><\/html>'
     ].join('');
   }
@@ -2468,7 +2468,7 @@
       '<div class="hero"><div class="hero-activity">🗂️ ' + _esc(_gt('print.tripSummary.title', 'Trip Summary')) + '</div>' +
         '<div class="meta">' + _esc(progressText) + '</div><h1>' + _esc(title) + '</h1></div>',
       body || '<p>' + _esc(_gt('print.tripSummary.empty', 'No packed gear to summarize.')) + '</p>',
-      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • ' + _esc(_gt('print.tripSummary.title', 'Trip Summary')) + '</div>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialed</span> • ' + _esc(_gt('print.tripSummary.title', 'Trip Summary')) + '</div>',
       '</div><\/body><\/html>'
     ].join('');
   }
@@ -2505,7 +2505,7 @@
       '<div class="notice no-print">⛺ This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
       '<div class="hero"><div class="hero-activity">⛺ Pitch Guide</div><div class="meta">CAMP COMFORT</div><h1>Pitch &amp; Camp Comfort</h1></div>',
       body || '<p>No pitch snapshot to export yet.</p>',
-      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • Pitch Guide Export</div>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialed</span> • Pitch Guide Export</div>',
       '</div><\/body><\/html>'
     ].join('');
   }
@@ -2887,9 +2887,9 @@
       '<\/head><body>',
       '<div class="report">',
       '<div class="notice no-print">🖨️ This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
-      '<div class="hero"><div class="hero-activity">Trip Dialer</div><h1>' + title + '</h1></div>',
+      '<div class="hero"><div class="hero-activity">Trip Dialed</div><h1>' + title + '</h1></div>',
       '<div class="section">' + String(p.html || '') + '</div>',
-      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • ' + title + '</div>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialed</span> • ' + title + '</div>',
       '</div><\/body><\/html>'
     ].join('');
   }
@@ -3215,7 +3215,7 @@
       summary,
       list,
       '<p class="advice-note">Printed from Travel Helper.</p>',
-      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • Travel Helper</div>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialed</span> • Travel Helper</div>',
       '</div><\/body><\/html>'
     ].join('');
   }
