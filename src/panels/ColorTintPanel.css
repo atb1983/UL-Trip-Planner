@@ -529,6 +529,32 @@ html[data-render-mode="flat"] .modal:focus-within,
 html[data-render-mode="flat"] .dialog:focus-within {
   border-color: var(--accent, #06b6d4) !important;
 }
+/* Flat CTAs: solid accent fill, no gradient sweep or glow. */
+html[data-render-mode="flat"] .ul-cta--solid {
+  background-image: none !important;
+  background-color: var(--accent, #06b6d4) !important;
+  box-shadow: none !important;
+}
+html[data-render-mode="flat"] .ul-cta:hover,
+html[data-render-mode="flat"] .ul-cta--solid:hover {
+  filter: none !important;
+  box-shadow: none !important;
+}
+html[data-render-mode="flat"] .panel-open-full-btn::before {
+  display: none !important;
+}
+/* Active preview ring: accent border only, no glow. */
+html[data-render-mode="flat"] .tint-pill-btn.active .tint-pill-preview,
+html[data-render-mode="flat"] .tint-pill-btn:hover .tint-pill-preview {
+  box-shadow: none !important;
+}
+/* Flat + light canvas: solid dark bars, not the translucent gradient. */
+html[data-render-mode="flat"][data-bg-tone="light"] #shell-topbar,
+html[data-render-mode="flat"][data-bg-tone="light"] #shell-footer,
+html[data-render-mode="flat"][data-bg-tone="light"] #shell-rail {
+  background: var(--surface-2, #0f1624) !important;
+  background-image: none !important;
+}
 
 /* SVG Backdrop Container */
 .td-svg-backdrop-layer {
