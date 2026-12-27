@@ -281,25 +281,37 @@ window.addEventListener('load', function() {
     if (typeof globalShowToast === 'function') {
       globalShowToast((window.globalT&&window.globalT('toast.app.updateReloading','NEW UPDATE AVAILABLE: Clearing stale cache & reloading...'))||'NEW UPDATE AVAILABLE: Clearing stale cache & reloading...', "ready", 5000);
     }
-    // Show a visible banner in addition to the toast, so the reload is obvious.
-    try {
-      const b = document.createElement('div');
-      b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#ffdd00;color:#1a1a1a;padding:10px 16px;text-align:center;font-weight:700;';
-      b.textContent = 'A new version of Trip Dialed is available.';
-      document.body.appendChild(b);
-    } catch (e) { /* ignore */ }
-
     // Do NOT auto-reload: a silent reload while the user is working loses
-    // unsaved input. Show a manual reload banner instead (see Login page).
+    // unsaved input. Show a friendly manual refresh banner instead.
     const reloadBtn = document.createElement('button');
     reloadBtn.type = 'button';
-    reloadBtn.textContent = 'Reload now';
-    reloadBtn.style.cssText = 'margin-left:12px;background:#1a1a1a;color:#ffdd00;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;';
+    reloadBtn.textContent = 'Refresh now';
+    reloadBtn.style.cssText = 'background:#1a1a1a;color:#ffdd00;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;font-family:inherit;';
     reloadBtn.addEventListener('click', function () {
       if (typeof globalHardReset === 'function') globalHardReset();
       else location.reload(true);
     });
-    try { b.appendChild(reloadBtn); } catch (e) { /* ignore */ }
+    try {
+      const b = document.createElement('div');
+      b.setAttribute('role', 'status');
+      b.setAttribute('aria-live', 'polite');
+      b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#ffdd00;color:#1a1a1a;padding:10px 16px;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;font-weight:700;font-size:13px;font-family:inherit;box-shadow:0 2px 10px rgba(0,0,0,0.25);';
+      const msg = document.createElement('span');
+      msg.textContent = 'A new version of Trip Dialed is ready.';
+      const hint = document.createElement('span');
+      hint.textContent = 'or press Alt+R';
+      hint.style.cssText = 'font-weight:500;opacity:0.8;font-size:12px;';
+      b.appendChild(msg);
+      b.appendChild(reloadBtn);
+      b.appendChild(hint);
+      document.body.appendChild(b);
+      document.addEventListener('keydown', function (e) {
+        if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'r') {
+          e.preventDefault();
+          reloadBtn.click();
+        }
+      });
+    } catch (e) { /* ignore */ }
     return;
   }
   localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);

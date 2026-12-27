@@ -389,7 +389,7 @@ export function createAuthRouter({
           console.error('Login error:', err);
           return res.status(500).type('html').send(authHtml('Login failed', '<p>Login failed. Please try again.</p><p><a href="/login.html">Go to Login</a></p>'));
         }
-        return res.redirect('/');
+        return res.redirect(user && user._welcomeNewAccount ? '/?welcome=1' : '/');
       });
     })(req, res, next);
   });
