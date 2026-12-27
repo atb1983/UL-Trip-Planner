@@ -423,7 +423,7 @@
       + '<div class="prof-link-name">' + _t('panel.profile.exportAll', 'Export all data') + '</div>'
       + '<div class="prof-link-desc">' + _t('panel.profile.exportDesc', 'Download a complete archive of trips, gear, journal entries, and preferences as JSON') + '</div>'
       + '</div>'
-      + '<button class="prof-form-btn prof-form-btn--primary" id="profile-export-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgExport') + '</span> ' + _t('panel.profile.export', 'Export') + '</button>'
+      + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-export-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgExport') + '</span> ' + _t('panel.profile.export', 'Export') + '</button>'
       + '</div>'
       + '<div class="prof-link-row">'
       + '<div class="prof-link-icon prof-link-icon--danger" aria-hidden="true">' + ((window.UL_ICONS || {}).svgTrash || _profIcon('svgTrash')) + '</div>'
