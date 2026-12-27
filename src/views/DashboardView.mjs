@@ -332,6 +332,32 @@ function _resolveHomeLocationName() {
   return '';
 }
 
+// The hero home-location chip used to read the home base once at mount and
+// never again, so after the user changed base in the topbar / Set Location
+// panel the chip still showed the old city (user report: topbar said "Base",
+// chip still "📍 London"). Re-derive the chip when the shared home-location
+// store announces a change (same seam the topbar badge uses).
+var _dashHomeLocationUnsub = null;
+
+function _refreshDashboardHomeChip() {
+  if (typeof document === 'undefined' || !document.querySelector) return;
+  var homeChipEl = document.querySelector('.dashboard-home-chip');
+  if (!homeChipEl) return;
+  var activeTrip = false;
+  try {
+    var rootEl = document.querySelector('.dashboard-canvas-zone');
+    activeTrip = !!(rootEl && rootEl.classList && rootEl.classList.contains('dashboard-active-trip'));
+  } catch (_) { /* best-effort */ }
+  var homeName = _resolveHomeLocationName();
+  if (homeName && !activeTrip) {
+    homeChipEl.hidden = false;
+    var homeTextEl = homeChipEl.querySelector('[data-bind="home-chip-text"]');
+    if (homeTextEl) homeTextEl.textContent = '📍 ' + homeName;
+  } else {
+    homeChipEl.hidden = true;
+  }
+}
+
 // ── Live hero clock lines ──────────────────────────────────────────────
 // Both hero lines are readings of the CLOCK, and both used to be written once
 // at mount: the sub ("Sunrise in 39m") froze (user report: "the 39m doesn't
@@ -3711,6 +3737,23 @@ function globalMountDashboardView(canvasEl, props) {
   // the boot-time re-render work.)
   try { globalArrangeDashboardWidgets(); } catch (_) { /* best-effort */ }
 
+  // Keep the hero home-location chip in step with home-base changes.
+  try {
+    if (_dashHomeLocationUnsub) { try { _dashHomeLocationUnsub(); } catch (_) {} _dashHomeLocationUnsub = null; }
+    var _onDashHomeLocation = function () { try { _refreshDashboardHomeChip(); } catch (_) {} };
+    if (window.globalLocationStore && typeof window.globalLocationStore.onChange === 'function') {
+      _dashHomeLocationUnsub = window.globalLocationStore.onChange(_onDashHomeLocation);
+    }
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('homeLocationChanged', _onDashHomeLocation);
+      var _prevLocUnsub = _dashHomeLocationUnsub;
+      _dashHomeLocationUnsub = function () {
+        if (typeof _prevLocUnsub === 'function') { try { _prevLocUnsub(); } catch (_) {} }
+        try { window.removeEventListener('homeLocationChanged', _onDashHomeLocation); } catch (_) {}
+      };
+    }
+  } catch (_) { /* best-effort */ }
+
   // Dynamic canvas tools — builds context-aware filter pills based on
   // visible widget categories and wires the customize button to open
   // the Widget Panel. Called from globalMountDashboardView AND from
@@ -3907,6 +3950,11 @@ function globalUnmountDashboardView(canvasEl) {
   if (_dashPluginToggledUnsub) {
     try { _dashPluginToggledUnsub(); } catch (_) {}
     _dashPluginToggledUnsub = null;
+  }
+  // Unregister the home-location listener (hero home chip refresh).
+  if (_dashHomeLocationUnsub) {
+    try { _dashHomeLocationUnsub(); } catch (_) {}
+    _dashHomeLocationUnsub = null;
   }
   // ── Detach ⋯ action menu from each widget slot ──────────────────
   // Must run BEFORE unmounting (so menu elements are still accessible).
