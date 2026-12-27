@@ -60,6 +60,8 @@
       isPro: false,
       isDeveloper: false,
       email: '',
+      fivekVerdeRunnerId: '',
+      fivekVerdeLinkedAt: null,
       bio: '',
       weight: 68, // body weight in kg (default matches the mission planner)
       // OPTIONAL stature — '' when unstated. Only the hydration planner reads
@@ -94,6 +96,13 @@
         out.isPro = !!(src.isPro || src.tier === 'pro');
         out.isDeveloper = !!src.isDeveloper;
         if (src.email) out.email = String(src.email);
+        if (src.fivekVerdeRunnerId) out.fivekVerdeRunnerId = String(src.fivekVerdeRunnerId);
+        if (src.fivekVerdeLinkedAt) out.fivekVerdeLinkedAt = src.fivekVerdeLinkedAt;
+      }
+      // Also check the auth/me payload shape if stored separately
+      if (window.__tripDialedUser) {
+        var u2 = window.__tripDialedUser;
+        if (!out.fivekVerdeRunnerId && u2.fivekVerdeRunnerId) out.fivekVerdeRunnerId = String(u2.fivekVerdeRunnerId);
       }
       if (typeof window.globalGetUserTier === 'function' && window.globalGetUserTier() === 'pro') {
         out.isPro = true;
@@ -358,6 +367,7 @@
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.email', 'Email') + '</span><span class="prof-field-value">' + _esc(p.email) + '</span></div>'
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.weight', 'Weight') + '</span><span class="prof-field-value">' + _esc(_formatProfileWeight(p.weight)) + '</span></div>'
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.password', 'Password') + '</span><span class="prof-field-value"><span class="prof-pw-dots">••••••••</span><span class="prof-pill prof-pill--success">' + _t('panel.profile.secure', 'Secure') + '</span><button class="prof-pill prof-pill--accent" id="profile-change-pw-trigger" type="button">' + _t('panel.profile.change', 'Change') + '</button></span></div>'
+      + '<div class="prof-field" id="prof-fivek-row"><span class="prof-field-label">5K La Vuelta Verde</span><span class="prof-field-value"><span id="prof-fivek-status">' + (p.fivekVerdeRunnerId ? ('<span class="prof-pill prof-pill--success">Vinculada @' + _esc(p.fivekVerdeRunnerId) + '</span>') : '<span class="prof-pill">No vinculada</span>') + '</span>' + (p.fivekVerdeRunnerId ? '<button class="prof-pill prof-pill--accent" id="profile-fivek-disconnect-btn" type="button">Desvincular</button>' : '<a class="prof-pill prof-pill--accent" id="profile-fivek-connect-btn" href="/api/auth/5kverde/start?mode=link&returnTo=/landing.html">Vincular</a>') + '</span></div>'
       + '</div>';
 
     // ── Emergency Contact Section (SOS — shown on the active trip card) ──
@@ -791,6 +801,72 @@
     if (changePwBtn) {
       changePwBtn.addEventListener('click', _openChangePasswordPanel);
     }
+
+    // 5K La Vuelta Verde account link (identity/login link)
+    function _refreshFiveKStatus() {
+      var statusEl = slotEl.querySelector('#prof-fivek-status');
+      var row = slotEl.querySelector('#prof-fivek-row');
+      if (!statusEl || !row) return;
+      fetch('/api/auth/5kverde/status', { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d || !d.ok) return;
+          var linked = !!d.linked;
+          var rid = String(d.runnerId || '');
+          statusEl.innerHTML = linked
+            ? '<span class="prof-pill prof-pill--success">Vinculada @' + _esc(rid) + '</span>'
+            : '<span class="prof-pill">No vinculada</span>';
+          var oldBtn = row.querySelector('#profile-fivek-disconnect-btn, #profile-fivek-connect-btn');
+          if (oldBtn) oldBtn.remove();
+          if (linked) {
+            var btn = document.createElement('button');
+            btn.className = 'prof-pill prof-pill--accent';
+            btn.id = 'profile-fivek-disconnect-btn';
+            btn.type = 'button';
+            btn.textContent = 'Desvincular';
+            btn.addEventListener('click', _disconnectFiveK);
+            statusEl.parentNode.appendChild(btn);
+          } else {
+            var a = document.createElement('a');
+            a.className = 'prof-pill prof-pill--accent';
+            a.id = 'profile-fivek-connect-btn';
+            a.href = '/api/auth/5kverde/start?mode=link&returnTo=/landing.html';
+            a.textContent = 'Vincular';
+            statusEl.parentNode.appendChild(a);
+          }
+        })
+        .catch(function () {});
+    }
+    function _disconnectFiveK() {
+      var btn = slotEl.querySelector('#profile-fivek-disconnect-btn');
+      if (btn) { btn.disabled = true; btn.textContent = '...'; }
+      fetch('/api/auth/csrf', { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          var token = d && (d.csrfToken || d.token) ? (d.csrfToken || d.token) : '';
+          return fetch('/api/auth/5kverde/disconnect', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+            body: '{}'
+          });
+        })
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (d) {
+          if (d && d.success) {
+            _refreshFiveKStatus();
+          } else {
+            if (btn) { btn.disabled = false; btn.textContent = 'Desvincular'; }
+            if (d && d.error) alert(d.error);
+          }
+        })
+        .catch(function () {
+          if (btn) { btn.disabled = false; btn.textContent = 'Desvincular'; }
+        });
+    }
+    var fivekDisconnectBtn = slotEl.querySelector('#profile-fivek-disconnect-btn');
+    if (fivekDisconnectBtn) fivekDisconnectBtn.addEventListener('click', _disconnectFiveK);
+    _refreshFiveKStatus();
 
     // Emergency contact — right inspector subpanel (name + phone). Saved via
     // the merge-aware _saveProfile, so the other profile fields survive.

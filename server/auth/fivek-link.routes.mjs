@@ -31,8 +31,8 @@ function makeState() {
 
 function safeReturnTo(value) {
   const raw = String(value || '').trim();
-  if (!raw) return '/landing.html#profile';
-  if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/landing.html#profile';
+  if (!raw) return '/landing.html';
+  if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/landing.html';
   return raw;
 }
 
@@ -41,23 +41,60 @@ function defaultRequireAuth(req, res, next) {
   return res.status(401).json({ error: 'Authentication required.' });
 }
 
-export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPublicUser = (u) => u }) {
+async function findOrCreateFiveKUser(User, runnerId) {
+  const normalized = String(runnerId || '').trim();
+  if (!normalized) throw new Error('MISSING_RUNNER_ID');
+
+  let user = await User.findOne({ fivekVerdeRunnerId: normalized });
+  if (user) return { user, created: false };
+
+  // Create a new Trip Dialer account backed by the 5K identity.
+  // Email/password are not required for this auth type.
+  const usernameBase = `5k_${normalized.toLowerCase()}`;
+  let username = usernameBase;
+  for (let i = 0; i < 20; i++) {
+    // eslint-disable-next-line no-await-in-loop
+    const exists = await User.findOne({ username });
+    if (!exists) break;
+    username = `${usernameBase}_${crypto.randomInt(1000, 9999)}`;
+  }
+
+  user = new User({
+    username,
+    displayName: `@${normalized}`,
+    authType: 'fivek_verde',
+    isEmailVerified: true,
+    fivekVerdeRunnerId: normalized,
+    fivekVerdeLinkedAt: new Date(),
+  });
+  await user.save();
+  return { user, created: true };
+}
+
+export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPublicUser = (u) => u, User }) {
   const router = express.Router();
 
   router.get('/5kverde/start', (req, res) => {
-    if (!(req.isAuthenticated && req.isAuthenticated())) {
-      const returnTo = encodeURIComponent(req.originalUrl || '/api/auth/5kverde/start');
-      return res.redirect('/login.html?returnTo=' + returnTo);
-    }
     const cfg = getConfig(req);
     if (!isConfigured(cfg)) {
       return res.status(503).send('5K link is not configured on the server.');
     }
+
+    const mode = String(req.query.mode || '').trim().toLowerCase() === 'login' ? 'login' : 'link';
+    const isAuthed = !!(req.isAuthenticated && req.isAuthenticated());
+
+    // Link mode requires an existing TD session.
+    if (mode === 'link' && !isAuthed) {
+      const returnTo = encodeURIComponent(req.originalUrl || '/api/auth/5kverde/start');
+      return res.redirect('/login.html?returnTo=' + returnTo);
+    }
+
     const state = makeState();
-    const returnTo = safeReturnTo(req.query.returnTo);
+    const returnTo = safeReturnTo(req.query.returnTo || (mode === 'login' ? '/' : '/landing.html'));
     req.session.fivekVerdeLinkState = state;
     req.session.fivekVerdeLinkReturnTo = returnTo;
     req.session.fivekVerdeLinkCreatedAt = Date.now();
+    req.session.fivekVerdeLinkMode = mode;
 
     const authorizeUrl = new URL(`${cfg.baseUrl}/api/5k-verde/link/${encodeURIComponent(cfg.clientId)}/authorize`);
     authorizeUrl.searchParams.set('redirect_uri', cfg.redirectUri);
@@ -71,20 +108,17 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
   });
 
   router.get('/5kverde/callback', async (req, res) => {
-    if (!(req.isAuthenticated && req.isAuthenticated())) {
-      const returnTo = encodeURIComponent(req.originalUrl || '/landing.html');
-      return res.redirect('/login.html?returnTo=' + returnTo);
-    }
     const cfg = getConfig(req);
-    const returnTo = safeReturnTo(req.session?.fivekVerdeLinkReturnTo || '/landing.html#profile');
+    const mode = String(req.session?.fivekVerdeLinkMode || 'link').toLowerCase() === 'login' ? 'login' : 'link';
+    const returnTo = safeReturnTo(req.session?.fivekVerdeLinkReturnTo || (mode === 'login' ? '/' : '/landing.html'));
     const fail = (msg) => {
       const u = new URL(returnTo, getBaseUrl(req));
       u.searchParams.set('fivekLink', 'error');
-      u.searchParams.set('fivekLinkMessage', String(msg || 'No se pudo vincular la cuenta 5K.'));
+      u.searchParams.set('fivekLinkMessage', String(msg || 'No se pudo completar la conexión con 5K.'));
       return res.redirect(u.pathname + u.search + u.hash);
     };
 
-    if (!isConfigured(cfg)) return fail('La vinculación con 5K no está configurada.');
+    if (!isConfigured(cfg)) return fail('La conexión con 5K no está configurada.');
 
     const state = String(req.query.state || '');
     const expectedState = String(req.session?.fivekVerdeLinkState || '');
@@ -92,9 +126,10 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
     req.session.fivekVerdeLinkState = undefined;
     req.session.fivekVerdeLinkReturnTo = undefined;
     req.session.fivekVerdeLinkCreatedAt = undefined;
+    req.session.fivekVerdeLinkMode = undefined;
 
     if (!state || !expectedState || state !== expectedState) return fail('Estado de vinculación inválido. Inténtalo de nuevo.');
-    if (!createdAt || Date.now() - createdAt > 10 * 60 * 1000) return fail('La vinculación caducó. Inténtalo de nuevo.');
+    if (!createdAt || Date.now() - createdAt > 10 * 60 * 1000) return fail('La conexión caducó. Inténtalo de nuevo.');
 
     if (String(req.query.error || '') === 'access_denied') {
       const u = new URL(returnTo, getBaseUrl(req));
@@ -118,25 +153,62 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
       });
       const data = await exchangeRes.json().catch(() => ({}));
       if (!exchangeRes.ok || !data || data.ok !== true || !data.runnerId) {
-        return fail(data && data.error ? `No se pudo vincular (${data.error}).` : 'No se pudo vincular la cuenta 5K.');
+        return fail(data && data.error ? `No se pudo conectar (${data.error}).` : 'No se pudo conectar con 5K.');
       }
 
-      req.user.fivekVerdeRunnerId = String(data.runnerId);
+      const runnerId = String(data.runnerId);
+
+      // LOGIN mode: sign into TD (find or create account by 5K identity).
+      if (mode === 'login') {
+        if (!User) return fail('Configuración interna incompleta (User model).');
+        const { user } = await findOrCreateFiveKUser(User, runnerId);
+        if (!user.fivekVerdeRunnerId) {
+          user.fivekVerdeRunnerId = runnerId;
+          user.fivekVerdeLinkedAt = new Date();
+          await user.save();
+        }
+        return req.logIn(user, (err) => {
+          if (err) {
+            console.error('[5K link] login failed:', err?.message || err);
+            return fail('No se pudo iniciar sesión con 5K.');
+          }
+          const u = new URL(returnTo, getBaseUrl(req));
+          u.searchParams.set('fivekLink', 'linked');
+          u.searchParams.set('fivekRunnerId', runnerId);
+          return res.redirect(u.pathname + u.search + u.hash);
+        });
+      }
+
+      // LINK mode: attach 5K identity to the currently logged-in TD user.
+      if (!(req.isAuthenticated && req.isAuthenticated()) || !req.user) {
+        const returnToLogin = encodeURIComponent(req.originalUrl || '/landing.html');
+        return res.redirect('/login.html?returnTo=' + returnToLogin);
+      }
+
+      req.user.fivekVerdeRunnerId = runnerId;
       req.user.fivekVerdeLinkedAt = new Date();
       await req.user.save();
 
       const u = new URL(returnTo, getBaseUrl(req));
       u.searchParams.set('fivekLink', 'linked');
-      u.searchParams.set('fivekRunnerId', String(data.runnerId));
+      u.searchParams.set('fivekRunnerId', runnerId);
       return res.redirect(u.pathname + u.search + u.hash);
     } catch (err) {
-      console.error('[5K link] exchange failed:', err?.message || err);
+      console.error('[5K link] callback failed:', err?.message || err);
       return fail('No se pudo contactar con 5K. Inténtalo de nuevo.');
     }
   });
 
   router.post('/5kverde/disconnect', requireAuth, async (req, res) => {
     try {
+      // Don't leave a fivek-only account with no way back in.
+      const hasPassword = !!(req.user.password);
+      const hasGoogle = !!(req.user.googleId);
+      const hasEmail = !!(req.user.email);
+      const isFiveKOnly = req.user.authType === 'fivek_verde' && !hasPassword && !hasGoogle && !hasEmail;
+      if (isFiveKOnly) {
+        return res.status(400).json({ error: 'Añade un email y contraseña o Google antes de desvincular 5K.' });
+      }
       req.user.fivekVerdeRunnerId = '';
       req.user.fivekVerdeLinkedAt = null;
       await req.user.save();
@@ -145,6 +217,15 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
       console.error('[5K link] disconnect failed:', err?.message || err);
       return res.status(500).json({ error: 'No se pudo desvincular la cuenta 5K.' });
     }
+  });
+
+  router.get('/5kverde/status', requireAuth, async (req, res) => {
+    return res.json({
+      ok: true,
+      linked: !!(req.user && req.user.fivekVerdeRunnerId),
+      runnerId: req.user?.fivekVerdeRunnerId || '',
+      linkedAt: req.user?.fivekVerdeLinkedAt || null,
+    });
   });
 
   return router;
