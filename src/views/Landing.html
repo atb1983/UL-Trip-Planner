@@ -159,7 +159,10 @@
        pill) and the target is the heading itself, so give each `h-*` target
        room to clear the bar. Scoped by the anchor-id prefix this page owns —
        not a bare element rule. */
-    [id^="h-"] {
+    [id^="h-"],
+    #features,
+    #tiers,
+    #how-it-works {
       scroll-margin-top: 96px;
     }
     /* Navigation Bar */
@@ -240,6 +243,11 @@
       display: flex;
       align-items: center;
       gap: 16px;
+    }
+    /* Desktop: the panel wrapper is invisible (its children join the nav
+       row directly). Mobile turns it into the dropdown under the bar. */
+    .nav-panel {
+      display: contents;
     }
     .btn {
       display: inline-flex;
@@ -1075,35 +1083,33 @@
       .menu-toggle {
         display: flex;
       }
-      .nav-links {
+      /* One dropdown holds the links AND the actions, so its height follows
+         the content instead of a hardcoded top offset. */
+      .nav-panel {
         display: none;
-        flex-direction: column;
         position: absolute;
         top: 100%;
         left: 0;
         right: 0;
+        flex-direction: column;
+        gap: 20px;
+        padding: 24px;
         background-color: #0b0f19;
         border-bottom: 1px solid var(--border);
-        padding: 24px;
-        gap: 20px;
         box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
       }
-      .nav-links.active {
+      .nav-panel.active {
         display: flex;
+      }
+      .nav-links {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 20px;
       }
       .nav-actions {
-        display: none;
-      }
-      .nav-actions.active {
-        display: flex;
-        position: absolute;
-        top: 240px;
-        /* offset dynamically */
-        left: 0;
-        right: 0;
-        background-color: #0b0f19;
-        padding: 0 24px 24px;
+        flex-wrap: wrap;
         justify-content: center;
+        gap: 12px;
       }
     }
     @media (max-width: 640px) {
@@ -1227,6 +1233,62 @@
       transform: translateY(-4px);
       border-color: var(--border-hover);
       box-shadow: 0 16px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(var(--accent-rgb), 0.15) inset;
+    }
+    /* The screenshot is a real button so it opens with Enter or Space. */
+    .screenshot-open {
+      display: block;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      margin: 0;
+      border: 0;
+      background: none;
+      cursor: zoom-in;
+    }
+    .screenshot-open:focus-visible {
+      outline: 2px solid rgba(52, 152, 219, 0.65);
+      outline-offset: -2px;
+      border-radius: 16px;
+    }
+    .screenshot-lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(0, 0, 0, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      cursor: zoom-out;
+    }
+    .screenshot-lightbox.active { display: flex; }
+    .screenshot-lightbox img {
+      max-width: 90vw;
+      max-height: 90vh;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    }
+    .screenshot-lightbox-close {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      width: 44px;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(11, 15, 25, 0.75);
+      color: #fff;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .screenshot-lightbox-close:hover { background: rgba(11, 15, 25, 0.95); }
+    .screenshot-lightbox-close:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
     }
     /* The captures are exactly 16:10, matching the tile's aspect-ratio, so
        `cover` never crops. It is kept as a guard anyway: the moment a capture
@@ -1725,55 +1787,8 @@
       box-shadow: 0 6px 16px rgba(241, 196, 15, 0.4);
       filter: brightness(1.05);
     }
-    /* Always-visible pill in the header nav (next to Login + Get Started). */
-    .bmc-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: linear-gradient(135deg, rgba(255, 221, 0, 0.15) 0%, rgba(241, 196, 15, 0.1) 100%);
-      border: 1px solid rgba(241, 196, 15, 0.35);
-      color: #f1c40f;
-      font-size: 13px;
-      font-weight: 700;
-      padding: 8px 14px;
-      border-radius: 8px;
-      text-decoration: none;
-      transition: all 0.2s ease;
-      white-space: nowrap;
-    }
-    .bmc-badge:hover {
-      background: linear-gradient(135deg, rgba(255, 221, 0, 0.28) 0%, rgba(241, 196, 15, 0.22) 100%);
-      border-color: rgba(241, 196, 15, 0.6);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(241, 196, 15, 0.25);
-    }
-    /* Always-visible pill in the header nav (anchors in-page to #h-sponsors,
-       the dedicated Sponsor section further down). Uses the same blue accent
-       as the .sponsor-cta-pill / .sponsor-cta-card on the sponsor section so
-       visitors see a coherent "sponsor" visual cue from page-top to CTA. */
-    .sponsor-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: linear-gradient(135deg, rgba(59, 130, 246, 0.15) 0%, rgba(29, 78, 216, 0.1) 100%);
-      border: 1px solid var(--sponsor-accent-border);
-      color: var(--sponsor-accent);
-      font-size: 13px;
-      font-weight: 700;
-      padding: 8px 14px;
-      border-radius: 8px;
-      text-decoration: none;
-      transition: all 0.2s ease;
-      white-space: nowrap;
-    }
-    .sponsor-badge:hover {
-      background: linear-gradient(135deg, var(--sponsor-accent-hover-start) 0%, var(--sponsor-accent-hover-end) 100%);
-      border-color: var(--sponsor-accent-hover-border);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
-    }
-    /* ── Phase 54 ✅ REUSABLE LANGUAGE BADGE — matches the bmc-badge + sponsor-badge
-         pill pattern in the nav-actions cluster. Distinct color (cyan-blue,
+    /* ── Phase 54 ✅ REUSABLE LANGUAGE BADGE — matches the pill pattern
+         in the nav-actions cluster. Distinct color (cyan-blue,
          semantic of "system language toggle") so it doesn't compete with the
          yellow BMC pill or the blue sponsor pill. 12px tap-target padding is
          above the 8px §17.1 row 7 minimum. The pipe divider is dimmed (60% opacity)
@@ -2033,6 +2048,7 @@
            tier is 100% free (the tier section header literally reads
            "Two Free Modes, Your Call"). Anchors resolve to the matching
 -->
+      <div class="nav-panel" id="navPanel">
       <ul class="nav-links" id="navLinks" role="navigation" aria-label="Primary navigation">
         <li><a href="#features" data-i18n="nav.features">Features</a></li>
         <li><a href="#tiers" data-i18n="nav.tiers">Tiers</a></li>
@@ -2060,7 +2076,8 @@
         <a href="/login.html" class="btn btn-text" data-i18n="nav.login">Login</a>
         <a href="/login.html?mode=register" class="btn btn-primary" data-i18n="nav.getStarted">Get Started</a>
       </div>
-      <button class="menu-toggle" id="menuToggle" aria-label="Toggle Menu">
+      </div>
+      <button type="button" class="menu-toggle" id="menuToggle" aria-label="Toggle Menu" aria-controls="navPanel" aria-expanded="false" data-i18n-aria-label="nav.menuToggle">
         <span></span>
         <span></span>
         <span></span>
@@ -2551,39 +2568,50 @@
            now fails if a tile names a surface the app no longer resolves, so a
            tile can no longer quietly describe something that is not there. -->
       <div class="screenshot-grid">
-        <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.dashboard" aria-label="Trip Dashboard — departure countdown, an active trip summary with distance and duration, resume and plan actions, and the widget grid">
-          <img class="screenshot-tile-img" src="assets/landing/dashboard.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
+        <figure class="screenshot-tile" role="group" data-i18n-aria-label="screenshots.alt.dashboard" aria-label="Trip Dashboard — departure countdown, an active trip summary with distance and duration, resume and plan actions, and the widget grid">
+          <button type="button" class="screenshot-open" data-i18n-aria-label="screenshots.enlargeAria" aria-label="Enlarge screenshot">
+            <img class="screenshot-tile-img" src="assets/landing/dashboard.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
+          </button>
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.dashboard">Trip Dashboard</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.gearOpt" aria-label="Gear Optimizer — a temperature-by-activity coverage matrix derived from your gear closet, showing overall coverage and the gaps it found">
-          <img class="screenshot-tile-img" src="assets/landing/gear-optimizer.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
+        <figure class="screenshot-tile" role="group" data-i18n-aria-label="screenshots.alt.gearOpt" aria-label="Gear Optimizer — a temperature-by-activity coverage matrix derived from your gear closet, showing overall coverage and the gaps it found">
+          <button type="button" class="screenshot-open" data-i18n-aria-label="screenshots.enlargeAria" aria-label="Enlarge screenshot">
+            <img class="screenshot-tile-img" src="assets/landing/gear-optimizer.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
+          </button>
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.gearOpt">Gear Optimizer</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.weather" aria-label="Weather Forecast — a five-day window, the current temperature with its conditions, day telemetry, an hourly readout and a temperature trend curve">
-          <img class="screenshot-tile-img" src="assets/landing/forecast.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
-
+        <figure class="screenshot-tile" role="group" data-i18n-aria-label="screenshots.alt.weather" aria-label="Weather Forecast — a five-day window, the current temperature with its conditions, day telemetry, an hourly readout and a temperature trend curve">
+          <button type="button" class="screenshot-open" data-i18n-aria-label="screenshots.enlargeAria" aria-label="Enlarge screenshot">
+            <img class="screenshot-tile-img" src="assets/landing/forecast.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
+          </button>
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.weather">Weather Window</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.sky" aria-label="Skyline &amp; Sun Curve — daylight length, sunrise and sunset times, solar noon, and the current moon phase with moonrise and moonset">
-          <img class="screenshot-tile-img" src="assets/landing/skyline.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
+        <figure class="screenshot-tile" role="group" data-i18n-aria-label="screenshots.alt.sky" aria-label="Skyline &amp; Sun Curve — daylight length, sunrise and sunset times, solar noon, and the current moon phase with moonrise and moonset">
+          <button type="button" class="screenshot-open" data-i18n-aria-label="screenshots.enlargeAria" aria-label="Enlarge screenshot">
+            <img class="screenshot-tile-img" src="assets/landing/skyline.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
+          </button>
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.sky">Skyline &amp; Sun Curve</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.crew" aria-label="Crew Coordination — crew member cards with role and active state, explorers and pets, and the total weight of the group">
-          <img class="screenshot-tile-img" src="assets/landing/crew.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
+        <figure class="screenshot-tile" role="group" data-i18n-aria-label="screenshots.alt.crew" aria-label="Crew Coordination — crew member cards with role and active state, explorers and pets, and the total weight of the group">
+          <button type="button" class="screenshot-open" data-i18n-aria-label="screenshots.enlargeAria" aria-label="Enlarge screenshot">
+            <img class="screenshot-tile-img" src="assets/landing/crew.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
+          </button>
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.crew">Crew Coordination</span>
           </figcaption>
         </figure>
-        <figure class="screenshot-tile" role="img" data-i18n-aria-label="screenshots.alt.journal" aria-label="Trip Journal — a ten-section day log with a readiness score, and a synthesis of the rating, mood, distance, gear delta, hydration and nutrition of the day">
-          <img class="screenshot-tile-img" src="assets/landing/journal.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
+        <figure class="screenshot-tile" role="group" data-i18n-aria-label="screenshots.alt.journal" aria-label="Trip Journal — a ten-section day log with a readiness score, and a synthesis of the rating, mood, distance, gear delta, hydration and nutrition of the day">
+          <button type="button" class="screenshot-open" data-i18n-aria-label="screenshots.enlargeAria" aria-label="Enlarge screenshot">
+            <img class="screenshot-tile-img" src="assets/landing/journal.webp" alt="" width="640" height="400" loading="lazy" decoding="async">
+          </button>
           <figcaption class="screenshot-overlay">
             <span class="screenshot-overlay-text" data-i18n="screenshots.journal">Trip Journal</span>
           </figcaption>
@@ -2683,8 +2711,7 @@
       </div>
       <a class="sponsor-cta-card"
          href="mailto:sponsors@tripdialed.com?subject=Sponsorship%20Inquiry%20%E2%80%93%20Trip%20Dialed&amp;body=Hi%20Trip%20Dialed%20team%2C%0A%0AWe%27re%20interested%20in%20a%20sponsor%20placement%20on%20your%20landing%20page.%0A%0ACompany%3A%0AName%3A%0AWebsite%3A%0A%0AThanks%21"
-         aria-label="Email Trip Dialed about a sponsorship placement (opens your mail client)"
-         onclick="if(typeof globalShowToast==='function'){globalShowToast((window.globalT&&window.globalT('toast.landing.mailClient','Opening your mail client to sponsors@tripdialed.com'))||'Opening your mail client to sponsors@tripdialed.com','info',3500);}">
+         aria-label="Email Trip Dialed about a sponsorship placement (opens your mail client)">
         <span class="sponsor-cta-pill" data-i18n="sponsors.cta.pill">SPONSOR A PLACEMENT</span>
         <div class="sponsor-cta-icon" aria-hidden="true">💌</div>
         <div class="sponsor-cta-title" data-i18n="sponsors.cta.title">Become a Sponsor</div>
@@ -2771,19 +2798,38 @@
         header.classList.remove('scrolled');
       }
     });
-    // Mobile menu toggle
+    // Mobile menu toggle: one panel holds links + actions. aria-expanded
+    // tracks the state, Escape closes it, and a nav link closes it too.
     const menuToggle = document.getElementById('menuToggle');
+    const navPanel = document.getElementById('navPanel');
     const navLinks = document.getElementById('navLinks');
     const navActions = document.getElementById('navActions');
-    menuToggle.addEventListener('click', () => {
-      navLinks.classList.toggle('active');
-      navActions.classList.toggle('active');
+    const setMenuOpen = (open) => {
+      if (!navPanel || !menuToggle) return;
+      navPanel.classList.toggle('active', open);
+      if (navLinks) navLinks.classList.toggle('active', open);
+      if (navActions) navActions.classList.toggle('active', open);
+      menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       // Burger icon animation
       const spans = menuToggle.querySelectorAll('span');
-      spans[0].style.transform = navLinks.classList.contains('active') ? 'rotate(45deg) translate(5px, 6px)' : 'none';
-      spans[1].style.opacity = navLinks.classList.contains('active') ? '0' : '1';
-      spans[2].style.transform = navLinks.classList.contains('active') ? 'rotate(-45deg) translate(5px, -6px)' : 'none';
-    });
+      if (spans[0]) spans[0].style.transform = open ? 'rotate(45deg) translate(5px, 6px)' : 'none';
+      if (spans[1]) spans[1].style.opacity = open ? '0' : '1';
+      if (spans[2]) spans[2].style.transform = open ? 'rotate(-45deg) translate(5px, -6px)' : 'none';
+    };
+    if (menuToggle && navPanel) {
+      menuToggle.addEventListener('click', () => {
+        setMenuOpen(!navPanel.classList.contains('active'));
+      });
+      navPanel.querySelectorAll('a[href^="#"]').forEach((a) => {
+        a.addEventListener('click', () => setMenuOpen(false));
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && navPanel.classList.contains('active')) {
+          setMenuOpen(false);
+          menuToggle.focus();
+        }
+      });
+    }
 
     // Scroll-spy: highlight the nav link for the section in view.
     (function setupScrollSpy() {
@@ -2912,6 +2958,7 @@
         'screenshots.sky': 'Skyline & Sun Curve',
         'screenshots.crew': 'Crew Coordination',
         'screenshots.journal': 'Trip Journal',
+        'screenshots.enlargeAria': 'Enlarge screenshot',
         // Accessible names for the six real captures. These live in the dict
         // (not as literals in aria-label) because role="img" on the figure
         // hides the <figcaption> from assistive tech: the aria-label IS the
@@ -2951,6 +2998,7 @@
         'nav.tiers': 'Tiers',
         'nav.login': 'Login',
         'nav.getStarted': 'Get Started',
+        'nav.menuToggle': 'Toggle navigation menu',
         'hero.badge': 'Free Forever • No Paywall • Built for Adventurers',
         'hero.title1': 'Your Backpack,',
         'hero.title2': 'Fully Dialed.',
@@ -3149,6 +3197,7 @@
         'screenshots.sky': 'L\u00ednea del Cielo y Curva Solar',
         'screenshots.crew': 'Coordinaci\u00f3n de Equipo',
         'screenshots.journal': 'Diario de Viaje',
+        'screenshots.enlargeAria': 'Ampliar captura de pantalla',
         'screenshots.alt.dashboard': 'Panel de Viaje \u2014 cuenta atr\u00e1s hasta la salida, resumen del viaje activo con distancia y duraci\u00f3n, acciones de continuar y planificar, y la rejilla de widgets',
         'screenshots.alt.gearOpt': 'Optimizador de Equipo \u2014 matriz de cobertura por temperatura y actividad calculada a partir de tu armario de equipo, con la cobertura total y los huecos detectados',
         'screenshots.alt.weather': 'Pron\u00f3stico del tiempo \u2014 ventana de cinco d\u00edas, temperatura actual con sus condiciones, telemetr\u00eda del d\u00eda, lectura horaria y curva de tendencia de temperatura',
@@ -3179,6 +3228,7 @@
         'nav.tiers': 'Planes',
         'nav.login': 'Iniciar sesión',
         'nav.getStarted': 'Empezar',
+        'nav.menuToggle': 'Abrir o cerrar el menú de navegación',
         'hero.badge': 'Gratis Siempre • Sin Muros de Pago • Hecho para Aventureros',
         'hero.title1': 'Tu Mochila,',
         'hero.title2': 'Totalmente Optimizada.',
@@ -3543,28 +3593,46 @@
     (function setupScreenshotLightbox() {
       var lb = document.createElement('div');
       lb.className = 'screenshot-lightbox';
-      lb.innerHTML = '<img alt="">';
+      lb.setAttribute('role', 'dialog');
+      lb.setAttribute('aria-modal', 'true');
+      lb.setAttribute('aria-label', 'Enlarged screenshot');
+      lb.innerHTML = '<button type="button" class="screenshot-lightbox-close" aria-label="Close enlarged screenshot">\u2715</button><img alt="">';
       document.body.appendChild(lb);
       var lbImg = lb.querySelector('img');
-      document.querySelectorAll('.screenshot-tile img').forEach(function (img) {
-        img.style.cursor = 'zoom-in';
-        img.addEventListener('click', function () {
-          lbImg.src = img.src;
-          lbImg.alt = img.alt || '';
-          lb.classList.add('active');
-        });
+      var closeBtn = lb.querySelector('.screenshot-lightbox-close');
+      var lastTrigger = null;
+      function open(btn) {
+        lastTrigger = document.activeElement;
+        var img = btn.querySelector('img');
+        var fig = btn.closest ? btn.closest('.screenshot-tile') : null;
+        var label = (fig && fig.getAttribute('aria-label')) || '';
+        if (img) lbImg.src = img.src;
+        lbImg.alt = label;
+        lb.setAttribute('aria-label', label || 'Enlarged screenshot');
+        lb.classList.add('active');
+        if (closeBtn) closeBtn.focus();
+      }
+      function close() {
+        lb.classList.remove('active');
+        lbImg.removeAttribute('src');
+        if (lastTrigger && typeof lastTrigger.focus === 'function') {
+          try { lastTrigger.focus(); } catch (_) {}
+        }
+        lastTrigger = null;
+      }
+      document.querySelectorAll('.screenshot-open').forEach(function (btn) {
+        btn.addEventListener('click', function () { open(btn); });
       });
-      lb.addEventListener('click', function () { lb.classList.remove('active'); });
+      closeBtn.addEventListener('click', function (e) { e.stopPropagation(); close(); });
+      lb.addEventListener('click', function (e) { if (e.target === lb || e.target === lbImg) close(); });
       document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') lb.classList.remove('active');
+        if (!lb.classList.contains('active')) return;
+        if (e.key === 'Escape') { e.preventDefault(); close(); }
+        // Only the close button is focusable inside the dialog: keep focus on it.
+        else if (e.key === 'Tab') { e.preventDefault(); if (closeBtn) closeBtn.focus(); }
       });
     })();
   </script>
-  <style>
-    .screenshot-lightbox { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center; padding: 24px; cursor: zoom-out; }
-    .screenshot-lightbox.active { display: flex; }
-    .screenshot-lightbox img { max-width: 90vw; max-height: 90vh; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
-  </style>
   <noscript>
     <div class="noscript-banner">Trip Dialed needs JavaScript for the locale switcher + interactive features. Without it, the page renders in English by default.</div>
   </noscript>
