@@ -1310,6 +1310,8 @@ async function runTests() {
     t.assert(homeHtml.includes('id="ob-home-base-gps"')
       && homeHtml.includes('onboarding.welcome.homeBase.useLocation'),
       'home base card carries the one-tap GPS button');
+    t.assert((homeHtml.match(/M12 21s7-6\.3/g) || []).length === 1,
+      'home base card shows the pin icon once, not again inside the GPS button');
 
     // One-tap GPS writes the resolved place through the canonical store.
     const saved = [];
@@ -1337,8 +1339,8 @@ async function runTests() {
         'GPS tap saves the current position + reverse-geocoded name as the home base');
       t.assert(nameEl.textContent === 'Madrid',
         'home base card updates its visible name');
-      t.assert(statusEl.textContent.includes('Madrid'),
-        'status line confirms the new home base');
+      t.assert(statusEl.textContent.includes('updated') && !statusEl.textContent.includes('Madrid'),
+        'status line confirms the new home base without repeating its name');
     } finally {
       sandbox.navigator = prevNav;
       sandbox.window.globalLocationStore = prevStore;

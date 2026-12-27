@@ -261,8 +261,6 @@
     }
   }
 
-  .ob-home-base-status:empty { display: none; }
-
   .preset-options-panel {
     margin-top: 4px;
     animation: fadeIn 0.3s ease 0.15s both;
@@ -1180,7 +1178,7 @@
           </div>
         </div>
         <button type="button" class="sl-gps-btn ob-home-base-gps" id="ob-home-base-gps">
-          <span aria-hidden="true">${OB_HOME_PIN_SVG}</span> <span data-i18n="onboarding.welcome.homeBase.useLocation">Use my current location</span>
+          <span data-i18n="onboarding.welcome.homeBase.useLocation">Use my current location</span>
         </button>
         <p class="ob-home-base-status" id="ob-home-base-status" role="status" aria-live="polite"></p>
       </div>
@@ -1219,9 +1217,8 @@
     };
     const fail = function (err) {
       finish();
-      const current = nameEl ? nameEl.textContent : '';
       const msg = (err && err.code === 1)
-        ? _t('onboarding.welcome.homeBase.denied', 'Location access is blocked. You can still use {name}.').replace('{name}', current)
+        ? _t('onboarding.welcome.homeBase.denied', 'Location access is blocked. Enable it in your browser settings.')
         : _t('onboarding.welcome.homeBase.error', 'Could not get your location. Try again.');
       _obSetHomeBaseStatus(msg);
     };
@@ -1240,7 +1237,7 @@
           }
         } catch (_) { /* best-effort */ }
         if (nameEl) nameEl.textContent = finalName;
-        _obSetHomeBaseStatus(_t('onboarding.welcome.homeBase.updated', 'Home base set to {name}.').replace('{name}', finalName));
+        _obSetHomeBaseStatus(_t('onboarding.welcome.homeBase.updated', 'Home base updated.'));
         finish();
       });
     };
