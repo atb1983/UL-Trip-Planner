@@ -300,7 +300,7 @@ var WIDGET_PANEL_ID = 'widgets';
       // the lock is a Pro-tier gate, never a missing plugin. Label the badge
       // "Pro" (same as the full gallery) instead of the plugin name, which
       // would wrongly imply the owning plugin is disabled.
-      var lockLabel = _t('widget.gallery.proHint', 'Pro feature — upgrade to enable');
+      var lockLabel = _t('widget.gallery.proHint', 'Advanced feature — upgrade to enable');
       html += '<div class="panel-featured-item wg-item-clickable' + (wLocked ? ' is-pro-locked' : '') + '" data-wg-idx="' + realIdx + '" tabindex="0" role="button" aria-label="' + _esc(w.name) + '" title="' + (wLocked ? lockLabel : '') + '">' +
         '<div class="panel-featured-ico" style="background:' + _esc(w.bg) + '22;border-color:' + _esc(w.bg) + '55">' + w.emoji + '</div>' +
         '<div class="panel-featured-body">' +

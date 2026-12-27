@@ -262,7 +262,7 @@ function run() {
     b.mapLeaflet.registerMapOpener(() => { dispatched++; return 'opened'; });
     const gated = await b.mapLeaflet.openMap(40, -3, 'Madrid');
     t.assert(gated === undefined && dispatched === 0, 'openMap: pro gate blocks dispatch');
-    t.assert(b.toasts.length === 1 && b.toasts[0].level === 'error' && b.toasts[0].msg.indexOf('Pro feature') !== -1,
+    t.assert(b.toasts.length === 1 && b.toasts[0].level === 'error' && b.toasts[0].msg.indexOf('Advanced feature') !== -1,
       'openMap: pro gate shows the upgrade toast');
 
     const c = loadMapLeafletV2();

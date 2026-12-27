@@ -3605,7 +3605,7 @@ function buildDashboardSuggestions(locale, draft, opts) {
                 : '{n} plugins are off — discover what they unlock: {list}.',
               { n: off.length, list: listTxt })
           : _t(locale, 'dashboard.widget.tripDialerDash.disabledPluginsPro',
-              '{n} plugins are off. Plugins are a Pro feature — upgrade to switch them on.',
+              '{n} plugins are off. Plugins are an Advanced feature — switch to Advanced to turn them on.',
               { n: off.length, list: listTxt }),
         actionCls: 'tp-btn-action tp-btn-sec',
         actionLabel: proTier
