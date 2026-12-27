@@ -1670,8 +1670,20 @@
     // than at the top of <head> so `data-callback` already resolves to the
     // global handlers declared just below.
     var TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+    // The human check only sits on the email forms, so its notice must not
+    // appear while the reader is still on the social-login buttons (Google /
+    // 5K) or before the password step is revealed.
+    function captchaSurfaceVisible() {
+      const step = document.getElementById('login-password-step');
+      const reg = document.getElementById('register-form');
+      const stepVisible = !!(step && !step.classList.contains('hidden'));
+      const regVisible = !!(reg && !reg.classList.contains('hidden'));
+      return stepVisible || regVisible;
+    }
     function showCaptchaUnavailable() {
       try {
+        if (!captchaRequired()) return;
+        if (!captchaSurfaceVisible()) return;
         const errorDiv = document.getElementById('error-message');
         if (!errorDiv) return;
         // Only show the unavailable notice when no other auth error is visible.
@@ -1713,8 +1725,8 @@
     // meta flag fixes for an unconfigured server. If no widget existed after a
     // few seconds, say so once, in the error strip, where the reader is already
     // looking (user report).
-    if (captchaRequired()) {
-      loadTurnstile();
+    function scheduleCaptchaUnavailableCheck(delayMs) {
+      if (!captchaRequired()) return;
       setTimeout(function () {
         try {
           // Turnstile can auto-succeed or render after a delay; do not show a
@@ -1731,7 +1743,11 @@
           }
           showCaptchaUnavailable();
         } catch (_) { /* never break the form over a notice */ }
-      }, 8000);
+      }, delayMs);
+    }
+    if (captchaRequired()) {
+      loadTurnstile();
+      scheduleCaptchaUnavailableCheck(8000);
     }
     // ── Turnstile callbacks ───────────────────────────────────────────────
     function onTurnstileSuccess(token) {
@@ -1784,7 +1800,9 @@
       // deliberately leave the unverified-email banner alone — it's the
       // user's only inline way to resend the verification email if the
       // original went to spam, and it stays relevant across tabs.
+      clearCaptchaUnavailableNotice();
       document.getElementById('error-message').classList.add('hidden');
+      if (tab === 'register') scheduleCaptchaUnavailableCheck(1500);
     }
     // ── Password show/hide toggle ─────────────────────────────────────────
     const PASSWORD_EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -2233,6 +2251,9 @@
       if (continueBtn) continueBtn.classList.add('hidden');
       const pw = document.getElementById('login-password');
       if (pw) pw.focus();
+      // Now that the email form is on screen, check whether the human check
+      // actually loaded (it may have been blocked while the step was hidden).
+      scheduleCaptchaUnavailableCheck(1500);
     }
     // Allow Enter in the email field to reveal the password step.
     (function bindEmailContinue() {
