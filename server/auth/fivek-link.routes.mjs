@@ -172,22 +172,32 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
           return res.redirect(u.pathname + u.search + u.hash);
         }
         if (!User) return fail('Configuración interna incompleta (User model).');
-        const { user, created } = await findOrCreateFiveKUser(User, runnerId);
-        if (!user.fivekVerdeRunnerId) {
-          user.fivekVerdeRunnerId = runnerId;
-          user.fivekVerdeLinkedAt = new Date();
-          await user.save();
-        }
-        return req.logIn(user, (err) => {
-          if (err) {
-            console.error('[5K link] login failed:', err?.message || err);
-            return fail('No se pudo iniciar sesión con 5K.');
+        const existing = await User.findOne({ fivekVerdeRunnerId: runnerId });
+        if (existing) {
+          if (!existing.fivekVerdeRunnerId) {
+            existing.fivekVerdeRunnerId = runnerId;
+            existing.fivekVerdeLinkedAt = new Date();
+            await existing.save();
           }
-          const u = new URL(returnTo, getBaseUrl(req));
-          u.searchParams.set('fivekLink', created ? 'created' : 'linked');
-          u.searchParams.set('fivekRunnerId', runnerId);
-          return res.redirect(u.pathname + u.search + u.hash);
-        });
+          return req.logIn(existing, (err) => {
+            if (err) {
+              console.error('[5K link] login failed:', err?.message || err);
+              return fail('No se pudo iniciar sesión con 5K.');
+            }
+            const u = new URL(returnTo, getBaseUrl(req));
+            u.searchParams.set('fivekLink', 'linked');
+            u.searchParams.set('fivekRunnerId', runnerId);
+            return res.redirect(u.pathname + u.search + u.hash);
+          });
+        }
+
+        // No linked TD account found: ask the user whether to create a new TD
+        // account or link this 5K identity to an existing TD account.
+        req.session.fivekVerdePendingRunnerId = runnerId;
+        req.session.fivekVerdePendingCreatedAt = Date.now();
+        req.session.fivekVerdePendingReturnTo = returnTo;
+        const save = typeof req.session.save === 'function' ? req.session.save.bind(req.session) : (cb) => cb();
+        return save(() => res.redirect('/api/auth/5kverde/pending'));
       }
 
       // LINK mode: attach 5K identity to the currently logged-in TD user.
@@ -237,6 +247,110 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
       runnerId: req.user?.fivekVerdeRunnerId || '',
       linkedAt: req.user?.fivekVerdeLinkedAt || null,
     });
+  });
+
+  router.get('/5kverde/pending', (req, res) => {
+    const runnerId = String(req.session?.fivekVerdePendingRunnerId || '').trim();
+    const createdAt = Number(req.session?.fivekVerdePendingCreatedAt || 0);
+    if (!runnerId || !createdAt || Date.now() - createdAt > 10 * 60 * 1000) {
+      return res.redirect('/login.html');
+    }
+    const safeRunner = escHtml(runnerId);
+    res.type('html').send(`<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conectar 5K La Vuelta Verde</title>
+<style>
+body{font-family:system-ui,-apple-system,sans-serif;background:#0f1a14;color:#ecfdf5;margin:0;padding:24px}
+.card{max-width:560px;margin:24px auto;background:#16241d;border:1px solid #2d4a3a;border-radius:14px;padding:24px}
+h1{margin:0 0 12px;font-size:1.3rem} p{line-height:1.5;margin:0 0 12px;color:#d6e7dd}
+.muted{color:#9fb5a8;font-size:.95rem} code{background:#22362c;padding:2px 6px;border-radius:6px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+button,a.btn{appearance:none;border:0;border-radius:10px;padding:12px 16px;font-size:1rem;cursor:pointer;text-decoration:none;display:inline-block}
+.primary{background:#1f7a3a;color:#fff}.secondary{background:#22362c;color:#ecfdf5}
+</style></head><body><div class="card">
+<h1>Conectar con 5K La Vuelta Verde</h1>
+<p>Identidad 5K confirmada: <code>@${safeRunner}</code></p>
+<p>No encontramos una cuenta de Trip Dialed vinculada a este runner 5K.</p>
+<div class="actions">
+  <button class="primary" id="createBtn" type="button">Crear cuenta nueva con 5K</button>
+  <a class="btn secondary" href="/login.html?returnTo=%2Fapi%2Fauth%2F5kverde%2Fpending%2Flink">Ya tengo cuenta Trip Dialed: iniciar sesión y vincular</a>
+</div>
+<p id="status" class="muted" style="margin-top:16px">Si ya tenías cuenta en Trip Dialed, elige “iniciar sesión y vincular” para no crear una cuenta duplicada.</p>
+<script>
+document.getElementById('createBtn').addEventListener('click', async function(){
+  var status = document.getElementById('status');
+  status.textContent = 'Creando cuenta...';
+  this.disabled = true;
+  try {
+    const csrfRes = await fetch('/api/auth/csrf', { credentials: 'same-origin' });
+    const csrfData = await csrfRes.json().catch(() => ({}));
+    const token = csrfData && (csrfData.csrfToken || csrfData.token) ? (csrfData.csrfToken || csrfData.token) : '';
+    const res = await fetch('/api/auth/5kverde/pending/create', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+      body: '{}'
+    });
+    if (res.redirected) { window.location.href = res.url; return; }
+    const data = await res.json().catch(() => ({}));
+    if (data && data.redirect) { window.location.href = data.redirect; return; }
+    window.location.href = '/';
+  } catch (e) { status.textContent = 'Error. Inténtalo de nuevo.'; this.disabled = false; }
+});
+</script>
+</div></body></html>`);
+  });
+
+  router.post('/5kverde/pending/create', async (req, res) => {
+    const runnerId = String(req.session?.fivekVerdePendingRunnerId || '').trim();
+    const createdAt = Number(req.session?.fivekVerdePendingCreatedAt || 0);
+    const returnTo = safeReturnTo(req.session?.fivekVerdePendingReturnTo || '/');
+    if (!runnerId || !createdAt || Date.now() - createdAt > 10 * 60 * 1000) {
+      return res.redirect('/login.html');
+    }
+    if (!User) return res.status(500).send('Configuración interna incompleta (User model).');
+    try {
+      const { user, created } = await findOrCreateFiveKUser(User, runnerId);
+      req.session.fivekVerdePendingRunnerId = undefined;
+      req.session.fivekVerdePendingCreatedAt = undefined;
+      req.session.fivekVerdePendingReturnTo = undefined;
+      return req.logIn(user, (err) => {
+        if (err) return res.status(500).send('No se pudo iniciar sesión con 5K.');
+        const u = new URL(returnTo, getBaseUrl(req));
+        u.searchParams.set('fivekLink', created ? 'created' : 'linked');
+        u.searchParams.set('fivekRunnerId', runnerId);
+        return res.redirect(u.pathname + u.search + u.hash);
+      });
+    } catch (err) {
+      console.error('[5K link] pending create failed:', err?.message || err);
+      return res.status(500).send('No se pudo crear la cuenta con 5K.');
+    }
+  });
+
+  router.get('/5kverde/pending/link', async (req, res) => {
+    const runnerId = String(req.session?.fivekVerdePendingRunnerId || '').trim();
+    const createdAt = Number(req.session?.fivekVerdePendingCreatedAt || 0);
+    const returnTo = safeReturnTo(req.session?.fivekVerdePendingReturnTo || '/landing.html');
+    if (!runnerId || !createdAt || Date.now() - createdAt > 10 * 60 * 1000) {
+      return res.redirect('/login.html');
+    }
+    if (!(req.isAuthenticated && req.isAuthenticated()) || !req.user) {
+      return res.redirect('/login.html?returnTo=%2Fapi%2Fauth%2F5kverde%2Fpending%2Flink');
+    }
+    try {
+      req.user.fivekVerdeRunnerId = runnerId;
+      req.user.fivekVerdeLinkedAt = new Date();
+      await req.user.save();
+      req.session.fivekVerdePendingRunnerId = undefined;
+      req.session.fivekVerdePendingCreatedAt = undefined;
+      req.session.fivekVerdePendingReturnTo = undefined;
+      const u = new URL(returnTo, getBaseUrl(req));
+      u.searchParams.set('fivekLink', 'linked');
+      u.searchParams.set('fivekRunnerId', runnerId);
+      return res.redirect(u.pathname + u.search + u.hash);
+    } catch (err) {
+      console.error('[5K link] pending link failed:', err?.message || err);
+      return res.status(500).send('No se pudo vincular la cuenta 5K.');
+    }
   });
 
   return router;
