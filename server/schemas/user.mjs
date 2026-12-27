@@ -31,7 +31,7 @@ const userSchema = new mongoose.Schema({
   photo: String,
   username: { type: String, unique: true, sparse: true },
   password: { type: String, select: false },
-  authType: { type: String, enum: ['google', 'local'], default: 'local' },
+  authType: { type: String, enum: ['google', 'local', 'fivek_verde'], default: 'local' },
   // Email verification
   isEmailVerified: { type: Boolean, default: false },
   emailVerifyToken: { type: String, select: false },

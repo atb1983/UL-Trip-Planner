@@ -1,5 +1,6 @@
 import express from 'express';
 import crypto from 'node:crypto';
+import { emailMatch, normalizeEmail } from './identity.mjs';
 
 function escHtml(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -49,16 +50,56 @@ function defaultRequireAuth(req, res, next) {
   return res.status(401).json({ error: 'Authentication required.' });
 }
 
-async function findOrCreateFiveKUser(User, runnerId) {
+/** Read the runner's email from the 5K exchange payload. The email is the
+ *  person's identity across both apps, so different field spellings are all
+ *  accepted rather than silently dropping the link. */
+function resolveFiveKEmail(data) {
+  if (!data || typeof data !== 'object') return '';
+  const raw = data.email || data.runnerEmail || data.runner_email || data.emailAddress
+    || (data.runner && (data.runner.email || data.runner.emailAddress))
+    || (data.user && data.user.email) || '';
+  const normalized = normalizeEmail(raw);
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) ? normalized : '';
+}
+
+export async function findOrCreateFiveKUser(User, runnerId, email) {
   const normalized = String(runnerId || '').trim();
   if (!normalized) throw new Error('MISSING_RUNNER_ID');
+  const validEmail = resolveFiveKEmail({ email });
 
+  // 1. Already linked by 5K runner id.
   let user = await User.findOne({ fivekVerdeRunnerId: normalized });
-  if (user) return { user, created: false };
+  if (user) {
+    // Backfill the email when the account predates email capture, so a later
+    // sign-in by email resolves to the same account.
+    if (validEmail && !user.email) {
+      const other = await User.findOne(emailMatch(validEmail));
+      if (!other) {
+        user.email = validEmail;
+        if (typeof user.save === 'function') await user.save();
+      }
+    }
+    return { user, created: false, linked: false };
+  }
 
-  // Create a new Trip Dialer account backed by the 5K identity.
-  // Email/password are not required for this auth type.
-  const usernameBase = `5k_${normalized.toLowerCase()}`;
+  // 2. Login by email: an existing Trip Dialed account with this address is
+  //    the same person. Link the 5K identity to it instead of making a
+  //    duplicate account.
+  if (validEmail) {
+    const byEmail = await User.findOne(emailMatch(validEmail));
+    if (byEmail) {
+      byEmail.fivekVerdeRunnerId = normalized;
+      byEmail.fivekVerdeLinkedAt = new Date();
+      if (!byEmail.email) byEmail.email = validEmail;
+      if (typeof byEmail.save === 'function') await byEmail.save();
+      return { user: byEmail, created: false, linked: true };
+    }
+  }
+
+  // 3. No account yet: create one backed by the 5K identity (no sign-up step),
+  //    storing the email when 5K provided it.
+  const localPart = validEmail ? validEmail.split('@')[0].replace(/[^a-z0-9_.-]/g, '') : '';
+  const usernameBase = (localPart || `5k_${normalized.toLowerCase()}`).slice(0, 40);
   let username = usernameBase;
   for (let i = 0; i < 20; i++) {
     // eslint-disable-next-line no-await-in-loop
@@ -69,14 +110,15 @@ async function findOrCreateFiveKUser(User, runnerId) {
 
   user = new User({
     username,
-    displayName: `@${normalized}`,
+    displayName: validEmail ? validEmail.split('@')[0] : `@${normalized}`,
+    email: validEmail || undefined,
     authType: 'fivek_verde',
     isEmailVerified: true,
     fivekVerdeRunnerId: normalized,
     fivekVerdeLinkedAt: new Date(),
   });
   await user.save();
-  return { user, created: true };
+  return { user, created: true, linked: false };
 }
 
 export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPublicUser = (u) => u, User }) {
@@ -165,6 +207,7 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
       }
 
       const runnerId = String(data.runnerId);
+      const runnerEmail = resolveFiveKEmail(data);
 
       // LOGIN mode: sign into TD (find or create account by 5K identity).
       // If already logged into TD, treat as link-to-current-account to avoid
@@ -180,9 +223,10 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
           return res.redirect(u.pathname + u.search + u.hash);
         }
         if (!User) return fail('Configuración interna incompleta (User model).');
-        // 5K is a login provider: the first login creates the TD account and
-        // every later login finds it by runnerId. No separate link prompt.
-        const { user, created } = await findOrCreateFiveKUser(User, runnerId);
+        // 5K is a login provider: find the TD account by 5K runner id, then
+        // by email (linking both when the email already has an account), and
+        // create one only when no account exists. No separate sign-up step.
+        const { user, created } = await findOrCreateFiveKUser(User, runnerId, runnerEmail);
         return req.logIn(user, (err) => {
           if (err) {
             console.error('[5K link] login failed:', err?.message || err);
@@ -304,7 +348,7 @@ document.getElementById('createBtn').addEventListener('click', async function(){
     }
     if (!User) return res.status(500).send('Configuración interna incompleta (User model).');
     try {
-      const { user, created } = await findOrCreateFiveKUser(User, runnerId);
+      const { user, created } = await findOrCreateFiveKUser(User, runnerId, resolveFiveKEmail({ email: req.session?.fivekVerdePendingEmail || '' }));
       req.session.fivekVerdePendingRunnerId = undefined;
       req.session.fivekVerdePendingCreatedAt = undefined;
       req.session.fivekVerdePendingReturnTo = undefined;
