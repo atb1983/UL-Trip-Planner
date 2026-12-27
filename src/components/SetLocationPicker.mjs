@@ -1274,6 +1274,15 @@
      *  the full panel; a second translator here would be a second owner that
      *  can only ever agree by accident. */
     function deepLinkPreferences(section) {
+      // API-key case: use the SAME deep link as the demo-data dialog's
+      // "Add API key" CTA — it opens the API Keys config sub-panel with the
+      // provider form focused, instead of only landing on the Preferences
+      // section. Falls back to the Preferences section seam below.
+      if ((section === 'apikeys' || section === 'sec-apikeys')
+          && typeof window !== 'undefined' && window.DemoDataDialog
+          && typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+        try { window.DemoDataDialog.openApiKeyConfig('openweather'); return; } catch (_) { /* fall through */ }
+      }
       if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
         window.globalOpenPreferencesModal(section);
       } else if (typeof window !== 'undefined' && window.globalRightInspector

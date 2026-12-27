@@ -2976,6 +2976,8 @@ async function runTests() {
     t.assert(/function deepLinkPreferences\(section\)/.test(pickerSrc)
       && /globalOpenPreferencesModal\(section\)/.test(pickerSrc),
       'badge deep-links through the canonical globalOpenPreferencesModal seam');
+    t.assert(/window\.DemoDataDialog\.openApiKeyConfig\('openweather'\)/.test(pickerSrc),
+      'API-key badge CTA uses the same deep link as the demo-data dialog Add API key button');
     // The picker passes the NAV ID ('plugins' | 'apikeys') and
     // `globalOpenPreferencesModal` translates it to the section name
     // ('sec-plugins' | 'sec-apikeys') itself — the callee documents that it
