@@ -194,6 +194,23 @@
       }
     },
     {
+      "label": "Android: Build + Upload GitHub",
+      "type": "shell",
+      "command": "npm run upload:android:github",
+      "options": {
+        "cwd": "${workspaceFolder}/mobile"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": false
+      }
+    },
+    {
       "label": "Desktop: Build macOS DMG",
       "type": "shell",
       "command": "npm run dmg",
