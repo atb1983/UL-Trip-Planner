@@ -380,13 +380,14 @@
        informational only; no click handler. A future PWA PR can
        add an install button beside this text. */
     .hero-web-hint {
-      display: inline-flex;
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      gap: 8px 10px;
       font-size: 12.5px;
       font-weight: 600;
       color: var(--text-secondary);
-      opacity: 0.72;
+      opacity: 0.85;
       margin-top: 10px;
       letter-spacing: 0.2px;
     }
@@ -403,7 +404,52 @@
       height: 1px;
       background: linear-gradient(90deg, transparent, var(--border));
       margin-right: 4px;
+      flex: 0 0 auto;
     }
+    .hero-install-btn,
+    .hero-install-help-toggle {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .hero-install-btn {
+      border-color: rgba(59, 130, 246, 0.35);
+      color: var(--sponsor-accent);
+      background: rgba(59, 130, 246, 0.1);
+    }
+    .hero-install-btn:hover,
+    .hero-install-help-toggle:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-1px);
+    }
+    .hero-install-btn:focus-visible,
+    .hero-install-help-toggle:focus-visible {
+      outline: 2px solid rgba(52, 152, 219, 0.65);
+      outline-offset: 2px;
+    }
+    .hero-install-help {
+      margin-top: 10px;
+      max-width: 560px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(17, 25, 40, 0.7);
+      color: var(--text-secondary);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .hero-install-help[hidden] { display: none !important; }
+    .hero-install-help p { margin: 0 0 8px; color: var(--text); font-weight: 700; }
+    .hero-install-help ul { margin: 0; padding-left: 18px; }
+    .hero-install-help li + li { margin-top: 6px; }
 
     /* ── Hero proof strip ────────────────────────────────────────────────
        Four numbers a skeptic actually asks for, in the order they ask them.
@@ -1970,7 +2016,19 @@
           <a href="#features" class="btn btn-secondary hero-cta-secondary" data-i18n="hero.learn">Learn More</a>
         </div>
        
-        <div class="hero-web-hint" data-i18n="hero.webHint">🌐 Web app &mdash; installs to your home screen and boots offline</div>
+        <div class="hero-web-hint">
+          <span data-i18n="hero.webHint">🌐 Web app &mdash; works offline after first load. Add it to your Home Screen from your browser menu.</span>
+          <button type="button" class="hero-install-btn" id="hero-install-btn" hidden data-i18n="hero.installBtn">Install app</button>
+          <button type="button" class="hero-install-help-toggle" id="hero-install-help-toggle" aria-expanded="false" aria-controls="hero-install-help" data-i18n="hero.installHow">How to install</button>
+        </div>
+        <div class="hero-install-help" id="hero-install-help" hidden>
+          <p data-i18n="hero.installHelpTitle">Add Trip Dialed to your Home Screen</p>
+          <ul>
+            <li data-i18n="hero.installHelpChrome">Chrome / Edge / Android: open the browser menu, then choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
+            <li data-i18n="hero.installHelpSafari">iPhone / iPad (Safari): tap Share, then <strong>Add to Home Screen</strong>.</li>
+            <li data-i18n="hero.installHelpFirefox">Firefox: offline works here, but automatic app install is limited. Use the browser menu for a shortcut where available (desktop Firefox does not install PWAs).</li>
+          </ul>
+        </div>
         <!-- The hero's proof strip. Every number here is counted from
              src/components/PluginCatalog.generated.html by `npm run audit:landing`,
              so "20 free plugins" cannot outlive the catalogue it describes. -->
@@ -2805,7 +2863,13 @@
         'bridge.title': 'Welcome back',
         'bridge.sub': 'Taking you to your trip planner…',
         'bridge.skip': 'Stay on this page',
-        'hero.webHint': '🌐 Web app \u2014 installs to your home screen and boots offline',
+        'hero.webHint': '🌐 Web app \u2014 works offline after first load. Add it to your Home Screen from your browser menu.',
+        'hero.installBtn': 'Install app',
+        'hero.installHow': 'How to install',
+        'hero.installHelpTitle': 'Add Trip Dialed to your Home Screen',
+        'hero.installHelpChrome': 'Chrome / Edge / Android: open the browser menu, then choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.',
+        'hero.installHelpSafari': 'iPhone / iPad (Safari): tap Share, then <strong>Add to Home Screen</strong>.',
+        'hero.installHelpFirefox': 'Firefox: offline works here, but automatic app install is limited. Use the browser menu for a shortcut where available (desktop Firefox does not install PWAs).',
         'mockup.title': 'Trip Dialer • Today',
         'mockup.readiness': 'Departure Ready',
         'mockup.weather': 'Weather Window · 18° · Partly Cloudy',
@@ -3000,7 +3064,13 @@
         'bridge.title': 'Bienvenido de nuevo',
         'bridge.sub': 'Te llevamos a tu planificador…',
         'bridge.skip': 'Quedarme en esta página',
-        'hero.webHint': '🌐 App web \u2014 se instala en tu pantalla de inicio y funciona sin conexi\u00f3n',
+        'hero.webHint': '🌐 App web \u2014 funciona sin conexi\u00f3n despu\u00e9s de la primera carga. A\u00f1\u00e1dela a tu pantalla de inicio desde el men\u00fa del navegador.',
+        'hero.installBtn': 'Instalar app',
+        'hero.installHow': 'C\u00f3mo instalar',
+        'hero.installHelpTitle': 'A\u00f1adir Trip Dialed a tu pantalla de inicio',
+        'hero.installHelpChrome': 'Chrome / Edge / Android: abre el men\u00fa del navegador y elige <strong>Instalar app</strong> o <strong>A\u00f1adir a pantalla de inicio</strong>.',
+        'hero.installHelpSafari': 'iPhone / iPad (Safari): toca Compartir y luego <strong>A\u00f1adir a pantalla de inicio</strong>.',
+        'hero.installHelpFirefox': 'Firefox: el modo sin conexi\u00f3n funciona, pero la instalaci\u00f3n autom\u00e1tica es limitada. Usa el men\u00fa del navegador para crear un acceso donde est\u00e9 disponible (Firefox de escritorio no instala PWAs).',
         'hero.stat1.num': '21',
         'hero.stat1.label': 'plugins gratis',
         'hero.stat2.num': '3',
@@ -3284,6 +3354,49 @@
       } else {
         bridgeToApp();
       }
+    })();
+  </script>
+  <script>
+    (function setupInstallHelp() {
+      var helpBtn = document.getElementById('hero-install-help-toggle');
+      var help = document.getElementById('hero-install-help');
+      var installBtn = document.getElementById('hero-install-btn');
+      var deferredPrompt = null;
+      if (helpBtn && help) {
+        helpBtn.addEventListener('click', function () {
+          var open = help.hasAttribute('hidden');
+          if (open) {
+            help.removeAttribute('hidden');
+            helpBtn.setAttribute('aria-expanded', 'true');
+          } else {
+            help.setAttribute('hidden', '');
+            helpBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (installBtn) installBtn.hidden = false;
+      });
+      if (installBtn) {
+        installBtn.addEventListener('click', async function () {
+          if (!deferredPrompt) {
+            if (help && help.hasAttribute('hidden') && helpBtn) helpBtn.click();
+            return;
+          }
+          deferredPrompt.prompt();
+          try { await deferredPrompt.userChoice; } catch (_) {}
+          deferredPrompt = null;
+          installBtn.hidden = true;
+        });
+      }
+      window.addEventListener('appinstalled', function () {
+        deferredPrompt = null;
+        if (installBtn) installBtn.hidden = true;
+        if (help) help.setAttribute('hidden', '');
+        if (helpBtn) helpBtn.setAttribute('aria-expanded', 'false');
+      });
     })();
   </script>
   <script>
