@@ -13,11 +13,19 @@ function getBaseUrl(req) {
   return `${proto}://${host}`;
 }
 
+function resolveConfiguredUrl(value) {
+  const raw = String(value || '').trim().replace(/\/+$/, '');
+  // Treat unresolved template placeholders (e.g. "${APP_BASE_URL}/...") as unset
+  // so the derived default is used instead of leaking a broken literal URL.
+  if (!raw || raw.includes('${')) return '';
+  return raw;
+}
+
 function getConfig(req) {
-  const baseUrl = String(process.env.FIVEK_VERDE_LINK_BASE_URL || '').trim().replace(/\/+$/, '');
+  const baseUrl = resolveConfiguredUrl(process.env.FIVEK_VERDE_LINK_BASE_URL);
   const clientId = String(process.env.FIVEK_VERDE_LINK_CLIENT_ID || 'tripdialer').trim() || 'tripdialer';
   const clientSecret = String(process.env.FIVEK_VERDE_LINK_CLIENT_SECRET || '').trim();
-  const redirectUri = String(process.env.FIVEK_VERDE_LINK_REDIRECT_URI || '').trim() || `${getBaseUrl(req)}/api/auth/5kverde/callback`;
+  const redirectUri = resolveConfiguredUrl(process.env.FIVEK_VERDE_LINK_REDIRECT_URI) || `${getBaseUrl(req)}/api/auth/5kverde/callback`;
   return { baseUrl, clientId, clientSecret, redirectUri };
 }
 
