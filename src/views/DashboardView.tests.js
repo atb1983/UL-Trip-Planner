@@ -730,6 +730,11 @@ async function runTests() {
     sb.sandbox.window.globalMountDashboardView(sb.canvas, { stats: testStats });
     t.assert(sb.canvas._innerHTML.includes('dashboard-hero-card'),
       'canvas innerHTML contains dashboard-hero-card chrome');
+    t.assert(sb.canvas._innerHTML.includes('<section class="dashboard-hero" aria-labelledby="dashboard-hero-heading">')
+      && !/class="dashboard-hero"[^>]*aria-live/.test(sb.canvas._innerHTML),
+      'hero section is not a whole-section live region');
+    t.assert(/class="dashboard-hero-meta"[^>]*aria-live="polite"/.test(sb.canvas._innerHTML),
+      'only the trip status chips row announces updates');
     t.assert(sb.canvas._innerHTML.includes('Km logged'),
       'locale=en: chip.tracker rendered');
     t.assert(sb.canvas._innerHTML.includes('data-i18n-title="dashboard.tooltip.totalKm"'),

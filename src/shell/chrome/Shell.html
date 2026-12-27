@@ -114,7 +114,9 @@
      inner padding still stays inside the 100vw boundary. */
   #shell.active-new-shell {
     display: grid !important;
-    grid-template-rows: 34px auto 1fr 28px;
+    /* Topbar row grows past 34px when its pills wrap (narrow desktop or a
+       large font scale) instead of clipping controls at a fixed height. */
+    grid-template-rows: minmax(34px, auto) auto 1fr 28px;
     /* Rail column width is a single source of truth so the sidebar
        configuration (labels mode, auto-hide, disabled) can widen or
        collapse it without touching the other tracks. Default 56px
@@ -1219,10 +1221,10 @@
   }
 </style>
 
-<div id="shell" aria-label="Workspace shell (experimental)">
+<div id="shell">
   <div id="shell-topbar" data-slot="topbar" role="banner" aria-label="Workspace topbar"></div>
   <header id="shell-header" data-slot="header"></header>
-  <nav id="shell-rail" data-slot="rail"></nav>
+  <nav id="shell-rail" data-slot="rail" aria-label="Primary navigation" data-i18n-aria-label="shell.rail.navAria"></nav>
   <main id="shell-canvas" data-slot="canvas"></main>
   <aside id="shell-inspector" data-slot="inspector" aria-label="Right panel"></aside>
   <footer id="shell-footer" data-slot="footer"></footer>

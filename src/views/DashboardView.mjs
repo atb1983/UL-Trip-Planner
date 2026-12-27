@@ -418,7 +418,7 @@ function _startHeroSubTicker(heroRoot, draft, locale) {
 }
 
 var HERO_TEMPLATE = `
-<section class="dashboard-hero" aria-labelledby="dashboard-hero-heading" aria-live="polite">
+<section class="dashboard-hero" aria-labelledby="dashboard-hero-heading">
   <div class="dashboard-hero-card">
     <div class="dashboard-hero-greeting">
       <div class="dashboard-hero-header-row">
@@ -426,7 +426,7 @@ var HERO_TEMPLATE = `
         <h1 id="dashboard-hero-heading" data-bind="hero-greeting" data-i18n-key="dashboard.hero.greeting.placeholder">HELLO, SCOUT</h1>
       </div>
       <p class="dashboard-hero-sub" data-bind="hero-sub" data-i18n="dashboard.hero.subquote.standard">Plan your next trip — forecast, pack list and stats come together here.</p>
-        <div class="dashboard-hero-meta" role="group" aria-label="Trip status chips" data-i18n-aria-label="dashboard.hero.tripStatusChipsAria">
+        <div class="dashboard-hero-meta" role="group" aria-label="Trip status chips" data-i18n-aria-label="dashboard.hero.tripStatusChipsAria" aria-live="polite">
           <!-- User request: when a trip is active, the dashboard hero mirrors
                the Active Trip hero's CANONICAL trip-summary chip row (location ·
                activity · crew · start · duration) so both hero strips read the

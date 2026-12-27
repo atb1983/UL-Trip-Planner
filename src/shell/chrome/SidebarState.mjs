@@ -208,6 +208,21 @@ function globalWireRailResizeGuard() {
       computeRailOverlayBounds();
     }, 120);
   });
+  // The topbar can wrap to a second row (narrow width / large font scale)
+  // without a window resize; keep the auto-hide rail overlay bounds in step
+  // with the live chrome heights.
+  if (typeof ResizeObserver === 'function' && typeof document !== 'undefined') {
+    ['shell-topbar', 'shell-header', 'shell-footer'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      try {
+        var ro = new ResizeObserver(function () {
+          if (sidebarBehavior() === 'auto-hide') computeRailOverlayBounds();
+        });
+        ro.observe(el);
+      } catch (_) { /* best-effort */ }
+    });
+  }
 }
 
 // ── Global API — the single mutation seam for the ⋯ menu + Preferences ──

@@ -3137,6 +3137,16 @@ async function runTests() {
     t.assert(/#shell-topbar\s+\.topbar-weather-pill\s+#tw-temp\s*\{[^}]*font-size:\s*12px/.test(topbarCssSrc),
       'Topbar.html makes the temperature the focal readout');
     t.assert(topbarCssSrc.includes('prefers-reduced-motion'), 'live-dot pulse respects reduced motion');
+    // (q) Topbar controls wrap and the bar grows instead of clipping.
+    const rightRule = /#shell-topbar\s+\.topbar-right\s*\{([^}]*)\}/.exec(topbarCssSrc);
+    t.assert(!!rightRule && /flex-wrap:\s*wrap\s*!important/.test(rightRule[1])
+      && !/overflow:\s*hidden/.test(rightRule[1]),
+      'topbar-right wraps its pills instead of hiding overflow');
+    const topbarRule = /#shell-topbar\s*\{([^}]*)\}/.exec(topbarCssSrc);
+    t.assert(!!topbarRule && /height:\s*auto\s*!important/.test(topbarRule[1])
+      && /min-height:\s*34px\s*!important/.test(topbarRule[1])
+      && !/overflow:\s*hidden/.test(topbarRule[1]),
+      'topbar grows past 34px when its controls wrap (no clipping)');
   });
 
   // ─── 20. Integration: globalMountShell applies mode-class before active-new-shell ──
@@ -5569,6 +5579,12 @@ async function runTests() {
       'index-shell.html includes SidebarState.mjs before RailMounts.mjs');
     t.assert(shellHtml.includes('--shell-rail-w'),
       'Shell.html uses the --shell-rail-w rail-width single source of truth');
+    t.assert(/grid-template-rows:\s*minmax\(34px,\s*auto\)\s+auto\s+1fr\s+28px/.test(shellHtml),
+      'Shell.html topbar row grows past 34px so wrapped controls are never clipped');
+    t.assert(/<nav id="shell-rail"[^>]*aria-label="Primary navigation"[^>]*data-i18n-aria-label="shell.rail.navAria"/.test(shellHtml),
+      'Shell.html rail is a named navigation landmark');
+    t.assert(sidebarStateSrc.includes('ResizeObserver') && sidebarStateSrc.includes('computeRailOverlayBounds();'),
+      'SidebarState keeps auto-hide rail bounds in step when chrome bars resize');
     t.assert(/sidebar-labels\.active-new-shell[\s\S]*--shell-rail-w:\s*min\(284px,\s*max\(0px,\s*calc\(100% - 56px\)\)\)/.test(shellHtml),
       'labels mode uses the mockup-sized 284px rail with a safe narrow-viewport clamp');
     // The labels rail must fill its grid column by construction. The
