@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-12-27T14:30:58.625Z
+  Generated: 2026-12-27T15:38:21.297Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -154,6 +154,40 @@ button, input, select, textarea, label, form { margin: 0; }
       --badge-missing-color: #c4b5fd;
       --badge-missing-bg: rgba(168, 85, 247, 0.15);
       --badge-missing-border: rgba(168, 85, 247, 0.35);
+
+      /* ═══ Shared aliases — names panels, widgets and shell chrome already
+         ask for through var(--name, fallback). Defining them once removes
+         the drifted fallbacks (e.g. --text-muted held #64748b in some files
+         and #94a3b8 in others; --bg-surface had four different hexes) and
+         ties them to the semantic tokens, so night mode and color tints move
+         every consumer together instead of leaving stray hard-coded hues. */
+      --font-sans: 'Inter', "Segoe UI", system-ui, -apple-system, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+      --font-heading: 'Sora', 'Inter', system-ui, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --text-muted: var(--text-tertiary, #64748b);
+      --text-critical: #f87171;
+      --border-subtle: var(--border-mockup, rgba(255, 255, 255, 0.08));
+      --border-medium: var(--border-strong, rgba(255, 255, 255, 0.12));
+      --surface-1: var(--surface, rgba(255, 255, 255, 0.05));
+      --surface-raised: var(--surface-2, #0f1624);
+      --bg-surface: var(--surface-2, #0f1624);
+      --bg-elevated: var(--surface-2, #0f1624);
+      --accent-cyan: var(--text-accent, #22d3ee);
+      --accent-soft: rgba(6, 182, 212, 0.12);
+      --warning-soft: rgba(245, 158, 11, 0.12);
+      --warning-border: rgba(245, 158, 11, 0.35);
+      --critical-soft: rgba(239, 68, 68, 0.12);
+      --critical-border: rgba(239, 68, 68, 0.35);
+      --radius-full: 9999px;
+      /* --palette-* aliases the shell chrome already reads (theme.css carries
+         the rest of the family). Kept as var() so a night flip recolours them. */
+      --palette-warning: var(--warning, #f59e0b);
+      --palette-critical: var(--critical, #ef4444);
+      --palette-cyan: var(--accent, #06b6d4);
+      --palette-blue: var(--accent-blue, #3b82f6);
+      --palette-purple: var(--accent-purple, #a78bfa);
+      --palette-accent: var(--accent, #06b6d4);
+      --palette-fg: var(--text-primary, #f8fafc);
     }
 </style>
 
