@@ -159,9 +159,20 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
       const runnerId = String(data.runnerId);
 
       // LOGIN mode: sign into TD (find or create account by 5K identity).
+      // If already logged into TD, treat as link-to-current-account to avoid
+      // accidental account switching/duplication.
       if (mode === 'login') {
+        if (req.isAuthenticated && req.isAuthenticated() && req.user) {
+          req.user.fivekVerdeRunnerId = runnerId;
+          req.user.fivekVerdeLinkedAt = new Date();
+          await req.user.save();
+          const u = new URL(returnTo, getBaseUrl(req));
+          u.searchParams.set('fivekLink', 'linked');
+          u.searchParams.set('fivekRunnerId', runnerId);
+          return res.redirect(u.pathname + u.search + u.hash);
+        }
         if (!User) return fail('Configuración interna incompleta (User model).');
-        const { user } = await findOrCreateFiveKUser(User, runnerId);
+        const { user, created } = await findOrCreateFiveKUser(User, runnerId);
         if (!user.fivekVerdeRunnerId) {
           user.fivekVerdeRunnerId = runnerId;
           user.fivekVerdeLinkedAt = new Date();
@@ -173,7 +184,7 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
             return fail('No se pudo iniciar sesión con 5K.');
           }
           const u = new URL(returnTo, getBaseUrl(req));
-          u.searchParams.set('fivekLink', 'linked');
+          u.searchParams.set('fivekLink', created ? 'created' : 'linked');
           u.searchParams.set('fivekRunnerId', runnerId);
           return res.redirect(u.pathname + u.search + u.hash);
         });
