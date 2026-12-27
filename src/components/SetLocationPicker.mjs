@@ -319,12 +319,16 @@
     return ok(legacy) ? { lat: legacy.lat, lon: legacy.lon } : null;
   }
 
-  /** Status line: "Name · lat, lon", never the duplicated coord pair. */
+  /** Status line: the place name when we have one, coordinates only when we
+   *  do not (or when the "name" is itself a coordinate pair). Never both, and
+   *  never the duplicated coord pair. */
   function _statusLine(name, lat, lon) {
-    var label = name && String(name).trim() ? String(name).trim() : _t('setlocation.home', 'Home');
-    if (lat == null || lon == null) return _esc(label);
-    if (_isCoordLikeName(label)) return _esc(_stripGeocoderFallbackName(label));
-    return _esc(label) + ' &middot; ' + lat.toFixed(4) + ', ' + lon.toFixed(4);
+    var raw = name && String(name).trim() ? String(name).trim() : '';
+    if (raw && !_isCoordLikeName(raw)) return _esc(raw);
+    var hasCoords = lat != null && lon != null;
+    if (hasCoords) return _esc(lat.toFixed(4) + ', ' + lon.toFixed(4));
+    if (raw) return _esc(_stripGeocoderFallbackName(raw));
+    return _esc(_t('setlocation.home', 'Home'));
   }
 
   // ── Map plugin gate + inline preview ──────────────────────────────

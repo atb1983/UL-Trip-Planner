@@ -3331,8 +3331,9 @@ async function runTests() {
     t.assert(html.indexOf('(no-server-geocoder)') === -1,
       'status line does not leak the internal (no-server-geocoder) marker');
 
-    // Positive control: a real place name is untouched (name + coords, no
-    // marker) — guards against over-stripping a future refactor.
+    // Positive control: a real place name is shown on its own (the user asked
+    // for the name when we have it, not "Name · coords") — guards against
+    // over-stripping a future refactor.
     const namedStorage = {
       getItem: (key) => {
         if (key === 'user_location_coords') return JSON.stringify({ lat: 38.9839, lon: -3.9305 });
@@ -3344,8 +3345,8 @@ async function runTests() {
     };
     const namedWin = loadPanel('SetLocationPanel.mjs', { localStorage: namedStorage }, ['../components/SetLocationPicker.mjs']);
     const namedHtml = namedWin.SetLocationPanel.getContent({});
-    t.assert(namedHtml.indexOf('Madrid &middot; 38.9839, -3.9305') !== -1,
-      'a real place name still renders as "Name · coords"');
+    t.assert(namedHtml.indexOf('>Madrid<') !== -1 && namedHtml.indexOf('Madrid &middot;') === -1,
+      'a real place name renders as the name alone');
   });
 
   // ─── MapPanel home-name cleanup regression ─────────────────────────
