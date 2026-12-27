@@ -9325,7 +9325,7 @@ async function runTests() {
   });
 
   // The import card is a render-time branch, so a batch that starts AFTER the
-  // empty state was painted used to leave "Your Gear Closet is empty" on screen
+  // empty state was painted used to leave "Nothing in your Gear Closet yet" on screen
   // with Importing… buttons (user report). It must become the building card on
   // start, and go away again when the batch fails — a timed-out seed still
   // leaves the closet to be re-read, never a permanent progress card.
@@ -9354,7 +9354,7 @@ async function runTests() {
     gcWin.GearClosetPanel.importJob.fail('seedCategoryServer timed out');
     t.assert(slotEl.innerHTML.indexOf('gc-import-progress') === -1,
       'a failed import removes the building card (got a stale progress bar)');
-    t.assert(slotEl.innerHTML.indexOf('Your Gear Closet is empty') !== -1,
+    t.assert(slotEl.innerHTML.indexOf('Nothing in your Gear Closet yet') !== -1,
       'and the closet paints its answer instead of the in-flight card');
     t.assert(storage.getItem('td_gear_import_job') === null,
       'the failed job record is cleared');
@@ -9569,7 +9569,7 @@ async function runTests() {
 
     t.assert(fullHtml.indexOf('gc-empty-accent') === -1 && fullHtml.indexOf('ultralight') === -1,
       'full empty state describes the Gear Closet, not an ultralight closet');
-    t.assert(fullHtml.indexOf('Start building your Gear Closet.') !== -1,
+    t.assert(fullHtml.indexOf('Add your first item, import a CSV file, or start with the recommended list.') !== -1,
       'full empty state carries the neutral starting copy');
     t.assert(fullHtml.indexOf('gc-empty-add') !== -1, 'full empty state keeps Add New Item CTA');
     t.assert(fullHtml.indexOf('gc-ov-import') !== -1, 'full empty state keeps Import Data CTA');
@@ -9626,7 +9626,7 @@ async function runTests() {
     answer([]);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    t.assert(slotEl.innerHTML.indexOf('Your Gear Closet is empty') !== -1,
+    t.assert(slotEl.innerHTML.indexOf('Nothing in your Gear Closet yet') !== -1,
       'an empty ANSWER paints the empty state even when the item set did not change');
     t.assert(slotEl.innerHTML.indexOf('Loading your Gear Closet') === -1,
       '…and the loading copy is gone (no permanent wait bar over an empty closet)');

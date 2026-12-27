@@ -3098,10 +3098,10 @@
       html += '<div class="gc-empty">'
         + '<div class="gc-empty-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgBox || '📦') + '</div>'
         + '<strong class="gc-empty-title">' + (_gcLibraryAnswered
-          ? _t('panel.gearCloset.emptyTitle', 'Your Gear Closet is empty')
+          ? _t('panel.gearCloset.emptyTitle', 'Nothing in your Gear Closet yet')
           : _t('panel.gearCloset.loadingTitle', 'Loading your Gear Closet')) + '</strong>'
         + '<p class="gc-empty-desc">' + (_gcLibraryAnswered
-          ? _t('panel.gearCloset.emptyDescCondensed', 'Start building your Gear Closet. Open the full panel to add items, import a CSV, or load pre-populated defaults.')
+          ? _t('panel.gearCloset.emptyDescCondensed', 'Open the full panel to add items, import a CSV, or start with the recommended list.')
           : _t('panel.gearCloset.loadingDesc', 'Please wait while your gear syncs — this usually takes a moment.')) + '</p>'
         + '</div>';
     }
@@ -3529,14 +3529,16 @@
       } else {
       html += '<div class="gc-empty">'
         + '<div class="gc-empty-ico" aria-hidden="true">' + (_gcIcons.svgBox || '📦') + '</div>'
-        + '<strong class="gc-empty-title">' + _t('panel.gearCloset.emptyTitle', 'Your Gear Closet is empty') + '</strong>'
-        + '<p class="gc-empty-desc">' + _t('panel.gearCloset.emptyDescFull', 'Start building your Gear Closet. Add items manually, or load data from a CSV file or the pre-populated defaults.') + '</p>'
+        + '<strong class="gc-empty-title">' + _t('panel.gearCloset.emptyTitle', 'Nothing in your Gear Closet yet') + '</strong>'
+        + '<p class="gc-empty-desc">' + _t('panel.gearCloset.emptyDescFull', 'Add your first item, import a CSV file, or start with the recommended list. You can edit or remove anything later.') + '</p>'
         + '<div class="gc-empty-actions">'
-        + '<div class="gc-empty-actions-row">'
         // The glyph is a TEXT plus in a span, not the emoji ➕ the label carries:
         // an emoji keeps its own colour, so the button could never paint it white
-        // (user request). The span is `aria-hidden` — "Add New Item" is the name.
-        + '<button type="button" class="btn-can btn-can--primary gc-empty-add"><span class="gc-empty-add-ico" aria-hidden="true">' + (_gcIcons.svgPlus || '＋') + '</span> ' + _t('panel.gearCloset.addNewItem', 'Add New Item').replace(/^➕\s*/, '') + '</button>'
+        // (user request). The span is `aria-hidden` — the label is the name.
+        // Primary action keeps its own line above the two secondary choices so
+        // the starting point reads clearly instead of three equal buttons.
+        + '<button type="button" class="btn-can btn-can--primary gc-empty-add"><span class="gc-empty-add-ico" aria-hidden="true">' + (_gcIcons.svgPlus || '＋') + '</span> ' + _t('panel.gearCloset.addNewItem', 'Add an item').replace(/^➕\s*/, '') + '</button>'
+        + '<div class="gc-empty-actions-row">'
         + '<button type="button" class="btn-can gc-ov-import"' + (_importJobBusy() ? ' disabled aria-disabled="true" aria-busy="true"' : '') + '><span class="gc-btn-ico" aria-hidden="true">' + (_gcIcons.svgImport || '📥') + '</span> ' + (_importJobBusy() ? _esc(_t('panel.gearCloset.importing', 'Importing…')) : _t('panel.gearCloset.importData', 'Import Data').replace(/^📥\s*/, '')) + '</button>'
         // EMPTY state offers the DEFAULTS, not the Optimizer (user request: "here
         // instead of Optimizer we could show the load default recommended
@@ -3544,7 +3546,7 @@
         // starter catalog is exactly what an empty closet is missing. The
         // ⚖️ switch keeps its home in the hero above, where items exist and the
         // comparison means something.
-        + '<button type="button" class="btn-can gc-empty-defaults"' + (_importJobBusy() ? ' disabled aria-disabled="true" aria-busy="true"' : '') + ' title="' + _esc(_importJobBusy() ? _t('panel.gearCloset.waitImportTitle', 'Waiting for the current import to finish') : _t('panel.gearCloset.loadDefaultsTitle', 'Load the default gear list into your closet')) + '"><span class="gc-btn-ico" aria-hidden="true">' + (_gcIcons.svgSparkle || '🧰') + '</span> ' + (_importJobBusy() ? _esc(_t('panel.gearCloset.importing', 'Importing…')) : _t('panel.gearCloset.loadDefaults', 'Load default list').replace(/^🧰\s*/, '')) + '</button>'
+        + '<button type="button" class="btn-can gc-empty-defaults"' + (_importJobBusy() ? ' disabled aria-disabled="true" aria-busy="true"' : '') + ' title="' + _esc(_importJobBusy() ? _t('panel.gearCloset.waitImportTitle', 'Waiting for the current import to finish') : _t('panel.gearCloset.loadDefaultsTitle', 'Load the default gear list into your closet')) + '"><span class="gc-btn-ico" aria-hidden="true">' + (_gcIcons.svgSparkle || '🧰') + '</span> ' + (_importJobBusy() ? _esc(_t('panel.gearCloset.importing', 'Importing…')) : _t('panel.gearCloset.loadDefaults', 'Use the recommended list').replace(/^🧰\s*/, '')) + '</button>'
         + '</div>'
         + '</div></div>';
       }
@@ -3696,7 +3698,7 @@
       bd.disabled = busy;
       bd.setAttribute('aria-disabled', busy ? 'true' : 'false');
       bd.title = busy ? _t('panel.gearCloset.waitImportTitle', 'Waiting for the current import to finish') : _t('panel.gearCloset.loadDefaultsTitle', 'Load the default gear list into your closet');
-      _setCtaLabel(bd, busy ? _t('panel.gearCloset.importing', 'Importing…') : _t('panel.gearCloset.loadDefaults', 'Load default list').replace(/^🧰\s*/, ''));
+      _setCtaLabel(bd, busy ? _t('panel.gearCloset.importing', 'Importing…') : _t('panel.gearCloset.loadDefaults', 'Use the recommended list').replace(/^🧰\s*/, ''));
     }
   }
 
