@@ -1382,6 +1382,13 @@
           </svg>
           <span data-i18n="auth.google.cta">Continue with Google</span>
         </a>
+        <a href="/api/auth/5kverde/start?returnTo=/landing.html" class="google-signin-btn fivek-link-btn" id="fivek-link-btn" title="Vincular cuenta 5K La Vuelta Verde" style="margin-top:10px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="10" fill="#1f7a3a"/>
+            <path d="M7 8.2h4.2v1.7H8.8l-.2 1.1c.3-.2.8-.4 1.4-.4 1.6 0 2.8 1.1 2.8 2.9 0 1.9-1.3 3.2-3.3 3.2-1 0-1.9-.3-2.5-.7l.7-1.5c.5.3 1.1.5 1.7.5.8 0 1.4-.5 1.4-1.3 0-.8-.6-1.3-1.5-1.3-.5 0-1 .1-1.4.4l-1-.5.5-4.1Zm7.1.1h1.8v2.9l2.3-2.9H20l-2.6 3.1 2.8 4.1h-2.1l-1.9-2.8-.7.8v2h-1.8V8.3Z" fill="#fff"/>
+          </svg>
+          <span data-i18n="auth.fivek.cta">Conectar con 5K La Vuelta Verde</span>
+        </a>
 
       </div>
     </main>
@@ -1434,6 +1441,7 @@
         'auth.captcha.notRequired': 'Human check is off on this server.',
         'auth.captcha.unavailable': 'The human check could not load. Reload the page and try again.',
         'auth.google.cta': 'Continue with Google',
+        'auth.fivek.cta': 'Link 5K La Vuelta Verde account',
         'auth.unverified': 'Your email is not verified.',
         'auth.verify.title': 'Check your email',
         'auth.verify.body': 'We sent a verification link to',
@@ -1516,6 +1524,7 @@
         'auth.captcha.notRequired': 'La verificación humana está desactivada en este servidor.',
         'auth.captcha.unavailable': 'No se pudo cargar la verificación humana. Recarga la página e inténtalo de nuevo.',
         'auth.google.cta': 'Continuar con Google',
+        'auth.fivek.cta': 'Vincular cuenta 5K La Vuelta Verde',
         'auth.unverified': 'Tu email no está verificado.',
         'locale.current': 'Español',
         'locale.target': 'English',
@@ -2163,7 +2172,11 @@
             // there's nothing to "show on load". The new workspace shell
             // mounts unconditionally on every page load.
             localStorage.setItem('td_signed_in_once', 'true');
-            window.location.href = '/';
+            const returnToRaw = String(new URLSearchParams(window.location.search).get('returnTo') || '');
+            const returnToSafe = returnToRaw.startsWith('/') && !returnToRaw.startsWith('//') && !returnToRaw.includes('\\')
+              ? returnToRaw
+              : '/';
+            window.location.href = returnToSafe;
             return { ok: true, needsVerification: false };
           }
         } else {
@@ -2323,7 +2336,11 @@
         const checkRes = await fetch('/api/auth/check');
         const checkData = await checkRes.json();
         if (checkData && checkData.authenticated) {
-          window.location.href = '/';
+          const returnToRaw = String(new URLSearchParams(window.location.search).get('returnTo') || '');
+          const returnToSafe = returnToRaw.startsWith('/') && !returnToRaw.startsWith('//') && !returnToRaw.includes('\\')
+            ? returnToRaw
+            : '/';
+          window.location.href = returnToSafe;
           return;
         }
       } catch (e) {
