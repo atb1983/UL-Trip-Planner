@@ -329,7 +329,7 @@
         var locked = tierLocked || dependencyLocked;
         var lockHint = dependencyLocked
           ? (_pluginLabel(w.pluginId) + ' ' + S.t('widget.gallery.pluginRequired', 'plugin required'))
-          : S.t('widget.gallery.proHint', 'Pro feature — upgrade to enable');
+          : S.t('widget.gallery.proHint', 'Advanced feature — upgrade to enable');
         var proBadge = locked
           ? '<span class="wg-pro-badge" title="' + lockHint + '">🔒 ' + (dependencyLocked ? lockHint : S.t('widget.gallery.pro', 'Pro')) + '</span>'
           : '';
@@ -458,7 +458,7 @@
         var locked = tierLocked || dependencyLocked;
         var lockHint = dependencyLocked
           ? (_pluginLabel(w.pluginId) + ' ' + S.t('widget.gallery.pluginRequired', 'plugin required'))
-          : S.t('widget.gallery.proHint', 'Pro feature — upgrade to enable');
+          : S.t('widget.gallery.proHint', 'Advanced feature — upgrade to enable');
         var proBadge = locked
           ? '<span class="wg-pro-badge" title="' + lockHint + '">🔒 ' + (dependencyLocked ? lockHint : S.t('widget.gallery.pro', 'Pro')) + '</span>'
           : '';

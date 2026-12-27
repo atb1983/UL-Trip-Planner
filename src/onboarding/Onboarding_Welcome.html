@@ -1137,10 +1137,10 @@
     <div id="preset-${mode}-card" class="preset-card ${cardClass} ${selectedClass}" role="button" tabindex="0"
       onclick="window.globalSetPresetMode('${mode}', true)"
       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSetPresetMode('${mode}', true);}"
-      data-i18n-aria-label="${cardAriaKey}" aria-label="Choose ${isBasic ? 'Basic' : 'Pro'} workspace preset">
+      data-i18n-aria-label="${cardAriaKey}" aria-label="Choose ${isBasic ? 'Simple' : 'Advanced'} workspace preset">
       <div class="preset-card-header">
         <span class="preset-card-icon" aria-hidden="true">${icon}</span>
-        <span class="preset-card-title" data-i18n="${titleKey}">${isBasic ? 'Basic' : 'Pro'}</span>
+        <span class="preset-card-title" data-i18n="${titleKey}">${isBasic ? 'Simple' : 'Advanced'}</span>
         <span class="preset-card-badge ${badgeClass}" data-i18n="${badgeKey}">${badgeText}</span>
       </div>
       <div class="preset-card-desc" data-i18n="${descKey}">${isBasic ? 'Core gear optimizer rules and starter gear. No advanced plugins.' : 'Same default gear rules and starter gear, plus Celestial, Lunar, Pack Wizard, Map, and Gear Inventory plugins.'}</div>

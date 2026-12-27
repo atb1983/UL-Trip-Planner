@@ -25,8 +25,8 @@ export const TIPS = [
   {
     emoji: '👑', key: 'upgradePro',
     title: 'Go Pro — unlock the full toolbox',
-    body: 'Pro unlocks celestial outlook, near events, the in-app map, notifications and more. Switch anytime in Preferences → Plan.',
-    actionLabel: 'Explore Pro',
+    body: 'Advanced unlocks celestial outlook, near events, the in-app map, notifications and more. Switch anytime in Preferences → Plan.',
+    actionLabel: 'Explore Advanced',
     actionSection: 'general',
     when: function (ctx) { return ctx.tier !== 'pro'; }
   },

@@ -1197,7 +1197,7 @@
         ? window.parent.globalIsProUser()
         : true;
       if (!isProUser) {
-        if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.saved.proMapRequired','🌍 In-app map is a Pro feature. Upgrade in Preferences → Plan.'))||'🌍 In-app map is a Pro feature. Upgrade in Preferences → Plan.'), 'error');
+        if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.saved.proMapRequired','🌍 In-app map is an Advanced feature. Switch in Preferences → Plan.'))||'🌍 In-app map is an Advanced feature. Switch in Preferences → Plan.'), 'error');
         return;
       }
       const items = (window.globalBucketActions && window.globalBucketActions.state && window.globalBucketActions.state.items) || [];
@@ -2048,7 +2048,7 @@
           ? window.parent.globalIsProUser()
           : true;
         if (!isProUser) {
-          if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.saved.proMapRequired','🌍 In-app map is a Pro feature. Upgrade in Preferences → Plan.'))||'🌍 In-app map is a Pro feature. Upgrade in Preferences → Plan.'), 'error');
+          if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.saved.proMapRequired','🌍 In-app map is an Advanced feature. Switch in Preferences → Plan.'))||'🌍 In-app map is an Advanced feature. Switch in Preferences → Plan.'), 'error');
           return;
         }
         const pending = (this.state && this.state.pendingDiscovery) || [];

@@ -180,32 +180,19 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
           return res.redirect(u.pathname + u.search + u.hash);
         }
         if (!User) return fail('Configuración interna incompleta (User model).');
-        const existing = await User.findOne({ fivekVerdeRunnerId: runnerId });
-        if (existing) {
-          if (!existing.fivekVerdeRunnerId) {
-            existing.fivekVerdeRunnerId = runnerId;
-            existing.fivekVerdeLinkedAt = new Date();
-            await existing.save();
+        // 5K is a login provider: the first login creates the TD account and
+        // every later login finds it by runnerId. No separate link prompt.
+        const { user, created } = await findOrCreateFiveKUser(User, runnerId);
+        return req.logIn(user, (err) => {
+          if (err) {
+            console.error('[5K link] login failed:', err?.message || err);
+            return fail('No se pudo iniciar sesión con 5K.');
           }
-          return req.logIn(existing, (err) => {
-            if (err) {
-              console.error('[5K link] login failed:', err?.message || err);
-              return fail('No se pudo iniciar sesión con 5K.');
-            }
-            const u = new URL(returnTo, getBaseUrl(req));
-            u.searchParams.set('fivekLink', 'linked');
-            u.searchParams.set('fivekRunnerId', runnerId);
-            return res.redirect(u.pathname + u.search + u.hash);
-          });
-        }
-
-        // No linked TD account found: ask the user whether to create a new TD
-        // account or link this 5K identity to an existing TD account.
-        req.session.fivekVerdePendingRunnerId = runnerId;
-        req.session.fivekVerdePendingCreatedAt = Date.now();
-        req.session.fivekVerdePendingReturnTo = returnTo;
-        const save = typeof req.session.save === 'function' ? req.session.save.bind(req.session) : (cb) => cb();
-        return save(() => res.redirect('/api/auth/5kverde/pending'));
+          const u = new URL(returnTo, getBaseUrl(req));
+          u.searchParams.set('fivekLink', created ? 'created' : 'linked');
+          u.searchParams.set('fivekRunnerId', runnerId);
+          return res.redirect(u.pathname + u.search + u.hash);
+        });
       }
 
       // LINK mode: attach 5K identity to the currently logged-in TD user.

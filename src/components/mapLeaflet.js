@@ -1130,7 +1130,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     async function openMap(arg1, arg2, arg3) {
       if (typeof window.globalIsProUser === 'function' && !window.globalIsProUser()) {
         if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('🌍 In-app map is a Pro feature. Upgrade in Preferences → Plan.', 'error');
+          window.globalShowToast('🌍 In-app map is an Advanced feature. Switch in Preferences → Plan.', 'error');
         }
         return undefined;
       }

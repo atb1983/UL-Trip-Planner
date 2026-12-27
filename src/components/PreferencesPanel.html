@@ -528,7 +528,7 @@
         // Consolidated API-Keys entry (the standalone condensed API card was
         // folded into this chip): amber attention styling when keys are missing.
         var warnCls = (it.section === 'sec-apikeys' && keysMissing) ? ' pref-chip--warn' : '';
-        var ariaLocked = (it.proOnly && proLocked) ? ', ' + _t('preferences.quickjump.proOnly', 'Pro only') : '';
+        var ariaLocked = (it.proOnly && proLocked) ? ', ' + _t('preferences.quickjump.proOnly', 'Advanced only') : '';
         var lockGlyph = it.proOnly && proLocked
           ? '<span class="pref-chip-lock" aria-hidden="true">🔒</span>'
           : '';
@@ -618,7 +618,7 @@
       } else if (window.globalShowToast) {
         var tt2 = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
         window.globalShowToast(
-          tt2('preferences.tier.switchedToPro', 'Switched to \u2b50 Pro mode.'),
+          tt2('preferences.tier.switchedToPro', 'Switched to \u2b50 Advanced mode.'),
           'success'
         );
       }
@@ -1807,12 +1807,12 @@
     var catKey = 'sidebar.cat.' + catSlug;
     var catLabel = (window.globalT && window.globalT(catKey) !== catKey) ? window.globalT(catKey) : (p.category || 'Other');
     var safeCat = _esc(catLabel);
-    var lockTitle = st.isProLocked ? _t('preferences.plugins.proOnlyLock', 'Pro only — upgrade to enable')
+    var lockTitle = st.isProLocked ? _t('preferences.plugins.proOnlyLock', 'Advanced only — upgrade to enable')
       : (isDependencyBlocked ? _t('preferences.plugins.requiresMap', 'Requires Map — enable the Map extension first') : '');
     // Key status cell: verified / missing / locked / none (stroke SVG chrome).
     var keyCell = '';
     if (st.keyInfo) {
-      if (st.isProLocked) keyCell = '<span class="pref-plugin-table-key is-locked" title="' + _t('preferences.plugins.keyProOnly', 'Pro only') + '" aria-hidden="true">' + _prefIcon('lock', '🔒') + '</span>';
+      if (st.isProLocked) keyCell = '<span class="pref-plugin-table-key is-locked" title="' + _t('preferences.plugins.keyProOnly', 'Advanced only') + '" aria-hidden="true">' + _prefIcon('lock', '🔒') + '</span>';
       else if (st.hasKey) keyCell = '<span class="pref-plugin-table-key is-verified" title="' + _t('preferences.plugins.keyConfigured', 'API key configured') + '" aria-hidden="true">' + _prefIcon('key', '🔑') + '</span>';
       // User request: the missing-key warning must be clickable — tapping
       // the ⚠️ jumps straight to THAT plugin's API-key config (same
@@ -2061,7 +2061,7 @@
       var cardState = _apiKeyCardState(info);
       var cardCls = 'pref-api-overview-card' + (cardState.enabled ? '' : ' is-disabled') + (cardState.pro ? ' is-pro' : '');
       var proBadge = cardState.pro
-        ? '<span class="pref-api-overview-pro" title="' + _esc(_akT('preferences.api.proFeature', 'Pro feature — upgrade to enable')) + '" data-i18n-title="preferences.api.proFeature">👑 Pro</span>'
+        ? '<span class="pref-api-overview-pro" title="' + _esc(_akT('preferences.api.proFeature', 'Advanced feature — upgrade to enable')) + '" data-i18n-title="preferences.api.proFeature">👑 Advanced</span>'
         : '';
       // Missing-key state: use a clear '!' warning glyph instead of
       // an ambiguous bullet — the badge reads as "attention needed"
@@ -2655,7 +2655,7 @@
       var fmt = function (s) {
         return String(s).replace(/\{n\}/g, String(count)).replace(/\{names\}/g, names);
       };
-      var title = t('preferences.tier.downgrade.title', 'Switch to Basic plan?');
+      var title = t('preferences.tier.downgrade.title', 'Switch to Simple plan?');
       var message = fmt(t('preferences.tier.downgrade.desc',
         'You have {n} enabled Pro extension(s): {names}. They will be disabled when you switch to Basic. You can re-enable them anytime if you upgrade to Pro again.'));
       if (typeof window.globalShowConfirmDialogV2 !== 'function') {
@@ -2666,8 +2666,8 @@
       window.globalShowConfirmDialogV2({
         title: title,
         message: message,
-        confirmLabel: t('preferences.tier.downgrade.confirm', 'Switch to Basic'),
-        cancelLabel: t('preferences.tier.downgrade.cancel', 'Keep Pro'),
+        confirmLabel: t('preferences.tier.downgrade.confirm', 'Switch to Simple'),
+        cancelLabel: t('preferences.tier.downgrade.cancel', 'Keep Advanced'),
         iconHtml: '⚠️',
         confirmBtnBg: '#ef4444',
         type: 'danger',
@@ -2734,12 +2734,12 @@
         }
         var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
         var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
-        var title = esc(t('preferences.tier.celebrate.title', 'Welcome to Pro mode \uD83D\uDC51'));
+        var title = esc(t('preferences.tier.celebrate.title', 'Welcome to Advanced mode \uD83D\uDC51'));
         var sub = esc(t('preferences.tier.celebrate.subtitle', 'You just unlocked everything Trip Dialed has to offer.'));
         var benefit1 = esc(t('preferences.tier.celebrate.benefit1', 'All extensions enabled \u2014 map, gear, and workspace plugins'));
         var benefit2 = esc(t('preferences.tier.celebrate.benefit2', 'Smart alerts for storm windows and celestial events'));
         var benefit3 = esc(t('preferences.tier.celebrate.benefit3', 'Curated trip inspiration and seasonal wildcards'));
-        var explore = esc(t('preferences.tier.celebrate.explore', 'Explore Pro features'));
+        var explore = esc(t('preferences.tier.celebrate.explore', 'Explore Advanced features'));
         var dismiss = esc(t('preferences.tier.celebrate.dismiss', 'Got it'));
 
         var prevFocus = doc.activeElement || null;
@@ -2901,11 +2901,11 @@
                 setTimeout(function () { window.globalCelebrateProUpgrade(); }, 120);
               } else if (typeof globalShowToast === 'function') {
                 var tPro = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
-                globalShowToast(tPro('preferences.tier.switchedToPro', 'Switched to \u2B50 Pro mode.'), 'success');
+                globalShowToast(tPro('preferences.tier.switchedToPro', 'Switched to \u2B50 Advanced mode.'), 'success');
               }
             } else if (typeof globalShowToast === 'function') {
               var tBasic = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
-              globalShowToast(tBasic('preferences.tier.switchedToBasic', 'Switched to \uD83D\uDC64 Basic mode.'), 'success');
+              globalShowToast(tBasic('preferences.tier.switchedToBasic', 'Switched to \uD83D\uDC64 Simple mode.'), 'success');
             }
             if (typeof window.globalApplyProBadgeToAvatars === 'function') {
               window.globalApplyProBadgeToAvatars();
@@ -8423,11 +8423,11 @@
               setTimeout(function () { window.globalCelebrateProUpgrade(); }, 120);
             } else if (typeof globalShowToast === 'function') {
               var tPro = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
-              globalShowToast(tPro('preferences.tier.switchedToPro', 'Switched to \u2B50 Pro mode.'), 'success');
+              globalShowToast(tPro('preferences.tier.switchedToPro', 'Switched to \u2B50 Advanced mode.'), 'success');
             }
           } else if (typeof globalShowToast === 'function') {
             var tBasic = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
-            globalShowToast(tBasic('preferences.tier.switchedToBasic', 'Switched to \uD83D\uDC64 Basic mode.'), 'success');
+            globalShowToast(tBasic('preferences.tier.switchedToBasic', 'Switched to \uD83D\uDC64 Simple mode.'), 'success');
           }
           if (typeof window.globalApplyProBadgeToAvatars === 'function') window.globalApplyProBadgeToAvatars();
           if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
