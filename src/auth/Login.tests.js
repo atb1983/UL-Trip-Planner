@@ -287,6 +287,7 @@ const exportBridge =
   '\n;globalThis.i18n = i18n;\n' +
   '\n;globalThis.escapeHtml = escapeHtml;\n' +
   '\n;globalThis.clearLocalStoragePreservingLocale = clearLocalStoragePreservingLocale;\n' +
+  '\n;globalThis.clearThemePrefsForEmail = clearThemePrefsForEmail;\n' +
   '\n;globalThis.setAuthButtonLoading = setAuthButtonLoading;\n' +
   '\n;globalThis.togglePassword = togglePassword;\n' +
   '\n;globalThis.switchTab = switchTab;\n' +
@@ -304,6 +305,7 @@ try {
 // Pull the testable units out of the sandbox.
 const {
   tOr, i18n, escapeHtml, clearLocalStoragePreservingLocale,
+  clearThemePrefsForEmail,
   setAuthButtonLoading, togglePassword, switchTab,
   performAuthAction,
 } = sandbox;
@@ -429,6 +431,31 @@ async function runTests() {
     i18n.setLocale('en');
     t.assert(mockLocalStorage.getItem('td_locale') === 'en',
       'setLocale("en") flips td_locale back');
+  });
+
+  // ── 4b. new-account blank slate — theme prefs wiped for the new email ─
+  await tester.group('clearThemePrefsForEmail — new account starts with a blank theme', (t) => {
+    mockLocalStorage.clear();
+    mockLocalStorage.setItem('pref_color_tint', 'golden');
+    mockLocalStorage.setItem('pref_backdrop_mode', 'aurora');
+    mockLocalStorage.setItem('pref_color_tint_new@example.com', 'midnight');
+    mockLocalStorage.setItem('pref_backdrop_custom_color_new@example.com', '#123456');
+    mockLocalStorage.setItem('pref_theme_owner_new@example.com', 'old-user-id');
+    mockLocalStorage.setItem('pref_color_tint_other@example.com', 'rose');
+    mockLocalStorage.setItem('td_locale', 'es');
+    clearThemePrefsForEmail('new@example.com');
+    t.assert(mockLocalStorage.getItem('pref_color_tint') === null
+      && mockLocalStorage.getItem('pref_backdrop_mode') === null,
+      'legacy unscoped theme keys are removed');
+    t.assert(mockLocalStorage.getItem('pref_color_tint_new@example.com') === null
+      && mockLocalStorage.getItem('pref_backdrop_custom_color_new@example.com') === null
+      && mockLocalStorage.getItem('pref_theme_owner_new@example.com') === null,
+      'scoped theme keys + owner marker for the new account are removed');
+    t.assert(mockLocalStorage.getItem('pref_color_tint_other@example.com') === 'rose',
+      'another account\'s theme keys are preserved');
+    t.assert(mockLocalStorage.getItem('td_locale') === 'es',
+      'locale (device preference) is preserved');
+    mockLocalStorage.clear();
   });
 
   // ── 5. clearLocalStoragePreservingLocale — PR-R1.7 app-owned reset ─

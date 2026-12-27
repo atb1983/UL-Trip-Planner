@@ -3643,6 +3643,7 @@
           // (e.g. src/components/PreferencesPanel.html's User Identity Header) without
           // round-tripping /api/auth/check. Sync displays only, no auth here.
           window.__userIdentity = {
+            id: user.id ? String(user.id) : '',
             displayName: _displayName,
             username: user.username || user.displayName || 'User',
             email: user.email || '',
@@ -3799,6 +3800,7 @@
           if (!window.__userIdentity && snap && (snap.email || snap.displayName)) {
             const snapName = snap.displayName || (snap.email || 'User').split('@')[0] || 'User';
             window.__userIdentity = {
+              id: snap.id ? String(snap.id) : '',
               displayName: snapName,
               username: snap.email ? snap.email.split('@')[0] : snapName,
               email: snap.email || '',
@@ -3868,6 +3870,25 @@
     const themeKey = (typeof window.getThemePrefKey === 'function')
       ? window.getThemePrefKey
       : function (k) { return k; };
+    const _ident = (typeof window.__userIdentity === 'object' && window.__userIdentity)
+      ? window.__userIdentity : {};
+    const _themePrefNames = ['pref_color_tint', 'pref_backdrop_mode', 'pref_backdrop_custom_color', 'pref_render_mode'];
+    // Account-identity guard for browser-local theme prefs: the same email can
+    // be deleted and registered again (new account id). Keys are scoped by
+    // email, so without this check the new account inherits the old colours.
+    // A stored owner marker that differs from the current user id wipes this
+    // email's theme keys; an absent marker is an upgrade from before the
+    // marker existed and is stamped with the current id.
+    try {
+      if (_ident.email && _ident.id) {
+        const _ownerKey = 'pref_theme_owner_' + String(_ident.email).replace(/[^a-zA-Z0-9@._-]/g, '_');
+        const _savedOwner = localStorage.getItem(_ownerKey);
+        if (_savedOwner && _savedOwner !== String(_ident.id)) {
+          _themePrefNames.forEach(function (k) { localStorage.removeItem(themeKey(k)); });
+        }
+        localStorage.setItem(_ownerKey, String(_ident.id));
+      }
+    } catch (_) { /* best-effort */ }
     try {
       let savedColorTint = localStorage.getItem(themeKey('pref_color_tint')) || '';
       // Migrate removed tint IDs to nearest alternatives (consolidation).
@@ -3932,6 +3953,12 @@
       // Keep the depth-of-day backdrop renderer in sync.
       if (typeof window.globalRenderTimeOfDayBackdrop === 'function') {
         try { window.globalRenderTimeOfDayBackdrop(new Date().getHours(), savedBackdrop === 'tod'); } catch (_) { /* non-fatal */ }
+      }
+      // Legacy unscoped theme keys predate per-account scoping. The signed-in
+      // read is scoped, so drop the bare copies: they must never paint a
+      // later user's boot or a new account's first frame.
+      if (_ident.email) {
+        try { _themePrefNames.forEach(function (k) { localStorage.removeItem(k); }); } catch (_) {}
       }
     } catch (e) { /* best-effort — non-fatal if localStorage/theme helpers unavailable */ }
   }

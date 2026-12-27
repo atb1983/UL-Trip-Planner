@@ -995,3 +995,87 @@ function clickEvent(target) {
     'tier badge + time chip keep the highlighted title');
   console.log('ModalsController.tests.js: hazard severity badge + time chip contract passed');
 }
+
+// ── Per-account theme blank slate ─────────────────────────────────────
+// Theme/background preferences are browser-local and scoped by email. A
+// deleted-then-recreated account has the SAME email but a NEW user id, so
+// the applier compares a stored owner marker and wipes the old colours.
+{
+  const start = controllerSource.indexOf('function globalApplyAccountTheme()');
+  const end = controllerSource.indexOf('window.globalApplyAccountTheme = globalApplyAccountTheme;', start);
+  assert(start !== -1 && end !== -1, 'globalApplyAccountTheme source extractable');
+  const fnSrc = controllerSource.slice(start, end);
+
+  function runTheme({ user, store }) {
+    const map = new Map(Object.entries(store || {}));
+    const localStorage = {
+      getItem: (k) => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => { map.set(k, String(v)); },
+      removeItem: (k) => { map.delete(k); },
+    };
+    const attrs = {};
+    const styleProps = {};
+    const doc = {
+      documentElement: {
+        setAttribute: (k, v) => { attrs[k] = String(v); },
+        removeAttribute: (k) => { delete attrs[k]; },
+        style: {
+          setProperty: (k, v) => { styleProps[k] = v; },
+          removeProperty: (k) => { delete styleProps[k]; },
+        },
+      },
+      getElementById: () => null,
+      createElement: () => ({ setAttribute() {}, style: {} }),
+      head: { appendChild() {} },
+    };
+    const safe = String(user.email || '').replace(/[^a-zA-Z0-9@._-]/g, '_');
+    const win = {
+      __userIdentity: user,
+      getThemePrefKey: (k) => (user.email ? k + '_' + safe : k),
+      ColorTintPanel: { syncBackdropLayer() {} },
+      globalRenderTimeOfDayBackdrop() {},
+    };
+    const sandbox = { window: win, document: doc, localStorage, Date, String, parseInt, isNaN, Math };
+    vm.createContext(sandbox);
+    vm.runInContext(fnSrc + '\nglobalApplyAccountTheme();', sandbox);
+    return { map, attrs, styleProps };
+  }
+
+  const email = 'same@example.com';
+  const safe = 'same@example.com';
+  const scoped = {
+    ['pref_color_tint_' + safe]: 'midnight',
+    ['pref_backdrop_mode_' + safe]: 'aurora',
+    ['pref_render_mode_' + safe]: 'pixel',
+    ['pref_backdrop_custom_color_' + safe]: '#101820',
+    ['pref_theme_owner_' + safe]: 'old-user-id',
+  };
+
+  // Same email, NEW account id → old colours are wiped.
+  const recreated = runTheme({ user: { id: 'new-user-id', email }, store: scoped });
+  assert(!recreated.map.has('pref_color_tint_' + safe), 'recreated account: old tint wiped');
+  assert(!recreated.map.has('pref_backdrop_mode_' + safe), 'recreated account: old backdrop wiped');
+  assert(!recreated.map.has('pref_render_mode_' + safe), 'recreated account: old render mode wiped');
+  assert(!recreated.map.has('pref_backdrop_custom_color_' + safe), 'recreated account: old custom colour wiped');
+  assert(recreated.map.get('pref_theme_owner_' + safe) === 'new-user-id', 'owner marker stamped with new user id');
+  assert(recreated.attrs['data-color-tint'] === undefined && recreated.attrs['data-backdrop'] === undefined,
+    'recreated account paints the neutral default');
+  assert(recreated.attrs['data-bg-tone'] === 'dark', 'recreated account gets the dark default tone');
+
+  // Same email, SAME account id → saved theme is kept and applied.
+  const same = runTheme({ user: { id: 'old-user-id', email }, store: scoped });
+  assert(same.map.get('pref_color_tint_' + safe) === 'midnight', 'existing account: tint preserved');
+  assert(same.attrs['data-color-tint'] === 'midnight', 'existing account: tint applied');
+  assert(same.attrs['data-backdrop'] === 'aurora', 'existing account: backdrop applied');
+
+  // Signed-in read removes legacy unscoped keys instead of leaking them.
+  const legacy = runTheme({
+    user: { id: 'u1', email: 'fresh@example.com' },
+    store: { pref_color_tint: 'golden', pref_backdrop_mode: 'robot' },
+  });
+  assert(!legacy.map.has('pref_color_tint') && !legacy.map.has('pref_backdrop_mode'),
+    'legacy unscoped theme keys are dropped once identity is known');
+  assert(legacy.attrs['data-color-tint'] === undefined,
+    'legacy bare keys never paint a newly signed-in account');
+  console.log('ModalsController.tests.js: per-account theme blank-slate contract passed');
+}

@@ -941,10 +941,19 @@ var ColorTintPanel = {
 
 if (typeof window !== 'undefined') {
   window.ColorTintPanel = ColorTintPanel;
+  // First paint is owned by globalApplyAccountTheme once identity resolves.
+  // Theme prefs are per-account; this classic include evaluates before
+  // /api/auth/check answers, so reading the unscoped keys here would paint a
+  // previous account's theme (and write it back under the bare keys) before
+  // the real account's theme lands. Apply only when identity is already known
+  // (e.g. offline snapshot hydration mounted the module late).
   try {
-    var initialRender = _renderGetCurrent();
-    var initialTint = _tintGetCurrent();
-    var initialBackdrop = _backdropGetCurrent();
-    _applyAllVisualSettings(initialTint, initialBackdrop, initialRender);
+    var _bootIdentity = (typeof window.__userIdentity === 'object' && window.__userIdentity) ? window.__userIdentity : null;
+    if (_bootIdentity && _bootIdentity.email) {
+      var initialRender = _renderGetCurrent();
+      var initialTint = _tintGetCurrent();
+      var initialBackdrop = _backdropGetCurrent();
+      _applyAllVisualSettings(initialTint, initialBackdrop, initialRender);
+    }
   } catch (_) { }
 }

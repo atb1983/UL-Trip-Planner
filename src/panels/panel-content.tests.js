@@ -10320,29 +10320,37 @@ async function runTests() {
       && tintCss.indexOf('rgba(7, 10, 19, 0.92)') !== -1,
       'inspector sheets bump to near-opaque dark glass over a light canvas');
 
-    // Runtime: the module auto-applies at load from localStorage, so a
-    // seeded light custom canvas color stamps data-bg-tone="light" on the
-    // document root; dark color / pattern backdrop stamp "dark".
+    // Runtime: the module applies stored theme prefs at load ONLY when an
+    // account identity is already known (theme prefs are per-account; a bare
+    // read before /api/auth/check answers would paint the previous account's
+    // theme). With an identity, a seeded light custom canvas color stamps
+    // data-bg-tone="light" on the document root; dark color / pattern
+    // backdrop stamp "dark". Without an identity nothing is applied.
     const makeStore = (color, mode) => ({
       pref_backdrop_custom_color: color,
       pref_backdrop_mode: mode,
     });
-    const toneWin = (store) => loadPanel('ColorTintPanel.mjs', {
+    const toneWin = (store, identity) => loadPanel('ColorTintPanel.mjs', {
+      ...(identity ? { __userIdentity: identity } : {}),
       localStorage: {
         getItem: (k) => (k in store ? store[k] : null),
         setItem: () => {},
         removeItem: () => {},
       },
     });
-    const lightWin = toneWin(makeStore('#cbd5e1', 'none'));
+    const who = { email: 'tone@example.com' };
+    const lightWin = toneWin(makeStore('#cbd5e1', 'none'), who);
     t.assert(lightWin.document.documentElement.getAttribute('data-bg-tone') === 'light',
       'a light custom canvas color stamps data-bg-tone="light" at load');
-    const darkWin = toneWin(makeStore('#0b0f19', 'none'));
+    const darkWin = toneWin(makeStore('#0b0f19', 'none'), who);
     t.assert(darkWin.document.documentElement.getAttribute('data-bg-tone') === 'dark',
       'a dark custom canvas color stamps data-bg-tone="dark" at load');
-    const patWin = toneWin(makeStore('', 'stars'));
+    const patWin = toneWin(makeStore('', 'stars'), who);
     t.assert(patWin.document.documentElement.getAttribute('data-bg-tone') === 'dark',
       'a pattern backdrop (dark theme) stamps data-bg-tone="dark" at load');
+    const anonWin = toneWin(makeStore('#cbd5e1', 'stars'));
+    t.assert(anonWin.document.documentElement.getAttribute('data-bg-tone') === null,
+      'no theme is applied at load before identity resolves (no previous-account flash)');
   });
 
   // User request: the canvas background presets split into a DARK row + a
