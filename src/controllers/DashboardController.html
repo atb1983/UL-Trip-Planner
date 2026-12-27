@@ -281,6 +281,13 @@ window.addEventListener('load', function() {
     if (typeof globalShowToast === 'function') {
       globalShowToast((window.globalT&&window.globalT('toast.app.updateReloading','NEW UPDATE AVAILABLE: Clearing stale cache & reloading...'))||'NEW UPDATE AVAILABLE: Clearing stale cache & reloading...', "ready", 5000);
     }
+    // Show a visible banner in addition to the toast, so the reload is obvious.
+    try {
+      const b = document.createElement('div');
+      b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#ffdd00;color:#1a1a1a;padding:10px 16px;text-align:center;font-weight:700;';
+      b.textContent = 'A new version of Trip Dialed is available. Reloading...';
+      document.body.appendChild(b);
+    } catch (e) { /* ignore */ }
 
     // Delegate to globalHardReset() (SystemController.html) — shared cache-
     // clearing logic: localStorage, sessionStorage, IndexedDB, service workers,
