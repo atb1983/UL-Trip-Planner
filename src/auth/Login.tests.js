@@ -239,9 +239,19 @@ const mockFetch = (url, init) => {
 };
 
 const mockWindow = {
-  location: { href: '' },
+  location: { href: '', pathname: '/login.html', search: '', hash: '' },
   addEventListener() {},
   turnstile: undefined,
+};
+const historyUrls = [];
+mockWindow.history = {
+  replaceState(_state, _title, url) {
+    historyUrls.push(url);
+    const q = String(url).indexOf('?');
+    mockWindow.location.pathname = q === -1 ? String(url) : String(url).slice(0, q);
+    mockWindow.location.search = q === -1 ? '' : String(url).slice(q);
+    mockWindow.location.href = String(url);
+  },
 };
 
 const sandbox = {
@@ -559,8 +569,19 @@ async function runTests() {
       'form-title data-i18n swaps to "auth.register.title"');
     t.assert(mockElements['form-subtitle']._attrs['data-i18n'] === 'auth.register.subtitle',
       'form-subtitle data-i18n swaps to "auth.register.subtitle"');
+    t.assert(mockWindow.location.search === '?mode=register',
+      'switching to Register pins ?mode=register in the URL so a reload keeps the tab');
+
+    // A returnTo param must survive the tab switch.
+    mockWindow.location.search = '?returnTo=%2Fapi%2Fauth%2F5kverde%2Fpending%2Flink';
+    switchTab('register');
+    t.assert(mockWindow.location.search.indexOf('mode=register') !== -1
+      && mockWindow.location.search.indexOf('returnTo=') !== -1,
+      'tab URL sync keeps other query params (returnTo)');
 
     switchTab('login');
+    t.assert(mockWindow.location.search.indexOf('mode=register') === -1,
+      'switching back to Login removes ?mode=register from the URL');
     t.assert(mockElements['tab-login'].classList.contains('active'),
       'tab-login regains .active when switching back to login');
     t.assert(!mockElements['tab-register'].classList.contains('active'),

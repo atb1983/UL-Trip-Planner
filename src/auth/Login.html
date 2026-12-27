@@ -1242,9 +1242,9 @@
           <p class="form-subtitle" id="form-subtitle" data-i18n="auth.login.subtitle">Sign in to continue your trip planning</p>
         </div>
         <div class="auth-tabs" role="tablist">
-          <button class="tab-btn active" id="tab-login" role="tab" aria-selected="true"
+          <button type="button" class="tab-btn active" id="tab-login" role="tab" aria-selected="true"
             onclick="switchTab('login')"><span data-i18n="tab.login">Login</span></button>
-          <button class="tab-btn" id="tab-register" role="tab" aria-selected="false"
+          <button type="button" class="tab-btn" id="tab-register" role="tab" aria-selected="false"
             onclick="switchTab('register')"><span data-i18n="tab.register">Register</span></button>
         </div>
         <!-- Login form -->
@@ -1803,6 +1803,25 @@
       clearCaptchaUnavailableNotice();
       document.getElementById('error-message').classList.add('hidden');
       if (tab === 'register') scheduleCaptchaUnavailableCheck(1500);
+      // Keep the chosen tab in the URL so a reload, back/forward, or a
+      // password-manager autofill cannot drop the reader back on the Login
+      // tab. ?mode=register persists Register; switching to Login removes it
+      // while keeping other params (returnTo, tab params). Best-effort.
+      try {
+        if (typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
+          const loc = window.location || {};
+          const params = new URLSearchParams(loc.search || '');
+          if (tab === 'register') {
+            params.set('mode', 'register');
+          } else if (params.get('mode') === 'register' || params.get('mode') === 'signup' || params.get('tab') === 'register' || params.get('tab') === 'signup') {
+            params.delete('mode');
+            params.delete('tab');
+          }
+          const qs = params.toString();
+          const next = (loc.pathname || '/login.html') + (qs ? '?' + qs : '') + (loc.hash || '');
+          window.history.replaceState({}, '', next);
+        }
+      } catch (_) { /* URL sync is best-effort */ }
     }
     // ── Password show/hide toggle ─────────────────────────────────────────
     const PASSWORD_EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
