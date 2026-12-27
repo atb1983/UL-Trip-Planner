@@ -11,6 +11,7 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="canonical" href="https://tripdialed.com/login.html">
   <title>Trip Dialed — Sign in</title>
+  <script>const CLIENT_VERSION_ID = "<?!= include('src/utils/ver'); ?>".trim() || "local-dev";</script>
   <!-- PR-N14g: preload Inter + Sora variable fonts (AGENTS.md §3.3 / §5.4 — matches Dialog.html PR-N46 9.3.D pattern) -->
   <link rel="preload" href="/assets/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
   <link rel="preload" href="/assets/fonts/Sora-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
@@ -1121,6 +1122,10 @@
 <!-- PR-N14g: skip-link for keyboard a11y (AGENTS.md §5.3 / WCAG 2.4.1) -->
 <body data-theme="dark">
   <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div id="update-banner" role="status" aria-live="polite" style="display:none;position:fixed;top:0;left:0;right:0;z-index:99999;background:#ffdd00;color:#1a1a1a;padding:10px 16px;text-align:center;font-family:var(--font-body);font-weight:700;font-size:13px;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;">
+    <span>A new version of Trip Dialed is available.</span>
+    <button type="button" onclick="location.reload()" style="background:#1a1a1a;color:#ffdd00;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;">Reload now</button>
+  </div>
   <div class="starfield" aria-hidden="true"></div>
   <div class="auth-shell">
     <!-- Brand panel — sets context, shows the value prop, hidden on mobile -->
@@ -2331,6 +2336,18 @@
     }
     // ── Init ───────────────────────────────────────────────────────────────
     window.addEventListener('DOMContentLoaded', async () => {
+      // Version check: show a reload banner when a new deploy is detected.
+      try {
+        const savedVersion = localStorage.getItem('app_deployment_version');
+        const isDevHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname === '[::1]';
+        if (savedVersion && savedVersion !== CLIENT_VERSION_ID && !isDevHost) {
+          const banner = document.getElementById('update-banner');
+          if (banner) banner.style.display = 'flex';
+          localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
+        } else {
+          localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
+        }
+      } catch (e) { /* localStorage may be unavailable */ }
       // If the user is already authenticated, redirect to the dashboard
       try {
         const checkRes = await fetch('/api/auth/check');
