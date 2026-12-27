@@ -6,18 +6,18 @@
     position: relative;
     flex: 1;
     border-radius: 12px;
-    padding: 14px;
+    padding: 13px 14px;
     cursor: pointer;
-    transition: border-color 0.2s ease, background 0.2s ease;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
     text-align: left;
     border: 1.5px solid var(--border-strong, rgba(255, 255, 255, 0.12));
     background: var(--card, #111a2e);
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
     box-shadow: none;
     outline: none;
-    min-height: 44px;
+    min-height: 76px;
     animation: cardSlideIn 0.4s ease both;
   }
 
@@ -30,7 +30,7 @@
   }
 
   .preset-card:hover:not(.preset-selected-basic):not(.preset-selected-pro) {
-    border-color: var(--border-strong, rgba(255, 255, 255, 0.24));
+    border-color: var(--accent, #06b6d4);
   }
 
   .preset-card:focus-visible {
@@ -40,13 +40,13 @@
 
   .preset-selected-basic {
     border-color: var(--success, #10b981);
-    background: color-mix(in srgb, var(--success, #10b981) 10%, var(--card, #111a2e));
+    background: color-mix(in srgb, var(--success, #10b981) 9%, var(--card, #111a2e));
     box-shadow: none;
   }
 
   .preset-selected-pro {
-    border-color: #f59e0b;
-    background: color-mix(in srgb, #f59e0b 10%, var(--card, #111a2e));
+    border-color: var(--warning, #f59e0b);
+    background: color-mix(in srgb, var(--warning, #f59e0b) 9%, var(--card, #111a2e));
     box-shadow: none;
   }
 
@@ -84,45 +84,47 @@
   .preset-selected-pro .preset-card-check { display: inline-flex; }
 
   .preset-selected-basic .preset-card-check { background: var(--success, #10b981); color: #04140d; }
-  .preset-selected-pro .preset-card-check { background: #f59e0b; color: #1a1206; }
+  .preset-selected-pro .preset-card-check { background: var(--warning, #f59e0b); color: #1a1206; }
 
   .preset-card-desc {
-    font-size: 12.5px;
-    color: #94a3b8;
+    font-size: 12px;
+    color: var(--text-secondary, #94a3b8);
     line-height: 1.45;
   }
 
-  /* ── "?" plugin details panel (opens below the choice) ─────────────── */
+  /* ── "?" plugin details dialog (opens in its own shared modal) ─────── */
   .ob-choice-help-row {
     display: flex;
-    justify-content: flex-start;
-    margin: -8px 0 10px;
+    justify-content: center;
+    margin: 0 0 10px;
   }
 
   .ob-choice-help-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    justify-content: center;
+    gap: 7px;
     width: auto;
     margin: 0;
-    min-height: 36px;
-    padding: 6px 10px;
+    min-height: 44px;
+    padding: 8px 14px;
     background: transparent;
     border: 1px solid transparent;
-    border-radius: 8px;
-    color: #94a3b8;
-    font: 700 11.5px/1 Inter, system-ui, sans-serif;
+    border-radius: 10px;
+    color: var(--text-secondary, #94a3b8);
+    font: 700 12.5px/1.2 Inter, system-ui, sans-serif;
     cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
   }
 
   .ob-choice-help-btn:hover {
-    color: #f8fafc;
-    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary, #f8fafc);
+    background: color-mix(in srgb, var(--accent, #06b6d4) 9%, transparent);
+    border-color: color-mix(in srgb, var(--accent, #06b6d4) 28%, transparent);
   }
 
-  .ob-choice-help-btn:focus-visible,
-  .ob-choice-help-close:focus-visible {
-    outline: 2px solid var(--color-accent, #06b6d4);
+  .ob-choice-help-btn:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
   }
 
@@ -130,70 +132,35 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     border: 1px solid currentColor;
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 800;
     line-height: 1;
     flex-shrink: 0;
   }
 
-  .ob-choice-help-panel {
-    margin-bottom: 12px;
-    padding: 12px;
+  /* Body of the plugin-list dialog (shared modal). */
+  .ob-help-dialog {
     text-align: left;
-    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
-    border-radius: 12px;
-    background: var(--surface-2, #0f1624);
-    max-height: 40vh;
-    overflow-y: auto;
-  }
-
-  .ob-choice-help-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-
-  .ob-choice-help-title {
-    margin: 0;
-    font-family: 'Sora', sans-serif;
-    font-size: 13px;
-    font-weight: 800;
-    color: #f8fafc;
-  }
-
-  .ob-choice-help-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    margin: 0;
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    color: #94a3b8;
     font-size: 12px;
-    cursor: pointer;
+    line-height: 1.45;
   }
 
-  .ob-choice-help-close:hover {
-    color: #f8fafc;
-    background: rgba(255, 255, 255, 0.05);
+  .ob-help-dialog > div {
+    margin-bottom: 12px;
   }
 
   /* ── Home base card (one-tap current location) ─────────────────────── */
   .ob-home-base {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 10px;
     margin-bottom: 16px;
-    padding: 12px;
+    padding: 10px 12px;
     border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
     border-radius: 12px;
     background: var(--card, #111a2e);
@@ -204,17 +171,19 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    flex: 1;
+    min-width: 0;
   }
 
   .ob-home-base-pin {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
-    background: rgba(6, 182, 212, 0.12);
-    color: var(--color-accent, #06b6d4);
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--accent, #06b6d4) 13%, transparent);
+    color: var(--accent, #06b6d4);
     flex-shrink: 0;
   }
 
@@ -225,18 +194,18 @@
   }
 
   .ob-home-base-label {
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 800;
     letter-spacing: 0.5px;
     text-transform: uppercase;
-    color: #94a3b8;
+    color: var(--text-secondary, #94a3b8);
   }
 
   .ob-home-base-name {
     font-family: 'Sora', sans-serif;
     font-size: 14px;
     font-weight: 800;
-    color: #f8fafc;
+    color: var(--text-primary, #f8fafc);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -247,25 +216,27 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    width: 100%;
+    flex-shrink: 0;
+    width: auto;
     margin: 0;
     min-height: 44px;
     padding: 8px 12px;
     border-radius: 10px;
-    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.14));
-    background: rgba(6, 182, 212, 0.08);
-    color: #f8fafc;
+    border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 38%, transparent);
+    background: color-mix(in srgb, var(--accent, #06b6d4) 9%, transparent);
+    color: var(--text-primary, #f8fafc);
     font: 700 12px/1.2 Inter, system-ui, sans-serif;
     cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
   }
 
   .ob-home-base .sl-gps-btn:hover {
-    background: rgba(6, 182, 212, 0.16);
-    border-color: var(--color-accent, #06b6d4);
+    background: color-mix(in srgb, var(--accent, #06b6d4) 18%, transparent);
+    border-color: var(--accent, #06b6d4);
   }
 
   .ob-home-base .sl-gps-btn:focus-visible {
-    outline: 2px solid var(--color-accent, #06b6d4);
+    outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
   }
 
@@ -275,16 +246,25 @@
   }
 
   .ob-home-base-status {
+    flex-basis: 100%;
     margin: 0;
     font-size: 11.5px;
     line-height: 1.4;
-    color: #94a3b8;
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  .ob-home-base-status:empty { display: none; }
+
+  @media (max-width: 420px) {
+    .ob-home-base .sl-gps-btn {
+      width: 100%;
+    }
   }
 
   .ob-home-base-status:empty { display: none; }
 
   .preset-options-panel {
-    margin-top: 6px;
+    margin-top: 4px;
     animation: fadeIn 0.3s ease 0.15s both;
   }
 
@@ -303,90 +283,93 @@
 
   .preset-cta-primary {
     width: 100%;
-    padding: 12px;
-    border: none;
+    min-height: 48px;
+    padding: 12px 16px;
+    border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 52%, transparent);
     border-radius: 10px;
     cursor: pointer;
-    font-weight: 700;
+    font-family: 'Sora', Inter, system-ui, sans-serif;
+    font-weight: 800;
     font-size: 14px;
-    transition: all 0.2s ease;
-    color: #fff;
-    font-family: inherit;
+    letter-spacing: 0.2px;
+    color: var(--text-primary, #f8fafc);
+    background: color-mix(in srgb, var(--accent, #06b6d4) 20%, var(--card, #111a2e));
+    box-shadow: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .preset-cta-primary:hover {
+    background: color-mix(in srgb, var(--accent, #06b6d4) 28%, var(--card, #111a2e));
+    border-color: var(--accent, #06b6d4);
+  }
+
+  .preset-cta-primary:active {
+    background: color-mix(in srgb, var(--accent, #06b6d4) 34%, var(--card, #111a2e));
   }
 
   .preset-cta-primary:focus-visible {
-    outline: 2px solid rgba(52,152,219,0.9);
+    outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
   }
 
-  .preset-cta-primary-basic {
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
-  }
-
-  .preset-cta-primary-basic:hover {
-    filter: brightness(1.08);
-    transform: translateY(-1px);
-  }
-
+  .preset-cta-primary-basic,
   .preset-cta-primary-pro {
-    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.3);
+    background: color-mix(in srgb, var(--accent, #06b6d4) 20%, var(--card, #111a2e));
+    box-shadow: none;
   }
 
+  .preset-cta-primary-basic:hover,
   .preset-cta-primary-pro:hover {
-    filter: brightness(1.08);
-    transform: translateY(-1px);
+    background: color-mix(in srgb, var(--accent, #06b6d4) 28%, var(--card, #111a2e));
   }
 
   .preset-cta-secondary {
     width: 100%;
-    padding: 12px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: #f8fafc;
+    min-height: 44px;
+    padding: 10px 16px;
+    background: transparent;
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.14));
+    color: var(--text-primary, #f8fafc);
     border-radius: 10px;
     cursor: pointer;
     font-weight: 700;
-    font-size: 14px;
-    transition: all 0.2s ease;
+    font-size: 13px;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
     font-family: inherit;
   }
 
   .preset-cta-secondary:hover {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.06);
+    border-color: var(--border-strong, rgba(255, 255, 255, 0.24));
   }
 
   .preset-cta-secondary:focus-visible {
-    outline: 2px solid rgba(52,152,219,0.9);
+    outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
   }
 
   /* ── Step indicator (wizard only) ─────────────────────────────────── */
   .ob-step-indicator {
     display: flex;
-    gap: 8px;
-    margin-bottom: 20px;
+    gap: 6px;
+    max-width: 180px;
+    margin: 0 auto 16px;
   }
 
   .ob-step-dot {
     flex: 1;
-    height: 4px;
+    height: 3px;
     border-radius: 2px;
-    background: rgba(255, 255, 255, 0.07);
-    transition: background 0.3s ease, transform 0.2s ease;
+    background: var(--border-strong, rgba(255, 255, 255, 0.12));
+    transition: background 0.3s ease;
   }
 
   .ob-step-dot.active {
-    background: #06b6d4;
-    box-shadow: 0 0 8px rgba(6, 182, 212, 0.45);
-    transform: scaleY(1.4);
+    background: var(--accent, #06b6d4);
   }
 
   .ob-step-dot.done {
-    background: var(--success);
-    box-shadow: 0 0 6px rgba(16, 185, 129, 0.35);
+    background: var(--success, #10b981);
   }
 
   /* ── Language switcher (EN/ES) — user request ──────────────────────
@@ -455,43 +438,42 @@
      cache after an artwork swap. Bump the query when the robot changes. */
   .ob-robot-logo {
     display: block;
-    width: 128px;
-    height: 128px;
-    margin: 12px auto 14px;
+    width: 92px;
+    height: 92px;
+    margin: 0 auto 10px;
     object-fit: contain;
   }
 
   /* ── Wizard step headings ─────────────────────────────────────────── */
   .ob-step-heading {
     font-family: 'Sora', sans-serif;
-    font-weight: 900;
-    font-size: 20px;
+    font-weight: 800;
+    font-size: 19px;
     margin: 0 0 8px;
-    color: #06b6d4;
+    color: var(--text-primary, #f8fafc);
   }
 
   .ob-progress-text {
-    color: #94a3b8;
+    color: var(--text-secondary, #94a3b8);
     font-size: 13px;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
     line-height: 1.45;
     transition: opacity 0.2s ease;
   }
 
   .ob-progress {
-    background: rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
-    height: 8px;
+    background: var(--border-strong, rgba(255, 255, 255, 0.1));
+    border-radius: 999px;
+    height: 6px;
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.05);
   }
 
   .ob-progress-bar {
     height: 100%;
-    background: linear-gradient(90deg, #3498db, #2ecc71);
+    background: var(--accent, #06b6d4);
     transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
     width: 0%;
-    border-radius: 10px;
+    border-radius: 999px;
   }
 
   /* ── Gear closet choices ──────────────────────────────────────────── */
@@ -569,15 +551,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 76px;
-    height: 76px;
-    margin: 0 auto 16px;
+    width: 72px;
+    height: 72px;
+    margin: 0 auto 14px;
     border-radius: 50%;
-    background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--success, #10b981) 26%, transparent) 0%, color-mix(in srgb, var(--success, #10b981) 6%, transparent) 68%);
-    border: 1px solid color-mix(in srgb, var(--success, #10b981) 40%, transparent);
-    box-shadow: 0 0 26px color-mix(in srgb, var(--success, #10b981) 20%, transparent), inset 0 0 14px color-mix(in srgb, var(--success, #10b981) 12%, transparent);
+    background: color-mix(in srgb, var(--success, #10b981) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--success, #10b981) 36%, transparent);
+    box-shadow: none;
     animation: successPop 0.5s cubic-bezier(0.34,1.56,0.64,1);
-    font-size: 36px;
+    font-size: 32px;
   }
 
   @keyframes successPop {
@@ -587,31 +569,31 @@
   }
 
   .ob-success-title {
-    color: var(--success);
+    color: var(--success, #10b981);
     font-family: 'Sora', sans-serif;
-    font-weight: 900;
-    font-size: 20px;
-    margin: 0 0 10px;
+    font-weight: 800;
+    font-size: 19px;
+    margin: 0 0 8px;
     animation: fadeIn 0.35s ease 0.15s both;
   }
 
   .ob-success-body {
-    color: #94a3b8;
+    color: var(--text-secondary, #94a3b8);
     font-size: 13.5px;
-    line-height: 1.6;
-    margin-bottom: 20px;
+    line-height: 1.55;
+    margin-bottom: 18px;
     animation: fadeIn 0.35s ease 0.22s both;
   }
 
   .ob-success-body b {
-    color: #f8fafc;
+    color: var(--text-primary, #f8fafc);
     font-weight: 800;
   }
 
   .ob-hint {
-    color: #5dade2;
+    color: var(--text-secondary, #94a3b8);
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 500;
     margin-top: 8px;
     display: block;
     animation: fadeIn 0.35s ease 0.28s both;
@@ -670,36 +652,36 @@
   .hidden { display: none !important; }
 
   .ob-welcome-subtitle {
-    color: #94a3b8;
-    font-size: 15px;
-    line-height: 1.6;
-    margin-bottom: 18px;
+    color: var(--text-secondary, #94a3b8);
+    font-size: 14px;
+    line-height: 1.55;
+    margin-bottom: 16px;
   }
 
   .welcome-preset-cards-row {
     display: flex;
-    gap: 14px;
-    margin-bottom: 22px;
+    gap: 10px;
+    margin-bottom: 10px;
     text-align: left;
     align-items: stretch;
   }
 
   .ob-greeting {
-    font-size: 15px;
-    color: #94a3b8;
-    line-height: 1.6;
-    margin-bottom: 18px;
+    font-size: 14px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.55;
+    margin-bottom: 14px;
   }
 
   .ob-eyebrow {
     display: block;
     text-align: left;
-    font-size: 13px;
-    font-weight: 700;
-    margin-bottom: 10px;
-    color: #06b6d4;
+    font-size: 11px;
+    font-weight: 800;
+    margin-bottom: 8px;
+    color: var(--accent, #06b6d4);
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.6px;
   }
 
   .ob-step-subtitle {
@@ -827,10 +809,6 @@
         handleStartImport();
       });
     }
-    // If the plugin-details panel is open, refresh it for the new choice.
-    const helpPanel = document.getElementById('ob-choice-help-panel');
-    if (helpPanel && !helpPanel.hidden) _obRenderChoiceHelp();
-
     // Phase 53d: re-walk the document after every optionsContainer
     // innerHTML assign so the freshly injected <span data-i18n> nodes
     // resolve to the active locale (Spanish before login → Spanish
@@ -945,13 +923,13 @@
   // so adding a plugin to the catalog automatically surfaces it here.
   // Replaces the old "?" button popover with an inline expandable panel.
   const PRESET_DETAILS_STYLES = {
-    sectionTitle: 'font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; padding: 0 4px; display: flex; align-items: center; gap: 4px;',
-    groupTitle: 'font-size: 10px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin: 8px 0 4px;',
-    item: 'display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 6px; background: rgba(255,255,255,0.02); margin-bottom: 4px;',
+    sectionTitle: 'font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; padding: 0 4px; display: flex; align-items: center; gap: 4px;',
+    groupTitle: 'font-size: 10px; font-weight: 800; color: var(--text-secondary, #94a3b8); text-transform: uppercase; letter-spacing: 0.6px; margin: 10px 0 4px; padding: 0 4px;',
+    item: 'display: flex; align-items: flex-start; gap: 9px; padding: 7px 9px; border-radius: 8px; background: rgba(255,255,255,0.03); margin-bottom: 4px;',
     itemIcon: 'font-size: 16px; line-height: 1; flex-shrink: 0; margin-top: 1px;',
     itemBody: 'flex: 1; min-width: 0;',
-    itemName: 'font-size: 12px; font-weight: 700; color: var(--color-text, #fff);',
-    itemDesc: 'font-size: 11px; color: #888; line-height: 1.3; margin-top: 2px;'
+    itemName: 'font-size: 12px; font-weight: 700; color: var(--text-primary, #f8fafc);',
+    itemDesc: 'font-size: 11px; color: var(--text-secondary, #94a3b8); line-height: 1.4; margin-top: 2px;'
   };
 
   // Phase 62 (AGENTS.md §6 row 1 focus-visible polish): inject a single
@@ -975,7 +953,7 @@
     // For now, step-1 cards are mouse-only (no tabindex) so this rule
     // doesn't fire on them but will silently activate if a future PR
     // adds tabindex. Scope: ALL `.preset-card` instances.
-    style.textContent = '#begin-setup-btn:focus-visible,#pro-import-sample-btn:focus-visible,#pro-scratch-btn:focus-visible,#welcome-back-ok-btn:focus-visible,#first-run-ok-btn:focus-visible,.preset-card:focus-visible,.ob-choice-help-btn:focus-visible,.ob-choice-help-close:focus-visible,#ob-home-base-gps:focus-visible{outline:2px solid rgba(52,152,219,0.85);outline-offset:2px;}';
+    style.textContent = '#begin-setup-btn:focus-visible,#pro-import-sample-btn:focus-visible,#pro-scratch-btn:focus-visible,#welcome-back-ok-btn:focus-visible,#first-run-ok-btn:focus-visible,.preset-card:focus-visible,.ob-choice-help-btn:focus-visible,#ob-home-base-gps:focus-visible{outline:2px solid var(--accent, #06b6d4);outline-offset:2px;}';
     document.head.appendChild(style);
   };
   _ensureWizardFocusRingStyles();
@@ -1130,14 +1108,14 @@
 
     return `
     <div style="margin-bottom: 12px;">
-      <div style="${PRESET_DETAILS_STYLES.sectionTitle}color: #2ecc71;">
+              <div style="${PRESET_DETAILS_STYLES.sectionTitle}color: var(--success, #10b981);">
         <span aria-hidden="true">✓</span> <span data-i18n="onboarding.presetInfo.section.enabled">Enabled</span>
       </div>
       ${enabledGroups.map(g => _renderPresetInfoGroup(g, false)).join('')}
     </div>
     ${proOnly.length > 0 ? `
       <div style="margin-top: 12px;">
-        <div style="${PRESET_DETAILS_STYLES.sectionTitle}color: #f1c40f;">
+        <div style="${PRESET_DETAILS_STYLES.sectionTitle}color: var(--warning, #f59e0b);">
           <span aria-hidden="true">🔒</span> <span data-i18n="onboarding.presetInfo.section.proOnly">Advanced Only — upgrade to unlock</span>
         </div>
         ${proOnlyGroups.map(g => _renderPresetInfoGroup(g, true)).join('')}
@@ -1146,45 +1124,31 @@
   `;
   };
 
-  // ─── "?" plugin details panel ─────────────────────────────────────────
-  // The choice cards stay short; the full plugin list by category lives
-  // here, reusing _buildPresetDetailsHTML(selectedPreset).
-  function _obRenderChoiceHelp() {
-    const body = document.getElementById('ob-choice-help-body');
-    if (!body) return;
-    body.innerHTML = _buildPresetDetailsHTML(selectedPreset);
+  // ─── "?" plugin details dialog ───────────────────────────────────────
+  // The choice cards stay short; the full plugin list by category opens in
+  // its own stacked shared modal, built from _buildPresetDetailsHTML.
+  function _obOpenChoiceHelp() {
+    if (typeof window.globalShowSharedModal !== 'function') return;
+    const bodyHtml = '<div class="ob-help-dialog">' + _buildPresetDetailsHTML(selectedPreset) + '</div>';
+    const footerHtml = '<button type="button" class="preset-cta-secondary" data-action="close-modal" data-i18n="onboarding.welcome.choice.close">'
+      + _presetDetailsEscapeHtml(_t('onboarding.welcome.choice.close', 'Close'))
+      + '</button>';
+    try {
+      window.globalShowSharedModal({
+        id: 'smc-onboarding-plugins',
+        icon: '?',
+        title: _t('onboarding.welcome.choice.helpTitle', 'Plugins in each setup'),
+        bodyHtml,
+        footerHtml
+      });
+    } catch (_) { /* no modal layer in this harness */ }
     if (typeof window.globalReapplyI18n === 'function') window.globalReapplyI18n();
-  }
-
-  function _obToggleChoiceHelp(open) {
-    const panel = document.getElementById('ob-choice-help-panel');
-    const btn = document.getElementById('ob-choice-help-btn');
-    if (!panel || !btn) return;
-    const next = typeof open === 'boolean' ? open : panel.hidden;
-    if (next) _obRenderChoiceHelp();
-    panel.hidden = !next;
-    btn.setAttribute('aria-expanded', next ? 'true' : 'false');
-    if (next) {
-      const closeBtn = document.getElementById('ob-choice-help-close');
-      if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
-    } else if (typeof btn.focus === 'function') {
-      btn.focus();
-    }
   }
 
   function _obWireChoiceHelp() {
     const btn = document.getElementById('ob-choice-help-btn');
-    const panel = document.getElementById('ob-choice-help-panel');
-    if (!btn || !panel) return;
-    btn.addEventListener('click', () => _obToggleChoiceHelp());
-    const closeBtn = document.getElementById('ob-choice-help-close');
-    if (closeBtn) closeBtn.addEventListener('click', () => _obToggleChoiceHelp(false));
-    panel.addEventListener('keydown', (e) => {
-      if (e && e.key === 'Escape') {
-        e.preventDefault();
-        _obToggleChoiceHelp(false);
-      }
-    });
+    if (!btn) return;
+    btn.addEventListener('click', _obOpenChoiceHelp);
   }
 
   // ─── Home base card (one-tap current location) ────────────────────────
@@ -1746,17 +1710,10 @@
         ${_renderPresetCard('pro', false)}
       </div>
       <div class="ob-choice-help-row">
-        <button type="button" id="ob-choice-help-btn" class="ob-choice-help-btn" aria-expanded="false" aria-controls="ob-choice-help-panel" data-i18n-aria-label="onboarding.welcome.choice.helpAria" aria-label="Compare Simple and Advanced plugins">
+        <button type="button" id="ob-choice-help-btn" class="ob-choice-help-btn" aria-haspopup="dialog" data-i18n-aria-label="onboarding.welcome.choice.helpAria" aria-label="Compare Simple and Advanced plugins">
           <span class="ob-choice-help-icon" aria-hidden="true">?</span>
           <span data-i18n="onboarding.welcome.choice.help">What is the difference?</span>
         </button>
-      </div>
-      <div id="ob-choice-help-panel" class="ob-choice-help-panel" role="region" aria-labelledby="ob-choice-help-title" hidden>
-        <div class="ob-choice-help-head">
-          <p id="ob-choice-help-title" class="ob-choice-help-title" data-i18n="onboarding.welcome.choice.helpTitle">Plugins in each setup</p>
-          <button type="button" id="ob-choice-help-close" class="ob-choice-help-close" data-i18n-aria-label="onboarding.welcome.choice.closeAria" aria-label="Close plugin list">✕</button>
-        </div>
-        <div id="ob-choice-help-body"></div>
       </div>
 
       <div id="preset-options-container"></div>

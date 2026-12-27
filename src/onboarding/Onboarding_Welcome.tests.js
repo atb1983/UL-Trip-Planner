@@ -354,11 +354,11 @@ const exportBridge =
   // importing, restored on the preset picker) is testable.
   '\n;globalThis.showStep = showStep;\n' +
   // Compact onboarding: preset choice cards, home base card, one-tap GPS,
-  // and the "?" plugin-details panel.
+  // and the "?" plugin-details dialog.
   '\n;globalThis._renderPresetCard = _renderPresetCard;\n' +
   '\n;globalThis._obHomeBaseHtml = _obHomeBaseHtml;\n' +
   '\n;globalThis._obUseCurrentLocation = _obUseCurrentLocation;\n' +
-  '\n;globalThis._obToggleChoiceHelp = _obToggleChoiceHelp;\n';
+  '\n;globalThis._obOpenChoiceHelp = _obOpenChoiceHelp;\n';
 
 vm.createContext(sandbox);
 // Inject the CANONICAL vocabularies (GearKit + GearTaxonomy) before the
@@ -390,7 +390,7 @@ const {
   globalGenerateSampleGear, globalGenerateSampleGearRows, globalGetSampleGearBreakdown,
   _obGetCurrentLocale, _obLocaleSwitcherHtml, _obApplyLocale, _obWireLocaleSwitcher,
   showStep,
-  _renderPresetCard, _obHomeBaseHtml, _obUseCurrentLocation, _obToggleChoiceHelp,
+  _renderPresetCard, _obHomeBaseHtml, _obUseCurrentLocation, _obOpenChoiceHelp,
 } = sandbox;
 
 if (typeof _presetInfoEscapeHtml !== 'function') {
@@ -1277,7 +1277,7 @@ async function runTests() {
   });
 
   // ── 11. Compact welcome: choice cards, "?" plugin panel, home base ──
-  await tester.group('compact welcome — short choice cards, "?" plugin panel, one-tap home base', async (t) => {
+  await tester.group('compact welcome — short choice cards, "?" plugin dialog, one-tap home base', async (t) => {
     // Choice cards: one line each, no feature list / inline details toggle.
     const basicCard = _renderPresetCard('basic', true);
     const proCard = _renderPresetCard('pro', false);
@@ -1294,8 +1294,9 @@ async function runTests() {
       && !scriptBody.includes('preset-card-details-toggle'),
       'the old inline plugin list / See details toggle is gone');
     t.assert(scriptBody.includes('ob-choice-help-btn')
-      && scriptBody.includes('onboarding.welcome.choice.helpTitle'),
-      'the "?" help button + plugin panel markup exist');
+      && scriptBody.includes('onboarding.welcome.choice.helpTitle')
+      && !scriptBody.includes('ob-choice-help-panel'),
+      'the "?" help button opens a shared-modal dialog, with no inline panel');
 
     // Home base card: current name (from the canonical store) + GPS button.
     const prevStore = sandbox.window.globalLocationStore;
@@ -1343,25 +1344,31 @@ async function runTests() {
       sandbox.window.globalLocationStore = prevStore;
     }
 
-    // "?" panel: opens with the plugin list, closes again.
+    // "?" dialog: opens a stacked shared modal with the plugin list.
     const prevPlugins = sandbox.window.globalGetAllPlugins;
+    const prevShowModal = sandbox.window.globalShowSharedModal;
+    const prevReapply = sandbox.window.globalReapplyI18n;
     sandbox.window.globalGetAllPlugins = () => CATALOG_FIXTURE;
+    let shown = null;
+    let reapplied = 0;
+    sandbox.window.globalShowSharedModal = (opts) => { shown = opts; return null; };
+    sandbox.window.globalReapplyI18n = () => { reapplied += 1; };
     try {
-      const panel = mockDocument.getElementById('ob-choice-help-panel');
-      const btn = mockDocument.getElementById('ob-choice-help-btn');
-      const body = mockDocument.getElementById('ob-choice-help-body');
-      mockDocument.getElementById('ob-choice-help-close');
-      panel.hidden = true;
-      _obToggleChoiceHelp(true);
-      t.assert(panel.hidden === false && btn._attrs['aria-expanded'] === 'true',
-        '"?" opens the plugin panel and sets aria-expanded');
-      t.assert(body.innerHTML.includes('Travel Tips'),
-        'the panel shows the plugin list built from the catalogue');
-      _obToggleChoiceHelp(false);
-      t.assert(panel.hidden === true && btn._attrs['aria-expanded'] === 'false',
-        'closing the panel restores hidden + aria-expanded=false');
+      _obOpenChoiceHelp();
+      t.assert(shown && shown.id === 'smc-onboarding-plugins',
+        '"?" opens the plugin dialog through the shared modal stack');
+      t.assert(shown && typeof shown.title === 'string' && shown.title.length > 0
+        && shown.bodyHtml.includes('ob-help-dialog')
+        && shown.bodyHtml.includes('Travel Tips'),
+        'the dialog carries a title and the plugin list built from the catalogue');
+      t.assert(shown && shown.footerHtml.includes('data-action="close-modal"')
+        && shown.footerHtml.includes('preset-cta-secondary'),
+        'the dialog footer has a Close button wired to close-modal');
+      t.assert(reapplied >= 1, 'i18n walker runs after the dialog opens');
     } finally {
       sandbox.window.globalGetAllPlugins = prevPlugins;
+      sandbox.window.globalShowSharedModal = prevShowModal;
+      sandbox.window.globalReapplyI18n = prevReapply;
     }
   });
 
