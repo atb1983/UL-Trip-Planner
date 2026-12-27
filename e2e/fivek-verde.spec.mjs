@@ -2,13 +2,23 @@ import { test, expect } from '@playwright/test';
 import express from 'express';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createPageRoutes } from '../5k-verde/server/routes/pages.routes.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const WEB_DIR = path.join(ROOT, '5k-verde', 'web');
-const courseConfig = JSON.parse(readFileSync(path.join(ROOT, '5k-verde', 'data', 'course-config.json'), 'utf8'));
+const FIVEK_ROOT = path.join(ROOT, '5k-verde');
+const WEB_DIR = path.join(FIVEK_ROOT, 'web');
+const hasFiveK = existsSync(path.join(FIVEK_ROOT, 'server/routes/pages.routes.mjs'))
+  && existsSync(path.join(FIVEK_ROOT, 'data', 'course-config.json'));
+
+let createPageRoutes = null;
+let courseConfig = null;
+if (hasFiveK) {
+  ({ createPageRoutes } = await import('../5k-verde/server/routes/pages.routes.mjs'));
+  courseConfig = JSON.parse(readFileSync(path.join(FIVEK_ROOT, 'data', 'course-config.json'), 'utf8'));
+}
+
+test.skip(!hasFiveK, '5k-verde app not available in this checkout');
 
 const FINISHERS = [
   {
