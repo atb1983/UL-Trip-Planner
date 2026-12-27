@@ -3159,6 +3159,11 @@
           box.style.color = '#ecfdf5';
           box.style.border = '1px solid #2d6a4f';
           box.textContent = 'Cuenta 5K vinculada' + (runnerId ? ': @' + runnerId.replace(/^@/, '') : '') + '.';
+        } else if (status === 'created') {
+          box.style.background = '#163d2a';
+          box.style.color = '#ecfdf5';
+          box.style.border = '1px solid #2d6a4f';
+          box.textContent = 'Cuenta Trip Dialed creada con 5K' + (runnerId ? ' (@' + runnerId.replace(/^@/, '') + ')' : '') + '.';
         } else if (status === 'cancelled') {
           box.style.background = '#2a2a2a';
           box.style.color = '#f5f5f5';
@@ -3181,7 +3186,7 @@
           window.history.replaceState({}, '', clean.pathname + clean.search + clean.hash);
         });
         box.appendChild(close);
-        if (status === 'linked') {
+        if (status === 'linked' || status === 'created') {
           var disconnect = document.createElement('button');
           disconnect.type = 'button';
           disconnect.textContent = 'Desvincular';
