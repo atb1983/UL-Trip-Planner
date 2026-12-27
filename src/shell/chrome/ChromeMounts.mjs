@@ -1763,15 +1763,74 @@ function _netSurfaceHtml() {
             <span class="topbar-status-dot-led" aria-hidden="true"></span>
             <span class="topbar-status-dot-label">${safeNetLabel}</span>
           </button>
-          <button type="button" class="topbar-status-dot topbar-gps-pill" id="footer-gps-pill" data-status="${gpsDotStatus}" aria-haspopup="true" aria-expanded="false" aria-controls="footer-gps-popover" aria-label="${esc(netT('shell.gps.aria', 'GPS status'))}" title="${esc(netT('shell.gps.aria', 'GPS status'))}">
-            <span class="topbar-status-dot-led" aria-hidden="true"></span>
-            <span class="topbar-status-dot-label">${esc(gpsLabel)}</span>
-          </button>
-          <div class="footer-net-popover footer-gps-popover" id="footer-gps-popover" role="dialog" aria-label="${esc(netT('shell.gps.aria', 'GPS status'))}" hidden="">
+          <div class="footer-net-popover" id="footer-net-popover" role="dialog" aria-label="${safeNetAria}" hidden="">
+            <div class="footer-net-pop-head">
+              <span class="footer-net-pop-title" data-i18n="shell.network.title">${safeNetTitle}</span>
+              <span class="footer-net-pop-state" data-net-state="">${safeNetLabel}</span>
+            </div>
+            <dl class="footer-net-pop-grid">
+              <dt data-i18n="shell.network.speed">${safeNetSpeedLabel}</dt>
+              <dd data-net-speed="">—</dd>
+              <dt data-i18n="shell.network.db">${safeNetDbLabel}</dt>
+              <dd data-net-db="">—</dd>
+              <dt data-i18n="shell.network.lastError">${safeNetErrorLabel}</dt>
+              <dd data-net-error="">${esc(net.lastError ? net.lastError.message : '—')}</dd>
+              <dt data-i18n="shell.network.sync">${safeNetSyncLabel}</dt>
+              <dd data-net-sync="">${_netSyncText(pendingSync)}</dd>
+              <dt data-net-failed-label="" data-i18n="shell.network.failedSyncs" hidden>${safeNetFailedSyncsLabel}</dt>
+              <dd data-net-failed-sync="" hidden>
+                <button type="button" class="footer-net-failed-btn" data-net-failed-open="true"
+                  aria-label="${safeNetOpenSyncLabel}" title="${safeNetOpenSyncLabel}">
+                  <span data-net-failed-text></span>
+                  <span class="footer-net-failed-chevron" aria-hidden="true">›</span>
+                </button>
+              </dd>
+            </dl>
+            <div class="footer-net-mode">
+              <span class="footer-net-mode-label" data-i18n="shell.network.mode">${safeNetModeLabel}</span>
+              <div class="footer-net-mode-seg" role="group" aria-label="${safeNetModeLabel}">
+                <button type="button" class="footer-net-mode-btn" data-net-mode="all" aria-pressed="true">
+                  <span class="footer-net-mode-ico" aria-hidden="true">${ico('wifi')}<span class="footer-net-mode-plus">+</span>${ico('mobile')}</span>
+                  <span data-i18n="shell.network.modeAll">${safeNetModeAllLabel}</span>
+                </button>
+                <button type="button" class="footer-net-mode-btn" data-net-mode="wifi" aria-pressed="false">
+                  <span class="footer-net-mode-ico" aria-hidden="true">${ico('wifi')}</span>
+                  <span data-i18n="shell.network.modeWifi">${safeNetModeWifiLabel}</span>
+                </button>
+                <button type="button" class="footer-net-mode-btn" data-net-mode="offline" aria-pressed="false">
+                  <span class="footer-net-mode-ico" aria-hidden="true">${ico('plane')}</span>
+                  <span data-i18n="shell.network.modeOffline">${safeNetModeOfflineLabel}</span>
+                </button>
+              </div>
+            </div>
+            <div class="footer-net-actions">
+              <button type="button" class="footer-net-config" data-net-config="true"
+                aria-label="${safeNetConfigureLabel}"
+                data-i18n-aria-label="shell.network.configure">
+                <span class="footer-net-action-ico" aria-hidden="true">${ico('gear')}</span>
+                <span data-i18n="shell.network.configure">${safeNetConfigureLabel}</span>
+              </button>
+              <button type="button" class="footer-net-config footer-net-cache" data-net-cached="true"
+                aria-label="${safeNetCachedLabel}" title="${safeNetCachedLabel}">
+                <span class="footer-net-action-ico" aria-hidden="true">${ico('cache')}</span>
+                <span>${safeNetCachedLabel}</span>
+              </button>
+            </div>
+            <div class="footer-net-gps" id="footer-gps-popover">
             <div class="footer-net-pop-head">
               <span class="footer-net-pop-title">GPS</span>
-              <span class="footer-net-pop-state" data-gps-state="">${esc(netT('shell.gps.off', 'Off'))}</span>
+
+              <span class="footer-gps-head-right">
+
+                <span class="footer-net-pop-state" data-gps-state="">${esc(netT('shell.gps.off', 'Off'))}</span>
+                      <button type="button" class="topbar-status-dot topbar-gps-pill" id="footer-gps-pill" data-status="${gpsDotStatus}" aria-expanded="false" aria-controls="footer-gps-body" aria-label="${esc(netT('shell.gps.aria', 'GPS status'))}" title="${esc(netT('shell.gps.aria', 'GPS status'))}">
+                      <span class="topbar-status-dot-led" aria-hidden="true"></span>
+                      <span class="topbar-status-dot-label">${esc(gpsLabel)}</span>
+                      </button>
+
+              </span>
             </div>
+              <div class="footer-gps-body" id="footer-gps-body" data-gps-body hidden>
             <div class="footer-gps-live" role="group" aria-label="${esc(netT('shell.gps.movement', 'Movement'))}">
               <div class="footer-gps-live-cell">
                 <span class="footer-gps-k">${esc(netT('shell.gps.pace', 'Pace'))}</span>
@@ -1849,59 +1908,7 @@ function _netSurfaceHtml() {
                 <button type="button" class="footer-net-config" data-gps-clear="true" aria-label="${esc(netT('shell.gps.clearMock', 'Clear mock GPS'))}"><span>${esc(netT('shell.gps.clear', 'Clear'))}</span></button>
               </div>
             </details>
-          </div>
-          <div class="footer-net-popover" id="footer-net-popover" role="dialog" aria-label="${safeNetAria}" hidden="">
-            <div class="footer-net-pop-head">
-              <span class="footer-net-pop-title" data-i18n="shell.network.title">${safeNetTitle}</span>
-              <span class="footer-net-pop-state" data-net-state="">${safeNetLabel}</span>
-            </div>
-            <dl class="footer-net-pop-grid">
-              <dt data-i18n="shell.network.speed">${safeNetSpeedLabel}</dt>
-              <dd data-net-speed="">—</dd>
-              <dt data-i18n="shell.network.db">${safeNetDbLabel}</dt>
-              <dd data-net-db="">—</dd>
-              <dt data-i18n="shell.network.lastError">${safeNetErrorLabel}</dt>
-              <dd data-net-error="">${esc(net.lastError ? net.lastError.message : '—')}</dd>
-              <dt data-i18n="shell.network.sync">${safeNetSyncLabel}</dt>
-              <dd data-net-sync="">${_netSyncText(pendingSync)}</dd>
-              <dt data-net-failed-label="" data-i18n="shell.network.failedSyncs" hidden>${safeNetFailedSyncsLabel}</dt>
-              <dd data-net-failed-sync="" hidden>
-                <button type="button" class="footer-net-failed-btn" data-net-failed-open="true"
-                  aria-label="${safeNetOpenSyncLabel}" title="${safeNetOpenSyncLabel}">
-                  <span data-net-failed-text></span>
-                  <span class="footer-net-failed-chevron" aria-hidden="true">›</span>
-                </button>
-              </dd>
-            </dl>
-            <div class="footer-net-mode">
-              <span class="footer-net-mode-label" data-i18n="shell.network.mode">${safeNetModeLabel}</span>
-              <div class="footer-net-mode-seg" role="group" aria-label="${safeNetModeLabel}">
-                <button type="button" class="footer-net-mode-btn" data-net-mode="all" aria-pressed="true">
-                  <span class="footer-net-mode-ico" aria-hidden="true">${ico('wifi')}<span class="footer-net-mode-plus">+</span>${ico('mobile')}</span>
-                  <span data-i18n="shell.network.modeAll">${safeNetModeAllLabel}</span>
-                </button>
-                <button type="button" class="footer-net-mode-btn" data-net-mode="wifi" aria-pressed="false">
-                  <span class="footer-net-mode-ico" aria-hidden="true">${ico('wifi')}</span>
-                  <span data-i18n="shell.network.modeWifi">${safeNetModeWifiLabel}</span>
-                </button>
-                <button type="button" class="footer-net-mode-btn" data-net-mode="offline" aria-pressed="false">
-                  <span class="footer-net-mode-ico" aria-hidden="true">${ico('plane')}</span>
-                  <span data-i18n="shell.network.modeOffline">${safeNetModeOfflineLabel}</span>
-                </button>
               </div>
-            </div>
-            <div class="footer-net-actions">
-              <button type="button" class="footer-net-config" data-net-config="true"
-                aria-label="${safeNetConfigureLabel}"
-                data-i18n-aria-label="shell.network.configure">
-                <span class="footer-net-action-ico" aria-hidden="true">${ico('gear')}</span>
-                <span data-i18n="shell.network.configure">${safeNetConfigureLabel}</span>
-              </button>
-              <button type="button" class="footer-net-config footer-net-cache" data-net-cached="true"
-                aria-label="${safeNetCachedLabel}" title="${safeNetCachedLabel}">
-                <span class="footer-net-action-ico" aria-hidden="true">${ico('cache')}</span>
-                <span>${safeNetCachedLabel}</span>
-              </button>
             </div>
           </div>
         </span>`;
@@ -3073,21 +3080,16 @@ function globalMountFooter(container) {
       }
       const dot = document.getElementById('footer-status-dot');
       if (dot) dot.setAttribute('aria-expanded', 'false');
+      // The GPS section lives inside this popover; collapse it and stop its timer.
+      try { _closeGpsPopover(); } catch (_) {}
     } catch (_) { /* best-effort */ }
   };
   const _closeGpsPopover = function () {
     try {
       if (typeof document === 'undefined') return;
       if (_gpsRefreshTimer) { try { clearInterval(_gpsRefreshTimer); } catch (_) {} _gpsRefreshTimer = null; }
-      const pop = document.getElementById('footer-gps-popover');
-      if (pop) {
-        pop.setAttribute('hidden', '');
-        if (pop.parentNode === document.body) {
-          const host = document.getElementById('footer-net') || container;
-          if (host && typeof host.appendChild === 'function') host.appendChild(pop);
-          else pop.parentNode.removeChild(pop);
-        }
-      }
+      const body = document.getElementById('footer-gps-body');
+      if (body) body.hidden = true;
       const dot = document.getElementById('footer-gps-pill');
       if (dot) dot.setAttribute('aria-expanded', 'false');
     } catch (_) { /* best-effort */ }
@@ -4300,33 +4302,24 @@ function globalMountFooter(container) {
   };
   const _openGpsPopover = function (dot) {
     try {
-      if (typeof document === 'undefined' || !document.body || !dot) return;
-      let pop = document.getElementById('footer-gps-popover');
-      if (!pop) pop = container ? container.querySelector('#footer-gps-popover') : null;
-      if (!pop) return;
-      _bindGpsPopoverActions(pop);
-      document.body.appendChild(pop);
+      if (typeof document === 'undefined') return;
+      const body = document.getElementById('footer-gps-body');
+      if (!body) return;
+      const gpsRoot = document.getElementById('footer-gps-popover');
+      if (gpsRoot) _bindGpsPopoverActions(gpsRoot);
       // The saved simulator settings are seeded on the FIRST look at the
-      // popover, not only when the state object was born — a shell that built
+      // section, not only when the state object was born — a shell that built
       // `window.__tdGpsState` before `js/gps-mock-prefs.mjs` loaded would
       // otherwise start from a blank mock and never notice the stored one.
       _gpsHydrateMock();
-      const rect = dot.getBoundingClientRect();
-      pop.removeAttribute('hidden');
-      pop.style.position = 'fixed';
-      pop.style.top = (rect.bottom + 8) + 'px';
-      pop.style.bottom = 'auto';
-      const popW = (pop.getBoundingClientRect && pop.getBoundingClientRect().width) || 360;
-      const maxLeft = Math.max(8, (window.innerWidth || 0) - popW - 8);
-      pop.style.right = 'auto';
-      pop.style.left = Math.max(8, Math.min(rect.left, maxLeft)) + 'px';
-      dot.setAttribute('aria-expanded', 'true');
+      body.hidden = false;
+      if (dot) dot.setAttribute('aria-expanded', 'true');
       _updateGpsPopover();
       if (_gpsRefreshTimer) { try { clearInterval(_gpsRefreshTimer); } catch (_) {} }
       _gpsRefreshTimer = setInterval(function () {
         try {
-          const p = document.getElementById('footer-gps-popover');
-          if (!p || p.hasAttribute('hidden')) { clearInterval(_gpsRefreshTimer); _gpsRefreshTimer = null; return; }
+          const p = document.getElementById('footer-net-popover');
+          if (!p || p.hasAttribute('hidden') || body.hidden) { clearInterval(_gpsRefreshTimer); _gpsRefreshTimer = null; return; }
           _updateGpsPopover();
         } catch (_) {}
       }, 15000);
@@ -4412,6 +4405,13 @@ function globalMountFooter(container) {
       }
       if (!pop) return;
       _bindNetPopoverActions(pop);
+      // GPS is a section inside this popover now: bind its delegated actions
+      // and paint it whenever the combined surface opens.
+      try {
+        const gpsRoot = document.getElementById('footer-gps-popover');
+        if (gpsRoot) _bindGpsPopoverActions(gpsRoot);
+        _updateGpsPopover();
+      } catch (_) { /* best-effort */ }
       // Move out of the clipped chrome into body, anchored just BELOW the
       // trigger via getBoundingClientRect (rail-ctx-menu pattern). The trigger
       // now lives in the topbar, so "above" would open off-screen.
@@ -4434,6 +4434,7 @@ function globalMountFooter(container) {
       pop.style.left = Math.max(8, Math.min(rect.left, maxLeft)) + 'px';
       dot.setAttribute('aria-expanded', 'true');
       _updateNet();
+      _updateGpsPopover();
       _checkNetDb(true); // fresh DB probe each time the popover opens
     } catch (_) { /* best-effort */ }
   };
@@ -4766,6 +4767,8 @@ function globalMountFooter(container) {
         });
         netDot.setAttribute('data-td-net-wired', 'true');
       }
+      // The GPS pill sits inside the combined network popover now and expands
+      // the GPS section in place (no second popover).
       const gpsDot = document.getElementById('footer-gps-pill');
       if (gpsDot && gpsDot.getAttribute('data-td-gps-wired') !== 'true') {
         gpsDot.addEventListener('click', function (ev) {
@@ -4773,13 +4776,13 @@ function globalMountFooter(container) {
           if (gpsDot.getAttribute('aria-expanded') === 'true') {
             _closeGpsPopover();
           } else {
-            _closeNetPopover();
             _openGpsPopover(gpsDot);
           }
         });
         gpsDot.setAttribute('data-td-gps-wired', 'true');
-        _updateGpsPopover();
       }
+      try { _bindGpsPopoverActions(document.getElementById('footer-gps-popover')); } catch (_) {}
+      _updateGpsPopover();
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
     // Alarms bell + popover controls (timers/alarms). Each render replaces
     // the nodes, so listeners are re-wired on every render; the popover
@@ -5028,24 +5031,6 @@ function globalMountFooter(container) {
           const pop = document.getElementById('footer-net-popover');
           if (!pop || pop.hasAttribute('hidden')) return;
           _closeNetPopover();
-        } catch (_) { /* best-effort */ }
-      });
-      document.addEventListener('click', function (ev) {
-        try {
-          const dot = document.getElementById('footer-gps-pill');
-          const pop = document.getElementById('footer-gps-popover');
-          if (!dot || !pop || pop.hasAttribute('hidden')) return;
-          const t = ev && ev.target;
-          if (t && (dot.contains(t) || pop.contains(t))) return;
-          _closeGpsPopover();
-        } catch (_) { /* best-effort */ }
-      });
-      document.addEventListener('keydown', function (ev) {
-        if (!ev || ev.key !== 'Escape') return;
-        try {
-          const pop = document.getElementById('footer-gps-popover');
-          if (!pop || pop.hasAttribute('hidden')) return;
-          _closeGpsPopover();
         } catch (_) { /* best-effort */ }
       });
       document.addEventListener('click', function (ev) {
