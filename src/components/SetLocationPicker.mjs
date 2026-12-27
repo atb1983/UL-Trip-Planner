@@ -1236,17 +1236,14 @@
      *  Weather extension is off (plugin case) or one of the two API keys
      *  is missing (key case) it shows a one-line warning naming BOTH
      *  pairs and a deep-link button straight into Preferences (Extensions
-     *  tab for the plugin case, API keys for the key case). */
+     *  tab for the plugin case, API keys for the key case).
+     *
+     *  User request (2026-12): show it in the read-only/status view too, not
+     *  only while editing. That view shows raw coordinates when reverse
+     *  lookup is off, and the badge is the one place that explains why and
+     *  links to the fix. */
     function renderReverseLookupBadge() {
       if (!revgeoBadge) return;
-      // The badge is an editing affordance ("add your API keys / enable the
-      // extensions") — it must not appear in the read-only/status view, only
-      // while the user is actively editing the location (user request: don't
-      // show it when the set-location surface is not in editing mode).
-      if (!state.inEditMode) {
-        revgeoBadge.hidden = true;
-        return;
-      }
       var status = _reverseLookupStatus();
       if (!status) {
         revgeoBadge.hidden = true;

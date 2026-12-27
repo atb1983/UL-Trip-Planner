@@ -2996,15 +2996,15 @@ async function runTests() {
       'badge button is wired to the deep-link handler');
     t.assert(/renderReverseLookupBadge\(\);/.test(pickerSrc),
       'badge renders at picker init + on entering edit mode (input card visible)');
-    // Edit-mode-only (user request): the badge is an editing affordance and
-    // must NOT appear in the read-only/status (non-editing) view. The
-    // renderer hides it early when !state.inEditMode, and exitEditMode hides
-    // it too. It only shows once editing begins.
-    t.assert(/if \(!state.inEditMode\) \{\n\s*revgeoBadge\.hidden = true;\n\s*return;\n\s*\}/.test(pickerSrc),
-      'badge is suppressed outside editing mode (read-only status view)');
+    // Read-only status view too (user request 2026-12): the badge explains
+    // raw coordinates when reverse lookup is off, so it must stay visible
+    // outside editing mode. The old `!state.inEditMode` early return is gone,
+    // and exitEditMode still re-renders it against the live key status.
+    t.assert(!/if \(!state\.inEditMode\) \{\n\s*revgeoBadge\.hidden = true;/.test(pickerSrc),
+      'badge is not suppressed outside editing mode (shows in the read-only status view)');
     t.assert(/renderReverseLookupBadge\(\);\n\s*\}/.test(pickerSrc)
       && /function exitEditMode\(\)/.test(pickerSrc),
-      'exitEditMode re-renders the badge so it hides when leaving edit mode');
+      'exitEditMode re-renders the badge against the current reverse-lookup status');
 
     // Localization: both locales carry the badge strings (flat-key dict —
     // 4 keys × en + es = 8 occurrences; the dict parity test enforces the
