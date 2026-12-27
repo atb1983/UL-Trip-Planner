@@ -733,7 +733,7 @@
         // branch uses no placeholders, so just the static texts.
         optionsContainer.innerHTML = `
           <div class="preset-options-panel">
-            <p><span data-i18n="onboarding.welcome.basic.options.desc">Both Basic and Pro load the same default gear optimizer rules and starter gear. Basic keeps the core experience without advanced plugins.</span></p>
+            <p><span data-i18n="onboarding.welcome.basic.options.desc">Both Simple and Advanced load the same default gear optimizer rules and starter gear. Simple keeps the core experience without advanced plugins.</span></p>
             <button id="begin-setup-btn" class="preset-cta-primary preset-cta-primary-basic">
               <span data-i18n="onboarding.welcome.cta.continue">Continue</span>
             </button>
@@ -747,7 +747,7 @@
         // canonical GearKit catalog; the Pro CTA just keeps the gold tint.
         optionsContainer.innerHTML = `
           <div class="preset-options-panel">
-            <p><span data-i18n="onboarding.welcome.pro.options.desc">Both Basic and Pro load the same default gear optimizer rules and starter gear. Pro unlocks advanced plugins: Celestial, Lunar, Pack Wizard, Map, and Gear Inventory.</span></p>
+            <p><span data-i18n="onboarding.welcome.pro.options.desc">Both Simple and Advanced load the same default gear optimizer rules and starter gear. Advanced unlocks advanced plugins: Celestial, Lunar, Pack Wizard, Map, and Gear Inventory.</span></p>
             <button id="begin-setup-btn" class="preset-cta-primary preset-cta-primary-pro">
               <span data-i18n="onboarding.welcome.cta.continue">Continue</span>
             </button>
@@ -1066,7 +1066,7 @@
     ${proOnly.length > 0 ? `
       <div style="margin-top: 12px;">
         <div style="${PRESET_DETAILS_STYLES.sectionTitle}color: #f1c40f;">
-          <span aria-hidden="true">🔒</span> <span data-i18n="onboarding.presetInfo.section.proOnly">Pro Only — upgrade to unlock</span>
+          <span aria-hidden="true">🔒</span> <span data-i18n="onboarding.presetInfo.section.proOnly">Advanced Only — upgrade to unlock</span>
         </div>
         ${proOnlyGroups.map(g => _renderPresetInfoGroup(g, true)).join('')}
       </div>
@@ -1117,7 +1117,7 @@
     const titleKey = isBasic ? 'onboarding.welcome.basic.title' : 'onboarding.welcome.pro.title';
     const descKey = isBasic ? 'onboarding.welcome.basic.desc' : 'onboarding.welcome.pro.desc';
     const icon = isBasic ? '🟢' : '🚀';
-    const badgeText = isBasic ? 'Basic' : 'Pro';
+    const badgeText = isBasic ? 'Simple' : 'Advanced';
     const badgeKey = isBasic ? 'onboarding.welcome.basic.badge' : 'onboarding.welcome.pro.badge';
     const cardAriaKey = isBasic ? 'onboarding.welcome.cardAria.basic' : 'onboarding.welcome.cardAria.pro';
     const badgeClass = isBasic ? 'preset-card-badge-basic' : 'preset-card-badge-pro';
@@ -1128,7 +1128,7 @@
       ? `<li data-i18n="onboarding.welcome.basic.feature1">Activities & Insights</li>
        <li data-i18n="onboarding.welcome.basic.feature2">Travel Tips & History</li>
        <li data-i18n="onboarding.welcome.basic.feature3">Weather & Geolocation</li>`
-      : `<li data-i18n="onboarding.welcome.pro.feature1">Everything in Basic</li>
+      : `<li data-i18n="onboarding.welcome.pro.feature1">Everything in Simple</li>
        <li data-i18n="onboarding.welcome.pro.feature2">Celestial, Lunar & Sky</li>
        <li data-i18n="onboarding.welcome.pro.feature3">Pack Wizard, Map & Gear Inventory</li>
        <li data-i18n="onboarding.welcome.pro.feature4">Inspiration & Sponsors</li>`;
