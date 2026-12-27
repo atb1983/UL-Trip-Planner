@@ -342,7 +342,7 @@
       + '</div>'
       + '<div class="prof-actions">'
       + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-edit-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgPencil') + '</span> ' + _t('panel.profile.edit', 'Edit profile') + '</button>'
-      + (p.isPro ? '' : '<button class="prof-form-btn prof-form-btn--primary" id="profile-upgrade-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgCrown') + '</span> ' + _t('panel.profile.upgradePro', 'Upgrade to Pro') + '</button>')
+      + (p.isPro ? '' : '<button class="prof-form-btn prof-form-btn--primary" id="profile-upgrade-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgCrown') + '</span> ' + _t('panel.profile.upgradePro', 'Switch to Advanced') + '</button>')
       + '<button class="prof-form-btn prof-form-btn--danger" id="profile-signout-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgLogOut') + '</span> ' + _t('panel.profile.signOut', 'Sign out') + '</button>'
       + '</div>'
       + '</div>';
