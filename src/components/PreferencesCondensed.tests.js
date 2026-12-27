@@ -559,7 +559,7 @@ checkPresent(apiKeysCss, 'padding: 2px 0 16px;', 'API mobile panel spacing');
 checkPresent(apiKeysCss, 'padding: 10px;', 'API mobile card spacing');
 checkPresent(apiKeysCss, 'text-overflow: ellipsis;', 'API mobile key overflow protection');
 checkPresent(apiKeysCss, 'flex-wrap: wrap;', 'API mobile actions wrap');
-checkPresent(apiKeysCss, 'min-height: 36px;', 'API mobile action touch target');
+checkPresent(apiKeysCss, 'min-height: 40px;', 'API mobile action touch target');
 checkPresent(apiKeysCss, '@media (max-width: 380px)', 'extra narrow API fallback');
 checkPresent(apiKeysCss, 'padding-inline: 8px;', 'extra narrow API card spacing');
 checkPresent(apiKeysCss, '.api-cfg-status-badge.is-configured', 'API inspector verification badge');
