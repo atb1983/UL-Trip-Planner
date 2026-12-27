@@ -375,7 +375,7 @@
         }
         return '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.password', 'Password') + '</span><span class="prof-field-value"><span class="prof-pw-dots">••••••••</span><span class="prof-pill prof-pill--success">' + _t('panel.profile.secure', 'Secure') + '</span><button class="prof-pill prof-pill--accent" id="profile-change-pw-trigger" type="button">' + _t('panel.profile.change', 'Change') + '</button></span></div>';
       })()
-      + '<div class="prof-field" id="prof-fivek-row"><span class="prof-field-label">5K La Vuelta Verde</span><span class="prof-field-value"><span id="prof-fivek-status">' + (p.fivekVerdeRunnerId ? ('<span class="prof-pill prof-pill--success">Vinculada @' + _esc(p.fivekVerdeRunnerId) + '</span>') : '<span class="prof-pill">No vinculada</span>') + '</span>' + (p.fivekVerdeRunnerId ? '<button class="prof-pill prof-pill--accent" id="profile-fivek-disconnect-btn" type="button">Desvincular</button>' : '<a class="prof-pill prof-pill--accent" id="profile-fivek-connect-btn" href="/api/auth/5kverde/start?mode=link&returnTo=/landing.html">Vincular</a>') + '</span></div>'
+      + '<div class="prof-field" id="prof-fivek-row" hidden><span class="prof-field-label">5K La Vuelta Verde</span><span class="prof-field-value"><span id="prof-fivek-status">' + (p.fivekVerdeRunnerId ? ('<span class="prof-pill prof-pill--success">Vinculada @' + _esc(p.fivekVerdeRunnerId) + '</span>') : '<span class="prof-pill">No vinculada</span>') + '</span>' + (p.fivekVerdeRunnerId ? '<button class="prof-pill prof-pill--accent" id="profile-fivek-disconnect-btn" type="button">Desvincular</button>' : '<a class="prof-pill prof-pill--accent" id="profile-fivek-connect-btn" href="/api/auth/5kverde/start?mode=link&returnTo=/landing.html">Vincular</a>') + '</span></div>'
       + '</div>';
 
     // ── Emergency Contact Section (SOS — shown on the active trip card) ──
@@ -814,7 +814,8 @@
     function _refreshFiveKStatus() {
       var statusEl = slotEl.querySelector('#prof-fivek-status');
       var row = slotEl.querySelector('#prof-fivek-row');
-      if (!statusEl || !row) return;
+      // Row is hidden on request; skip the status request while it stays hidden.
+      if (!statusEl || !row || row.hidden) return;
       fetch('/api/auth/5kverde/status', { credentials: 'same-origin' })
         .then(function (r) { return r.json(); })
         .then(function (d) {

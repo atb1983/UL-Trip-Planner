@@ -203,6 +203,7 @@
 }
 .prof-field + .prof-field { border-top: 1px solid rgba(255,255,255,0.04); }
 .prof-field:hover { background: rgba(255,255,255,0.03); }
+.prof-field[hidden] { display: none; }
 .prof-field-label { color: var(--text-secondary,#94a3b8); }
 .prof-field-value {
   color: var(--text-primary,#f8fafc); font-weight: 600;
