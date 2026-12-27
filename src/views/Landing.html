@@ -121,7 +121,6 @@
       filter: blur(60px);
       z-index: 0;
       pointer-events: none;
-      animation: float-blob 25s ease infinite alternate;
     }
     .blob-1 {
       top: -100px;
@@ -131,13 +130,12 @@
       top: 50%;
       left: -200px;
       background: radial-gradient(circle, rgba(16, 185, 129, 0.08) 0%, transparent 70%);
-      animation-delay: -5s;
-      animation-duration: 30s;
+      /* animation disabled to reduce motion */
     }
     .blob-3 {
       bottom: -100px;
       right: -50px;
-      animation-delay: -10s;
+      /* animation disabled to reduce motion */
     }
     @keyframes float-blob {
       0% {
@@ -493,7 +491,6 @@
       -webkit-backdrop-filter: blur(12px);
       position: relative;
       z-index: 2;
-      animation: float 6s ease-in-out infinite;
     }
     .mockup-header {
       display: flex;
@@ -539,7 +536,7 @@
       align-items: center;
       justify-content: center;
       position: relative;
-      animation: spin-slow 20s linear infinite;
+      /* spin animation removed to reduce motion */
     }
     .mockup-weight-circle-content {
       position: absolute;
@@ -610,8 +607,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      animation: float 5s ease-in-out infinite alternate;
-      animation-delay: 1s;
+      /* float animation removed to reduce motion */
     }
     .floating-card-icon {
       background-color: var(--accent-secondary);
@@ -994,7 +990,10 @@
         justify-content: center;
       }
     }
-    /* Support / Beta Banner */
+    @media (max-width: 640px) {
+      .hero-graphic { display: none; }
+    }
+    /* Support Banner */
     .support-section {
       padding: 60px 0;
       border-top: 1px solid var(--border);
@@ -1165,9 +1164,12 @@
     .sponsors .section-header { margin-bottom: 36px; }
     .sponsor-marquee {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 14px;
       margin-bottom: 22px;
+      max-width: 420px;
+      margin-left: auto;
+      margin-right: auto;
     }
     .sponsor-slot {
       background: linear-gradient(135deg, rgba(255, 255, 255, 0.02) 0%, rgba(255, 255, 255, 0.05) 100%);
@@ -1567,7 +1569,6 @@
     }
     .bmc-emoji {
       font-size: 56px;
-      animation: bmc-wobble 3s ease-in-out infinite;
     }
     @keyframes bmc-wobble {
       0%, 100% { transform: translateY(0) rotate(-4deg); }
@@ -2549,14 +2550,7 @@
           <span class="sponsor-slot-icon" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4.5 2.5 20h19L12 4.5z"></path><path d="M12 12.5 8.5 20h7L12 12.5z"></path></svg></span>
           <span data-i18n="sponsors.slot.yourLogo">YOUR LOGO</span>
         </div>
-        <div class="sponsor-slot">
-          <span class="sponsor-slot-icon" aria-hidden="true">🧭</span>
-          <span data-i18n="sponsors.slot.yourLogo">YOUR LOGO</span>
-        </div>
-        <div class="sponsor-slot">
-          <span class="sponsor-slot-icon" aria-hidden="true">🥾</span>
-          <span data-i18n="sponsors.slot.yourLogo">YOUR LOGO</span>
-        </div>
+
       </div>
       <a class="sponsor-cta-card"
          href="mailto:sponsors@tripdialed.com?subject=Sponsorship%20Inquiry%20%E2%80%93%20Trip%20Dialed&amp;body=Hi%20Trip%20Dialed%20team%2C%0A%0AWe%27re%20interested%20in%20a%20sponsor%20placement%20on%20your%20landing%20page.%0A%0ACompany%3A%0AName%3A%0AWebsite%3A%0A%0AThanks%21"
@@ -2803,7 +2797,7 @@
         'hero.stat1.num': '21',
         'hero.stat1.label': 'free plugins',
         'hero.stat2.num': '3',
-        'hero.stat2.label': 'API keys required',
+        'hero.stat2.label': 'free API keys',
         'hero.stat3.num': '2',
         'hero.stat3.label': 'free modes',
         'hero.stat4.num': '100%',
@@ -3010,7 +3004,7 @@
         'hero.stat1.num': '21',
         'hero.stat1.label': 'plugins gratis',
         'hero.stat2.num': '3',
-        'hero.stat2.label': 'claves API requeridas',
+        'hero.stat2.label': 'claves API gratis',
         'hero.stat3.num': '2',
         'hero.stat3.label': 'modos gratis',
         'hero.stat4.num': '100%',
@@ -3292,6 +3286,32 @@
       }
     })();
   </script>
+  <script>
+    (function setupScreenshotLightbox() {
+      var lb = document.createElement('div');
+      lb.className = 'screenshot-lightbox';
+      lb.innerHTML = '<img alt="">';
+      document.body.appendChild(lb);
+      var lbImg = lb.querySelector('img');
+      document.querySelectorAll('.screenshot-tile img').forEach(function (img) {
+        img.style.cursor = 'zoom-in';
+        img.addEventListener('click', function () {
+          lbImg.src = img.src;
+          lbImg.alt = img.alt || '';
+          lb.classList.add('active');
+        });
+      });
+      lb.addEventListener('click', function () { lb.classList.remove('active'); });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') lb.classList.remove('active');
+      });
+    })();
+  </script>
+  <style>
+    .screenshot-lightbox { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center; padding: 24px; cursor: zoom-out; }
+    .screenshot-lightbox.active { display: flex; }
+    .screenshot-lightbox img { max-width: 90vw; max-height: 90vh; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+  </style>
   <noscript>
     <div class="noscript-banner">Trip Dialed needs JavaScript for the locale switcher + interactive features. Without it, the page renders in English by default.</div>
   </noscript>
