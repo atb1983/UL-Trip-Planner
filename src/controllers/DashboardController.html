@@ -285,21 +285,21 @@ window.addEventListener('load', function() {
     try {
       const b = document.createElement('div');
       b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#ffdd00;color:#1a1a1a;padding:10px 16px;text-align:center;font-weight:700;';
-      b.textContent = 'A new version of Trip Dialed is available. Reloading...';
+      b.textContent = 'A new version of Trip Dialed is available.';
       document.body.appendChild(b);
     } catch (e) { /* ignore */ }
 
-    // Delegate to globalHardReset() (SystemController.html) — shared cache-
-    // clearing logic: localStorage, sessionStorage, IndexedDB, service workers,
-    // Cache API, then location.reload(true).
-    if (typeof globalHardReset === 'function') {
-      globalHardReset();
-    } else {
-      // Fallback if SystemController hasn't loaded yet (race condition safety).
-      localStorage.clear();
-      sessionStorage.clear();
-      setTimeout(function () { location.reload(true); }, 1500);
-    }
+    // Do NOT auto-reload: a silent reload while the user is working loses
+    // unsaved input. Show a manual reload banner instead (see Login page).
+    const reloadBtn = document.createElement('button');
+    reloadBtn.type = 'button';
+    reloadBtn.textContent = 'Reload now';
+    reloadBtn.style.cssText = 'margin-left:12px;background:#1a1a1a;color:#ffdd00;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;';
+    reloadBtn.addEventListener('click', function () {
+      if (typeof globalHardReset === 'function') globalHardReset();
+      else location.reload(true);
+    });
+    try { b.appendChild(reloadBtn); } catch (e) { /* ignore */ }
     return;
   }
   localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
