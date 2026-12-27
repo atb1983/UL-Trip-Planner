@@ -1402,6 +1402,17 @@ export class InspectorSlot {
     const existing = c.querySelector('[data-subpanel="' + panelId + '"]');
     if (existing) return existing;
 
+    // `standalone` — the sub-panel IS the inspector's only content (e.g. the
+    // "Add API key" deep link). Open the inspector chrome without mounting a
+    // base sheet behind it, and close the inspector when the sub-panel closes.
+    const standalone = opts.standalone === true;
+    let openedStandalone = false;
+    if (standalone && !this.isOpen) {
+      try {
+        if (typeof this.open === 'function') { this.open(); openedStandalone = true; }
+      } catch (_) { /* best-effort */ }
+    }
+
     // Canonical display names for sub-panel heads whose panelId prettifies
     // to a legacy/internal name. User request: the Theme config sub-panel
     // must read "Theme", not "Color tint" (matches the Preferences tile).
@@ -1458,7 +1469,10 @@ export class InspectorSlot {
       // A sub-panel that arrived as the WHOLE sheet's purpose (a tapped event
       // handed over from a card) takes the sheet with it: after it, there is
       // nothing for the user to be looking at but the panel they came from.
-      if (opts.closeParent) {
+      // A standalone sub-panel opened the inspector itself, so it closes it.
+      if (openedStandalone) {
+        try { if (typeof this.close === 'function') this.close(); } catch (_) { /* best-effort */ }
+      } else if (opts.closeParent) {
         try { if (typeof this.close === 'function') this.close(); } catch (_) { /* best-effort */ }
       }
     };

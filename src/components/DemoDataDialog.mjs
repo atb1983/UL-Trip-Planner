@@ -110,18 +110,19 @@
     opts = opts || {};
     providerKey = String(providerKey || 'openweather');
     var inspector = (typeof window !== 'undefined' && window.globalRightInspector) ? window.globalRightInspector : null;
-    if (inspector && typeof inspector.mountPanel === 'function') {
-      try { inspector.mountPanel('preferences', { section: 'sec-apikeys' }); } catch (_) {}
-      if (typeof inspector.openSubPanel === 'function') {
-        try {
-          inspector.openSubPanel('api-keys', {
-            title: 'API Keys',
-            icon: '🔑',
-            props: { focusKey: providerKey }
-          });
-          return;
-        } catch (_) { /* fall through to the modal fallback */ }
-      }
+    if (inspector && typeof inspector.openSubPanel === 'function') {
+      // Open the API Keys config as a STANDALONE sub-panel: no Preferences
+      // sheet mounted behind it (user request: the key panel should show in
+      // isolation, not over the full Preferences panel).
+      try {
+        inspector.openSubPanel('api-keys', {
+          title: 'API Keys',
+          icon: '🔑',
+          props: { focusKey: providerKey },
+          standalone: true
+        });
+        return;
+      } catch (_) { /* fall through to the modal fallback */ }
     }
     try {
       if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {

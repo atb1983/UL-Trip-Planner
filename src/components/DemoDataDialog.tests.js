@@ -175,11 +175,13 @@ async function runTests() {
     return new Promise((resolve) => {
       setTimeout(() => {
         t.assert(closed === 1, 'dialog closed before opening the config');
-        t.assert(calls.some((c) => c.type === 'mount' && c.id === 'preferences' && c.props.section === 'sec-apikeys'),
-          'Add API key mounts Preferences at the API Keys section');
+        t.assert(!calls.some((c) => c.type === 'mount' && c.id === 'preferences'),
+          'Add API key does not mount the Preferences sheet behind the key panel');
         const sub = calls.find((c) => c.type === 'sub' && c.id === 'api-keys');
         t.assert(sub && sub.opts && sub.opts.props && sub.opts.props.focusKey === 'openweather',
           'Add API key focuses the OpenWeather key config');
+        t.assert(sub && sub.opts && sub.opts.standalone === true,
+          'Add API key opens the key panel standalone (no base sheet behind)');
         resolve();
       }, 100);
     });
@@ -263,11 +265,13 @@ async function runTests() {
     const sb = buildSandbox({ globalRightInspector: inspector });
     vm.runInContext(stripEsm(MODULE_SRC), sb.sandbox);
     sb.sandbox.window.DemoDataDialog.openApiKeyConfig('openweather');
-    t.assert(calls.some((c) => c.type === 'mount' && c.id === 'preferences' && c.props.section === 'sec-apikeys'),
-      'Preferences panel mounted at the API Keys section');
+    t.assert(!calls.some((c) => c.type === 'mount' && c.id === 'preferences'),
+      'Preferences panel is not mounted behind the API keys sub-panel');
     const sub = calls.find((c) => c.type === 'sub' && c.id === 'api-keys');
     t.assert(sub && sub.opts && sub.opts.props && sub.opts.props.focusKey === 'openweather',
       'api-keys sub-panel focused on the OpenWeather provider');
+    t.assert(sub && sub.opts && sub.opts.standalone === true,
+      'api-keys sub-panel opens standalone');
   });
 
   await tester.group('openApiKeyConfig: modal fallback when no right inspector', (t) => {
