@@ -94,9 +94,9 @@
 .tint-combo-preview[data-combo-render="flat"] .tint-combo-card-btn,
 .tint-combo-preview[data-combo-render="flat"] .tint-combo-card-chip,
 .tint-combo-preview[data-combo-render="flat"] .tint-combo-line { background-image: none; box-shadow: none; }
-.tint-combo-preview[data-combo-render="flat"] .tint-combo-card { border-radius: 8px; box-shadow: none; }
-.tint-combo-preview[data-combo-render="flat"] .tint-combo-card-chip { background: #1f2937; color: #94a3b8; }
-.tint-combo-preview[data-combo-render="flat"] .tint-combo-line { background: #334155; }
+.tint-combo-preview[data-combo-render="flat"] .tint-combo-card { border-radius: 8px; box-shadow: none; background: var(--card, #111a2e); }
+.tint-combo-preview[data-combo-render="flat"] .tint-combo-card-chip { background: var(--surface, rgba(255,255,255,0.05)); color: var(--text-secondary, #94a3b8); }
+.tint-combo-preview[data-combo-render="flat"] .tint-combo-line { background: var(--border-strong, rgba(255,255,255,0.12)); }
 .tint-combo-preview[data-combo-render="flat"] .tint-combo-line-accent { background: var(--accent, #06b6d4); opacity: 0.7; }
 .tint-combo-preview[data-combo-render="flat"] .tint-combo-card-btn { box-shadow: none; }
 
@@ -316,6 +316,10 @@ html[data-render-mode="flat"] {
   --shadow-md: none;
   --shadow-lg: none;
   --shadow: none;
+  /* The tokens the components actually read (previously missed, so anything
+     on --shadow-card / --shadow-hover kept its drop shadow in flat mode). */
+  --shadow-card: none;
+  --shadow-hover: none;
 }
 
 /* Flat Minimal: no gradients on components/widgets/cards, low color (accent only). */
@@ -376,7 +380,7 @@ html[data-render-mode="flat"] #shell-inspector .rail-sheet-panel,
 html[data-render-mode="flat"] #shell-inspector .insp-subpanel-panel,
 html[data-render-mode="flat"] .rail-sheet-panel,
 html[data-render-mode="flat"] .insp-subpanel-panel {
-  background-color: rgba(15, 20, 30, 0.96) !important;
+  background-color: var(--surface-2, #0f1624) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -385,13 +389,13 @@ html[data-render-mode="flat"] .hnp-card,
 html[data-render-mode="flat"] .hnp-panel,
 html[data-render-mode="flat"] .hnp-hero,
 html[data-render-mode="flat"] .hnp-section {
-  background-color: rgba(24, 30, 42, 0.96) !important;
+  background-color: var(--card, #111a2e) !important;
 }
 
 /* Consistent widget surfaces: neutral body, keep category color on the top line. */
 html[data-render-mode="flat"] .widget,
 html[data-render-mode="flat"] .mini-widget {
-  background-color: #171d2a !important;
+  background-color: var(--card, #111a2e) !important;
   background-image: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -405,10 +409,10 @@ html[data-render-mode="flat"] .mini-widget::before {
 
 /* Flat hero backgrounds (keep content readable, no gradient washes). */
 html[data-render-mode="flat"] [class*="hero"] {
-  background-color: #171d2a !important;
+  background-color: var(--card, #111a2e) !important;
   background-image: none !important;
   box-shadow: none !important;
-  border-color: rgba(148, 163, 184, 0.22) !important;
+  border-color: var(--border-strong, rgba(148, 163, 184, 0.22)) !important;
 }
 html[data-render-mode="flat"] [class*="hero"]::before,
 html[data-render-mode="flat"] [class*="hero"]::after {
@@ -435,7 +439,7 @@ html[data-render-mode="flat"] .rail-sheet-panel,
 html[data-render-mode="flat"] .insp-subpanel-panel,
 html[data-render-mode="flat"] .shell-panel,
 html[data-render-mode="flat"] .panel {
-  background-color: rgba(15, 20, 30, 0.96) !important;
+  background-color: var(--surface-2, #0f1624) !important;
 }
 
 /* Flat Minimal: flatten gradients/shadows inside all panel + modal content. */
@@ -480,7 +484,50 @@ html[data-render-mode="flat"] .tripdesigner-view [class^="td-"],
 html[data-render-mode="flat"] .tripdesigner-view [class*=" td-"],
 html[data-render-mode="flat"] [class^="at-"],
 html[data-render-mode="flat"] [class*=" at-"] {
-  border-color: rgba(148, 163, 184, 0.22) !important;
+  border-color: var(--border-strong, rgba(148, 163, 184, 0.22)) !important;
+}
+
+/* ── Flat Minimal finish ──────────────────────────────────────────────
+   Solid chrome and calm hover. The flat mode strips shadows, so the shared
+   hover lift (translateY) and the translucent gradient bars would leave it
+   looking half-finished: the bars are made solid from the active tint's
+   --surface-2 and hover becomes a border change with no movement. */
+html[data-render-mode="flat"] #shell-topbar,
+html[data-render-mode="flat"] #shell-footer,
+html[data-render-mode="flat"] #shell-rail {
+  background: var(--surface-2, #0f1624) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.12)) !important;
+}
+html[data-render-mode="flat"] #shell-topbar {
+  border-bottom: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12)) !important;
+}
+html[data-render-mode="flat"] #shell-footer {
+  border-top: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12)) !important;
+}
+html[data-render-mode="flat"] button:hover,
+html[data-render-mode="flat"] .ul-cta:hover,
+html[data-render-mode="flat"] .panel-btn:hover,
+html[data-render-mode="flat"] .tint-pill-btn:hover,
+html[data-render-mode="flat"] .card:hover,
+html[data-render-mode="flat"] .widget:hover {
+  transform: none !important;
+}
+html[data-render-mode="flat"] .widget:hover,
+html[data-render-mode="flat"] .mini-widget:hover,
+html[data-render-mode="flat"] .card:hover {
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.18)) !important;
+}
+/* Flat lets the open panel read as the top layer without shadows: lift its
+   border instead of its shadow when it is the active sheet. */
+html[data-render-mode="flat"] .rail-sheet-panel:focus-within,
+html[data-render-mode="flat"] .insp-subpanel-panel:focus-within,
+html[data-render-mode="flat"] .modal:focus-within,
+html[data-render-mode="flat"] .dialog:focus-within {
+  border-color: var(--accent, #06b6d4) !important;
 }
 
 /* SVG Backdrop Container */

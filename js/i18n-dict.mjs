@@ -1994,7 +1994,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.colorTint.render.retro': 'Retro TV',
     'preferences.colorTint.render.retro.desc': 'Warm VHS-era glow',
     'preferences.colorTint.render.flat': 'Flat Minimal',
-    'preferences.colorTint.render.flat.desc': 'No gradients, low color',
+    'preferences.colorTint.render.flat.desc': 'Flat surfaces, one accent',
     // Render pill mini-preview copy
     'preferences.colorTint.preview.render.demo.optimize': 'OPTIMIZE',
     'preferences.colorTint.preview.render.demo.start': '[START]',
@@ -16246,7 +16246,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.colorTint.render.retro': 'TV retro',
     'preferences.colorTint.render.retro.desc': 'Resplandor cálido de la era VHS',
     'preferences.colorTint.render.flat': 'Plano mínimo',
-    'preferences.colorTint.render.flat.desc': 'Sin degradados, poco color',
+    'preferences.colorTint.render.flat.desc': 'Superficies planas, un solo acento',
     // Texto de las mini-vistas previas de renderizado
     'preferences.colorTint.preview.render.demo.optimize': 'OPTIMIZAR',
     'preferences.colorTint.preview.render.demo.start': '[INICIAR]',
