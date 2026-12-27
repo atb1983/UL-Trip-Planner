@@ -24,7 +24,7 @@
 export const TIPS = [
   {
     emoji: '👑', key: 'upgradePro',
-    title: 'Go Pro — unlock the full toolbox',
+    title: 'Go Advanced — turn on more tools',
     body: 'Advanced unlocks celestial outlook, near events, the in-app map, notifications and more. Switch anytime in Preferences → Plan.',
     actionLabel: 'Explore Advanced',
     actionSection: 'general',

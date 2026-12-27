@@ -543,7 +543,7 @@
       }).join('');
 
       var nav = '<nav class="pref-quick-jump" aria-label="' + _t('preferences.quickjump.aria', 'Quick jump') + '"><div class="pref-quick-jump-track">' + chipsHtml + '</div></nav>';
-      var tierPill = '<span class="pref-tier-pill pref-tier-pill-' + currentTier + '">' + _t('preferences.upsell.tier.label', 'Current plan') + ': ' + (currentTier === 'pro' ? _t('preferences.tier.pro', 'Pro') : _t('preferences.tier.basic', 'Basic')) + '</span>';
+      var tierPill = '<span class="pref-tier-pill pref-tier-pill-' + currentTier + '">' + _t('preferences.upsell.tier.label', 'Current plan') + ': ' + (currentTier === 'pro' ? _t('preferences.tier.pro', 'Advanced') : _t('preferences.tier.basic', 'Simple')) + '</span>';
       var tierCopy = _t('preferences.upsell.tier.globalLine', '');
       // The microcopy line is omitted rather than left empty — an empty
       // <p> would still reserve a gap in the tier card.
@@ -561,15 +561,15 @@
     var COPY = {
       plugins: {
         emoji: '\ud83e\uddf9',
-        title: opts.headline || _t('preferences.upsell.plugins.title', 'UNLOCK EXTENSIONS'),
-        body: opts.body || _t('preferences.upsell.plugins.body', 'Switch to Pro User Mode to enable advanced workflow extensions for mapping, gear, and space.'),
+        title: opts.headline || _t('preferences.upsell.plugins.title', 'EXTRA PLUGINS'),
+        body: opts.body || _t('preferences.upsell.plugins.body', 'Switch to Advanced to enable extra extensions for mapping, gear, and space.'),
         id: 'sec-plugins', dataSection: 'plugins'
       }
     };
     var c = COPY[featureKey];
     if (!c) return '';
 
-    var ctaLabel = opts.ctaLabel || _t('preferences.upsell.cta', '\u26a1 UPGRADE TO PRO');
+    var ctaLabel = opts.ctaLabel || _t('preferences.upsell.cta', 'Switch to Advanced');
 
     return ''
       + '<div class="pref-section pref-upsell-strip" id="' + c.id + '" data-section="' + c.dataSection + '" '
