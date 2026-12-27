@@ -3687,7 +3687,7 @@
        card. Keep enough top padding so the ✓ selection badge isn't clipped. */
     max-height: 92px;
     opacity: 1;
-    transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.28s ease, margin 0.3s ease;
+    transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.28s ease, filter 0.2s ease, margin 0.3s ease;
     /* Vertically center the cards in the row — the legacy `_forms.css`
        margin/width leaks otherwise push them down and stretch them to
        equal widths (AGENTS.md §5.2). */
@@ -3696,6 +3696,14 @@
        isn't clipped by the scroll container. */
     padding-top: 10px;
     padding-bottom: 2px;
+  }
+  /* No starting point chosen yet: dim the preset row a little so "— Not set"
+     reads at a glance. Tapping anywhere in the row clears it immediately
+     (tdDismissPresetDim in presets.mjs wires pointerdown/click/focusin).
+     :not(.collapsed) keeps the collapse opacity rule in charge when shut. */
+  .presets-banner.td-presets-unset:not(.collapsed) .td-presets {
+    opacity: 0.5;
+    filter: saturate(0.7);
   }
 
   .presets-banner .td-presets::-webkit-scrollbar {
@@ -5564,6 +5572,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .td-gate-hint { animation: none; transition-duration: 0.01ms !important; }
+    .presets-banner .td-presets { transition: none; }
     .presets-banner.td-presets-attention {
       animation: none;
     }

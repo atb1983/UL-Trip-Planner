@@ -57,6 +57,9 @@ globalThis.tdShowPickedPreset = function tdShowPickedPreset(canvasEl, label) {
     el.setAttribute('hidden', '');
     el.textContent = '';
     el.classList.remove('td-preset-picked-pop');
+    // Back to "not set": re-arm the dim on the preset row.
+    var banner = canvasEl.querySelector('#td-presets-banner');
+    if (banner) banner._tdPresetDimDismissed = false;
     tdRefreshPresetHeader(canvasEl);
     return;
   }
@@ -106,7 +109,26 @@ globalThis.tdRefreshPresetHeader = function tdRefreshPresetHeader(canvasEl) {
       : !!picked.textContent;
     if (!hasPick) notset.removeAttribute('hidden');
     else notset.setAttribute('hidden', '');
+    // While no preset is set, dim the preset row a little. Tapping the row
+    // clears it (tdDismissPresetDim) and a pick removes it for good.
+    var banner = canvasEl.querySelector('#td-presets-banner');
+    if (banner && banner.classList) {
+      if (!hasPick) {
+        banner.classList.toggle('td-presets-unset', !banner._tdPresetDimDismissed);
+      } else {
+        banner.classList.remove('td-presets-unset');
+        banner._tdPresetDimDismissed = false;
+      }
+    }
   } catch (_) { /* best-effort header badge — never block the banner */ }
+};
+
+globalThis.tdDismissPresetDim = function tdDismissPresetDim(canvasEl) {
+  if (!canvasEl) return;
+  var banner = canvasEl.querySelector('#td-presets-banner');
+  if (!banner || !banner.classList) return;
+  banner._tdPresetDimDismissed = true;
+  banner.classList.remove('td-presets-unset');
 };
 
 globalThis.tdSetPresetsBanner = function tdSetPresetsBanner(canvasEl, collapsed) {

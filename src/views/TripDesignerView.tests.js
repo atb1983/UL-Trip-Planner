@@ -7335,6 +7335,39 @@ async function runTests() {
     t.assert(!banner.classList.contains('collapsed'), 'bare card chrome tap re-expands the banner');
   });
 
+  // Presets "not set" dim (user request): while no quick preset is set, the
+  // preset row is dimmed a little; one tap on the row clears the dim at once,
+  // and Reset (not set again) re-arms it.
+  await tester.group('Presets banner: dimmed while no preset is set, tap clears the dim', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+
+    t.assert(/\.presets-banner\.td-presets-unset:not\(\.collapsed\) \.td-presets\s*\{[^}]*opacity: 0\.5/.test(htmlSrc),
+      'CSS dims the preset row while no preset is set');
+
+    const banner = sb.canvas.querySelector('#td-presets-banner');
+    const row = sb.canvas.querySelector('#td-presets');
+    const notset = sb.canvas.querySelector('#td-preset-notset');
+    t.assert(notset && notset.getAttribute('hidden') === null
+      && banner.classList.contains('td-presets-unset'),
+      'no preset set: the banner carries the unset dim class');
+
+    (row._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(!banner.classList.contains('td-presets-unset'),
+      'tapping the dimmed preset row removes the dim');
+
+    sb.sandbox.tdShowPickedPreset(sb.canvas, null);
+    t.assert(banner.classList.contains('td-presets-unset'),
+      'back to not-set (Reset) re-arms the dim');
+
+    sb.sandbox.tdShowPickedPreset(sb.canvas, 'Hike');
+    t.assert(!banner.classList.contains('td-presets-unset'),
+      'picking a preset clears the dim');
+  });
+
   // ─── Theme adaptivity: the designer surface follows the selected color
   // tint (html[data-color-tint]). The --td-* token layer derives from the
   // per-tint tokens and every brand wash is a color-mix of those tokens,

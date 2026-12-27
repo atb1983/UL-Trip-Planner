@@ -742,6 +742,19 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
         tdTogglePresetsBanner(canvasEl);
       });
     }
+    // Tapping the dimmed preset row (or tabbing into it) clears the unset dim
+    // at once. The listener does not block the click, so tapping a preset
+    // still picks it.
+    var presetRow = canvasEl.querySelector('#td-presets');
+    if (presetRow && !presetRow.__tdDimWired) {
+      presetRow.__tdDimWired = true;
+      var clearPresetDim = function () {
+        if (typeof tdDismissPresetDim === 'function') tdDismissPresetDim(canvasEl);
+      };
+      presetRow.addEventListener('pointerdown', clearPresetDim);
+      presetRow.addEventListener('click', clearPresetDim);
+      presetRow.addEventListener('focusin', clearPresetDim);
+    }
 
     // The banner: a persisted collapsed preference is a RESTORE, so only a
     // mount with work behind it may read it. "Work" here is the explicit
