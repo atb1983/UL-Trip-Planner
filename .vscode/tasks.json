@@ -177,23 +177,6 @@
       }
     },
     {
-      "label": "Android: Build + Upload Firebase",
-      "type": "shell",
-      "command": "npm run apk:full && npm run upload:android:firebase",
-      "options": {
-        "cwd": "${workspaceFolder}/mobile"
-      },
-      "problemMatcher": [],
-      "presentation": {
-        "echo": true,
-        "reveal": "always",
-        "focus": false,
-        "panel": "shared",
-        "showReuseMessage": true,
-        "clear": false
-      }
-    },
-    {
       "label": "Android: Build + Upload GitHub",
       "type": "shell",
       "command": "npm run upload:android:github",

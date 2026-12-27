@@ -22,8 +22,6 @@
     "bundle:release": "bash scripts/build-apk.sh bundleRelease",
     "bundle:release:full": "npm run build:web && npx cap sync android && bash scripts/build-apk.sh bundleRelease",
     "android:version": "bash scripts/android-version.sh",
-    "upload:android:firebase": "bash scripts/upload-android-firebase.sh",
-    "upload:android:firebase:fastlane": "bundle exec fastlane android firebase",
     "upload:android:github": "bash scripts/upload-android-github.sh release",
     "upload:android:github:debug": "bash scripts/upload-android-github.sh debug",
     "upload:android:internal": "bash scripts/upload-android-internal.sh",
