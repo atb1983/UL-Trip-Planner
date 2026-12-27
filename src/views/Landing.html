@@ -1484,48 +1484,48 @@
     }
     .plugin-line {
       display: grid;
-      grid-template-columns: auto auto 1fr;
-      gap: 0 12px;
-      align-items: baseline;
-      padding: 10px 0;
+      grid-template-columns: auto 1fr auto;
+      grid-template-areas: "icon name tier" "desc desc desc";
+      gap: 6px 12px;
+      align-items: center;
+      padding: 12px 4px;
       border-bottom: 1px solid var(--border);
       line-height: 1.4;
+      transition: background-color 0.15s ease;
     }
+    .plugin-line:hover { background-color: rgba(17, 25, 40, 0.35); }
     .plugin-line:last-child { border-bottom: none; }
-    .plugin-line-icon { align-self: center; font-size: 18px; }
-    .plugin-line-name { font-weight: 700; color: var(--text); font-size: 14px; }
+    .plugin-line-icon { grid-area: icon; align-self: center; font-size: 20px; }
+    .plugin-line-name { grid-area: name; font-weight: 700; color: var(--text); font-size: 14px; }
     .plugin-line-tier {
-      font-size: 8px;
+      grid-area: tier;
+      font-size: 9px;
       font-weight: 800;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.6px;
       text-transform: uppercase;
-      padding: 2px 6px;
-      border-radius: 3px;
+      padding: 3px 8px;
+      border-radius: 4px;
       align-self: center;
-      /* The tier sits in a shared `auto` grid track, so by default EVERY
-         badge stretches to the column width (PRO inherits BASIC's width).
-         Size each pill to its own label instead. */
+      justify-self: end;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      justify-self: start;
       width: fit-content;
       max-width: max-content;
-      flex: 0 0 auto;
       white-space: nowrap;
     }
     .plugin-line-tier.basic { background: rgba(46, 204, 113, 0.15); color: #2ecc71; }
     .plugin-line-tier.pro { background: rgba(241, 196, 15, 0.15); color: #f1c40f; }
     .plugin-line-desc {
-      grid-column: 3;
+      grid-area: desc;
       font-size: 13px;
       color: var(--text-secondary);
+      line-height: 1.5;
+      padding-left: 32px;
     }
-    /* When the name + tier sit on one line and the desc wraps below, keep
-       the desc aligned under the name column on narrow screens. */
     @media (max-width: 560px) {
-      .plugin-line { grid-template-columns: auto 1fr auto; }
-      .plugin-line-desc { grid-column: 2 / -1; }
+      .plugin-line { grid-template-columns: auto 1fr auto; grid-template-areas: "icon name tier" "desc desc desc"; }
+      .plugin-line-desc { padding-left: 0; }
     }
     /* ── Buy Me a Coffee strip ── */
     .bmc-strip {
