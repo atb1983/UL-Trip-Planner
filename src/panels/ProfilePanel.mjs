@@ -60,6 +60,7 @@
       isPro: false,
       isDeveloper: false,
       email: '',
+      authType: 'local',
       fivekVerdeRunnerId: '',
       fivekVerdeLinkedAt: null,
       bio: '',
@@ -96,6 +97,7 @@
         out.isPro = !!(src.isPro || src.tier === 'pro');
         out.isDeveloper = !!src.isDeveloper;
         if (src.email) out.email = String(src.email);
+        if (src.authType) out.authType = String(src.authType);
         if (src.fivekVerdeRunnerId) out.fivekVerdeRunnerId = String(src.fivekVerdeRunnerId);
         if (src.fivekVerdeLinkedAt) out.fivekVerdeLinkedAt = src.fivekVerdeLinkedAt;
       }
@@ -366,7 +368,13 @@
       + '</div>'
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.email', 'Email') + '</span><span class="prof-field-value">' + _esc(p.email) + '</span></div>'
       + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.weight', 'Weight') + '</span><span class="prof-field-value">' + _esc(_formatProfileWeight(p.weight)) + '</span></div>'
-      + '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.password', 'Password') + '</span><span class="prof-field-value"><span class="prof-pw-dots">••••••••</span><span class="prof-pill prof-pill--success">' + _t('panel.profile.secure', 'Secure') + '</span><button class="prof-pill prof-pill--accent" id="profile-change-pw-trigger" type="button">' + _t('panel.profile.change', 'Change') + '</button></span></div>'
+      + (function () {
+        var is5kOnly = p.authType === 'fivek_verde' && !p.email;
+        if (is5kOnly) {
+          return '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.password', 'Password') + '</span><span class="prof-field-value"><span class="prof-pill">Solo 5K</span><span class="prof-link-desc" style="margin-left:8px">Añade email/contraseña para más opciones de acceso.</span></span></div>';
+        }
+        return '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.password', 'Password') + '</span><span class="prof-field-value"><span class="prof-pw-dots">••••••••</span><span class="prof-pill prof-pill--success">' + _t('panel.profile.secure', 'Secure') + '</span><button class="prof-pill prof-pill--accent" id="profile-change-pw-trigger" type="button">' + _t('panel.profile.change', 'Change') + '</button></span></div>';
+      })()
       + '<div class="prof-field" id="prof-fivek-row"><span class="prof-field-label">5K La Vuelta Verde</span><span class="prof-field-value"><span id="prof-fivek-status">' + (p.fivekVerdeRunnerId ? ('<span class="prof-pill prof-pill--success">Vinculada @' + _esc(p.fivekVerdeRunnerId) + '</span>') : '<span class="prof-pill">No vinculada</span>') + '</span>' + (p.fivekVerdeRunnerId ? '<button class="prof-pill prof-pill--accent" id="profile-fivek-disconnect-btn" type="button">Desvincular</button>' : '<a class="prof-pill prof-pill--accent" id="profile-fivek-connect-btn" href="/api/auth/5kverde/start?mode=link&returnTo=/landing.html">Vincular</a>') + '</span></div>'
       + '</div>';
 
