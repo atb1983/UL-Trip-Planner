@@ -215,6 +215,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.insights.tripsLogged': '{n} trips logged',
     // D.9 PR-N — Hero Details toggle
     'dashboard.hero.toggle.details': 'Details',
+    'dashboard.empty.focus': 'No focus items configured.',
+    'dashboard.empty.secondary': 'No additional items configured.',
     'dashboard.empty.allHidden': 'No widgets are visible. Enable widgets in the Widgets panel to see them here.',
     'dashboard.empty.manage': '⚙ Manage Widgets',
     // PR-N — Custom activity labels (designer.what section)
@@ -14490,6 +14492,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.insights.tripsLogged': '{n} viajes registrados',
     // D.9 PR-N — Hero Details toggle
     'dashboard.hero.toggle.details': 'Detalles',
+    'dashboard.empty.focus': 'No hay elementos de enfoque configurados.',
+    'dashboard.empty.secondary': 'No hay elementos adicionales configurados.',
     'dashboard.empty.allHidden': 'No hay widgets visibles. Activa widgets en el panel Widgets para verlos aquí.',
     'dashboard.empty.manage': '⚙ Gestionar widgets',
     // PR-N — Custom activity labels (designer.what section)

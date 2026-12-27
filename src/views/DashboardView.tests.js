@@ -2536,6 +2536,12 @@ async function runTests() {
       'Focus empty-state copy present');
     t.assert(mjsSrc.indexOf('No additional items configured.') !== -1,
       'Everything-else empty-state copy present');
+    t.assert(mjsSrc.indexOf('data-i18n="dashboard.empty.focus"') !== -1 &&
+      mjsSrc.indexOf('data-i18n="dashboard.empty.secondary"') !== -1,
+      'section empty states carry i18n keys (not English-only)');
+    t.assert(mjsSrc.indexOf("td:view-widgets-mounted") !== -1 &&
+      mjsSrc.indexOf('_refreshDashboardCounts()') !== -1,
+      'section counts + empty states re-sync after async widgets mount');
     t.assert(!/dw-section dw-section-empty"/.test(mjsSrc),
       'secondary section no longer starts hidden (dw-section-empty class removed)');
     t.assert(htmlSrc.indexOf('.dw-section-empty-state[hidden]') !== -1,

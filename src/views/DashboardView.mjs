@@ -599,7 +599,7 @@ var WIDGET_GRID_TEMPLATE = `
          _syncDashboardSectionEmptyStates on arrange + filter changes. -->
     <div class="dw-section-empty-state" id="dw-focus-empty" hidden aria-hidden="true">
       <span class="dw-section-empty-ic" aria-hidden="true">🎯</span>
-      <span class="dw-section-empty-txt">No focus items configured.</span>
+      <span class="dw-section-empty-txt" data-i18n="dashboard.empty.focus">No focus items configured.</span>
     </div>
   </div>
   <!-- 📂 Everything else section -->
@@ -626,7 +626,7 @@ var WIDGET_GRID_TEMPLATE = `
     </div>
     <div class="dw-section-empty-state" id="dw-secondary-empty" hidden aria-hidden="true">
       <span class="dw-section-empty-ic" aria-hidden="true">📂</span>
-      <span class="dw-section-empty-txt">No additional items configured.</span>
+      <span class="dw-section-empty-txt" data-i18n="dashboard.empty.secondary">No additional items configured.</span>
     </div>
   </div>
 </div>
@@ -1117,11 +1117,47 @@ function _syncDashboardEmptyState(zoneEl, fCount, sCount) {
 // fCount / sCount are the visible-widget counts computed by the caller
 // (arrange or filter path) with the shared _slotHasVisibleWidget predicate
 // (mini/collapsed cards still count as visible).
+function _dwSectionEmptyText(key, fallback) {
+  try {
+    var dict = (typeof window !== 'undefined' && window.i18nDict) ? window.i18nDict : null;
+    var loc = (typeof detectLocale === 'function') ? detectLocale() : 'en';
+    if (dict && dict[key] && (dict[key][loc] || dict[key].en)) return dict[key][loc] || dict[key].en;
+  } catch (_) {}
+  return fallback;
+}
+
+// Re-read the visible-widget counts from the DOM and re-sync both section
+// counts and the empty-state messages. Ran after paint-first widgets mount
+// (td:view-widgets-mounted): at mount time the secondary grid is still empty
+// because those cards are queued for the next frame, so the initial count
+// read 0 and showed the empty state beside populated cards.
+function _refreshDashboardCounts() {
+  if (typeof document === 'undefined') return;
+  var focusGrid = document.getElementById('dw-focus-grid');
+  var secGrid = document.getElementById('dw-secondary-grid');
+  if (!focusGrid || !secGrid) return;
+  var fCount = 0, sCount = 0;
+  focusGrid.querySelectorAll('[data-widget-cat]').forEach(function (el) {
+    if (_slotHasVisibleWidget(el)) fCount++;
+  });
+  secGrid.querySelectorAll('[data-widget-cat]').forEach(function (el) {
+    if (_slotHasVisibleWidget(el)) sCount++;
+  });
+  var fc = document.getElementById('dw-focus-count');
+  if (fc) fc.textContent = String(fCount);
+  var sc = document.getElementById('dw-secondary-count');
+  if (sc) sc.textContent = String(sCount);
+  try { _syncDashboardEmptyState(document.getElementById('dashboard-widget-zone'), fCount, sCount); } catch (_) { /* best-effort */ }
+  try { _syncDashboardSectionEmptyStates(fCount, sCount); } catch (_) { /* best-effort */ }
+}
+
 function _syncDashboardSectionEmptyStates(fCount, sCount) {
   if (typeof document === 'undefined') return;
   var bothEmpty = fCount === 0 && sCount === 0;
   var focusEmpty = document.getElementById('dw-focus-empty');
   if (focusEmpty) {
+    var focusTxt = (typeof focusEmpty.querySelector === 'function') ? focusEmpty.querySelector('.dw-section-empty-txt') : null;
+    if (focusTxt) focusTxt.textContent = _dwSectionEmptyText('dashboard.empty.focus', 'No focus items configured.');
     var focusShown = fCount === 0 && !bothEmpty;
     if (focusShown) {
       focusEmpty.removeAttribute('hidden');
@@ -1133,6 +1169,8 @@ function _syncDashboardSectionEmptyStates(fCount, sCount) {
   }
   var secEmpty = document.getElementById('dw-secondary-empty');
   if (secEmpty) {
+    var secTxt = (typeof secEmpty.querySelector === 'function') ? secEmpty.querySelector('.dw-section-empty-txt') : null;
+    if (secTxt) secTxt.textContent = _dwSectionEmptyText('dashboard.empty.secondary', 'No additional items configured.');
     var secShown = sCount === 0 && !bothEmpty;
     if (secShown) {
       secEmpty.removeAttribute('hidden');
@@ -1501,6 +1539,14 @@ function globalArrangeDashboardWidgets() {
   } catch (_) { /* best-effort — never block arrange */ }
   // AT-37 parity: per-section empty states (Focus / Everything else).
   try { _syncDashboardSectionEmptyStates(fCount, sCount); } catch (_) { /* best-effort */ }
+  // Paint-first widgets mount on the next frame — re-count when they land so
+  // the counts and empty states never stay at the pre-mount "0".
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !document.__dwWidgetsMountedWired) {
+    document.__dwWidgetsMountedWired = true;
+    document.addEventListener('td:view-widgets-mounted', function () {
+      try { _refreshDashboardCounts(); } catch (_) { /* best-effort */ }
+    });
+  }
   // Apply persisted collapse state (after widgets are arranged).
   // P5.13 — also sync aria-expanded to the visual state. Without this,
   // the template's default aria-expanded="true" + P5.13's .collapsed class
@@ -1921,6 +1967,8 @@ if (typeof window !== 'undefined') {
   // AT-37 test hook — per-section empty-state sync (Focus / Everything
   // else) exposed for the same reason.
   window._syncDashboardSectionEmptyStates = _syncDashboardSectionEmptyStates;
+  // Re-count hook — run after paint-first widgets mount (async queue drain).
+  window._refreshDashboardCounts = _refreshDashboardCounts;
   // PR: custom widget order — test hook for the grid reorder helper.
   window._applyWidgetOrderToGrid = _applyWidgetOrderToGrid;
   window._promoteSecondaryInspiration = _promoteSecondaryInspiration;
