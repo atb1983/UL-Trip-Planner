@@ -713,16 +713,21 @@ async function staleWhileRevalidate(request, cacheName, budgetMs) {
       network,
       new Promise((resolve) => { timer = setTimeout(() => resolve(null), budget); }),
     ]);
+    const cacheable = (r) => !!(r && r.ok && !isHtmlContentType(r.headers.get('content-type')));
     if (res === null) {
       // Out of time: answer with what we can actually serve NOW. The late
       // response is still stored (when it is a real, ok answer), so the next
       // load of this asset is a cache hit rather than another 8 s wait.
-      network.then((late) => { if (late && late.ok) putQuietly(cache, request, late.clone()); }).catch(() => {});
+      network.then((late) => { if (cacheable(late)) putQuietly(cache, request, late.clone()); }).catch(() => {});
       if (hit) return hit;
       return new Response('', { status: 504, statusText: 'Asset timeout' });
     }
     if (res && res.ok) {
-      putQuietly(cache, request, res.clone());
+      // Never cache an HTML fallback as a script/style/asset. A missing module
+      // that the server answers with the SPA HTML (200 text/html) would
+      // otherwise be stored and served on every later load as JavaScript, which
+      // the browser rejects with NS_ERROR_CORRUPTED_CONTENT.
+      if (cacheable(res)) putQuietly(cache, request, res.clone());
       return res;
     }
     // Server outage/5xx: prefer a cached asset over an error page/body (a 503

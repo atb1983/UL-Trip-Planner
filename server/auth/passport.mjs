@@ -317,6 +317,9 @@ export function setupPassport(passport, { port = 3000, appBaseUrl = '', apiKeyCr
             isEmailVerified: true, // Google-authenticated emails are already verified
             apiKeys: defaultApiKeys,
           }).save();
+          // Signal a first-time Google account so the client clears any stale
+          // welcome flags from another account in this browser.
+          newUser._welcomeNewAccount = true;
           done(null, newUser);
         } catch (err) {
           done(err);

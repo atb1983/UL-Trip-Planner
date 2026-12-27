@@ -1122,8 +1122,9 @@
 <body data-theme="dark">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <div id="update-banner" role="status" aria-live="polite" style="display:none;position:fixed;top:0;left:0;right:0;z-index:99999;background:#ffdd00;color:#1a1a1a;padding:10px 16px;text-align:center;font-family:var(--font-body);font-weight:700;font-size:13px;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;">
-    <span>A new version of Trip Dialed is available.</span>
-    <button type="button" onclick="location.reload()" style="background:#1a1a1a;color:#ffdd00;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;">Reload now</button>
+    <span>A new version of Trip Dialed is ready.</span>
+    <button type="button" id="update-reload-btn" onclick="location.reload()" style="background:#1a1a1a;color:#ffdd00;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;">Refresh now</button>
+    <span style="font-weight:500;opacity:0.8;font-size:12px;">or press Alt+R</span>
   </div>
   <div class="starfield" aria-hidden="true"></div>
   <div class="auth-shell">
@@ -2381,7 +2382,15 @@
         const isDevHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname === '[::1]';
         if (savedVersion && savedVersion !== CLIENT_VERSION_ID && !isDevHost) {
           const banner = document.getElementById('update-banner');
-          if (banner) banner.style.display = 'flex';
+          if (banner) {
+            banner.style.display = 'flex';
+            document.addEventListener('keydown', function (e) {
+              if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'r') {
+                e.preventDefault();
+                location.reload();
+              }
+            });
+          }
           localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
         } else {
           localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);

@@ -172,6 +172,24 @@ async function handleFirstRun() {
     }
   }
 
+  // First-time Google signup: the OAuth callback redirects to /?welcome=1.
+  // Clear stale welcome flags left by another account in this browser so the
+  // first-run dialog still appears, then strip the query marker.
+  try {
+    var _welcomeParams = new URLSearchParams(location.search || '');
+    if (_welcomeParams.get('welcome') === '1') {
+      var _id = (typeof window.__userIdentity === 'object' && window.__userIdentity) ? window.__userIdentity : {};
+      var _em = _id.email || _id.username || '';
+      localStorage.removeItem('has_seen_welcome_message');
+      if (_em) localStorage.removeItem('has_seen_welcome_message_' + String(_em).replace(/[^a-zA-Z0-9@._-]/g, '_'));
+      localStorage.setItem('td_signed_in_once', 'true');
+      if (window.history && typeof window.history.replaceState === 'function') {
+        var _clean = location.pathname + (location.hash || '');
+        window.history.replaceState({}, '', _clean);
+      }
+    }
+  } catch (_) { /* best-effort */ }
+
   // USER REQUEST (2026-08): the MongoDB `user.preferences.has_seen_welcome_message`
   // flag is the AUTHORITATIVE "welcome shown" signal — it is written by the
   // wizard's completion paths (Onboarding_Welcome.html OK button +
