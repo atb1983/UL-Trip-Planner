@@ -438,6 +438,17 @@ input.location-input {
     .shared-modal-overlay[data-open="true"] {
       opacity: 1;
     }
+    /* The overlay is appended already-open (data-open="true"), so a plain
+       transition never runs on insert. A one-shot animation (backwards fill,
+       not forwards) gives the same calm entrance as the sheet without
+       blocking the close transition when data-open flips to false. */
+    .shared-modal-overlay:not(.panel) {
+      animation: td-smc-overlay-in 0.22s ease-out backwards;
+    }
+    @keyframes td-smc-overlay-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
     .shared-modal-card {
       position: relative;
       background: linear-gradient(135deg, #1a1f35 0%, #0f1225 100%);
@@ -469,6 +480,19 @@ input.location-input {
     .shared-modal-overlay[data-open="true"] .shared-modal-card {
       transform: scale(1);
       opacity: 1;
+    }
+    .shared-modal-overlay:not(.panel) .shared-modal-card {
+      animation: td-smc-card-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    @keyframes td-smc-card-in {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .shared-modal-overlay:not(.panel),
+      .shared-modal-overlay:not(.panel) .shared-modal-card {
+        animation: none;
+      }
     }
     /* Fullscreen mode — toggled via .fullscreen class on the overlay.
        Expands the card to viewport-fill so users can work with long

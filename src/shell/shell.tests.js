@@ -923,6 +923,64 @@ async function runTests() {
     t.assert(i._collapseTo === null, 'a drill-in keeps the pushed-from panel, not a card');
   });
 
+  // ─── 6b. InspectorSlot: heavy panel placeholder + deferred mount ─────
+  await tester.group('InspectorSlot: asyncMount opens a placeholder, then mounts next frame and cancels cleanly', (t) => {
+    const container = buildMockContainer('shell-inspector');
+    const body = {
+      _attrs: {},
+      innerHTML: '',
+      _classes: new Set(),
+      get classList() {
+        const set = this._classes;
+        return {
+          add: (...names) => names.forEach(n => set.add(n)),
+          remove: (...names) => names.forEach(n => set.delete(n)),
+          contains: (name) => set.has(name),
+        };
+      },
+      setAttribute(k, v) { this._attrs[k] = String(v); },
+      removeAttribute(k) { delete this._attrs[k]; },
+      querySelector() { return null; },
+    };
+    container.querySelector = (sel) => (sel === '.rail-sheet-body' ? body : null);
+    let rafCb = null;
+    let cancelled = 0;
+    const sb = buildSandbox({
+      document: buildMockDocument({ 'shell-inspector': container }),
+      window: {
+        requestAnimationFrame(fn) { rafCb = fn; return 7; },
+        cancelAnimationFrame() { cancelled += 1; },
+      },
+    });
+    vm.runInContext(combined, sb);
+    const { InspectorSlot } = sb;
+    const i = new InspectorSlot('shell-inspector');
+    let mounts = 0;
+    let unmounts = 0;
+    const panel = { mount() { mounts += 1; }, unmount() { unmounts += 1; }, asyncMount: true };
+
+    i._beginDeferredPanelMount('heavy', panel, body, null, container);
+    t.assert(body.innerHTML.indexOf('sheet-loading') !== -1, 'the sheet shows the subtle placeholder first');
+    t.assert(body._attrs['aria-busy'] === 'true', 'the body is marked busy while the heavy mount waits');
+    t.assert(i.isOpen === true && mounts === 0, 'the sheet is open and the panel has not mounted yet');
+
+    t.assert(typeof rafCb === 'function', 'mount is scheduled for the next animation frame');
+    rafCb();
+    t.assert(mounts === 1, 'the panel mounts once on that frame');
+    t.assert(!('aria-busy' in body._attrs), 'the busy marker clears when content arrives');
+    t.assert(body.classList.contains('sheet-panel-entered'), 'content gets the one-shot entrance fade');
+
+    // A second panel opened before the frame cancels the first mount and
+    // does not call unmount() on a panel that never mounted.
+    i._beginDeferredPanelMount('heavy-2', panel, body, null, container);
+    const staleCb = rafCb;
+    i.unmountCurrent();
+    t.assert(cancelled === 1 && i._deferredPanelFrame === null, 'teardown cancels the pending frame');
+    if (typeof staleCb === 'function') staleCb();
+    t.assert(mounts === 1 && unmounts === 0,
+      'the cancelled deferred panel never mounts or gets a bogus unmount call (got ' + mounts + '/' + unmounts + ')');
+  });
+
   // ─── 7. globalMountShell: ALWAYS mounts (P1.6 shell decommission) ─────
   await tester.group('globalMountShell: ALWAYS mounts (P1.6 — no flag check)', (t) => {
     // P1.6 SHELL DECOMMISSION: The feature flag system (P1.1–P1.4) is

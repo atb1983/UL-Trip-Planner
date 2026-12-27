@@ -679,7 +679,6 @@ function globalShowSharedModal(opts) {
       if (sibOverlay) _smcRefreshStackAffordances(sibOverlay, liveStack, topDoc);
     }
   } catch (_) { /* non-fatal */ }
-  mountNode.appendChild(overlay);
 
   // Phase 108 PR-N: autofocus + FocusTrap are BOTH gated off for
   // panel:true. Panels are in-flow page sections, not floating

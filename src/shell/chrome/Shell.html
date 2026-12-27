@@ -460,6 +460,40 @@
     border-color: rgba(255, 255, 255, 0.18);
   }
 
+  /* Deferred heavy-panel placeholder + one-shot content entrance. The
+     placeholder holds the drawer's layout while the panel's mount runs on
+     the next frame; the direct children then fade in together in place. */
+  .sheet-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px 16px;
+  }
+  .sheet-loading-bar,
+  .sheet-loading-card {
+    display: block;
+    border-radius: 8px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0.06) 100%);
+    background-size: 200% 100%;
+    animation: shell-sheet-shimmer 1.4s ease-in-out infinite;
+  }
+  .sheet-loading-bar { height: 12px; width: 100%; }
+  .sheet-loading-bar.is-title { height: 18px; width: 46%; }
+  .sheet-loading-bar.is-short { width: 68%; }
+  .sheet-loading-card { height: 86px; width: 100%; border-radius: 12px; }
+  .sheet-loading-card.is-tall { height: 140px; }
+  .rail-sheet-body.sheet-panel-entered > * {
+    animation: shell-sheet-content-in 0.24s ease-out both;
+  }
+  @keyframes shell-sheet-shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+  @keyframes shell-sheet-content-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
   .rail-sheet-body {
     flex: 1;
     overflow-y: auto;
@@ -580,6 +614,14 @@
     .rail-sheet-backdrop {
       transition: none !important;
     }
+
+    .sheet-loading-bar,
+    .sheet-loading-card,
+    .rail-sheet-body.sheet-panel-entered > *,
+    #shell-inspector .insp-subpanel-overlay,
+    #shell-inspector .insp-subpanel-overlay .insp-subpanel-panel {
+      animation: none !important;
+    }
   }
 
   /* ── Mobile/tablet inspector — PR-R4.1 ───────────────────────────
@@ -663,10 +705,20 @@
 
   #shell-inspector .insp-subpanel-overlay {
     transform: translateX(0);
+    animation: shell-subpanel-backdrop-in 0.22s ease-out both;
   }
 
   #shell-inspector .insp-subpanel-overlay .insp-subpanel-panel {
     transform: translateX(0);
+    animation: shell-subpanel-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @keyframes shell-subpanel-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes shell-subpanel-in {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
   }
 
   #shell-inspector .insp-subpanel-head {
