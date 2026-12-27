@@ -240,21 +240,21 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.title': 'TRIP HOME',
     'dashboard.subtext': 'Your next adventure, planned.',
     // Phase 53+53b forward-compat: textContent keys for Onboarding_Welcome.
-    'onboarding.welcome.basic.options.desc': 'Basic workspace will be configured and recommended gear will be automatically imported.',
+    'onboarding.welcome.basic.options.desc': 'Simple workspace will be configured and recommended gear will be automatically imported.',
     // Phase 53b forward-compat: Basic/Pro preset card keys for wizard + welcome-back.
-    'onboarding.welcome.basic.title': 'Basic Version',
+    'onboarding.welcome.basic.title': 'Simple Version',
     'onboarding.welcome.basic.desc': 'Simpler workspace with core plugins enabled: Activities, Insights, Travel Tips, and History.',
     'onboarding.welcome.basic.feature1': 'Activities & Insights',
     'onboarding.welcome.basic.feature2': 'Travel Tips & History',
     'onboarding.welcome.basic.feature3': 'Weather & Geolocation',
-    'onboarding.welcome.pro.title': 'Pro Version',
+    'onboarding.welcome.pro.title': 'Advanced Version',
     'onboarding.welcome.pro.desc': 'Full-featured workspace enabling all advanced plugins including Celestial, Lunar, and Packwizard.',
-    'onboarding.welcome.pro.feature1': 'Everything in Basic',
+    'onboarding.welcome.pro.feature1': 'Everything in Simple',
     'onboarding.welcome.pro.feature2': 'Celestial, Lunar & Sky',
     'onboarding.welcome.pro.feature3': 'Pack Wizard, Map & Gear Inventory',
     'onboarding.welcome.pro.feature4': 'Inspiration & Sponsors',
     'onboarding.welcome.cta.continue': 'Continue',
-    'onboarding.welcome.pro.options.desc': 'Choose how you want to initialize your gear repository for the Pro workspace preset:',
+    'onboarding.welcome.pro.options.desc': 'Choose how you want to initialize your gear repository for the Advanced workspace preset:',
     'onboarding.welcome.pro.options.importCta': 'Import Recommended Data',
     'onboarding.welcome.pro.options.scratchCta': 'Start with a Blank Database',
     'onboarding.import.title': 'Import Gear Closet',
@@ -9984,7 +9984,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tips.trailConditions.body': 'Verify trail status, snow levels, and recent reports before heading out.',
     'dashboard.widget.tips.trailConditions.title': 'Check Trail Conditions',
     'dashboard.widget.tips.upgradePro.action': 'Explore Pro',
-    'dashboard.widget.tips.upgradePro.body': 'Pro unlocks celestial outlook, Celestial Outlook, the in-app map, notifications and more.',
+    'dashboard.widget.tips.upgradePro.body': 'Advanced unlocks celestial outlook, Celestial Outlook, the in-app map, notifications and more.',
     'dashboard.widget.tips.upgradePro.title': 'Go Pro — get all the tools',
     'dashboard.upsell.firstTrip.title': 'First trip created — want more?',
     'dashboard.upsell.firstTrip.body': 'You’re off to a great start. Upgrade to Pro to unlock more tools, plugins, and planning features for your next trips.',
@@ -14517,19 +14517,19 @@ const TD_ATTR_BRIDGE_DICT = {
     // resolve-time once the textContent walker lands (the walker MUST
     // also read el.dataset.count / el.dataset.proCount — see the
     // COORDINATION CONTRACT comment at the top of TD_ATTR_BRIDGE_DICT).
-    'onboarding.welcome.basic.options.desc': 'Configura el espacio de trabajo básico e importa automáticamente el equipo recomendado.',
+    'onboarding.welcome.basic.options.desc': 'Configura el espacio de trabajo simple e importa automáticamente el equipo recomendado.',
     // Spanish translations of the 4 Basic/Pro preset card keys above.
-    'onboarding.welcome.basic.title': 'Versión básica',
+    'onboarding.welcome.basic.title': 'Versión simple',
     // "Insights" kept as English brand name (it's a plugin tile in
     // the app, not a generic word — see src/components/PluginsManager.html).
     'onboarding.welcome.basic.desc': 'Espacio simple con plugins principales: Actividades, Insights, Consejos de viaje e Historial.',
     'onboarding.welcome.basic.feature1': 'Actividades e Insights',
     'onboarding.welcome.basic.feature2': 'Consejos de viaje e Historial',
     'onboarding.welcome.basic.feature3': 'Clima y Geolocalización',
-    'onboarding.welcome.pro.title': 'Versión Pro',
+    'onboarding.welcome.pro.title': 'Versión avanzada',
     // "que habilitan" (plural) to agree with "los plugins avanzados".
     'onboarding.welcome.pro.desc': 'Todas las funciones con plugins avanzados: Celestial, Lunar y Packwizard.',
-    'onboarding.welcome.pro.feature1': 'Todo lo del Básico',
+    'onboarding.welcome.pro.feature1': 'Todo lo de Simple',
     'onboarding.welcome.pro.feature2': 'Celestial, Lunar y Sky',
     'onboarding.welcome.pro.feature3': 'Pack Wizard, Mapa e Inventario de Equipo',
     'onboarding.welcome.pro.feature4': 'Inspiración y Patrocinadores',
@@ -23495,7 +23495,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tips.trailConditions.body': 'Comprueba el estado del sendero, la nieve y los avisos recientes antes de salir.',
     'dashboard.widget.tips.trailConditions.title': 'Revisa las condiciones del sendero',
     'dashboard.widget.tips.upgradePro.action': 'Explorar Pro',
-    'dashboard.widget.tips.upgradePro.body': 'Pro desbloquea el outlook celestial, la Perspectiva Celeste, el mapa integrado, notificaciones y más.',
+    'dashboard.widget.tips.upgradePro.body': 'Advanced desbloquea el outlook celestial, la Perspectiva Celeste, el mapa integrado, notificaciones y más.',
     'dashboard.widget.tips.upgradePro.title': 'Pásate a Pro — accede a todas las herramientas',
     'dashboard.upsell.firstTrip.title': 'Primer viaje creado — ¿quieres más?',
     'dashboard.upsell.firstTrip.body': 'Has empezado muy bien. Pásate a Pro para desbloquear más herramientas, plugins y funciones de planificación para tus próximos viajes.',

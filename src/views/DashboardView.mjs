@@ -3782,7 +3782,7 @@ function _maybeShowFirstTripProUpsell() {
 
     var title = t('dashboard.upsell.firstTrip.title', 'First trip created — want more?');
     var body = t('dashboard.upsell.firstTrip.body', 'You’re off to a great start. Upgrade to Pro to unlock more tools, plugins, and planning features for your next trips.');
-    var cta = t('dashboard.upsell.firstTrip.cta', 'Change to PRO');
+    var cta = t('dashboard.upsell.firstTrip.cta', 'Change to ADVANCED');
     var later = t('dashboard.upsell.firstTrip.later', 'Maybe later');
     var _proBadge = '<span style="display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;background:rgba(167,139,250,0.18);border:1px solid rgba(167,139,250,0.45);color:#c4b5fd;font-weight:800;font-size:11px;letter-spacing:0.04em;vertical-align:baseline;">PRO</span>';
     var _safeBody = String(body).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\bPRO\b/g, _proBadge).replace(/\bPro\b/g, _proBadge);
