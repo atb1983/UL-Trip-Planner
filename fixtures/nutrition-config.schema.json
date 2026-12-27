@@ -151,6 +151,26 @@
       "properties": {
         "restWater": { "type": "number", "minimum": 0, "maximum": 10 },
         "restCal":   { "type": "number", "minimum": 0, "maximum": 10 },
+        "rer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kcalPerDayCoef", "exponent"],
+          "properties": {
+            "kcalPerDayCoef": { "type": "number", "minimum": 0, "maximum": 500 },
+            "exponent": { "type": "number", "minimum": 0, "maximum": 2 }
+          }
+        },
+        "activeFactor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["low", "standard", "aerobic"],
+          "properties": {
+            "low": { "type": "number", "minimum": 0, "maximum": 20 },
+            "standard": { "type": "number", "minimum": 0, "maximum": 20 },
+            "aerobic": { "type": "number", "minimum": 0, "maximum": 20 }
+          }
+        },
+        "waterMlPerKcal": { "type": "number", "minimum": 0, "maximum": 20 },
         "minAwakeDayMlPerKg": { "type": "number", "minimum": 0, "maximum": 200 },
         "minAwakeDayHours":   { "type": "number", "minimum": 0, "maximum": 24 },
         "stageFactors": {
