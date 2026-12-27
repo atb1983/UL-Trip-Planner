@@ -439,6 +439,10 @@
   color: var(--text-success);
 }
 
+/* Hidden while there is no key to verify (empty input + no saved key).
+   display:inline-flex on .api-cfg-btn would otherwise beat [hidden]. */
+.api-cfg-btn-verify[hidden] { display: none; }
+
 .api-cfg-btn-verify:hover,
 .api-cfg-btn-verify:focus-visible {
   border-color: rgba(16,185,129,0.55);

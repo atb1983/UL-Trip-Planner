@@ -88,6 +88,7 @@ function syncButtonFromMarkup(html, btn) {
   if (!m) return;
   const open = m[0].slice(0, m[0].indexOf('>'));
   btn.disabled = /\sdisabled(\s|$)/.test(open);
+  btn.hidden = /\shidden(\s|$)/.test(open);
   if (/aria-disabled="true"/.test(open)) btn.setAttribute('aria-disabled', 'true');
   else btn.removeAttribute('aria-disabled');
   btn.innerHTML = m[1];
@@ -158,11 +159,20 @@ async function main() {
   const draft = makeSlot('garmin', draftBtn);
   win.ApiKeysPanel.mount(draft.slot);
   syncButtonFromMarkup(draft.slot.innerHTML, draftBtn);
+  assert.equal(draftBtn.hidden, true, 'unsaved key with empty input hides the Verify key CTA');
+  // Typing a key reveals the CTA; clearing it hides the CTA again.
+  draft.input.value = 'A'.repeat(32);
+  draft.input._listeners.input();
+  assert.equal(draftBtn.hidden, false, 'typing a key reveals the Verify key CTA');
   assert.equal(draftBtn.disabled, false, 'unsaved key keeps an enabled Verify key CTA');
   assert.ok(draftBtn.innerHTML.includes('Verify key'));
   await draftBtn._listeners.click();
+  assert.equal(draftBtn.hidden, false, 'a failed probe on an unsaved key keeps the CTA visible while a value is present');
   assert.equal(draftBtn.disabled, false, 'a failed probe on an unsaved key does not claim Verified');
   assert.ok(draftBtn.innerHTML.includes('Verify key'));
+  draft.input.value = '';
+  draft.input._listeners.input();
+  assert.equal(draftBtn.hidden, true, 'clearing the input hides the Verify key CTA again');
 
   // 4 — a successful probe verifies an unsaved key.
   win = loadPanel({
@@ -172,6 +182,10 @@ async function main() {
   const okSlot = makeSlot('garmin', okBtn);
   win.ApiKeysPanel.mount(okSlot.slot);
   syncButtonFromMarkup(okSlot.slot.innerHTML, okBtn);
+  assert.equal(okBtn.hidden, true, 'unsaved key with empty input starts with the Verify CTA hidden');
+  okSlot.input.value = 'A'.repeat(32);
+  okSlot.input._listeners.input();
+  assert.equal(okBtn.hidden, false, 'typing a key reveals the Verify CTA before probing');
   await okBtn._listeners.click();
   assert.equal(okBtn.disabled, true, 'a successful probe disables the CTA');
   assert.ok(okBtn.innerHTML.includes('Verified'));

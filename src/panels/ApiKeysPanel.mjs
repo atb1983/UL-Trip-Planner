@@ -158,7 +158,7 @@ function _apiKeysBuildHtml(props) {
         +     (status.demo ? _apiKeysDemoWarning() : '')
         +   '</div>'
         +   '<div class="api-cfg-actions">'
-        +     '<button type="button" class="api-cfg-btn api-cfg-btn-verify" data-api-config-verify="' + _apiKeysEscape(info.keyName) + '"' + (hasKey ? ' disabled aria-disabled="true"' : '') + '>' + _apiKeysSvg('check','✓') + ' ' + _apiKeysEscape(hasKey ? _apiKeysT('panel.apiKeys.verified', 'Verified') : _apiKeysT('panel.apiKeys.verifyKey', 'Verify key')) + '</button>'
+        +     '<button type="button" class="api-cfg-btn api-cfg-btn-verify" data-api-config-verify="' + _apiKeysEscape(info.keyName) + '"' + (hasKey ? ' disabled aria-disabled="true"' : ' hidden') + '>' + _apiKeysSvg('check','✓') + ' ' + _apiKeysEscape(hasKey ? _apiKeysT('panel.apiKeys.verified', 'Verified') : _apiKeysT('panel.apiKeys.verifyKey', 'Verify key')) + '</button>'
         +     '<a class="api-cfg-btn api-cfg-btn-link" href="' + _apiKeysEscape(info.signUpUrl) + '" target="_blank" rel="noopener noreferrer">' + _apiKeysSvg('plus','＋') + ' ' + _apiKeysEscape(getKeyLabel) + '</a>'
         +   '</div>'
         +   '<div class="api-cfg-feedback neutral" data-api-config-feedback="' + _apiKeysEscape(info.keyName) + '" aria-live="polite"></div>'
@@ -267,6 +267,17 @@ function _apiKeysUpdateSummary(slotEl) {
 function _apiKeysSetVerifyState(slotEl, keyName, verified) {
   var btn = slotEl.querySelector('[data-api-config-verify="' + keyName + '"]');
   if (!btn) return;
+  // Verify key only makes sense when there is something to verify: a typed
+  // value, a saved key (shows as Verified), or a successful probe result.
+  // With an empty input and no saved key, hide the button entirely.
+  var input = slotEl.querySelector('[data-api-config-input="' + keyName + '"]');
+  var statusMap = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
+  var configured = !!(statusMap[keyName] && statusMap[keyName].configured);
+  var hasValue = !!_apiKeysGetValue(input);
+  var show = !!verified || configured || hasValue;
+  btn.hidden = !show;
+  if (show) btn.removeAttribute('hidden');
+  else btn.setAttribute('hidden', '');
   btn.disabled = !!verified;
   if (verified) btn.setAttribute('aria-disabled', 'true');
   else btn.removeAttribute('aria-disabled');
