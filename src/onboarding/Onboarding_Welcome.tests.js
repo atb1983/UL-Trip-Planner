@@ -130,6 +130,9 @@ const KNOWN_DOM_IDS = new Set([
   'first-run-progress-msg', 'first-run-progress-bar',
   'first-run-success-msg', 'first-run-import-fail-hint',
   'preset-info-popover', 'preset-info-popover-wrapper',
+  // Compact onboarding: home-base card + "?" plugin details panel.
+  'ob-home-base-gps', 'ob-home-base-name', 'ob-home-base-status',
+  'ob-choice-help-btn', 'ob-choice-help-panel', 'ob-choice-help-body', 'ob-choice-help-close',
 ]);
 // The wizard's body-level robot logo (.ob-robot-logo) is queried by
 // showStep (hidden on the importing step, restored on the preset picker).
@@ -156,6 +159,9 @@ function makeMockElement(id) {
     style: {},
     dataset: {},
     offsetHeight: 0,
+    _attrs: {},
+    setAttribute(k, v) { this._attrs[k] = v; },
+    getAttribute(k) { return this._attrs[k] || null; },
     addEventListener(type, fn) { this['on' + type] = fn; },
     querySelector() { return null; },
     querySelectorAll() { return []; },
@@ -346,7 +352,13 @@ const exportBridge =
   '\n;globalThis._obWireLocaleSwitcher = _obWireLocaleSwitcher;\n' +
   // Expose showStep so the step-indicator visibility contract (hidden while
   // importing, restored on the preset picker) is testable.
-  '\n;globalThis.showStep = showStep;\n';
+  '\n;globalThis.showStep = showStep;\n' +
+  // Compact onboarding: preset choice cards, home base card, one-tap GPS,
+  // and the "?" plugin-details panel.
+  '\n;globalThis._renderPresetCard = _renderPresetCard;\n' +
+  '\n;globalThis._obHomeBaseHtml = _obHomeBaseHtml;\n' +
+  '\n;globalThis._obUseCurrentLocation = _obUseCurrentLocation;\n' +
+  '\n;globalThis._obToggleChoiceHelp = _obToggleChoiceHelp;\n';
 
 vm.createContext(sandbox);
 // Inject the CANONICAL vocabularies (GearKit + GearTaxonomy) before the
@@ -378,6 +390,7 @@ const {
   globalGenerateSampleGear, globalGenerateSampleGearRows, globalGetSampleGearBreakdown,
   _obGetCurrentLocale, _obLocaleSwitcherHtml, _obApplyLocale, _obWireLocaleSwitcher,
   showStep,
+  _renderPresetCard, _obHomeBaseHtml, _obUseCurrentLocation, _obToggleChoiceHelp,
 } = sandbox;
 
 if (typeof _presetInfoEscapeHtml !== 'function') {
@@ -1261,6 +1274,95 @@ async function runTests() {
     mockWindow.globalSetWelcomeActive(false);
     t.assert(mockWindow.isWelcomeActive === false,
       'globalSetWelcomeActive(false) clears window.isWelcomeActive (guard down after OK/close)');
+  });
+
+  // ── 11. Compact welcome: choice cards, "?" plugin panel, home base ──
+  await tester.group('compact welcome — short choice cards, "?" plugin panel, one-tap home base', async (t) => {
+    // Choice cards: one line each, no feature list / inline details toggle.
+    const basicCard = _renderPresetCard('basic', true);
+    const proCard = _renderPresetCard('pro', false);
+    t.assert(basicCard.includes('onboarding.welcome.choice.line.basic'),
+      'Simple card renders the short one-line description key');
+    t.assert(proCard.includes('onboarding.welcome.choice.line.pro'),
+      'Advanced card renders the short one-line description key');
+    t.assert(!basicCard.includes('preset-card-features') && !basicCard.includes('preset-card-details'),
+      'choice card carries no feature list or inline details panel');
+    t.assert(basicCard.includes('preset-selected-basic') && proCard.includes('preset-card-pro'),
+      'cards keep their selection + class hooks');
+    t.assert(!scriptBody.includes('preset-card-features')
+      && !scriptBody.includes('globalTogglePresetDetails')
+      && !scriptBody.includes('preset-card-details-toggle'),
+      'the old inline plugin list / See details toggle is gone');
+    t.assert(scriptBody.includes('ob-choice-help-btn')
+      && scriptBody.includes('onboarding.welcome.choice.helpTitle'),
+      'the "?" help button + plugin panel markup exist');
+
+    // Home base card: current name (from the canonical store) + GPS button.
+    const prevStore = sandbox.window.globalLocationStore;
+    sandbox.window.globalLocationStore = {
+      getHomeLocationFlat: () => ({ lat: 51.5074, lon: -0.1278, name: 'London' }),
+      setHomeLocation: () => {},
+    };
+    const homeHtml = _obHomeBaseHtml();
+    t.assert(homeHtml.includes('Home base') && homeHtml.includes('London'),
+      'home base card shows the label + current home name');
+    t.assert(homeHtml.includes('id="ob-home-base-gps"')
+      && homeHtml.includes('onboarding.welcome.homeBase.useLocation'),
+      'home base card carries the one-tap GPS button');
+
+    // One-tap GPS writes the resolved place through the canonical store.
+    const saved = [];
+    sandbox.window.globalLocationStore = {
+      getHomeLocationFlat: () => ({ lat: 51.5074, lon: -0.1278, name: 'London' }),
+      setHomeLocation: (coords, name) => { saved.push({ coords, name }); },
+    };
+    sandbox.window.API = { rpc: () => Promise.resolve({ name: 'Madrid' }) };
+    const prevNav = sandbox.navigator;
+    sandbox.navigator = {
+      geolocation: {
+        getCurrentPosition: (ok) => ok({ coords: { latitude: 40.4168, longitude: -3.7038 } }),
+      },
+    };
+    try {
+      const nameEl = mockDocument.getElementById('ob-home-base-name');
+      const statusEl = mockDocument.getElementById('ob-home-base-status');
+      mockDocument.getElementById('ob-home-base-gps');
+      nameEl.textContent = 'London';
+      _obUseCurrentLocation();
+      await new Promise((r) => setTimeout(r, 0));
+      t.assert(saved.length === 1
+        && saved[0].coords.lat === 40.4168 && saved[0].coords.lon === -3.7038
+        && saved[0].name === 'Madrid',
+        'GPS tap saves the current position + reverse-geocoded name as the home base');
+      t.assert(nameEl.textContent === 'Madrid',
+        'home base card updates its visible name');
+      t.assert(statusEl.textContent.includes('Madrid'),
+        'status line confirms the new home base');
+    } finally {
+      sandbox.navigator = prevNav;
+      sandbox.window.globalLocationStore = prevStore;
+    }
+
+    // "?" panel: opens with the plugin list, closes again.
+    const prevPlugins = sandbox.window.globalGetAllPlugins;
+    sandbox.window.globalGetAllPlugins = () => CATALOG_FIXTURE;
+    try {
+      const panel = mockDocument.getElementById('ob-choice-help-panel');
+      const btn = mockDocument.getElementById('ob-choice-help-btn');
+      const body = mockDocument.getElementById('ob-choice-help-body');
+      mockDocument.getElementById('ob-choice-help-close');
+      panel.hidden = true;
+      _obToggleChoiceHelp(true);
+      t.assert(panel.hidden === false && btn._attrs['aria-expanded'] === 'true',
+        '"?" opens the plugin panel and sets aria-expanded');
+      t.assert(body.innerHTML.includes('Travel Tips'),
+        'the panel shows the plugin list built from the catalogue');
+      _obToggleChoiceHelp(false);
+      t.assert(panel.hidden === true && btn._attrs['aria-expanded'] === 'false',
+        'closing the panel restores hidden + aria-expanded=false');
+    } finally {
+      sandbox.window.globalGetAllPlugins = prevPlugins;
+    }
   });
 
   return tester.report();

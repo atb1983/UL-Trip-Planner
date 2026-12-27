@@ -1,23 +1,23 @@
 <style>
-  /* ── Welcome preset cards (Basic / Pro) ───────────────────────────────
-     Color coding: Basic = green (var(--success)), Pro = gold (#f59e0b).        */
+  /* ── Welcome setup choice (Simple / Advanced) ────────────────────────
+     Flat surfaces, one line each, no plugin list. Plugin details live
+     behind the "?" button below the cards. */
   .preset-card {
     position: relative;
     flex: 1;
-    border-radius: 16px;
-    padding: 18px;
+    border-radius: 12px;
+    padding: 14px;
     cursor: pointer;
-    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: border-color 0.2s ease, background 0.2s ease;
     text-align: left;
-    border: 1.5px solid rgba(255, 255, 255, 0.08);
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%);
+    border: 1.5px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    background: var(--card, #111a2e);
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    gap: 6px;
+    box-shadow: none;
     outline: none;
+    min-height: 44px;
     animation: cardSlideIn 0.4s ease both;
   }
 
@@ -30,38 +30,30 @@
   }
 
   .preset-card:hover:not(.preset-selected-basic):not(.preset-selected-pro) {
-    border-color: rgba(255, 255, 255, 0.18);
-    transform: translateY(-2px);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    border-color: var(--border-strong, rgba(255, 255, 255, 0.24));
   }
 
   .preset-card:focus-visible {
-    outline: 2px solid rgba(52,152,219,0.9);
+    outline: 2px solid var(--color-accent, #06b6d4);
     outline-offset: 2px;
   }
 
   .preset-selected-basic {
-    border-color: var(--success);
-    background: linear-gradient(160deg, rgba(16, 185, 129, 0.1) 0%, rgba(255, 255, 255, 0.02) 100%);
-    box-shadow: 0 0 24px rgba(16, 185, 129, 0.22);
+    border-color: var(--success, #10b981);
+    background: color-mix(in srgb, var(--success, #10b981) 10%, var(--card, #111a2e));
+    box-shadow: none;
   }
 
   .preset-selected-pro {
     border-color: #f59e0b;
-    background: linear-gradient(160deg, rgba(245, 158, 11, 0.1) 0%, rgba(255, 255, 255, 0.02) 100%);
-    box-shadow: 0 0 24px rgba(245, 158, 11, 0.22);
+    background: color-mix(in srgb, #f59e0b 10%, var(--card, #111a2e));
+    box-shadow: none;
   }
 
   .preset-card-header {
     display: flex;
     align-items: center;
-    gap: 10px;
-  }
-
-  .preset-card-icon {
-    font-size: 20px;
-    line-height: 1;
-    flex-shrink: 0;
+    gap: 8px;
   }
 
   .preset-card-title {
@@ -74,64 +66,222 @@
     min-width: 0;
   }
 
-  .preset-card-badge {
-    margin-left: auto;
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.5px;
-    padding: 2px 7px;
-    border-radius: 5px;
-    text-transform: uppercase;
+  .preset-card-check {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--color-accent, #06b6d4);
+    color: #0b1021;
+    font-size: 11px;
+    font-weight: 900;
+    flex-shrink: 0;
   }
 
-  .preset-card-badge-basic {
-    background: rgba(16, 185, 129, 0.15);
-    color: var(--success);
-    border: 1px solid rgba(16, 185, 129, 0.25);
-  }
+  .preset-selected-basic .preset-card-check,
+  .preset-selected-pro .preset-card-check { display: inline-flex; }
 
-  .preset-card-badge-pro {
-    background: rgba(245, 158, 11, 0.15);
-    color: #f59e0b;
-    border: 1px solid rgba(245, 158, 11, 0.25);
-  }
+  .preset-selected-basic .preset-card-check { background: var(--success, #10b981); color: #04140d; }
+  .preset-selected-pro .preset-card-check { background: #f59e0b; color: #1a1206; }
 
   .preset-card-desc {
     font-size: 12.5px;
     color: #94a3b8;
     line-height: 1.45;
-    padding-right: 32px;
   }
 
-  .preset-card-features {
-    list-style: none;
+  /* ── "?" plugin details panel (opens below the choice) ─────────────── */
+  .ob-choice-help-row {
+    display: flex;
+    justify-content: flex-start;
+    margin: -8px 0 10px;
+  }
+
+  .ob-choice-help-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
     margin: 0;
-    padding: 0;
+    min-height: 36px;
+    padding: 6px 10px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: #94a3b8;
+    font: 700 11.5px/1 Inter, system-ui, sans-serif;
+    cursor: pointer;
+  }
+
+  .ob-choice-help-btn:hover {
+    color: #f8fafc;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .ob-choice-help-btn:focus-visible,
+  .ob-choice-help-close:focus-visible {
+    outline: 2px solid var(--color-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  .ob-choice-help-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1px solid currentColor;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .ob-choice-help-panel {
+    margin-bottom: 12px;
+    padding: 12px;
+    text-align: left;
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    border-radius: 12px;
+    background: var(--surface-2, #0f1624);
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+
+  .ob-choice-help-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .ob-choice-help-title {
+    margin: 0;
+    font-family: 'Sora', sans-serif;
+    font-size: 13px;
+    font-weight: 800;
+    color: #f8fafc;
+  }
+
+  .ob-choice-help-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: #94a3b8;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .ob-choice-help-close:hover {
+    color: #f8fafc;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  /* ── Home base card (one-tap current location) ─────────────────────── */
+  .ob-home-base {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 12px;
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    border-radius: 12px;
+    background: var(--card, #111a2e);
+    text-align: left;
   }
 
-  .preset-card-features li {
-    font-size: 12px;
-    color: #cbd5e1;
+  .ob-home-base-head {
     display: flex;
-    align-items: flex-start;
-    gap: 7px;
-    line-height: 1.35;
+    align-items: center;
+    gap: 10px;
   }
 
-  .preset-card-features li::before {
-    content: '✓';
-    color: var(--success);
-    font-weight: 900;
+  .ob-home-base-pin {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: rgba(6, 182, 212, 0.12);
+    color: var(--color-accent, #06b6d4);
     flex-shrink: 0;
-    font-size: 11px;
   }
 
-  .preset-card-pro .preset-card-features li::before {
-    color: #f59e0b;
+  .ob-home-base-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
+
+  .ob-home-base-label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #94a3b8;
+  }
+
+  .ob-home-base-name {
+    font-family: 'Sora', sans-serif;
+    font-size: 14px;
+    font-weight: 800;
+    color: #f8fafc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ob-home-base .sl-gps-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    margin: 0;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.14));
+    background: rgba(6, 182, 212, 0.08);
+    color: #f8fafc;
+    font: 700 12px/1.2 Inter, system-ui, sans-serif;
+    cursor: pointer;
+  }
+
+  .ob-home-base .sl-gps-btn:hover {
+    background: rgba(6, 182, 212, 0.16);
+    border-color: var(--color-accent, #06b6d4);
+  }
+
+  .ob-home-base .sl-gps-btn:focus-visible {
+    outline: 2px solid var(--color-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  .ob-home-base .sl-gps-btn.loading {
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  .ob-home-base-status {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: #94a3b8;
+  }
+
+  .ob-home-base-status:empty { display: none; }
 
   .preset-options-panel {
     margin-top: 6px;
@@ -211,68 +361,6 @@
   .preset-cta-secondary:focus-visible {
     outline: 2px solid rgba(52,152,219,0.9);
     outline-offset: 2px;
-  }
-
-  /* Expandable tier details panel */
-  .preset-card-details {
-    max-height: 0;
-    overflow: hidden;
-    opacity: 0;
-    transition: max-height 0.35s ease, opacity 0.25s ease, margin-top 0.35s ease;
-    margin-top: 0;
-  }
-
-  .preset-card-details.expanded {
-    max-height: 55vh;
-    opacity: 1;
-    margin-top: 12px;
-    overflow-y: auto;
-  }
-
-  .preset-card-details-inner {
-    padding: 12px;
-    border-radius: 10px;
-    background: rgba(0, 0, 0, 0.2);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-  }
-
-  .preset-card-details-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 10px;
-    padding: 6px 12px;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: #94a3b8;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    font-family: inherit;
-    width: 100%;
-    justify-content: center;
-  }
-
-  .preset-card-details-toggle:hover {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.14);
-    color: #f8fafc;
-  }
-
-  .preset-card-details-toggle:focus-visible {
-    outline: 2px solid rgba(52,152,219,0.9);
-    outline-offset: 2px;
-  }
-
-  .preset-card-details-toggle .chevron {
-    transition: transform 0.25s ease;
-    font-size: 10px;
-  }
-
-  .preset-card-details-toggle.expanded .chevron {
-    transform: rotate(180deg);
   }
 
   /* ── Step indicator (wizard only) ─────────────────────────────────── */
@@ -654,7 +742,7 @@
    *   - window.globalGenerateSampleGearRows() (2D seed rows for the same closet)
    *   - window.globalImportSampleGear(onProgress) (generate + seed + cache, returns item count)
    *   - window.globalImportSampleData(onProgress)   (rule systems — ImportDialog only)
-   *   - window.globalTogglePresetDetails(event, mode) (expand/collapse tier details)
+   *   - "?" button (ob-choice-help-btn) opens the plugin list by category
    *
    * Cleanup: the original src/onboarding/Onboarding_Handler duplicated `let selectedPreset = 'basic'`
    * (module-level + inside showImportSampleDataDialog shadowing the outer) and
@@ -725,39 +813,23 @@
     // because its body has no #preset-options-container.
     const optionsContainer = document.getElementById('preset-options-container');
     if (optionsContainer) {
-      if (mode === 'basic') {
-        // Phase 53d: <span data-i18n> wrappers + the re-walk call at the
-        // bottom of this function (window.globalReapplyI18n) jointly
-        // translate the live locale. The walker reads el.dataset for
-        // {count} / {proCount} interpolation on popover subtitles; this
-        // branch uses no placeholders, so just the static texts.
-        optionsContainer.innerHTML = `
-          <div class="preset-options-panel">
-            <p><span data-i18n="onboarding.welcome.basic.options.desc">Both Simple and Advanced load the same default gear optimizer rules and starter gear. Simple keeps the core experience without advanced plugins.</span></p>
-            <button id="begin-setup-btn" class="preset-cta-primary preset-cta-primary-basic">
-              <span data-i18n="onboarding.welcome.cta.continue">Continue</span>
-            </button>
-          </div>
-        `;
-        document.getElementById('begin-setup-btn').addEventListener('click', () => {
-          handleStartImport();
-        });
-      } else {
-        // Both presets generate the same starter Gear Closet from the
-        // canonical GearKit catalog; the Pro CTA just keeps the gold tint.
-        optionsContainer.innerHTML = `
-          <div class="preset-options-panel">
-            <p><span data-i18n="onboarding.welcome.pro.options.desc">Both Simple and Advanced load the same default gear optimizer rules and starter gear. Advanced unlocks advanced plugins: Celestial, Lunar, Pack Wizard, Map, and Gear Inventory.</span></p>
-            <button id="begin-setup-btn" class="preset-cta-primary preset-cta-primary-pro">
-              <span data-i18n="onboarding.welcome.cta.continue">Continue</span>
-            </button>
-          </div>
-        `;
-        document.getElementById('begin-setup-btn').addEventListener('click', () => {
-          handleStartImport();
-        });
-      }
+      // Both presets load the same starter gear and default gear rules; the
+      // choice sets the plugin tier. One Continue button, tinted by choice.
+      const ctaClass = mode === 'basic' ? 'preset-cta-primary-basic' : 'preset-cta-primary-pro';
+      optionsContainer.innerHTML = `
+        <div class="preset-options-panel">
+          <button id="begin-setup-btn" class="preset-cta-primary ${ctaClass}">
+            <span data-i18n="onboarding.welcome.cta.continue">Continue</span>
+          </button>
+        </div>
+      `;
+      document.getElementById('begin-setup-btn').addEventListener('click', () => {
+        handleStartImport();
+      });
     }
+    // If the plugin-details panel is open, refresh it for the new choice.
+    const helpPanel = document.getElementById('ob-choice-help-panel');
+    if (helpPanel && !helpPanel.hidden) _obRenderChoiceHelp();
 
     // Phase 53d: re-walk the document after every optionsContainer
     // innerHTML assign so the freshly injected <span data-i18n> nodes
@@ -903,7 +975,7 @@
     // For now, step-1 cards are mouse-only (no tabindex) so this rule
     // doesn't fire on them but will silently activate if a future PR
     // adds tabindex. Scope: ALL `.preset-card` instances.
-    style.textContent = '#begin-setup-btn:focus-visible,#pro-import-sample-btn:focus-visible,#pro-scratch-btn:focus-visible,#welcome-back-ok-btn:focus-visible,#first-run-ok-btn:focus-visible,.preset-card:focus-visible,.preset-card-details-toggle:focus-visible{outline:2px solid rgba(52,152,219,0.85);outline-offset:2px;}';
+    style.textContent = '#begin-setup-btn:focus-visible,#pro-import-sample-btn:focus-visible,#pro-scratch-btn:focus-visible,#welcome-back-ok-btn:focus-visible,#first-run-ok-btn:focus-visible,.preset-card:focus-visible,.ob-choice-help-btn:focus-visible,.ob-choice-help-close:focus-visible,#ob-home-base-gps:focus-visible{outline:2px solid rgba(52,152,219,0.85);outline-offset:2px;}';
     document.head.appendChild(style);
   };
   _ensureWizardFocusRingStyles();
@@ -1074,85 +1146,185 @@
   `;
   };
 
-  // Toggle the expandable details panel for a preset card.
-  // Called by the "See details" / "Hide details" button inside each card.
-  window.globalTogglePresetDetails = function (event, mode) {
-    if (event) {
-      event.stopPropagation();
-      event.preventDefault();
-    }
-    const card = document.getElementById('preset-' + mode + '-card');
-    if (!card) return;
-    const details = card.querySelector('.preset-card-details');
-    const toggle = card.querySelector('.preset-card-details-toggle');
-    if (!details || !toggle) return;
+  // ─── "?" plugin details panel ─────────────────────────────────────────
+  // The choice cards stay short; the full plugin list by category lives
+  // here, reusing _buildPresetDetailsHTML(selectedPreset).
+  function _obRenderChoiceHelp() {
+    const body = document.getElementById('ob-choice-help-body');
+    if (!body) return;
+    body.innerHTML = _buildPresetDetailsHTML(selectedPreset);
+    if (typeof window.globalReapplyI18n === 'function') window.globalReapplyI18n();
+  }
 
-    const isExpanded = details.classList.contains('expanded');
-    if (isExpanded) {
-      details.classList.remove('expanded');
-      toggle.classList.remove('expanded');
-      toggle.innerHTML = '<span class="chevron" aria-hidden="true">▼</span> <span data-i18n="onboarding.presetInfo.seeDetails">See details</span>';
-      toggle.setAttribute('data-i18n-aria-label', 'onboarding.presetInfo.toggleAriaLabel');
-    } else {
-      // Populate on first open so the plugin catalog is available.
-      if (!details.dataset.populated) {
-        details.innerHTML = '<div class="preset-card-details-inner">' + _buildPresetDetailsHTML(mode) + '</div>';
-        details.dataset.populated = 'true';
-        if (typeof window.globalReapplyI18n === 'function') {
-          window.globalReapplyI18n();
-        }
+  function _obToggleChoiceHelp(open) {
+    const panel = document.getElementById('ob-choice-help-panel');
+    const btn = document.getElementById('ob-choice-help-btn');
+    if (!panel || !btn) return;
+    const next = typeof open === 'boolean' ? open : panel.hidden;
+    if (next) _obRenderChoiceHelp();
+    panel.hidden = !next;
+    btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+    if (next) {
+      const closeBtn = document.getElementById('ob-choice-help-close');
+      if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
+    } else if (typeof btn.focus === 'function') {
+      btn.focus();
+    }
+  }
+
+  function _obWireChoiceHelp() {
+    const btn = document.getElementById('ob-choice-help-btn');
+    const panel = document.getElementById('ob-choice-help-panel');
+    if (!btn || !panel) return;
+    btn.addEventListener('click', () => _obToggleChoiceHelp());
+    const closeBtn = document.getElementById('ob-choice-help-close');
+    if (closeBtn) closeBtn.addEventListener('click', () => _obToggleChoiceHelp(false));
+    panel.addEventListener('keydown', (e) => {
+      if (e && e.key === 'Escape') {
+        e.preventDefault();
+        _obToggleChoiceHelp(false);
       }
-      details.classList.add('expanded');
-      toggle.classList.add('expanded');
-      toggle.innerHTML = '<span class="chevron" aria-hidden="true">▲</span> <span data-i18n="onboarding.presetInfo.hideDetails">Hide details</span>';
-      toggle.setAttribute('data-i18n-aria-label', 'onboarding.presetInfo.toggleAriaLabel');
-    }
-  };
+    });
+  }
 
-  // Renders the Basic or Pro preset card. `selected` pre-applies the
-  // selection class so the initial render already has the right tint.
+  // ─── Home base card (one-tap current location) ────────────────────────
+  const OB_HOME_PIN_SVG = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>';
+
+  function _obCurrentHomeName() {
+    try {
+      if (window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function') {
+        const loc = window.globalLocationStore.getHomeLocationFlat();
+        if (loc && loc.name) return String(loc.name);
+      }
+    } catch (_) { /* fall through */ }
+    try {
+      const stored = localStorage.getItem('user_location_name');
+      if (stored) return String(stored);
+    } catch (_) { /* fall through */ }
+    return '';
+  }
+
+  function _obHomeBaseHtml() {
+    const name = _obCurrentHomeName() || 'London';
+    return `
+      <div class="ob-home-base" id="ob-home-base">
+        <div class="ob-home-base-head">
+          <span class="ob-home-base-pin" aria-hidden="true">${OB_HOME_PIN_SVG}</span>
+          <div class="ob-home-base-text">
+            <span class="ob-home-base-label" data-i18n="onboarding.welcome.homeBase.label">Home base</span>
+            <strong class="ob-home-base-name" id="ob-home-base-name">${_presetDetailsEscapeHtml(name)}</strong>
+          </div>
+        </div>
+        <button type="button" class="sl-gps-btn ob-home-base-gps" id="ob-home-base-gps">
+          <span aria-hidden="true">${OB_HOME_PIN_SVG}</span> <span data-i18n="onboarding.welcome.homeBase.useLocation">Use my current location</span>
+        </button>
+        <p class="ob-home-base-status" id="ob-home-base-status" role="status" aria-live="polite"></p>
+      </div>
+    `;
+  }
+
+  function _obSetHomeBaseStatus(text) {
+    const status = document.getElementById('ob-home-base-status');
+    if (status) status.textContent = text || '';
+  }
+
+  function _obReverseGeocode(lat, lon) {
+    return new Promise(function (resolve) {
+      if (!window.API || typeof window.API.rpc !== 'function') {
+        return resolve('');
+      }
+      try {
+        window.API.rpc('reverseGeocode', { lat: lat, lon: lon })
+          .then(function (res) {
+            resolve(res && typeof res.name === 'string' ? res.name.trim() : '');
+          })
+          .catch(function () { resolve(''); });
+      } catch (_) { resolve(''); }
+    });
+  }
+
+  // One tap: take the device position, resolve a place name, save it as the
+  // home base through the canonical store (widgets + topbar follow) and
+  // mirror the legacy key for fallback readers.
+  function _obUseCurrentLocation() {
+    const btn = document.getElementById('ob-home-base-gps');
+    const nameEl = document.getElementById('ob-home-base-name');
+    const fallbackName = _t('onboarding.welcome.homeBase.fallbackName', 'Current location');
+    const finish = function () {
+      if (btn) { btn.classList.remove('loading'); btn.disabled = false; }
+    };
+    const fail = function (err) {
+      finish();
+      const current = nameEl ? nameEl.textContent : '';
+      const msg = (err && err.code === 1)
+        ? _t('onboarding.welcome.homeBase.denied', 'Location access is blocked. You can still use {name}.').replace('{name}', current)
+        : _t('onboarding.welcome.homeBase.error', 'Could not get your location. Try again.');
+      _obSetHomeBaseStatus(msg);
+    };
+    const ok = function (lat, lon) {
+      _obReverseGeocode(lat, lon).then(function (geocoded) {
+        const finalName = (geocoded && geocoded.trim()) ? geocoded.trim() : fallbackName;
+        try {
+          if (window.globalLocationStore && typeof window.globalLocationStore.setHomeLocation === 'function') {
+            window.globalLocationStore.setHomeLocation({ lat: lat, lon: lon }, finalName);
+          }
+          localStorage.setItem('td_home_location', JSON.stringify({ name: finalName, lat: lat, lon: lon }));
+        } catch (_) { /* best-effort */ }
+        try {
+          if (typeof window.dispatchEvent === 'function' && typeof Event === 'function') {
+            window.dispatchEvent(new Event('homeLocationChanged'));
+          }
+        } catch (_) { /* best-effort */ }
+        if (nameEl) nameEl.textContent = finalName;
+        _obSetHomeBaseStatus(_t('onboarding.welcome.homeBase.updated', 'Home base set to {name}.').replace('{name}', finalName));
+        finish();
+      });
+    };
+    const gpsApi = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+    if (!(gpsApi && typeof gpsApi.getFix === 'function') && !(typeof navigator !== 'undefined' && navigator.geolocation)) {
+      return fail(null);
+    }
+    if (btn) { btn.classList.add('loading'); btn.disabled = true; }
+    _obSetHomeBaseStatus(_t('onboarding.welcome.homeBase.locating', 'Finding your location…'));
+    if (gpsApi && typeof gpsApi.getFix === 'function') {
+      gpsApi.getFix({ timeout: 10000 }).then(function (fix) {
+        ok(fix.lat, fix.lon);
+      }).catch(fail);
+    } else {
+      navigator.geolocation.getCurrentPosition(
+        function (pos) { ok(pos.coords.latitude, pos.coords.longitude); },
+        fail,
+        { timeout: 10000, enableHighAccuracy: false }
+      );
+    }
+  }
+
+  function _obWireHomeBase() {
+    const btn = document.getElementById('ob-home-base-gps');
+    if (btn) btn.addEventListener('click', _obUseCurrentLocation);
+  }
+
+  // Renders the compact Simple or Advanced choice card. `selected`
+  // pre-applies the selection class so the initial render has the right tint.
+  // No plugin list here: details live behind the "?" button below the row.
   const _renderPresetCard = (mode, selected = false) => {
     const isBasic = mode === 'basic';
     const selectedClass = selected ? (isBasic ? 'preset-selected-basic' : 'preset-selected-pro') : '';
     const titleKey = isBasic ? 'onboarding.welcome.basic.title' : 'onboarding.welcome.pro.title';
-    const descKey = isBasic ? 'onboarding.welcome.basic.desc' : 'onboarding.welcome.pro.desc';
-    const icon = isBasic ? '🟢' : '🚀';
-    const badgeText = isBasic ? 'Simple' : 'Advanced';
-    const badgeKey = isBasic ? 'onboarding.welcome.basic.badge' : 'onboarding.welcome.pro.badge';
+    const lineKey = isBasic ? 'onboarding.welcome.choice.line.basic' : 'onboarding.welcome.choice.line.pro';
     const cardAriaKey = isBasic ? 'onboarding.welcome.cardAria.basic' : 'onboarding.welcome.cardAria.pro';
-    const badgeClass = isBasic ? 'preset-card-badge-basic' : 'preset-card-badge-pro';
     const cardClass = isBasic ? 'preset-card-basic' : 'preset-card-pro';
-
-    // Feature list uses data-i18n keys so the bridge can translate them.
-    const features = isBasic
-      ? `<li data-i18n="onboarding.welcome.basic.feature1">Activities & Insights</li>
-       <li data-i18n="onboarding.welcome.basic.feature2">Travel Tips & History</li>
-       <li data-i18n="onboarding.welcome.basic.feature3">Weather & Geolocation</li>`
-      : `<li data-i18n="onboarding.welcome.pro.feature1">Everything in Simple</li>
-       <li data-i18n="onboarding.welcome.pro.feature2">Celestial, Lunar & Sky</li>
-       <li data-i18n="onboarding.welcome.pro.feature3">Pack Wizard, Map & Gear Inventory</li>
-       <li data-i18n="onboarding.welcome.pro.feature4">Inspiration & Sponsors</li>`;
 
     return `
     <div id="preset-${mode}-card" class="preset-card ${cardClass} ${selectedClass}" role="button" tabindex="0"
       onclick="window.globalSetPresetMode('${mode}', true)"
       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalSetPresetMode('${mode}', true);}"
-      data-i18n-aria-label="${cardAriaKey}" aria-label="Choose ${isBasic ? 'Simple' : 'Advanced'} workspace preset">
+      data-i18n-aria-label="${cardAriaKey}" aria-label="Choose ${isBasic ? 'Simple' : 'Advanced'} setup">
       <div class="preset-card-header">
-        <span class="preset-card-icon" aria-hidden="true">${icon}</span>
         <span class="preset-card-title" data-i18n="${titleKey}">${isBasic ? 'Simple' : 'Advanced'}</span>
-        <span class="preset-card-badge ${badgeClass}" data-i18n="${badgeKey}">${badgeText}</span>
+        <span class="preset-card-check" aria-hidden="true">✓</span>
       </div>
-      <div class="preset-card-desc" data-i18n="${descKey}">${isBasic ? 'Core gear optimizer rules and starter gear. No advanced plugins.' : 'Same default gear rules and starter gear, plus Celestial, Lunar, Pack Wizard, Map, and Gear Inventory plugins.'}</div>
-      <ul class="preset-card-features">
-        ${features}
-      </ul>
-      <button type="button" class="preset-card-details-toggle" onclick="window.globalTogglePresetDetails(event, '${mode}')" data-i18n-aria-label="onboarding.presetInfo.toggleAriaLabel" aria-label="See details for this workspace preset">
-        <span class="chevron" aria-hidden="true">▼</span> <span data-i18n="onboarding.presetInfo.seeDetails">See details</span>
-      </button>
-      <div class="preset-card-details" aria-live="polite" onclick="event.stopPropagation();">
-        <div class="preset-card-details-inner"></div>
-      </div>
+      <div class="preset-card-desc" data-i18n="${lineKey}">${isBasic ? 'Core gear, weather, tips.' : 'Adds map, pack wizard, sky, lunar and gear inventory.'}</div>
     </div>
   `;
   };
@@ -1566,10 +1738,25 @@
     <div id="first-run-step-1">
       <p class="ob-greeting">${_buildWelcomeGreetingHTML(welcomeUsername)}</p>
 
-      <span class="ob-eyebrow" data-i18n="onboarding.welcome.eyebrow">🛠️ Workspace Preset</span>
+      ${_obHomeBaseHtml()}
+
+      <span class="ob-eyebrow" data-i18n="onboarding.welcome.eyebrow">Choose your setup</span>
       <div class="welcome-preset-cards-row">
         ${_renderPresetCard('basic', true)}
         ${_renderPresetCard('pro', false)}
+      </div>
+      <div class="ob-choice-help-row">
+        <button type="button" id="ob-choice-help-btn" class="ob-choice-help-btn" aria-expanded="false" aria-controls="ob-choice-help-panel" data-i18n-aria-label="onboarding.welcome.choice.helpAria" aria-label="Compare Simple and Advanced plugins">
+          <span class="ob-choice-help-icon" aria-hidden="true">?</span>
+          <span data-i18n="onboarding.welcome.choice.help">What is the difference?</span>
+        </button>
+      </div>
+      <div id="ob-choice-help-panel" class="ob-choice-help-panel" role="region" aria-labelledby="ob-choice-help-title" hidden>
+        <div class="ob-choice-help-head">
+          <p id="ob-choice-help-title" class="ob-choice-help-title" data-i18n="onboarding.welcome.choice.helpTitle">Plugins in each setup</p>
+          <button type="button" id="ob-choice-help-close" class="ob-choice-help-close" data-i18n-aria-label="onboarding.welcome.choice.closeAria" aria-label="Close plugin list">✕</button>
+        </div>
+        <div id="ob-choice-help-body"></div>
       </div>
 
       <div id="preset-options-container"></div>
@@ -1636,6 +1823,9 @@
 
     // Initial: highlight Basic card + render Basic options container.
     window.globalSetPresetMode('basic');
+    // Wire the "?" plugin details toggle + the one-tap home-base button.
+    _obWireChoiceHelp();
+    _obWireHomeBase();
 
     document.getElementById('first-run-ok-btn').addEventListener('click', () => {
       try {
