@@ -450,6 +450,76 @@
     .hero-install-help p { margin: 0 0 8px; color: var(--text); font-weight: 700; }
     .hero-install-help ul { margin: 0; padding-left: 18px; }
     .hero-install-help li + li { margin-top: 6px; }
+    .android-app-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 24px;
+      align-items: start;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .android-app-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .android-app-option {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .android-app-option h3 {
+      font-family: var(--font-display);
+      font-size: 18px;
+      margin: 0 0 8px;
+      color: var(--text);
+    }
+    .android-app-option p { margin: 0 0 16px; color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
+    .android-app-qr {
+      text-align: center;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: rgba(255,255,255,0.03);
+      min-width: 220px;
+    }
+    .android-app-qr img {
+      display: block;
+      width: 180px;
+      height: 180px;
+      margin: 0 auto 12px;
+      border-radius: 10px;
+      background: #fff;
+      padding: 8px;
+    }
+    .android-app-qr-label { margin: 0; font-size: 13px; font-weight: 700; color: var(--text); }
+    .android-app-qr-note { margin: 6px 0 0; font-size: 12px; color: var(--text-secondary); }
+    .android-install-guide {
+      margin-top: 20px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .android-install-guide-body { padding: 0 22px 20px; color: var(--text-secondary); font-size: 14px; line-height: 1.65; }
+    .android-install-guide-body ol { margin: 0; padding-left: 20px; }
+    .android-install-guide-body li + li { margin-top: 8px; }
+    .android-install-note {
+      margin: 16px 0 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(59, 130, 246, 0.08);
+      border: 1px solid rgba(59, 130, 246, 0.18);
+      color: var(--text);
+    }
+    @media (max-width: 968px) {
+      .android-app-card { grid-template-columns: 1fr; }
+      .android-app-qr { max-width: 280px; }
+    }
+    @media (max-width: 640px) {
+      .android-app-options { grid-template-columns: 1fr; }
+    }
 
     /* ── Hero proof strip ────────────────────────────────────────────────
        Four numbers a skeptic actually asks for, in the order they ask them.
@@ -2013,6 +2083,7 @@
           and the sky forecast. Free, offline-ready, no spreadsheet.</p>
         <div class="hero-actions">
           <a href="/login.html" class="btn btn-primary hero-cta-primary" data-i18n="hero.launch">Launch Web App</a>
+          <a href="#h-android" class="btn btn-secondary hero-cta-secondary" data-i18n="hero.android">Get Android app</a>
           <a href="#features" class="btn btn-secondary hero-cta-secondary" data-i18n="hero.learn">Learn More</a>
         </div>
        
@@ -2034,7 +2105,7 @@
              so "20 free plugins" cannot outlive the catalogue it describes. -->
         <ul class="hero-stats" role="list">
           <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat1.num">21</span><span class="hero-stat-label" data-i18n="hero.stat1.label">free plugins</span></li>
-          <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat2.num">3</span><span class="hero-stat-label" data-i18n="hero.stat2.label">API keys required</span></li>
+          <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat2.num">0</span><span class="hero-stat-label" data-i18n="hero.stat2.label">API keys needed</span></li>
           <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat3.num">2</span><span class="hero-stat-label" data-i18n="hero.stat3.label">free modes</span></li>
           <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat4.num">100%</span><span class="hero-stat-label" data-i18n="hero.stat4.label">offline-ready</span></li>
         </ul>
@@ -2625,6 +2696,48 @@
       </a>
     </div>
   </section>
+  <!-- Android App -->
+  <section class="section-pad android-app" id="android-app" role="region" aria-labelledby="h-android">
+    <div class="container">
+      <div class="section-header">
+        <h2 id="h-android"><span data-i18n="android.title">Get the Android App</span></h2>
+        <p data-i18n="android.subtitle">Trip Dialed is also available as an Android app. Pick the download option that’s easiest for you.</p>
+      </div>
+      <div class="android-app-card">
+        <div class="android-app-options">
+          <div class="android-app-option">
+            <h3 data-i18n="android.github.title">GitHub (direct download)</h3>
+            <p data-i18n="android.github.desc">Download the latest APK from GitHub Releases. No store account needed.</p>
+            <a class="btn btn-primary" href="https://github.com/atb1983/UL-Trip-Planner/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="android.github.cta">Download from GitHub</a>
+          </div>
+          <div class="android-app-option">
+            <h3 data-i18n="android.firebase.title">Firebase App Tester</h3>
+            <p data-i18n="android.firebase.desc">Install through Firebase App Distribution. You may need to accept the tester invite and sign in with Google.</p>
+            <a class="btn btn-secondary" href="https://appdistribution.firebase.dev/i/a6272886b47555b4" target="_blank" rel="noopener noreferrer" data-i18n="android.firebase.cta">Open Firebase invite</a>
+          </div>
+        </div>
+        <div class="android-app-qr">
+          <img src="assets/landing/android-app-qr.svg" alt="QR code linking to the Trip Dialed Android download" width="180" height="180" loading="lazy" decoding="async" data-i18n-alt="android.qr.alt">
+          <p class="android-app-qr-label" data-i18n="android.qr.label">Scan to download on your phone</p>
+          <p class="android-app-qr-note" data-i18n="android.qr.note">Points to the latest GitHub release.</p>
+        </div>
+      </div>
+      <details class="android-install-guide">
+        <summary class="plugins-browse-toggle"><span data-i18n="android.guide.toggle">How to install the Android APK</span> <span class="chev" aria-hidden="true">▾</span></summary>
+        <div class="android-install-guide-body">
+          <ol>
+            <li data-i18n="android.guide.step1">Download the APK on your Android phone (GitHub is the direct download).</li>
+            <li data-i18n="android.guide.step2">Open the downloaded file.</li>
+            <li data-i18n="android.guide.step3">If Android asks for permission, tap <strong>Settings</strong> and allow installs from this source. Then go back and tap <strong>Install</strong>.</li>
+            <li data-i18n="android.guide.step4">If Play Protect warns you, tap <strong>More details</strong> then <strong>Install anyway</strong>.</li>
+            <li data-i18n="android.guide.step5">Open <strong>Trip Dialed</strong> and sign in.</li>
+          </ol>
+          <p class="android-install-note" data-i18n="android.guide.note">Android shows this warning because the app is installed outside Google Play. Download only from the official Trip Dialed GitHub releases or the official Firebase invite link.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
   <!-- CTA Section -->
   <section class="cta" role="region" aria-labelledby="h-cta">
     <div class="container">
@@ -2849,13 +2962,14 @@
         'hero.subtitle': 'Plan a trip in one place: route, weather, pack weight, gear readiness, and the sky forecast. Free and works offline.',
         'hero.launch': 'Launch Web App',
         'hero.learn': 'Learn More',
+        'hero.android': 'Get Android app',
         // The hero proof strip. `hero.stat1.num` is COUNTED from the app's
         // plugin catalogue by `npm run audit:landing`, so it cannot advertise a
         // number the app stopped having.
         'hero.stat1.num': '21',
         'hero.stat1.label': 'free plugins',
-        'hero.stat2.num': '3',
-        'hero.stat2.label': 'free API keys',
+        'hero.stat2.num': '0',
+        'hero.stat2.label': 'API keys needed',
         'hero.stat3.num': '2',
         'hero.stat3.label': 'free modes',
         'hero.stat4.num': '100%',
@@ -2927,6 +3041,24 @@
         'footer.copyright': '© 2026 Trip Dialed. All rights reserved.',
         'brand.terms': 'Terms',
         'brand.privacy': 'Privacy',
+        'android.title': 'Get the Android App',
+        'android.subtitle': 'Trip Dialed is also available as an Android app. Pick the download option that’s easiest for you.',
+        'android.github.title': 'GitHub (direct download)',
+        'android.github.desc': 'Download the latest APK from GitHub Releases. No store account needed.',
+        'android.github.cta': 'Download from GitHub',
+        'android.firebase.title': 'Firebase App Tester',
+        'android.firebase.desc': 'Install through Firebase App Distribution. You may need to accept the tester invite and sign in with Google.',
+        'android.firebase.cta': 'Open Firebase invite',
+        'android.qr.alt': 'QR code linking to the Trip Dialed Android download',
+        'android.qr.label': 'Scan to download on your phone',
+        'android.qr.note': 'Points to the latest GitHub release.',
+        'android.guide.toggle': 'How to install the Android APK',
+        'android.guide.step1': 'Download the APK on your Android phone (GitHub is the direct download).',
+        'android.guide.step2': 'Open the downloaded file.',
+        'android.guide.step3': 'If Android asks for permission, tap <strong>Settings</strong> and allow installs from this source. Then go back and tap <strong>Install</strong>.',
+        'android.guide.step4': 'If Play Protect warns you, tap <strong>More details</strong> then <strong>Install anyway</strong>.',
+        'android.guide.step5': 'Open <strong>Trip Dialed</strong> and sign in.',
+        'android.guide.note': 'Android shows this warning because the app is installed outside Google Play. Download only from the official Trip Dialed GitHub releases or the official Firebase invite link.',
         'locale.switch': 'Switch interface language'
       },
       es: {
@@ -3061,6 +3193,7 @@
         'hero.subtitle': 'Tu viaje en un solo lugar: ruta, tiempo, peso de la mochila, equipo y cielo. Gratis y sin conexión.',
         'hero.launch': 'Abrir la Web',
         'hero.learn': 'Saber Más',
+        'hero.android': 'App para Android',
         'bridge.title': 'Bienvenido de nuevo',
         'bridge.sub': 'Te llevamos a tu planificador…',
         'bridge.skip': 'Quedarme en esta página',
@@ -3073,8 +3206,8 @@
         'hero.installHelpFirefox': 'Firefox: el modo sin conexi\u00f3n funciona, pero la instalaci\u00f3n autom\u00e1tica es limitada. Usa el men\u00fa del navegador para crear un acceso donde est\u00e9 disponible (Firefox de escritorio no instala PWAs).',
         'hero.stat1.num': '21',
         'hero.stat1.label': 'plugins gratis',
-        'hero.stat2.num': '3',
-        'hero.stat2.label': 'claves API gratis',
+        'hero.stat2.num': '0',
+        'hero.stat2.label': 'claves API necesarias',
         'hero.stat3.num': '2',
         'hero.stat3.label': 'modos gratis',
         'hero.stat4.num': '100%',
@@ -3136,6 +3269,24 @@
         'footer.copyright': '© 2026 Trip Dialed. Todos los derechos reservados.',
         'brand.terms': 'Términos',
         'brand.privacy': 'Privacidad',
+        'android.title': 'Consigue la app para Android',
+        'android.subtitle': 'Trip Dialed también está disponible como app para Android. Elige la opción de descarga que te resulte más fácil.',
+        'android.github.title': 'GitHub (descarga directa)',
+        'android.github.desc': 'Descarga el APK más reciente desde GitHub Releases. No necesitas cuenta de tienda.',
+        'android.github.cta': 'Descargar desde GitHub',
+        'android.firebase.title': 'Firebase App Tester',
+        'android.firebase.desc': 'Instálala mediante Firebase App Distribution. Puede que tengas que aceptar la invitación de tester e iniciar sesión con Google.',
+        'android.firebase.cta': 'Abrir invitación de Firebase',
+        'android.qr.alt': 'Código QR que enlaza a la descarga de Android de Trip Dialed',
+        'android.qr.label': 'Escanea para descargar en tu teléfono',
+        'android.qr.note': 'Apunta a la última release de GitHub.',
+        'android.guide.toggle': 'Cómo instalar el APK de Android',
+        'android.guide.step1': 'Descarga el APK en tu teléfono Android (GitHub es la descarga directa).',
+        'android.guide.step2': 'Abre el archivo descargado.',
+        'android.guide.step3': 'Si Android pide permiso, toca <strong>Ajustes</strong> y permite instalaciones desde esta fuente. Luego vuelve y toca <strong>Instalar</strong>.',
+        'android.guide.step4': 'Si Play Protect avisa, toca <strong>Más detalles</strong> y luego <strong>Instalar de todos modos</strong>.',
+        'android.guide.step5': 'Abre <strong>Trip Dialed</strong> e inicia sesión.',
+        'android.guide.note': 'Android muestra este aviso porque la app se instala fuera de Google Play. Descarga solo desde las releases oficiales de Trip Dialed en GitHub o desde el enlace oficial de invitación de Firebase.',
         'locale.switch': 'Cambiar idioma de la interfaz'
       }
     };

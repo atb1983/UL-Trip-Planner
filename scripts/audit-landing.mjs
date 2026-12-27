@@ -658,7 +658,7 @@ export function runAudit(opts = {}) {
 
   // ── i18n coverage, both locales ──────────────────────────────────────────
   const used = new Set();
-  for (const m of landingText.matchAll(/data-i18n(?:-aria-label)?="([^"]+)"/g)) used.add(m[1]);
+  for (const m of landingText.matchAll(/data-i18n(?:-aria-label|-title|-placeholder|-alt)?="([^"]+)"/g)) used.add(m[1]);
   const dictAt = landingText.indexOf('i18nDict');
   const enAt = landingText.indexOf('en:', dictAt);
   const esAt = landingText.indexOf('es:', enAt);
