@@ -205,6 +205,7 @@ try {
 const { getGoogleCallbackUrl, setupPassport } = require('./auth/passport.mjs');
 const { createAuthService } = require('./auth/auth.service.mjs');
 const { createAuthRouter } = require('./auth/auth.routes.mjs');
+const { createFiveKLinkRouter } = require('./auth/fivek-link.routes.mjs');
 const { createFeedbackService } = require('./api/feedback.service.mjs');
 const { createFeedbackRouter } = require('./api/feedback.routes.mjs');
 const { createHealthRouter } = require('./api/health.routes.mjs');
@@ -522,7 +523,10 @@ const userSchema = new mongoose.Schema({
   isDeveloper: { type: Boolean, default: false },
   // Secret provider credentials are excluded from normal User queries. Any
   // server-side provider path must explicitly opt in with `.select('+apiKeys')`.
-  apiKeys: { type: apiKeysSchema, select: false }
+  apiKeys: { type: apiKeysSchema, select: false },
+  // Optional linked identity from 5K La Vuelta Verde (identity-only link).
+  fivekVerdeRunnerId: { type: String, trim: true, default: '' },
+  fivekVerdeLinkedAt: { type: Date, default: null }
 });
 const User = mongoose.model('User', userSchema);
 
@@ -658,6 +662,7 @@ async function setupAuthentication() {
   });
 
   app.use('/api/auth', authRouter);
+  app.use('/api/auth', createFiveKLinkRouter({ toPublicUser }));
 
   const feedbackService = createFeedbackService({
     getDb: () => db,

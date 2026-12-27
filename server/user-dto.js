@@ -29,6 +29,8 @@ const PUBLIC_USER_FIELDS = [
   'authType',
   'isEmailVerified',
   'isDeveloper',
+  'fivekVerdeRunnerId',
+  'fivekVerdeLinkedAt',
 ];
 
 /** Fields that must never be serialized to a response. Keep in sync with
@@ -58,6 +60,8 @@ function toPublicUser(user) {
     authType: user.authType !== undefined && user.authType !== null ? user.authType : 'local',
     isEmailVerified: Boolean(user.isEmailVerified),
     isDeveloper: Boolean(user.isDeveloper),
+    fivekVerdeRunnerId: user.fivekVerdeRunnerId ? String(user.fivekVerdeRunnerId) : '',
+    fivekVerdeLinkedAt: user.fivekVerdeLinkedAt ? new Date(user.fivekVerdeLinkedAt).toISOString() : null,
   };
 }
 

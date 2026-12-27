@@ -3146,11 +3146,95 @@
     // are kept on separate lines so the build-pipeline //-trap (which
     // escapes '<' after a // URL) cannot touch the markup below.
     (function () {
+      function showFiveKLinkBanner() {
+        var params = new URLSearchParams(window.location.search || '');
+        var status = params.get('fivekLink');
+        if (!status) return false;
+        var runnerId = params.get('fivekRunnerId') || '';
+        var msg = params.get('fivekLinkMessage') || '';
+        var box = document.createElement('div');
+        box.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;z-index:9999;max-width:720px;margin:0 auto;padding:14px 16px;border-radius:12px;font:14px/1.4 system-ui,-apple-system,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.25);';
+        if (status === 'linked') {
+          box.style.background = '#163d2a';
+          box.style.color = '#ecfdf5';
+          box.style.border = '1px solid #2d6a4f';
+          box.textContent = 'Cuenta 5K vinculada' + (runnerId ? ': @' + runnerId.replace(/^@/, '') : '') + '.';
+        } else if (status === 'cancelled') {
+          box.style.background = '#2a2a2a';
+          box.style.color = '#f5f5f5';
+          box.style.border = '1px solid #555';
+          box.textContent = 'Vinculación con 5K cancelada.';
+        } else {
+          box.style.background = '#3a1d1d';
+          box.style.color = '#fff1f2';
+          box.style.border = '1px solid #7f1d1d';
+          box.textContent = msg || 'No se pudo vincular la cuenta 5K.';
+        }
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.textContent = 'Cerrar';
+        close.style.cssText = 'margin-left:12px;border:0;background:rgba(255,255,255,.14);color:inherit;padding:6px 10px;border-radius:8px;cursor:pointer;';
+        close.addEventListener('click', function () {
+          box.remove();
+          var clean = new URL(window.location.href);
+          ['fivekLink', 'fivekRunnerId', 'fivekLinkMessage'].forEach(function (k) { clean.searchParams.delete(k); });
+          window.history.replaceState({}, '', clean.pathname + clean.search + clean.hash);
+        });
+        box.appendChild(close);
+        if (status === 'linked') {
+          var disconnect = document.createElement('button');
+          disconnect.type = 'button';
+          disconnect.textContent = 'Desvincular';
+          disconnect.style.cssText = 'margin-left:8px;border:0;background:rgba(255,255,255,.14);color:inherit;padding:6px 10px;border-radius:8px;cursor:pointer;';
+          disconnect.addEventListener('click', function () {
+            disconnect.disabled = true;
+            disconnect.textContent = '...';
+            fetch('/api/auth/csrf', { credentials: 'same-origin' })
+              .then(function (r) { return r.json(); })
+              .then(function (d) {
+                var token = d && (d.csrfToken || d.token) ? (d.csrfToken || d.token) : '';
+                return fetch('/api/auth/5kverde/disconnect', {
+                  method: 'POST',
+                  credentials: 'same-origin',
+                  headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+                  body: '{}'
+                });
+              })
+              .then(function (r) { return r.json().catch(function () { return {}; }); })
+              .then(function (d) {
+                if (d && d.success) {
+                  box.firstChild.textContent = 'Cuenta 5K desvinculada.';
+                  disconnect.remove();
+                } else {
+                  disconnect.disabled = false;
+                  disconnect.textContent = 'Desvincular';
+                }
+              })
+              .catch(function () {
+                disconnect.disabled = false;
+                disconnect.textContent = 'Desvincular';
+              });
+          });
+          box.appendChild(disconnect);
+        }
+        var go = document.createElement('a');
+        go.href = '/';
+        go.textContent = 'Ir a la app';
+        go.style.cssText = 'margin-left:8px;color:inherit;text-decoration:underline;';
+        box.appendChild(go);
+        document.body.appendChild(box);
+        return true;
+      }
       function bridgeToApp() {
+        var hasFiveKLinkResult = !!(new URLSearchParams(window.location.search || '').get('fivekLink'));
         fetch('/api/auth/check', { credentials: 'same-origin' })
           .then(function (res) { return res.json(); })
           .then(function (data) {
             if (!data || !data.authenticated) return; // anonymous — stay on marketing
+            if (hasFiveKLinkResult) {
+              showFiveKLinkBanner();
+              return; // let the user see the result
+            }
             var overlay = document.getElementById('auth-bridge-overlay');
             var skipBtn = document.getElementById('auth-bridge-skip');
             var redirectTimer = null;
@@ -3165,8 +3249,6 @@
               });
             }
             if (overlay) overlay.classList.add('active');
-            // Move focus to the escape hatch so keyboard users can stay on
-            // the marketing page; skip when reduced-motion (immediate nav).
             if (skipBtn && !reduceMotion) skipBtn.focus();
             redirectTimer = setTimeout(go, delay);
           })
