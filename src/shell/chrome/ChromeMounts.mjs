@@ -4611,7 +4611,7 @@ function globalMountFooter(container) {
              unrelated widgets. -->
         <span class="footer-end">
         <span class="footer-right">
-          <span class="footer-build-info footer-build-chip" id="footer-build" role="button" tabindex="0"
+          <span class="footer-build-info footer-build-chip" id="footer-build" role="button" tabindex="0" hidden aria-hidden="true"
             title="${_topbarT('shell.footer.buildCopyHint', 'Build {version} · {mode} — click to copy the version').replace('{version}', safeBuildVersion).replace('{mode}', safeBuildModeLabel)}"
             aria-label="Build ${safeBuildVersion}, ${safeBuildModeLabel}"
             data-build-version="${safeBuildVersion}">

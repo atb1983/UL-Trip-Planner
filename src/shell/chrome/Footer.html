@@ -496,6 +496,11 @@
     padding: 1px 4px !important;
     color: rgba(248, 250, 252, var(--alpha-text-muted, 0.75)) !important;
   }
+  /* User request: the build chip is hidden from the footer strip. The
+     !important below overrides the display rule above so [hidden] wins. */
+  #shell-footer .footer-build-info[hidden] {
+    display: none !important;
+  }
   #shell-footer .footer-build-info:focus-visible {
     outline: 2px solid var(--accent, #06b6d4) !important;
     outline-offset: 1px !important;
