@@ -3018,7 +3018,7 @@ async function runTests() {
     t.assert(/\.sl-revgeo-badge \{[\s\S]*?display: flex; align-items: center;/.test(pickerCss)
       && /\.sl-revgeo-badge\[hidden\] \{ display: none; \}/.test(pickerCss),
       'badge is a centered flex row and stays hidden until rendered');
-    t.assert(/\.sl-revgeo-badge-link \{[\s\S]*?border-radius: 999px;/.test(pickerCss),
+    t.assert(/\.sl-revgeo-badge-link \{[\s\S]*?border-radius: 8px;/.test(pickerCss),
       'deep-link button has the pill chrome');
   });
 
@@ -3297,14 +3297,19 @@ async function runTests() {
       && setLocCss.indexOf('.sl-verify-btn') !== -1
       && setLocCss.indexOf('.sl-verify-btn.verified') !== -1,
       'chip-group headers, per-kind icons, and the verify button are styled in the component CSS');
-    // Footer restyle (user request: "sl-footer the bg is black and just a
-    // rectangle") — the footer is a floating rounded action card (gradient
-    // surface + border + radius + lift shadow), not a flat near-black bar.
-    t.assert(/sl-footer \{[\s\S]*?border-radius: 14px;/.test(setLocCss)
-      && /sl-footer \{[\s\S]*?background:/.test(setLocCss)
-      && /sl-footer \{[\s\S]*?linear-gradient\(180deg, color-mix\(in srgb, var\(--accent/.test(setLocCss)
-      && /sl-footer \{[\s\S]*?box-shadow: 0 -8px 24px rgba\(0,0,0,0\.28\)/.test(setLocCss),
-      'sl-footer is a rounded gradient action card, not a flat black rectangle');
+    // Flat layout (user request): the picker fills the sheet height, the
+    // footer is a flat docked bar pinned to the bottom, and chips wrap so
+    // nothing is hidden behind a sideways scroll.
+    t.assert(/\.sl-root \{[\s\S]*?display: flex; flex-direction: column;/.test(setLocCss)
+      && /\.sl-root \{[\s\S]*?min-height: 100%;/.test(setLocCss),
+      'sl-root fills the available sheet height as a flex column');
+    t.assert(/\.sl-footer \{[\s\S]*?margin: auto -14px -12px;/.test(setLocCss)
+      && /\.sl-footer \{[\s\S]*?border-radius: 0;/.test(setLocCss)
+      && /\.sl-footer \{[\s\S]*?box-shadow: none;/.test(setLocCss)
+      && !/\.sl-footer \{[\s\S]*?backdrop-filter/.test(setLocCss),
+      'sl-footer is a flat full-bleed bar pushed to the bottom of the sheet');
+    t.assert(/\.sl-history \{[\s\S]*?flex-wrap: wrap;/.test(setLocCss),
+      'chips wrap into rows instead of scrolling sideways');
   });
 
   // ─── Set Location status-coords dedup regression ────────────────────
