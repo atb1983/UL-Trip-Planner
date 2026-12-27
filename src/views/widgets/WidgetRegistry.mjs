@@ -536,9 +536,11 @@
   // A view mounts 10–15 widgets in one turn; a few of them (Gear Pack earlier)
   // take hundreds of milliseconds each, so the whole page stays blocked before
   // its first paint. With `opts.async` the registry mounts the priority widgets
-  // now (the slots later code reads) and queues the rest one per animation
-  // frame, each over its loading scaffold. Without rAF (tests, old hosts) the
-  // caller keeps the synchronous contract.
+  // now (the slots later code reads), paints their scaffolds, and queues the
+  // rest for the NEXT frame. The whole queue drains in that one frame so the
+  // cards cannot pop in one by one from different mount durations — they all
+  // replace their scaffolds together and share the same entrance fade. Without
+  // rAF (tests, old hosts) the caller keeps the synchronous contract.
   var _tdAsyncMountQueue = [];
   var _tdAsyncMountPump = false;
   function _tdEnqueueAsyncMount(task) {
@@ -564,9 +566,13 @@
       fn();
     };
     schedule(function () {
-      var task = _tdAsyncMountQueue.shift();
-      if (task) { try { task(); } catch (_) {} }
+      // Drain this batch together: one paint, one coordinated reveal.
+      var batch = _tdAsyncMountQueue.splice(0);
+      for (var i = 0; i < batch.length; i++) {
+        try { batch[i](); } catch (_) {}
+      }
       _tdAsyncMountPump = false;
+      // A widget mounted in this batch may enqueue more (a nested profile).
       if (_tdAsyncMountQueue.length) { _tdAsyncMountKick(); return; }
       try {
         if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function'

@@ -543,18 +543,20 @@
 .widget-scaffold-bar.is-short {
     width: 62%;
 }
-/* One-shot fade when the widget's own content replaces the scaffold.
+/* One-shot entrance when the widget's own content replaces the scaffold.
    The class rides the PAINTED ELEMENT, not the slot: a later re-render
    replaces that element, and the replacement is never faded again. The old
    slot-scoped rule (`[data-widget].widget-ready > .widget`) replayed the
    fade on every render inside the ready window — on boot the dashboard
-   re-renders a card 2–3 times, which read as the widgets blinking. */
+   re-renders a card 2–3 times, which read as the widgets blinking.
+   Async cards mount together in one frame and share this settle, so they
+   arrive as one grid instead of popping in one by one. */
 .widget-first-paint {
-    animation: widget-ready-fade 320ms ease-out both;
+    animation: widget-ready-fade 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes widget-ready-fade {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
     .widget-scaffold-bar { animation: none; opacity: 0.4; }

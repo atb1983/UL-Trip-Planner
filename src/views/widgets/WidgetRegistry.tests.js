@@ -592,7 +592,7 @@ async function runTests() {
   });
 
   // ─── 12a. Deferred (paint-first) mount: priority sync, rest per frame ──
-  await tester.group('WidgetRegistry: async mount mounts priority widgets now and queues the rest one per frame', function (t) {
+  await tester.group('WidgetRegistry: async mount mounts priority widgets now and the rest together on the next frame', function (t) {
     var frames = [];
     var events = [];
     var sb = buildSandbox({
@@ -619,10 +619,9 @@ async function runTests() {
     t.assert(s2.getAttribute('data-widget-mounted') === 'Second', 'queued slot is marked so a second arrange does not duplicate it');
 
     frames.shift()();
-    t.assert(calls.length === 2 && calls[1] === 'Second', 'first frame mounts one deferred widget');
-    t.assert(frames.length === 1, 'the next deferred widget waits for the next frame');
-    frames.shift()();
-    t.assert(calls.length === 3 && calls[2] === 'Third', 'last frame mounts the last deferred widget');
+    t.assert(calls.length === 3 && calls[1] === 'Second' && calls[2] === 'Third',
+      'the next frame mounts the remaining widgets together (one coordinated reveal)');
+    t.assert(frames.length === 0, 'the queue drained in that single frame');
     t.assert(events.length === 1 && events[0] === 'td:view-widgets-mounted', 'queue drain announces completion once');
 
     var again = wr.mountProfile(parent, 'p', {}, { async: true, skipMounted: true });

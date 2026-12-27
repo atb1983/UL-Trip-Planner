@@ -39,6 +39,15 @@ function _sheetT(key, fallback) {
   return fallback;
 }
 
+/** Subtle skeleton drawn while a heavy panel's deferred mount runs. */
+const _SHEET_LOADING_HTML = '<div class="sheet-loading" aria-hidden="true">'
+  + '<span class="sheet-loading-bar is-title"></span>'
+  + '<span class="sheet-loading-bar"></span>'
+  + '<span class="sheet-loading-bar is-short"></span>'
+  + '<span class="sheet-loading-card"></span>'
+  + '<span class="sheet-loading-card is-tall"></span>'
+  + '</div>';
+
 export class InspectorSlot {
   /**
    * @param {string} [slotId='shell-inspector'] — DOM id of the slot container
@@ -62,6 +71,11 @@ export class InspectorSlot {
     // is shown). Kept on the instance so multiple callers can subscribe
     // independently without a global event hub.
     this._closeListeners = [];
+    // Deferred panel mount state (heavy panels opt in with `asyncMount: true`).
+    this._sheetMountToken = 0;
+    this._deferredPanelFrame = null;
+    this._deferredPanelPending = false;
+    this._sheetPanelEnterTimer = null;
   }
 
   /** @returns {HTMLElement | null} */
@@ -885,6 +899,15 @@ export class InspectorSlot {
     }
 
     const mountTarget = body || c;
+    // A heavy panel opts in with `asyncMount: true`: the sheet opens at once
+    // over a subtle placeholder and the panel's own mount runs next frame.
+    // The placeholder holds the layout so content fades in once, in place,
+    // instead of the drawer flashing empty and snapping to size later.
+    if (panel.asyncMount === true && body &&
+        typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      this._beginDeferredPanelMount(panelId, panel, body, panelProps, c);
+      return true;
+    }
     panel.mount(mountTarget, panelProps);
     // Move the panel's own status line ("available offline", "local
     // summary") into the sheet's bottom strip so the body is only content.
@@ -892,8 +915,79 @@ export class InspectorSlot {
     this._activePanelId = panelId;
     this.open();
     this._syncBackButton(c);
+    this._markPanelEntered(body);
     return true;
-  }  /**
+  }
+
+  /**
+   * Open the sheet over a placeholder, then run the heavy panel's mount on
+   * the next animation frame. A newer mount, close, or unmount cancels the
+   * pending frame via `_sheetMountToken`.
+   */
+  _beginDeferredPanelMount(panelId, panel, body, panelProps, c) {
+    const token = (this._sheetMountToken || 0) + 1;
+    this._sheetMountToken = token;
+    this._activePanelId = panelId;
+    this._deferredPanelPending = true;
+    try { body.innerHTML = _SHEET_LOADING_HTML; } catch (_) {}
+    try { body.setAttribute('aria-busy', 'true'); } catch (_) {}
+    try { body.classList.remove('sheet-panel-entered'); } catch (_) {}
+    this.open();
+    this._syncBackButton(c);
+    this._deferredPanelFrame = window.requestAnimationFrame(() => {
+      this._deferredPanelFrame = null;
+      if (this._sheetMountToken !== token || this._activePanelId !== panelId) return;
+      this._deferredPanelPending = false;
+      if (this.container !== c) return;
+      const currentBody = (c.querySelector && c.querySelector('.rail-sheet-body')) || body;
+      try { currentBody.removeAttribute('aria-busy'); } catch (_) {}
+      try {
+        panel.mount(currentBody, panelProps);
+      } catch (err) {
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[InspectorSlot] deferred mount "' + panelId + '" threw:', err && err.message);
+        }
+      }
+      this._applyPanelStatus(currentBody);
+      this._syncBackButton(c);
+      this._markPanelEntered(currentBody);
+    });
+  }
+
+  /** One-shot fade on the panel content after a mount (sync or deferred). */
+  _markPanelEntered(body) {
+    if (!body || !body.classList || typeof body.classList.add !== 'function') return;
+    if (this._sheetPanelEnterTimer) {
+      clearTimeout(this._sheetPanelEnterTimer);
+      this._sheetPanelEnterTimer = null;
+    }
+    try {
+      body.classList.remove('sheet-panel-entered');
+      body.classList.add('sheet-panel-entered');
+    } catch (_) { return; }
+    if (typeof setTimeout === 'function') {
+      this._sheetPanelEnterTimer = setTimeout(() => {
+        this._sheetPanelEnterTimer = null;
+        try { body.classList.remove('sheet-panel-entered'); } catch (_) {}
+      }, 320);
+    }
+  }
+
+  /** Cancel any pending deferred mount / entrance timer (teardown/close). */
+  _cancelDeferredPanelMount() {
+    this._sheetMountToken = (this._sheetMountToken || 0) + 1;
+    this._deferredPanelPending = false;
+    if (this._deferredPanelFrame && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+      try { window.cancelAnimationFrame(this._deferredPanelFrame); } catch (_) {}
+      this._deferredPanelFrame = null;
+    }
+    if (this._sheetPanelEnterTimer) {
+      clearTimeout(this._sheetPanelEnterTimer);
+      this._sheetPanelEnterTimer = null;
+    }
+  }
+
+  /**
    * Lift a panel's own status line into the sheet's bottom meta strip.
    *
    * Panels render "available offline / local summary / cached" inside their
@@ -1154,17 +1248,25 @@ export class InspectorSlot {
    * Calls the panel's unmount() lifecycle hook, then clears the container.
    */
   unmountCurrent() {
-    if (this._activePanelId) {
+    // A deferred panel has not run its mount yet — cancel that frame and do
+    // not call unmount() on a panel that never mounted.
+    const wasPending = this._deferredPanelPending === true;
+    this._cancelDeferredPanelMount();
+    if (this._activePanelId && !wasPending) {
       const panel = this._panels.get(this._activePanelId);
       if (panel && typeof panel.unmount === 'function') {
         try { panel.unmount(); } catch (_) { /* best-effort */ }
       }
-      this._activePanelId = null;
     }
+    this._activePanelId = null;
     const c = this.container;
     if (c) {
       const body = c.querySelector('.rail-sheet-body');
       if (body) {
+        try {
+          body.removeAttribute('aria-busy');
+          body.classList.remove('sheet-panel-entered');
+        } catch (_) {}
         body.innerHTML = '';
       } else {
         c.innerHTML = '';

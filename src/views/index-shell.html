@@ -2080,6 +2080,21 @@
 
   if (typeof window !== 'undefined' && window.globalRightInspector) {
       try {
+        // Heavy panels open over the subtle sheet placeholder and mount one
+        // animation frame later, so opening the drawer never blocks on map,
+        // calendar, gear or planner work. Panels with their own loading UI
+        // are left synchronous.
+        [
+          window.MapPanel,
+          window.GearOptimizerPanel,
+          window.CalendarPanel,
+          window.GearClosetPanel,
+          window.SavedRoutesPanel,
+          window.PitchGuidePanel,
+          window.HydrationAndNutritionTrackerPanel
+        ].forEach(function (p) {
+          if (p && typeof p === 'object' && !p.asyncMount) p.asyncMount = true;
+        });
         if (window.PreferencesPanel) window.globalRightInspector.registerPanel('preferences', window.PreferencesPanel);
         if (window.MapPanel) window.globalRightInspector.registerPanel('map', window.MapPanel);
         if (window.FavouritesPanel) window.globalRightInspector.registerPanel('favourites', window.FavouritesPanel);

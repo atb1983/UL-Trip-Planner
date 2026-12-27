@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-12-14T05:50:36.568Z
+  Generated: 2026-12-27T14:30:58.625Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -4943,18 +4943,20 @@ html[data-night-mode] .toast-notification.toast-positive {
 .widget-scaffold-bar.is-short {
     width: 62%;
 }
-/* One-shot fade when the widget's own content replaces the scaffold.
+/* One-shot entrance when the widget's own content replaces the scaffold.
    The class rides the PAINTED ELEMENT, not the slot: a later re-render
    replaces that element, and the replacement is never faded again. The old
    slot-scoped rule (`[data-widget].widget-ready > .widget`) replayed the
    fade on every render inside the ready window — on boot the dashboard
-   re-renders a card 2–3 times, which read as the widgets blinking. */
+   re-renders a card 2–3 times, which read as the widgets blinking.
+   Async cards mount together in one frame and share this settle, so they
+   arrive as one grid instead of popping in one by one. */
 .widget-first-paint {
-    animation: widget-ready-fade 320ms ease-out both;
+    animation: widget-ready-fade 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes widget-ready-fade {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
     .widget-scaffold-bar { animation: none; opacity: 0.4; }
@@ -7627,6 +7629,14 @@ html[data-night-mode] .atf-sos-alt b {
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55) !important;
 }
 
+/* Gear pack strategy popover: prevent horizontal scroll, wrap segmented controls. */
+.gp-strat-pop { overflow-x: hidden; max-width: min(320px, calc(100vw - 32px)); }
+.gp-strat-pop .gp-strat-seg { flex-wrap: wrap; }
+.gp-strat-pop .gp-strat-seg-btn { min-width: 0; }
+
+/* Swap dialog: keep list height stable while filtering/searching. */
+.gp-swap-drawer .gp-list { min-height: 260px; }
+
 @media (prefers-reduced-motion: reduce) {
   .logic-row,
   .agm-gear-row,
@@ -8081,6 +8091,17 @@ input.location-input {
     .shared-modal-overlay[data-open="true"] {
       opacity: 1;
     }
+    /* The overlay is appended already-open (data-open="true"), so a plain
+       transition never runs on insert. A one-shot animation (backwards fill,
+       not forwards) gives the same calm entrance as the sheet without
+       blocking the close transition when data-open flips to false. */
+    .shared-modal-overlay:not(.panel) {
+      animation: td-smc-overlay-in 0.22s ease-out backwards;
+    }
+    @keyframes td-smc-overlay-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
     .shared-modal-card {
       position: relative;
       background: linear-gradient(135deg, #1a1f35 0%, #0f1225 100%);
@@ -8112,6 +8133,19 @@ input.location-input {
     .shared-modal-overlay[data-open="true"] .shared-modal-card {
       transform: scale(1);
       opacity: 1;
+    }
+    .shared-modal-overlay:not(.panel) .shared-modal-card {
+      animation: td-smc-card-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    @keyframes td-smc-card-in {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .shared-modal-overlay:not(.panel),
+      .shared-modal-overlay:not(.panel) .shared-modal-card {
+        animation: none;
+      }
     }
     /* Fullscreen mode — toggled via .fullscreen class on the overlay.
        Expands the card to viewport-fill so users can work with long
