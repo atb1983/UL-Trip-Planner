@@ -11,7 +11,6 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="canonical" href="https://tripdialed.com/login.html">
   <title>Trip Dialed — Sign in</title>
-  <script>const CLIENT_VERSION_ID = "<?!= include('src/utils/ver'); ?>".trim() || "local-dev";</script>
   <!-- PR-N14g: preload Inter + Sora variable fonts (AGENTS.md §3.3 / §5.4 — matches Dialog.html PR-N46 9.3.D pattern) -->
   <link rel="preload" href="/assets/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
   <link rel="preload" href="/assets/fonts/Sora-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
@@ -1260,6 +1259,8 @@
               </svg>
             </div>
           </div>
+          <button type="button" id="login-continue-btn" class="auth-btn" onclick="revealLoginPasswordStep()" style="margin-bottom:12px;"><span data-i18n="auth.continue.cta">Continue</span></button>
+          <div id="login-password-step" class="hidden">
           <div class="input-group">
             <label class="input-label" for="login-password"><span data-i18n="auth.password.label">Password</span></label>
             <div class="input-wrapper password-wrapper">
@@ -1289,7 +1290,11 @@
           </div>
           <p class="turnstile-note" data-turnstile-note hidden data-i18n="auth.captcha.notRequired">Human check is off on this server.</p>
           <input type="hidden" id="login-turnstile-token" name="cf-turnstile-response">
+          <div class="extra-links" style="margin-top:8px;">
+            <a href="/forgot-password.html"><span data-i18n="auth.forgot.link">Forgot password?</span></a>
+          </div>
           <button type="submit" class="auth-btn" data-i18n-loading="auth.signin.loading"><span data-i18n="auth.signin.cta">Sign In</span></button>
+          </div>
         </form>
         <!-- Register form -->
         <form id="register-form" class="auth-form hidden" onsubmit="handleRegister(event)" novalidate>
@@ -1370,9 +1375,6 @@
           <span id="unverified-message-text" data-i18n="auth.unverified">Your email is not verified.</span>
         </div>
         <div id="error-message" class="error-message hidden" role="status" aria-live="polite" aria-atomic="true"></div>
-        <div class="extra-links">
-          <a href="/forgot-password.html"><span data-i18n="auth.forgot.link">Forgot password?</span></a>
-        </div>
         <div class="divider"><span data-i18n="auth.divider">or</span></div>
         <a href="/api/auth/google" class="google-signin-btn" onclick="handleGoogleSignIn(event)">
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
@@ -1388,10 +1390,7 @@
           <span data-i18n="auth.google.cta">Continue with Google</span>
         </a>
         <a href="/api/auth/5kverde/start?mode=login&returnTo=/" class="google-signin-btn fivek-link-btn" id="fivek-link-btn" title="Continuar con 5K La Vuelta Verde" style="margin-top:10px;">
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <circle cx="12" cy="12" r="10" fill="#1f7a3a"/>
-            <path d="M7 8.2h4.2v1.7H8.8l-.2 1.1c.3-.2.8-.4 1.4-.4 1.6 0 2.8 1.1 2.8 2.9 0 1.9-1.3 3.2-3.3 3.2-1 0-1.9-.3-2.5-.7l.7-1.5c.5.3 1.1.5 1.7.5.8 0 1.4-.5 1.4-1.3 0-.8-.6-1.3-1.5-1.3-.5 0-1 .1-1.4.4l-1-.5.5-4.1Zm7.1.1h1.8v2.9l2.3-2.9H20l-2.6 3.1 2.8 4.1h-2.1l-1.9-2.8-.7.8v2h-1.8V8.3Z" fill="#fff"/>
-          </svg>
+          <img src="https://la-vuelta-verde.onrender.com/img/logo.svg" alt="" width="36" height="36" aria-hidden="true" style="display:block;">
           <span data-i18n="auth.fivek.cta">Continuar con 5K La Vuelta Verde</span>
         </a>
 
@@ -1399,6 +1398,7 @@
     </main>
   </div>
   <script>
+    const CLIENT_VERSION_ID = "<?!= include('src/utils/ver'); ?>".trim() || "local-dev";
     // ── i18n — flat-key English + Spanish dict + DOM walker (mirrors src/views/Landing.html pattern) ──
     // Phase 24 PR-N14e: tOr() helper centralises the missing-key guard so the
     // JS-side translations (loading text, resend button, resend status
@@ -1435,6 +1435,7 @@
         'auth.password.label': 'Password',
         'auth.password.hint': 'Use 6+ characters with a mix of letters, numbers & symbols.',
         'auth.signin.cta': 'Sign In',
+        'auth.continue.cta': 'Continue',
         'auth.signup.cta': 'Create Account',
         'auth.terms.checkbox': 'I agree to the',
         'auth.terms.link': 'Terms & Conditions',
@@ -1509,6 +1510,7 @@
         'auth.password.label': 'Contraseña',
         'auth.password.hint': 'Usa 6+ caracteres con mezcla de letras, números y símbolos.',
         'auth.signin.cta': 'Iniciar sesión',
+        'auth.continue.cta': 'Continuar',
         'auth.signup.cta': 'Crear cuenta',
         'auth.terms.checkbox': 'Acepto los',
         'auth.terms.link': 'Términos y Condiciones',
@@ -2206,6 +2208,43 @@
         return { ok: false, reason: 'network' };
       }
     }
+    // ── Progressive login: reveal password step after a valid email ──────
+    function isValidEmail(value) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
+    }
+    function revealLoginPasswordStep() {
+      const emailInput = document.getElementById('login-email');
+      const email = emailInput ? emailInput.value.trim() : '';
+      if (!isValidEmail(email)) {
+        const errorDiv = document.getElementById('error-message');
+        if (errorDiv) {
+          errorDiv.textContent = 'Please enter a valid email address.';
+          errorDiv.classList.remove('hidden');
+        }
+        if (emailInput) emailInput.focus();
+        return;
+      }
+      const errorDiv = document.getElementById('error-message');
+      if (errorDiv) errorDiv.classList.add('hidden');
+      const step = document.getElementById('login-password-step');
+      if (step) step.classList.remove('hidden');
+      const continueBtn = document.getElementById('login-continue-btn');
+      if (continueBtn) continueBtn.classList.add('hidden');
+      const pw = document.getElementById('login-password');
+      if (pw) pw.focus();
+    }
+    // Allow Enter in the email field to reveal the password step.
+    (function bindEmailContinue() {
+      const emailInput = document.getElementById('login-email');
+      if (!emailInput) return;
+      emailInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          revealLoginPasswordStep();
+        }
+      });
+    })();
+
     // ── Login submit ──────────────────────────────────────────────────────
     async function handleLogin(e) {
       e.preventDefault();
