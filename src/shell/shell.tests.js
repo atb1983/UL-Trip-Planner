@@ -1616,6 +1616,9 @@ async function runTests() {
       'Footer CSS overrides the normal inline-flex rule for disabled Network');
     t.assert(/data-net-speed/.test(chromeSrc) && /data-net-db/.test(chromeSrc) && /data-net-error/.test(chromeSrc),
       'popover has connection-speed / database / last-error value slots');
+    t.assert(/shell\.network\.syncUpToDate/.test(chromeSrc) && /shell\.network\.syncPending/.test(chromeSrc)
+      && /shell\.network\.dbConnected/.test(chromeSrc) && /shell\.network\.dbUnavailable/.test(chromeSrc),
+      'live DB and sync values resolve through i18n keys (not English-only literals)');
     t.assert(/data-net-failed-sync/.test(chromeSrc) && /attempts > 0/.test(chromeSrc),
       'popover exposes failed queued-sync items for retry visibility');
     // The row is the ONE durable surface for work the app gave up on: the

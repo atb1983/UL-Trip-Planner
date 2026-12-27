@@ -1667,7 +1667,8 @@ function _queueSnapshot() {
   } catch (_) { return { count: 0 }; }
 }
 function _netSyncText(count) {
-  return count ? count + ' pending' : 'Up to date';
+  if (count) return resolveText('shell.network.syncPending', '{n} pending', { n: count });
+  return resolveText('shell.network.syncUpToDate', 'Up to date');
 }
 function _netOpenSyncLabel() {
   try {
@@ -2842,6 +2843,11 @@ function globalMountFooter(container) {
   let _netDbText = '—';
   let _netDbCheckedAt = 0;
   let _netLatencyMs = null;
+  const _netDbLabel = function (connected) {
+    return connected
+      ? resolveText('shell.network.dbConnected', 'Connected')
+      : resolveText('shell.network.dbUnavailable', 'Unavailable');
+  };
   const _paintNetDb = function (pop) {
     const dbEl = pop ? pop.querySelector('[data-net-db]') : null;
     if (dbEl) dbEl.textContent = _netDbText;
@@ -2896,7 +2902,7 @@ function globalMountFooter(container) {
           _netLatencyMs = Math.max(1, Math.round(Date.now() - t0));
           // Resolved → the server answered. body:null is an HTTP miss from the
           // bare-fetch fallback, still proof of reachability.
-          paint((body && body.db === true) ? 'Connected' : 'Unavailable', true);
+          paint(_netDbLabel(body && body.db === true), true);
         })
         .catch(function (err) {
           _netLatencyMs = Math.max(1, Math.round(Date.now() - t0));
@@ -2904,7 +2910,7 @@ function globalMountFooter(container) {
           // erroring — never paint Offline on those (same rule as
           // isConnectionFailure in js/offline-aware-fetch.mjs).
           const reachable = !!(err && (err.status || err.code === 'TIMEOUT'));
-          paint('Unavailable', reachable);
+          paint(_netDbLabel(false), reachable);
         });
     } catch (_) { /* best-effort */ }
   };
