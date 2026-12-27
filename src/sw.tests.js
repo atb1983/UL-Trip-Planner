@@ -625,6 +625,17 @@ function bodyText(res) {
     await flushUnhandled();
   });
 
+  await t('an uncached static miss gets a longer budget than a cached hit', () => {
+    // A booting Render instance can take longer than 8 s to serve the module
+    // graph; the short budget is only a fallback for a cached copy. An uncached
+    // miss used to answer 504 after 8 s, which Firefox reports as
+    // "Failed to load ''" (constructed responses have an empty URL).
+    assert.ok(/const STATIC_COLD_MISS_TIMEOUT_MS = 25000/.test(SW_SRC),
+      'the cold-miss static budget is defined');
+    assert.ok(/hit \? STATIC_NETWORK_TIMEOUT_MS : STATIC_COLD_MISS_TIMEOUT_MS/.test(SW_SRC),
+      'static revalidation uses the short budget only when a cached copy exists');
+  });
+
   console.log('\n4. Source contracts (the fix must not be edited away)');
 
   await t('the tile path verifies images, rebuilds the response, and never stores opaque data', () => {

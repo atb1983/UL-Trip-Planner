@@ -660,6 +660,15 @@ self.addEventListener('message', (event) => {
  *  its own budget and lets the late response fill the cache for next time. */
 const STATIC_NETWORK_TIMEOUT_MS = 8000;
 
+/** Budget for an UNCACHED static miss. The 8 s budget exists so a CACHED copy
+ *  can answer while the origin sleeps; with no cached copy there is nothing to
+ *  fall back to, and cutting at 8 s turned a booting/sleeping origin (Render
+ *  cold start) into failed module loads: the worker returned its constructed
+ *  504, which Firefox reports as "Failed to load ''" at the respondWith line
+ *  because a constructed Response has an empty URL. Give an uncached asset
+ *  most of the browser's ~30 s fetch-event window instead. */
+const STATIC_COLD_MISS_TIMEOUT_MS = 25000;
+
 /** How long a cached SHELL DOCUMENT waits for the network before the cached copy
  *  answers instead. The shell document is ~14 MB: it is the slowest thing the
  *  origin can send, and it is the one request whose failure means "no app".
@@ -695,7 +704,8 @@ function refreshQuietly(cache, request, pending) {
 async function staleWhileRevalidate(request, cacheName, budgetMs) {
   const cache = await openCache(cacheName);
   const hit = await matchQuietly(cache, request);
-  const budget = typeof budgetMs === 'number' ? budgetMs : STATIC_NETWORK_TIMEOUT_MS;
+  const budget = typeof budgetMs === 'number' ? budgetMs
+    : (hit ? STATIC_NETWORK_TIMEOUT_MS : STATIC_COLD_MISS_TIMEOUT_MS);
   // Offline: the cached copy IS the answer, on the next tick. Waiting the budget
   // to discover what the browser already said turned an offline reload into an
   // 8 s stall per asset.
@@ -757,6 +767,8 @@ async function networkFirst(request, cacheName, budgetMs) {
     const network = fetch(request);
     // A cached document still asks the network (a newer shell may be there), but
     // only for a budget: with no budget a hanging origin answered nothing at all.
+    // An uncached navigation waits for the real document — the budget is a
+    // fallback for a copy we hold, not a way to give up on a first visit.
     const res = hit
       ? await Promise.race([
         network,
