@@ -52,6 +52,7 @@
     + '.ls-mini-empty{font-size:11px;font-weight:800;color:var(--text-secondary,#94a3b8)}'
     + '.ls-mini-empty[hidden],.ls-mini-level[hidden],.ls-mini-dist[hidden]{display:none!important}'
     + '.ls-mini-preview{display:none;align-items:center;gap:10px;padding:6px 4px}'
+    + '.ls-mini-ico{display:inline-flex;align-items:center;justify-content:center;color:var(--text-secondary,#94a3b8);font-size:14px;line-height:1;flex:0 0 auto}'
     + '.ls-mini-level{font-size:9px;font-weight:800;color:var(--accent,#06b6d4);background:rgba(6,182,212,.12);padding:2px 8px;border-radius:999px;white-space:nowrap}'
     + '.ls-mini-dist{font-family:Sora,sans-serif;font-size:14px;font-weight:900;color:var(--text-primary,#f8fafc)}'
     + '.ls-mini-unit{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:800;text-transform:uppercase;margin-left:2px}'
@@ -191,6 +192,7 @@
     return '<style>' + LIFETIME_CSS + '</style>' + window.BaseWidget.container(
       h +
       '<div class="widget-mini-preview ls-mini-preview" aria-hidden="true">' +
+        '<span class="ls-mini-ico" aria-hidden="true">' + _lsSvg('chart') + '</span>' +
         '<span class="ls-mini-level" data-bind="lifetime-stats-mini-level">0</span>' +
         '<span class="ls-mini-dist"><strong data-bind="lifetime-stats-mini-dist">0</strong><span class="ls-mini-unit" data-i18n="dashboard.widget.stats.unit.kmLogged">km logged</span></span>' +
         '<span class="ls-mini-empty" data-bind="lifetime-stats-mini-empty" data-i18n="panel.stats.noTrips" hidden>No trips yet</span>' +

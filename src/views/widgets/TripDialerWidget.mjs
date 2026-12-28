@@ -5385,7 +5385,7 @@ function mountTripDialerWidget(slotEl, props) {
       sugHtml = '';
     } else {
       sugHtml = '<div class="tp-all-clear">'
-        + '<span aria-hidden="true">🏆</span>'
+        + '<span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M6 4h12v7a6 6 0 0 1-12 0V4Z"></path><path d="M12 17v3"></path><path d="M8 20h8"></path></svg></span>'
         + '<span data-i18n="dashboard.widget.tripDialer.allClearWrap">Journey complete. Data synchronized with Lifetime Stats.</span>'
         + '</div>';
     }
