@@ -1418,12 +1418,23 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     var dispFeel = (subDayAgg && subDayAgg.feel != null)
       ? subDayAgg.feel
       : wxAll.feel;
-    var dispEffective = (subDayAgg && subDayAgg.effective != null)
-      ? subDayAgg.effective
-      : (wxAll.effective != null ? wxAll.effective : null);
-    var dispEffectiveMeta = (subDayAgg && subDayAgg.effectiveMeta && typeof subDayAgg.effectiveMeta === 'object')
-      ? subDayAgg.effectiveMeta
-      : (wxAll.effectiveMeta || null);
+    // Real Feel follows the SAME scope as the air reading above: the window's
+    // own hours, then the selected day/trip aggregate, then the current slot.
+    // Falling back to `wxAll.effective` under a scoped range quoted the NOW
+    // observation while the range described other hours (user report: the
+    // banner said 1° while the Trip rules and hazards said 3° / 4°).
+    var dispEffective = null;
+    var dispEffectiveMeta = null;
+    if (subDayAgg && subDayAgg.effective != null) {
+      dispEffective = subDayAgg.effective;
+      dispEffectiveMeta = (subDayAgg.effectiveMeta && typeof subDayAgg.effectiveMeta === 'object') ? subDayAgg.effectiveMeta : null;
+    } else if (scopeAgg && scopeAgg.effective != null) {
+      dispEffective = scopeAgg.effective;
+      dispEffectiveMeta = (scopeAgg.effectiveMeta && typeof scopeAgg.effectiveMeta === 'object') ? scopeAgg.effectiveMeta : null;
+    } else if (wxAll.effective != null) {
+      dispEffective = wxAll.effective;
+      dispEffectiveMeta = wxAll.effectiveMeta || null;
+    }
     var feelNum = (typeof dispFeel === 'number') ? Math.round(dispFeel) : null;
     var effectiveNum = (typeof dispEffective === 'number') ? Math.round(dispEffective) : null;
     var statedTemp = (subDayAgg && subDayAgg.temp != null)

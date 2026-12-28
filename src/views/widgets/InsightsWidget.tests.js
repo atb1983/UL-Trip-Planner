@@ -1242,6 +1242,28 @@ async function runTests() {
     }));
     t.assert(!!freezing && freezing.title === 'Freezing conditions — -2°C, real feel -6°C',
       'the freezing row pairs its readings the same way (got "' + (freezing && freezing.title) + '")');
+
+    // A sub-day trip reads the SAME in-window hours the banner and Trip rules
+    // read. A whole-day cold row outside 08:30–10:30 must not lend its low or
+    // Real Feel to the hazard title (user report: banner 1°, rules 4°, hazard 3°).
+    const subDraft = { origin: 'Test', startDate: '2026-08-20T08:30', durationDays: 1, durationHours: 2 };
+    const subSb = buildSandbox({ storage: { 'td_shell_designer_draft': JSON.stringify(subDraft) } });
+    vm.runInContext(stripEsm(mjsSrc), subSb.sandbox);
+    const subCold = coldOf(subSb.sandbox.window.InsightsWidgetAdvisories.derive(subDraft, {
+      current: { wind: 6, temp: 6, feel: 5, rain: 0 },
+      days: [{
+        dt: at(0) / 1000,
+        actualLow: 1,
+        cold: { temp: 2, wind: 4, effectiveC: 0 },
+        hourly: [
+          { dt: at(9) / 1000, slot: { temp: 6, wind: 4, rain: 0, effectiveC: 4, effectiveMeta: { band: 'cold' } } },
+          { dt: at(10) / 1000, slot: { temp: 7, wind: 4, rain: 0, effectiveC: 5 } },
+        ],
+      }],
+    }));
+    t.assert(!!subCold && subCold.title === 'Cold temperatures — 6°C, real feel 4°C',
+      'the hazard row uses the trip window\'s own cold hour and its Real Feel (got "'
+        + (subCold && subCold.title) + '")');
   });
 
   await tester.group('unmount clears the slot', (t) => {

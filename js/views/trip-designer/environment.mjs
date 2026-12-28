@@ -1330,6 +1330,10 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
   // here, in the ONE window aggregate, so those pills widen from the trip's own
   // hours instead of quoting the card's live current reading.
   var feels = [], uvis = [];
+  // Trip Dialed Real Feel extremes: collected from the SAME slots the air
+  // readings come from, so the banner's real feel names this scope's value
+  // instead of falling back to the current observation's.
+  var minEffective = null, effectiveMeta = null;
   // EVERY trip place contributes: two ends 200 km apart are two weather cells,
   // so the window's cold→warm, wind and rain are the RANGE across them — not
   // one end's numbers wearing the whole trip's label (user report 2026-11-10).
@@ -1343,6 +1347,13 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
       }
     }
   }
+  var _collectEffective = function (s) {
+    if (!s || typeof s.effectiveC !== 'number' || !isFinite(s.effectiveC)) return;
+    if (minEffective == null || s.effectiveC < minEffective) {
+      minEffective = s.effectiveC;
+      effectiveMeta = (s.effectiveMeta && typeof s.effectiveMeta === 'object') ? s.effectiveMeta : null;
+    }
+  };
   var _collectDay = function (d) {
     // BY DATE, not by array position: payload days[0] is TODAY, so a trip that
     // starts later than today must not be summarised from days[0] (see
@@ -1367,6 +1378,7 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
       if (typeof s.humidity === 'number') hums.push(s.humidity);
       if (typeof s.feel === 'number') feels.push(s.feel);
       if (typeof s.uvi === 'number') uvis.push(s.uvi);
+      _collectEffective(s);
       // Amount per 3h block, a PEAK across the window (only a high is a
       // warning — "at least it did not rain much" is not one).
       if (typeof s.precipMm === 'number') precips.push(s.precipMm);
@@ -1381,6 +1393,7 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
         if (_hpSlot && typeof _hpSlot.gust === 'number') gusts.push(_hpSlot.gust);
         if (_hpSlot && typeof _hpSlot.feel === 'number') feels.push(_hpSlot.feel);
         if (_hpSlot && typeof _hpSlot.uvi === 'number') uvis.push(_hpSlot.uvi);
+        _collectEffective(_hpSlot);
       }
     }
   };
@@ -1441,6 +1454,8 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
     // row in the window states one (the strip then falls back rather than
     // inventing a reading).
     feelLo: feels.length ? Math.round(Math.min.apply(null, feels)) : null,
+    effective: minEffective != null ? Math.round(minEffective) : null,
+    effectiveMeta: effectiveMeta,
     uviHi: uvis.length ? Math.max.apply(null, uvis) : null,
     // `days` is the SCOPE's own day count: > 1 means the whole trip window
     // (the All chip), 1 means ONE selected day. Callers switch their copy on
@@ -1546,6 +1561,7 @@ globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, d
   var day = null;
   var lows = [], highs = [], winds = [], gusts = [], rains = [], hums = [], precips = [];
   var firstCond = '';
+  var minEffective = null, effectiveMeta = null;
   var push = function (s) {
     if (!s || typeof s !== 'object') return;
     if (typeof s.temp === 'number') { lows.push(s.temp); highs.push(s.temp); }
@@ -1554,6 +1570,12 @@ globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, d
     if (typeof s.rain === 'number') rains.push(s.rain);
     if (typeof s.humidity === 'number') hums.push(s.humidity);
     if (typeof s.precipMm === 'number') precips.push(s.precipMm);
+    if (typeof s.effectiveC === 'number' && isFinite(s.effectiveC)) {
+      if (minEffective == null || s.effectiveC < minEffective) {
+        minEffective = s.effectiveC;
+        effectiveMeta = (s.effectiveMeta && typeof s.effectiveMeta === 'object') ? s.effectiveMeta : null;
+      }
+    }
     if (!firstCond && s.condition) firstCond = String(s.condition);
   };
   var _collectDay = function (d) {
@@ -1605,6 +1627,8 @@ globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, d
     gustHi: gust != null ? Math.round(gust) : null,
     humLo: humLo != null ? Math.round(humLo) : null,
     humHi: humHi != null ? Math.round(humHi) : null,
+    effective: minEffective != null ? Math.round(minEffective) : null,
+    effectiveMeta: effectiveMeta,
     // The day's own representative condition — its PEAK slot (the moment the
     // day is about), else the first slot that carries one — so a narrowed card
     // stops captioning this day with the payload's CURRENT weather.
@@ -1839,6 +1863,8 @@ globalThis.tdEnvScopeAggregate = function tdEnvScopeAggregate(state, wxRaw, wxAl
       precipMm: (typeof _h.precipMm === 'number') ? _h.precipMm : out.scopeAgg.precipMm,
       gustHi: (typeof _h.gust === 'number') ? Math.round(_h.gust) : out.scopeAgg.gustHi,
       feelLo: (typeof _h.feel === 'number') ? Math.round(_h.feel) : out.scopeAgg.feelLo,
+      effective: (_h.effective != null) ? _h.effective : out.scopeAgg.effective,
+      effectiveMeta: (_h.effectiveMeta && typeof _h.effectiveMeta === 'object') ? _h.effectiveMeta : out.scopeAgg.effectiveMeta,
       uviHi: (typeof _h.uvi === 'number') ? _h.uvi : out.scopeAgg.uviHi,
     });
   }

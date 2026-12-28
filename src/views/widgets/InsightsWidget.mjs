@@ -474,6 +474,15 @@ import {
       // window's low next to the current hour's feel.
       var coldFeelPeakC = null;
       var coldRealFeelC = null;
+      // The coldest Trip Dialed Real Feel across the trip window's own slots —
+      // the SAME minimum the Conditions banner and Trip rules quote. Keeping it
+      // scope-wide (not tied to whichever hour happens to own the air low)
+      // stops the hazard row from naming a third Real Feel value for one trip.
+      var scopeMinEffectiveC = null;
+      var _noteScopeEffective = function (slot) {
+        var e = _wxEffectiveC(slot);
+        if (e != null && (scopeMinEffectiveC == null || e < scopeMinEffectiveC)) scopeMinEffectiveC = e;
+      };
       var days = Array.isArray(wData.days) ? wData.days : [];
       var _whI = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
       var _tWinI = (_whI && typeof _whI.tripWindowFromDraft === 'function') ? _whI.tripWindowFromDraft(draft) : null;
@@ -503,13 +512,36 @@ import {
             if (cMsI != null) coldInWin = _whI.relationForTime(cMsI, _tWinI) === 'in';
           }
         }
-        if (coldInWin) {
+        // When the day states hourly rows inside the trip window, the hourly
+        // loop below reads the window's own cold moment. Folding the whole-day
+        // actualLow / cold here paired an out-of-window low with the cold
+        // slot's Real Feel (and let a dawn low outside a 2h walk stand in for
+        // the trip). Day rows are the fallback only when no in-window hour
+        // exists.
+        var _hasInWinHourly = false;
+        if (_whI && _tWinI && Array.isArray(d.hourly)) {
+          for (var _hiWin = 0; _hiWin < d.hourly.length; _hiWin++) {
+            var _hwEntry = d.hourly[_hiWin];
+            var _hwMs = (_whI && typeof _whI.resolveSlotWhen === 'function')
+              ? _whI.resolveSlotWhen(_hwEntry, dKey) : null;
+            if (_hwMs != null && _whI.relationForTime(_hwMs, _tWinI) === 'in') {
+              _hasInWinHourly = true;
+              break;
+            }
+          }
+        }
+        if (coldInWin && !_hasInWinHourly) {
           if (typeof d.actualLow === 'number' && (tempMin === null || d.actualLow < tempMin)) {
             tempMin = Math.round(d.actualLow);
             coldPeakMs = (d.cold && _whI && typeof _whI.resolveSlotWhen === 'function')
               ? _whI.resolveSlotWhen(d.cold, dKey) : null;
-            coldFeelPeakC = _wxProviderFeelC(d.cold);
-            coldRealFeelC = _wxEffectiveC(d.cold);
+            // Pair the Real Feel only when the cold slot states the same air
+            // reading; otherwise the row would quote two different moments.
+            var _coldSameAir = (d.cold && typeof d.cold.temp === 'number'
+              && Math.round(d.cold.temp) === tempMin);
+            coldFeelPeakC = _coldSameAir ? _wxProviderFeelC(d.cold) : null;
+            coldRealFeelC = _coldSameAir ? _wxEffectiveC(d.cold) : null;
+            if (_coldSameAir) _noteScopeEffective(d.cold);
           }
           if (d.cold && typeof d.cold.temp === 'number' && (tempMin === null || d.cold.temp < tempMin)) {
             tempMin = Math.round(d.cold.temp);
@@ -517,6 +549,7 @@ import {
               ? _whI.resolveSlotWhen(d.cold, dKey) : null;
             coldFeelPeakC = _wxProviderFeelC(d.cold);
             coldRealFeelC = _wxEffectiveC(d.cold);
+            _noteScopeEffective(d.cold);
           }
         }
         if (peakInWin) {
@@ -622,6 +655,7 @@ import {
             if (typeof hs.visibility === 'number' && isFinite(hs.visibility) && (visibility == null || hs.visibility < visibility)) visibility = hs.visibility;
             if (typeof hs.uvi === 'number' && (uvi === null || hs.uvi > uvi)) uvi = parseFloat(hs.uvi);
             if (typeof hs.temp === 'number') {
+              _noteScopeEffective(hs);
               var hTempR = Math.round(hs.temp);
               var hHasMs = (typeof hMs === 'number' && isFinite(hMs));
               if (tempMin === null || hs.temp < tempMin) {
@@ -715,10 +749,11 @@ import {
 
       // Cold temperature advisories
       var coldFeelC = (coldFeelPeakC != null) ? coldFeelPeakC : feelProvider;
+      var coldTitleRealC = (scopeMinEffectiveC != null) ? scopeMinEffectiveC : coldRealFeelC;
       if (feel != null && feel <= 0) {
-        advisories.push({ icon: '🧊', title: _coldTitleBoth('freezing', tempMin, coldFeelC, coldRealFeelC), sub: _t('widget.insights.adv.freezingSub', 'Risk of rapid energy loss and hypothermia. Pack insulated layers + warm hat.'), whenMs: coldPeakMs });
+        advisories.push({ icon: '🧊', title: _coldTitleBoth('freezing', tempMin, coldFeelC, coldTitleRealC), sub: _t('widget.insights.adv.freezingSub', 'Risk of rapid energy loss and hypothermia. Pack insulated layers + warm hat.'), whenMs: coldPeakMs });
       } else if (feel != null && feel <= 5) {
-        advisories.push({ icon: '❄️', title: _coldTitleBoth('cold', tempMin, coldFeelC, coldRealFeelC), sub: _t('widget.insights.adv.coldSub', 'Pack insulated jacket + warm hat. Temps dropping to {low} at night.', { low: tempMin != null ? tempMin + '°C' : _t('widget.insights.adv.coldLow', 'low') }), whenMs: coldPeakMs });
+        advisories.push({ icon: '❄️', title: _coldTitleBoth('cold', tempMin, coldFeelC, coldTitleRealC), sub: _t('widget.insights.adv.coldSub', 'Pack insulated jacket + warm hat. Temps dropping to {low} at night.', { low: tempMin != null ? tempMin + '°C' : _t('widget.insights.adv.coldLow', 'low') }), whenMs: coldPeakMs });
       } else if (tempMin != null && tempMin <= 2) {
         advisories.push({ icon: '❄️', title: _t('widget.insights.adv.nearFreezing', 'Near-freezing overnight — low of {n}°C', { n: tempMin }), sub: _t('widget.insights.adv.nearFreezingSub', 'Insulated jacket + warm sleep system recommended for camp.'), whenMs: coldPeakMs });
       }

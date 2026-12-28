@@ -235,6 +235,19 @@ async function run() {
     assert.equal(noAmounts.precipMm, null,
       'a slot set with no measured amount reports null, not 0 mm');
   }
+  {
+    const effAgg = H.aggregateSubDayWeather([
+      { slot: { temp: 6, effectiveC: 4, effectiveMeta: { band: 'cold' }, wind: 5, rain: 0 } },
+      { slot: { temp: 8, effectiveC: 5, wind: 5, rain: 0 } },
+    ]);
+    assert.equal(effAgg.effective, 4,
+      'sub-day aggregation carries the scope\'s coldest Trip Dialed Real Feel');
+    assert.equal(effAgg.effectiveMeta && effAgg.effectiveMeta.band, 'cold',
+      'the Real Feel explanation belongs to the same coldest slot');
+    const noEff = H.aggregateSubDayWeather([{ slot: { temp: 6, wind: 5, rain: 0 } }]);
+    assert.equal(noEff.effective, null,
+      'a payload with no effectiveC states null, never a fabricated reading');
+  }
 
   // ── Sanctioned window bridge ──────────────────────────────────────────
   delete global.window;

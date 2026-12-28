@@ -383,6 +383,7 @@ export function aggregateSubDayWeather(slots) {
   if (!Array.isArray(slots) || !slots.length) return null;
   let maxTemp = -Infinity, minTemp = Infinity;
   let minFeel = Infinity, maxFeel = -Infinity;
+  let minEffective = Infinity, minEffectiveMeta = null;
   let maxWind = -Infinity, minWind = Infinity;
   let maxGust = -Infinity;
   let maxRain = -Infinity, minRain = Infinity;
@@ -406,6 +407,17 @@ export function aggregateSubDayWeather(slots) {
     if (isFinite(f)) {
       if (f < minFeel) minFeel = f;
       if (f > maxFeel) maxFeel = f;
+    }
+    // Trip Dialed Real Feel: the coldest effective reading in the same scope,
+    // taken from the slots the WeatherService already enriched. Null when no
+    // slot states one (older payloads) — the callers then keep their own
+    // fallback instead of treating a missing reading as a number.
+    if (s.effectiveC != null && isFinite(Number(s.effectiveC))) {
+      const eff = Number(s.effectiveC);
+      if (eff < minEffective) {
+        minEffective = eff;
+        minEffectiveMeta = (s.effectiveMeta && typeof s.effectiveMeta === 'object') ? s.effectiveMeta : null;
+      }
     }
     const w = Number(s.wind != null ? s.wind : (s.g != null ? s.g : null));
     if (isFinite(w)) {
@@ -446,6 +458,8 @@ export function aggregateSubDayWeather(slots) {
     tempMax: maxTemp,
     feel: isFinite(minFeel) ? minFeel : maxTemp,
     feelMax: isFinite(maxFeel) ? maxFeel : maxTemp,
+    effective: isFinite(minEffective) ? minEffective : null,
+    effectiveMeta: minEffectiveMeta,
     wind: isFinite(maxWind) ? maxWind : 0,
     windMin: isFinite(minWind) ? minWind : 0,
     gust: isFinite(maxGust) ? maxGust : null,

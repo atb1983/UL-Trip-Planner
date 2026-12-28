@@ -468,37 +468,6 @@ export const WeatherInteractor = {
       if (!isFinite(t) || !sunrise || !sunset) return false;
       return t < sunrise || t > sunset;
     };
-    const enrich = (slot, nextTemp, meanTempC, mean48hTempC) => {
-      if (!slot || typeof slot !== 'object') return slot;
-      const dt = slot.dt != null ? Number(slot.dt) : Number(payload.dt);
-      const eff = effectiveForSlot(
-        { ...slot, meanTempC },
-        nextTemp != null ? { temp: nextTemp } : null,
-        {
-          isNight: nightAt(dt),
-          mean48hTempC: mean48hTempC != null ? mean48hTempC : null,
-          mean14dTempC: mean14,
-          dateMs: isFinite(dt) ? dt * 1000 : null,
-          latDeg,
-          lonDeg,
-        },
-      );
-      if (eff && eff.ok && eff.effectiveC != null) {
-        slot.effectiveC = eff.effectiveC;
-        // The explanation rides along so a surface can show WHY this reading
-        // differs from the provider's, without re-running the engine.
-        slot.effectiveMeta = {
-          band: eff.band,
-          deltas: eff.deltas,
-          solarSource: eff.solarSource,
-          groundSource: eff.groundSource,
-          // How many of the user's own days the acclimatization term stands on
-          // (0 when the term is dormant).
-          acclimationSamples: (eff.available && eff.available.acclimation && climate) ? climate.samples : 0,
-        };
-      }
-      return slot;
-    };
     const days = Array.isArray(payload.days) ? payload.days : [];
     // Day means, used as the surface memory proxy. Computed BEFORE the attach
     // loop so a day can look back at its own predecessors.
@@ -521,11 +490,8 @@ export const WeatherInteractor = {
         }
       } catch (_) { /* climate history is best-effort */ }
     }
-    const firstHourlyTemp = (day) => (day && Array.isArray(day.hourly) && day.hourly[0] && day.hourly[0].slot
-      && isFinite(Number(day.hourly[0].slot.temp)) ? Number(day.hourly[0].slot.temp) : null);
-    for (let i = 0; i < days.length; i++) {
-      const day = days[i];
-      if (!day) continue;
+    const dayStats = days.map((day, i) => {
+      if (!day) return null;
       const hi = Number(day.actualHigh);
       const lo = Number(day.actualLow);
       const peakTemp = day.peak ? Number(day.peak.temp) : NaN;
@@ -537,32 +503,103 @@ export const WeatherInteractor = {
       // 'day'`). Never a fabricated history.
       const prior = [means[i - 1], means[i - 2]].filter((v) => v != null);
       const mean48 = prior.length ? (prior.reduce((a, b) => a + b, 0) / prior.length) : mean;
-      const firstHour = firstHourlyTemp(day);
-      const nextDayFirstHour = firstHourlyTemp(days[i + 1]);
-      enrich(day.start, firstHour != null ? firstHour : peakTemp, mean, mean48);
-      enrich(day.cold, firstHour != null ? firstHour : coldTemp, mean, mean48);
-      enrich(day.peak, nextDayFirstHour != null ? nextDayFirstHour : peakTemp, mean, mean48);
-      // Hourly rows too: the trip envelope and the gear band scan them, and a
-      // row without the reading would silently fall back to raw air inside an
-      // otherwise-corrected day.
+      return { mean, mean48 };
+    });
+    const slotTempC = (slot) => {
+      if (!slot || typeof slot !== 'object') return null;
+      const t = Number(slot.temp);
+      return isFinite(t) ? t : null;
+    };
+    // ONE effective reading per chronological moment. The same observation is
+    // copied across current / day.start / day.cold / day.peak / hourly rows;
+    // computing it independently per copy let trajectory and ground context
+    // differ between copies (the banner, Trip rules and hazards quoted three
+    // different Real Feel values for one trip). Register every copy by its
+    // own timestamp, compute each timestamp ONCE from the same day context,
+    // then write that one reading back to every copy.
+    const copies = [];
+    const byMoment = new Map();
+    const register = (slot, dayIdx, priority, dtOverride) => {
+      if (!slot || typeof slot !== 'object') return;
+      let dt = (slot.dt != null && isFinite(Number(slot.dt)) && Number(slot.dt) > 0)
+        ? Number(slot.dt) : NaN;
+      if ((!isFinite(dt) || dt <= 0) && dtOverride != null && isFinite(Number(dtOverride)) && Number(dtOverride) > 0) {
+        dt = Number(dtOverride);
+      }
+      if (!isFinite(dt) || dt <= 0) dt = Number(payload.dt);
+      if (!isFinite(dt) || dt <= 0) return;
+      const key = String(Math.round(dt));
+      const copy = { slot, key, dayIdx };
+      copies.push(copy);
+      const prev = byMoment.get(key);
+      if (!prev || priority > prev.priority) {
+        byMoment.set(key, { key, dt, slot, dayIdx, priority });
+      }
+    };
+    register(payload.current, 0, 3, payload.dt);
+    for (let i = 0; i < days.length; i++) {
+      const day = days[i];
+      if (!day) continue;
+      register(day.start, i, 2, day.dt);
+      register(day.cold, i, 2, day.dt);
+      register(day.peak, i, 2, day.dt);
       if (Array.isArray(day.hourly)) {
         for (let h = 0; h < day.hourly.length; h++) {
           const row = day.hourly[h];
-          if (!row || !row.slot) continue;
-          const nextRow = day.hourly[h + 1] && day.hourly[h + 1].slot;
-          const nextRowTemp = nextRow && isFinite(Number(nextRow.temp)) ? Number(nextRow.temp)
-            : (day.peak && isFinite(Number(day.peak.temp)) ? Number(day.peak.temp) : null);
-          enrich(row.slot, nextRowTemp, mean, mean48);
+          if (!row) continue;
+          const slot = (row.slot && typeof row.slot === 'object') ? row.slot : row;
+          register(slot, i, 1, row.dt);
         }
       }
     }
-    if (payload.current) {
-      const today = days[0];
-      const next = firstHourlyTemp(today) != null ? firstHourlyTemp(today)
-        : (today && today.start && isFinite(Number(today.start.temp)) ? Number(today.start.temp) : null);
-      const priorNow = [means[0], means[1]].filter((v) => v != null);
-      const mean48Now = priorNow.length ? (priorNow.reduce((a, b) => a + b, 0) / priorNow.length) : null;
-      enrich(payload.current, next, null, mean48Now);
+    const moments = Array.from(byMoment.values()).sort((a, b) => a.dt - b.dt);
+    const results = new Map();
+    for (let m = 0; m < moments.length; m++) {
+      const moment = moments[m];
+      const stats = dayStats[moment.dayIdx] || dayStats[0] || null;
+      const mean = stats && stats.mean != null ? stats.mean : null;
+      const mean48 = stats && stats.mean48 != null ? stats.mean48 : mean;
+      // Trajectory is the next chronological reading in the payload, not a
+      // per-copy guess (a day row and its hourly twin must see the same one).
+      let nextTemp = null;
+      for (let j = m + 1; j < moments.length; j++) {
+        const nt = slotTempC(moments[j].slot);
+        if (nt != null) { nextTemp = nt; break; }
+      }
+      const eff = effectiveForSlot(
+        { ...moment.slot, meanTempC: mean },
+        nextTemp != null ? { temp: nextTemp } : null,
+        {
+          isNight: nightAt(moment.dt),
+          mean48hTempC: mean48 != null ? mean48 : null,
+          mean14dTempC: mean14,
+          dateMs: isFinite(moment.dt) ? moment.dt * 1000 : null,
+          latDeg,
+          lonDeg,
+        },
+      );
+      if (eff && eff.ok && eff.effectiveC != null) {
+        results.set(moment.key, {
+          effectiveC: eff.effectiveC,
+          // The explanation rides along so a surface can show WHY this reading
+          // differs from the provider's, without re-running the engine.
+          effectiveMeta: {
+            band: eff.band,
+            deltas: eff.deltas,
+            solarSource: eff.solarSource,
+            groundSource: eff.groundSource,
+            // How many of the user's own days the acclimatization term stands
+            // on (0 when the term is dormant).
+            acclimationSamples: (eff.available && eff.available.acclimation && climate) ? climate.samples : 0,
+          },
+        });
+      }
+    }
+    for (let c = 0; c < copies.length; c++) {
+      const out = results.get(copies[c].key);
+      if (!out) continue;
+      copies[c].slot.effectiveC = out.effectiveC;
+      copies[c].slot.effectiveMeta = out.effectiveMeta;
     }
     return payload;
   },

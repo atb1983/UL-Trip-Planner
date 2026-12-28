@@ -223,3 +223,38 @@ test('a payload with neither label nor coordinates is never cached on a shared k
   svc.getWeatherData({}, false, 'live');
   assert.equal(getFetches(), 2, 'an unkeyable payload must not be served from a shared entry');
 });
+
+test('one chronological moment gets ONE Real Feel across current, day rows and hourly copies', () => {
+  const svc = WeatherInteractor;
+  const dt0 = Math.floor(Date.UTC(2026, 11, 28, 10, 0, 0) / 1000);
+  const rawSlot = (dt, temp) => ({ dt, temp, feel: String(temp), wind: 25, gust: 40, humidity: 75, clouds: 20, uvi: null, rain: 0 });
+  const payload = {
+    dt: dt0,
+    current: rawSlot(dt0, 6),
+    days: [{
+      dt: dt0 - 3600,
+      actualLow: 4,
+      actualHigh: 12,
+      start: rawSlot(dt0, 6),
+      cold: rawSlot(dt0, 6),
+      peak: rawSlot(dt0 + 3 * 3600, 12),
+      hourly: [
+        { dt: dt0, time: '10:00', slot: rawSlot(dt0, 6) },
+        { dt: dt0 + 3 * 3600, time: '13:00', slot: rawSlot(dt0 + 3 * 3600, 12) },
+      ],
+    }],
+  };
+  svc._attachEffectiveTemps(payload, { sunriseRaw: dt0 - 3600, sunsetRaw: dt0 + 8 * 3600 }, { lat: 40, lon: -3 }, true);
+  const cur = payload.current;
+  const day = payload.days[0];
+  assert.equal(typeof cur.effectiveC, 'number', 'current states a Real Feel');
+  assert.equal(day.cold.effectiveC, cur.effectiveC,
+    'the cold copy of the same timestamp states the SAME Real Feel (got '
+      + day.cold.effectiveC + ' vs ' + cur.effectiveC + ')');
+  assert.equal(day.start.effectiveC, cur.effectiveC, 'day.start copy agrees');
+  assert.equal(day.hourly[0].slot.effectiveC, cur.effectiveC,
+    'the hourly copy of the same timestamp agrees (got '
+      + day.hourly[0].slot.effectiveC + ' vs ' + cur.effectiveC + ')');
+  assert.deepEqual(day.hourly[0].slot.effectiveMeta, cur.effectiveMeta,
+    'the explanation rides the same single reading');
+});
