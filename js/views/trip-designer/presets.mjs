@@ -1285,6 +1285,18 @@ function _tdLastTripStore() {
   catch (_) { return null; }
 }
 
+// The record is local to this browser but belongs to the account that ended the
+// trip. Without an owner, a new account on the same browser inherited the
+// previous user's "Last trip" chip even though it had never planned a trip.
+function _tdCurrentUserId() {
+  try {
+    var ident = (typeof window !== 'undefined' && window.__userIdentity
+      && typeof window.__userIdentity === 'object') ? window.__userIdentity : null;
+    var id = ident ? (ident.id || ident.email || '') : '';
+    return id ? String(id) : '';
+  } catch (_) { return ''; }
+}
+
 globalThis.tdLastTripConditions = function tdLastTripConditions() {
   var ls = _tdLastTripStore();
   if (!ls) return null;
@@ -1384,9 +1396,22 @@ function _tdLastTripFromHistory() {
  * record and the newest finished trip in the history.
  */
 globalThis.tdResolveLastTripConditions = function tdResolveLastTripConditions() {
+  var finished = _tdLastTripFromHistory();
   var remembered = (typeof globalThis.tdLastTripConditions === 'function')
     ? globalThis.tdLastTripConditions() : null;
-  var finished = _tdLastTripFromHistory();
+  if (remembered) {
+    var uid = _tdCurrentUserId();
+    if (uid) {
+      var owner = remembered.ownerId ? String(remembered.ownerId) : '';
+      if (owner) {
+        if (owner !== uid) remembered = null;
+      } else if (!finished) {
+        // Legacy record from before owner tagging: do not hand it to an
+        // account with no trip history of its own (a brand-new user).
+        remembered = null;
+      }
+    }
+  }
   if (!finished) return remembered;
   if (!remembered) return finished;
   return (Number(finished.at) > Number(remembered.at || 0)) ? finished : remembered;
@@ -1396,7 +1421,7 @@ globalThis.tdRememberLastTripConditions = function tdRememberLastTripConditions(
   var ls = _tdLastTripStore();
   if (!ls || !c || typeof c !== 'object' || !c.activity) return false;
   try {
-    ls.setItem(TD_LAST_TRIP_KEY, JSON.stringify({
+    var rec = {
       activity: String(c.activity),
       intensity: c.intensity ? String(c.intensity) : '',
       durationDays: Number(c.durationDays) || 0,
@@ -1420,7 +1445,10 @@ globalThis.tdRememberLastTripConditions = function tdRememberLastTripConditions(
       roundTrip: (typeof c.roundTrip === 'boolean') ? c.roundTrip : undefined,
       tripName: c.tripName ? String(c.tripName) : '',
       at: Date.now()
-    }));
+    };
+    var ownerId = _tdCurrentUserId();
+    if (ownerId) rec.ownerId = ownerId;
+    ls.setItem(TD_LAST_TRIP_KEY, JSON.stringify(rec));
     // A NEW set of conditions is a new idea: this one has not been dismissed.
     ls.removeItem(TD_LAST_TRIP_HIDDEN_KEY);
     return true;

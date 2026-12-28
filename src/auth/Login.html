@@ -1991,6 +1991,10 @@
       // activity.mjs): a preference for the NEXT plan, so it must not cross an
       // account boundary either.
       'td_designer_activity_selection',
+      // the Trip Designer's "Last trip" chip source + dismissal flag (mirrors
+      // USER_OWNED_KEYS in js/trip-dialed-storage.mjs): a new account must not
+      // inherit a previous account's last-trip suggestion.
+      'td_last_trip_conditions', 'td_last_trip_idea_hidden',
       // the Trip Designer's last-cache signature (owner: js/views/trip-designer/
       // offline.mjs, mirroring USER_OWNED_KEYS in js/trip-dialed-storage.mjs):
       // derived per draft, but a leftover entry would accuse the next

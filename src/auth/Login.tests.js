@@ -485,6 +485,10 @@ async function runTests() {
     // widgets, so these keys are wiped at the account boundary.
     mockLocalStorage.setItem('td_widget_state', JSON.stringify({ Support: 'expanded' }));
     mockLocalStorage.setItem('td_dw_section_collapse', JSON.stringify({ secondary: false }));
+    // The designer's "Last trip" record and dismissal flag belong to the old
+    // account: a new signup must not see the previous account's last-trip chip.
+    mockLocalStorage.setItem('td_last_trip_conditions', JSON.stringify({ activity: 'hike', distance: 7 }));
+    mockLocalStorage.setItem('td_last_trip_idea_hidden', String(Date.now()));
     clearLocalStoragePreservingLocale();
     t.assert(mockLocalStorage.getItem('td_locale') === 'es',
       'td_locale is preserved across the reset (the entire point of the helper)');
@@ -520,6 +524,10 @@ async function runTests() {
       'per-widget expand/collapse state is wiped (no cross-user leak)');
     t.assert(mockLocalStorage.getItem('td_dw_section_collapse') === null,
       'dashboard section collapse is wiped (no cross-user leak)');
+    t.assert(mockLocalStorage.getItem('td_last_trip_conditions') === null,
+      'designer last-trip conditions are wiped (no cross-user Last trip chip)');
+    t.assert(mockLocalStorage.getItem('td_last_trip_idea_hidden') === null,
+      'designer last-trip dismissal flag is wiped with its record');
   });
 
   // ── 6. setAuthButtonLoading — visible state + localized text ───

@@ -193,6 +193,39 @@ function load(store) {
       + (finishedWins && finishedWins.activity) + ')');
 }
 
+// ── a new account never inherits the previous account's last trip ──────────
+// User report: a newly created account on the same browser opened the Trip
+// Designer and saw "Last trip" although it had never created a trip. The
+// remembered conditions are account-scoped: an owner-tagged record belongs to
+// one account, and an ownerless legacy record is only trusted when the current
+// account already has completed trip history of its own.
+{
+  const store = makeStore();
+  const sb = load(store);
+  sb.window.__userIdentity = { id: 'user-new' };
+  sb.tdRememberLastTripConditions({ activity: 'hike', durationDays: 1, distance: 7 });
+  ok(sb.tdLastTripConditions().ownerId === 'user-new', 'a remembered record is tagged with the current account id');
+  ok(sb.tdResolveLastTripConditions() !== null, 'the same account still gets its own last trip');
+  sb.window.__userIdentity = { id: 'user-other' };
+  ok(sb.tdResolveLastTripConditions() === null,
+    'another account does not get the previous account\'s last-trip chip');
+  // An ownerless record left by the old code must not be handed to a fresh account.
+  store.removeItem('td_last_trip_conditions');
+  store.setItem('td_last_trip_conditions', JSON.stringify({
+    activity: 'hike', durationDays: 1, distance: 7, at: Date.now()
+  }));
+  sb.window.__userIdentity = { id: 'user-new' };
+  ok(sb.tdResolveLastTripConditions() === null,
+    'an ownerless legacy record is hidden from an account with no trip history');
+  store.setItem('trip_dialed_pastLogs_cache', JSON.stringify([{
+    timestamp: Date.now() - 1000,
+    missionParams: { activity: 'walk', durationDays: 1, distance: 4 }
+  }]));
+  const withHistory = sb.tdResolveLastTripConditions();
+  ok(withHistory && withHistory.activity === 'hike' && withHistory.distance === 7,
+    'with completed trip history the legacy record resolves for an existing account');
+}
+
 // ── the chip states the trip in the row's own vocabulary ────────────────────
 {
   const store = makeStore();

@@ -221,6 +221,11 @@
     // so a fresh plan can preselect it — which is exactly why an account
     // boundary must not hand the next reader the previous user's activity.
     'td_designer_activity_selection',
+    // the Trip Designer's "Last trip" chip source + its dismissal flag (owner:
+    // js/views/trip-designer/presets.mjs): the previous user's trip conditions
+    // must not become the next account's first suggestion.
+    'td_last_trip_conditions',
+    'td_last_trip_idea_hidden',
     // the Trip Designer's last-cache signature (owner: js/views/trip-designer/
     // offline.mjs): derived per draft, but a leftover entry from a previous
     // account would accuse the NEXT account's never-cached trip of being stale.
@@ -241,6 +246,7 @@
     // or follow a different account on a shared browser.
     'td_guide_dismissed_suggestions',
     'td_guide_dashboard_dismissed',
+    'td_topbar_default_location_hint_dismissed',
     // transient auth/login flags
     'show_dashboard_on_load',
     'td_signed_in_once',
