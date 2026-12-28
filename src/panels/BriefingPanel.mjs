@@ -989,7 +989,7 @@ function _brTripDialerCompanionHtml(draft) {
     // full Trip Dialer panel exactly like the canonical component's card.
     + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialer.title', 'Trip Dialer')) + (phase === 'active' ? '<span class="br-card-sub">' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
+    +     '<span class="br-card-title"><span class="br-chip">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialer.title', 'Trip Dialer - Assistant')) + (phase === 'active' ? '<span class="br-card-sub">' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
     // ORDER: open-full THEN collapse (user request 2026-11), matching the
     // Trip Score card's head — the expand sits beside the card's title area and
     // the ▾ toggle is the LAST control in the row, so the two heads read the

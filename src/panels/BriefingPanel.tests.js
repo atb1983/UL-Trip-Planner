@@ -407,7 +407,7 @@ async function runTests() {
     // fallback used to render English for `es` users on a surface whose
     // canonical renderer is translated.
     const dict = {
-      'dashboard.widget.tripDialer.title': { en: 'Trip Dialer', es: 'Sintonizador de Viaje' },
+      'dashboard.widget.tripDialer.title': { en: 'Trip Dialer - Assistant', es: 'Sintonizador de Viaje - Asistente' },
       'dashboard.widget.tripDialerCompanion.cellDeparts': { en: 'Departs', es: 'Sale' },
       'dashboard.widget.tripDialerCompanion.radarRoute': { en: 'Route', es: 'Ruta' },
       'dashboard.widget.tripDialerCompanion.radarAria': { en: '{n}-pillar readiness summary', es: 'Resumen de {n} pilares' },

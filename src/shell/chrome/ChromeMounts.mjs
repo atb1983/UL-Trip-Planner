@@ -2146,7 +2146,18 @@ function globalMountTopbar(container) {
               // the real place name with the generic "Location" label
               // (user request: "just show the location name when set").
               span.removeAttribute('data-i18n');
-              span.textContent = loc;
+              // When there is no real place name (GPS / raw coords) the
+              // fallback reads "Home base" — the same word as the prefix
+              // above, so showing both says "Home base" twice. Show the
+              // prefix only in that case (user request: "just say HOME
+              // BASE once").
+              if (hasRealName) {
+                span.style.display = '';
+                span.textContent = loc;
+              } else {
+                span.style.display = 'none';
+                span.textContent = '';
+              }
             }
             locEl.setAttribute('title', _topbarT('shell.topbar.homeBaseTitle', 'Home base: {loc}. Change home base').replace('{loc}', loc));
             locEl.setAttribute('aria-label', _topbarT('shell.topbar.homeBaseTitle', 'Home base: {loc}. Change home base').replace('{loc}', loc));
@@ -2156,6 +2167,7 @@ function globalMountTopbar(container) {
             locEl.classList.add('loc-unset');
             if (span) {
               span.setAttribute('data-i18n', 'shell.topbar.location');
+              span.style.display = '';
               span.textContent = _topbarT('shell.topbar.location', 'Location');
             }
             locEl.setAttribute('title', _topbarT('shell.topbar.noHomeBase', 'No home base set. Set your location'));
@@ -2222,7 +2234,16 @@ function globalMountTopbar(container) {
           // Drop the data-i18n hook so the walker keeps the real name
           // (user request: show the location name when set).
           span.removeAttribute('data-i18n');
-          span.textContent = loc;
+          // No real place name → fallback "Home base" duplicates the
+          // prefix above; show the prefix only (user request: "just say
+          // HOME BASE once").
+          if (hasRealName) {
+            span.style.display = '';
+            span.textContent = loc;
+          } else {
+            span.style.display = 'none';
+            span.textContent = '';
+          }
         }
         locEl.setAttribute('title', _topbarT('shell.topbar.homeBaseTitle', 'Home base: {loc}. Change home base').replace('{loc}', loc));
         locEl.setAttribute('aria-label', _topbarT('shell.topbar.homeBaseTitle', 'Home base: {loc}. Change home base').replace('{loc}', loc));

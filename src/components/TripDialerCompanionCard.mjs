@@ -1683,7 +1683,7 @@ function _renderOnTrailCard(params, phase) {
   return ''
     + '<div class="br-card br-card--tripprep br-clickable br-ot-card" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer', {})) + (host ? '' : '<span class="br-card-sub">' + _tdccEsc(headSub) + '</span>') + '</span>'
+    +     '<span class="br-card-title"><span class="br-chip">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer - Assistant', {})) + (host ? '' : '<span class="br-card-sub">' + _tdccEsc(headSub) + '</span>') + '</span>'
     // NO ⛶ IN THE HEAD (user request 2026-11-21: "hide <svg …> in the trip
     // dialer"). The card is its own door — a press opens the full view — and
     // the widget chrome already carries the expand control for the same
@@ -1860,7 +1860,7 @@ export function renderCompanionCardHtml(params) {
   return ''
     + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer')) + (phase === 'active' ? '<span class="br-card-sub">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
+    +     '<span class="br-card-title"><span class="br-chip">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer - Assistant')) + (phase === 'active' ? '<span class="br-card-sub">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
     // NO ⛶ IN THE HEAD — the same rule as the live builder above (user request
     // 2026-11-21): the card press opens the full view and the widget chrome
     // carries the expand control, so the head keeps only its ▾ toggle.

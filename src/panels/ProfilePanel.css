@@ -16,9 +16,10 @@
   font-size: 20px; font-weight: 800; color: #fff; position: relative;
 }
 .prof-tier-badge {
-  position: absolute; bottom: -4px; right: -4px;
+  position: absolute; bottom: 2px; right: 2px;
   font-size: 8px; font-weight: 800; letter-spacing: 0.4px;
   padding: 2px 6px; border-radius: 999px;
+  z-index: 1;
 }
 .prof-tier-badge--pro { background: var(--warning,#f59e0b); color: #000; }
 .prof-tier-badge--dev { background: #7c3aed; color: #fff; }
@@ -82,10 +83,15 @@
   border: 1px solid rgba(255,255,255,0.16);
 }
 .prof-tier-badge-lg {
-  position: absolute; bottom: -4px; right: -8px;
+  position: absolute; bottom: 2px; right: 2px;
   font-size: 9px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;
   padding: 3px 8px; border-radius: 999px;
   border: 2px solid var(--surface-2,#0f1624);
+  z-index: 1;
+  max-width: calc(100% - 4px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .prof-tier-badge-lg--pro { background: var(--warning,#f59e0b); color: #000; }
 .prof-tier-badge-lg--dev { background: #7c3aed; color: #fff; }

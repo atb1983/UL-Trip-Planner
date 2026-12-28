@@ -4276,7 +4276,7 @@ function mountTripDialerWidget(slotEl, props) {
   // titles (active/wrap) stay descriptive. Phase/readiness state lives in
   // the header readiness dial (mockup .td-readiness-dial), not a .w-meta
   // pill — the pill + tracker Readiness bar were removed per user request.
-  var headTitle = 'Trip Dialer', headTitleKey = 'dashboard.widget.tripDialer.title';
+  var headTitle = 'Trip Dialer - Assistant', headTitleKey = 'dashboard.widget.tripDialer.title';
   if (phase === 'active') {
     var _totalDays = Math.max(1, Math.round(Number(draft && (draft.durationDays != null ? draft.durationDays : draft.duration)) || 1));
     var _dayNum = 1;

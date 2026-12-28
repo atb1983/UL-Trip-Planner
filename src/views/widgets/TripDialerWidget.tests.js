@@ -359,7 +359,7 @@ function localIso(date, hh, mm) {
 
 function minimalI18nDict() {
   return {
-    'dashboard.widget.tripDialer.title':        { en: 'Trip Dialer', es: 'Sintonizador de Viaje' },
+    'dashboard.widget.tripDialer.title':        { en: 'Trip Dialer - Assistant', es: 'Sintonizador de Viaje - Asistente' },
     'dashboard.widget.tripDialer.idleSubtitle': { en: 'No active trip draft loaded. Open Trip Designer to begin.', es: 'Sin viaje activo — planifica uno para empezar.' },
     'dashboard.widget.tripDialer.readyPct':     { en: '{pct}% Ready', es: '{pct}% Listo' },
     'dashboard.widget.tripDialer.departDays':   { en: '{d}d left', es: 'quedan {d} d' },
