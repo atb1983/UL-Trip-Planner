@@ -405,7 +405,7 @@
   .at-trip-wx-chip.med {
     background: rgba(245, 158, 11, 0.12);
     border: 1px solid rgba(245, 158, 11, 0.3);
-    color: #f59e0b;
+    color: var(--warning, #f59e0b);
   }
 
   /* ── Header Progress Bar (.at-progress) ──────────────────────────── */
@@ -1316,7 +1316,7 @@
   /* Score ring gauge */
   .ov-score-ring {
     --ring-pct: 0;
-    --ring-color: #06b6d4;
+    --ring-color: var(--accent, #06b6d4);
     position: relative;
     width: 62px;
     height: 62px;
@@ -1486,7 +1486,7 @@
     cursor: pointer;
     background: linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(245, 158, 11, 0.1));
     border: 1.5px solid rgba(239, 68, 68, 0.45);
-    color: #fca5a5;
+    color: var(--badge-must-color, #fca5a5);
     font-size: 11.5px;
     font-weight: 750;
     box-shadow: 0 0 20px rgba(239, 68, 68, 0.2);
@@ -1539,7 +1539,7 @@
   }
 
   .ov-hero-warn .warn-arrow {
-    color: #f87171;
+    color: var(--text-critical, #f87171);
     font-weight: 850;
     font-size: 11px;
     text-transform: uppercase;
@@ -1559,12 +1559,12 @@
 
   .ov-hero-warn--deprecated:hover {
     background: linear-gradient(135deg, rgba(245, 158, 11, 0.26), rgba(245, 158, 11, 0.14));
-    border-color: #fbbf24;
+    border-color: var(--text-warning, #fbbf24);
     box-shadow: 0 0 28px rgba(245, 158, 11, 0.35);
   }
 
   .ov-hero-warn--deprecated .warn-arrow {
-    color: #fbbf24;
+    color: var(--text-warning, #fbbf24);
   }
 
   /* Inside the CTA cluster the stale-start banner is a compact neighbour of
@@ -1920,7 +1920,7 @@
     font-family: 'Sora';
     font-size: 10px;
     font-weight: 800;
-    color: #22d3ee;
+    color: var(--text-accent, #22d3ee);
     background: rgba(6, 182, 212, 0.1);
     border: 1px solid rgba(6, 182, 212, 0.22);
     border-radius: 999px;
@@ -1960,7 +1960,7 @@
   /* pre-deploy: cyan, clickable */
   .deploy-btn.pre-deploy {
     background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(6, 182, 212, 0.12));
-    color: #06b6d4;
+    color: var(--accent, #06b6d4);
     border: 1px solid rgba(6, 182, 212, 0.35);
     box-shadow: 0 0 14px rgba(6, 182, 212, 0.18);
   }
@@ -1977,7 +1977,7 @@
      specificity than the base pre-deploy cyan so the tint always wins. */
   .deploy-btn.pre-deploy.review {
     background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(245, 158, 11, 0.10));
-    color: #f59e0b;
+    color: var(--warning, #f59e0b);
     border: 1px solid rgba(245, 158, 11, 0.40);
     box-shadow: 0 0 14px rgba(245, 158, 11, 0.18);
   }
@@ -2019,7 +2019,7 @@
   /* complete: amber, checkmark */
   .deploy-btn.complete {
     background: rgba(245, 158, 11, 0.15);
-    color: #f59e0b;
+    color: var(--warning, #f59e0b);
     border: 1px solid rgba(245, 158, 11, 0.30);
     cursor: default;
   }
@@ -2160,25 +2160,25 @@
 
   .ov-badge.success {
     background: rgba(16, 185, 129, 0.14);
-    color: #34d399;
+    color: var(--text-success, #34d399);
     border: 1px solid rgba(16, 185, 129, 0.3);
   }
 
   .ov-badge.warning {
     background: rgba(245, 158, 11, 0.14);
-    color: #fbbf24;
+    color: var(--text-warning, #fbbf24);
     border: 1px solid rgba(245, 158, 11, 0.3);
   }
 
   .ov-badge.accent {
     background: rgba(6, 182, 212, 0.14);
-    color: #22d3ee;
+    color: var(--text-accent, #22d3ee);
     border: 1px solid rgba(6, 182, 212, 0.3);
   }
 
   .ov-badge.danger {
     background: rgba(239, 68, 68, 0.14);
-    color: #f87171;
+    color: var(--text-critical, #f87171);
     border: 1px solid rgba(239, 68, 68, 0.3);
   }
 
@@ -2206,11 +2206,11 @@
   }
 
   .ov-insight-count .high {
-    color: #f87171;
+    color: var(--text-critical, #f87171);
   }
 
   .ov-insight-count .med {
-    color: #fbbf24;
+    color: var(--text-warning, #fbbf24);
   }
 
   .ov-insight-count .low {
@@ -2279,7 +2279,7 @@
   }
 
   .ov-advice-item.advisory {
-    border-left-color: #f59e0b;
+    border-left-color: var(--warning, #f59e0b);
     background: rgba(245, 158, 11, 0.06);
     box-shadow: inset 3px 0 0 rgba(245, 158, 11, 0.12);
   }
@@ -2305,14 +2305,14 @@
     padding: 1px 6px;
     border-radius: 4px;
     background: rgba(16, 185, 129, 0.15);
-    color: #34d399;
+    color: var(--text-success, #34d399);
     border: 1px solid rgba(16, 185, 129, 0.35);
     white-space: nowrap;
   }
 
   .ov-opp-badge.tactical {
     background: rgba(245, 158, 11, 0.15);
-    color: #fbbf24;
+    color: var(--text-warning, #fbbf24);
     border-color: rgba(245, 158, 11, 0.35);
   }
 
@@ -2324,7 +2324,7 @@
     padding: 1px 6px;
     border-radius: 4px;
     background: rgba(6, 182, 212, 0.12);
-    color: #22d3ee;
+    color: var(--text-accent, #22d3ee);
     border: 1px solid rgba(6, 182, 212, 0.30);
     white-space: nowrap;
     font-family: JetBrains Mono, monospace;
@@ -3891,7 +3891,7 @@
   .at-trip-wx-chip.med {
     background: rgba(245, 158, 11, 0.14);
     border: 1px solid rgba(245, 158, 11, 0.4);
-    color: #f59e0b;
+    color: var(--warning, #f59e0b);
   }
 
   .at-trip-wx-chip:hover {
@@ -4368,7 +4368,7 @@
   }
 
   .at-insp-celestial-note strong {
-    color: #c4b5fd;
+    color: var(--badge-missing-color, #c4b5fd);
   }
 
   /* ── Constellations & visibility section (user request) ─────────── */
@@ -5343,7 +5343,7 @@
     font-size: 10.5px;
     font-weight: 800;
     letter-spacing: 0.4px;
-    color: #fbbf24;
+    color: var(--text-warning, #fbbf24);
   }
   .at-outbox-pill[hidden] { display: none; }
   .at-outbox-pill-ico { font-size: 12px; line-height: 1; }
@@ -5351,7 +5351,7 @@
     font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 11.5px;
-    color: #f8fafc;
+    color: var(--text-primary, #f8fafc);
     letter-spacing: -0.01em;
   }
   .at-hero-start-sep { color: rgba(255, 255, 255, 0.28); font-size: 10px; }
@@ -5550,7 +5550,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.8px;
-    color: #94a3b8;
+    color: var(--text-secondary, #94a3b8);
     line-height: 1;
   }
   .wx-temp-val {
@@ -6355,7 +6355,7 @@
   .ha-step.done .ha-node {
     background: linear-gradient(135deg, rgba(16,185,129,0.38), rgba(6,182,212,0.20));
     border-color: var(--success, #10b981);
-    color: #34d399;
+    color: var(--text-success, #34d399);
     box-shadow: 0 0 14px rgba(16,185,129,0.35);
   }
   .ha-step.done .ha-node .ha-si,
@@ -6459,7 +6459,7 @@
   .ha-step .rm-weather-badge:not([hidden]) { display: inline-flex; }
   .rm-weather-badge.warn-high {
     background: rgba(239,68,68,0.14);
-    color: #fca5a5;
+    color: var(--badge-must-color, #fca5a5);
     border: 1px solid rgba(239,68,68,0.35);
   }
   .rm-weather-badge.warn-caution {
@@ -6469,7 +6469,7 @@
   }
   .rm-weather-badge.warn-mixed {
     background: rgba(239,68,68,0.14);
-    color: #fca5a5;
+    color: var(--badge-must-color, #fca5a5);
     border: 1px solid rgba(239,68,68,0.35);
   }
   .ha-step[data-rm-step="gear"].active {
@@ -6579,20 +6579,20 @@
      zero blue left (user request, mirrors the weather-step tint). */
   .ha-step[data-rm-step="summary"].active .ha-node {
     background: linear-gradient(135deg, rgba(245,158,11,0.34), rgba(245,158,11,0.12));
-    border-color: #f59e0b;
-    color: #fbbf24;
+    border-color: var(--warning, #f59e0b);
+    color: var(--text-warning, #fbbf24);
     box-shadow: 0 0 14px rgba(245,158,11,0.40);
   }
   .ha-step[data-rm-step="summary"].active .ha-node .ha-si {
     filter: saturate(1.2) drop-shadow(0 0 5px rgba(245,158,11,0.60));
   }
   .ha-step[data-rm-step="summary"].active .ha-index {
-    color: #fbbf24;
+    color: var(--text-warning, #fbbf24);
     border-color: color-mix(in srgb, #f59e0b 65%, transparent);
     box-shadow: 0 0 6px rgba(245,158,11,0.35);
   }
   .ha-step[data-rm-step="summary"].active .ha-ss {
-    color: #fbbf24;
+    color: var(--text-warning, #fbbf24);
     text-shadow: 0 0 10px rgba(245,158,11,0.40);
   }
   .ha-step[data-rm-step="summary"].active::after {
@@ -6642,13 +6642,13 @@
   .ha-state-badge.pre-deploy {
     background: rgba(245, 158, 11, 0.16);
     border: 1px solid var(--warning, #f59e0b);
-    color: #fbbf24;
+    color: var(--text-warning, #fbbf24);
     box-shadow: 0 0 10px rgba(245, 158, 11, 0.35);
   }
   .ha-state-badge.active {
     background: rgba(16, 185, 129, 0.18);
     border: 1px solid var(--success, #10b981);
-    color: #34d399;
+    color: var(--text-success, #34d399);
     box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
   }
   .ha-state-badge.active::before {
@@ -6978,7 +6978,7 @@
     color: #fef3c7;
   }
   .hf-hint .hint-break-btn:focus-visible {
-    outline-color: #fbbf24;
+    outline-color: var(--text-warning, #fbbf24);
   }
   .hf-hint .hint-txt:has(.hint-break-btn) {
     white-space: normal;
@@ -7022,9 +7022,9 @@
   }
   .hf-hint .hint-gear-btn:hover {
     color: #fde68a;
-    text-decoration-color: #fbbf24;
+    text-decoration-color: var(--text-warning, #fbbf24);
   }
-  .hf-hint:has(.hint-gear-btn):hover .hint-gear-btn { color: #fde68a; text-decoration-color: #fbbf24; }
+  .hf-hint:has(.hint-gear-btn):hover .hint-gear-btn { color: #fde68a; text-decoration-color: var(--text-warning, #fbbf24); }
   .hf-hint .hint-gear-btn:focus-visible {
     outline: 2px solid #fbbf24;
     outline-offset: 2px;
@@ -7165,7 +7165,7 @@
   .predep-checks-chip.is-severe .predep-checks-status {
     background: rgba(239, 68, 68, 0.20);
     border-color: rgba(248, 113, 113, 0.45);
-    color: #fca5a5;
+    color: var(--badge-must-color, #fca5a5);
   }
   .predep-checks-chev {
     font-size: 9px;
@@ -7244,7 +7244,7 @@
   .predep-checks-row-tag.is-required {
     border-color: rgba(239, 68, 68, 0.4);
     background: rgba(239, 68, 68, 0.16);
-    color: #fca5a5;
+    color: var(--badge-must-color, #fca5a5);
   }
   .predep-checks-panel .hint-warn-btn.is-required {
     border-left-color: rgba(239, 68, 68, 0.95);
@@ -7283,7 +7283,7 @@
     cursor: pointer;
     transition: background 0.18s ease, border-color 0.18s ease;
   }
-  .predep-checks-panel .hint-warn-btn .predep-checks-row-label { color: #fca5a5; }
+  .predep-checks-panel .hint-warn-btn .predep-checks-row-label { color: var(--badge-must-color, #fca5a5); }
   /* The label and its second line are ONE flex item: a two-line row that
      wrapped as two items would put the chevron between them. */
   .predep-checks-row-txt {
@@ -7445,7 +7445,7 @@
     justify-content: center;
     overflow: hidden;
     background: #0b1220;
-    color: #f8fafc;
+    color: var(--text-primary, #f8fafc);
     font-family: var(--font-display, 'Sora', sans-serif);
     font-size: 7px;
     font-weight: 900;
@@ -7532,19 +7532,19 @@
      are outstanding (user request). */
   .hero-footer .btn-step-action.deploy-btn.pre-deploy.review {
     background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-    border-color: #fbbf24;
+    border-color: var(--text-warning, #fbbf24);
     box-shadow: 0 0 22px rgba(245, 158, 11, 0.45);
   }
   /* Warning overrides on the weather/gear confirm CTAs: amber (yellow ⚠️)
      and red (🚩) follow the draft's advisories (atHydrateDeployBtn). */
   .hero-footer .btn-step-action.warn-amber {
     background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-    border-color: #fbbf24;
+    border-color: var(--text-warning, #fbbf24);
     box-shadow: 0 0 20px rgba(245, 158, 11, 0.35);
   }
   .hero-footer .btn-step-action.warn-red {
     background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
-    border-color: #f87171;
+    border-color: var(--text-critical, #f87171);
     box-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
   }
 
@@ -7609,7 +7609,7 @@
   }
   .hero-footer .cta-ico > svg { display: block; width: 14px; height: 14px; }
   .hero-footer .hint-ico > svg { display: block; width: 12px; height: 12px; }
-  .hero-footer .predep-checks-row-ico { color: #fca5a5; }
+  .hero-footer .predep-checks-row-ico { color: var(--badge-must-color, #fca5a5); }
   .hero-footer .predep-checks-row-ico > svg { display: block; width: 15px; height: 15px; }
   .hero-footer .hint-warn-btn.warn-amber .predep-checks-row-ico { color: #fcd34d; }
 
@@ -7774,7 +7774,7 @@
     white-space: nowrap;
   }
   .at-wrap-progress-label strong {
-    color: #34d399;
+    color: var(--text-success, #34d399);
     font-family: var(--font-display, 'Sora', sans-serif);
   }
   .at-wrap-progress-bar-bg {
@@ -8001,7 +8001,7 @@
   }
   .at-wrap-card-badge.amber {
     background: rgba(245, 158, 11, 0.15);
-    color: #fbbf24;
+    color: var(--text-warning, #fbbf24);
     border: 1px solid rgba(245, 158, 11, 0.3);
   }
   /* Badge COLOUR states the review, never the card's identity (same call as the
@@ -8700,7 +8700,7 @@
      the audit never asks for a verdict (or a note) about kit the closet no
      longer backs. Purple = the pack's NOT IN CLOSET identity. */
   .at-dw-audit-tag.is-missing {
-    color: #c4b5fd;
+    color: var(--badge-missing-color, #c4b5fd);
     background: rgba(168, 85, 247, 0.15);
     border: 1px solid rgba(168, 85, 247, 0.4);
   }
@@ -9076,7 +9076,7 @@
   .at-card .body {
     font-size: 11.5px;
     line-height: 1.5;
-    color: #cbd5e1;
+    color: var(--text-secondary, #cbd5e1);
   }
   .at-card .body .muted {
     font-size: 10px;
@@ -10124,7 +10124,7 @@
   .at-tl-undo:hover {
     background: rgba(239, 68, 68, 0.14);
     border-color: rgba(239, 68, 68, 0.42);
-    color: #fca5a5;
+    color: var(--badge-must-color, #fca5a5);
   }
   .at-tl-undo:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
@@ -10372,7 +10372,7 @@
   .at-tl-cond-pill[data-tone="warn"] {
     border-color: rgba(245, 158, 11, 0.45);
     background: rgba(245, 158, 11, 0.10);
-    color: #fbbf24;
+    color: var(--text-warning, #fbbf24);
   }
   .at-tl-cond-pill[data-tone="cool"] {
     border-color: rgba(56, 189, 248, 0.40);
@@ -10961,7 +10961,7 @@
   }
   .at-fp-cancel {
     background: rgba(148, 163, 184, 0.14);
-    color: #cbd5e1;
+    color: var(--text-secondary, #cbd5e1);
     border: 1px solid rgba(255, 255, 255, 0.1);
   }
   /* The full-screen toggle (user request: "allow to make this dialog full screen
@@ -10979,7 +10979,7 @@
     border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     background: rgba(148, 163, 184, 0.12);
-    color: #cbd5e1;
+    color: var(--text-secondary, #cbd5e1);
     font-size: 16px;
     line-height: 1;
     cursor: pointer;
@@ -11001,7 +11001,7 @@
   /* The mounted Trip Details drawer header is redundant inside the modal
      (the modal owns its title + footer CTAs) — hide only that chrome. */
   .at-fp-host .drawer-chrome-head { display: none !important; }
-  .at-fp-fallback { font-size: 12.5px; line-height: 1.55; color: #cbd5e1; }
+  .at-fp-fallback { font-size: 12.5px; line-height: 1.55; color: var(--text-secondary, #cbd5e1); }
   /* Facts strip — the compact body's whole content, as equal tiles instead of a
      key/value table. The table's 120px label column spent a third of the card
      on three uppercase words, and every row cost its own padding + dashed rule
@@ -11032,7 +11032,7 @@
   .at-fp-fact-v {
     font-size: 14px;
     font-weight: 800;
-    color: #f1f5f9;
+    color: var(--text-primary, #f8fafc);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

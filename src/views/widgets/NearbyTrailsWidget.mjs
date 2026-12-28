@@ -41,8 +41,6 @@ var WR_CSS = ''
   + '.nearby-trails-widget{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--text-primary,#f8fafc);}'
   + '.wr-mini-preview{display:none;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px;font-size:11px;font-family:var(--font-mono,monospace);}'
   + '.wr-mini-capsule{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,0.04);padding:3px 8px;border-radius:var(--radius-sm,6px);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));}'
-  + '[data-widget-state="mini"] .wr-body{display:none!important;}'
-  + '[data-widget-state="mini"] .wr-mini-preview{display:flex!important;}'
   + '.wr-body{display:flex;flex-direction:column;gap:10px;margin-top:4px;}'
   + '.wr-cta-stack{display:none !important;}'
   + '.wr-cta{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 14px;border-radius:12px;border:1px solid var(--border-subtle,rgba(255,255,255,0.12));background:rgba(255,255,255,0.04);color:var(--text-primary,#f8fafc);text-align:left;cursor:pointer;transition:transform .15s ease,border-color .15s ease,background .15s ease;}'
@@ -653,16 +651,18 @@ function _renderHeader(nextSrc) {
 function _renderMiniPreview(entry) {
   var nextSrc = entry && entry.src ? entry.src : null;
   if (!nextSrc) {
-    return '<div class="wr-mini-preview" aria-hidden="true">'
-      + '<div class="wr-mini-capsule"><span>🧭</span> <strong>No POI sources yet</strong></div>'
+    return '<div class="widget-mini-preview wr-mini-preview">'
+      + '<span class="mp-ico" aria-hidden="true">🧭</span>'
+      + '<strong class="mp-v">No POI sources yet</strong>'
       + '</div>';
   }
   var shownKm = typeof nextSrc.baseKm === 'number' ? nextSrc.baseKm : nextSrc.km;
-  var kmTxt = shownKm != null ? ' (' + _fmtKm(shownKm) + ')' : '';
   var icon = (entry.cat && entry.cat.icon) || '📍';
-  var label = _tripStarted() ? icon + ' Next:' : icon + ' First:';
-  return '<div class="wr-mini-preview" aria-hidden="true">'
-    + '<div class="wr-mini-capsule"><span style="color:var(--accent,#06b6d4);">' + label + '</span> <strong>' + _esc(nextSrc.name) + '</strong>' + kmTxt + '</div>'
+  return '<div class="widget-mini-preview wr-mini-preview">'
+    + '<span class="mp-ico" aria-hidden="true">' + icon + '</span>'
+    + '<span class="mp-k">' + (_tripStarted() ? 'Next' : 'First') + '</span>'
+    + '<strong class="mp-v">' + _esc(nextSrc.name) + '</strong>'
+    + (shownKm != null ? '<span class="mp-sep" aria-hidden="true">·</span><span class="mp-v">' + _fmtKm(shownKm) + '</span>' : '')
     + '</div>';
 }
 

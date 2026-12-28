@@ -325,7 +325,8 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('nearby-trails-widget'), 'Rendered with nearby-trails-widget class');
     t.assert(slot.innerHTML.includes('aria-labelledby="nearby-trails-title"'), 'Complies with BaseWidget ARIA labelledBy');
     t.assert(slot.innerHTML.includes('Nearby Trails POIs'), 'Rendered title in header');
-    t.assert(slot.innerHTML.includes('wr-mini-preview'), 'Included collapsed mini-preview state');
+    t.assert(slot.innerHTML.includes('widget-mini-preview'), 'Includes the canonical collapsed mini-preview class');
+    t.assert(slot.innerHTML.indexOf('class="widget-mini-preview') !== -1, 'Collapsed preview is a direct canonical preview block');
     // No dummy data (user request): without route waypoints the widget
     // renders an honest empty state — never the old sample sources.
     t.assert(!slot.innerHTML.includes('Emerald Creek Spring'), 'No fabricated water sources without route data');
