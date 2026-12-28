@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "18d2e09c890b3fe6",
+      "dest": "b3a79e98a30d5b66",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -120,8 +120,8 @@
         "src/panels/GearOptimizerPanel.mjs": "14bff7ee2867fdd3",
         "src/panels/HistoryPanel.css": "313a107d153d97dc",
         "src/panels/HistoryPanel.mjs": "ea89a2aeb45b6fd6",
-        "src/panels/HydrationAndNutritionTrackerPanel.css": "2c791d833f5afe2a",
-        "src/panels/HydrationAndNutritionTrackerPanel.mjs": "66272629c2eff187",
+        "src/panels/HydrationAndNutritionTrackerPanel.css": "bdb9813cfe1832ed",
+        "src/panels/HydrationAndNutritionTrackerPanel.mjs": "5278bb947e75e9f8",
         "src/panels/InspirationConfigPanel.css": "81b17466629e9738",
         "src/panels/InspirationConfigPanel.mjs": "8107591c1fae1a4e",
         "src/panels/LanguagePanel.css": "9a040f08f201e3e1",

@@ -146,13 +146,18 @@
    visual skin and its left-column width. Each meal card keeps its own width
    container, so the drawer still responds to its own width when open. */
 .hnp-plan-layout{--td-side-drawer-width-min:340px;--td-side-drawer-width-max:460px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.hnp-sim-layout{--td-side-drawer-width-min:280px;--td-side-drawer-width-max:340px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .hnp-col{display:flex;flex-direction:column;gap:10px;min-width:0}
-.hnp-card--plan{position:relative;min-width:0;padding:11px 12px}
-.hnp-card--plan .td-side-drawer__top{margin:-9px 0 0;width:100%;align-items:center}
-.hnp-card--plan .td-side-drawer__title-wrap{flex:1;min-width:0;gap:8px}
-.hnp-card--plan .td-side-drawer__title{flex:1;min-width:0}
-.hnp-card--plan .td-side-drawer__actions{align-self:flex-start}
-.hnp-card--plan .td-side-drawer__body{min-width:0}
+.hnp-card--plan,.hnp-card--sim{position:relative;min-width:0;padding:11px 12px}
+.hnp-card--plan .td-side-drawer__top,.hnp-card--sim .td-side-drawer__top{margin:-9px 0 0;width:100%;align-items:center}
+.hnp-card--plan .td-side-drawer__title-wrap,.hnp-card--sim .td-side-drawer__title-wrap{flex:1;min-width:0;gap:8px}
+.hnp-card--plan .td-side-drawer__title,.hnp-card--sim .td-side-drawer__title{flex:1;min-width:0}
+.hnp-card--plan .td-side-drawer__actions,.hnp-card--sim .td-side-drawer__actions{align-self:flex-start}
+.hnp-card--plan .td-side-drawer__body,.hnp-card--sim .td-side-drawer__body{min-width:0}
+/* The scenario drawer sits on the right, so its open chevron points right
+   (collapse) and its collapsed chevron points left (expand). */
+.hnp-card--sim .hnp-drawer-chevron{transform:none}
+.hnp-card--sim .hnp-drawer-toggle[aria-expanded="false"] .hnp-drawer-chevron{transform:rotate(180deg)}
 .hnp-drawer-toggle{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0;padding:0;border:1px solid rgba(255,255,255,.10);border-radius:8px;background:rgba(0,0,0,.35);color:var(--text-tertiary,#64748b);font:inherit;cursor:pointer;transition:background .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease}
 .hnp-drawer-toggle:hover{background:rgba(6,182,212,.10);border-color:rgba(6,182,212,.35);color:var(--accent,#06b6d4);box-shadow:0 0 10px rgba(6,182,212,.25)}
 .hnp-drawer-toggle:active{background:rgba(6,182,212,.16)}
@@ -1433,6 +1438,7 @@ button.hnp-chosen-warn.hnp-warn-cta{width:100%;justify-content:space-between;ali
   /* The Meal plan is ONE SideDrawer layout spanning the panel: the drawer is
      column 1 (left) and the picks/resupply stack is column 2 (right). */
   .hnp-body>.hnp-plan-layout{grid-column:1 / -1;grid-row:1;min-width:0}
+  .hnp-body>.hnp-sim-layout{grid-column:1 / -1;grid-row:1;min-width:0}
   .hnp-plan-layout{display:grid;align-items:start;gap:10px}
   .hnp-plan-layout.td-side-drawer-layout--open{grid-template-columns:minmax(var(--td-side-drawer-width-min,340px),var(--td-side-drawer-width-max,460px)) minmax(0,1fr)}
   .hnp-plan-layout.td-side-drawer-layout--collapsed{grid-template-columns:var(--td-side-drawer-rail-width,54px) minmax(0,1fr)}
@@ -1446,7 +1452,24 @@ button.hnp-chosen-warn.hnp-warn-cta{width:100%;justify-content:space-between;ali
   .hnp-plan-layout .td-side-drawer--collapsed .td-side-drawer__body{display:none!important}
   /* A panel with a single card (the no-picks hint, the shopping list) still
      spans both columns. */
-  .hnp-body>.hnp-card:only-child,.hnp-body>.hnp-empty:only-child,.hnp-body>.hnp-col:only-child,.hnp-body>.hnp-plan-layout:only-child{grid-column:1 / -1}
+  .hnp-body>.hnp-card:only-child,.hnp-body>.hnp-empty:only-child,.hnp-body>.hnp-col:only-child,.hnp-body>.hnp-plan-layout:only-child,.hnp-body>.hnp-sim-layout:only-child{grid-column:1 / -1}
+}
+/* When there is no trip, the scenario controls are the canonical RIGHT
+   SideDrawer beside the plan/picks layout. Give the three-column sheet room
+   before adding the right-hand drawer; narrower sheets stack it under the
+   plan, which keeps the meal plan and picks readable. */
+@container hnp (min-width:1180px){
+  .hnp-sim-layout{display:grid;align-items:start;gap:10px}
+  .hnp-sim-layout.td-side-drawer-layout--right.td-side-drawer-layout--open{grid-template-columns:minmax(0,1fr) minmax(var(--td-side-drawer-width-min,280px),var(--td-side-drawer-width-max,340px))}
+  .hnp-sim-layout.td-side-drawer-layout--right.td-side-drawer-layout--collapsed{grid-template-columns:minmax(0,1fr) var(--td-side-drawer-rail-width,54px)}
+  .hnp-sim-layout .td-side-drawer-main{grid-column:1;grid-row:1;min-width:0}
+  .hnp-sim-layout .td-side-drawer{grid-column:2;grid-row:1;position:sticky;top:12px;align-self:start;margin-bottom:0;max-height:calc(100vh - 96px);overflow-y:auto}
+  .hnp-sim-layout .td-side-drawer--collapsed{height:calc(100vh - 96px);padding:10px 6px;align-items:center;gap:8px;overflow:hidden}
+  .hnp-sim-layout .td-side-drawer--collapsed .td-side-drawer__top{flex-direction:column;align-items:center;gap:8px;width:100%;margin:0}
+  .hnp-sim-layout .td-side-drawer--collapsed .td-side-drawer__title-wrap{flex-direction:column;gap:6px}
+  .hnp-sim-layout .td-side-drawer--collapsed .td-side-drawer__title{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;line-height:1.1;letter-spacing:.4px;white-space:nowrap}
+  .hnp-sim-layout .td-side-drawer--collapsed .td-side-drawer__actions{flex-direction:column}
+  .hnp-sim-layout .td-side-drawer--collapsed .td-side-drawer__body{display:none!important}
 }
 /* A genuinely wide sheet gives the plan a little more room; the right column
    stays the trip cards, so a 1440 desktop does not stretch two boxes across

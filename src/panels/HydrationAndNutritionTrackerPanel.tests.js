@@ -2744,6 +2744,89 @@ tester.group('the Meal plan is the shared SideDrawer, placed left, and its choic
     'and expands it again');
 });
 
+tester.group('the no-trip scenario card is a right SideDrawer with its own persisted fold', (t) => {
+  const bridged = {
+    MealLibrary: mkMealLibrary(),
+    MealPlanner: mkMealPlanner(),
+    HydrationScenarioCalculator: scenarioBridge(),
+  };
+  const first = loadPanel({ storage: {}, bridges: bridged });
+  const html = first.api.getContent();
+  const simAt = html.indexOf('hnp-card--sim');
+  t.assert(/class="hnp-sim-layout td-side-drawer-layout td-side-drawer-layout--right td-side-drawer-layout--open"/.test(html),
+    'the scenario uses the canonical right SideDrawer layout');
+  t.assert(html.indexOf('class="td-side-drawer hnp-card hnp-card--sim" id="hnp-sim-drawer"') !== -1,
+    'the scenario card itself is the canonical SideDrawer');
+  t.assert(html.indexOf('class="td-side-drawer__top hnp-card-head"') !== -1 &&
+    html.indexOf('class="td-side-drawer__title hnp-card-title">Try a scenario<') !== -1 &&
+    html.indexOf('class="td-side-drawer__body hnp-card-body" id="hnp-card-sim"') !== -1,
+    'the scenario has the canonical title row and body');
+  t.assert(/data-td-side-drawer="collapse" aria-expanded="true" aria-controls="hnp-card-sim"/.test(html),
+    'the scenario drawer reports its open state');
+  t.assert(html.indexOf('class="hnp-sim-layout') !== -1 && simAt !== -1 &&
+    html.indexOf('td-side-drawer-main') < simAt,
+    'the plan and picks are the main column and the scenario is the drawer');
+  t.assert((html.match(/data-td-side-drawer="collapse"/g) || []).length === 2,
+    'both the plan and the scenario drawers expose one fold control');
+
+  const css = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+  t.assert(css.indexOf('.hnp-sim-layout.td-side-drawer-layout--right.td-side-drawer-layout--open{grid-template-columns:minmax(0,1fr) minmax(var(--td-side-drawer-width-min,280px),var(--td-side-drawer-width-max,340px))}') !== -1 &&
+    css.indexOf('.hnp-sim-layout.td-side-drawer-layout--right.td-side-drawer-layout--collapsed{grid-template-columns:minmax(0,1fr) var(--td-side-drawer-rail-width,54px)}') !== -1 &&
+    css.indexOf('.hnp-sim-layout .td-side-drawer{grid-column:2;grid-row:1;position:sticky;top:12px;') !== -1,
+    'the scenario drawer owns the right column and its rail');
+
+  const closed = loadPanel({ storage: { td_hnp_sim_collapsed: 'closed' }, bridges: bridged }).api.getContent();
+  t.assert(/class="hnp-sim-layout td-side-drawer-layout td-side-drawer-layout--right td-side-drawer-layout--collapsed"/.test(closed) &&
+    /class="td-side-drawer td-side-drawer--collapsed hnp-card hnp-card--sim"/.test(closed) &&
+    /data-td-side-drawer="collapse" aria-expanded="false" aria-controls="hnp-card-sim"/.test(closed) &&
+    /id="hnp-card-sim" hidden>/.test(closed),
+    'a stored closed scenario choice reopens as a collapsed right drawer');
+
+  const junk = loadPanel({ storage: { td_hnp_sim_collapsed: 'folded' }, bridges: bridged }).api.getContent();
+  t.assert(junk.indexOf('td-side-drawer--collapsed') === -1,
+    'an unknown scenario fold value falls back to open');
+
+  const slot = mkSlot();
+  first.api.mount(slot);
+  const layout = { toggled: {}, classList: { toggle(name, on) { layout.toggled[name] = !!on; } } };
+  const body = { attrs: {}, setAttribute(k, v) { body.attrs[k] = String(v); }, removeAttribute(k) { delete body.attrs[k]; } };
+  const drawer = {
+    toggled: {},
+    classList: { toggle(name, on) { drawer.toggled[name] = !!on; } },
+    querySelector(sel) {
+      if (sel === '.td-side-drawer__body') return body;
+      if (sel === '[data-td-side-drawer="collapse"]') return toggle;
+      return null;
+    },
+  };
+  const toggle = {
+    attrs: {},
+    closest(sel) {
+      if (sel === '[data-td-side-drawer="collapse"]') return toggle;
+      if (sel === '.hnp-sim-layout') return layout;
+      if (sel === '.td-side-drawer') return drawer;
+      return null;
+    },
+    setAttribute(k, v) { toggle.attrs[k] = String(v); },
+  };
+  slot.clickHandler({ target: toggle });
+  t.assert(first.win.localStorage.getItem('td_hnp_sim_collapsed') === 'closed' &&
+    first.win.localStorage.getItem('td_hnp_plan_collapsed') === null,
+    'a scenario fold press writes its own key and leaves the plan key alone');
+  t.assert(layout.toggled['td-side-drawer-layout--collapsed'] === true &&
+    layout.toggled['td-side-drawer-layout--open'] === false &&
+    drawer.toggled['td-side-drawer--collapsed'] === true &&
+    body.attrs.hidden === '' && toggle.attrs['aria-expanded'] === 'false',
+    'and collapses the scenario SideDrawer in place');
+  slot.clickHandler({ target: toggle });
+  t.assert(first.win.localStorage.getItem('td_hnp_sim_collapsed') === 'open' &&
+    layout.toggled['td-side-drawer-layout--collapsed'] === false &&
+    layout.toggled['td-side-drawer-layout--open'] === true &&
+    drawer.toggled['td-side-drawer--collapsed'] === false &&
+    body.attrs.hidden === undefined && toggle.attrs['aria-expanded'] === 'true',
+    'and expands the scenario drawer again');
+});
+
 tester.group('the reset action lives at the right of the \u201cOn this trip\u201d control bar', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
