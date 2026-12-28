@@ -631,7 +631,7 @@ globalThis.DETAILS_TEMPLATE = `
           </div>
         </div>
         <div class="td-details-group">
-          <label class="td-field-label" for="td-distance-km-input" data-i18n="designer.details.distance">Distance</label>
+          <label class="td-field-label" for="td-distance-km-input" data-i18n="designer.details.distance">Estimated distance</label>
           <!-- Metric-pill: editable distance (km) + picker button opens canonical TripDistancePicker.
                aria-haspopup/aria-expanded live on the BUTTON: it is the control
                that opens the dialog, while the wrapper is a plain group a
@@ -639,31 +639,31 @@ globalThis.DETAILS_TEMPLATE = `
           <div class="cp-metric-pill td-metric-pill td-distance-pill" id="td-distance-pill">
             <span class="cp-metric-pill-main">
               <input class="cp-input cp-metric-pill-input" id="td-distance-km-input" name="td-distance-km-input" type="text" inputmode="decimal" maxlength="8"
-                     aria-label="Distance (km)" data-i18n-aria-label="designer.details.distance" placeholder="" value="" />
+                     aria-label="Estimated distance (km)" data-i18n-aria-label="designer.details.distance" placeholder="" value="" />
               <span class="cp-metric-pill-unit" aria-hidden="true">km</span>
             </span>
             <button type="button" class="cp-metric-pill-pick" id="td-distance-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="td-inline-distance-picker" aria-label="Choose a distance" title="Choose a distance" data-i18n-aria-label="designer.details.distancePick" data-i18n-title="designer.details.distancePick">▾</button>
           </div>
           <!-- Legacy hook kept for label refresh compatibility in tests/wiring paths that read pill value. -->
           <span id="td-distance-pill-val" hidden aria-hidden="true"></span>
-          <div class="td-inline-picker" id="td-inline-distance-picker" role="dialog" aria-label="Distance" data-i18n-aria-label="designer.details.distance" hidden>
+          <div class="td-inline-picker" id="td-inline-distance-picker" role="dialog" aria-label="Estimated distance" data-i18n-aria-label="designer.details.distance" hidden>
             <div id="td-inline-distance-host"></div>
           </div>
         </div>
         <!-- Elevation gain (user request): metric-pill style, editable ascent (m) + picker. -->
         <div class="td-details-group">
-          <label class="td-field-label" for="td-elevation-m-input" data-i18n="designer.details.elevation">Elevation gain</label>
+          <label class="td-field-label" for="td-elevation-m-input" data-i18n="designer.details.elevation">Estimated elevation gain</label>
           <div class="cp-metric-pill td-metric-pill td-elevation-pill" id="td-elevation-pill">
             <span class="cp-metric-pill-main">
               <input class="cp-input cp-metric-pill-input" id="td-elevation-m-input" name="td-elevation-m-input" type="text" inputmode="numeric" maxlength="8"
-                     aria-label="Elevation gain (m)" data-i18n-aria-label="designer.details.elevation" placeholder="" value="" />
+                     aria-label="Estimated elevation gain (m)" data-i18n-aria-label="designer.details.elevation" placeholder="" value="" />
               <span class="cp-metric-pill-unit" aria-hidden="true">m</span>
             </span>
             <button type="button" class="cp-metric-pill-pick" id="td-elevation-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="td-inline-elevation-picker" aria-label="Choose an elevation gain" title="Choose an elevation gain" data-i18n-aria-label="designer.details.elevationPick" data-i18n-title="designer.details.elevationPick">▾</button>
           </div>
           <!-- Legacy hook kept for label refresh compatibility. -->
           <span id="td-elevation-pill-val" hidden aria-hidden="true"></span>
-          <div class="td-inline-picker" id="td-inline-elevation-picker" role="dialog" aria-label="Elevation gain" data-i18n-aria-label="designer.details.elevation" hidden>
+          <div class="td-inline-picker" id="td-inline-elevation-picker" role="dialog" aria-label="Estimated elevation gain" data-i18n-aria-label="designer.details.elevation" hidden>
             <div id="td-inline-elevation-host"></div>
           </div>
         </div>
