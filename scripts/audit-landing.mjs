@@ -88,7 +88,7 @@ export const FLOOR = { plugins: 15, keys: 120 };
  */
 export const REQUIRED = {
   plugins: ['tripDialer', 'weather', 'map', 'gearManager', 'pitch', 'notifications'],
-  keys: ['plugins.full.subtitle', 'features.title', 'hero.stat1.num', 'faq.q6', 'tiers.pro.f6'],
+  keys: ['plugins.full.subtitle', 'features.title', 'hero.stat1.num', 'faq.q6'],
 };
 
 /**

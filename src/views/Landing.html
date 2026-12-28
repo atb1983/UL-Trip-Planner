@@ -805,74 +805,6 @@
       text-transform: uppercase;
       letter-spacing: 1px;
     }
-    .mockup-weight-circle {
-      width: 150px;
-      height: 150px;
-      border-radius: 50%;
-      border: 6px solid var(--border);
-      border-top-color: var(--accent);
-      border-right-color: var(--accent-secondary);
-      margin: 20px auto;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      /* spin animation removed to reduce motion */
-    }
-    .mockup-weight-circle-content {
-      position: absolute;
-      text-align: center;
-      transform: none;
-      z-index: 3;
-    }
-    /* Prevent text inside the circle from spinning */
-    .mockup-weight-display {
-      font-family: var(--font-display);
-      font-size: 32px;
-      font-weight: 800;
-      color: var(--text);
-    }
-    .mockup-weight-lbl {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--text-secondary);
-      font-weight: 600;
-    }
-    .mockup-item-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      margin-top: 20px;
-    }
-    .mockup-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background-color: rgba(255, 255, 255, 0.03);
-      padding: 10px 14px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      font-size: 13px;
-    }
-    .mockup-item-info {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .mockup-item-color {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background-color: var(--accent);
-    }
-    .mockup-item:nth-child(2) .mockup-item-color {
-      background-color: var(--accent-secondary);
-    }
-    .mockup-item-weight {
-      font-weight: 600;
-    }
     /* New hero mockup content */
     .mockup-trip-name {
       text-align: center;
@@ -973,48 +905,6 @@
       font-weight: 600;
       padding: 6px 12px;
       border-radius: 999px;
-    }
-    /* Small decorative floating card */
-    .floating-accent-card {
-      position: absolute;
-      bottom: -20px;
-      right: -20px;
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(4, 120, 87, 0.15) 100%);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      border-radius: 16px;
-      padding: 12px 18px;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      z-index: 3;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      /* float animation removed to reduce motion */
-    }
-    .floating-card-icon {
-      background-color: var(--accent-secondary);
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: white;
-      font-size: 12px;
-      font-weight: 900;
-    }
-    .floating-card-text {
-      display: flex;
-      flex-direction: column;
-      font-size: 11px;
-    }
-    .floating-card-text span:first-child {
-      color: var(--text-secondary);
-    }
-    .floating-card-text span:last-child {
-      font-weight: 700;
-      color: var(--text);
     }
     @keyframes fadeInUp {
       from {
@@ -2608,82 +2498,6 @@
       </div>
     </div>
   </section>
-  <!-- Plugin Showcase — the 6 flagships. Chosen for coverage, not taste: the
-       six must span BOTH tiers (Basic is what a new user sees first) and must
-       include the surface a hiker asks about first — the map. `audit:landing`
-       pins every name, tier and count against
-       src/components/PluginCatalog.generated.html, so this hand-written list
-       cannot drift from the app again. -->
-  <section class="section-pad plugins-showcase" role="region" aria-labelledby="h-plugins">
-    <div class="container">
-      <div class="section-header">
-        <h2 id="h-plugins"><span data-i18n="plugins.title">Every Tool, Free &amp; Opt-In</span></h2>
-        <p data-i18n="plugins.subtitle">From weather windows to celestial events, every plugin is free. Here&rsquo;s a taste of what powers the workspace.</p>
-      </div>
-      <div class="plugins-grid" role="list">
-        <article class="plugin-tile-showcase" role="listitem" aria-label="Trip Dialer plugin — Simple tier">
-          <div class="plugin-tile-header">
-            <div class="plugin-tile-icon" aria-hidden="true">🤖</div>
-            <div>
-              <div class="plugin-tile-name"><span data-i18n="plugins.dialer.name">Trip Dialer</span></div>
-              <span class="plugin-tile-meta basic" data-i18n="plugins.tier.basic">SIMPLE</span>
-            </div>
-          </div>
-          <p class="plugin-tile-desc" data-i18n="plugins.dialer.desc">Pre-trip checklist, trail suggestions, and a departure-readiness radar.</p>
-        </article>
-        <article class="plugin-tile-showcase" role="listitem" aria-label="Weather Forecast plugin — Simple tier">
-          <div class="plugin-tile-header">
-            <div class="plugin-tile-icon" aria-hidden="true">⛅</div>
-            <div>
-              <div class="plugin-tile-name"><span data-i18n="plugins.weather.name">Weather Forecast</span></div>
-              <span class="plugin-tile-meta basic" data-i18n="plugins.tier.basic">SIMPLE</span>
-            </div>
-          </div>
-          <p class="plugin-tile-desc" data-i18n="plugins.weather.desc">Hourly atmospheric conditions, solar data, wind, and a hydration &amp; nutrition plan.</p>
-        </article>
-        <article class="plugin-tile-showcase" role="listitem" aria-label="Trip Insights plugin — Simple tier">
-          <div class="plugin-tile-header">
-            <div class="plugin-tile-icon" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg></div>
-            <div>
-              <div class="plugin-tile-name"><span data-i18n="plugins.insightsTile.name">Trip Insights</span></div>
-              <span class="plugin-tile-meta basic" data-i18n="plugins.tier.basic">SIMPLE</span>
-            </div>
-          </div>
-          <p class="plugin-tile-desc" data-i18n="plugins.insightsTile.desc">Tactical warnings, gear-logic advice, and safety highlights.</p>
-        </article>
-        <article class="plugin-tile-showcase" role="listitem" aria-label="In-App Map plugin — Advanced tier">
-          <div class="plugin-tile-header">
-            <div class="plugin-tile-icon" aria-hidden="true">🌍</div>
-            <div>
-              <div class="plugin-tile-name"><span data-i18n="plugins.mapTile.name">In-App Map</span></div>
-              <span class="plugin-tile-meta pro" data-i18n="plugins.tier.pro">ADVANCED</span>
-            </div>
-          </div>
-          <p class="plugin-tile-desc" data-i18n="plugins.mapTile.desc">Keyless map tiles with overlays, saved routes, trail POIs and elevation profiles.</p>
-        </article>
-        <article class="plugin-tile-showcase" role="listitem" aria-label="Celestial Outlook plugin — Advanced tier">
-          <div class="plugin-tile-header">
-            <div class="plugin-tile-icon" aria-hidden="true">🔭</div>
-            <div>
-              <div class="plugin-tile-name"><span data-i18n="plugins.celestialTile.name">Celestial Outlook</span></div>
-              <span class="plugin-tile-meta pro" data-i18n="plugins.tier.pro">ADVANCED</span>
-            </div>
-          </div>
-          <p class="plugin-tile-desc" data-i18n="plugins.celestialTile.desc">Near-Earth objects, meteor showers, eclipses, and planetary alignments.</p>
-        </article>
-        <article class="plugin-tile-showcase" role="listitem" aria-label="Pitch Guide plugin — Advanced tier">
-          <div class="plugin-tile-header">
-            <div class="plugin-tile-icon" aria-hidden="true">⛺</div>
-            <div>
-              <div class="plugin-tile-name"><span data-i18n="plugins.pitchTile.name">Pitch Guide</span></div>
-              <span class="plugin-tile-meta pro" data-i18n="plugins.tier.pro">ADVANCED</span>
-            </div>
-          </div>
-          <p class="plugin-tile-desc" data-i18n="plugins.pitchTile.desc">Wind-optimized tent placement, camp conditions, and campsite scoring.</p>
-        </article>
-      </div>
-    </div>
-  </section>
 
   <!-- Browse all plugins — the showcase spotlights 6; the full free catalogue is
        every one of them. This list is hand-written prose (the app's own catalogue
@@ -2847,33 +2661,18 @@
     <div class="container">
       <div class="section-header">
         <h2 id="h-tiers"><span data-i18n="tiers.title">Two Free Modes, Your Call</span></h2>
-        <p data-i18n="tiers.subtitle">Trip Dialed ships with every feature unlocked. Simple shows 7 plugins, Advanced surfaces the other 15 &mdash; one switch in Settings, no paywall, no upgrade prompt.</p>
+        <p data-i18n="tiers.subtitle">Trip Dialed ships with every feature unlocked. Simple shows 9 plugins, Advanced surfaces the other 12 &mdash; one switch in Settings, no paywall, no upgrade prompt.</p>
       </div>
       <div class="tiers-grid">
         <article class="tier-card basic" aria-labelledby="tier-basic-title">
           <span class="tier-badge" data-i18n="tiers.basic.badge">🟢 SIMPLE</span>
           <h3 id="tier-basic-title" class="tier-title" data-i18n="tiers.basic.title">Simple Setup, Ready to Go</h3>
           <p class="tier-tagline" data-i18n="tiers.basic.tagline">For adventurers who want to plan, not configure.</p>
-          <ul class="tier-features" role="list">
-            <li role="listitem"><span data-i18n="tiers.basic.f1">Trip Dialer checklist + departure readiness</span></li>
-            <li role="listitem"><span data-i18n="tiers.basic.f2">Weather window + hourly timeline</span></li>
-            <li role="listitem"><span data-i18n="tiers.basic.f3">Trip Insights warnings + Travel Tips cards</span></li>
-            <li role="listitem"><span data-i18n="tiers.basic.f4">Trip &amp; search history with activity and stats</span></li>
-            <li role="listitem"><span data-i18n="tiers.basic.f5">Notification feed + weather advisories</span></li>
-          </ul>
         </article>
         <article class="tier-card pro" aria-labelledby="tier-pro-title">
           <span class="tier-badge" data-i18n="tiers.pro.badge">⭐ ADVANCED</span>
           <h3 id="tier-pro-title" class="tier-title" data-i18n="tiers.pro.title">Full Control, Your Way</h3>
           <p class="tier-tagline" data-i18n="tiers.pro.tagline">For adventurers who want every setting, plugin, and option within reach.</p>
-          <ul class="tier-features" role="list">
-            <li role="listitem"><span data-i18n="tiers.pro.f1">Everything in Basic, plus:</span></li>
-            <li role="listitem"><span data-i18n="tiers.pro.f2">Trip Designer routes, In-App Map, elevation profiles &amp; trail POIs</span></li>
-            <li role="listitem"><span data-i18n="tiers.pro.f3">Gear Closet, Pack Optimizer, Comfort/Ultralight + weight tracking</span></li>
-            <li role="listitem"><span data-i18n="tiers.pro.f4">Pitch Guide campsites + Sky Map, Lunar Forecast, Celestial Outlook</span></li>
-            <li role="listitem"><span data-i18n="tiers.pro.f5">Discovery, Favourite Locations, Adventure Team, Trip Journal</span></li>
-            <li role="listitem"><span data-i18n="tiers.pro.f6">Hydration &amp; Nutrition planner, Stats, Achievements + Wi-Fi-only data control</span></li>
-          </ul>
         </article>
       </div>
       <div class="tiers-footer">
@@ -2882,7 +2681,7 @@
     </div>
   </section>
   <!-- Buy Me a Coffee — soft support ask for individual hikers -->
-  <section class="bmc-strip" role="region" aria-labelledby="h-bmc">
+  <section class="bmc-strip" id="h-sponsors" role="region" aria-labelledby="h-bmc">
     <div class="container">
       <div class="bmc-strip-inner">
         <span class="bmc-emoji" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 8h1a3 3 0 0 1 0 6h-1"></path><path d="M4 8h13v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"></path><path d="M7 2v2"></path><path d="M11 2v2"></path></svg></span>
@@ -3038,38 +2837,6 @@
       </div>
     </div>
   </section>
-  <!-- Sponsor Placeholder — animated, B2B-facing, click → mailto -->
-  <section class="section-pad sponsors" role="region" aria-labelledby="h-sponsors">
-    <div class="container">
-      <div class="section-header">
-        <h2 id="h-sponsors"><span data-i18n="sponsors.title">Your Logo Could Be Here</span></h2>
-        <p data-i18n="sponsors.subtitle">Trip Dialed is used by hikers, runners and cyclists planning real trips. Sponsor spots are open if you&rsquo;d like to reach them.</p>
-      </div>
-      <div class="sponsor-marquee" aria-label="Available sponsor slots (placeholders)">
-        <div class="sponsor-slot">
-          <span class="sponsor-slot-icon" aria-hidden="true">📷</span>
-          <span data-i18n="sponsors.slot.yourLogo">YOUR LOGO</span>
-        </div>
-        <div class="sponsor-slot">
-          <span class="sponsor-slot-icon" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4.5 2.5 20h19L12 4.5z"></path><path d="M12 12.5 8.5 20h7L12 12.5z"></path></svg></span>
-          <span data-i18n="sponsors.slot.yourLogo">YOUR LOGO</span>
-        </div>
-
-      </div>
-      <a class="sponsor-cta-card"
-         href="mailto:sponsors@tripdialed.com?subject=Sponsorship%20Inquiry%20%E2%80%93%20Trip%20Dialed&amp;body=Hi%20Trip%20Dialed%20team%2C%0A%0AWe%27re%20interested%20in%20a%20sponsor%20placement%20on%20your%20landing%20page.%0A%0ACompany%3A%0AName%3A%0AWebsite%3A%0A%0AThanks%21"
-         aria-label="Email Trip Dialed about a sponsorship placement (opens your mail client)">
-        <span class="sponsor-cta-pill" data-i18n="sponsors.cta.pill">SPONSOR A PLACEMENT</span>
-        <div class="sponsor-cta-icon" aria-hidden="true">💌</div>
-        <div class="sponsor-cta-title" data-i18n="sponsors.cta.title">Become a Sponsor</div>
-        <div class="sponsor-cta-desc" data-i18n="sponsors.cta.desc">Click below to email our partnerships team. We'll send you media kit, audience stats, and slot availability within 48 hours.</div>
-        <span class="sponsor-cta-btn">
-          <span aria-hidden="true">📧</span>
-          <span data-i18n="sponsors.cta.button">Email sponsors@tripdialed.com</span>
-        </span>
-      </a>
-    </div>
-  </section>
   <!-- Android App -->
   <section class="section-pad android-app" id="android-app" role="region" aria-labelledby="h-android">
     <div class="container">
@@ -3205,24 +2972,12 @@
     // rules; markup uses single lookups via dotted paths ("plugins.title").
     const i18nDict = {
       en: {
-        'plugins.title': 'Every Tool, Free & Opt-In',
-        'plugins.subtitle': 'From weather windows to celestial events, every plugin is free. Here\u2019s a taste of what powers the workspace.',
         'plugins.tier.basic': 'SIMPLE',
         'plugins.tier.pro': 'ADVANCED',
-        'plugins.dialer.name': 'Trip Dialer',
-        'plugins.dialer.desc': 'Pre-trip checklist, trail suggestions, and a departure-readiness radar.',
         'plugins.weather.name': 'Weather Forecast',
         'plugins.weather.desc': 'Hourly atmospheric conditions, solar data, and wind.',
         'plugins.hydrationNutrition.name': 'Hydration & Nutrition',
         'plugins.hydrationNutrition.desc': 'Water and calorie targets, a meal planner, this trip’s picks, and the shopping list.',
-        'plugins.insightsTile.name': 'Trip Insights',
-        'plugins.insightsTile.desc': 'Tactical warnings, gear-logic advice, and safety highlights.',
-        'plugins.mapTile.name': 'In-App Map',
-        'plugins.mapTile.desc': 'Keyless map tiles with overlays, saved routes, trail POIs and elevation profiles.',
-        'plugins.celestialTile.name': 'Celestial Outlook',
-        'plugins.celestialTile.desc': 'Near-Earth objects, meteor showers, eclipses, and planetary alignments.',
-        'plugins.pitchTile.name': 'Pitch Guide',
-        'plugins.pitchTile.desc': 'Wind-optimized tent placement, camp conditions, and campsite scoring.',
         'plugins.full.title': 'The Full Free Plugin Catalogue',
         'plugins.full.subtitle': '21 opt-in plugins, every one of them free. Simple mode shows 9; Advanced surfaces the other 12, and the switch lives in Settings — no paywall, no upgrade prompt.',
         'plugins.full.toggle': 'Browse every plugin',
@@ -3270,24 +3025,13 @@
         'plugins.tripDialer.name': 'Trip Dialer',
         'plugins.tripDialer.desc': 'Pre-trip checklist, trail suggestions, and a departure-readiness radar for every outing.',
         'tiers.title': 'Two Free Modes, Your Call',
-        'tiers.subtitle': 'Trip Dialed ships with every feature unlocked. Simple shows 7 plugins, Advanced surfaces the other 15 \u2014 one switch in Settings, no paywall, no upgrade prompt.',
+        'tiers.subtitle': 'Trip Dialed ships with every feature unlocked. Simple shows 9 plugins, Advanced surfaces the other 12 \u2014 one switch in Settings, no paywall, no upgrade prompt.',
         'tiers.basic.badge': '\ud83d\udfe2 SIMPLE',
         'tiers.basic.title': 'Simple Setup, Ready to Go',
         'tiers.basic.tagline': 'For adventurers who want to plan, not configure.',
-        'tiers.basic.f1': 'Trip Dialer checklist + departure readiness',
-        'tiers.basic.f2': 'Weather window + hourly timeline',
-        'tiers.basic.f3': 'Trip Insights warnings + Travel Tips cards',
-        'tiers.basic.f4': 'Trip & search history with activity and stats',
-        'tiers.basic.f5': 'Notification feed + weather advisories',
         'tiers.pro.badge': '\u2b50 ADVANCED',
         'tiers.pro.title': 'Full Control, Your Way',
         'tiers.pro.tagline': 'For adventurers who want every setting, plugin, and option within reach.',
-        'tiers.pro.f1': 'Everything in Basic, plus:',
-        'tiers.pro.f2': 'Trip Designer routes, In-App Map, elevation profiles & trail POIs',
-        'tiers.pro.f3': 'Gear Closet, Pack Optimizer, Comfort/Ultralight + weight tracking',
-        'tiers.pro.f4': 'Pitch Guide campsites + Sky Map, Lunar Forecast, Celestial Outlook',
-        'tiers.pro.f5': 'Discovery, Favourite Locations, Adventure Team, Trip Journal',
-        'tiers.pro.f6': 'Hydration & Nutrition planner, Stats, Achievements + Wi-Fi-only data control',
         'tiers.footer': 'Both modes are <strong>free forever</strong>. Switch any time from Settings \u2192 User Mode. Your data, your choice.',
         'bmc.title': 'If Trip Dialed Helps With Your Trips\u2026',
         'bmc.desc': 'If you\u2019d like to help out, a coffee goes toward weather data, server costs, and the gear database.',
@@ -3319,13 +3063,6 @@
         'screenshots.alt.sky': 'Skyline & Sun Curve \u2014 daylight length, sunrise and sunset times, solar noon, and the current moon phase with moonrise and moonset',
         'screenshots.alt.crew': 'Crew Coordination \u2014 crew member cards with role and active state, explorers and pets, and the total weight of the group',
         'screenshots.alt.journal': 'Trip Journal \u2014 a ten-section day log with a readiness score, and a synthesis of the rating, mood, distance, gear delta, hydration and nutrition of the day',
-        'sponsors.title': 'Your Logo Could Be Here',
-        'sponsors.subtitle': 'Trip Dialed is used by hikers, runners and cyclists planning real trips. Sponsor spots are open if you\u2019d like to reach them.',
-        'sponsors.slot.yourLogo': 'YOUR LOGO',
-        'sponsors.cta.pill': 'SPONSOR A PLACEMENT',
-        'sponsors.cta.title': 'Become a Sponsor',
-        'sponsors.cta.desc': 'Click below to email our partnerships team. We\u2019ll send you media kit, audience stats, and slot availability within 48 hours.',
-        'sponsors.cta.button': 'Email sponsors@tripdialed.com',
         // ── Phase 24 PR-N14e: i18n expansion for hardcoded marketing sections ──
         // Closes the user's "half of the English words aren't translated" gap on
         // Landing. All keys use namespace.* shape to match the existing flat
@@ -3442,24 +3179,12 @@
         'locale.switch': 'Switch interface language'
       },
       es: {
-        'plugins.title': 'Cada Herramienta, Gratis y Opcional',
-        'plugins.subtitle': 'Desde ventanas meteorol\u00f3gicas hasta eventos celestes, cada plugin es gratis. Aqu\u00ed va una muestra de lo que da vida al espacio de trabajo.',
         'plugins.tier.basic': 'B\u00c1SICO',
         'plugins.tier.pro': 'ADVANCED',
-        'plugins.dialer.name': 'Planificador de Viaje',
-        'plugins.dialer.desc': 'Lista previa al viaje, sugerencias de ruta y radar de preparación para salir.',
         'plugins.weather.name': 'Pron\u00f3stico del tiempo',
         'plugins.weather.desc': 'Condiciones atmosf\u00e9ricas horarias, datos solares y viento.',
         'plugins.hydrationNutrition.name': 'Hidrataci\u00f3n y Nutrici\u00f3n',
         'plugins.hydrationNutrition.desc': 'Objetivos de agua y calor\u00edas, planificador de comidas, las comidas de este viaje y la lista de compras.',
-        'plugins.mapTile.name': 'Mapa en la App',
-        'plugins.mapTile.desc': 'Teselas de mapa sin clave, con capas, rutas guardadas, POIs de sendero y perfiles de elevaci\u00f3n.',
-        'plugins.celestialTile.name': 'Perspectiva Celeste',
-        'plugins.celestialTile.desc': 'Objetos cercanos a la Tierra, lluvias de meteoros, eclipses y alineaciones planetarias.',
-        'plugins.pitchTile.name': 'Gu\u00eda de Campamento',
-        'plugins.pitchTile.desc': 'Colocaci\u00f3n de tienda optimizada contra el viento, condiciones y puntuaci\u00f3n del campamento.',
-        'plugins.insightsTile.name': 'Informaci\u00f3n del Viaje',
-        'plugins.insightsTile.desc': 'Advertencias t\u00e1cticas, consejos de l\u00f3gica de equipo y aspectos destacados de seguridad.',
         'plugins.lunar.name': 'Pron\u00f3stico Lunar',
         'plugins.lunar.desc': 'Fases lunares, datos orbitales y avisos para rutas nocturnas.',
         'plugins.sky.name': 'Mapa del Cielo',
@@ -3504,24 +3229,13 @@
         'plugins.tripDialer.name': 'Planificador de Viaje',
         'plugins.tripDialer.desc': 'Lista previa al viaje, sugerencias de ruta y radar de preparación para salir en cada salida.',
         'tiers.title': 'Dos Modos Gratis, T\u00fa Decides',
-        'tiers.subtitle': 'Trip Dialed incluye todas las funciones desbloqueadas. Simple muestra 7 plugins, Advanced desbloquea los otros 15 \u2014 un cambio en Ajustes, sin muro de pago ni mensajes de upgrade.',
+        'tiers.subtitle': 'Trip Dialed incluye todas las funciones desbloqueadas. Simple muestra 9 plugins, Advanced desbloquea los otros 12 \u2014 un cambio en Ajustes, sin muro de pago ni mensajes de upgrade.',
         'tiers.basic.badge': '\ud83d\udfe2 B\u00c1SICO',
         'tiers.basic.title': 'Configuración sencilla, listo para salir',
         'tiers.basic.tagline': 'Para quien quiere planear, no configurar.',
-        'tiers.basic.f1': 'Lista previa del Trip Dialer + preparación para salir',
-        'tiers.basic.f2': 'Ventana meteorol\u00f3gica + l\u00ednea temporal horaria',
-        'tiers.basic.f3': 'Avisos de Informaci\u00f3n del Viaje + tarjetas de Consejos de Viaje',
-        'tiers.basic.f4': 'Historial de viajes y b\u00fasquedas con actividad y estad\u00edsticas',
-        'tiers.basic.f5': 'Feed de notificaciones + avisos meteorol\u00f3gicos',
         'tiers.pro.badge': '\u2b50 ADVANCED',
         'tiers.pro.title': 'Control total, a tu manera',
         'tiers.pro.tagline': 'Para quien quiere cada ajuste, plugin y opción a mano.',
-        'tiers.pro.f1': 'Todo lo del modo B\u00e1sico, adem\u00e1s:',
-        'tiers.pro.f2': 'Rutas del Trip Designer, mapa en la app, perfiles de elevaci\u00f3n y POIs de sendero',
-        'tiers.pro.f3': 'Armario de equipo, optimizador de carga, Comfort/Ultralight y seguimiento de peso',
-        'tiers.pro.f4': 'Campamentos de la Gu\u00eda de Campamento + Mapa del Cielo, Pron\u00f3stico Lunar, Eventos Celestes',
-        'tiers.pro.f5': 'Descubrimiento, Ubicaciones Favoritas, Equipo de Aventura, Diario de Viaje',
-        'tiers.pro.f6': 'Planificador de Hidrataci\u00f3n y Nutrici\u00f3n, Estad\u00edsticas, Logros + control de datos solo Wi-Fi',
         'tiers.footer': 'Ambos modos son <strong>gratis para siempre</strong>. Cambia cuando quieras desde Ajustes \u2192 Modo de Usuario. Tus datos, tu decisi\u00f3n.',
         'bmc.title': 'Si Trip Dialed te ayuda con tus viajes\u2026',
         'bmc.desc': 'Si quieres echar una mano, un caf\u00e9 ayuda a cubrir datos del clima, servidores y la base de datos de equipo.',
@@ -3544,13 +3258,6 @@
         'screenshots.alt.sky': 'L\u00ednea del Cielo y Curva Solar \u2014 duraci\u00f3n de la luz del d\u00eda, horas de salida y puesta del sol, mediod\u00eda solar y la fase lunar actual con salida y puesta de la luna',
         'screenshots.alt.crew': 'Coordinaci\u00f3n de Equipo \u2014 fichas de miembros con rol y estado activo, exploradores y mascotas, y el peso total del grupo',
         'screenshots.alt.journal': 'Diario de Viaje \u2014 registro diario de diez secciones con una puntuaci\u00f3n de preparaci\u00f3n, y una s\u00edntesis de la valoraci\u00f3n, el \u00e1nimo, la distancia, el cambio de equipo, la hidrataci\u00f3n y la nutrici\u00f3n del d\u00eda',
-        'sponsors.title': 'Tu Logo Podr\u00eda Estar Aqu\u00ed',
-        'sponsors.subtitle': 'Trip Dialed lo usan senderistas, corredores y ciclistas que planean viajes reales. Hay espacios de patrocinio disponibles si quieres llegar a ellos.',
-        'sponsors.slot.yourLogo': 'TU LOGO',
-        'sponsors.cta.pill': 'PATROCINAR',
-        'sponsors.cta.title': 'Convi\u00e9rtete en Patrocinador',
-        'sponsors.cta.desc': 'Haz clic abajo para escribir a nuestro equipo de partnerships. Te enviaremos el media kit, las estad\u00edsticas de audiencia y la disponibilidad en 48 horas.',
-        'sponsors.cta.button': 'Escribir a sponsors@tripdialed.com',
         // ── Phase 24 PR-N14e: Spanish counterpart of the en expansion above ──
         // Reviewer-passed natural es-ES phrasing (e.g. "Categoría Ultraligera"
         // for "Ultralight Class" — "Categoría" maps cleanly to weight classes;
