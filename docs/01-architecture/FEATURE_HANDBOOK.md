@@ -642,7 +642,7 @@ back on the trigger); `src/shell/shell.tests.js` pins both branches (owned Escap
 auto-hiding right sidebar extracted from the Gear Optimizer's Active Trip Simulator drawer. Use the
 `td-side-drawer-layout` / `td-side-drawer` classes, the `data-td-side-drawer` button attributes, and
 the `window.SideDrawer` helpers (`layoutClass`, `drawerClass`, `readState`, `writeState`, `bind`).
-The drawer comes first in DOM order (above content on narrow screens), pins sticky on ≥1100px,
+The drawer comes first in DOM order (above content on narrow screens), pins sticky on the left side at ≥1100px,
 collapses to a full-height 54px rail, and auto-hides to a subtle right-arrow reveal button until
 pointer hover or keyboard focus enters its header/body. Activating the reveal arrow opens and pins
 the drawer. Width is themeable via `--td-side-drawer-width-min`, `--td-side-drawer-width-max`, and

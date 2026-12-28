@@ -1354,27 +1354,35 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 /* Layout, rail collapsing and auto-hide behavior are canonical
    (src/components/SideDrawer.css + SideDrawer.mjs). Keep only this surface's
    visual skin and simulator-specific pieces here. */
+.gop-layout {
+  --td-side-drawer-width-min: 320px;
+  --td-side-drawer-width-max: 380px;
+}
 .gop-sim-drawer {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
-  padding: 14px 16px 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.025));
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 16px;
+  padding: 16px;
   margin-bottom: 18px;
   box-shadow: none;
   gap: 12px;
+}
+.gop-sim-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
 }
 /* The collapse caret reuses `.gop-mcp-close`'s box (same header row, same
    weight) and only adds the caret colour. */
 .gop-sim-collapse { font-size: 12px; line-height: 1; }
 .gop-sim-autohide-btn.is-on { color: var(--accent, #22d3ee); border-color: rgba(34,211,238,0.45); }
-@media (min-width: 1100px) {
-  .gop-sim-drawer .sim-cockpit-grid { grid-template-columns: 1fr; }
-}
+.gop-sim-drawer .sim-cockpit-grid { grid-template-columns: 1fr; }
 .gop-sim-hint {
-  margin: -4px 0 0;
-  font-size: 10.5px;
+  margin: 0;
+  font-size: 11px;
   line-height: 1.45;
-  color: var(--text-tertiary, #64748b);
+  color: var(--text-secondary, #94a3b8);
 }
 .sim-pulse-dot {
   width: 7px; height: 7px; border-radius: 50%;
@@ -1633,6 +1641,116 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .sim-cockpit-action-btn .scab-sub { font-size: 9.5px; color: var(--text-secondary, #94a3b8); }
 .sim-cockpit-action-btn .scab-arrow { font-size: 12px; color: var(--text-secondary, #94a3b8); font-weight: 800; }
 .sim-cockpit-action-btn:hover .scab-arrow { color: #fbbf24; transform: translateX(2px); }
+
+/* Drawer-specific cockpit polish: the simulator lives in a narrow left rail,
+   so its controls become full-width form rows and its HUD cards get a tighter,
+   consistent rhythm. Scope to `.gop-sim-drawer` so the shared simulator classes
+   used by HNP keep their existing layout. */
+.gop-sim-drawer .sim-pills-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.gop-sim-drawer .sim-pill-wrap { width: 100%; }
+.gop-sim-drawer .sim-param-pill {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  justify-content: flex-start;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.10);
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+.gop-sim-drawer .sim-param-pill:hover {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(245, 158, 11, 0.08);
+}
+.gop-sim-drawer .sim-param-pill:focus-visible {
+  outline: 2px solid var(--accent, #38bdf8);
+  outline-offset: 2px;
+}
+.gop-sim-drawer .sim-param-pill .pill-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  flex-shrink: 0;
+}
+.gop-sim-drawer .sim-param-pill .pill-lbl {
+  flex-shrink: 0;
+  font-size: 9.5px;
+  letter-spacing: 0.4px;
+}
+.gop-sim-drawer .sim-param-pill .pill-val {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  text-align: right;
+}
+.gop-sim-drawer .sim-param-pill .pill-caret {
+  flex-shrink: 0;
+  margin-left: 0;
+  opacity: 0.75;
+}
+.gop-sim-drawer .sim-popover-picker {
+  width: 100%;
+  min-width: 0;
+  max-height: min(360px, 60vh);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+.gop-sim-drawer .sim-opt-card:focus-visible,
+.gop-sim-drawer .preset-btn:focus-visible {
+  outline: 2px solid var(--accent, #38bdf8);
+  outline-offset: 2px;
+}
+.gop-sim-drawer .sim-cockpit-grid {
+  margin-top: 0;
+  gap: 10px;
+}
+.gop-sim-drawer .sim-hud-card {
+  padding: 11px 12px;
+  gap: 8px;
+  border-radius: 11px;
+}
+.gop-sim-drawer .sim-readiness-summary { gap: 6px; padding: 10px 11px; }
+.gop-sim-drawer .sim-readiness-summary-text { font-size: 12.5px; }
+.gop-sim-drawer .sim-readiness-summary-hint { font-size: 10.5px; }
+.gop-sim-drawer .sim-weight-note { font-size: 10px; }
+.gop-sim-drawer .sim-actions-body { gap: 8px; }
+.gop-sim-drawer .sim-cockpit-action-btn {
+  min-height: 44px;
+  padding: 8px 10px;
+  gap: 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+.gop-sim-drawer .sim-cockpit-action-btn:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.gop-sim-drawer .sim-cockpit-action-btn:focus-visible {
+  outline: 2px solid var(--accent, #38bdf8);
+  outline-offset: 2px;
+}
+.gop-sim-drawer .sim-cockpit-action-btn .scab-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.gop-sim-drawer .sim-cockpit-action-btn .scab-title { font-size: 11.5px; }
+.gop-sim-drawer .sim-cockpit-action-btn .scab-sub { font-size: 10px; line-height: 1.3; }
+.gop-sim-drawer .sim-cockpit-action-btn .scab-arrow { font-size: 13px; }
 
 .ul-badge {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;

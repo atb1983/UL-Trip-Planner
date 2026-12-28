@@ -106,7 +106,7 @@ test('the fade is a TRANSITION: it comes back only after the drawer was hidden',
   assert.equal(fadesIn(hidden), false, 'a hidden drawer never asks to fade in');
 });
 
-test('the simulator sits in a right-side drawer with collapse and auto-hide controls', () => {
+test('the simulator sits in a left-side drawer with collapse and auto-hide controls', () => {
   const win = loadPanel('recommended');
   const html = win.GearOptimizerPanel.getContent({});
   assert.match(html, /class="gop-layout[^"]*\btd-side-drawer-layout--open\b/,
@@ -132,10 +132,14 @@ test('the simulator sits in a right-side drawer with collapse and auto-hide cont
 
 test('the canonical side-drawer CSS pins the drawer, collapses it to a rail, and reveals on hover/focus', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'components', 'SideDrawer.css'), 'utf8');
-  assert.match(css, /\.td-side-drawer-layout--open\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(var\(--td-side-drawer-width-min,\s*280px\),\s*var\(--td-side-drawer-width-max,\s*340px\)\)/,
-    'desktop layout reserves a right column for the drawer');
-  assert.match(css, /\.td-side-drawer-layout--collapsed,[\s\S]{0,160}grid-template-columns:\s*minmax\(0,\s*1fr\)\s+var\(--td-side-drawer-rail-width,\s*54px\)/,
-    'collapsed drawer shrinks to a narrow right rail');
+  assert.match(css, /\.td-side-drawer-layout--open\s*\{\s*grid-template-columns:\s*minmax\(var\(--td-side-drawer-width-min,\s*280px\),\s*var\(--td-side-drawer-width-max,\s*340px\)\)\s+minmax\(0,\s*1fr\)/,
+    'desktop layout reserves the left column for the drawer');
+  assert.match(css, /\.td-side-drawer-layout--collapsed,[\s\S]{0,160}grid-template-columns:\s*var\(--td-side-drawer-rail-width,\s*54px\)\s+minmax\(0,\s*1fr\)/,
+    'collapsed drawer shrinks to a narrow left rail');
+  assert.match(css, /\.td-side-drawer-layout \.td-side-drawer-main\s*\{[\s\S]{0,80}grid-column:\s*2/,
+    'main content sits in the right column');
+  assert.match(css, /\.td-side-drawer-layout \.td-side-drawer\s*\{[\s\S]{0,80}grid-column:\s*1/,
+    'the drawer sits in the left column');
   assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer:hover\)/,
     'auto-hide expands the drawer on pointer hover');
   assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer__top :focus\)/,
@@ -148,4 +152,18 @@ test('the canonical side-drawer CSS pins the drawer, collapses it to a rail, and
     'the collapsed rail uses the available viewport height');
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]{0,160}\.td-side-drawer--enter\s*\{\s*animation:\s*none/,
     'reduced motion disables the entry fade');
+});
+
+test('the simulator drawer uses a compact left-rail form and card layout', () => {
+  const css = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
+  assert.match(css, /\.gop-layout\s*\{[\s\S]{0,120}--td-side-drawer-width-min:\s*320px;[\s\S]{0,120}--td-side-drawer-width-max:\s*380px;/,
+    'the simulator widens the canonical drawer for its scenario controls');
+  assert.match(css, /\.gop-sim-body\s*\{[\s\S]{0,120}display:\s*flex;[\s\S]{0,80}gap:\s*12px;/,
+    'the drawer body has one consistent vertical rhythm');
+  assert.match(css, /\.gop-sim-drawer \.sim-pills-row\s*\{[\s\S]{0,120}display:\s*grid;[\s\S]{0,120}grid-template-columns:\s*1fr;/,
+    'scenario pills become full-width rows inside the narrow drawer');
+  assert.match(css, /\.gop-sim-drawer \.sim-param-pill\s*\{[\s\S]{0,160}min-height:\s*44px;/,
+    'scenario rows keep the 44px touch target');
+  assert.match(css, /\.gop-sim-drawer \.sim-cockpit-action-btn\s*\{[\s\S]{0,160}min-height:\s*44px;/,
+    'explore actions keep the 44px touch target');
 });

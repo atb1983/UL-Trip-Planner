@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "612ce76f94306d18",
+      "dest": "2341e31fa4aa83e7",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -53,7 +53,7 @@
         "src/components/RecentLocations.html": "a7ddb48dc5189c37",
         "src/components/SetLocationPicker.css": "a3bbb6764dd10385",
         "src/components/SetLocationPicker.mjs": "dca7d5f8287921b6",
-        "src/components/SideDrawer.css": "af64721759f50ec4",
+        "src/components/SideDrawer.css": "0aa268211cfd79ee",
         "src/components/SideDrawer.mjs": "beaf06d4b11b716b",
         "src/components/StartDateSelection.html": "ef19a544b92da406",
         "src/components/TimeOfDayBackdrop.html": "6da1e457c094e1f0",
@@ -116,7 +116,7 @@
         "src/panels/FontSizePanel.mjs": "a26dace2957a8b17",
         "src/panels/GearClosetPanel.css": "7996090bc23ef192",
         "src/panels/GearClosetPanel.mjs": "b39a4c4cf46ab10b",
-        "src/panels/GearOptimizerPanel.css": "cb26c82617bc376a",
+        "src/panels/GearOptimizerPanel.css": "fefc732807dbfa9e",
         "src/panels/GearOptimizerPanel.mjs": "f2f71a2d838e2e67",
         "src/panels/HistoryPanel.css": "313a107d153d97dc",
         "src/panels/HistoryPanel.mjs": "ea89a2aeb45b6fd6",

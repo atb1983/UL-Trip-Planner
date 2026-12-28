@@ -81,7 +81,9 @@ test('SideDrawer bind wires canonical data attributes without stealing panel IDs
 test('SideDrawer CSS owns the desktop grid, rail, hover/focus reveal and reduced motion', () => {
   const css = fs.readFileSync(CSS_PATH, 'utf8');
   assert.match(css, /@media \(min-width: 1100px\)/);
-  assert.match(css, /\.td-side-drawer-layout--open\s*\{/);
+  assert.match(css, /\.td-side-drawer-layout--open\s*\{\s*grid-template-columns:\s*minmax\(var\(--td-side-drawer-width-min,\s*280px\),\s*var\(--td-side-drawer-width-max,\s*340px\)\)\s+minmax\(0,\s*1fr\)/);
+  assert.match(css, /\.td-side-drawer-layout \.td-side-drawer-main\s*\{[\s\S]{0,80}grid-column:\s*2/);
+  assert.match(css, /\.td-side-drawer-layout \.td-side-drawer\s*\{[\s\S]{0,80}grid-column:\s*1/);
   assert.match(css, /\.td-side-drawer--collapsed/);
   assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer:hover\)/);
   assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer__top :focus\)/);
