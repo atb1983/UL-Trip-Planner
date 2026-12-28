@@ -2404,22 +2404,6 @@ var AT_HERO_TEMPLATE = `
       </div>
     </div>
   </div>
-  <!-- Stale-trip hero banner (user request): shown for two shapes:
-       1. Pre-deploy whose planned start time has ALREADY PASSED — the weather
-          briefing, gear recommendations, and countdown were computed for a
-          window that is gone.
-       2. Active trip whose planned window (startDate + durationDays) has ended —
-          forecast and insights data is from the original trip window.
-       Hidden by default; shown/hidden by atUpdateDeprecatedBanner,
-       click/keyboard wired by atWireDeprecatedBanner. -->
-  <div class="ov-hero-warn ov-hero-warn--deprecated" id="at-ov-hero-deprecated" role="button" tabindex="0" hidden aria-hidden="true" style="display:none;">
-    <span class="warn-ic" aria-hidden="true">⏰</span>
-    <div class="warn-body">
-      <div class="warn-title" data-bind="at-dep-warn-title">Trip start time passed</div>
-      <div class="warn-count" data-bind="at-dep-warn-sub">Weather and gear logic need an updated start time.</div>
-    </div>
-    <span class="warn-arrow" data-bind="at-dep-warn-cta" aria-hidden="true">Update Trip →</span>
-  </div>
   <!-- Row 4: Action Execution Footer (mockup v2 .hero-footer) — step hint
        LEFT + single morphing CTA RIGHT (space-between). Five buttons share
        the same .btn-step-action chrome; atHydrateDeployBtn shows exactly
@@ -2549,6 +2533,23 @@ var AT_HERO_TEMPLATE = `
            CTA color (amber, same .btn-step-action.amber as #at-deploy-btn)
            instead of the old cyan — the step reads as one continuous CTA.
            warn-red/warn-amber still override on advisories. -->
+      <!-- Stale-trip hero banner (user request): shown for two shapes:
+           1. Pre-deploy whose planned start time has ALREADY PASSED — the weather
+              briefing, gear recommendations, and countdown were computed for a
+              window that is gone.
+           2. Active trip whose planned window (startDate + durationDays) has ended —
+              forecast and insights data is from the original trip window.
+           It lives inside the CTA cluster, immediately left of the confirm CTA.
+           Hidden by default; shown/hidden by atUpdateDeprecatedBanner,
+           click/keyboard wired by atWireDeprecatedBanner. -->
+      <div class="ov-hero-warn ov-hero-warn--deprecated" id="at-ov-hero-deprecated" role="button" tabindex="0" hidden aria-hidden="true" style="display:none;">
+        <span class="warn-ic" aria-hidden="true">⏰</span>
+        <div class="warn-body">
+          <div class="warn-title" data-bind="at-dep-warn-title">Trip start time passed</div>
+          <div class="warn-count" data-bind="at-dep-warn-sub">Weather and gear logic need an updated start time.</div>
+        </div>
+        <span class="warn-arrow" data-bind="at-dep-warn-cta" aria-hidden="true">Update Trip →</span>
+      </div>
       <button type="button" class="btn-step-action amber confirm-cta confirm-weather" id="at-confirm-weather-cta" style="display:none;" aria-label="Confirm conditions briefing" data-i18n-aria-label="at.cta.confirmBriefingAria">
         <span class="cta-label" data-i18n="at.cta.confirmBriefing">CONFIRM &amp; CONTINUE</span>
       </button>

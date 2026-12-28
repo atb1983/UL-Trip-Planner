@@ -21884,6 +21884,11 @@ tester.group('Group 41-B — deprecated pre-deploy trip surfaces a stale-start w
     'hero template contains the deprecated-trip banner element');
   tester.assert(tpl.indexOf('Update Trip') !== -1,
     'deprecated banner carries the Update Trip CTA label');
+  const iBanner = tpl.indexOf('id="at-ov-hero-deprecated"');
+  const iCtaGroup = tpl.indexOf('class="hf-btn-group"');
+  const iWxCta = tpl.indexOf('id="at-confirm-weather-cta"');
+  tester.assert(iCtaGroup !== -1 && iBanner > iCtaGroup && iBanner < iWxCta,
+    'the deprecated banner sits inside the CTA cluster, immediately left of the confirm-weather CTA');
 
   // Fresh future start → not deprecated.
   sb.window.atClearActiveTripState();
