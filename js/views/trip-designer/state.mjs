@@ -503,7 +503,7 @@ globalThis.WHEN_TEMPLATE = `
     <div class="sec-h" role="button" tabindex="0" aria-expanded="false">
       <span class="num">4</span>
       <span class="title" id="td-when-title" data-i18n="designer.when.title">When</span>
-      <span class="sec-sub-label" data-i18n="designer.when.subtitle">— Date & Duration</span>
+      <span class="sec-sub-label" data-i18n="designer.when.subtitle">— Estimated start & duration</span>
       <span class="td-sec-peek" data-peek="when"></span>
       <!-- Past-start badge and Fix action (user request: Fix after the
            ⏰ In the past badge). The badge states the problem; the repair used
