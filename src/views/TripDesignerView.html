@@ -11091,6 +11091,12 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* Dark stroke + halo keeps the label readable over the road line and
+       any backdrop colour (user request). paint-order draws the stroke behind
+       the fill so the letters stay crisp at 11px. */
+    -webkit-text-stroke: 0.6px rgba(2, 6, 23, 0.9);
+    paint-order: stroke fill;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 4px rgba(0, 0, 0, 0.75);
   }
   .td-roadmap-node:hover .td-roadmap-name { color: var(--text-primary); }
   .td-roadmap-node:focus-visible {
