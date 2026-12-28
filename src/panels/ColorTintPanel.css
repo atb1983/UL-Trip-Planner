@@ -508,7 +508,11 @@ html[data-render-mode="flat"] #shell-topbar {
 html[data-render-mode="flat"] #shell-footer {
   border-top: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12)) !important;
 }
-html[data-render-mode="flat"] button:hover,
+/* Edge tabs are pinned at top:50% with translateY(-50%); zeroing every
+   button transform on hover moved the reopen/peek tab by half its height
+   (hover then fired/cleared in a loop, so it jumped). Keep their own
+   transform. */
+html[data-render-mode="flat"] button:not(.sidebar-edge-tab):hover,
 html[data-render-mode="flat"] .ul-cta:hover,
 html[data-render-mode="flat"] .panel-btn:hover,
 html[data-render-mode="flat"] .tint-pill-btn:hover,

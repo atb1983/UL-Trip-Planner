@@ -5604,6 +5604,9 @@ async function runTests() {
       t.assert(shellHtml.includes('.' + cls), `Shell.html has the .${cls} sidebar-configuration rule`);
     }
     t.assert(shellHtml.includes('.sidebar-edge-tab'), 'Shell.html styles the floating edge affordance');
+    const tintCss = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'ColorTintPanel.css'), 'utf8');
+    t.assert(/html\[data-render-mode="flat"\] button:not\(\.sidebar-edge-tab\):hover/.test(tintCss),
+      'flat-mode hover reset does not strip the edge tabs’ translateY(-50%) (reopen/peek must not jump)');
     t.assert(/sidebar-auto-hide\.sidebar-labels \.sidebar-edge-tab--peek[\s\S]*z-index:\s*4900/.test(shellHtml)
       && /sidebar-disabled\.sidebar-labels \.sidebar-edge-tab--reopen[\s\S]*z-index:\s*4900/.test(shellHtml),
       'expanded labels-mode edge affordances stay behind the rail content');
