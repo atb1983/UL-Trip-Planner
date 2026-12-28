@@ -525,14 +525,16 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
       + '<span class="td-rng-day">' + tdEscapeHtml(endDay) + '</span>'
       + (endTime ? '<span class="td-rng-time">' + tdEscapeHtml(endTime) + '</span>' : '')
     + '</span>'
+    // Relative departure (⏳ soon / in 3h) sits BEFORE the duration/type chip
+    // (user request), so the start context reads first and the trip shape
+    // follows.
+    + (rel ? '<span class="td-rng-chip td-rng-rel"><span class="td-rng-chip-ico" aria-hidden="true">' + relSvg + '</span> ' + tdEscapeHtml(rel) + '</span>' : '')
     // User request: the duration + trip-type chips are combined into ONE
     // green tinted chip — '⛺ Weekend Trip · 1.5d' — so the pill reads as a
-    // single at-a-glance segment instead of two separate tinted pills. The
-    // relative ⏳ chip stays separate.
+    // single at-a-glance segment instead of two separate tinted pills.
     + (typeLabel ? '<span class="td-rng-chip td-rng-type"><span class="td-rng-chip-ico" aria-hidden="true">' + _rngTypeSvg() + '</span> ' + tdEscapeHtml(typeLabel)
         + typeTail + '</span>'
       : (durStr ? '<span class="td-rng-chip td-rng-dur"><span class="td-rng-chip-ico" aria-hidden="true">' + durSvg + '</span> ' + tdEscapeHtml(durStr) + '</span>' : ''))
-    + (rel ? '<span class="td-rng-chip td-rng-rel"><span class="td-rng-chip-ico" aria-hidden="true">' + relSvg + '</span> ' + tdEscapeHtml(rel) + '</span>' : '')
     // User request: flag the pill while editing when the picked start has
     // already passed — instead of only discovering it at Create/Update time
     // (the ⏰ warning toast). The red chip + invalid pill styling surface

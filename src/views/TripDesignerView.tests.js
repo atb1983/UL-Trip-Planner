@@ -1359,6 +1359,12 @@ async function runTests() {
     t.assert(pillSeg && /(now|in [0-9]+h|tomorrow|in [0-9]+ days|started [0-9]+h ago)/.test(pillSeg)
       && pillSeg.indexOf('td-rng-rel') !== -1,
       'range pill shows a relative departure chip (got ' + pillSeg.slice(0, 160) + ')');
+    const relIdx = pillSeg.indexOf('td-rng-rel');
+    const typeIdx = pillSeg.indexOf('td-rng-type');
+    const durIdx = pillSeg.indexOf('td-rng-dur');
+    const laterChipIdx = typeIdx !== -1 ? typeIdx : durIdx;
+    t.assert(laterChipIdx === -1 || relIdx < laterChipIdx,
+      'relative departure chip sits before the Quick Trip / duration chip');
   });
 
   // Hero Departing badge (right of the trip preview/name — the same
