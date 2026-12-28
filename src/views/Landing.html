@@ -666,6 +666,114 @@
       background: linear-gradient(90deg, #ef4444 0%, #22c55e 100%);
       transition: width 0.6s ease;
     }
+    .mockup-feature-tag {
+      display: inline-block;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    .mockup-stage {
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      min-height: 250px;
+    }
+    .mockup-pagination {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 16px;
+    }
+    .mockup-page-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.2);
+      transition: background 0.3s ease, transform 0.3s ease;
+    }
+    .mockup-page-dot.is-active {
+      background: var(--accent);
+      transform: scale(1.4);
+    }
+    .mockup-journal {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .mockup-journal-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text);
+    }
+    .mockup-journal-meta {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin: 4px 0 8px;
+    }
+    .mockup-journal-body {
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+    .mockup-checklist {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mockup-check {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+    }
+    .mockup-check.is-done {
+      color: var(--text);
+    }
+    .mockup-check-box {
+      width: 18px;
+      height: 18px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: #22c55e;
+    }
+    .mockup-check.is-done .mockup-check-box {
+      border-color: #22c55e;
+      background: rgba(34, 197, 94, 0.15);
+    }
+    .mockup-emergency {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mockup-emergency-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(239, 68, 68, 0.06);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .mockup-emergency-row strong {
+      color: var(--text);
+      font-size: 13px;
+    }
     .mockup-header {
       display: flex;
       justify-content: space-between;
@@ -2279,33 +2387,33 @@
             <span class="mockup-live-dot" aria-hidden="true"></span>
             <span class="mockup-title" data-i18n="mockup.title">Trip Dialer &middot; Today</span>
           </div>
-          <div class="mockup-trip-name" id="mockup-trip-name">Alpine Ridge &middot; 2 days</div>
-          <div class="mockup-weight-row">
-            <div class="mockup-weight-col mockup-weight-col--before">
-              <div class="mockup-weight-num" id="mockup-before">8.4<span class="mockup-weight-unit">kg</span></div>
-              <div class="mockup-weight-caption">Before</div>
+          <div class="mockup-feature-tag" id="mockup-feature-tag">Ultralight</div>
+          <div class="mockup-stage" id="mockup-stage">
+            <div class="mockup-trip-name">Alpine Ridge &middot; 2 days</div>
+            <div class="mockup-weight-row">
+              <div class="mockup-weight-col mockup-weight-col--before">
+                <div class="mockup-weight-num">8.4<span class="mockup-weight-unit">kg</span></div>
+                <div class="mockup-weight-caption">Before</div>
+              </div>
+              <div class="mockup-weight-arrow">&rarr;</div>
+              <div class="mockup-weight-col mockup-weight-col--after">
+                <div class="mockup-weight-num">4.9<span class="mockup-weight-unit">kg</span></div>
+                <div class="mockup-weight-caption">Dialed</div>
+              </div>
             </div>
-            <div class="mockup-weight-arrow">&rarr;</div>
-            <div class="mockup-weight-col mockup-weight-col--after">
-              <div class="mockup-weight-num" id="mockup-after">4.9<span class="mockup-weight-unit">kg</span></div>
-              <div class="mockup-weight-caption">Dialed</div>
+            <div class="mockup-weight-bar"><div class="mockup-weight-bar-fill" style="width:58%"></div></div>
+            <div class="mockup-advice">
+              <div class="mockup-advice-row">
+                <span class="mockup-advice-ico">&#127890;</span>
+                <span>Ultralight mode: &minus;3.5 kg</span>
+              </div>
+              <div class="mockup-advice-row">
+                <span class="mockup-advice-ico">&#128167;</span>
+                <span>Drink 1.2 L &middot; Hydration ready</span>
+              </div>
             </div>
           </div>
-          <div class="mockup-weight-bar"><div class="mockup-weight-bar-fill" id="mockup-bar" style="width:58%"></div></div>
-          <div class="mockup-readiness">
-            <div class="mockup-readiness-score" id="mockup-score">87</div>
-            <div class="mockup-readiness-lbl" data-i18n="mockup.readiness">Departure Ready</div>
-          </div>
-          <div class="mockup-advice">
-            <div class="mockup-advice-row">
-              <span class="mockup-advice-ico">&#9748;&#65039;</span>
-              <span id="mockup-weather">18&deg; &middot; Partly cloudy &rarr; Drink 1.2 L</span>
-            </div>
-            <div class="mockup-advice-row">
-              <span class="mockup-advice-ico">&#128085;</span>
-              <span id="mockup-wear">Wear: light shell + base layer</span>
-            </div>
-          </div>
+          <div class="mockup-pagination" id="mockup-pagination" aria-hidden="true"></div>
         </div>
         <div class="mockup-benefit-chips" id="mockup-chips">
           <span class="mockup-chip">&minus;3.5 kg saved</span>
@@ -2318,35 +2426,94 @@
   <script>
   (function () {
     var scenarios = [
-      { trip: 'Alpine Ridge \u00b7 2 days', before: '8.4', after: '4.9', score: 87, weather: '18\u00b0 \u00b7 Partly cloudy \u2192 Drink 1.2 L', wear: 'Wear: light shell + base layer', chips: ['\u22123.5 kg saved', 'Hydration plan ready', 'Weather-matched layering'], bar: 58 },
-      { trip: 'Desert Loop \u00b7 3 days', before: '9.1', after: '5.6', score: 92, weather: '32\u00b0 \u00b7 Sunny \u2192 Drink 2.4 L', wear: 'Wear: sun hoodie + hat', chips: ['\u22123.5 kg saved', 'Heat plan ready', 'Sun exposure tracked'], bar: 62 },
-      { trip: 'Forest Overnight \u00b7 1 day', before: '7.2', after: '4.3', score: 78, weather: '12\u00b0 \u00b7 Rain \u2192 Drink 0.9 L', wear: 'Wear: rain shell + fleece', chips: ['\u22122.9 kg saved', 'Rain-ready pack', 'Shelter picked'], bar: 60 },
-      { trip: 'Skyline Ridge \u00b7 4 days', before: '10.0', after: '6.1', score: 84, weather: '8\u00b0 \u00b7 Windy \u2192 Drink 1.0 L', wear: 'Wear: wind shell + mid layer', chips: ['\u22123.9 kg saved', 'Wind alerts on', 'Camp spots scored'], bar: 61 }
+      { tag: 'Ultralight', chips: ['\u22123.5 kg saved', 'Hydration plan ready', 'Weather-matched layering'], html:
+        '<div class="mockup-trip-name">Alpine Ridge \u00b7 2 days</div>'+
+        '<div class="mockup-weight-row">'+
+          '<div class="mockup-weight-col"><div class="mockup-weight-num">8.4<span class="mockup-weight-unit">kg</span></div><div class="mockup-weight-caption">Before</div></div>'+
+          '<div class="mockup-weight-arrow">\u2192</div>'+
+          '<div class="mockup-weight-col mockup-weight-col--after"><div class="mockup-weight-num">4.9<span class="mockup-weight-unit">kg</span></div><div class="mockup-weight-caption">Dialed</div></div>'+
+        '</div>'+
+        '<div class="mockup-weight-bar"><div class="mockup-weight-bar-fill" style="width:58%"></div></div>'+
+        '<div class="mockup-advice">'+
+          '<div class="mockup-advice-row"><span class="mockup-advice-ico">\ud83c\udf92</span><span>Ultralight mode: \u22123.5 kg</span></div>'+
+          '<div class="mockup-advice-row"><span class="mockup-advice-ico">\ud83d\udca7</span><span>Drink 1.2 L \u00b7 Hydration ready</span></div>'+
+        '</div>' },
+      { tag: 'Weather Clothing', chips: ['Clothing matched to weather', 'Rain-ready pack', 'Warm layers picked'], html:
+        '<div class="mockup-trip-name">Forest Overnight \u00b7 1 day</div>'+
+        '<div class="mockup-advice">'+
+          '<div class="mockup-advice-row"><span class="mockup-advice-ico">\ud83c\udf27\ufe0f</span><span>12\u00b0 \u00b7 Rain \u00b7 wind 18 km/h</span></div>'+
+          '<div class="mockup-advice-row"><span class="mockup-advice-ico">\ud83e\ud9e5</span><span>Wear: rain shell + fleece</span></div>'+
+          '<div class="mockup-advice-row"><span class="mockup-advice-ico">\ud83d\udc56</span><span>Legs: softshell pants</span></div>'+
+        '</div>' },
+      { tag: 'Trip Journal', chips: ['Journal auto-tagged', 'Mood + photo log', 'Offline synced'], html:
+        '<div class="mockup-trip-name">Trip Journal \u00b7 Day 2</div>'+
+        '<div class="mockup-journal">'+
+          '<div class="mockup-journal-title">\ud83c\udfd4\ufe0f Sunset at the saddle</div>'+
+          '<div class="mockup-journal-meta">18:42 \u00b7 14 km \u00b7 mood \ud83d\ude04</div>'+
+          '<div class="mockup-journal-body">\u201cWind picked up after 4 pm. Shelter behind the ridge held. Pack felt light.\u201d</div>'+
+        '</div>' },
+      { tag: 'Pitch', chips: ['Pitch scored', 'Ground checked', 'Wind sheltered'], html:
+        '<div class="mockup-trip-name">Camp Pitch \u00b7 Tonight</div>'+
+        '<div class="mockup-advice">'+
+          '<div class="mockup-advice-row"><span class="mockup-advice-ico">\u26fa</span><span>Sheltered spot \u00b7 firm ground</span></div>'+
+          '<div class="mockup-advice-row"><span class="mockup-advice-ico">\ud83d\udca8</span><span>Wind 12 km/h \u00b7 low gusts</span></div>'+
+          '<div class="mockup-advice-row"><span class="mockup-advice-ico">\ud83c\udfc5</span><span>Pitch score 92 / 100</span></div>'+
+        '</div>' },
+      { tag: 'Checklist', chips: ['7/8 packed', 'Never forget an item', 'Smart reminders'], html:
+        '<div class="mockup-trip-name">Pack Checklist \u00b7 1 day</div>'+
+        '<div class="mockup-checklist">'+
+          '<div class="mockup-check is-done"><span class="mockup-check-box">\u2713</span>Shelter + sleeping bag</div>'+
+          '<div class="mockup-check is-done"><span class="mockup-check-box">\u2713</span>Water 1.2 L + filter</div>'+
+          '<div class="mockup-check is-done"><span class="mockup-check-box">\u2713</span>Headlamp + spare battery</div>'+
+          '<div class="mockup-check"><span class="mockup-check-box"></span>Emergency contact</div>'+
+        '</div>' },
+      { tag: 'Dashboard', chips: ['All checks in one place', 'Weather + gear + route', 'Ready to deploy'], html:
+        '<div class="mockup-trip-name">Dashboard \u00b7 Alpine Ridge</div>'+
+        '<div class="mockup-readiness"><div class="mockup-readiness-score">87</div><div class="mockup-readiness-lbl">Departure Ready</div></div>'+
+        '<div class="mockup-advice">'+
+          '<div class="mockup-advice-row"><span class="mockup-advice-ico">\ud83e\udd7e</span><span>14 km \u00b7 820 m ascent</span></div>'+
+          '<div class="mockup-advice-row"><span class="mockup-advice-ico">\ud83c\udf24\ufe0f</span><span>18\u00b0 \u00b7 Partly cloudy</span></div>'+
+        '</div>' },
+      { tag: 'Emergency Assistant', chips: ['Emergency contact at hand', 'Live location', 'One-tap SOS'], html:
+        '<div class="mockup-trip-name">Emergency Assistant</div>'+
+        '<div class="mockup-emergency">'+
+          '<div class="mockup-emergency-row"><span>\ud83d\udcde</span><div><div>Emergency contact</div><strong>+34 600 123 456</strong></div></div>'+
+          '<div class="mockup-emergency-row"><span>\ud83d\udccd</span><div><div>Location shared</div><strong>38.984, \u22123.931</strong></div></div>'+
+          '<div class="mockup-emergency-row"><span>\ud83c\udd98</span><div><div>Signal SOS</div><strong>One tap \u00b7 offline ready</strong></div></div>'+
+        '</div>' }
     ];
     var i = 0;
+    var stage = document.getElementById('mockup-stage');
+    var tagEl = document.getElementById('mockup-feature-tag');
+    var chipsEl = document.getElementById('mockup-chips');
+    var pag = document.getElementById('mockup-pagination');
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    function apply(s) {
-      var trip = document.getElementById('mockup-trip-name');
-      var before = document.getElementById('mockup-before');
-      var after = document.getElementById('mockup-after');
-      var score = document.getElementById('mockup-score');
-      var weather = document.getElementById('mockup-weather');
-      var wear = document.getElementById('mockup-wear');
-      var bar = document.getElementById('mockup-bar');
-      var chips = document.getElementById('mockup-chips');
-      if (trip) trip.textContent = s.trip;
-      if (before) before.innerHTML = s.before + '<span class="mockup-weight-unit">kg</span>';
-      if (after) after.innerHTML = s.after + '<span class="mockup-weight-unit">kg</span>';
-      if (score) score.textContent = s.score;
-      if (weather) weather.textContent = s.weather;
-      if (wear) wear.textContent = s.wear;
-      if (bar) bar.style.width = s.bar + '%';
-      if (chips) {
-        chips.innerHTML = s.chips.map(function (c) { return '<span class="mockup-chip">' + c + '</span>'; }).join('');
+    if (pag) {
+      pag.innerHTML = scenarios.map(function () { return '<span class="mockup-page-dot"></span>'; }).join('');
+    }
+    function markDots() {
+      if (!pag) return;
+      var dots = pag.children;
+      for (var d = 0; d < dots.length; d++) {
+        dots[d].className = 'mockup-page-dot' + (d === i ? ' is-active' : '');
       }
     }
+    function apply(s) {
+      if (!stage) return;
+      stage.style.opacity = '0';
+      stage.style.transform = 'translateY(8px)';
+      setTimeout(function () {
+        stage.innerHTML = s.html;
+        if (tagEl) tagEl.textContent = s.tag;
+        if (chipsEl) chipsEl.innerHTML = s.chips.map(function (c) { return '<span class="mockup-chip">' + c + '</span>'; }).join('');
+        stage.style.opacity = '1';
+        stage.style.transform = 'translateY(0)';
+      }, reduced ? 0 : 280);
+      markDots();
+    }
+    markDots();
     if (!reduced) {
-      setInterval(function () { i = (i + 1) % scenarios.length; apply(scenarios[i]); }, 4000);
+      setInterval(function () { i = (i + 1) % scenarios.length; apply(scenarios[i]); }, 4500);
     }
   })();
   </script>
@@ -3206,7 +3373,6 @@
         'hero.installHelpSafari': 'iPhone / iPad (Safari): tap Share, then <strong>Add to Home Screen</strong>.',
         'hero.installHelpFirefox': 'Firefox: offline works here, but automatic app install is limited. Use the browser menu for a shortcut where available (desktop Firefox does not install PWAs).',
         'mockup.title': 'Trip Dialer • Today',
-        'mockup.readiness': 'Departure Ready',
         'features.title': 'Built for the Trail',
         'features.subtitle': 'Plan your hikes with weather, gear, routes, and the checks you need before you head out.',
                  'features.dialer.title': 'Trip Dialer - Assistant',
@@ -3428,7 +3594,6 @@
         'hero.stat4.num': '100%',
         'hero.stat4.label': 'listo sin conexi\u00f3n',
         'mockup.title': 'Trip Dialer • Hoy',
-        'mockup.readiness': 'Preparado Para Salir',
 
         'features.title': 'Hecho para el sendero',
         'features.subtitle': 'Planea tus salidas con clima, equipo, rutas y lo que conviene revisar antes de salir.',
