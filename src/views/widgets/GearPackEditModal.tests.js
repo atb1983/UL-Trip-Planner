@@ -2060,7 +2060,7 @@ assert(failedController.open({ slot: failedSlot }) === false && failedController
 context.document = oldDocument;
 
 /* ── BREAKDOWN COLUMN COLLAPSE (user request: make `.gp-em-side` collapsible /
-   expandable, like the Active Trip sidebar, and collapsed by default for new
+   expandable, like the Active Trip sidebar, and expanded by default for new
    users). The collapse is real chrome: a chevron in the column and a right-edge
    tab when it is gone, with the choice persisted per reader. These assertions
    press the controls, so a stylesheet that hides the column without a way back
@@ -2099,35 +2099,35 @@ assert(sideController.open({ slot: { id: 'side-card' } }) === true,
 const sideHost = sideController.element();
 assert(sideHost._sideCollapse && sideHost._sideExpand,
   'both controls exist in the mounted markup');
-assert(sideHost.classList.contains('gp-em--side-collapsed') === true
-  && sideHost._sideExpand.hidden === false
-  && sideHost._sideCollapse.getAttribute('aria-expanded') === 'false',
-  'a reader with no stored choice opens COLLAPSED (user request: collapsed by default for new users)');
-sideHost._sideExpand._events.click[0]({ stopPropagation() {} });
 assert(sideHost.classList.contains('gp-em--side-collapsed') === false
   && sideHost._sideExpand.hidden === true
   && sideHost._sideCollapse.getAttribute('aria-expanded') === 'true',
-  'pressing the edge tab expands the column and flips aria-expanded');
-assert(_sideStore['td_gp_em_side_collapsed'] === 'false',
-  'the expansion is persisted (got ' + _sideStore['td_gp_em_side_collapsed'] + ')');
+  'a reader with no stored choice opens EXPANDED (user request: expanded by default for new users)');
+sideHost._sideCollapse._events.click[0]({ stopPropagation() {} });
+assert(sideHost.classList.contains('gp-em--side-collapsed') === true
+  && sideHost._sideExpand.hidden === false
+  && sideHost._sideCollapse.getAttribute('aria-expanded') === 'false',
+  'pressing the chevron collapses the column and flips aria-expanded');
+assert(_sideStore['td_gp_em_side_collapsed'] === 'true',
+  'the collapse is persisted (got ' + _sideStore['td_gp_em_side_collapsed'] + ')');
 sideController.close();
 sideController.open({ slot: { id: 'side-card-2' } });
 const sideHostAgain = sideController.element();
-assert(sideHostAgain.classList.contains('gp-em--side-collapsed') === false
-  && sideHostAgain._sideExpand.hidden === true,
-  'reopening hydrates the stored expansion');
-sideHostAgain._sideCollapse._events.click[0]({ stopPropagation() {} });
 assert(sideHostAgain.classList.contains('gp-em--side-collapsed') === true
-  && _sideStore['td_gp_em_side_collapsed'] === 'true',
-  'pressing the chevron collapses again and records that choice');
+  && sideHostAgain._sideExpand.hidden === false,
+  'reopening hydrates the stored collapse');
+sideHostAgain._sideExpand._events.click[0]({ stopPropagation() {} });
+assert(sideHostAgain.classList.contains('gp-em--side-collapsed') === false
+  && _sideStore['td_gp_em_side_collapsed'] === 'false',
+  'pressing the edge tab expands again and records that choice');
 sideController.close();
-// A fresh account starts collapsed again — the default, not the last reader's
+// A fresh account starts expanded again — the default, not the last reader's
 // choice (the account-boundary wipe removes the key for exactly this case).
 delete _sideStore['td_gp_em_side_collapsed'];
 sideController.open({ slot: { id: 'side-card-3' } });
 const sideHostFresh = sideController.element();
-assert(sideHostFresh.classList.contains('gp-em--side-collapsed') === true,
-  'an absent key means collapsed for the next reader');
+assert(sideHostFresh.classList.contains('gp-em--side-collapsed') === false,
+  'an absent key means expanded for the next reader');
 sideController.close();
 delete context.window;
 
