@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "262fc09d0054668e",
+      "dest": "133240d8015e1c6c",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -170,7 +170,7 @@
         "src/shell/AppEventBus.mjs": "81d5b2718527c5f0",
         "src/shell/InspectorSlot.mjs": "e5dad78ca33d01b9",
         "src/shell/TripDialedBridge.mjs": "a965d19688145770",
-        "src/shell/chrome/ChromeMounts.mjs": "0cf2a9494fcf09af",
+        "src/shell/chrome/ChromeMounts.mjs": "4f72c0ac7256e3fd",
         "src/shell/chrome/CommandPalette.mjs": "8c7a2be1ccbc703a",
         "src/shell/chrome/Footer.html": "67ca810079adbff0",
         "src/shell/chrome/MobileBar.mjs": "ab63fd7934d1d1c5",

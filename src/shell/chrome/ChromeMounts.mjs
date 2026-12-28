@@ -2718,6 +2718,8 @@ function _renderTopbarUserPill(userPillEl, identity) {
         img.className = 'topbar-user-avatar-img';
         img.src = avatarSrc;
         img.alt = '';
+        img.referrerPolicy = 'no-referrer';
+        img.decoding = 'async';
         img.setAttribute('aria-hidden', 'true');
         img.onerror = function () { this.style.display = 'none'; initialSpan.style.display = ''; };
         avatar.appendChild(img);
