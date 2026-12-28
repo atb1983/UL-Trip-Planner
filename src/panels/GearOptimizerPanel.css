@@ -1354,7 +1354,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 /* Layout, rail collapsing and auto-hide behavior are canonical
    (src/components/SideDrawer.css + SideDrawer.mjs). Keep only this surface's
    visual skin and simulator-specific pieces here. */
-.gop-layout {
+.gop-layout { --td-side-drawer-rail-width: 27px;
   --td-side-drawer-width-min: 320px;
   --td-side-drawer-width-max: 380px;
 }

@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "559fb658cc06f5eb",
+      "dest": "262fc09d0054668e",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -116,7 +116,7 @@
         "src/panels/FontSizePanel.mjs": "a26dace2957a8b17",
         "src/panels/GearClosetPanel.css": "7996090bc23ef192",
         "src/panels/GearClosetPanel.mjs": "b39a4c4cf46ab10b",
-        "src/panels/GearOptimizerPanel.css": "7a7e8a5219b0117d",
+        "src/panels/GearOptimizerPanel.css": "d9ba75d7d338b4c9",
         "src/panels/GearOptimizerPanel.mjs": "3172c1bd911ea17e",
         "src/panels/HistoryPanel.css": "313a107d153d97dc",
         "src/panels/HistoryPanel.mjs": "ea89a2aeb45b6fd6",
