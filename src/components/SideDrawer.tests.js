@@ -84,11 +84,14 @@ test('SideDrawer CSS owns the desktop grid, rail, hover/focus reveal and reduced
   const css = fs.readFileSync(CSS_PATH, 'utf8');
   assert.match(css, /@media \(min-width: 1100px\)/);
   assert.match(css, /\.td-side-drawer-layout--open\s*\{\s*grid-template-columns:\s*minmax\(var\(--td-side-drawer-width-min,\s*280px\),\s*var\(--td-side-drawer-width-max,\s*340px\)\)\s+minmax\(0,\s*1fr\)/);
-  assert.match(css, /\.td-side-drawer-layout \.td-side-drawer-main\s*\{[\s\S]{0,80}grid-column:\s*2/);
+  assert.match(css, /\.td-side-drawer-layout > \.td-side-drawer-main\s*\{[\s\S]{0,80}grid-column:\s*2/);
   assert.match(css, /\.td-side-drawer-layout--right\.td-side-drawer-layout--open\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(/);
-  assert.match(css, /\.td-side-drawer-layout--right \.td-side-drawer-main\s*\{\s*grid-column:\s*1/);
-  assert.match(css, /\.td-side-drawer-layout--right \.td-side-drawer\s*\{\s*grid-column:\s*2/);
-  assert.match(css, /\.td-side-drawer-layout \.td-side-drawer\s*\{[\s\S]{0,80}grid-column:\s*1/);
+  assert.match(css, /\.td-side-drawer-layout--right > \.td-side-drawer-main\s*\{\s*grid-column:\s*1/);
+  assert.match(css, /\.td-side-drawer-layout--right > \.td-side-drawer\s*\{\s*grid-column:\s*2/);
+  assert.match(css, /\.td-side-drawer-layout > \.td-side-drawer\s*\{[\s\S]{0,80}grid-column:\s*1/);
+  // Nested layouts: a right drawer's placement must not reach the main/drawer
+  // pair of an inner left layout (e.g. the HNP meal plan inside the sim layout).
+  assert.doesNotMatch(css, /\.td-side-drawer-layout--right \.td-side-drawer(?:-main)?\s*\{/);
   assert.match(css, /\.td-side-drawer--collapsed/);
   assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer:hover\)/);
   assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer__top :focus\)/);

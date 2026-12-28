@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "6817cb52ceb0fd5d",
+      "dest": "e1bff63ae3041cb5",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -53,7 +53,7 @@
         "src/components/RecentLocations.html": "a7ddb48dc5189c37",
         "src/components/SetLocationPicker.css": "a3bbb6764dd10385",
         "src/components/SetLocationPicker.mjs": "dca7d5f8287921b6",
-        "src/components/SideDrawer.css": "38513ffa5c77a67e",
+        "src/components/SideDrawer.css": "773156cecda9bccf",
         "src/components/SideDrawer.mjs": "d8e7c574873c7974",
         "src/components/StartDateSelection.html": "ef19a544b92da406",
         "src/components/TimeOfDayBackdrop.html": "6da1e457c094e1f0",

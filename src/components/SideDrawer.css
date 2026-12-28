@@ -312,12 +312,12 @@
   .td-side-drawer-layout--open.td-side-drawer-layout--autohide:has(.td-side-drawer__body :focus) {
     grid-template-columns: minmax(var(--td-side-drawer-width-min, 280px), var(--td-side-drawer-width-max, 340px)) minmax(0, 1fr);
   }
-  .td-side-drawer-layout .td-side-drawer-main {
+  .td-side-drawer-layout > .td-side-drawer-main {
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
   }
-  .td-side-drawer-layout .td-side-drawer {
+  .td-side-drawer-layout > .td-side-drawer {
     grid-column: 1;
     grid-row: 1;
     position: sticky;
@@ -347,10 +347,10 @@
   .td-side-drawer-layout--right.td-side-drawer-layout--open.td-side-drawer-layout--autohide:has(.td-side-drawer__body :focus) {
     grid-template-columns: minmax(0, 1fr) minmax(var(--td-side-drawer-width-min, 280px), var(--td-side-drawer-width-max, 340px));
   }
-  .td-side-drawer-layout--right .td-side-drawer-main {
+  .td-side-drawer-layout--right > .td-side-drawer-main {
     grid-column: 1;
   }
-  .td-side-drawer-layout--right .td-side-drawer {
+  .td-side-drawer-layout--right > .td-side-drawer {
     grid-column: 2;
   }
   /* Auto-hide away state — a quiet full-height rail with just a right arrow.
