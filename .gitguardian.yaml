@@ -1,0 +1,7 @@
+version: 2
+secret:
+  # The public-freshness manifest stores only content hashes (16-hex) and
+  # build metadata — no credentials. GitGuardian flags the hash strings as
+  # high-entropy secrets, so ignore this generated file path.
+  ignored_paths:
+    - scripts/public-freshness-manifest.json
