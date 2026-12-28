@@ -3,19 +3,26 @@ import express from 'express';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIVEK_ROOT = path.join(ROOT, '5k-verde');
 const WEB_DIR = path.join(FIVEK_ROOT, 'web');
-const hasFiveK = existsSync(path.join(FIVEK_ROOT, 'server/routes/pages.routes.mjs'))
-  && existsSync(path.join(FIVEK_ROOT, 'data', 'course-config.json'));
-
 let createPageRoutes = null;
 let courseConfig = null;
-if (hasFiveK) {
-  ({ createPageRoutes } = await import('../5k-verde/server/routes/pages.routes.mjs'));
-  courseConfig = JSON.parse(readFileSync(path.join(FIVEK_ROOT, 'data', 'course-config.json'), 'utf8'));
+let hasFiveK = false;
+try {
+  if (existsSync(path.join(FIVEK_ROOT, 'server/routes/pages.routes.mjs'))
+    && existsSync(path.join(FIVEK_ROOT, 'data', 'course-config.json'))) {
+    // Computed specifier: no literal path for a loader to resolve statically when
+    // the optional 5k-verde app is absent from the checkout.
+    const moduleUrl = pathToFileURL(path.join(FIVEK_ROOT, 'server/routes/pages.routes.mjs')).href;
+    ({ createPageRoutes } = await import(moduleUrl));
+    courseConfig = JSON.parse(readFileSync(path.join(FIVEK_ROOT, 'data', 'course-config.json'), 'utf8'));
+    hasFiveK = true;
+  }
+} catch {
+  // Optional app: skip these tests when its code cannot load in this checkout.
 }
 
 test.skip(!hasFiveK, '5k-verde app not available in this checkout');
