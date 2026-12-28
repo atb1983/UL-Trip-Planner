@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "fa68a1bd53be9071",
+      "dest": "4e351b64cd48a3cf",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -135,8 +135,8 @@
         "src/panels/NotificationFeedPanel.mjs": "93d113affb702f3c",
         "src/panels/NotificationsConfigPanel.css": "8bb09c011f71c873",
         "src/panels/NotificationsConfigPanel.mjs": "c22f9ae9fb8ed5bd",
-        "src/panels/PitchGuidePanel.css": "c29ca1a23d101389",
-        "src/panels/PitchGuidePanel.mjs": "a2a138b3b5657d03",
+        "src/panels/PitchGuidePanel.css": "372dcc45661b9907",
+        "src/panels/PitchGuidePanel.mjs": "94beb57bb485c3a1",
         "src/panels/PreferencesPanel.css": "f9f1bf4b02e133b1",
         "src/panels/PreferencesPanel.mjs": "4f31ed7218c92164",
         "src/panels/ProfilePanel.css": "64887f28c6a0e033",

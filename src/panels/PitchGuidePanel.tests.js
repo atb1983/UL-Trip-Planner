@@ -313,6 +313,11 @@ assert.ok(!html.includes('pg-sim-sub'), 'the simulator subtitle copy is gone');
 // - day cards are native <button>s (keyboard a11y, AGENTS.md §5.2)
 // - accordion heads are native <button>s with aria-controls
 // - toolbar buttons use the canonical .ul-cta primitive
+assert.ok(html.includes('pg-timeline-layout td-side-drawer-layout td-side-drawer-layout--right'), 'timeline sits in a canonical right SideDrawer layout');
+assert.ok(html.includes('td-side-drawer pg-timeline-drawer'), 'timeline drawer uses canonical drawer class');
+assert.ok(html.includes('data-pg-timeline-toggle') && html.includes('td-side-drawer__toggle'), 'timeline drawer has the canonical toggle');
+assert.ok(html.includes('id="pgTimelineBody"') && html.includes('td-side-drawer__body'), 'timeline body uses canonical body class');
+assert.ok(html.includes('pg-ribbon-head') && html.includes('pg-ribbon-loc'), 'location header stays inside the drawer head');
 assert.ok(html.includes('<button type="button" class="pg-day-card'), 'day cards are native buttons');
 assert.ok(html.includes('aria-pressed="true"'), 'day card carries aria-pressed state');
 assert.ok(html.includes('class="pg-accordion-head"'), 'accordion head is a native button');

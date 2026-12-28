@@ -4501,6 +4501,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.pitch.noData.badge': 'No data',
     'widget.pitch.openFullCta': 'Open full pitch guide',
     'widget.pitch.campChecklist': 'Camp Checklist',
+    'widget.pitch.timeline.toggle': 'Show or hide trip days',
+    'widget.pitch.timeline.title': 'Trip timeline',
     'widget.pitch.campChecklistFailed': 'Camp Checklist could not be opened. Please try again.',
     // Day tab tooltip — the per-day pitch score, which the removed day dot
     // used to imply with a colour only.
@@ -18704,6 +18706,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.pitch.noData.badge': 'Sin datos',
     'widget.pitch.openFullCta': 'Abrir guía completa de campamento',
     'widget.pitch.campChecklist': 'Lista de campamento',
+    'widget.pitch.timeline.toggle': 'Mostrar u ocultar los días del viaje',
+    'widget.pitch.timeline.title': 'Cronograma del viaje',
     'widget.pitch.dayScoreTip': 'Puntuación del campamento {n}/100',
     'widget.pitch.liftDay': 'Día {n} (levantar campamento)',
     'widget.pitch.lift.title': 'Levantar campamento y salir',

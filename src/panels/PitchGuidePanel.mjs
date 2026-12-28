@@ -1437,6 +1437,7 @@ var _showWindlines = true;
 var _showCelestial = true;
 var _showHazards = true;
 var _showSimulator = true; // blueprint body expanded (persisted)
+var _pgTimelineCollapsed = false; // right timeline drawer parked (persisted)
 
 // The itinerary rows the live updaters (time slider, HUD, compass) describe —
 // set by mount so a drag never re-queries the weather service per input event.
@@ -1492,7 +1493,8 @@ function _pgWritePrefs() {
         day: _activeDayIndex,
         time: _activeTimeOfDay,
         rotation: _activeRotation,
-        location: _activeLocationId
+        location: _activeLocationId,
+        timelineCollapsed: _pgTimelineCollapsed
       }));
     }
   } catch (_) { /* storage full/blocked — non-fatal */ }
@@ -1523,6 +1525,7 @@ function _pgWritePrefs() {
       if (typeof p.layers.hazards === 'boolean') _showHazards = p.layers.hazards;
     }
     if (typeof p.sim === 'boolean') _showSimulator = p.sim;
+    if (typeof p.timelineCollapsed === 'boolean') _pgTimelineCollapsed = p.timelineCollapsed;
     if (typeof p.day === 'number' && p.day >= 0) _pgRestored.day = Math.floor(p.day);
     if (typeof p.time === 'number' && isFinite(p.time)) _pgRestored.time = _pgClamp(p.time, 0, 24);
     if (typeof p.rotation === 'number' && isFinite(p.rotation)) _pgRestored.rotation = p.rotation;
@@ -2428,6 +2431,28 @@ function _pgNightHtml(d) {
   return row + '</div>';
 }
 
+function _pgSideDrawerApi() {
+  return (typeof window !== 'undefined' && window.SideDrawer) ? window.SideDrawer : null;
+}
+
+function _pgTimelineLayoutClass() {
+  var sd = _pgSideDrawerApi();
+  if (sd && typeof sd.layoutClass === 'function') {
+    return sd.layoutClass({ right: true, open: true, collapsed: _pgTimelineCollapsed });
+  }
+  return 'td-side-drawer-layout td-side-drawer-layout--right ' + (_pgTimelineCollapsed
+    ? 'td-side-drawer-layout--collapsed'
+    : 'td-side-drawer-layout--open');
+}
+
+function _pgTimelineDrawerClass() {
+  var sd = _pgSideDrawerApi();
+  if (sd && typeof sd.drawerClass === 'function') {
+    return sd.drawerClass({ collapsed: _pgTimelineCollapsed });
+  }
+  return 'td-side-drawer' + (_pgTimelineCollapsed ? ' td-side-drawer--collapsed' : '');
+}
+
 // `dayRows` is the caller's already-computed itinerary (mount passes its own
 // read so a mount never queries the weather service twice); a direct call
 // (`getContent()`) reads fresh.
@@ -2482,10 +2507,28 @@ function _pgBuildHtml(dayRows) {
     '<span class="pg-ui-ico" aria-hidden="true">' + checklistIcon + '</span> ' +
     _pgEsc(checklistLabel) +
   '</button>';
-  var ribbonHead = '<div class="pg-ribbon-head">' +
-    (days._location ? '<div class="pg-ribbon-loc">' + _pgIconSpan('svgPin','') + ' ' + _pgEsc(days._location) + '</div>' : '<div class="pg-ribbon-loc"></div>') +
-    campChecklistBtn +
+  var timelineToggleLabel = _pgT('widget.pitch.timeline.toggle', 'Show or hide trip days');
+  var timelineDrawerLabel = _pgT('widget.pitch.timeline.title', 'Trip timeline');
+  var timelineToggle = '<button type="button" class="pg-timeline-toggle td-side-drawer__toggle"' +
+    ' data-pg-timeline-toggle data-td-side-drawer="' + (_pgTimelineCollapsed ? 'expand' : 'collapse') + '"' +
+    ' aria-expanded="' + (_pgTimelineCollapsed ? 'false' : 'true') + '"' +
+    ' aria-controls="pgTimelineBody"' +
+    ' aria-label="' + _pgEsc(timelineToggleLabel) + '" title="' + _pgEsc(timelineToggleLabel) + '"></button>';
+  var ribbonHead = '<div class="td-side-drawer__top pg-ribbon-head">' +
+    '<div class="td-side-drawer__title-wrap">' +
+      '<span class="td-side-drawer__title pg-ribbon-loc">' +
+        (days._location ? _pgIconSpan('svgPin','') + ' <span class="pg-ribbon-loc-text">' + _pgEsc(days._location) + '</span>' : '') +
+      '</span>' +
+    '</div>' +
+    '<div class="td-side-drawer__actions">' + timelineToggle + '</div>' +
   '</div>';
+  var timelineDrawer = '<aside class="' + _pgTimelineDrawerClass() + ' pg-timeline-drawer" id="pgTimelineDrawer" aria-label="' + _pgEsc(timelineDrawerLabel) + '">' +
+    ribbonHead +
+    '<div class="td-side-drawer__body pg-timeline-body" id="pgTimelineBody"' + (_pgTimelineCollapsed ? ' hidden' : '') + '>' +
+      '<div class="pg-timeline-actions">' + campChecklistBtn + '</div>' +
+      '<div class="pg-timeline-ribbon">' + timelineHtml + '</div>' +
+    '</div>' +
+  '</aside>';
 
   // Tactical advice (day advice + localized surface advice)
   var surfAdvice = (surface.advice || []).map(function (it, idx) {
@@ -2716,10 +2759,9 @@ function _pgBuildHtml(dayRows) {
 
   return '' +
     '<div class="pg-panel-wrap">' +
+      '<div class="pg-timeline-layout ' + _pgTimelineLayoutClass() + '">' +
+        '<div class="td-side-drawer-main pg-main-col">' +
       _pgLocationNotice +
-      ribbonHead +
-      '<div class="pg-timeline-ribbon">' + timelineHtml + '</div>' +
-
       '<div class="pg-sim-container' + (_showSimulator ? '' : ' pg-sim-collapsed') + '" id="pgSimContainer">' +
         '<div class="pg-sim-head">' +
           // The subtitle that used to sit under this title described the
@@ -2847,6 +2889,9 @@ function _pgBuildHtml(dayRows) {
       '</div>' +
 
       '<p class="pg-factors-note">' + _pgT('widget.pitch.factorNote', 'Estimated from the forecast plus your chosen surface — planning guidance, not a site survey.') + '</p>' +
+        '</div>' +
+        timelineDrawer +
+      '</div>' +
     '</div>';
 }
 
@@ -3059,6 +3104,36 @@ function _pgSetTentRotation(slotEl, deg) {
   _pgUpdateCanvasAria(slotEl);
 }
 
+// DOM-only state applier for the right timeline drawer. A re-render here would
+// rebuild the blueprint canvas; the panel re-mounts on day clicks only.
+function _pgSetTimelineCollapsed(slotEl, collapsed) {
+  _pgTimelineCollapsed = !!collapsed;
+  _pgWritePrefs();
+  var layout = slotEl.querySelector('.pg-timeline-layout');
+  var drawer = slotEl.querySelector('#pgTimelineDrawer');
+  var body = slotEl.querySelector('#pgTimelineBody');
+  var toggle = slotEl.querySelector('[data-pg-timeline-toggle]');
+  if (layout) {
+    layout.classList.toggle('td-side-drawer-layout--open', !_pgTimelineCollapsed);
+    layout.classList.toggle('td-side-drawer-layout--collapsed', _pgTimelineCollapsed);
+  }
+  if (drawer) drawer.classList.toggle('td-side-drawer--collapsed', _pgTimelineCollapsed);
+  if (body) body.hidden = _pgTimelineCollapsed;
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', _pgTimelineCollapsed ? 'false' : 'true');
+    toggle.setAttribute('data-td-side-drawer', _pgTimelineCollapsed ? 'expand' : 'collapse');
+  }
+}
+
+function _pgBindTimelineToggle(slotEl) {
+  var toggle = slotEl.querySelector('[data-pg-timeline-toggle]');
+  if (toggle && typeof toggle.addEventListener === 'function') {
+    toggle.addEventListener('click', function () {
+      _pgSetTimelineCollapsed(slotEl, !_pgTimelineCollapsed);
+    });
+  }
+}
+
 // ── Mount / unmount ───────────────────────────────────────────────
 function pitchGuidePanelMount(slotEl, props) {
   if (!slotEl) return;
@@ -3176,6 +3251,7 @@ function pitchGuidePanelMount(slotEl, props) {
   if (_activeDayIndex >= days.length || _activeDayIndex < 0) _activeDayIndex = 0;
   slotEl.innerHTML = _pgBuildHtml(days);
   _pgWritePrefs();
+  _pgBindTimelineToggle(slotEl);
 
   // The Camp Checklist CTA: the one module owns the dialog (items, nights,
   // storage, focus). The guide only hands it the button, so closing restores
