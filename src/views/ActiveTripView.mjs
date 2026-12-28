@@ -2640,14 +2640,14 @@ var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-p
 var AT_FOCUS_GRID_TEMPLATE = `
   <div class="ov-section" id="ov-focus-section">
     <div class="ov-section-head" id="ov-focus-head" role="button" tabindex="0" aria-controls="ov-focus-section" aria-expanded="true">
-      <span class="lbl"><span class="ic" aria-hidden="true">🎯</span> <span data-i18n="dashboard.section.focus">Focus</span></span>
+      <span class="lbl"><span class="ic" aria-hidden="true">${(window.UL_ICONS || {}).svgTarget || ''}</span> <span data-i18n="dashboard.section.focus">Focus</span></span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="ov-focus-count" data-bind="ov-focus-count">0</span>
       <span class="dw-sec-tools">
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" data-i18n-aria-label="dashboard.widgets.expandAll" data-i18n-title="dashboard.widgets.expandAll" aria-label="Expand all widgets" title="Expand all">⊞</button>
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" data-i18n-aria-label="dashboard.widgets.collapseAll" data-i18n-title="dashboard.widgets.collapseAll" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" data-i18n-aria-label="dashboard.widgets.expandAll" data-i18n-title="dashboard.widgets.expandAll" aria-label="Expand all widgets" title="Expand all">${(window.UL_ICONS || {}).svgExpandAll || ''}</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" data-i18n-aria-label="dashboard.widgets.collapseAll" data-i18n-title="dashboard.widgets.collapseAll" aria-label="Collapse all widgets" title="Collapse all">${(window.UL_ICONS || {}).svgCollapseAll || ''}</button>
       </span>
-      <span class="ov-chevron" aria-hidden="true">▾</span>
+      <span class="ov-chevron" aria-hidden="true">${(window.UL_ICONS || {}).svgChevronDown || ''}</span>
     </div>
     <div class="ov-grid" id="ov-focus-grid">
       <!-- Cards populated by WidgetRegistry → data-widget attributes.
@@ -2689,7 +2689,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <div id="slot-summary-at" data-widget="TripSummary" data-widget-cat="trips" data-widget-tint="slate-dark" class="span-2"></div>
     </div>
     <div class="ov-empty-state" id="ov-focus-empty" hidden aria-hidden="true">
-      <span class="ov-empty-ic" aria-hidden="true">🎯</span>
+      <span class="ov-empty-ic" aria-hidden="true">${(window.UL_ICONS || {}).svgTarget || ''}</span>
       <span class="ov-empty-txt">No focus items configured.</span>
     </div>
   </div>
@@ -2707,14 +2707,14 @@ var AT_SECONDARY_GRID_TEMPLATE = `
            uses, so the two surfaces cannot name the section differently. The
            icon rides BESIDE the data-i18n span, never inside it: the walker
            writes that span's textContent and would erase a child icon. -->
-      <span class="lbl"><span class="ic" aria-hidden="true">📋</span> <span data-i18n="dashboard.section.everythingElse">Everything Else</span></span>
+      <span class="lbl"><span class="ic" aria-hidden="true">${(window.UL_ICONS || {}).svgFolder || ''}</span> <span data-i18n="dashboard.section.everythingElse">Everything Else</span></span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="ov-secondary-count" data-bind="ov-secondary-count">0</span>
       <span class="dw-sec-tools">
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" data-i18n-aria-label="dashboard.widgets.expandAll" data-i18n-title="dashboard.widgets.expandAll" aria-label="Expand all widgets" title="Expand all">⊞</button>
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" data-i18n-aria-label="dashboard.widgets.collapseAll" data-i18n-title="dashboard.widgets.collapseAll" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" data-i18n-aria-label="dashboard.widgets.expandAll" data-i18n-title="dashboard.widgets.expandAll" aria-label="Expand all widgets" title="Expand all">${(window.UL_ICONS || {}).svgExpandAll || ''}</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" data-i18n-aria-label="dashboard.widgets.collapseAll" data-i18n-title="dashboard.widgets.collapseAll" aria-label="Collapse all widgets" title="Collapse all">${(window.UL_ICONS || {}).svgCollapseAll || ''}</button>
       </span>
-      <span class="ov-chevron" aria-hidden="true">▾</span>
+      <span class="ov-chevron" aria-hidden="true">${(window.UL_ICONS || {}).svgChevronDown || ''}</span>
     </div>
     <div class="ov-grid ov-secondary-grid" id="ov-secondary-grid">
       <!-- Secondary cards populated by WidgetRegistry -->
@@ -2734,7 +2734,7 @@ var AT_SECONDARY_GRID_TEMPLATE = `
       <div id="slot-briefing-notes-at" data-widget="Notes" data-widget-cat="planning" data-widget-tint="slate-light"></div>
     </div>
     <div class="ov-empty-state" id="ov-secondary-empty" hidden aria-hidden="true">
-      <span class="ov-empty-ic" aria-hidden="true">📋</span>
+      <span class="ov-empty-ic" aria-hidden="true">${(window.UL_ICONS || {}).svgFolder || ''}</span>
       <span class="ov-empty-txt" data-i18n="at.ov.secondary.empty">No additional items configured.</span>
     </div>
   </div>

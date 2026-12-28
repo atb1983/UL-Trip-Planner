@@ -340,6 +340,17 @@ svgTrash: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" 
     //    two-stroke silhouettes: they render at 11–12px beside a field label.
     svgTarget: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
       + '<circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3.5"></circle></svg>',
+    // Section chrome: folder for "Everything else", chevron for section
+    // collapse, and expand-all/collapse-all squares. Stroke SVGs so they
+    // never depend on a font carrying ⊞ / ⊟ / ▾ / 📂.
+    svgFolder: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>',
+    svgChevronDown: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="m6 9 6 6 6-6"></path></svg>',
+    svgExpandAll: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<rect x="3.5" y="3.5" width="17" height="17" rx="2"></rect><path d="M12 8v8"></path><path d="M8 12h8"></path></svg>',
+    svgCollapseAll: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<rect x="3.5" y="3.5" width="17" height="17" rx="2"></rect><path d="M8 12h8"></path></svg>',
     // "Activity" is what the body DOES over the route — a pulse line reads at
     // 11px where a running figure collapses into a blob.
     svgActivity: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'

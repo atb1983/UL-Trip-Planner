@@ -352,7 +352,7 @@ function _refreshDashboardHomeChip() {
   if (homeName && !activeTrip) {
     homeChipEl.hidden = false;
     var homeTextEl = homeChipEl.querySelector('[data-bind="home-chip-text"]');
-    if (homeTextEl) homeTextEl.textContent = '📍 ' + homeName;
+    if (homeTextEl) homeTextEl.textContent = homeName;
   } else {
     homeChipEl.hidden = true;
   }
@@ -473,8 +473,8 @@ var HERO_TEMPLATE = `
                  real values. (TODO: these live INSIDE #dashboard-trip-chips so
                  they ride the same hover-reveal group as the summary chips.) -->
             <span class="trip-chip ha-stat" data-stat="elevation" hidden data-i18n-title="dashboard.tooltip.statElevation"><span class="trip-chip-ico" aria-hidden="true" style="color:#a3e635">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
-            <span class="trip-chip ha-stat" data-stat="bpw" hidden data-i18n-title="dashboard.tooltip.statBpw"><span class="trip-chip-ico" aria-hidden="true" style="color:#f59e0b">'<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6V5a3 3 0 0 1 6 0v1"></path><path d="M6 8a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"></path><path d="M9 12h6"></path><path d="M9 16h4"></path></svg>'</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
-            <span class="trip-chip ha-stat" data-stat="hydration" hidden data-i18n-title="dashboard.tooltip.statHydration"><span class="trip-chip-ico" aria-hidden="true" style="color:#34d399">(window.UL_ICONS || {}).svgMeal || ''</span><span class="trip-chip-txt" data-bind="at-hero-hydration"></span></span>
+            <span class="trip-chip ha-stat" data-stat="bpw" hidden data-i18n-title="dashboard.tooltip.statBpw"><span class="trip-chip-ico" aria-hidden="true" style="color:#f59e0b"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6V5a3 3 0 0 1 6 0v1"></path><path d="M6 8a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"></path><path d="M9 12h6"></path><path d="M9 16h4"></path></svg></span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
+            <span class="trip-chip ha-stat" data-stat="hydration" hidden data-i18n-title="dashboard.tooltip.statHydration"><span class="trip-chip-ico" aria-hidden="true" style="color:#34d399"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v6a2 2 0 0 0 4 0V3"></path><path d="M10 9v12"></path><path d="M17 3v18"></path><path d="M17 3c1.6 2 1.6 5 0 7"></path></svg></span><span class="trip-chip-txt" data-bind="at-hero-hydration"></span></span>
 
           </div>
 
@@ -493,6 +493,7 @@ var HERO_TEMPLATE = `
               <span data-i18n="dashboard.hero.chip.tracker"></span>
             </span>
             <span class="trip-chip dashboard-chip dashboard-home-chip" hidden data-i18n-title="dashboard.tooltip.homeBase">
+              <span class="trip-chip-ico" aria-hidden="true" style="color:#38bdf8">${(window.UL_ICONS || {}).svgPin || ''}</span>
               <span data-bind="home-chip-text"></span>
             </span>
             <span class="trip-chip dashboard-chip dashboard-last-trip-chip" hidden data-i18n-title="dashboard.tooltip.lastTrip">
@@ -547,14 +548,14 @@ var WIDGET_GRID_TEMPLATE = `
   <!-- 🎯 Focus section -->
   <div class="dw-section" id="dw-focus-wrap" aria-expanded="true">
     <div class="dw-section-head" id="dw-focus-head">
-      <span class="lbl"><span class="ic" aria-hidden="true">🎯</span> <span data-i18n="dashboard.section.focus">Focus</span></span>
+      <span class="lbl"><span class="ic" aria-hidden="true">${(window.UL_ICONS || {}).svgTarget || ''}</span> <span data-i18n="dashboard.section.focus">Focus</span></span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="dw-focus-count">--</span>
       <span class="dw-sec-tools">
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" data-i18n-aria-label="dashboard.widgets.expandAll" data-i18n-title="dashboard.widgets.expandAll" aria-label="Expand all widgets" title="Expand all">⊞</button>
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" data-i18n-aria-label="dashboard.widgets.collapseAll" data-i18n-title="dashboard.widgets.collapseAll" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" data-i18n-aria-label="dashboard.widgets.expandAll" data-i18n-title="dashboard.widgets.expandAll" aria-label="Expand all widgets" title="Expand all">${(window.UL_ICONS || {}).svgExpandAll || ''}</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" data-i18n-aria-label="dashboard.widgets.collapseAll" data-i18n-title="dashboard.widgets.collapseAll" aria-label="Collapse all widgets" title="Collapse all">${(window.UL_ICONS || {}).svgCollapseAll || ''}</button>
       </span>
-      <span class="dw-chevron" aria-hidden="true">▾</span>
+      <span class="dw-chevron" aria-hidden="true">${(window.UL_ICONS || {}).svgChevronDown || ''}</span>
     </div>
     <div class="dashboard-widget-grid" id="dw-focus-grid">
       <!-- User request (2026-08): Trip Dialer lives on the dashboard focus
@@ -624,7 +625,7 @@ var WIDGET_GRID_TEMPLATE = `
          when the Focus grid has no visible widget card. Synced by
          _syncDashboardSectionEmptyStates on arrange + filter changes. -->
     <div class="dw-section-empty-state" id="dw-focus-empty" hidden aria-hidden="true">
-      <span class="dw-section-empty-ic" aria-hidden="true">🎯</span>
+      <span class="dw-section-empty-ic" aria-hidden="true">${(window.UL_ICONS || {}).svgTarget || ''}</span>
       <span class="dw-section-empty-txt" data-i18n="dashboard.empty.focus">No focus items configured.</span>
     </div>
   </div>
@@ -633,14 +634,14 @@ var WIDGET_GRID_TEMPLATE = `
        the empty-state message below replaces the old whole-section hide. -->
   <div class="dw-section" id="dw-secondary-wrap" aria-expanded="true">
     <div class="dw-section-head" id="dw-secondary-head">
-      <span class="lbl"><span class="ic" aria-hidden="true">📂</span> <span data-i18n="dashboard.section.everythingElse">Everything else</span></span>
+      <span class="lbl"><span class="ic" aria-hidden="true">${(window.UL_ICONS || {}).svgFolder || ''}</span> <span data-i18n="dashboard.section.everythingElse">Everything else</span></span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="dw-secondary-count">0</span>
       <span class="dw-sec-tools">
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" data-i18n-aria-label="dashboard.widgets.expandAll" data-i18n-title="dashboard.widgets.expandAll" aria-label="Expand all widgets" title="Expand all">⊞</button>
-        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" data-i18n-aria-label="dashboard.widgets.collapseAll" data-i18n-title="dashboard.widgets.collapseAll" aria-label="Collapse all widgets" title="Collapse all">⊟</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="expand" data-i18n-aria-label="dashboard.widgets.expandAll" data-i18n-title="dashboard.widgets.expandAll" aria-label="Expand all widgets" title="Expand all">${(window.UL_ICONS || {}).svgExpandAll || ''}</button>
+        <button type="button" class="dw-sec-tool" data-dw-sec-action="collapse" data-i18n-aria-label="dashboard.widgets.collapseAll" data-i18n-title="dashboard.widgets.collapseAll" aria-label="Collapse all widgets" title="Collapse all">${(window.UL_ICONS || {}).svgCollapseAll || ''}</button>
       </span>
-      <span class="dw-chevron" aria-hidden="true">▾</span>
+      <span class="dw-chevron" aria-hidden="true">${(window.UL_ICONS || {}).svgChevronDown || ''}</span>
     </div>
     <div class="dashboard-widget-grid" id="dw-secondary-grid">
       <div id="slot-notes" data-widget="Notes" class="grid-span-1" data-widget-cat="planning" data-widget-tint="slate-light"></div>
@@ -651,7 +652,7 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
     </div>
     <div class="dw-section-empty-state" id="dw-secondary-empty" hidden aria-hidden="true">
-      <span class="dw-section-empty-ic" aria-hidden="true">📂</span>
+      <span class="dw-section-empty-ic" aria-hidden="true">${(window.UL_ICONS || {}).svgFolder || ''}</span>
       <span class="dw-section-empty-txt" data-i18n="dashboard.empty.secondary">No additional items configured.</span>
     </div>
   </div>
@@ -3181,7 +3182,7 @@ function globalMountDashboardView(canvasEl, props) {
         homeChipEl.hidden = false;
         const homeTextEl = homeChipEl.querySelector('[data-bind="home-chip-text"]');
         if (homeTextEl) {
-          homeTextEl.textContent = '📍 ' + homeName;
+          homeTextEl.textContent = homeName;
         }
       } else {
         homeChipEl.hidden = true;
