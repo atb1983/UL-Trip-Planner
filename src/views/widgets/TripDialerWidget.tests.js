@@ -4143,6 +4143,29 @@ async function runTests() {
       'Update Start applies a near-now start date exactly once (got ' + (applied && applied.startDate) + ')');
   });
 
+  await tester.group('audit: Update Start uses the shared tdFixPastStart when available', (t) => {
+    const i18n = minimalI18nDict();
+    const pastIso = (() => { const d = new Date(Date.now() - 86400000); const p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T08:00'; })();
+    const lsMock = {
+      _store: { td_shell_designer_draft: JSON.stringify({ origin: 'Yosemite', destination: 'Half Dome', startDate: pastIso }) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    let sharedCalls = 0;
+    sb.sandbox.window.tdFixPastStart = function () { sharedCalls++; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
+    const act = slot.querySelector('#tp-act-update-start');
+    (act._handlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(sharedCalls === 1,
+      'Update Start delegates to the shared tdFixPastStart exactly once (got ' + sharedCalls + ')');
+    t.assert(JSON.parse(lsMock._store.td_shell_designer_draft || '{}').startDate === pastIso,
+      'and the local fallback does not also write when the shared action ran');
+  });
+
   await tester.group('audit: Set to Now uses the shared confirm dialog (cancel never writes)', (t) => {
     const i18n = minimalI18nDict();
     const pastIso = (() => { const d = new Date(Date.now() - 86400000); const p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T08:00'; })();

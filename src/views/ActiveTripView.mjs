@@ -6079,11 +6079,12 @@ function atUpdateDeprecatedBanner(canvas) {
   }
 }
 
-// Wire the deprecated-trip banner: click/keyboard reopens the Trip Designer
-// (the Update Trip action) for pre-deploy stale trips, or finishes the trip
-// for active overdue trips. The same edit path as the ← Trip Designer badge
-// for pre-deploy; for active trips the designer is locked so the CTA offers
-// trip completion instead (finish → archive → summary).
+// Wire the deprecated-trip banner: click/keyboard sets the start time to now
+// (the same action as Trip Dialer's Update Start) when only the start has
+// passed, reopens the Trip Designer for a fully passed pre-deploy window, or
+// finishes the trip for active overdue trips. For active trips the designer
+// is locked so the CTA offers trip completion instead (finish → archive →
+// summary).
 function atWireDeprecatedBanner(canvas) {
   if (!canvas) return;
   var warnEl = canvas.querySelector('#at-ov-hero-deprecated');
@@ -6100,6 +6101,45 @@ function atWireDeprecatedBanner(canvas) {
         window.globalShellMode.set('designing');
       }
     } catch (_) { /* defensive — never break nav on shellMode absence */ }
+  }
+  function goUpdateStart() {
+    // The same action as Trip Dialer's Update Start: move the start to now+5
+    // (through the shared confirm dialog, draft write, announcement and toast)
+    // via the shell's canonical tdFixPastStart. Fall back to the same draft
+    // write if the designer module has not published the helper yet.
+    try {
+      if (typeof window !== 'undefined' && typeof window.tdFixPastStart === 'function') {
+        window.tdFixPastStart(canvas);
+        return true;
+      }
+    } catch (_) { /* fall through to the local write */ }
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return false;
+      var now = new Date(Date.now() + 5 * 60 * 1000);
+      var pad = function (n) { return String(n).padStart(2, '0'); };
+      var nowIso = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate())
+        + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+      var timeStr = pad(now.getHours()) + ':' + pad(now.getMinutes());
+      var draftKey = (typeof window.tdDraftKey === 'function')
+        ? window.tdDraftKey()
+        : (window.AT_DRAFT_KEY || AT_DRAFT_KEY);
+      var raw = window.localStorage.getItem(draftKey);
+      if (!raw) return false;
+      var draft = JSON.parse(raw);
+      draft.startDate = nowIso;
+      draft.startTime = timeStr;
+      draft.startSource = 'now';
+      window.localStorage.setItem(draftKey, JSON.stringify(draft));
+      if (draftKey !== AT_DRAFT_KEY) {
+        window.localStorage.setItem(AT_DRAFT_KEY, JSON.stringify(draft));
+      }
+      if (typeof window.tdAnnounceDraftSaved === 'function') {
+        window.tdAnnounceDraftSaved({ source: 'at-banner-fix-start', startDate: nowIso, startTime: timeStr });
+      } else {
+        atRehydrateAfterDraftChange();
+      }
+      return true;
+    } catch (_) { return false; }
   }
   function goFinishTrip() {
     // The SAME flow the "FINISH TRIP & VIEW WRAP" CTA runs (`atCompleteTrip`):
@@ -6142,6 +6182,13 @@ function atWireDeprecatedBanner(canvas) {
           return;
         }
         goFinishTrip();
+      } else if (atPreDeployDeprecated() && !atPreDeployWindowPassed()) {
+        // The start-only stale banner promises "Weather and gear logic need an
+        // updated start time" — so do that directly, through the same shared
+        // helper as Trip Dialer's Update Start button and the designer's Fix
+        // action (confirm dialog, draft write, announcement, toast). The fully
+        // passed window still opens the designer to change dates.
+        if (!goUpdateStart()) goUpdateTrip();
       } else {
         goUpdateTrip();
       }

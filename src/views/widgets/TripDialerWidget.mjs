@@ -6747,9 +6747,19 @@ function mountTripDialerWidget(slotEl, props) {
     }
   }
 
-  // start_time_passed → set start date to now in 1-tap
+  // start_time_passed → set start date to now in 1-tap. Prefer the shell's
+  // shared tdFixPastStart (same action as the Active Trip stale-start banner
+  // and the designer's Fix button), falling back to the local copy in
+  // sandbox/unit runs where the designer module is not loaded.
   wireById('tp-act-update-start', function () {
-    setStartDateToNow();
+    var handledByShared = false;
+    if (typeof window !== 'undefined' && typeof window.tdFixPastStart === 'function') {
+      try {
+        window.tdFixPastStart();
+        handledByShared = true;
+      } catch (_) { handledByShared = false; }
+    }
+    if (!handledByShared) setStartDateToNow();
     dismissSuggestionId('start_time_passed');
     mountTripDialerWidget(slotEl, props);
   });

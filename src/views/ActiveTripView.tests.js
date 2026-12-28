@@ -21833,7 +21833,9 @@ tester.group('Group 41 — hero timer carries its context sublabel (was missing 
 // ─── Group 41-B: deprecated pre-deploy trip (stale start time) ────────
 // User request: a trip still in pre-deploy whose planned start time has
 // already passed must surface a warning (hero banner + timer sublabel +
-// deploy-confirm reason) with an Update Trip CTA that reopens the designer.
+// deploy-confirm reason) with an Update Trip CTA. For the start-only state
+// that CTA matches Trip Dialer's Update Start (set to now); a fully passed
+// window still opens the designer for new dates.
 tester.group('Group 41-B — deprecated pre-deploy trip surfaces a stale-start warning + Update Trip CTA', function () {
   const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   const tpl = sb.window.AT_HERO_TEMPLATE || '';
@@ -22212,22 +22214,19 @@ tester.group('Group 41-D — active trip past planned end surfaces overdue banne
   delete sb.window.globalShowConfirmDialogV2;
 });
 
-// ─── Group 41-E: stale-trip update scenario (end-to-end contract) ──────
-// User request: a stale pre-deploy trip (planned start time passed) sends
-// the user back to the Trip Designer to update it. The contract, guarded
-// here so the two views can't drift:
-//  1. The deprecated banner's Update Trip CTA reopens the designer in EDIT
-//     mode (sets __tdEditActivePending + flips the shell to 'designing') —
-//     the designer restores the full draft and swaps its CTA to UPDATE.
-//  2. Once the designer saves a FUTURE start, the AT view re-derives from
-//     the updated draft with no manual reset: the trip is no longer
-//     deprecated and the hero countdown re-hydrates to "Starts in" (never
-//     the stale "Start time passed" sub-label).
-//  3. A STARTED trip is never edited through the designer: the banner never
-//     shows for active trips (Group 41-B above) and the ← Trip Designer
-//     badge is locked at click time (Group 14-C). The save-time past-start
-//     guard that completes the loop lives in TripDesignerView (Group 23b5).
-tester.group('Group 41-C — stale-trip update flow: banner CTA opens edit mode + refresh reflects the new start', function () {
+// ─── Group 41-C: stale-start banner matches Trip Dialer Update Start ─────
+// User request: tapping the Active Trip "Trip start time passed" banner must
+// do the same as tapping Trip Dialer's Update Start button — set the start to
+// now (through the shared compare confirm dialog), never merely reopen the
+// designer. A fully passed pre-deploy window still opens the designer to
+// change dates, and a started trip still offers Finish Trip (Group 41-D).
+//  1. Clicking the start-only banner opens the shared confirm dialog and does
+//     NOT set __tdEditActivePending or flip the shell to designing.
+//  2. Cancelling leaves the persisted draft untouched.
+//  3. Confirming writes the near-now startDate/startTime/startSource and the
+//     view re-derives from the updated draft: no longer deprecated and the
+//     hero countdown re-hydrates to "Starts in".
+tester.group('Group 41-C — stale-start banner CTA matches Update Start (confirm → set to now)', function () {
   const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   const modeCalls = [];
   sb.window.globalShellMode = {
@@ -22236,18 +22235,30 @@ tester.group('Group 41-C — stale-trip update flow: banner CTA opens edit mode 
   };
   // Stale draft: start 1h ago, pre-deploy confirm state (weather already
   // confirmed before the window passed — the classic stale-trip shape).
+  const pastIso = new Date(Date.now() - 3600000).toISOString();
   sb.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
     origin: 'Sierra', activity: 'walk', intensity: 'low',
-    startDate: new Date(Date.now() - 3600000).toISOString(),
+    startDate: pastIso,
   }));
   sb.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
+
+  // The shell publishes starting.mjs at boot; load the real helper here so
+  // this group measures the same function Update Start calls in the app.
+  const startingSrc = fs.readFileSync(
+    path.join(__dirname, '../../js/views/trip-designer/starting.mjs'), 'utf8');
+  vm.runInContext(stripEsm(startingSrc), sb);
+  sb.window.tdFixPastStart = sb.tdFixPastStart;
+  sb.tdGetState = function () { return { startDate: pastIso }; };
+  sb.tdResolveBadgeText = function (k, fb) { return fb; };
+  const confirmCalls = [];
+  sb.window.tdShowTimeChangeConfirm = function (o) { confirmCalls.push(o); };
 
   // 1. Deprecated state detected from the persisted draft alone.
   tester.assert(sb.window.atPreDeployDeprecated() === true,
     'stale-trip: pre-deploy trip with a past start is deprecated');
 
-  // 2. Update Trip CTA (deprecated banner) → edit handoff to the designer.
+  // 2. Banner CTA (start-only state) → shared confirm dialog, no designer flip.
   const banner = {
     _click: null, _keydown: null,
     getAttribute: function () { return null; },
@@ -22264,17 +22275,30 @@ tester.group('Group 41-C — stale-trip update flow: banner CTA opens edit mode 
   sb.window.atWireDeprecatedBanner(canvas);
   delete sb.window.__tdEditActivePending;
   banner._click();
-  tester.assert(sb.window.__tdEditActivePending === true,
-    'stale-trip: Update Trip CTA sets __tdEditActivePending (designer edit mode)');
-  tester.assert(modeCalls.indexOf('designing') !== -1,
-    'stale-trip: Update Trip CTA flips the shell to designing');
+  tester.assert(confirmCalls.length === 1,
+    'stale-trip: start-only banner opens the shared compare dialog');
+  tester.assert(confirmCalls[0] && typeof confirmCalls[0].onConfirm === 'function'
+    && Array.isArray(confirmCalls[0].rows) && confirmCalls[0].rows.length === 2
+    && confirmCalls[0].rows[1] && confirmCalls[0].rows[1].rec === true,
+    'stale-trip: dialog carries Your start vs Now and an onConfirm action');
+  tester.assert(sb.window.__tdEditActivePending !== true,
+    'stale-trip: banner no longer opens designer edit mode');
+  tester.assert(modeCalls.indexOf('designing') === -1,
+    'stale-trip: banner does not flip the shell to designing');
+  const afterClick = JSON.parse(sb.window.localStorage.getItem('td_shell_designer_draft') || '{}');
+  tester.assert(afterClick.startDate === pastIso,
+    'stale-trip: cancelling the dialog leaves the draft untouched');
 
-  // 3. After the designer saves a FUTURE start (update), the AT view
-  //    re-derives from the updated draft — no manual reset needed.
-  sb.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
-    origin: 'Sierra', activity: 'walk', intensity: 'low',
-    startDate: new Date(Date.now() + 2 * 86400000).toISOString(),
-  }));
+  // 3. Confirm → start moved near now, banner state clears, timer refreshes.
+  confirmCalls[0].onConfirm();
+  const updated = JSON.parse(sb.window.localStorage.getItem('td_shell_designer_draft') || '{}');
+  const updatedMs = updated && updated.startDate ? new Date(updated.startDate).getTime() : NaN;
+  tester.assert(!isNaN(updatedMs) && updatedMs > Date.now() - 60000
+    && updatedMs <= Date.now() + 10 * 60000,
+    'stale-trip: confirm writes a near-now startDate (got ' + (updated && updated.startDate) + ')');
+  tester.assert(updated.startSource === 'now' && typeof updated.startTime === 'string'
+    && /^\d{2}:\d{2}$/.test(updated.startTime),
+    'stale-trip: confirm also writes startTime and startSource=now');
   tester.assert(sb.window.atPreDeployDeprecated() === false,
     'stale-trip: after the update the trip is no longer deprecated');
   const binds = {};
