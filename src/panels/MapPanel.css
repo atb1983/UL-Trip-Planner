@@ -316,7 +316,15 @@
    here avoids flex wrapping or child-height differences ever placing the
    sidebar below the map or between the map and its details. */
 .mp-body {
+  --td-side-drawer-width-min: 230px;
+  --td-side-drawer-width-max: 320px;
+  --td-side-drawer-rail-width: 45px;
   flex: 1; min-height: 0; position: relative;
+  display: grid; align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) clamp(230px, 24%, 320px);
+  grid-template-rows: minmax(0, 1fr);
+}
+.mp-body.td-side-drawer-layout {
   display: grid; align-items: stretch;
   grid-template-columns: minmax(0, 1fr) clamp(230px, 24%, 320px);
   grid-template-rows: minmax(0, 1fr);
@@ -358,9 +366,7 @@
   align-self: stretch;
   background: rgba(9,10,15,0.75);
   border-left: 1px solid rgba(255,255,255,0.08);
-  /* Left padding clears the collapse grip (see .mp-sidebar-grip): the bar owns
-     the inner 14px of the column, so content starts after it. */
-  padding: 10px 10px 10px 20px; display: flex; flex-direction: column; gap: 12px;
+  padding: 10px 10px 10px 10px; display: flex; flex-direction: column; gap: 12px;
   backdrop-filter: blur(16px);
   position: relative;
   transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.25s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -375,62 +381,57 @@
 /* Reset margins on form elements — user-agent defaults */
 .mp-sidebar button { margin: 0; }
 
-/* ── Sidebar collapse grip (user request) ───────────────────────────
-   A slim VERTICAL bar on the sidebar's inner (left) edge — the same control
-   family as the Saved Routes rail grip (.sr-sidebar-toggle): 1px border, 6px
-   radius, a dark translucent fill that warms to the accent on hover, and a
-   visible focus ring. Two properties matter beyond the look:
-     - it is full-height, so it is reachable from anywhere in the column
-       instead of hiding in one 28px header chevron, and
-     - it FILLS the 44px rail it creates (see the collapsed rules below), so a
-       collapsed column is one big target rather than a dot in a void.
-   `›` (collapse = shrink right) / `‹` are drawn in ::before, so the button
-   carries no text — its accessible name is the aria-label the panel sets. */
+/* ── Sidebar collapse grip ───────────────────────────────────────────
+   The grip is the canonical SideDrawer collapse action inside the top row.
+   `›` / `‹` are drawn in ::before, so the accessible name is the aria-label
+   the panel sets. */
+.mp-sidebar .td-side-drawer__top { gap: 8px; }
+.mp-sidebar .td-side-drawer__title {
+  font-family: 'Sora', sans-serif;
+  font-size: 11px; font-weight: 800; letter-spacing: 0.6px;
+  text-transform: uppercase; color: var(--text-secondary, #94a3b8);
+}
 .mp-sidebar-grip {
-  position: absolute; top: 0; bottom: 0; left: 0;
-  width: 10px; min-width: 10px; z-index: 2;
+  position: relative; z-index: 2;
+  width: 36px; height: 36px; min-width: 36px; min-height: 36px;
   margin: 0; padding: 0;
-  border: 1px solid rgba(255,255,255,0.10);
-  /* The panel's own left separator IS this edge, so the grip drops its border
-     there instead of drawing a second line beside it. */
-  border-left: none;
-  border-radius: 0 6px 6px 0;
-  background: rgba(0,0,0,0.35);
-  color: var(--text-tertiary, #64748b);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 8px;
+  background: rgba(24,33,54,0.85);
+  color: var(--text-secondary, #94a3b8);
   cursor: pointer; font-family: inherit; line-height: 1;
-  font-size: 12px; font-weight: 800;
-  display: flex; align-items: center; justify-content: center;
-  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s ease,
-    border-color 0.2s ease, color 0.2s ease;
+  font-size: 14px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 .mp-sidebar-grip::before { content: '\203A'; }
+.mp-sidebar-grip::after { content: ''; position: absolute; inset: -4px; }
 .mp-sidebar-grip:hover {
-  width: 14px;
-  color: var(--accent, #06b6d4);
+  color: var(--text-primary, #f8fafc);
   border-color: rgba(6,182,212,0.35);
-  background: rgba(6,182,212,0.10);
-  text-shadow: 0 0 10px rgba(6,182,212,0.4);
+  background: rgba(6,182,212,0.14);
 }
-.mp-sidebar-grip:active { background: rgba(6,182,212,0.16); }
+.mp-sidebar-grip:active { background: rgba(6,182,212,0.20); }
 .mp-sidebar-grip:focus-visible {
-  outline: 2px solid var(--accent, #06b6d4); outline-offset: -2px;
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
 }
-/* The rail: the grip and nothing else. `display: none` (not `hidden`) keeps
-   this a pure layout decision — the nodes stay in the DOM, so expanding restores
-   the user's tab, page and scroll position exactly as they left them. */
+/* The rail: the canonical top title and its expand action. `display: none`
+   (not `hidden`) keeps this a pure layout decision — nodes stay in the DOM. */
 .mp-body--collapsed .mp-sidebar-content,
 .mp-body--collapsed .mp-sidebar-footer { display: none; }
-.mp-body--collapsed .mp-sidebar { padding: 8px 0; gap: 0; }
-/* Collapsed, the grip spans the whole rail: one full-height, 44px-wide target
-   instead of a narrow line the user has to hit again to get back. */
+.mp-body--collapsed .mp-sidebar { padding: 10px 6px; gap: 0; align-items: center; }
+.mp-body--collapsed .mp-sidebar .td-side-drawer__top {
+  flex-direction: column; align-items: center; gap: 8px; width: 100%;
+}
+.mp-body--collapsed .mp-sidebar .td-side-drawer__actions { flex-direction: column; }
+.mp-body--collapsed .mp-sidebar .td-side-drawer__title {
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  font-size: 11px; line-height: 1.1; letter-spacing: 0.4px; white-space: nowrap;
+}
 .mp-body--collapsed .mp-sidebar-grip {
-  width: auto; right: 0; min-width: 0;
-  border-radius: 0; border-right: none;
   color: var(--accent, #06b6d4);
-  box-shadow: 2px 0 12px rgba(0,0,0,0.3);
 }
 .mp-body--collapsed .mp-sidebar-grip::before { content: '\2039'; }
-.mp-body--collapsed .mp-sidebar-grip:hover { width: auto; background: rgba(6,182,212,0.14); }
 /* The second grid track owns the rail width, and `.mp-body.mp-body--collapsed`
    (two classes) outranks the responsive `.mp-body` rules at every breakpoint, so
    the rail is the same on a phone as on a desktop — the touch target, not a
@@ -438,6 +439,13 @@
    separator: measured against a 44px track, a 44px button in a bordered box
    overflowed by exactly that 1px. */
 .mp-body.mp-body--collapsed { grid-template-columns: minmax(0, 1fr) 45px; }
+.mp-body .mp-sidebar.td-side-drawer {
+  position: relative; top: auto; align-self: stretch;
+  max-height: none; overflow: visible;
+}
+.mp-body .mp-sidebar.td-side-drawer--collapsed {
+  height: auto; padding: 10px 6px; align-items: center;
+}
 
 /* Sub-content wrapper — search, the two list tabs, the route page. */
 .mp-sidebar-content {
@@ -2992,7 +3000,7 @@
    above a sidebar that was no longer to the right of anything. The panel is
    built around the row, so the column narrows instead. */
 @media (max-width: 960px) {
-  .mp-body { grid-template-columns: minmax(0, 1fr) clamp(215px, 28%, 300px); }
+  .mp-body.td-side-drawer-layout { grid-template-columns: minmax(0, 1fr) clamp(215px, 28%, 300px); }
 }
 @media (max-width: 560px) {
   .mp-header { padding: 10px; gap: 8px; }
@@ -3000,7 +3008,7 @@
   .mp-header-toolbar { width: 100%; justify-content: flex-end; }
   .mp-map { min-height: 240px; z-index: 0; }
   /* Keep the sidebar in the second grid column on phones too. */
-  .mp-body { grid-template-columns: minmax(0, 1fr) clamp(150px, 38%, 220px); }
+  .mp-body.td-side-drawer-layout { grid-template-columns: minmax(0, 1fr) clamp(150px, 38%, 220px); }
   .mp-sidebar { padding: 8px; }
   .mp-sidebar-content { gap: 14px; }
   .mp-pill, .mp-more-btn, .mp-search-go, .mp-add-btn { min-height: 44px; }
@@ -3025,8 +3033,8 @@
      (see .mp-sidebar-grip), so the touch target question is its WIDTH. On a
      phone it widens to 20px and the column's inner padding follows, instead of
      a 14px line a thumb cannot reliably hit. */
-  .mp-sidebar-grip { width: 20px; }
-  .mp-sidebar { padding-left: 26px; }
+  .mp-sidebar-grip { width: 36px; }
+  .mp-sidebar { padding-left: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3178,8 +3186,16 @@
     background: #0a0f1a !important;
   }
   .mp-body.mp-phone-panel .mp-sidebar-content {
+    display: flex !important;
     overflow: visible !important;
     max-height: none !important;
+  }
+  .mp-body.mp-phone-panel .mp-sidebar-footer { display: flex !important; }
+  .mp-body.mp-phone-panel .mp-sidebar .td-side-drawer__top {
+    flex-direction: row; align-items: center; width: auto;
+  }
+  .mp-body.mp-phone-panel .mp-sidebar .td-side-drawer__title {
+    writing-mode: horizontal-tb; transform: none; font-size: 11px;
   }
   .mp-body.mp-phone-panel .mp-sidebar-grip { display: none !important; }
 }

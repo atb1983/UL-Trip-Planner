@@ -985,15 +985,15 @@ async function runTests() {
   // the presence of the id — the string-level id assertions above passed the
   // whole time the layout was broken.
   var fullHtml = editSlot._innerHTML;
-  var sidebarStack = divOpenStackBefore(fullHtml, '<div class="mp-sidebar"');
+  var sidebarStack = divOpenStackBefore(fullHtml, '<div class="mp-sidebar td-side-drawer');
   t.assert(sidebarStack && sidebarStack.length === 2,
     '#mp-sidebar is a direct .mp-body child (open div depth 2, got '
       + (sidebarStack ? sidebarStack.length : 'null') + ')');
   // The map column must be fully balanced across its own slice (open tag → the
   // sidebar's open tag). A net +1 there IS the unclosed-wrapper bug; the
   // sibling check above is only meaningful together with this one.
-  var mapColSlice = fullHtml.slice(fullHtml.indexOf('<div class="mp-map-col">'),
-    fullHtml.indexOf('<div class="mp-sidebar"'));
+  var mapColSlice = fullHtml.slice(fullHtml.indexOf('<div class="mp-map-col td-side-drawer-main">'),
+    fullHtml.indexOf('<div class="mp-sidebar td-side-drawer'));
   t.assert(divOpenCount(mapColSlice).opens === divOpenCount(mapColSlice).closes,
     '.mp-map-col opens and closes inside its own slice before #mp-sidebar opens (got '
       + divOpenCount(mapColSlice).opens + ' open vs ' + divOpenCount(mapColSlice).closes + ' close)');
@@ -2153,8 +2153,8 @@ async function runTests() {
     'the map body never turns into a column (sidebar always beside the map)');
   t.assert(!/position: absolute; bottom: 0; left: 0; right: 0/.test(mapPanelCss),
     'the sidebar is never pulled out of the flow as a bottom sheet');
-  t.assert(/@media \(max-width: 960px\) \{[\s\S]*?\.mp-body \{ grid-template-columns: minmax\(0, 1fr\) clamp\(215px, 28%, 300px\); \}/.test(mapPanelCss)
-    && /@media \(max-width: 560px\) \{[\s\S]*?\.mp-body \{ grid-template-columns: minmax\(0, 1fr\) clamp\(150px, 38%, 220px\); \}/.test(mapPanelCss),
+  t.assert(/@media \(max-width: 960px\) \{[\s\S]*?\.mp-body\.td-side-drawer-layout \{ grid-template-columns: minmax\(0, 1fr\) clamp\(215px, 28%, 300px\); \}/.test(mapPanelCss)
+    && /@media \(max-width: 560px\) \{[\s\S]*?\.mp-body\.td-side-drawer-layout \{ grid-template-columns: minmax\(0, 1fr\) clamp\(150px, 38%, 220px\); \}/.test(mapPanelCss),
     'the narrow blocks only narrow the sidebar grid column');
   t.assert(/\.mp-body\.mp-body--collapsed \{ grid-template-columns: minmax\(0, 1fr\) 45px; \}/.test(mapPanelCss),
     'the rail width comes from that one body class, not per-breakpoint copies');
@@ -7236,8 +7236,9 @@ async function runTests() {
   var toggleBtn = collapsedFixture.slot._els['#mp-sidebar-toggle'];
   var applierStart = mpBootSrc.indexOf('function _setSidebarCollapsed(');
   var applier = mpBootSrc.slice(applierStart, mpBootSrc.indexOf('\n  }\n', applierStart));
-  t.assert(/class="mp-body"[^>]*>/.test(collapsedHtml) && collapsedHtml.indexOf('mp-body--collapsed') === -1,
-    'the sidebar opens EXPANDED by default (no stored preference)');
+  t.assert(/class="mp-body td-side-drawer-layout td-side-drawer-layout--right td-side-drawer-layout--open"/.test(collapsedHtml)
+    && collapsedHtml.indexOf('mp-body--collapsed') === -1,
+    'the sidebar opens EXPANDED by default (no stored preference) in the canonical right-side drawer');
   t.assert(/class="mp-sidebar-grip" id="mp-sidebar-toggle" aria-expanded="true" aria-controls="mp-sidebar-content"/.test(collapsedHtml),
     '...with a real disclosure control on the column edge, expanded');
   // The glyph is CSS-drawn (::before), so the button carries NO text: a glyph
@@ -7280,7 +7281,7 @@ async function runTests() {
   // the sidebar flash expanded and then jump.
   var remembered = makeSidebarWindow({ td_map_sidebar_collapsed: true });
   var rememberedHtml = String(remembered.slot.innerHTML);
-  t.assert(/class="mp-body mp-body--collapsed"/.test(rememberedHtml),
+  t.assert(/class="mp-body td-side-drawer-layout td-side-drawer-layout--right td-side-drawer-layout--collapsed mp-body--collapsed"/.test(rememberedHtml),
     'a stored collapse renders collapsed in the markup itself');
   t.assert(/mp-sidebar-toggle"[^>]*aria-expanded="false"[^>]*aria-label="Expand sidebar"/.test(rememberedHtml),
     '...with the control already pointing the other way');
@@ -7328,14 +7329,14 @@ async function runTests() {
   // phone it widens (and the column's inner padding follows) instead of staying
   // a 14px line a thumb cannot hit. Collapsed it spans the whole 44px rail.
   t.assert(stopCss.split('@media').some(function (b) {
-    return b.indexOf('(max-width: 560px)') !== -1 && /\.mp-sidebar-grip \{ width: 20px; \}/.test(b)
-      && /\.mp-sidebar \{ padding-left: 26px; \}/.test(b);
-  }), 'on a phone the grip widens and the column pads clear of it');
-  t.assert(/\.mp-body--collapsed \.mp-sidebar-grip \{\s*\n\s*width: auto; right: 0; min-width: 0;/.test(stopCss),
-    'collapsed, the grip spans the rail it created (one full-height target, not a sliver)');
-  t.assert(/\.mp-sidebar-grip \{[\s\S]{0,200}?position: absolute; top: 0; bottom: 0; left: 0;/.test(stopCss)
-    && /\.mp-sidebar \{[\s\S]{0,600}?padding: 10px 10px 10px 20px;/.test(stopCss),
-    'the grip owns the column\u2019s inner edge, full height, and the content is padded clear of it');
+    return b.indexOf('(max-width: 560px)') !== -1 && /\.mp-sidebar-grip \{ width: 36px; \}/.test(b)
+      && /\.mp-sidebar \{ padding-left: 8px; \}/.test(b);
+  }), 'on a phone the grip keeps its touch size and the column pads evenly');
+  t.assert(/\.mp-body--collapsed \.mp-sidebar-grip \{[\s\S]{0,80}?color: var\(--accent/.test(stopCss),
+    'collapsed, the grip remains the canonical rail action');
+  t.assert(/\.mp-sidebar-grip \{[\s\S]{0,220}?position: relative;[\s\S]{0,120}?width: 36px;/.test(stopCss)
+    && /\.mp-sidebar \{[\s\S]{0,600}?padding: 10px 10px 10px 10px;/.test(stopCss),
+    'the grip is the canonical top action and the content pads evenly');
   t.assert(/\.mp-body--collapsed \.mp-sidebar-grip::before \{ content: '\\2039'; \}/.test(stopCss)
     && /\.mp-sidebar-grip::before \{ content: '\\203A'; \}/.test(stopCss),
     'both directions are drawn in CSS (› expanded, ‹ collapsed) \u2014 one control, two states');
@@ -8456,7 +8457,7 @@ async function runTests() {
   var viewerHtml = String(viewerFx.slot.innerHTML);
 
   // (1) Folded by default, and the rail's grip is what unfolds it.
-  t.assert(/class="mp-body mp-body--collapsed"/.test(viewerHtml),
+  t.assert(/class="mp-body td-side-drawer-layout td-side-drawer-layout--right td-side-drawer-layout--collapsed mp-body--collapsed"/.test(viewerHtml),
     'a viewer opens with the sidebar FOLDED to its rail (the map gets the width)');
   t.assert(/mp-sidebar-toggle"[^>]*aria-expanded="false"[^>]*aria-label="Expand sidebar"/.test(viewerHtml),
     '...with the grip already pointing the way out');
@@ -8487,7 +8488,7 @@ async function runTests() {
   t.assert(String(viewerStoredOpen.slot.innerHTML).indexOf('mp-body--collapsed') === -1,
     'a stored EXPANSION keeps a viewer open (the default never overrides a real choice)');
   var viewerStoredShut = makeSidebarWindow({ td_map_sidebar_collapsed: true }, { newRoute: true, waypoints: [] });
-  t.assert(/class="mp-body mp-body--collapsed"/.test(String(viewerStoredShut.slot.innerHTML)),
+  t.assert(/class="mp-body td-side-drawer-layout td-side-drawer-layout--right td-side-drawer-layout--collapsed mp-body--collapsed"/.test(String(viewerStoredShut.slot.innerHTML)),
     '...and a stored collapse still folds an editor');
 
   // (2) The Stops tab is the ROUTE's list: no route, no Stops — and with one

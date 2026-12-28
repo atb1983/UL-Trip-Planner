@@ -3159,6 +3159,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.journal.route.lowPoint': 'Lowest point',
     'widget.journal.closeEditJournal': 'Close edit journal',
     'widget.journal.tripJournalCompanion': 'Trip Journal Companion',
+    'widget.journal.collapseCompanion': 'Collapse Trip Journal Companion',
+    'widget.journal.expandCompanion': 'Expand Trip Journal Companion',
+    'widget.journal.companionTab': 'Companion',
     'widget.journal.editJournal': 'Edit Journal',
     'widget.journal.editsSaveInstantly': 'Edits save to your journal instantly.',
     'widget.journal.copyToClipboard': 'Copy to Clipboard',
@@ -8625,6 +8628,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // visual is a rotated chevron, which says nothing to a screen reader).
     'panel.map.collapseSidebar': 'Collapse sidebar',
     'panel.map.expandSidebar': 'Expand sidebar',
+    'panel.map.sidebarTitle': 'Map',
     // The Route Details page's own toggle over what the MAP draws. The label is
     // the button's constant name (it is an aria-pressed toggle, so the press
     // states the state); the two action strings are the tooltip for each state.
@@ -17601,6 +17605,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.journal.route.lowPoint': 'Punto más bajo',
     'widget.journal.closeEditJournal': 'Cerrar edición del diario',
     'widget.journal.tripJournalCompanion': 'Compañero del diario de viaje',
+    'widget.journal.collapseCompanion': 'Contraer compañero del diario de viaje',
+    'widget.journal.expandCompanion': 'Expandir compañero del diario de viaje',
+    'widget.journal.companionTab': 'Compañero',
     'widget.journal.editJournal': 'Editar diario',
     'widget.journal.editsSaveInstantly': 'Los cambios se guardan en tu diario al instante.',
     'widget.journal.copyToClipboard': 'Copiar al portapapeles',
@@ -22497,6 +22504,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.tile.terrain': 'Relieve',
     'panel.map.collapseSidebar': 'Contraer barra lateral',
     'panel.map.expandSidebar': 'Expandir barra lateral',
+    'panel.map.sidebarTitle': 'Mapa',
     'panel.map.stepsOnMap': 'Pasos en el mapa',
     'panel.map.showStepsOnMap': 'Mostrar los pasos numerados en el mapa',
     'panel.map.hideStepsOnMap': 'Ocultar los pasos numerados en el mapa',

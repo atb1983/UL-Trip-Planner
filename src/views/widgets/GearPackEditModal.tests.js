@@ -2065,10 +2065,11 @@ context.document = oldDocument;
    tab when it is gone, with the choice persisted per reader. These assertions
    press the controls, so a stylesheet that hides the column without a way back
    (or a button with no listener) fails here. */
-assert(styleNode.textContent.indexOf('.gp-em--side-collapsed .gp-em-side{display:none;}') !== -1,
-  'collapsed state removes the breakdown column');
-assert(styleNode.textContent.indexOf('.gp-em--side-collapsed .gp-em-body{grid-template-columns:minmax(0,1fr);}') !== -1,
-  'and hands the stage the width the empty track would waste');
+assert(styleNode.textContent.indexOf('.gp-em-body.td-side-drawer-layout--right') !== -1,
+  'the breakdown uses the canonical right-side SideDrawer layout');
+assert(modalSrc.indexOf('gp-em-body td-side-drawer-layout td-side-drawer-layout--right') !== -1
+  && modalSrc.indexOf('gp-em-side td-side-drawer') !== -1,
+  'the breakdown column is the shared SideDrawer component');
 assert(styleNode.textContent.indexOf('.gp-em-side-expand[hidden]{display:none;}') !== -1,
   'the expand tab keeps the JS-driven hidden authoritative');
 assert(styleNode.textContent.indexOf('.gp-em[data-gp-em-mode="packmap"] .gp-em-side-expand') !== -1,

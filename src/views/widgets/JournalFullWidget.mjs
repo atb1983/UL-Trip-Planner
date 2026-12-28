@@ -4874,17 +4874,81 @@ function _injectJeModalCss() {
     '.je-em-close{margin:0;width:auto;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
     '.je-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} ' +
     '.je-em-close:focus-visible,.je-em-done:focus-visible{outline:2px solid var(--success,#10b981);outline-offset:2px;} ' +
-    '.je-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px;overflow:hidden;} ' +
+    '.je-em-body{flex:1;min-height:0;padding:18px 22px;overflow:hidden;--td-side-drawer-width-min:360px;--td-side-drawer-width-max:360px;--td-side-drawer-rail-width:54px;} ' +
+    '@media (min-width:901px){.je-em-body.td-side-drawer-layout--right{display:grid;grid-template-columns:minmax(0,1fr) var(--td-side-drawer-width-max,360px);gap:18px;align-items:stretch;}.je-em-body.td-side-drawer-layout--right.td-side-drawer-layout--collapsed{grid-template-columns:minmax(0,1fr) var(--td-side-drawer-rail-width,54px);}.je-em-body .td-side-drawer-main{grid-column:1;grid-row:1;}.je-em-body .je-em-side{grid-column:2;grid-row:1;position:static;top:auto;max-height:none;overflow:auto;align-self:stretch;}.je-em-body .je-em-side.td-side-drawer--collapsed{height:auto;}.je-em-body.td-side-drawer-layout--collapsed .je-em-side .td-side-drawer__top{flex-direction:column;align-items:center;gap:8px;width:100%;}.je-em-body.td-side-drawer-layout--collapsed .je-em-side .td-side-drawer__actions{flex-direction:column;}.je-em-body.td-side-drawer-layout--collapsed .je-em-side .td-side-drawer__title{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;line-height:1.1;letter-spacing:0.4px;white-space:nowrap;}} ' +
     '.je-em-main{min-height:0;overflow:auto;border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:14px;} ' +
     '.je-em-side{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;} ' +
+    '.je-em-side .td-side-drawer__top{padding:2px 2px 10px;border-bottom:1px solid rgba(255,255,255,0.10);} ' +
+    '.je-em-side .td-side-drawer__title{font-family:Sora,sans-serif;font-size:12px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:var(--text-primary,#f8fafc);} ' +
+    '.je-em-side .td-side-drawer__body{display:flex;flex-direction:column;gap:14px;min-width:0;} ' +
+    '.je-em-side-collapse,.je-em-side-expand{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-width:32px;min-height:32px;margin:0;padding:0;border:1px solid rgba(255,255,255,0.14);border-radius:8px;background:rgba(255,255,255,0.05);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:14px;font-weight:700;line-height:1;cursor:pointer;} ' +
+    '.je-em-side-expand{gap:4px;width:auto;padding:0 10px;font-size:11px;} ' +
+    '.je-em-side-collapse[hidden],.je-em-side-expand[hidden]{display:none;} ' +
+    '.je-em-side-collapse:focus-visible,.je-em-side-expand:focus-visible{outline:2px solid var(--success,#10b981);outline-offset:2px;} ' +
     '.je-em-side-card{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:14px;} ' +
     '.je-em-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
     '.je-em-foot-actions{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;} ' +
     '.je-em-foot .je-em-hint{font-size:12px;color:var(--text-tertiary,#94a3b8);margin-left:auto;margin-right:auto;} ' +
     '.je-em-done{margin:0;width:auto;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(16,185,129,0.55);background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-family:Sora,sans-serif;font-weight:850;font-size:11.5px;letter-spacing:0.5px;text-transform:uppercase;border-radius:11px;padding:11px 20px;cursor:pointer;box-shadow:0 0 18px rgba(16,185,129,0.3);transition:all .18s ease;} ' +
     '.je-em-done:hover{transform:translateY(-1px);box-shadow:0 0 24px rgba(16,185,129,0.5);} ' +
-    '@media (max-width:900px){.je-em-body{grid-template-columns:1fr;overflow:auto;}.je-em-side{overflow:visible;}.je-em-head-note{display:none;}.je-em-foot{flex-wrap:wrap;justify-content:center;}.je-em-foot-actions{justify-content:center;}.je-em-foot .je-em-hint{order:3;width:100%;text-align:center;margin:0;}.je-em-done{margin-left:0;}} ';
+    '@media (max-width:900px){.je-em-body{display:flex;flex-direction:column;overflow:auto;}.je-em-side{overflow:visible;}.je-em-head-note{display:none;}.je-em-foot{flex-wrap:wrap;justify-content:center;}.je-em-foot-actions{justify-content:center;}.je-em-foot .je-em-hint{order:3;width:100%;text-align:center;margin:0;}.je-em-done{margin-left:0;}} ';
   try { document.head.appendChild(style); } catch (_) {}
+}
+
+var JE_SIDE_COLLAPSED_KEY = 'td_je_side_collapsed';
+
+function _jeReadSideCollapsed() {
+  try {
+    if (typeof window !== 'undefined' && window.SideDrawer && typeof window.SideDrawer.readState === 'function') {
+      return !!window.SideDrawer.readState({ storage: window.localStorage, collapsedKey: JE_SIDE_COLLAPSED_KEY, defaultCollapsed: false }).collapsed;
+    }
+    var raw = window.localStorage ? window.localStorage.getItem(JE_SIDE_COLLAPSED_KEY) : null;
+    return raw === '1' || raw === 'true';
+  } catch (_) { return false; }
+}
+
+function _jeWriteSideCollapsed(collapsed) {
+  try {
+    if (typeof window !== 'undefined' && window.SideDrawer && typeof window.SideDrawer.writeState === 'function') {
+      window.SideDrawer.writeState({ storage: window.localStorage, collapsedKey: JE_SIDE_COLLAPSED_KEY }, { collapsed: !!collapsed, autoHide: false });
+      return;
+    }
+    if (window.localStorage) window.localStorage.setItem(JE_SIDE_COLLAPSED_KEY, collapsed ? '1' : '0');
+  } catch (_) { /* storage unavailable: the current modal state still changed */ }
+}
+
+function _applyJeSideDrawer(ov, collapsed) {
+  if (!ov || !ov.querySelector) return;
+  try {
+    var layout = ov.querySelector('.je-em-body');
+    if (layout && layout.classList) {
+      if (typeof layout.classList.toggle === 'function') {
+        layout.classList.toggle('td-side-drawer-layout--collapsed', collapsed);
+        layout.classList.toggle('td-side-drawer-layout--open', !collapsed);
+      } else if (collapsed) {
+        layout.classList.remove('td-side-drawer-layout--open');
+        layout.classList.add('td-side-drawer-layout--collapsed');
+      } else {
+        layout.classList.remove('td-side-drawer-layout--collapsed');
+        layout.classList.add('td-side-drawer-layout--open');
+      }
+    }
+    var drawer = ov.querySelector('.je-em-side');
+    if (drawer && drawer.classList) {
+      if (typeof drawer.classList.toggle === 'function') drawer.classList.toggle('td-side-drawer--collapsed', collapsed);
+      else if (collapsed) drawer.classList.add('td-side-drawer--collapsed');
+      else drawer.classList.remove('td-side-drawer--collapsed');
+    }
+    var body = ov.querySelector('#je-em-side-body');
+    if (body) body.hidden = !!collapsed;
+    var collapseBtn = ov.querySelector('[data-je-em-side-collapse]');
+    if (collapseBtn) {
+      collapseBtn.hidden = !!collapsed;
+      collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    }
+    var expandBtn = ov.querySelector('[data-je-em-side-expand]');
+    if (expandBtn) expandBtn.hidden = !collapsed;
+  } catch (_) { /* best-effort chrome */ }
 }
 
 function _refreshJeModalCompanion(ov, activeDay, trip) {
@@ -4980,10 +5044,19 @@ function _openJournalEditModal(slotEl, props, opener) {
       '<div class="je-em-head-note">' + _esc(_jft('widget.journal.editsSaveInstantly', 'Edits save to your journal instantly.')) + '</div>' +
       '<button type="button" class="je-em-close" data-je-em-close aria-label="' + _esc(_jft('widget.journal.closeEditJournal', 'Close edit journal')) + '"><span aria-hidden="true">' + _jfI('svgX', '✕') + '</span></button>' +
     '</div>' +
-    '<div class="je-em-body">' +
-      '<div class="je-em-main" data-je-em-main></div>' +
-      '<aside class="je-em-side" aria-label="' + _esc(_jft('widget.journal.tripJournalCompanion', 'Trip Journal Companion')) + '">' +
-        '<div class="je-em-side-card" data-je-em-side></div>' +
+    '<div class="je-em-body td-side-drawer-layout td-side-drawer-layout--right td-side-drawer-layout--open">' +
+      '<div class="je-em-main td-side-drawer-main" data-je-em-main></div>' +
+      '<aside class="je-em-side td-side-drawer" aria-label="' + _esc(_jft('widget.journal.tripJournalCompanion', 'Trip Journal Companion')) + '">' +
+        '<div class="td-side-drawer__top">' +
+          '<div class="td-side-drawer__title-wrap"><span class="td-side-drawer__title">' + _esc(_jft('widget.journal.tripJournalCompanion', 'Trip Journal Companion')) + '</span></div>' +
+          '<div class="td-side-drawer__actions">' +
+            '<button type="button" class="je-em-side-collapse" data-je-em-side-collapse data-td-side-drawer="collapse" aria-expanded="true" aria-controls="je-em-side-body" aria-label="' + _esc(_jft('widget.journal.collapseCompanion', 'Collapse Trip Journal Companion')) + '" title="' + _esc(_jft('widget.journal.collapseCompanion', 'Collapse Trip Journal Companion')) + '">\u203A</button>' +
+            '<button type="button" class="je-em-side-expand" data-je-em-side-expand data-td-side-drawer="expand" aria-controls="je-em-side-body" aria-label="' + _esc(_jft('widget.journal.expandCompanion', 'Expand Trip Journal Companion')) + '" title="' + _esc(_jft('widget.journal.expandCompanion', 'Expand Trip Journal Companion')) + '" hidden>\u2039 <span>' + _esc(_jft('widget.journal.companionTab', 'Companion')) + '</span></button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="td-side-drawer__body" id="je-em-side-body">' +
+          '<div class="je-em-side-card" data-je-em-side></div>' +
+        '</div>' +
       '</aside>' +
     '</div>' +
     '<footer class="je-em-foot">' +
@@ -4997,6 +5070,7 @@ function _openJournalEditModal(slotEl, props, opener) {
   try { document.body.appendChild(ov); } catch (_) { return; }
   _jeModalEl = ov;
   _jeModalOwner = slotEl || null;
+  _applyJeSideDrawer(ov, _jeReadSideCollapsed());
 
   var activeDay = (props && props.activeDay) || undefined;
   // The record this modal describes, when the caller holds one. It is the
@@ -5059,6 +5133,15 @@ function _openJournalEditModal(slotEl, props, opener) {
     if (e.target.closest && e.target.closest('[data-je-em-close]')) { e.stopPropagation(); _closeJournalEditModal(slotEl, props, restoreFocus); return; }
     if (e.target.classList && e.target.classList.contains('je-em')) { _closeJournalEditModal(slotEl, props, restoreFocus); return; }
     if (e.target.closest && e.target.closest('[data-je-em-done]')) { e.stopPropagation(); _closeJournalEditModal(slotEl, props, restoreFocus); return; }
+    var sideCollapse = e.target.closest && e.target.closest('[data-je-em-side-collapse]');
+    var sideExpand = e.target.closest && e.target.closest('[data-je-em-side-expand]');
+    if (sideCollapse || sideExpand) {
+      e.stopPropagation();
+      var collapseSide = !!sideCollapse;
+      _applyJeSideDrawer(ov, collapseSide);
+      _jeWriteSideCollapsed(collapseSide);
+      return;
+    }
 
     var copyBtn = e.target.closest && e.target.closest('[data-je-em-action="copy-day-summary"]');
     if (copyBtn) {

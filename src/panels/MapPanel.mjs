@@ -1130,9 +1130,18 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     var root = rootEl || _slotEl;
     if (root && root.querySelector) {
       var body = root.querySelector('.mp-body');
-      if (body && body.classList) body.classList.toggle('mp-body--collapsed', _sidebarCollapsed);
+      if (body && body.classList) {
+        body.classList.toggle('mp-body--collapsed', _sidebarCollapsed);
+        body.classList.toggle('td-side-drawer-layout--collapsed', _sidebarCollapsed);
+        body.classList.toggle('td-side-drawer-layout--open', !_sidebarCollapsed);
+      }
+      var drawer = root.querySelector('#mp-sidebar');
+      if (drawer && drawer.classList) drawer.classList.toggle('td-side-drawer--collapsed', _sidebarCollapsed);
+      var sidebarBody = root.querySelector('#mp-sidebar-content');
+      if (sidebarBody) sidebarBody.hidden = !!_sidebarCollapsed;
       var btn = root.querySelector('#mp-sidebar-toggle');
       if (btn) {
+        if (btn.setAttribute) btn.setAttribute('data-td-side-drawer', _sidebarCollapsed ? 'expand' : 'collapse');
         // The button is the rail's only control once collapsed, so its visual
         // (rotated chevron) and its accessible name both flip with the state —
         // the label says what the press DOES, and aria-expanded says where the
@@ -2809,11 +2818,12 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     // Body (map column + sidebar). The collapsed state is emitted here so the
     // FIRST paint already matches the stored preference — the toggle's own
     // handler flips the class in place afterwards.
-    h += '<div class="mp-body' + (_sidebarCollapsed ? ' mp-body--collapsed' : '') + '">'
+    h += '<div class="mp-body td-side-drawer-layout td-side-drawer-layout--right '
+      + (_sidebarCollapsed ? 'td-side-drawer-layout--collapsed mp-body--collapsed' : 'td-side-drawer-layout--open') + '">'
 
       // Map column — flex-direction: column so the map fills the top and
       // the details panel hugs the bottom of the map area.
-      + '<div class="mp-map-col">'
+      + '<div class="mp-map-col td-side-drawer-main">'
 
       // Map area
       // The accessible name tracks the mode: a read-only drill-in and an
@@ -2850,7 +2860,13 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       + '</div>' // .mp-map-col
 
       // Sidebar
-      + '<div class="mp-sidebar" id="mp-sidebar">'
+      + '<div class="mp-sidebar td-side-drawer' + (_sidebarCollapsed ? ' td-side-drawer--collapsed' : '') + '" id="mp-sidebar">'
+      // Canonical SideDrawer top row: title + collapse action. The existing
+      // grip id/attributes stay so the map's DOM-only state applier keeps
+      // working without rebuilding Leaflet.
+      + '<div class="td-side-drawer__top mp-sidebar-top">'
+      + '<div class="td-side-drawer__title-wrap"><span class="td-side-drawer__title">' + _escM(_t('panel.map.sidebarTitle', 'Map')) + '</span></div>'
+      + '<div class="td-side-drawer__actions">'
       // Collapse grip (user request): a slim VERTICAL bar on the sidebar's inner
       // edge, in the same control family as the Saved Routes rail grip
       // (.sr-sidebar-toggle) so a collapsing column looks the same wherever the
@@ -2862,8 +2878,11 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       // name is the aria-label below, which the panel swaps with the state.
       + '<button type="button" class="mp-sidebar-grip" id="mp-sidebar-toggle" aria-expanded="' + (_sidebarCollapsed ? 'false' : 'true') + '" aria-controls="mp-sidebar-content" aria-label="'
       + _escM(_sidebarCollapsed ? _t('panel.map.expandSidebar', 'Expand sidebar') : _t('panel.map.collapseSidebar', 'Collapse sidebar')) + '" title="'
-      + _escM(_sidebarCollapsed ? _t('panel.map.expandSidebar', 'Expand sidebar') : _t('panel.map.collapseSidebar', 'Collapse sidebar')) + '"></button>'
-      + '<div class="mp-sidebar-content" id="mp-sidebar-content">'
+      + _escM(_sidebarCollapsed ? _t('panel.map.expandSidebar', 'Expand sidebar') : _t('panel.map.collapseSidebar', 'Collapse sidebar')) + '"'
+      + ' data-td-side-drawer="' + (_sidebarCollapsed ? 'expand' : 'collapse') + '"></button>'
+      + '</div>'
+      + '</div>'
+      + '<div class="mp-sidebar-content td-side-drawer__body" id="mp-sidebar-content">'
 
       // ── Normal view (search + the two list tabs) ──
       // Wrapped so the calculated-route PAGE can replace it wholesale: the page

@@ -24,7 +24,7 @@
  *
  * Component contract:
  *   window.SideDrawer = {
- *     layoutClass({ open, collapsed, autoHide }) → string
+ *     layoutClass({ open, collapsed, autoHide, right }) → string
  *     drawerClass({ enter, collapsed })           → string
  *     readState({ storage, collapsedKey, autoHideKey,
  *                 defaultCollapsed, defaultAutoHide }) → { collapsed, autoHide }
@@ -35,7 +35,8 @@
  *
  * Behavior:
  *   - Narrow screens keep DOM order (drawer above main content).
- *   - ≥1100px pins the drawer to a sticky right column.
+ *   - ≥1100px pins the drawer to a sticky left column by default, or a
+ *     sticky right column when `right: true` is set.
  *   - Collapsed and auto-hidden rails fill the available viewport height.
  *   - Auto-hidden rail shows only the reveal arrow until hover or focus
  *     inside the header/body.
@@ -52,6 +53,7 @@
     o = o || {};
     var open = !!o.open;
     var cls = 'td-side-drawer-layout';
+    if (o.right || o.side === 'right') cls += ' td-side-drawer-layout--right';
     if (open) {
       cls += o.collapsed ? ' td-side-drawer-layout--collapsed' : ' td-side-drawer-layout--open';
       if (o.autoHide) cls += ' td-side-drawer-layout--autohide';

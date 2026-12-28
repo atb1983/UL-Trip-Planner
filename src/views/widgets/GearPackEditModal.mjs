@@ -408,7 +408,8 @@ function injectGearPackEditModalStyles(doc) {
        button is indistinguishable from a broken one. */
     '.gp-em-close{ position:relative; z-index:3; order:3; font-family:inherit;margin:0;width:auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
     '.gp-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} .gp-em-close:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
-    '.gp-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-content:start;} ' +
+    '.gp-em-body{flex:1;min-height:0;padding:18px 22px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;--td-side-drawer-width-min:360px;--td-side-drawer-width-max:360px;--td-side-drawer-rail-width:54px;} ' +
+    '@media (min-width:901px){.gp-em-body.td-side-drawer-layout--right{display:grid;grid-template-columns:minmax(0,1fr) var(--td-side-drawer-width-max,360px);gap:18px;align-items:start;}.gp-em-body.td-side-drawer-layout--right.td-side-drawer-layout--collapsed{grid-template-columns:minmax(0,1fr) var(--td-side-drawer-rail-width,54px);}.gp-em-body .td-side-drawer-main{grid-column:1;grid-row:1;}.gp-em-body .gp-em-side{grid-column:2;grid-row:1;position:static;top:auto;max-height:none;overflow:visible;align-self:start;}.gp-em-body .gp-em-side.td-side-drawer--collapsed{height:auto;min-height:120px;}.gp-em-body.td-side-drawer-layout--collapsed .gp-em-side .td-side-drawer__top{flex-direction:column;align-items:center;gap:8px;width:100%;}.gp-em-body.td-side-drawer-layout--collapsed .gp-em-side .td-side-drawer__actions{flex-direction:column;}.gp-em-body.td-side-drawer-layout--collapsed .gp-em-side .td-side-drawer__title{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;line-height:1.1;letter-spacing:0.4px;white-space:nowrap;}} ' +
     // Ghost debug disclosure (GearPackWidget `_gpGhostDebugNode`): a reconciliation
     // surface with 32px+ summary hit area, never a pack control.
     '.gp-ghost-debug{margin:10px 4px 4px;border-top:1px dashed rgba(255,255,255,0.14);padding-top:8px;font-size:11px;color:var(--text-tertiary,#94a3b8);} ' +
@@ -437,34 +438,19 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-main .pack-summary-modal{position:static;width:auto;max-width:none;height:auto;max-height:none;overflow:visible;border:0;border-radius:0;box-shadow:none;background:transparent;animation:none;} ' +
     '.gp-em-main .pack-summary-modal .summary-modal-body{overflow:visible;max-height:none;flex:0 1 auto;padding:12px 4px;} ' +
     '.gp-em-load-error{margin:12px;padding:14px;border:1px solid rgba(248,113,113,0.45);border-radius:10px;background:rgba(239,68,68,0.10);color:#fecaca;font-size:12px;line-height:1.5;} ' +
-    '.gp-em-side{position:relative;display:flex;flex-direction:column;gap:14px;} ' +
-    // ── Sidebar collapse (user request: make `.gp-em-side` collapsible,
-    // mirroring the Active Trip sidebar). The chevron is a circular tab pinned
-    // to the column's left edge, half of it hanging over the gap so it overlays
-    // the first card's corner (user request: move it out of the flow, left of
-    // `#gp-em-side`). It is out of flow on purpose — it must not push the cards
-    // down — and the transparent `::after` grows the 36px disc to the 44px
-    // target, the extra ring landing mostly in the gap and the card's
-    // upper-left corner. Collapsed: the side leaves the grid, the main stage
-    // takes the full width, and a right-edge tab (the same shape as
-    // `.at-side-expand-tab`) brings it back.
-    /* The SAME chevron the Active Trip sidebar wears (`.at-side-collapse-btn`):
-       a 28px rounded-square chip pinned half outside the panel's left edge,
-       not the old 36px dark circle — the two collapse controls sit on screens
-       one click apart, so they are one control with one look (user request).
-       The `::after` keeps the 44px touch target while the visual stays 28px. */
-    '.gp-em-side-collapse{position:absolute;left:-14px;top:10px;z-index:3;width:28px;height:28px;min-width:28px;min-height:28px;margin:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,0.12);border-radius:8px;background:rgba(24,33,54,0.85);backdrop-filter:blur(8px);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:14px;font-weight:700;line-height:1;cursor:pointer;transition:background 0.15s,color 0.15s;} ' +
-    '.gp-em-side-collapse::after{content:"";position:absolute;left:-8px;right:-8px;top:-8px;bottom:-8px;} ' +
+    '.gp-em-side{display:flex;flex-direction:column;gap:14px;} ' +
+    // Canonical right-side SideDrawer skin. The shared component owns the
+    // drawer grid, collapse rail, vertical title and body disclosure.
+    '.gp-em-side .td-side-drawer__top{padding:2px 2px 10px;border-bottom:1px solid rgba(255,255,255,0.10);} ' +
+    '.gp-em-side .td-side-drawer__title{font-family:Sora,sans-serif;font-size:12px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:var(--text-primary,#f8fafc);} ' +
+    '.gp-em-side .td-side-drawer__body{display:flex;flex-direction:column;gap:14px;min-width:0;} ' +
+    '.gp-em-side-collapse,.gp-em-side-expand{position:relative;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-width:32px;min-height:32px;margin:0;padding:0;border:1px solid rgba(255,255,255,0.12);border-radius:8px;background:rgba(24,33,54,0.85);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:14px;font-weight:700;line-height:1;cursor:pointer;transition:background 0.15s,color 0.15s;} ' +
+    '.gp-em-side-expand{gap:4px;width:auto;padding:0 10px;font-size:11px;} ' +
+    '.gp-em-side-collapse::after,.gp-em-side-expand::after{content:"";position:absolute;inset:-6px;} ' +
     '.gp-em-side-collapse-arrow,.gp-em-side-expand-arrow{display:inline-block;line-height:1;} ' +
-    '.gp-em-side-collapse:hover{background:rgba(24,33,54,0.95);color:var(--text-primary,#f8fafc);} ' +
-    '.gp-em-side-collapse:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
-    '.gp-em--side-collapsed .gp-em-body{grid-template-columns:minmax(0,1fr);} ' +
-    '.gp-em--side-collapsed .gp-em-side{display:none;} ' +
-    '.gp-em-side-expand{position:fixed;top:calc(50% - 22px);right:0;display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto;margin:0;min-height:44px;padding:0 12px;border:1px solid rgba(255,255,255,0.12);border-right:0;border-radius:8px 0 0 8px;background:rgba(15,23,42,0.95);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:11px;font-weight:700;letter-spacing:0.5px;cursor:pointer;z-index:5;white-space:nowrap;} ' +
-    '.gp-em-side-expand:hover{background:rgba(30,41,59,0.98);color:var(--text-primary,#f8fafc);} ' +
-    '.gp-em-side-expand:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
-    // The button sets its own display, so the JS-driven `hidden` needs an
-    // equally authoritative rule (same trap as the AT tab).
+    '.gp-em-side-collapse:hover,.gp-em-side-expand:hover{background:rgba(30,41,59,0.98);color:var(--text-primary,#f8fafc);} ' +
+    '.gp-em-side-collapse:focus-visible,.gp-em-side-expand:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
+    '.gp-em--side-collapsed .gp-em-side-collapse{display:none;} ' +
     '.gp-em-side-expand[hidden]{display:none;} ' +
     // How to Pack and Summary do not show a side column at all, so their
     // expand tab must not appear either — it would open nothing.
@@ -2943,21 +2929,28 @@ function createGearPackEditModalController(adapter) {
         '</div>' +
         '<button type="button" class="gp-em-close" data-gp-em-close aria-label="' + escapeHtml(copy.closeLabel || _mt('widget.gearpack.modal.close', 'Close edit pack')) + '">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg>' + '</button>' +
       '</div>' +
-      '<div class="gp-em-body">' +
-        '<div class="gp-em-main" data-gp-em-main></div>' +
-        '<aside class="gp-em-side" id="gp-em-side" aria-label="' + escapeHtml(copy.breakdownLabel || _mt('widget.gearpack.modal.breakdown', 'Pack breakdown')) + '">' +
-          '<button type="button" class="gp-em-side-collapse" data-gp-em-side-collapse aria-expanded="true"'
-            + ' aria-controls="gp-em-side" aria-label="' + escapeHtml(sideCollapseLabel) + '"'
-            + ' title="' + escapeHtml(sideCollapseLabel) + '">'
-            + '<span class="gp-em-side-collapse-arrow" aria-hidden="true">\u203A</span>'
-          + '</button>' +
-          '<div data-gp-em-weight></div><div data-gp-em-dwc></div><div data-gp-em-advisory></div><div data-gp-em-advice></div>' +
+      '<div class="gp-em-body td-side-drawer-layout td-side-drawer-layout--right td-side-drawer-layout--open">' +
+        '<div class="gp-em-main td-side-drawer-main" data-gp-em-main></div>' +
+        '<aside class="gp-em-side td-side-drawer" id="gp-em-side" aria-label="' + escapeHtml(copy.breakdownLabel || _mt('widget.gearpack.modal.breakdown', 'Pack breakdown')) + '">' +
+          '<div class="td-side-drawer__top">' +
+            '<div class="td-side-drawer__title-wrap"><span class="td-side-drawer__title">' + escapeHtml(copy.breakdownLabel || _mt('widget.gearpack.modal.breakdown', 'Pack breakdown')) + '</span></div>' +
+            '<div class="td-side-drawer__actions">' +
+              '<button type="button" class="gp-em-side-collapse" data-gp-em-side-collapse data-td-side-drawer="collapse" aria-expanded="true"'
+                + ' aria-controls="gp-em-side" aria-label="' + escapeHtml(sideCollapseLabel) + '"'
+                + ' title="' + escapeHtml(sideCollapseLabel) + '">'
+                + '<span class="gp-em-side-collapse-arrow" aria-hidden="true">\u203A</span>'
+              + '</button>' +
+              '<button type="button" class="gp-em-side-expand td-side-drawer__reveal" data-gp-em-side-expand data-td-side-drawer="expand" aria-controls="gp-em-side"'
+                + ' aria-label="' + escapeHtml(sideExpandLabel) + '" title="' + escapeHtml(sideExpandLabel) + '" hidden>'
+                + '<span class="gp-em-side-expand-arrow" aria-hidden="true">\u2039</span>'
+                + ' <span>' + escapeHtml(sideTabLabel) + '</span>'
+              + '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="td-side-drawer__body" id="gp-em-side-body">' +
+            '<div data-gp-em-weight></div><div data-gp-em-dwc></div><div data-gp-em-advisory></div><div data-gp-em-advice></div>' +
+          '</div>' +
         '</aside>' +
-        '<button type="button" class="gp-em-side-expand" data-gp-em-side-expand aria-controls="gp-em-side"'
-          + ' aria-label="' + escapeHtml(sideExpandLabel) + '" title="' + escapeHtml(sideExpandLabel) + '" hidden>'
-          + '<span class="gp-em-side-expand-arrow" aria-hidden="true">\u2039</span>'
-          + ' <span>' + escapeHtml(sideTabLabel) + '</span>'
-        + '</button>' +
       '</div>' +
       '<footer class="gp-em-foot"></footer>';
     try { document.body.appendChild(element); } catch (_) { return false; }
@@ -2974,6 +2967,17 @@ function createGearPackEditModalController(adapter) {
           if (collapsed) element.classList.add('gp-em--side-collapsed');
           else element.classList.remove('gp-em--side-collapsed');
         }
+        var layout = element.querySelector ? element.querySelector('.gp-em-body') : null;
+        if (layout && layout.classList && typeof layout.classList.toggle === 'function') {
+          layout.classList.toggle('td-side-drawer-layout--collapsed', collapsed);
+          layout.classList.toggle('td-side-drawer-layout--open', !collapsed);
+        }
+        var drawer = element.querySelector ? element.querySelector('#gp-em-side') : null;
+        if (drawer && drawer.classList && typeof drawer.classList.toggle === 'function') {
+          drawer.classList.toggle('td-side-drawer--collapsed', collapsed);
+        }
+        var drawerBody = element.querySelector ? element.querySelector('#gp-em-side-body') : null;
+        if (drawerBody) drawerBody.hidden = !!collapsed;
         var collapseBtn = element.querySelector ? element.querySelector('[data-gp-em-side-collapse]') : null;
         var expandBtn = element.querySelector ? element.querySelector('[data-gp-em-side-expand]') : null;
         if (collapseBtn) collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');

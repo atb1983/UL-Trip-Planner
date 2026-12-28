@@ -110,6 +110,26 @@
     max-height: calc(100vh - 96px);
     overflow-y: auto;
   }
+  /* Right-side variant: main content first, drawer pinned to the right.
+     The canonical class contract stays the same; only placement flips. */
+  .td-side-drawer-layout--right.td-side-drawer-layout--open {
+    grid-template-columns: minmax(0, 1fr) minmax(var(--td-side-drawer-width-min, 280px), var(--td-side-drawer-width-max, 340px));
+  }
+  .td-side-drawer-layout--right.td-side-drawer-layout--collapsed,
+  .td-side-drawer-layout--right.td-side-drawer-layout--autohide {
+    grid-template-columns: minmax(0, 1fr) var(--td-side-drawer-rail-width, 54px);
+  }
+  .td-side-drawer-layout--right.td-side-drawer-layout--open.td-side-drawer-layout--autohide:has(.td-side-drawer:hover),
+  .td-side-drawer-layout--right.td-side-drawer-layout--open.td-side-drawer-layout--autohide:has(.td-side-drawer__top :focus),
+  .td-side-drawer-layout--right.td-side-drawer-layout--open.td-side-drawer-layout--autohide:has(.td-side-drawer__body :focus) {
+    grid-template-columns: minmax(0, 1fr) minmax(var(--td-side-drawer-width-min, 280px), var(--td-side-drawer-width-max, 340px));
+  }
+  .td-side-drawer-layout--right .td-side-drawer-main {
+    grid-column: 1;
+  }
+  .td-side-drawer-layout--right .td-side-drawer {
+    grid-column: 2;
+  }
   /* Collapsed rail — the same narrow sidebar language as the main rail.
      It fills the available viewport height instead of shrinking to its top
      controls. */

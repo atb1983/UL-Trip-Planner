@@ -25,6 +25,8 @@ test('SideDrawer class builders cover open, collapsed, auto-hide, off and enter 
     'td-side-drawer-layout td-side-drawer-layout--collapsed');
   assert.equal(SD.layoutClass({ open: true, collapsed: false, autoHide: true }),
     'td-side-drawer-layout td-side-drawer-layout--open td-side-drawer-layout--autohide');
+  assert.equal(SD.layoutClass({ open: true, collapsed: false, autoHide: false, right: true }),
+    'td-side-drawer-layout td-side-drawer-layout--right td-side-drawer-layout--open');
   assert.equal(SD.layoutClass({ open: false, collapsed: false, autoHide: true }),
     'td-side-drawer-layout td-side-drawer-layout--off');
   assert.equal(SD.drawerClass({ enter: true, collapsed: true }),
@@ -83,6 +85,9 @@ test('SideDrawer CSS owns the desktop grid, rail, hover/focus reveal and reduced
   assert.match(css, /@media \(min-width: 1100px\)/);
   assert.match(css, /\.td-side-drawer-layout--open\s*\{\s*grid-template-columns:\s*minmax\(var\(--td-side-drawer-width-min,\s*280px\),\s*var\(--td-side-drawer-width-max,\s*340px\)\)\s+minmax\(0,\s*1fr\)/);
   assert.match(css, /\.td-side-drawer-layout \.td-side-drawer-main\s*\{[\s\S]{0,80}grid-column:\s*2/);
+  assert.match(css, /\.td-side-drawer-layout--right\.td-side-drawer-layout--open\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(/);
+  assert.match(css, /\.td-side-drawer-layout--right \.td-side-drawer-main\s*\{\s*grid-column:\s*1/);
+  assert.match(css, /\.td-side-drawer-layout--right \.td-side-drawer\s*\{\s*grid-column:\s*2/);
   assert.match(css, /\.td-side-drawer-layout \.td-side-drawer\s*\{[\s\S]{0,80}grid-column:\s*1/);
   assert.match(css, /\.td-side-drawer--collapsed/);
   assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer:hover\)/);

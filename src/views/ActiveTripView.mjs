@@ -3026,16 +3026,25 @@ var AT_CANVAS_TEMPLATE =
   // head into AT_FILTERS_BAR_TEMPLATE — the same row the dashboard renders
   // under its hero (user request: filter pills on the Active Trip).
   AT_FILTERS_BAR_TEMPLATE +
-  '<div class="at-canvas-grid" id="at-canvas-grid">' +
-    '<div class="at-canvas-main" id="at-canvas-main">' +
+  '<div class="at-canvas-grid td-side-drawer-layout td-side-drawer-layout--right td-side-drawer-layout--open" id="at-canvas-grid">' +
+    '<div class="at-canvas-main td-side-drawer-main" id="at-canvas-main">' +
 
       '<div class="at-card-grid" id="at-card-grid">' +
         AT_FOCUS_GRID_TEMPLATE +
         AT_SECONDARY_GRID_TEMPLATE +
       '</div>' +
     '</div>' +
-    '<aside class="at-canvas-side" id="at-canvas-side" data-i18n-aria-label="at.side.panelAria" aria-label="Side panel">' +
-      '<button type="button" class="at-side-collapse-btn" id="at-side-collapse-btn" aria-label="Collapse sidebar" title="Collapse sidebar" data-i18n-aria-label="at.sidebar.collapse" data-i18n-title="at.sidebar.collapse" aria-expanded="true"><span class="at-side-collapse-arrow" aria-hidden="true">›</span></button>' +
+    '<aside class="at-canvas-side td-side-drawer" id="at-canvas-side" data-i18n-aria-label="at.side.panelAria" aria-label="Side panel">' +
+      '<div class="td-side-drawer__top at-side-drawer-top">' +
+        '<div class="td-side-drawer__title-wrap"><span class="td-side-drawer__title at-side-drawer-title" data-at-side-drawer-title data-i18n="at.sidebar.previewTab">Briefing</span></div>' +
+        '<div class="td-side-drawer__actions">' +
+          '<button type="button" class="at-side-collapse-btn" id="at-side-collapse-btn" data-td-side-drawer="collapse" aria-label="Collapse sidebar" title="Collapse sidebar" data-i18n-aria-label="at.sidebar.collapse" data-i18n-title="at.sidebar.collapse" aria-expanded="true"><span class="at-side-collapse-arrow" aria-hidden="true">›</span></button>' +
+          // The visible label names the panel the reader lands on, and it is REWRITTEN
+          // per panel by atSetSideTabLabel (`data-at-side-tab-label` is the stable hook).
+          '<button type="button" class="at-side-expand-tab" id="at-side-expand-tab" data-td-side-drawer="expand" aria-controls="at-canvas-side" aria-label="Expand sidebar" title="Expand sidebar" data-i18n-aria-label="at.sidebar.expand" data-i18n-title="at.sidebar.expand" hidden><span class="at-side-expand-arrow" aria-hidden="true">‹</span> <span data-at-side-tab-label data-i18n="at.sidebar.previewTab">Briefing</span></button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="td-side-drawer__body at-side-drawer-body" id="at-canvas-side-body">' +
       // Briefing side panel — TODO-item polish: hardcoded hex top border
       // + inline copy styles moved to token classes (.at-side-briefing*).
       '<div class="at-side-panel at-side-briefing">' +
@@ -3155,12 +3164,8 @@ var AT_CANVAS_TEMPLATE =
       // Offline & freshness — last card in the side panel (user request).
       ((typeof window !== 'undefined' && window.OFFLINE_READINESS_TEMPLATE)
         ? window.OFFLINE_READINESS_TEMPLATE : '') +
+      '</div>' +
     '</aside>' +
-    // The visible label names the panel the reader lands on, and it is REWRITTEN
-    // per panel by atSetSideTabLabel (`data-at-side-tab-label` is the stable hook
-    // — the i18n attribute is deleted on the first override, so it cannot be the
-    // selector). The dict key here is the before-any-panel-switch value.
-    '<button type="button" class="at-side-expand-tab" id="at-side-expand-tab" aria-controls="at-canvas-side" aria-label="Expand sidebar" title="Expand sidebar" data-i18n-aria-label="at.sidebar.expand" data-i18n-title="at.sidebar.expand" hidden><span class="at-side-expand-arrow" aria-hidden="true">‹</span> <span data-at-side-tab-label data-i18n="at.sidebar.previewTab">Briefing</span></button>' +
   '</div>' +
   '</div>';
 
@@ -8034,6 +8039,14 @@ function atSetSideTabLabel(canvas, panelName) {
     else span.removeAttribute('data-i18n');
   } catch (_) { /* attribute work is best-effort — the text below still lands */ }
   span.textContent = label;
+  var drawerTitle = canvas.querySelector('#at-canvas-side [data-at-side-drawer-title]');
+  if (drawerTitle) {
+    try {
+      if (hasKey) drawerTitle.setAttribute('data-i18n', key);
+      else drawerTitle.removeAttribute('data-i18n');
+    } catch (_) { /* attribute work is best-effort */ }
+    drawerTitle.textContent = label;
+  }
 }
 
 function atWireSideCollapse(canvas) {
@@ -8045,6 +8058,10 @@ function atWireSideCollapse(canvas) {
 
   var applyState = function (collapsed) {
     grid.classList.toggle('side-collapsed', collapsed);
+    grid.classList.toggle('td-side-drawer-layout--collapsed', collapsed);
+    grid.classList.toggle('td-side-drawer-layout--open', !collapsed);
+    var drawer = canvas.querySelector('#at-canvas-side');
+    if (drawer && drawer.classList) drawer.classList.toggle('td-side-drawer--collapsed', collapsed);
     collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     // State only — the label + tooltip live in the dict and are walk-able;
     // mount must not overwrite them with a hard-coded English string.

@@ -9011,6 +9011,9 @@
   #at-filters-bar { margin-top: -4px; }
   .at-canvas-grid {
     display: grid;
+    --td-side-drawer-width-min: 420px;
+    --td-side-drawer-width-max: 420px;
+    --td-side-drawer-rail-width: 54px;
     /* minmax(0, 1fr) — not 1fr: the main column holds widget cards whose
        content has a min-content width (Trip Dialer, Forecast). A plain 1fr
        track lets that width win the track, so the canvas runs under the
@@ -9024,6 +9027,8 @@
     padding: 0 18px 18px 14px;
     margin-top: -6px;
   }
+
+  .at-canvas-grid.td-side-drawer-layout { display: grid; }
 
   .at-canvas-main {
     display: flex;
@@ -9122,78 +9127,75 @@
     overflow-y: visible;
     transition: margin-right 0.3s ease;
   }
-  /* ── Sidebar collapse toggle ─────────────────────────────── */
-  .at-side-collapse-btn {
-    position: absolute;
-    /* Tracks the card it sits beside: the column's own top gap shrank by 12px,
-       so the handle moves with it instead of drifting down the panel. */
-    top: 48px;
-    left: -16px;
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    border: 1px solid rgba(255,255,255,0.12);
+  /* ── Side drawer chrome (canonical SideDrawer) ─────────────────── */
+  .at-canvas-side.td-side-drawer {
+    position: relative; top: auto; align-self: start;
+    max-height: none; overflow: visible;
+  }
+  .at-side-drawer-top {
+    margin-bottom: 2px;
+    padding: 0 2px 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .at-side-drawer-body {
+    display: flex; flex-direction: column; gap: 12px; min-width: 0;
+  }
+  .at-canvas-grid.side-collapsed .at-canvas-side .td-side-drawer__top {
+    flex-direction: column; align-items: center; gap: 8px; width: 100%;
+  }
+  .at-canvas-grid.side-collapsed .at-canvas-side .td-side-drawer__actions { flex-direction: column; }
+  .at-canvas-grid.side-collapsed .at-canvas-side .td-side-drawer__title {
+    writing-mode: vertical-rl; transform: rotate(180deg);
+    font-size: 11px; line-height: 1.1; letter-spacing: 0.4px; white-space: nowrap;
+  }
+  .at-canvas-grid.side-collapsed .at-canvas-side .td-side-drawer__body { display: none !important; }
+  .at-side-drawer-title {
+    font-family: 'Sora', sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+  }
+  #at-side-collapse-btn {
+    position: relative; top: auto; left: auto; right: auto;
+    z-index: 10; display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; min-width: 32px; min-height: 32px;
+    margin: 0; padding: 0;
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;
     background: rgba(24, 33, 54, 0.85);
     backdrop-filter: blur(8px);
     color: var(--text-secondary, #94a3b8);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 14px;
-    font-weight: 700;
-    z-index: 10;
+    cursor: pointer; font-size: 14px; font-weight: 700; line-height: 1;
     transition: background 0.15s, color 0.15s;
-    /* The legacy unscoped button margin-top from _forms.css stacks onto
-       the absolute top and shoves the chevron down the card (user
-       report) — explicit reset wins. */
-    margin: 0;
-    padding: 0;
-    line-height: 1;
   }
-  .at-side-collapse-btn:hover {
+  #at-side-collapse-btn:hover {
     background: rgba(24, 33, 54, 0.95);
     color: var(--text-primary, #f8fafc);
+  }
+  #at-side-collapse-btn:focus-visible,
+  #at-side-expand-tab:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
   }
   .at-side-collapse-arrow {
     display: inline-block;
     transition: transform 0.2s ease;
   }
-  .at-canvas-grid.side-collapsed .at-side-collapse-arrow {
-    transform: rotate(180deg);
-  }
-  /* Expand tab — shown when sidebar is collapsed. Horizontal pill pinned to
-     the right edge, NOT a vertical writing-mode strip: Firefox misplaces
-     fixed elements that combine writing-mode/transform and first render in
-     the same frame the grid reflows (the collapsed sidebar), leaving the
-     pill ~17.9M px off-screen and unclickable. A plain horizontal box
-     positions correctly in every engine (mirrors TripDesignerView). */
-  .at-side-expand-tab {
-    position: fixed;
-    top: calc(50% - 22px);
-    right: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    width: fit-content;
-    min-height: 44px;
-    padding: 0 12px;
-    border-radius: 8px 0 0 8px;
+  .at-canvas-grid.side-collapsed #at-side-collapse-btn { display: none; }
+  /* Expand action inside the canonical collapsed rail. */
+  #at-side-expand-tab {
+    position: static; top: auto; right: auto;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    width: auto; min-height: 32px; padding: 0 8px;
+    border-radius: 8px;
     border: 1px solid rgba(255,255,255,0.12);
-    border-right: 0;
     background: rgba(24, 33, 54, 0.85);
-    backdrop-filter: blur(8px);
     color: var(--text-secondary, #94a3b8);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    cursor: pointer;
-    z-index: 10;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
+    cursor: pointer; white-space: nowrap;
     transition: background 0.15s, color 0.15s;
-    white-space: nowrap;
   }
-  .at-side-expand-tab:hover {
+  #at-side-expand-tab:hover {
     background: rgba(24, 33, 54, 0.95);
     color: var(--text-primary, #f8fafc);
   }
@@ -9202,17 +9204,11 @@
     font-size: 14px;
     line-height: 1;
   }
-  /* Keep the JS-driven hidden attribute authoritative even though the pill
-     sets its own display (an author display beats the UA [hidden] rule). */
-  .at-side-expand-tab[hidden] {
-    display: none;
-  }
-  /* Collapsed state: sidebar hidden, grid goes 1-column */
+  /* Keep the JS-driven hidden attribute authoritative. */
+  .at-side-expand-tab[hidden] { display: none; }
+  /* Collapsed state: the drawer becomes the canonical narrow right rail. */
   .at-canvas-grid.side-collapsed {
-    grid-template-columns: 1fr;
-  }
-  .at-canvas-grid.side-collapsed .at-canvas-side {
-    display: none;
+    grid-template-columns: minmax(0, 1fr) 54px;
   }
   .at-side-panel {
     /* Lighter slate glass (user request: not-so-dark surfaces) — the
@@ -10846,7 +10842,9 @@
 
   /* Responsive collapse */
   @media (max-width: 1080px) {
-    .at-canvas-grid { grid-template-columns: 1fr; }
+    .at-canvas-grid,
+    .at-canvas-grid.side-collapsed { grid-template-columns: 1fr; }
+    .at-canvas-grid.side-collapsed .at-canvas-side { display: none; }
     .at-canvas-side {
       position: static;
       max-height: none;
@@ -11237,7 +11235,16 @@
       padding: 12px calc(12px + env(safe-area-inset-right)) calc(68px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)) !important;
       background: #080d17 !important;
     }
-    #at-canvas-grid.td-side-open .at-canvas-side > .at-side-panel {
+    #at-canvas-grid.td-side-open .at-canvas-side .td-side-drawer__top {
+      flex-direction: row; align-items: center; width: auto;
+    }
+    #at-canvas-grid.td-side-open .at-canvas-side .td-side-drawer__title {
+      writing-mode: horizontal-tb; transform: none; font-size: 11px;
+    }
+    #at-canvas-grid.td-side-open .at-canvas-side .td-side-drawer__body {
+      display: flex !important;
+    }
+    #at-canvas-grid.td-side-open .at-canvas-side .at-side-panel {
       /* The inline `display:none` a panel ships with is the desktop "nothing
          mounted yet" state; inside the sheet the column is the surface. */
       display: block;
