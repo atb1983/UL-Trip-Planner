@@ -3697,13 +3697,21 @@
     padding-top: 10px;
     padding-bottom: 2px;
   }
-  /* No starting point chosen yet: dim the preset row a little so "— Not set"
-     reads at a glance. Tapping anywhere in the row clears it immediately
-     (tdDismissPresetDim in presets.mjs wires pointerdown/click/focusin).
-     :not(.collapsed) keeps the collapse opacity rule in charge when shut. */
-  .presets-banner.td-presets-unset:not(.collapsed) .td-presets {
+  /* No starting point chosen yet: dim the rest of the designer a little so the
+     Quick Presets row stands out. Tapping anywhere in the dimmed area clears
+     it at once (tdDismissPresetDim in presets.mjs). The presets row itself
+     stays bright. */
+  .tripdesigner-view.td-presets-unset > *:not(#td-presets-banner),
+  .tripdesigner-view.td-rest-dimmed > *:not(#td-presets-banner) {
     opacity: 0.5;
     filter: saturate(0.7);
+    transition: opacity 0.2s ease, filter 0.2s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tripdesigner-view.td-presets-unset > *:not(#td-presets-banner),
+    .tripdesigner-view.td-rest-dimmed > *:not(#td-presets-banner) {
+      transition: none;
+    }
   }
 
   .presets-banner .td-presets::-webkit-scrollbar {

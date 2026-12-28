@@ -7345,19 +7345,22 @@ async function runTests() {
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     await new Promise(function (r) { setTimeout(r, 10); });
 
-    t.assert(/\.presets-banner\.td-presets-unset:not\(\.collapsed\) \.td-presets\s*\{[^}]*opacity: 0\.5/.test(htmlSrc),
-      'CSS dims the preset row while no preset is set');
+    t.assert(/\.tripdesigner-view\.td-presets-unset > \*:not\(#td-presets-banner\)/.test(htmlSrc),
+      'CSS dims the rest of the designer while no preset is set');
 
     const banner = sb.canvas.querySelector('#td-presets-banner');
+    const view = sb.canvas.querySelector('#tripdesigner-view');
     const row = sb.canvas.querySelector('#td-presets');
     const notset = sb.canvas.querySelector('#td-preset-notset');
     t.assert(notset && notset.getAttribute('hidden') === null
-      && banner.classList.contains('td-presets-unset'),
-      'no preset set: the banner carries the unset dim class');
+      && banner.classList.contains('td-presets-unset')
+      && view.classList.contains('td-presets-unset'),
+      'no preset set: the banner and view carry the unset dim class');
 
-    (row._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(!banner.classList.contains('td-presets-unset'),
-      'tapping the dimmed preset row removes the dim');
+    (view._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(!banner.classList.contains('td-presets-unset')
+      && !view.classList.contains('td-presets-unset'),
+      'tapping the dimmed area removes the dim');
 
     sb.sandbox.tdShowPickedPreset(sb.canvas, null);
     t.assert(banner.classList.contains('td-presets-unset'),

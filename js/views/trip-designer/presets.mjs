@@ -109,15 +109,27 @@ globalThis.tdRefreshPresetHeader = function tdRefreshPresetHeader(canvasEl) {
       : !!picked.textContent;
     if (!hasPick) notset.removeAttribute('hidden');
     else notset.setAttribute('hidden', '');
-    // While no preset is set, dim the preset row a little. Tapping the row
-    // clears it (tdDismissPresetDim) and a pick removes it for good.
+    // While no preset is set, dim the REST of the designer a little so the
+    // Quick Presets row stands out. Tapping the dimmed area clears it
+    // (tdDismissPresetDim) and a pick removes it for good.
     var banner = canvasEl.querySelector('#td-presets-banner');
     if (banner && banner.classList) {
+      var view = (typeof canvasEl.querySelector === 'function')
+        ? canvasEl.querySelector('#tripdesigner-view') : null;
+      if (!view && canvasEl && canvasEl.id === 'tripdesigner-view') view = canvasEl;
       if (!hasPick) {
         banner.classList.toggle('td-presets-unset', !banner._tdPresetDimDismissed);
+        if (view && view.classList) {
+          view.classList.toggle('td-presets-unset', !banner._tdPresetDimDismissed);
+          view.classList.toggle('td-rest-dimmed', !banner._tdPresetDimDismissed);
+        }
       } else {
         banner.classList.remove('td-presets-unset');
         banner._tdPresetDimDismissed = false;
+        if (view && view.classList) {
+          view.classList.remove('td-presets-unset');
+          view.classList.remove('td-rest-dimmed');
+        }
       }
     }
   } catch (_) { /* best-effort header badge — never block the banner */ }
@@ -129,6 +141,13 @@ globalThis.tdDismissPresetDim = function tdDismissPresetDim(canvasEl) {
   if (!banner || !banner.classList) return;
   banner._tdPresetDimDismissed = true;
   banner.classList.remove('td-presets-unset');
+  var view = (typeof canvasEl.querySelector === 'function')
+    ? canvasEl.querySelector('#tripdesigner-view') : null;
+  if (!view && canvasEl && canvasEl.id === 'tripdesigner-view') view = canvasEl;
+  if (view && view.classList) {
+    view.classList.remove('td-presets-unset');
+    view.classList.remove('td-rest-dimmed');
+  }
 };
 
 globalThis.tdSetPresetsBanner = function tdSetPresetsBanner(canvasEl, collapsed) {

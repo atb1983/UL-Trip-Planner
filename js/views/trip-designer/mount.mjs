@@ -742,9 +742,28 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
         tdTogglePresetsBanner(canvasEl);
       });
     }
-    // Tapping the dimmed preset row (or tabbing into it) clears the unset dim
-    // at once. The listener does not block the click, so tapping a preset
-    // still picks it.
+    // Tapping any dimmed part of the designer (everything except the Quick
+    // Presets row) clears the unset dim at once. The listeners do not block
+    // the click, so controls still work after the dim lifts.
+    function _clearRestDim(e) {
+      if (typeof tdDismissPresetDim !== 'function') return;
+      var tgt = e && e.target;
+      if (tgt && typeof tgt.closest === 'function' && tgt.closest('#td-presets-banner')) return;
+      tdDismissPresetDim(canvasEl);
+    }
+    var wireDimClear = function (el) {
+      if (!el || el.__tdRestDimWired) return;
+      el.__tdRestDimWired = true;
+      el.addEventListener('pointerdown', _clearRestDim);
+      el.addEventListener('click', _clearRestDim);
+      el.addEventListener('focusin', _clearRestDim);
+    };
+    wireDimClear(canvasEl);
+    wireDimClear(canvasEl.querySelector('#tripdesigner-view'));
+    wireDimClear(canvasEl.querySelector('.td-canvas-forms'));
+    wireDimClear(canvasEl.querySelector('.td-canvas-side'));
+    wireDimClear(canvasEl.querySelector('.canvas-head'));
+    wireDimClear(canvasEl.querySelector('#td-sticky-deploy'));
     var presetRow = canvasEl.querySelector('#td-presets');
     if (presetRow && !presetRow.__tdDimWired) {
       presetRow.__tdDimWired = true;
