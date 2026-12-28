@@ -15073,6 +15073,8 @@ async function runTests() {
       t.assert(/gop-cell-combo \{[^}]*width:\s*92px[^}]*min-width:\s*92px/.test(cssSrc)
         && /gop-cell-combo--act \{[^}]*min-width:\s*92px[^}]*width:\s*92px/.test(cssSrc),
         'every gop-cell-combo cell pins width + min-width to the same 92px');
+      t.assert(/\.gop-cell-combo--state \{[^}]*width:\s*auto[^}]*min-width:\s*0/.test(cssSrc),
+        'the state-only combo in repeated temperature cells shrinks to its tick, saving horizontal space');
       // Always-visible count/weight (user: "show the badge counter and the
       // weight always not only when we hover over"): the meta row has no
       // opacity/visibility hiding and no hover/focus/active reveal rules —

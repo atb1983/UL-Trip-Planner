@@ -796,6 +796,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    matches the activity badge's 84px + padding. */
 .gop-cell-combo { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 2px 4px; width: 92px; min-width: 92px; box-sizing: border-box; white-space: nowrap; overflow: hidden; }
 .gop-cell-combo--act { min-width: 92px; width: 92px; }
+/* In the activity-split matrix the temperature cell repeats per activity row
+   with only the coverage tick (the temperature is in the group header above).
+   Pinning that combo to 92px left a wide blank gap before the Anatomy button,
+   so the state-only combo sizes to its tick and the cell uses the space for
+   the matrix columns instead. */
+.gop-cell-combo--state { width: auto; min-width: 0; padding: 0; gap: 0; overflow: visible; }
+.gop-cell-combo--state .gop-row-state { margin-right: 0; }
 /* Leading meta columns (Temperature + Activity) share one width so the
    matrix reads as aligned columns — the row-meta cell must match the
    activity cell's 92px minimum (user: "all those columns should have
@@ -1725,7 +1732,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .ul-badge.ul-heavy { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); color: #f87171; }
 
 /* Matrix row meta — state badge + Anatomy pill on a single line. */
-.gop-row-meta { display: flex; flex-direction: row; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.gop-row-meta { display: flex; flex-direction: row; align-items: center; gap: 4px; flex-wrap: nowrap; }
 
 .sim-pills-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; position: relative; }
 .sim-pill-wrap { position: relative; }

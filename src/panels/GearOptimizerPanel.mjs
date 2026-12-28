@@ -4309,7 +4309,7 @@
         var showBadge = showState && _showGaps;
         html += '<tr class="gop-rule-row" style="--tg-c:' + tr.color + '">' +
           '<td><div class="gop-row-meta">' +
-            '<div class="gop-cell-combo">' +
+            '<div class="gop-cell-combo' + (showAct ? ' gop-cell-combo--state' : '') + '">' +
               (showBadge
                 ? '<span class="gop-row-state gop-row-state--' + st + '" title="'
                   // "0/0 layers ()" is a fraction with an empty denominator
