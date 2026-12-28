@@ -247,7 +247,7 @@
     // The tail of the list: a native <details>, so the three-closest rule needs
     // no control of its own — the summary IS the control, keyboard included.
     + '.trf-pois-rest{display:flex;flex-direction:column;gap:2px;margin-top:2px}'
-    + '.trf-pois-more{position:relative;display:flex;align-items:center;justify-content:center;min-height:28px;padding:2px 8px;border:1px dashed rgba(167,139,250,0.3);border-radius:8px;background:rgba(167,139,250,0.09);color:var(--text-secondary,#94a3b8);font-size:9.5px;font-weight:800;letter-spacing:0.2px;cursor:pointer;list-style:none}'
+    + '.trf-pois-more{position:relative;display:flex;align-items:center;justify-content:center;min-height:28px;padding:2px 8px;border:1px dashed rgba(167,139,250,0.3);border-radius:8px;background:rgba(167,139,250,0.09);color:var(--text-secondary,#94a3b8);font-family:var(--font-sans,"Inter",sans-serif);font-size:9.5px;font-weight:800;letter-spacing:0.2px;cursor:pointer;list-style:none}'
     + '.trf-pois-more::-webkit-details-marker{display:none}'
     + '.trf-pois-more::after{content:"";position:absolute;inset:-6px}'
     + '.trf-pois-more:hover{background:rgba(167,139,250,0.16);color:var(--text-primary,#f8fafc)}'
