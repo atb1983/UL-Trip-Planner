@@ -15,7 +15,10 @@ services:
     # /api/health reports client_bundle_missing (503) instead of a green
     # instance that can only serve the maintenance page.
     healthCheckPath: /api/health
-    autoDeploy: true
+    # autoDeploy off: pushes no longer trigger a build/deploy. Deploy manually
+    # from the Render dashboard when you want a new version live. This keeps
+    # free instance hours for serving traffic instead of rebuilds.
+    autoDeploy: false
     envVars:
       - key: NODE_ENV
         value: production
