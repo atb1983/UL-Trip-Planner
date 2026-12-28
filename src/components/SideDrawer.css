@@ -169,44 +169,128 @@
   border-color: rgba(239, 68, 68, 0.45);
   color: #ff7675;
 }
-/* Collapsed rail — the Saved Routes look, shared at every width. */
+/* Collapsed rail — one full-height line with a centered chevron. */
 .td-side-drawer-layout .td-side-drawer.td-side-drawer--collapsed {
   height: auto;
-  min-height: 0;
-  padding: 10px 6px;
-  gap: 8px;
-  align-items: center;
+  min-height: 54px;
+  padding: 0;
+  gap: 0;
+  align-items: stretch;
+  justify-content: stretch;
+  width: var(--td-side-drawer-rail-width, 54px);
+  max-width: var(--td-side-drawer-rail-width, 54px);
+  align-self: flex-start;
   overflow: hidden;
   background: transparent;
   border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
   box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__top {
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  flex: 1 1 auto;
   width: 100%;
+  height: 100%;
+  min-height: 54px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
   margin: 0;
   padding: 0;
-  border-bottom: 0;
+  border: 0;
 }
-.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__title-wrap {
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__title-wrap,
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__peek,
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__reveal,
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__body {
+  display: none !important;
+}
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__actions {
+  display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  gap: 6px;
+  align-items: stretch;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  gap: 0;
 }
-.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__title {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  font-size: 11px;
-  line-height: 1.1;
-  letter-spacing: 0.4px;
-  white-space: nowrap;
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__actions > :not(.td-side-drawer__toggle):not(.td-side-drawer__action--collapse) {
+  display: none !important;
 }
-.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__actions { flex-direction: column; }
-.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__peek { display: none; }
-.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__body { display: none !important; }
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__toggle,
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__action--collapse {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent, #06b6d4);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  text-shadow: none;
+  cursor: pointer;
+}
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__toggle > *,
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__action--collapse > * {
+  display: none !important;
+}
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__toggle::before,
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__action--collapse::before {
+  position: relative;
+  z-index: 1;
+}
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__action--collapse::before { content: '\203A'; }
+.td-side-drawer-layout--right .td-side-drawer--collapsed .td-side-drawer__action--collapse::before { content: '\2039'; }
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__toggle::after,
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__action--collapse::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: linear-gradient(to bottom,
+    transparent 0,
+    var(--border-strong, rgba(255, 255, 255, 0.16)) 12px,
+    var(--border-strong, rgba(255, 255, 255, 0.16)) calc(50% - 16px),
+    transparent calc(50% - 16px),
+    transparent calc(50% + 16px),
+    var(--border-strong, rgba(255, 255, 255, 0.16)) calc(50% + 16px),
+    var(--border-strong, rgba(255, 255, 255, 0.16)) calc(100% - 12px),
+    transparent 100%);
+}
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__toggle:hover,
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__toggle:active,
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__action--collapse:hover,
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__action--collapse:active {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-primary, #f8fafc);
+  box-shadow: none;
+}
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__toggle:focus-visible,
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__action--collapse:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: -4px;
+}
 
 @media (min-width: 1100px) {
   .td-side-drawer-layout--open,
@@ -242,6 +326,12 @@
     margin-bottom: 0;
     max-height: calc(100vh - 96px);
     overflow-y: auto;
+  }
+  .td-side-drawer-layout .td-side-drawer.td-side-drawer--collapsed {
+    height: calc(100vh - 96px);
+    max-height: calc(100vh - 96px);
+    align-self: start;
+    overflow: hidden;
   }
   /* Right-side variant: main content first, drawer pinned to the right.
      The canonical class contract stays the same; only placement flips. */

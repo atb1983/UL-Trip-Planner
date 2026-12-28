@@ -95,8 +95,12 @@ test('SideDrawer CSS owns the desktop grid, rail, hover/focus reveal and reduced
   assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer__body :focus\)/);
   assert.match(css, /\.td-side-drawer__reveal\s*\{/);
   assert.match(css, /\.td-side-drawer-layout--autohide\.td-side-drawer-layout--open[\s\S]{0,300}\.td-side-drawer__reveal\s*\{\s*display: flex;/);
-  assert.match(css, /\.td-side-drawer-layout \.td-side-drawer\.td-side-drawer--collapsed\s*\{[\s\S]{0,300}height:\s*auto/);
   assert.match(css, /\.td-side-drawer-layout \.td-side-drawer\.td-side-drawer--collapsed\s*\{[\s\S]{0,400}background:\s*transparent/);
+  assert.match(css, /\.td-side-drawer-layout \.td-side-drawer\.td-side-drawer--collapsed\s*\{[\s\S]{0,300}padding:\s*0;/);
+  assert.match(css, /\.td-side-drawer-layout \.td-side-drawer\.td-side-drawer--collapsed\s*\{[\s\S]{0,400}width:\s*var\(--td-side-drawer-rail-width/);
+  assert.match(css, /\.td-side-drawer--collapsed \.td-side-drawer__title-wrap[\s\S]{0,600}display:\s*none/);
+  assert.match(css, /\.td-side-drawer--collapsed \.td-side-drawer__toggle::after[\s\S]{0,300}background:\s*linear-gradient\(to bottom/);
+  assert.match(css, /@media \(min-width: 1100px\)[\s\S]*?\.td-side-drawer--collapsed\s*\{[\s\S]{0,160}height:\s*calc\(100vh - 96px\)/);
   assert.match(css, /\.td-side-drawer__toggle\s*\{/);
   assert.match(css, /\.td-side-drawer__action\s*\{/);
   assert.match(css, /\.td-side-drawer__action--autohide\[aria-pressed="true"\]/);
