@@ -248,21 +248,18 @@ async function runTests() {
       'search + sort keep their size while the course list flexes/shrinks');
   });
 
-  await tester.group('SavedRoutesPanel.css: sidebar grip toggle flush positioning', (t) => {
+  await tester.group('SavedRoutesPanel.css: sidebar grip toggle uses canonical SideDrawer positioning', (t) => {
     const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
-    // Grip is flush top-to-bottom in both states (no 6px insets).
-    t.assert(/\.sr-sidebar-toggle \{[\s\S]*?top: 0; bottom: 0;/.test(cssSrc),
-      'grip toggle has no top/bottom gap');
-    // Collapsed: the grip fills the whole 42px rail (no left gap) — width
-    // must be auto so left+right both apply (otherwise `right` is dropped).
-    const collapsed = /\.sr-sidebar\.collapsed \.sr-sidebar-toggle \{([\s\S]*?)\}/.exec(cssSrc);
-    t.assert(!!collapsed, 'collapsed grip rule present');
-    t.assert(collapsed && /left: 0; right: 0;/.test(collapsed[1]),
-      'collapsed grip anchors to both edges (no left gap)');
-    t.assert(collapsed && /width: auto/.test(collapsed[1]),
-      'collapsed grip width is auto (left+right both apply)');
-    t.assert(/collapsed \.sr-sidebar-toggle:hover \{ width: auto; \}/.test(cssSrc),
-      'collapsed hover keeps the grip full-width');
+    t.assert(/\.sr-sidebar-toggle \{[\s\S]*?position: relative;[\s\S]*?width: 36px; height: 36px;/.test(cssSrc),
+      'the toggle is a compact canonical top-row action');
+    t.assert(/\.sr-body\.td-side-drawer-layout \{[\s\S]*?grid-template-columns: minmax\(var\(--td-side-drawer-width-min/.test(cssSrc)
+      && /\.sr-body\.td-side-drawer-layout \.sr-sidebar \{ grid-column: 1; grid-row: 1; \}/.test(cssSrc)
+      && /\.sr-body\.td-side-drawer-layout \.sr-main \{ grid-column: 2; grid-row: 1; \}/.test(cssSrc),
+      'the shared drawer layout places the saved-routes drawer on the left');
+    t.assert(/\.sr-body\.td-side-drawer-layout--collapsed \{[\s\S]*?var\(--td-side-drawer-rail-width/.test(cssSrc),
+      'collapsed uses the canonical rail width');
+    t.assert(/\.sr-sidebar\.collapsed,\s*\n\.sr-sidebar\.td-side-drawer--collapsed \{/.test(cssSrc),
+      'collapsed state is shared with the canonical SideDrawer class');
   });
 
   await tester.group('SavedRoutesPanel.css: the rail grip is the panel\u2019s ONLY disclosure', (t) => {
@@ -1543,10 +1540,11 @@ async function runTests() {
       'collapsed state synced to aria-expanded without a full rerender');
     t.assert(/invalidateSize\(\)/.test(mjsSrc) && /mapInstance/.test(mjsSrc),
       'map invalidateSize() runs after the width transition settles');
-    // The .collapsed visual is CSS: 42px rail + hidden content + grip fills it.
-    t.assert(/\.sr-sidebar\.collapsed \{[\s\S]*?width: 42px/.test(cssSrc)
+    // The collapsed visual is the canonical SideDrawer rail with hidden body.
+    t.assert(/\.sr-sidebar\.td-side-drawer--collapsed/.test(cssSrc)
+      && /td-side-drawer-layout--collapsed/.test(cssSrc)
       && /\.sr-sidebar\.collapsed \.sr-sidebar-content \{ display: none; \}/.test(cssSrc),
-      'collapsed sidebar is a 42px rail with hidden content + full grip');
+      'collapsed sidebar is the canonical rail with hidden content');
     // 2. The detail section has NO disclosure any more (user request): it is
     //    always expanded. Every rule the retired control needed is gone — the
     //    grouped grip-family selectors, its 28px box, the chevron rotation and

@@ -1535,7 +1535,8 @@
     }
 
     var total = routes.length;
-    var sidebarCls = _sidebarCollapsed ? ' collapsed' : '';
+    var sidebarCls = _sidebarCollapsed ? ' td-side-drawer--collapsed collapsed' : '';
+    var layoutCls = 'sr-body td-side-drawer-layout ' + (_sidebarCollapsed ? 'td-side-drawer-layout--collapsed' : 'td-side-drawer-layout--open');
     var sidebarExpanded = !_sidebarCollapsed;
 
     var html = '<div class="sr-root">' +
@@ -1562,12 +1563,17 @@
       }
     }
 
-    html += '<div class="sr-body">';
+    html += '<div class="' + layoutCls + '">';
 
     // Sidebar
-    html += '<div class="sr-sidebar' + sidebarCls + '" id="sr-sidebar">' +
-      '<button type="button" class="sr-sidebar-toggle" id="sr-sidebar-toggle" aria-label="' + _esc(_t('panel.savedRoutes.sidebarToggle', 'Toggle sidebar')) + '" aria-expanded="' + (sidebarExpanded ? 'true' : 'false') + '"></button>' +
-      '<div class="sr-sidebar-content' + (_sidebarTab === 'pois' ? ' is-pois' : '') + '" id="sr-sidebar-content">' +
+    html += '<div class="sr-sidebar td-side-drawer' + sidebarCls + '" id="sr-sidebar">' +
+      '<div class="td-side-drawer__top sr-sidebar-top">' +
+      '<div class="td-side-drawer__title-wrap"><span class="td-side-drawer__title sr-sidebar-title">' + _esc(_t('panel.savedRoutes.title', 'Saved Routes')) + '</span></div>' +
+      '<div class="td-side-drawer__actions">' +
+      '<button type="button" class="sr-sidebar-toggle" id="sr-sidebar-toggle" data-td-side-drawer="' + (_sidebarCollapsed ? 'expand' : 'collapse') + '" aria-label="' + _esc(_t('panel.savedRoutes.sidebarToggle', 'Toggle sidebar')) + '" aria-controls="sr-sidebar-content" aria-expanded="' + (sidebarExpanded ? 'true' : 'false') + '"></button>' +
+      '</div>' +
+      '</div>' +
+      '<div class="sr-sidebar-content td-side-drawer__body' + (_sidebarTab === 'pois' ? ' is-pois' : '') + '" id="sr-sidebar-content">' +
       _buildSidebarTabs(routes.length) +
       '<div class="sr-search-bar" data-sr-pane="routes" id="sr-pane-routes">' +
       '<div class="sr-search-wrap">' +
@@ -1644,7 +1650,7 @@
     html += '</div></div>'; // .sr-sidebar-content / .sr-sidebar
 
     // Main area
-    html += '<div class="sr-main">';
+    html += '<div class="sr-main td-side-drawer-main">';
     if (_drawMode) {
       html += _buildDrawMode();
     } else if (selectedRoute) {
@@ -2698,7 +2704,16 @@
         _sidebarCollapsed = !_sidebarCollapsed;
         _saveSidebarState(_sidebarCollapsed);
         sidebarEl.classList.toggle('collapsed', _sidebarCollapsed);
+        sidebarEl.classList.toggle('td-side-drawer--collapsed', _sidebarCollapsed);
+        var layoutEl = slotEl.querySelector('.sr-body');
+        if (layoutEl && layoutEl.classList) {
+          layoutEl.classList.toggle('td-side-drawer-layout--collapsed', _sidebarCollapsed);
+          layoutEl.classList.toggle('td-side-drawer-layout--open', !_sidebarCollapsed);
+        }
+        var sidebarContent = slotEl.querySelector('#sr-sidebar-content');
+        if (sidebarContent) sidebarContent.hidden = !!_sidebarCollapsed;
         toggleBtn.setAttribute('aria-expanded', _sidebarCollapsed ? 'false' : 'true');
+        toggleBtn.setAttribute('data-td-side-drawer', _sidebarCollapsed ? 'expand' : 'collapse');
         // Leaflet re-measures once the width transition settles (0.25s).
         if (window && window.mapLeaflet && window.mapLeaflet.mapInstance
           && typeof window.mapLeaflet.mapInstance.invalidateSize === 'function') {

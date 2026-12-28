@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "c290839fd47fe3e0",
+      "dest": "18d2e09c890b3fe6",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -142,7 +142,7 @@
         "src/panels/ProfilePanel.css": "64887f28c6a0e033",
         "src/panels/ProfilePanel.mjs": "7aa7231e6b62052d",
         "src/panels/RightConfigPanel.css": "8938bb5bb93a4d72",
-        "src/panels/SavedRoutesPanel.css": "867d4b3c4f3da2a6",
+        "src/panels/SavedRoutesPanel.css": "43a3a64fa09e48cc",
         "src/panels/SetLocationPanel.mjs": "2b7523e99123cc0f",
         "src/panels/SkytimePanel.css": "548e269677415338",
         "src/panels/SkytimePanel.mjs": "6fa4a8a2dfa1cae4",

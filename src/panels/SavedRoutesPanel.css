@@ -75,21 +75,63 @@
    system (src/styles/styles/_buttons.css) — no panel-specific button chrome. */
 
 /* ── Body ──────────────────────────────────────────────────────────── */
-.sr-body { flex: 1; display: flex; min-height: 0; }
+.sr-body {
+  flex: 1; min-height: 0;
+  --td-side-drawer-width-min: 330px;
+  --td-side-drawer-width-max: 330px;
+  --td-side-drawer-rail-width: 54px;
+}
+.sr-body.td-side-drawer-layout {
+  display: grid; align-items: stretch;
+  grid-template-columns: minmax(var(--td-side-drawer-width-min, 330px), var(--td-side-drawer-width-max, 330px)) minmax(0, 1fr);
+}
+.sr-body.td-side-drawer-layout--collapsed {
+  grid-template-columns: var(--td-side-drawer-rail-width, 54px) minmax(0, 1fr);
+}
+.sr-body.td-side-drawer-layout .sr-sidebar { grid-column: 1; grid-row: 1; }
+.sr-body.td-side-drawer-layout .sr-main { grid-column: 2; grid-row: 1; }
 
 /* ── Sidebar ───────────────────────────────────────────────────────── */
 .sr-sidebar {
-  width: 330px; min-width: 280px; flex-shrink: 0;
+  width: auto; min-width: 0;
   background: rgba(9,10,15,0.75);
   border-right: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
   padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   position: relative;
-  transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s ease;
+  transition: padding 0.25s ease;
 }
-.sr-sidebar.collapsed {
-  width: 42px; min-width: 42px; padding: 12px 6px; gap: 0; overflow: hidden;
+.sr-body .sr-sidebar.td-side-drawer {
+  position: relative; top: auto; align-self: stretch;
+  max-height: none; overflow: visible;
+}
+.sr-body .sr-sidebar.td-side-drawer--collapsed {
+  height: auto; padding: 10px 6px; gap: 8px; align-items: center;
+}
+.sr-sidebar-top {
+  margin-bottom: 2px; padding: 0 2px 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.sr-sidebar-title {
+  font-family: 'Sora', sans-serif;
+  font-size: 11px; font-weight: 800; letter-spacing: 0.6px;
+  text-transform: uppercase; color: var(--text-secondary, #94a3b8);
+}
+.sr-sidebar.collapsed,
+.sr-sidebar.td-side-drawer--collapsed {
+  padding: 10px 6px; gap: 8px; overflow: hidden; align-items: center;
   background: transparent; border-right-color: transparent; backdrop-filter: none;
+}
+.sr-sidebar.collapsed .sr-sidebar-top,
+.sr-sidebar.td-side-drawer--collapsed .sr-sidebar-top {
+  flex-direction: column; align-items: center; gap: 8px; width: 100%;
+}
+.sr-sidebar.collapsed .td-side-drawer__actions,
+.sr-sidebar.td-side-drawer--collapsed .td-side-drawer__actions { flex-direction: column; }
+.sr-sidebar.collapsed .sr-sidebar-title,
+.sr-sidebar.td-side-drawer--collapsed .sr-sidebar-title {
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  font-size: 11px; line-height: 1.1; letter-spacing: 0.4px; white-space: nowrap;
 }
 .sr-sidebar.collapsed .sr-sidebar-content { display: none; }
 
@@ -130,25 +172,17 @@
   outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
 }
 
-/* Sidebar edge grip — vertically centered on the rail's inner edge. */
+/* Sidebar collapse action — canonical SideDrawer top-row button. */
 .sr-sidebar-toggle {
-  position: absolute; top: 0; bottom: 0; right: 0;  /* flush — no top/bottom gap */
-  width: 14px; min-width: 14px; font-size: 14px; font-weight: 800; z-index: 2;
-  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+  position: relative; z-index: 2;
+  width: 36px; height: 36px; min-width: 36px; min-height: 36px;
+  font-size: 14px; font-weight: 800;
+  transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
 .sr-sidebar-toggle::before { content: '‹'; }
-.sr-sidebar-toggle:hover { width: 18px; }
-/* Collapsed: the grip fills the whole 42px rail — no left gap either.
-   width must be auto: with left+right+width all set, CSS drops `right`
-   (over-constrained), which would anchor the grip left and leave the
-   gap on the map side instead. */
-.sr-sidebar.collapsed .sr-sidebar-toggle {
-  left: 0; right: 0; width: auto;
-  border-radius: 0 6px 6px 0;
-  box-shadow: 2px 0 12px rgba(0,0,0,0.3);
-}
-.sr-sidebar.collapsed .sr-sidebar-toggle:hover { width: auto; }
-.sr-sidebar.collapsed .sr-sidebar-toggle::before { content: '›'; color: var(--accent, #06b6d4); }
+.sr-sidebar-toggle::after { content: ''; position: absolute; inset: -4px; }
+.sr-sidebar.collapsed .sr-sidebar-toggle::before,
+.sr-sidebar.td-side-drawer--collapsed .sr-sidebar-toggle::before { content: '›'; color: var(--accent, #06b6d4); }
 
 /* ── Search ────────────────────────────────────────────────────────── */
 /* ── The rail's tabs: Routes | POIs (user request 2026-11-27) ───────────────
