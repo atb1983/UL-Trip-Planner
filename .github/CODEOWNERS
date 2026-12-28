@@ -1,0 +1,10 @@
+# Code owners
+
+# Default owner for everything.
+* @atb1983
+
+# Sensitive areas require maintainer review.
+/server/ @atb1983
+/scripts/ @atb1983
+/.github/ @atb1983
+/render.yaml @atb1983
