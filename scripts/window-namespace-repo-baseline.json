@@ -718,6 +718,9 @@
       "globalDeleteRecentLocation",
       "globalRenderRecentLocationsComponent"
     ],
+    "src/components/SideDrawer.mjs": [
+      "SideDrawer"
+    ],
     "src/components/SetLocationPicker.mjs": [
       "__mapViewOnClose",
       "globalDestroySetLocationPicker",

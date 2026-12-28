@@ -1877,6 +1877,8 @@
   <style id="prof-css"><?!= include('src/panels/ProfilePanel.css'); ?></style>
   <!-- PillPicker.css — canonical interactive parameter pills & floating pickers -->
   <style id="pill-picker-css"><?!= include('src/components/PillPicker.css'); ?></style>
+  <!-- SideDrawer.css — canonical collapsible / auto-hiding side drawer -->
+  <style id="side-drawer-css"><?!= include('src/components/SideDrawer.css'); ?></style>
   <!-- SetLocationPicker.css — canonical shared picker surface CSS (used by
        SetLocationPanel + the Favourites add flow) -->
   <style id="setloc-picker-css"><?!= include('src/components/SetLocationPicker.css'); ?></style>
@@ -2026,6 +2028,7 @@
   // before both consumers so window.GearSwapDialog is present when the
   // optimizer include runs and when the pack module loads.
   <?!= include('src/components/GearSwapDialog.mjs'); ?>
+  <?!= include('src/components/SideDrawer.mjs'); ?>
   <?!= include('src/panels/FavouritesPanel.mjs'); ?>
   <?!= include('src/panels/CrewPanel.mjs'); ?>
   <?!= include('src/panels/CelestialOutlookPanel.mjs'); ?>

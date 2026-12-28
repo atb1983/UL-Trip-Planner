@@ -636,6 +636,17 @@ The shell therefore decides from the **event's origin**, not from the DOM at han
 `.freebuff/sr-route-details-modal.cjs` drives it end-to-end in the built app (open modal → Escape → modal closed, sheet still fullscreen, focus
 back on the trigger); `src/shell/shell.tests.js` pins both branches (owned Escape leaves the sheet fullscreen, unowned Escape still collapses it).
 
+### 9.5 Canonical side drawer
+
+`src/components/SideDrawer.mjs` + `src/components/SideDrawer.css` are the canonical collapsible /
+auto-hiding right sidebar extracted from the Gear Optimizer's Active Trip Simulator drawer. Use the
+`td-side-drawer-layout` / `td-side-drawer` classes, the `data-td-side-drawer` button attributes, and
+the `window.SideDrawer` helpers (`layoutClass`, `drawerClass`, `readState`, `writeState`, `bind`).
+The drawer comes first in DOM order (above content on narrow screens), pins sticky on ≥1100px,
+collapses to a 54px rail, and auto-hides until pointer hover or keyboard focus-within. Width is
+themeable via `--td-side-drawer-width-min`, `--td-side-drawer-width-max`, and
+`--td-side-drawer-rail-width`. `src/components/SideDrawer.tests.js` pins the API and CSS contract.
+
 ## 10. Documentation ownership
 
 - **Product overview and cross-surface behavior:** this handbook.

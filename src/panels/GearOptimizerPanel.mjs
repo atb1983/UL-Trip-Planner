@@ -302,11 +302,24 @@
       var sim = ls.getItem(STORAGE_PREFIX + 'sim');
       if (sim === '0' || sim === 'false') _simEnabled = false;
       else if (sim === '1' || sim === 'true') _simCollapsed = false;
-      var sc = ls.getItem(STORAGE_PREFIX + 'simcollapsed');
-      if (sc === '0' || sc === 'false') _simCollapsed = false;
-      else if (sc === '1' || sc === 'true') _simCollapsed = true;
-      var sah = ls.getItem(STORAGE_PREFIX + 'simautohide');
-      if (sah === '1' || sah === 'true') _simAutoHide = true;
+      var sd = (typeof window !== 'undefined' && window.SideDrawer) ? window.SideDrawer : null;
+      if (sd && typeof sd.readState === 'function') {
+        var sdState = sd.readState({
+          storage: ls,
+          collapsedKey: STORAGE_PREFIX + 'simcollapsed',
+          autoHideKey: STORAGE_PREFIX + 'simautohide',
+          defaultCollapsed: _simCollapsed,
+          defaultAutoHide: _simAutoHide
+        });
+        _simCollapsed = sdState.collapsed;
+        _simAutoHide = sdState.autoHide;
+      } else {
+        var sc = ls.getItem(STORAGE_PREFIX + 'simcollapsed');
+        if (sc === '0' || sc === 'false') _simCollapsed = false;
+        else if (sc === '1' || sc === 'true') _simCollapsed = true;
+        var sah = ls.getItem(STORAGE_PREFIX + 'simautohide');
+        if (sah === '1' || sah === 'true') _simAutoHide = true;
+      }
       var st = ls.getItem(STORAGE_PREFIX + 'temp');
       if (st && !isNaN(Number(st))) _simTemp = Number(st);
       var sw = ls.getItem(STORAGE_PREFIX + 'weather');
@@ -404,8 +417,17 @@
       ls.setItem(STORAGE_PREFIX + 'act', _activeAct);
       ls.setItem(STORAGE_PREFIX + 'mode', _mode);
       ls.setItem(STORAGE_PREFIX + 'sim', _simEnabled ? '1' : '0');
-      ls.setItem(STORAGE_PREFIX + 'simcollapsed', _simCollapsed ? '1' : '0');
-      ls.setItem(STORAGE_PREFIX + 'simautohide', _simAutoHide ? '1' : '0');
+      var sd = (typeof window !== 'undefined' && window.SideDrawer) ? window.SideDrawer : null;
+      if (sd && typeof sd.writeState === 'function') {
+        sd.writeState({
+          storage: ls,
+          collapsedKey: STORAGE_PREFIX + 'simcollapsed',
+          autoHideKey: STORAGE_PREFIX + 'simautohide'
+        }, { collapsed: _simCollapsed, autoHide: _simAutoHide });
+      } else {
+        ls.setItem(STORAGE_PREFIX + 'simcollapsed', _simCollapsed ? '1' : '0');
+        ls.setItem(STORAGE_PREFIX + 'simautohide', _simAutoHide ? '1' : '0');
+      }
       ls.setItem(STORAGE_PREFIX + 'temp', String(_simTemp));
       ls.setItem(STORAGE_PREFIX + 'weather', _simWeather);
       ls.setItem(STORAGE_PREFIX + 'style', _simTripStyle);
@@ -6199,7 +6221,7 @@
     var peekHtml = '';
     if (simCollapsed && simOn) {
       peekHtml =
-        '<button type="button" class="sim-peek" id="gop-sim-peek" title="' + _escAttr(_t('panel.gearOptimizer.expandSim', 'Expand simulator')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.expandSim', 'Expand simulator')) + '">' +
+        '<button type="button" class="sim-peek td-side-drawer__peek" id="gop-sim-peek" data-td-side-drawer="expand" title="' + _escAttr(_t('panel.gearOptimizer.expandSim', 'Expand simulator')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.expandSim', 'Expand simulator')) + '">' +
           // TEXT, not icon spans: a chip whose only content is a text-default
           // pictograph (🌡️ U+1F321) is an icon position the audit refuses — an
           // emoji font stack can answer it with a box. The peek is text.
@@ -6239,27 +6261,31 @@
     // Gear Pack's forecast strip is their only consumer now, and it is a
     // forecast, not a token.
 
-    return '<div class="gop-sim-drawer gop-sim-v2' + (simEnter ? ' gop-sim-drawer--enter' : '') + (simCollapsed ? ' gop-sim-drawer--collapsed' : '') + '" id="trip-simulator-drawer"' + (simOn ? '' : ' hidden') + '>' +
-      '<div class="sim-cockpit-top">' +
-        '<div class="sim-cockpit-title-wrap">' +
+    var sideDrawer = (typeof window !== 'undefined' && window.SideDrawer) ? window.SideDrawer : null;
+    var drawerCls = (sideDrawer && typeof sideDrawer.drawerClass === 'function')
+      ? sideDrawer.drawerClass({ enter: simEnter, collapsed: simCollapsed })
+      : 'td-side-drawer' + (simEnter ? ' td-side-drawer--enter' : '') + (simCollapsed ? ' td-side-drawer--collapsed' : '');
+    return '<div class="gop-sim-drawer gop-sim-v2 ' + drawerCls + '" id="trip-simulator-drawer"' + (simOn ? '' : ' hidden') + '>' +
+      '<div class="td-side-drawer__top sim-cockpit-top">' +
+        '<div class="td-side-drawer__title-wrap sim-cockpit-title-wrap">' +
           '<span class="sim-pulse-dot" aria-hidden="true"></span>' +
           // The 🎯 lives in the dictionary value — the inline duplicate that
           // used to sit here rendered "🎯 🎯 Live Trip Simulator" (user report).
-          '<span class="sim-cockpit-title">' + _t('panel.gearOptimizer.activeTripSimTitle', 'Active Trip Simulator') + '</span>' +
+          '<span class="td-side-drawer__title sim-cockpit-title">' + _t('panel.gearOptimizer.activeTripSimTitle', 'Active Trip Simulator') + '</span>' +
         '</div>' +
-        '<div class="sim-cockpit-top-actions">' +
+        '<div class="td-side-drawer__actions sim-cockpit-top-actions">' +
           // Collapse/expand (user request). The drawer states a whole scenario;
           // a reader who has set it should be able to park the body without
           // CLOSING the simulator and losing its ON state. A real button with
           // `aria-expanded` + `aria-controls`, and a decorative caret — the
           // button's own name says what it does.
-          '<button type="button" class="gop-mcp-close gop-sim-autohide-btn' + (_simAutoHide ? ' is-on' : '') + '" id="btn-autohide-sim-drawer" aria-pressed="' + (_simAutoHide ? 'true' : 'false') + '" title="' + _escAttr(_t('panel.gearOptimizer.autoHideSim', 'Auto-hide drawer')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.autoHideSim', 'Auto-hide drawer')) + '">' + _gopSvg('panelRight', '◧') + '</button>' +
-          '<button type="button" class="gop-mcp-close gop-sim-collapse" id="btn-collapse-sim-drawer" aria-expanded="' + (simCollapsed ? 'false' : 'true') + '" aria-controls="gop-sim-body" title="' + _escAttr(simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '" aria-label="' + _escAttr(simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '"><span aria-hidden="true">' + _gopSvg(simCollapsed ? 'chevronRight' : 'chevronDown', simCollapsed ? '▸' : '▾') + '</span></button>' +
-          '<button type="button" class="gop-mcp-close" id="btn-close-sim-drawer" title="' + _escAttr(_t('panel.gearOptimizer.closeSim', 'Close Simulator')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.close', 'Close')) + '">' + _gopSvg('x','✕') + '</button>' +
+          '<button type="button" class="gop-mcp-close gop-sim-autohide-btn' + (_simAutoHide ? ' is-on' : '') + '" id="btn-autohide-sim-drawer" data-td-side-drawer="autohide" aria-pressed="' + (_simAutoHide ? 'true' : 'false') + '" title="' + _escAttr(_t('panel.gearOptimizer.autoHideSim', 'Auto-hide drawer')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.autoHideSim', 'Auto-hide drawer')) + '">' + _gopSvg('panelRight', '◧') + '</button>' +
+          '<button type="button" class="gop-mcp-close gop-sim-collapse" id="btn-collapse-sim-drawer" data-td-side-drawer="collapse" aria-expanded="' + (simCollapsed ? 'false' : 'true') + '" aria-controls="gop-sim-body" title="' + _escAttr(simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '" aria-label="' + _escAttr(simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '"><span aria-hidden="true">' + _gopSvg(simCollapsed ? 'chevronRight' : 'chevronDown', simCollapsed ? '▸' : '▾') + '</span></button>' +
+          '<button type="button" class="gop-mcp-close" id="btn-close-sim-drawer" data-td-side-drawer="close" title="' + _escAttr(_t('panel.gearOptimizer.closeSim', 'Close Simulator')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.close', 'Close')) + '">' + _gopSvg('x','✕') + '</button>' +
         '</div>' +
       '</div>' +
       peekHtml +
-      '<div class="gop-sim-body" id="gop-sim-body"' + (simCollapsed ? ' hidden' : '') + '>' +
+      '<div class="td-side-drawer__body gop-sim-body" id="gop-sim-body"' + (simCollapsed ? ' hidden' : '') + '>' +
       (simOn ? '' : '<div class="sim-off-note" role="status">' + _t('panel.gearOptimizer.simOffNotice', 'The Active Trip Simulator is off — these filters only apply while it is on.') + '</div>') +
       '<p class="gop-sim-hint">' + _esc(_t('panel.gearOptimizer.simHint', 'Adjust the scenario and your readiness, pack weight, and recommendations update live.')) + '</p>' +
       '<div class="sim-pills-row">' +
@@ -8222,12 +8248,15 @@
     // drawer renders first in the DOM so narrow screens keep it above the
     // content; the desktop grid places it in the right column.
     var fullSimOn = _simEnabled;
-    var fullLayoutCls = 'gop-layout'
-      + (fullSimOn ? (_simCollapsed ? ' gop-layout--sim-collapsed' : ' gop-layout--sim-open') : ' gop-layout--sim-off')
-      + ((_simAutoHide && fullSimOn) ? ' gop-layout--sim-autohide' : '');
+    var sideDrawer = (typeof window !== 'undefined' && window.SideDrawer) ? window.SideDrawer : null;
+    var fullLayoutCls = 'gop-layout ' + ((sideDrawer && typeof sideDrawer.layoutClass === 'function')
+      ? sideDrawer.layoutClass({ open: fullSimOn, collapsed: _simCollapsed, autoHide: _simAutoHide })
+      : 'td-side-drawer-layout'
+        + (fullSimOn ? (_simCollapsed ? ' td-side-drawer-layout--collapsed' : ' td-side-drawer-layout--open') : ' td-side-drawer-layout--off')
+        + ((_simAutoHide && fullSimOn) ? ' td-side-drawer-layout--autohide' : ''));
     html = '<div class="' + fullLayoutCls + '">' +
       _renderSimulatorDrawer() +
-      '<div class="gop-main">' + html + '</div>' +
+      '<div class="gop-main td-side-drawer-main">' + html + '</div>' +
       '</div>';
 
     html += _renderAnatomyModal();
@@ -9738,41 +9767,46 @@
       });
     }
 
-    var closeSimBtn = container.querySelector('#btn-close-sim-drawer');
-    if (closeSimBtn) {
-      closeSimBtn.addEventListener('click', function () {
-        _simEnabled = false;
-        _resetSimScenario();
-        _saveState();
-        _softRefreshAll();
-      });
+    function onSimClose() {
+      _simEnabled = false;
+      _resetSimScenario();
+      _saveState();
+      _softRefreshAll();
     }
-
     // Collapse parks the cockpit BODY only: the drawer stays rendered and
     // `_simEnabled` is untouched, so expanding restores the same scenario.
-    var simCollapseBtn = container.querySelector('#btn-collapse-sim-drawer');
-    if (simCollapseBtn) {
-      simCollapseBtn.addEventListener('click', function () {
-        _simCollapsed = !_simCollapsed;
-        _softRefreshAll();
-      });
+    function onSimCollapse() {
+      _simCollapsed = !_simCollapsed;
+      _softRefreshAll();
     }
-    var simAutoHideBtn = container.querySelector('#btn-autohide-sim-drawer');
-    if (simAutoHideBtn) {
-      simAutoHideBtn.addEventListener('click', function () {
-        _simAutoHide = !_simAutoHide;
-        _saveState();
-        _softRefreshAll();
-      });
+    function onSimAutoHide() {
+      _simAutoHide = !_simAutoHide;
+      _saveState();
+      _softRefreshAll();
     }
     // The peek is the header's summary and the header's second way back: tapping
     // it expands the body, so a parked drawer is one tap from the pills.
-    var simPeekBtn = container.querySelector('#gop-sim-peek');
-    if (simPeekBtn) {
-      simPeekBtn.addEventListener('click', function () {
-        _simCollapsed = false;
-        _softRefreshAll();
-      });
+    function onSimExpand() {
+      _simCollapsed = false;
+      _softRefreshAll();
+    }
+    var simSideDrawer = (typeof window !== 'undefined' && window.SideDrawer) ? window.SideDrawer : null;
+    var simBound = !!(simSideDrawer && typeof simSideDrawer.bind === 'function'
+      && simSideDrawer.bind(container, {
+        onClose: onSimClose,
+        onCollapse: onSimCollapse,
+        onAutoHide: onSimAutoHide,
+        onExpand: onSimExpand
+      }));
+    if (!simBound) {
+      var closeSimBtn = container.querySelector('#btn-close-sim-drawer');
+      if (closeSimBtn) closeSimBtn.addEventListener('click', onSimClose);
+      var simCollapseBtn = container.querySelector('#btn-collapse-sim-drawer');
+      if (simCollapseBtn) simCollapseBtn.addEventListener('click', onSimCollapse);
+      var simAutoHideBtn = container.querySelector('#btn-autohide-sim-drawer');
+      if (simAutoHideBtn) simAutoHideBtn.addEventListener('click', onSimAutoHide);
+      var simPeekBtn = container.querySelector('#gop-sim-peek');
+      if (simPeekBtn) simPeekBtn.addEventListener('click', onSimExpand);
     }
 
     function wireSimPill(pillId, pickerId) {

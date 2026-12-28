@@ -1,0 +1,135 @@
+/**
+ * SideDrawer.mjs — Canonical collapsible / auto-hiding side drawer.
+ * ====================================================================
+ * Extracted from the Gear Optimizer's Active Trip Simulator drawer so every
+ * future panel uses the same layout state, persistence keys, rail behavior,
+ * and control wiring.
+ *
+ * Styles live in `src/components/SideDrawer.css` and are included by the shell.
+ *
+ * Markup contract:
+ *   - Layout wrapper: `class="<SideDrawer.layoutClass(state)>"`
+ *     containing the drawer first in DOM order, then the main column with
+ *     `class="td-side-drawer-main"`.
+ *   - Drawer: `class="<SideDrawer.drawerClass(state)>"`.
+ *   - Inside the drawer:
+ *       .td-side-drawer__top          header row
+ *         .td-side-drawer__title-wrap
+ *           .td-side-drawer__title
+ *         .td-side-drawer__actions
+ *       .td-side-drawer__peek         optional summary (hidden while parked)
+ *       .td-side-drawer__body         disclosure body (use `hidden`)
+ *   - Buttons carry `data-td-side-drawer="collapse|autohide|close|expand"`.
+ *
+ * Component contract:
+ *   window.SideDrawer = {
+ *     layoutClass({ open, collapsed, autoHide }) → string
+ *     drawerClass({ enter, collapsed })           → string
+ *     readState({ storage, collapsedKey, autoHideKey,
+ *                 defaultCollapsed, defaultAutoHide }) → { collapsed, autoHide }
+ *     writeState({ storage, collapsedKey, autoHideKey },
+ *                { collapsed, autoHide })          → void
+ *     bind(root, { onCollapse, onAutoHide, onClose, onExpand }) → boolean
+ *   }
+ *
+ * Behavior:
+ *   - Narrow screens keep DOM order (drawer above main content).
+ *   - ≥1100px pins the drawer to a sticky right column.
+ *   - Collapsed or auto-hidden drawers become a 54px vertical rail.
+ *   - Auto-hide expands on pointer hover or keyboard focus-within.
+ *   - Enter animation is opt-in per hidden → shown transition.
+ *
+ * Conventions (AGENTS.md §1.3 / §4.1): Browser module, IIFE + documented
+ * global bridge (recorded in scripts/window-namespace-repo-baseline.json).
+ */
+(function () {
+  'use strict';
+
+  function layoutClass(o) {
+    o = o || {};
+    var open = !!o.open;
+    var cls = 'td-side-drawer-layout';
+    if (open) {
+      cls += o.collapsed ? ' td-side-drawer-layout--collapsed' : ' td-side-drawer-layout--open';
+      if (o.autoHide) cls += ' td-side-drawer-layout--autohide';
+    } else {
+      cls += ' td-side-drawer-layout--off';
+    }
+    return cls;
+  }
+
+  function drawerClass(o) {
+    o = o || {};
+    var cls = 'td-side-drawer';
+    if (o.enter) cls += ' td-side-drawer--enter';
+    if (o.collapsed) cls += ' td-side-drawer--collapsed';
+    return cls;
+  }
+
+  function parseBool(value, fallback) {
+    if (value === '1' || value === 'true') return true;
+    if (value === '0' || value === 'false') return false;
+    return fallback;
+  }
+
+  function readState(o) {
+    o = o || {};
+    var collapsed = o.defaultCollapsed !== false;
+    var autoHide = o.defaultAutoHide === true;
+    try {
+      var storage = o.storage;
+      if (storage && typeof storage.getItem === 'function') {
+        collapsed = parseBool(storage.getItem(o.collapsedKey), collapsed);
+        autoHide = parseBool(storage.getItem(o.autoHideKey), autoHide);
+      }
+    } catch (_) { /* storage unavailable: keep defaults */ }
+    return { collapsed: !!collapsed, autoHide: !!autoHide };
+  }
+
+  function writeState(o, state) {
+    o = o || {};
+    state = state || {};
+    try {
+      var storage = o.storage;
+      if (!storage || typeof storage.setItem !== 'function') return;
+      if (o.collapsedKey) storage.setItem(o.collapsedKey, state.collapsed ? '1' : '0');
+      if (o.autoHideKey) storage.setItem(o.autoHideKey, state.autoHide ? '1' : '0');
+    } catch (_) { /* storage unavailable: nothing to persist */ }
+  }
+
+  var HANDLER_BY_ACTION = {
+    collapse: 'onCollapse',
+    autohide: 'onAutoHide',
+    close: 'onClose',
+    expand: 'onExpand'
+  };
+
+  function bind(root, handlers) {
+    if (!root || typeof root.querySelectorAll !== 'function') return false;
+    handlers = handlers || {};
+    var nodes = root.querySelectorAll('[data-td-side-drawer]');
+    var bound = false;
+    for (var i = 0; i < nodes.length; i++) {
+      var action = nodes[i].getAttribute('data-td-side-drawer');
+      var handlerName = HANDLER_BY_ACTION[action];
+      var fn = handlerName ? handlers[handlerName] : null;
+      if (typeof fn !== 'function') continue;
+      (function (node, handler) {
+        node.addEventListener('click', function (e) {
+          if (e && typeof e.preventDefault === 'function') e.preventDefault();
+          handler(e);
+        });
+      })(nodes[i], fn);
+      bound = true;
+    }
+    return bound;
+  }
+
+  window.SideDrawer = {
+    layoutClass: layoutClass,
+    drawerClass: drawerClass,
+    readState: readState,
+    writeState: writeState,
+    bind: bind
+  };
+})();

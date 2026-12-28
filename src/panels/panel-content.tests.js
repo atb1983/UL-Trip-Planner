@@ -738,6 +738,12 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
     const gsdSrc = readSrc(path.join(__dirname, '..', 'components', 'GearSwapDialog.mjs'), 'utf8');
     vm.runInContext(stripEsm(gsdSrc), sandbox, { filename: 'GearSwapDialog.mjs' });
   }
+  // Inject the SHARED side drawer (SideDrawer.mjs) whenever the loaded module
+  // consumes it — the optimizer's simulator drawer is the canonical consumer.
+  if (src.indexOf('window.SideDrawer') !== -1) {
+    const sdrSrc = readSrc(path.join(__dirname, '..', 'components', 'SideDrawer.mjs'), 'utf8');
+    vm.runInContext(stripEsm(sdrSrc), sandbox, { filename: 'SideDrawer.mjs' });
+  }
   // Inject the SHARED route-role rule (js/route-ui-helpers.mjs) whenever the
   // loaded module consumes it — MapPanel imports the membership test and the
   // endpoint-role derivation from there (one owner, shared with the Saved
@@ -17158,7 +17164,8 @@ async function runTests() {
       return win.GearOptimizerPanel.getContent({});
     };
     const html = renderAt({ td_gop_mode: 'recommended' });
-    t.assert(html.indexOf('sim-cockpit-title">Active Trip Simulator<') !== -1,
+    t.assert(html.indexOf('td-side-drawer__title sim-cockpit-title">') !== -1
+      && html.indexOf('Active Trip Simulator</span>') !== -1,
       'the simulator cockpit is titled "Active Trip Simulator"');
     t.assert(html.indexOf('🎯 Active Trip Simulator</span>') !== -1,
       'the ON/OFF toggle carries the same name');
@@ -18910,7 +18917,7 @@ async function runTests() {
         'the right drawer offers an auto-hide toggle (off by default)');
       autoHideBtn.dispatchEvent(evt('click', { target: autoHideBtn }));
       t.assert(slot.querySelector('#btn-autohide-sim-drawer').getAttribute('aria-pressed') === 'true'
-        && /gop-layout--sim-autohide/.test(String(slot.innerHTML)),
+        && /td-side-drawer-layout--autohide/.test(String(slot.innerHTML)),
         'pressing auto-hide turns it on in the drawer layout');
 
       // 1a. The score is an accessible button that opens its own explanation

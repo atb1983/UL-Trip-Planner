@@ -1,0 +1,132 @@
+/**
+ * SideDrawer.css — Canonical collapsible / auto-hiding side drawer.
+ * ================================================================
+ * Canonical layout and rail behavior shared across panels.
+ * See src/components/SideDrawer.mjs for the markup and state contract.
+ *
+ * Consumers may override width with:
+ *   --td-side-drawer-width-min, --td-side-drawer-width-max,
+ *   --td-side-drawer-rail-width
+ */
+
+.td-side-drawer-layout {
+  display: flex;
+  flex-direction: column;
+}
+.td-side-drawer-main { min-width: 0; }
+.td-side-drawer {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+/* Entry fade belongs to a hidden -> shown transition, never to presence:
+   rebuilt panels must not replay it on every render. */
+.td-side-drawer--enter { animation: tdSideDrawerFadeIn 0.25s ease; }
+.td-side-drawer[hidden] { display: none !important; }
+@keyframes tdSideDrawerFadeIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.td-side-drawer__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.td-side-drawer__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.td-side-drawer__title { min-width: 0; }
+.td-side-drawer__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+/* The body is a disclosure panel: `hidden` is the state aria-expanded names. */
+.td-side-drawer__body[hidden] { display: none !important; }
+
+@media (min-width: 1100px) {
+  .td-side-drawer-layout--open,
+  .td-side-drawer-layout--collapsed,
+  .td-side-drawer-layout--autohide {
+    display: grid;
+    align-items: start;
+    gap: 16px;
+  }
+  .td-side-drawer-layout--open {
+    grid-template-columns: minmax(0, 1fr) minmax(var(--td-side-drawer-width-min, 280px), var(--td-side-drawer-width-max, 340px));
+  }
+  .td-side-drawer-layout--collapsed,
+  .td-side-drawer-layout--autohide {
+    grid-template-columns: minmax(0, 1fr) var(--td-side-drawer-rail-width, 54px);
+  }
+  .td-side-drawer-layout--open.td-side-drawer-layout--autohide:has(.td-side-drawer:hover),
+  .td-side-drawer-layout--open.td-side-drawer-layout--autohide:has(.td-side-drawer:focus-within) {
+    grid-template-columns: minmax(0, 1fr) minmax(var(--td-side-drawer-width-min, 280px), var(--td-side-drawer-width-max, 340px));
+  }
+  .td-side-drawer-layout .td-side-drawer-main {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .td-side-drawer-layout .td-side-drawer {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: 12px;
+    align-self: start;
+    margin-bottom: 0;
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+  }
+  /* Collapsed rail — the same narrow sidebar language as the main rail.
+     Auto-hide uses the same rail while pointer and focus are away. */
+  .td-side-drawer-layout .td-side-drawer--collapsed,
+  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:focus-within) {
+    padding: 10px 6px;
+    align-items: center;
+    gap: 8px;
+    overflow: hidden;
+  }
+  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__top,
+  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:focus-within) .td-side-drawer__top {
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__title-wrap,
+  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:focus-within) .td-side-drawer__title-wrap {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__title,
+  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:focus-within) .td-side-drawer__title {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-size: 11px;
+    line-height: 1.1;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__actions,
+  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:focus-within) .td-side-drawer__actions {
+    flex-direction: column;
+  }
+  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__peek,
+  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:focus-within) .td-side-drawer__peek {
+    display: none;
+  }
+  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__body,
+  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:focus-within) .td-side-drawer__body {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .td-side-drawer--enter { animation: none; }
+}

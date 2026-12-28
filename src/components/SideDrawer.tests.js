@@ -1,0 +1,89 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const MODULE_PATH = path.join(__dirname, 'SideDrawer.mjs');
+const CSS_PATH = path.join(__dirname, 'SideDrawer.css');
+
+function loadSideDrawer() {
+  const win = {};
+  const sandbox = { window: win, console };
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(MODULE_PATH, 'utf8'), sandbox, { filename: 'SideDrawer.mjs' });
+  return win.SideDrawer;
+}
+
+test('SideDrawer class builders cover open, collapsed, auto-hide, off and enter states', () => {
+  const SD = loadSideDrawer();
+  assert.equal(SD.layoutClass({ open: true, collapsed: false, autoHide: false }),
+    'td-side-drawer-layout td-side-drawer-layout--open');
+  assert.equal(SD.layoutClass({ open: true, collapsed: true, autoHide: false }),
+    'td-side-drawer-layout td-side-drawer-layout--collapsed');
+  assert.equal(SD.layoutClass({ open: true, collapsed: false, autoHide: true }),
+    'td-side-drawer-layout td-side-drawer-layout--open td-side-drawer-layout--autohide');
+  assert.equal(SD.layoutClass({ open: false, collapsed: false, autoHide: true }),
+    'td-side-drawer-layout td-side-drawer-layout--off');
+  assert.equal(SD.drawerClass({ enter: true, collapsed: true }),
+    'td-side-drawer td-side-drawer--enter td-side-drawer--collapsed');
+  assert.equal(SD.drawerClass({}), 'td-side-drawer');
+});
+
+test('SideDrawer state persistence reads and writes canonical 1/0 values with defaults', () => {
+  const SD = loadSideDrawer();
+  const store = {};
+  const storage = {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+    setItem: (k, v) => { store[k] = v; },
+  };
+  const cfg = {
+    storage,
+    collapsedKey: 'td_test_collapsed',
+    autoHideKey: 'td_test_autohide',
+    defaultCollapsed: true,
+    defaultAutoHide: false,
+  };
+  assert.equal(JSON.stringify(SD.readState(cfg)), JSON.stringify({ collapsed: true, autoHide: false }));
+  SD.writeState(cfg, { collapsed: false, autoHide: true });
+  assert.equal(store.td_test_collapsed, '0');
+  assert.equal(store.td_test_autohide, '1');
+  assert.equal(JSON.stringify(SD.readState(cfg)), JSON.stringify({ collapsed: false, autoHide: true }));
+  storage.setItem('td_test_collapsed', 'true');
+  storage.setItem('td_test_autohide', 'false');
+  assert.equal(JSON.stringify(SD.readState(cfg)), JSON.stringify({ collapsed: true, autoHide: false }));
+});
+
+test('SideDrawer bind wires canonical data attributes without stealing panel IDs', () => {
+  const SD = loadSideDrawer();
+  const calls = [];
+  const makeNode = (action) => ({
+    getAttribute: (name) => (name === 'data-td-side-drawer' ? action : null),
+    addEventListener: (type, fn) => { if (type === 'click') calls.push({ action, fn }); },
+  });
+  const nodes = ['collapse', 'autohide', 'close', 'expand'].map(makeNode);
+  const root = { querySelectorAll: (sel) => (sel === '[data-td-side-drawer]' ? nodes : []) };
+  const bound = SD.bind(root, {
+    onCollapse: () => calls.push('onCollapse'),
+    onAutoHide: () => calls.push('onAutoHide'),
+    onClose: () => calls.push('onClose'),
+    onExpand: () => calls.push('onExpand'),
+  });
+  assert.equal(bound, true);
+  assert.deepEqual(calls.map((c) => c.action), ['collapse', 'autohide', 'close', 'expand']);
+  calls.forEach((c) => c.fn({ preventDefault() {} }));
+  assert.deepEqual(calls.slice(4), ['onCollapse', 'onAutoHide', 'onClose', 'onExpand']);
+});
+
+test('SideDrawer CSS owns the desktop grid, rail, hover/focus reveal and reduced motion', () => {
+  const css = fs.readFileSync(CSS_PATH, 'utf8');
+  assert.match(css, /@media \(min-width: 1100px\)/);
+  assert.match(css, /\.td-side-drawer-layout--open\s*\{/);
+  assert.match(css, /\.td-side-drawer--collapsed/);
+  assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer:hover\)/);
+  assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer:focus-within\)/);
+  assert.match(css, /\.td-side-drawer\[hidden\]\s*\{\s*display: none !important;\s*\}/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+});

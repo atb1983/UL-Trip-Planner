@@ -13,7 +13,7 @@
  *
  * THE CONTRACT: the fade belongs to a hidden -> shown TRANSITION, not to the
  * drawer's presence. `.gp-strat-pop`'s sibling rule now lives on
- * `.gop-sim-drawer--enter`, applied by the render path only when the previous
+ * `.td-side-drawer--enter` (canonical SideDrawer), applied by the render path only when the previous
  * paint was hidden and this one is not.
  *
  * The drawer is rendered by `getContent()`, so this drives the REAL panel through
@@ -68,7 +68,7 @@ function loadPanel(mode, extraStorage) {
 
 /** Does this paint ask for the entry animation? */
 function fadesIn(html) {
-  return /class="[^"]*\bgop-sim-drawer--enter\b/.test(html);
+  return /class="[^"]*\btd-side-drawer--enter\b/.test(html);
 }
 
 test('the simulator fade fires on FIRST paint and never on a rebuild', () => {
@@ -109,10 +109,10 @@ test('the fade is a TRANSITION: it comes back only after the drawer was hidden',
 test('the simulator sits in a right-side drawer with collapse and auto-hide controls', () => {
   const win = loadPanel('recommended');
   const html = win.GearOptimizerPanel.getContent({});
-  assert.match(html, /class="gop-layout[^"]*\bgop-layout--sim-open\b/,
+  assert.match(html, /class="gop-layout[^"]*\btd-side-drawer-layout--open\b/,
     'the simulator opens in the side-drawer layout');
   const drawerAt = html.indexOf('id="trip-simulator-drawer"');
-  const mainAt = html.indexOf('class="gop-main"');
+  const mainAt = html.search(/class="[^"]*\bgop-main\b/);
   assert.ok(drawerAt !== -1 && mainAt !== -1 && drawerAt < mainAt,
     'the drawer precedes the main column in the DOM (above it on narrow screens)');
   assert.match(html, /id="btn-collapse-sim-drawer"[^>]*aria-expanded="true"[^>]*aria-controls="gop-sim-body"/,
@@ -122,20 +122,22 @@ test('the simulator sits in a right-side drawer with collapse and auto-hide cont
 
   const autoWin = loadPanel('recommended', { td_gop_simautohide: '1' });
   const autoHtml = autoWin.GearOptimizerPanel.getContent({});
-  assert.match(autoHtml, /class="gop-layout[^"]*\bgop-layout--sim-autohide\b/,
+  assert.match(autoHtml, /class="gop-layout[^"]*\btd-side-drawer-layout--autohide\b/,
     'a stored auto-hide preference puts the layout in its auto-hide state');
   assert.match(autoHtml, /id="btn-autohide-sim-drawer"[^>]*aria-pressed="true"/,
     'the auto-hide toggle reflects the stored preference');
 });
 
-test('the right-drawer CSS pins the drawer, collapses it to a rail, and reveals on hover/focus', () => {
-  const css = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
-  assert.match(css, /\.gop-layout--sim-open\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(280px,\s*340px\)/,
-    'desktop layout reserves a right column for the simulator');
-  assert.match(css, /\.gop-layout--sim-collapsed\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+54px/,
+test('the canonical side-drawer CSS pins the drawer, collapses it to a rail, and reveals on hover/focus', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'components', 'SideDrawer.css'), 'utf8');
+  assert.match(css, /\.td-side-drawer-layout--open\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(var\(--td-side-drawer-width-min,\s*280px\),\s*var\(--td-side-drawer-width-max,\s*340px\)\)/,
+    'desktop layout reserves a right column for the drawer');
+  assert.match(css, /\.td-side-drawer-layout--collapsed,[\s\S]{0,160}grid-template-columns:\s*minmax\(0,\s*1fr\)\s+var\(--td-side-drawer-rail-width,\s*54px\)/,
     'collapsed drawer shrinks to a narrow right rail');
-  assert.match(css, /\.gop-layout--sim-open\.gop-layout--sim-autohide:has\(\.gop-sim-drawer:hover\)/,
+  assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer:hover\)/,
     'auto-hide expands the drawer on pointer hover');
-  assert.match(css, /\.gop-layout--sim-open\.gop-layout--sim-autohide:has\(\.gop-sim-drawer:focus-within\)/,
+  assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer:focus-within\)/,
     'and on keyboard focus');
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]{0,160}\.td-side-drawer--enter\s*\{\s*animation:\s*none/,
+    'reduced motion disables the entry fade');
 });
