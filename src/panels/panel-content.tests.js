@@ -18919,6 +18919,13 @@ async function runTests() {
       t.assert(slot.querySelector('#btn-autohide-sim-drawer').getAttribute('aria-pressed') === 'true'
         && /td-side-drawer-layout--autohide/.test(String(slot.innerHTML)),
         'pressing auto-hide turns it on in the drawer layout');
+      const revealBtn = slot.querySelector('#btn-reveal-sim-drawer');
+      t.assert(revealBtn !== null && revealBtn.getAttribute('data-td-side-drawer') === 'reveal',
+        'the hidden rail renders the subtle right-arrow reveal button');
+      revealBtn.dispatchEvent(evt('click', { target: revealBtn }));
+      t.assert(slot.querySelector('#btn-autohide-sim-drawer').getAttribute('aria-pressed') === 'false'
+        && !/td-side-drawer-layout--autohide/.test(String(slot.innerHTML)),
+        'activating the arrow opens and pins the drawer by clearing auto-hide');
 
       // 1a. The score is an accessible button that opens its own explanation
       //     dialog, rather than presenting an unexplained percentage.

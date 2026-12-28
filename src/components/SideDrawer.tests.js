@@ -63,18 +63,19 @@ test('SideDrawer bind wires canonical data attributes without stealing panel IDs
     getAttribute: (name) => (name === 'data-td-side-drawer' ? action : null),
     addEventListener: (type, fn) => { if (type === 'click') calls.push({ action, fn }); },
   });
-  const nodes = ['collapse', 'autohide', 'close', 'expand'].map(makeNode);
+  const nodes = ['reveal', 'collapse', 'autohide', 'close', 'expand'].map(makeNode);
   const root = { querySelectorAll: (sel) => (sel === '[data-td-side-drawer]' ? nodes : []) };
   const bound = SD.bind(root, {
+    onReveal: () => calls.push('onReveal'),
     onCollapse: () => calls.push('onCollapse'),
     onAutoHide: () => calls.push('onAutoHide'),
     onClose: () => calls.push('onClose'),
     onExpand: () => calls.push('onExpand'),
   });
   assert.equal(bound, true);
-  assert.deepEqual(calls.map((c) => c.action), ['collapse', 'autohide', 'close', 'expand']);
+  assert.deepEqual(calls.map((c) => c.action), ['reveal', 'collapse', 'autohide', 'close', 'expand']);
   calls.forEach((c) => c.fn({ preventDefault() {} }));
-  assert.deepEqual(calls.slice(4), ['onCollapse', 'onAutoHide', 'onClose', 'onExpand']);
+  assert.deepEqual(calls.slice(5), ['onReveal', 'onCollapse', 'onAutoHide', 'onClose', 'onExpand']);
 });
 
 test('SideDrawer CSS owns the desktop grid, rail, hover/focus reveal and reduced motion', () => {
@@ -83,7 +84,11 @@ test('SideDrawer CSS owns the desktop grid, rail, hover/focus reveal and reduced
   assert.match(css, /\.td-side-drawer-layout--open\s*\{/);
   assert.match(css, /\.td-side-drawer--collapsed/);
   assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer:hover\)/);
-  assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer:focus-within\)/);
+  assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer__top :focus\)/);
+  assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer__body :focus\)/);
+  assert.match(css, /\.td-side-drawer__reveal\s*\{/);
+  assert.match(css, /\.td-side-drawer-layout--autohide\.td-side-drawer-layout--open[\s\S]{0,300}\.td-side-drawer__reveal\s*\{\s*display: flex;/);
+  assert.match(css, /\.td-side-drawer--collapsed\s*\{[\s\S]{0,160}height:\s*calc\(100vh - 96px\)/);
   assert.match(css, /\.td-side-drawer\[hidden\]\s*\{\s*display: none !important;\s*\}/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
 });

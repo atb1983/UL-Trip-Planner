@@ -13,13 +13,14 @@
  *     `class="td-side-drawer-main"`.
  *   - Drawer: `class="<SideDrawer.drawerClass(state)>"`.
  *   - Inside the drawer:
+ *       .td-side-drawer__reveal       subtle arrow button for the hidden rail
  *       .td-side-drawer__top          header row
  *         .td-side-drawer__title-wrap
  *           .td-side-drawer__title
  *         .td-side-drawer__actions
  *       .td-side-drawer__peek         optional summary (hidden while parked)
  *       .td-side-drawer__body         disclosure body (use `hidden`)
- *   - Buttons carry `data-td-side-drawer="collapse|autohide|close|expand"`.
+ *   - Buttons carry `data-td-side-drawer="reveal|collapse|autohide|close|expand"`.
  *
  * Component contract:
  *   window.SideDrawer = {
@@ -29,14 +30,16 @@
  *                 defaultCollapsed, defaultAutoHide }) → { collapsed, autoHide }
  *     writeState({ storage, collapsedKey, autoHideKey },
  *                { collapsed, autoHide })          → void
- *     bind(root, { onCollapse, onAutoHide, onClose, onExpand }) → boolean
+ *     bind(root, { onReveal, onCollapse, onAutoHide, onClose, onExpand }) → boolean
  *   }
  *
  * Behavior:
  *   - Narrow screens keep DOM order (drawer above main content).
  *   - ≥1100px pins the drawer to a sticky right column.
- *   - Collapsed or auto-hidden drawers become a 54px vertical rail.
- *   - Auto-hide expands on pointer hover or keyboard focus-within.
+ *   - Collapsed and auto-hidden rails fill the available viewport height.
+ *   - Auto-hidden rail shows only the reveal arrow until hover or focus
+ *     inside the header/body.
+ *   - The reveal click opens/pins the drawer via the consumer callback.
  *   - Enter animation is opt-in per hidden → shown transition.
  *
  * Conventions (AGENTS.md §1.3 / §4.1): Browser module, IIFE + documented
@@ -98,6 +101,7 @@
   }
 
   var HANDLER_BY_ACTION = {
+    reveal: 'onReveal',
     collapse: 'onCollapse',
     autohide: 'onAutoHide',
     close: 'onClose',

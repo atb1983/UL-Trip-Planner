@@ -48,6 +48,32 @@
 }
 /* The body is a disclosure panel: `hidden` is the state aria-expanded names. */
 .td-side-drawer__body[hidden] { display: none !important; }
+/* Subtle reveal arrow for the auto-hidden rail. It is a real button so a
+   keyboard user can open the drawer without relying on pointer hover. */
+.td-side-drawer__reveal {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-tertiary, #64748b);
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+}
+.td-side-drawer__reveal:hover {
+  color: var(--text-primary, #f8fafc);
+  background: rgba(255, 255, 255, 0.06);
+}
+.td-side-drawer__reveal:focus-visible {
+  outline: 2px solid var(--accent, #38bdf8);
+  outline-offset: 2px;
+}
 
 @media (min-width: 1100px) {
   .td-side-drawer-layout--open,
@@ -65,7 +91,8 @@
     grid-template-columns: minmax(0, 1fr) var(--td-side-drawer-rail-width, 54px);
   }
   .td-side-drawer-layout--open.td-side-drawer-layout--autohide:has(.td-side-drawer:hover),
-  .td-side-drawer-layout--open.td-side-drawer-layout--autohide:has(.td-side-drawer:focus-within) {
+  .td-side-drawer-layout--open.td-side-drawer-layout--autohide:has(.td-side-drawer__top :focus),
+  .td-side-drawer-layout--open.td-side-drawer-layout--autohide:has(.td-side-drawer__body :focus) {
     grid-template-columns: minmax(0, 1fr) minmax(var(--td-side-drawer-width-min, 280px), var(--td-side-drawer-width-max, 340px));
   }
   .td-side-drawer-layout .td-side-drawer-main {
@@ -84,28 +111,26 @@
     overflow-y: auto;
   }
   /* Collapsed rail — the same narrow sidebar language as the main rail.
-     Auto-hide uses the same rail while pointer and focus are away. */
-  .td-side-drawer-layout .td-side-drawer--collapsed,
-  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:focus-within) {
+     It fills the available viewport height instead of shrinking to its top
+     controls. */
+  .td-side-drawer-layout .td-side-drawer--collapsed {
+    height: calc(100vh - 96px);
     padding: 10px 6px;
     align-items: center;
     gap: 8px;
     overflow: hidden;
   }
-  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__top,
-  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:focus-within) .td-side-drawer__top {
+  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__top {
     flex-direction: column;
     align-items: center;
     gap: 8px;
     width: 100%;
   }
-  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__title-wrap,
-  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:focus-within) .td-side-drawer__title-wrap {
+  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__title-wrap {
     flex-direction: column;
     gap: 6px;
   }
-  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__title,
-  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:focus-within) .td-side-drawer__title {
+  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__title {
     writing-mode: vertical-rl;
     transform: rotate(180deg);
     font-size: 11px;
@@ -113,17 +138,32 @@
     letter-spacing: 0.4px;
     white-space: nowrap;
   }
-  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__actions,
-  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:focus-within) .td-side-drawer__actions {
+  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__actions {
     flex-direction: column;
   }
-  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__peek,
-  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:focus-within) .td-side-drawer__peek {
+  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__peek {
     display: none;
   }
-  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__body,
-  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:focus-within) .td-side-drawer__body {
+  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__body {
     display: none !important;
+  }
+  /* Auto-hide away state — a quiet full-height rail with just a right arrow.
+     Hover, or focus inside the header/body, expands the drawer. */
+  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:has(.td-side-drawer__top :focus)):not(:has(.td-side-drawer__body :focus)) {
+    height: calc(100vh - 96px);
+    padding: 10px 6px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    overflow: hidden;
+  }
+  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:has(.td-side-drawer__top :focus)):not(:has(.td-side-drawer__body :focus)) .td-side-drawer__top,
+  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:has(.td-side-drawer__top :focus)):not(:has(.td-side-drawer__body :focus)) .td-side-drawer__peek,
+  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:has(.td-side-drawer__top :focus)):not(:has(.td-side-drawer__body :focus)) .td-side-drawer__body {
+    display: none !important;
+  }
+  .td-side-drawer-layout--autohide.td-side-drawer-layout--open .td-side-drawer:not(:hover):not(:has(.td-side-drawer__top :focus)):not(:has(.td-side-drawer__body :focus)) .td-side-drawer__reveal {
+    display: flex;
   }
 }
 

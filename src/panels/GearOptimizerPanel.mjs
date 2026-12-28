@@ -6266,6 +6266,9 @@
       ? sideDrawer.drawerClass({ enter: simEnter, collapsed: simCollapsed })
       : 'td-side-drawer' + (simEnter ? ' td-side-drawer--enter' : '') + (simCollapsed ? ' td-side-drawer--collapsed' : '');
     return '<div class="gop-sim-drawer gop-sim-v2 ' + drawerCls + '" id="trip-simulator-drawer"' + (simOn ? '' : ' hidden') + '>' +
+      // The auto-hidden rail is a quiet arrow pointing right. Activating it
+      // opens and pins the drawer (turning auto-hide off).
+      '<button type="button" class="td-side-drawer__reveal" id="btn-reveal-sim-drawer" data-td-side-drawer="reveal" title="' + _escAttr(_t('panel.gearOptimizer.expandSim', 'Expand simulator')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.expandSim', 'Expand simulator')) + '">' + _gopSvg('chevronRight', '›') + '</button>' +
       '<div class="td-side-drawer__top sim-cockpit-top">' +
         '<div class="td-side-drawer__title-wrap sim-cockpit-title-wrap">' +
           '<span class="sim-pulse-dot" aria-hidden="true"></span>' +
@@ -9784,6 +9787,12 @@
       _saveState();
       _softRefreshAll();
     }
+    function onSimReveal() {
+      _simAutoHide = false;
+      _simCollapsed = false;
+      _saveState();
+      _softRefreshAll();
+    }
     // The peek is the header's summary and the header's second way back: tapping
     // it expands the body, so a parked drawer is one tap from the pills.
     function onSimExpand() {
@@ -9796,7 +9805,8 @@
         onClose: onSimClose,
         onCollapse: onSimCollapse,
         onAutoHide: onSimAutoHide,
-        onExpand: onSimExpand
+        onExpand: onSimExpand,
+        onReveal: onSimReveal
       }));
     if (!simBound) {
       var closeSimBtn = container.querySelector('#btn-close-sim-drawer');
@@ -9807,6 +9817,8 @@
       if (simAutoHideBtn) simAutoHideBtn.addEventListener('click', onSimAutoHide);
       var simPeekBtn = container.querySelector('#gop-sim-peek');
       if (simPeekBtn) simPeekBtn.addEventListener('click', onSimExpand);
+      var simRevealBtn = container.querySelector('#btn-reveal-sim-drawer');
+      if (simRevealBtn) simRevealBtn.addEventListener('click', onSimReveal);
     }
 
     function wireSimPill(pillId, pickerId) {

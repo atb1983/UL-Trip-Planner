@@ -126,6 +126,8 @@ test('the simulator sits in a right-side drawer with collapse and auto-hide cont
     'a stored auto-hide preference puts the layout in its auto-hide state');
   assert.match(autoHtml, /id="btn-autohide-sim-drawer"[^>]*aria-pressed="true"/,
     'the auto-hide toggle reflects the stored preference');
+  assert.match(autoHtml, /id="btn-reveal-sim-drawer"[^>]*data-td-side-drawer="reveal"/,
+    'the auto-hidden rail carries the subtle right-arrow reveal button');
 });
 
 test('the canonical side-drawer CSS pins the drawer, collapses it to a rail, and reveals on hover/focus', () => {
@@ -136,8 +138,14 @@ test('the canonical side-drawer CSS pins the drawer, collapses it to a rail, and
     'collapsed drawer shrinks to a narrow right rail');
   assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer:hover\)/,
     'auto-hide expands the drawer on pointer hover');
-  assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer:focus-within\)/,
-    'and on keyboard focus');
+  assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer__top :focus\)/,
+    'and on keyboard focus in the header');
+  assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer__body :focus\)/,
+    'or body controls');
+  assert.match(css, /\.td-side-drawer__reveal\s*\{/,
+    'the hidden rail exposes the reveal arrow');
+  assert.match(css, /\.td-side-drawer--collapsed\s*\{[\s\S]{0,160}height:\s*calc\(100vh - 96px\)/,
+    'the collapsed rail uses the available viewport height');
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]{0,160}\.td-side-drawer--enter\s*\{\s*animation:\s*none/,
     'reduced motion disables the entry fade');
 });
