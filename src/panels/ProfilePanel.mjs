@@ -340,11 +340,9 @@
       + '</div>'
       + (p.bio ? '<div class="prof-bio">' + _esc(p.bio) + '</div>' : '')
       + '</div>'
-      + '<div class="prof-actions">'
-      + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-edit-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgPencil') + '</span> ' + _t('panel.profile.edit', 'Edit profile') + '</button>'
-      + (p.isPro ? '' : '<button class="prof-form-btn prof-form-btn--primary" id="profile-upgrade-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgCrown') + '</span> ' + _t('panel.profile.upgradePro', 'Switch to Advanced') + '</button>')
-      + '<button class="prof-form-btn prof-form-btn--danger" id="profile-signout-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgLogOut') + '</span> ' + _t('panel.profile.signOut', 'Sign out') + '</button>'
-      + '</div>'
+      + (p.isPro ? '' : '<div class="prof-actions">'
+      + '<button class="prof-form-btn prof-form-btn--primary" id="profile-upgrade-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgCrown') + '</span> ' + _t('panel.profile.upgradePro', 'Switch to Advanced') + '</button>'
+      + '</div>')
       + '</div>';
 
     // NOTE: the home-location CTA was removed (2026-08, user request) — the
@@ -376,6 +374,7 @@
         return '<div class="prof-field"><span class="prof-field-label">' + _t('panel.profile.password', 'Password') + '</span><span class="prof-field-value"><span class="prof-pw-dots">••••••••</span><span class="prof-pill prof-pill--success">' + _t('panel.profile.secure', 'Secure') + '</span><button class="prof-pill prof-pill--accent" id="profile-change-pw-trigger" type="button">' + _t('panel.profile.change', 'Change') + '</button></span></div>';
       })()
       + '<div class="prof-field" id="prof-fivek-row" hidden><span class="prof-field-label">5K La Vuelta Verde</span><span class="prof-field-value"><span id="prof-fivek-status">' + (p.fivekVerdeRunnerId ? ('<span class="prof-pill prof-pill--success">Vinculada @' + _esc(p.fivekVerdeRunnerId) + '</span>') : '<span class="prof-pill">No vinculada</span>') + '</span>' + (p.fivekVerdeRunnerId ? '<button class="prof-pill prof-pill--accent" id="profile-fivek-disconnect-btn" type="button">Desvincular</button>' : '<a class="prof-pill prof-pill--accent" id="profile-fivek-connect-btn" href="/api/auth/5kverde/start?mode=link&returnTo=/landing.html">Vincular</a>') + '</span></div>'
+      + '<div class="prof-section-action-row" style="margin-top:10px"><button class="prof-form-btn prof-form-btn--ghost" id="profile-edit-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgPencil') + '</span> ' + _t('panel.profile.edit', 'Edit profile') + '</button></div>'
       + '</div>';
 
     // ── Emergency Contact Section (SOS — shown on the active trip card) ──
@@ -432,6 +431,14 @@
       + '<div class="prof-link-desc">' + _t('panel.profile.deleteDesc', 'Permanently delete your account and all associated data. This action cannot be undone.') + '</div>'
       + '</div>'
       + '<button class="prof-form-btn prof-form-btn--danger" id="profile-delete-account-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + ((window.UL_ICONS || {}).svgTrash || _profIcon('svgTrash')) + '</span> ' + _t('panel.profile.delete', 'Delete Account') + '</button>'
+      + '</div>'
+      + '<div class="prof-link-row">'
+      + '<div class="prof-link-icon prof-link-icon--danger" aria-hidden="true">' + _profIcon('svgLogOut') + '</div>'
+      + '<div class="prof-link-info">'
+      + '<div class="prof-link-name">' + _t('panel.profile.signOut', 'Sign out') + '</div>'
+      + '<div class="prof-link-desc">' + _t('panel.profile.signOutDesc', 'Sign out of your account on this device.') + '</div>'
+      + '</div>'
+      + '<button class="prof-form-btn prof-form-btn--danger" id="profile-signout-btn" type="button"><span aria-hidden="true" style="display:inline-flex;align-items:center">' + _profIcon('svgLogOut') + '</span> ' + _t('panel.profile.signOut', 'Sign out') + '</button>'
       + '</div>'
       + '</div>';
 
