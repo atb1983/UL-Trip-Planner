@@ -106,6 +106,8 @@ If you find this project useful, please consider supporting its development.
 
 Contributions are welcome! Please feel free to open an issue or submit a pull request. For major changes, please open an issue first to discuss what you would like to change.
 
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, and use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md) when you open a PR.
+
 ## License
 
 This project is open-source and available under the GNU General Public License, Version 2 (GPL-2.0).

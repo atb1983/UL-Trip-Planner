@@ -222,9 +222,7 @@ const SHARED_MARKETING_KEYS = [
   'features.subtitle',
   'features.dialer.desc',
   'mockup.title',
-  'plugins.dialer.desc',
   'plugins.tripDialer.desc',
-  'tiers.basic.f1',
   'screenshots.subtitle',
 ];
 
