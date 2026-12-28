@@ -1213,7 +1213,10 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            conditions" / "Difficult conditions — consider postponing"). The body
            keeps the actionable sentence only. -->
       <div class="td-risk-card-body td-score-card-body" id="td-env-score-body">
-        <div class="td-score-sub" id="td-env-score-sub" data-bind="env-score-sub">—</div>
+        <div class="td-score-sub-row">
+          <div class="td-score-sub" id="td-env-score-sub" data-bind="env-score-sub">—</div>
+          <button type="button" class="td-score-more" id="td-env-score-more" data-i18n="designer.score.seeDetails">See more details</button>
+        </div>
       </div>
     </div>
       </div>

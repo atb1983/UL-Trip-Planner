@@ -2041,6 +2041,14 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
       _tdOpenScoreFullPanel();
     });
   }
+  var scoreMoreBtn = scoreCard.querySelector('#td-env-score-more');
+  if (scoreMoreBtn && !scoreMoreBtn._wired) {
+    scoreMoreBtn._wired = true;
+    scoreMoreBtn.addEventListener('click', function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      _tdOpenScoreFullPanel();
+    });
+  }
   // Tap-to-full (user request): tapping the score summary (dial + copy) opens
   // the FULL Trip Score panel in the right inspector — the SAME
   // globalOpenWidgetFullPanel('Score') seam the Trip Score widget uses

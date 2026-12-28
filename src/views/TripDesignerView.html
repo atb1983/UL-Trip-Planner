@@ -2278,10 +2278,42 @@
     line-height: 1.25;
     margin-bottom: 2px;
   }
+  .td-score-sub-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+  }
   .td-score-sub {
+    flex: 1 1 160px;
+    min-width: 0;
     font-size: 10px;
     color: var(--text-secondary, #94a3b8);
     line-height: 1.35;
+  }
+  .td-score-more {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0 2px;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 750;
+    line-height: 1.35;
+    color: var(--accent, #06b6d4);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .td-score-more:hover {
+    color: var(--td-text-primary, #f8fafc);
+  }
+  .td-score-more:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 4px;
   }
   .td-score-ded-list {
     display: flex;
@@ -13259,6 +13291,7 @@
     'designer.env.openForecast': { en: 'Open full forecast', es: 'Abrir pronóstico completo' },
     'designer.env.openInsights': { en: 'Open full insights', es: 'Abrir información completa' },
     'designer.score.openFull': { en: 'Open full score', es: 'Abrir puntuación completa' },
+    'designer.score.seeDetails': { en: 'See more details', es: 'Ver más detalles' },
     'designer.env.refresh.act': { en: 'Refresh', es: 'Actualizar' },
     'designer.env.refresh.ariaLabel': { en: 'Fetch conditions for this location', es: 'Cargar condiciones para esta ubicación' },
     'designer.env.gusts': { en: 'Gusts {n} km/h', es: 'Ráfagas {n} km/h' },
