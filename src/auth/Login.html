@@ -1385,6 +1385,12 @@
     </main>
   </div>
   <script>
+    // Same-origin redirect guard (mirrors server/redirect-target.mjs).
+    function safeRedirectTarget(value, fallback) {
+      const raw = String(value == null ? '' : value);
+      if (!raw || raw.charAt(0) !== '/' || raw.startsWith('//') || raw.startsWith('/\\') || /[\u0000-\u001f]/.test(raw)) return fallback;
+      return raw;
+    }
     const CLIENT_VERSION_ID = "<?!= include('src/utils/ver'); ?>".trim() || "local-dev";
     // ── i18n — flat-key English + Spanish dict + DOM walker (mirrors src/views/Landing.html pattern) ──
     // Phase 24 PR-N14e: tOr() helper centralises the missing-key guard so the
@@ -2231,10 +2237,7 @@
             // mounts unconditionally on every page load.
             localStorage.setItem('td_signed_in_once', 'true');
             const returnToRaw = String(new URLSearchParams(window.location.search).get('returnTo') || '');
-            const returnToSafe = returnToRaw.startsWith('/') && !returnToRaw.startsWith('//') && !returnToRaw.includes('\\')
-              ? returnToRaw
-              : '/';
-            window.location.href = returnToSafe;
+            window.location.href = safeRedirectTarget(returnToRaw, '/');
             return { ok: true, needsVerification: false };
           }
         } else {
@@ -2455,10 +2458,7 @@
         const checkData = await checkRes.json();
         if (checkData && checkData.authenticated) {
           const returnToRaw = String(new URLSearchParams(window.location.search).get('returnTo') || '');
-          const returnToSafe = returnToRaw.startsWith('/') && !returnToRaw.startsWith('//') && !returnToRaw.includes('\\')
-            ? returnToRaw
-            : '/';
-          window.location.href = returnToSafe;
+          window.location.href = safeRedirectTarget(returnToRaw, '/');
           return;
         }
       } catch (e) {

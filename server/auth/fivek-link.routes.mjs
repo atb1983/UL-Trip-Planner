@@ -1,6 +1,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import { emailMatch, normalizeEmail } from './identity.mjs';
+import { safeRedirectTarget, safeExternalRedirectTarget } from '../redirect-target.mjs';
 
 function escHtml(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -136,7 +137,7 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
     // Link mode requires an existing TD session.
     if (mode === 'link' && !isAuthed) {
       const returnTo = encodeURIComponent(req.originalUrl || '/api/auth/5kverde/start');
-      return res.redirect('/login.html?returnTo=' + returnTo);
+      return res.redirect(safeRedirectTarget('/login.html?returnTo=' + returnTo, '/login.html'));
     }
 
     const state = makeState();
@@ -153,7 +154,7 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
     const save = typeof req.session.save === 'function' ? req.session.save.bind(req.session) : (cb) => cb();
     save((err) => {
       if (err) return res.status(500).send('Could not start 5K link flow.');
-      return res.redirect(authorizeUrl.toString());
+      return res.redirect(safeExternalRedirectTarget(authorizeUrl.toString(), cfg.baseUrl, '/landing.html'));
     });
   });
 
@@ -165,7 +166,7 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
       const u = new URL(returnTo, getBaseUrl(req));
       u.searchParams.set('fivekLink', 'error');
       u.searchParams.set('fivekLinkMessage', String(msg || 'No se pudo completar la conexión con 5K.'));
-      return res.redirect(u.pathname + u.search + u.hash);
+      return res.redirect(safeRedirectTarget(u.pathname + u.search + u.hash, '/landing.html'));
     };
 
     if (!isConfigured(cfg)) return fail('La conexión con 5K no está configurada.');
@@ -184,7 +185,7 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
     if (String(req.query.error || '') === 'access_denied') {
       const u = new URL(returnTo, getBaseUrl(req));
       u.searchParams.set('fivekLink', 'cancelled');
-      return res.redirect(u.pathname + u.search + u.hash);
+      return res.redirect(safeRedirectTarget(u.pathname + u.search + u.hash, '/landing.html'));
     }
 
     const code = String(req.query.code || '').trim();
@@ -220,7 +221,7 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
           const u = new URL(returnTo, getBaseUrl(req));
           u.searchParams.set('fivekLink', 'linked');
           u.searchParams.set('fivekRunnerId', runnerId);
-          return res.redirect(u.pathname + u.search + u.hash);
+          return res.redirect(safeRedirectTarget(u.pathname + u.search + u.hash, '/landing.html'));
         }
         if (!User) return fail('Configuración interna incompleta (User model).');
         // 5K is a login provider: find the TD account by 5K runner id, then
@@ -235,14 +236,14 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
           const u = new URL(returnTo, getBaseUrl(req));
           u.searchParams.set('fivekLink', created ? 'created' : 'linked');
           u.searchParams.set('fivekRunnerId', runnerId);
-          return res.redirect(u.pathname + u.search + u.hash);
+          return res.redirect(safeRedirectTarget(u.pathname + u.search + u.hash, '/landing.html'));
         });
       }
 
       // LINK mode: attach 5K identity to the currently logged-in TD user.
       if (!(req.isAuthenticated && req.isAuthenticated()) || !req.user) {
         const returnToLogin = encodeURIComponent(req.originalUrl || '/landing.html');
-        return res.redirect('/login.html?returnTo=' + returnToLogin);
+        return res.redirect(safeRedirectTarget('/login.html?returnTo=' + returnToLogin, '/login.html'));
       }
 
       req.user.fivekVerdeRunnerId = runnerId;
@@ -252,7 +253,7 @@ export function createFiveKLinkRouter({ requireAuth = defaultRequireAuth, toPubl
       const u = new URL(returnTo, getBaseUrl(req));
       u.searchParams.set('fivekLink', 'linked');
       u.searchParams.set('fivekRunnerId', runnerId);
-      return res.redirect(u.pathname + u.search + u.hash);
+      return res.redirect(safeRedirectTarget(u.pathname + u.search + u.hash, '/landing.html'));
     } catch (err) {
       console.error('[5K link] callback failed:', err?.message || err);
       return fail('No se pudo contactar con 5K. Inténtalo de nuevo.');
@@ -316,6 +317,9 @@ button,a.btn{appearance:none;border:0;border-radius:10px;padding:12px 16px;font-
 </div>
 <p id="status" class="muted" style="margin-top:16px">Si ya tenías cuenta en Trip Dialed, elige “iniciar sesión y vincular” para no crear una cuenta duplicada.</p>
 <script>
+function safeRedirectTarget(v, fb){
+  try { var u = new URL(v, location.origin); if (u.origin !== location.origin) return fb; return u.pathname + u.search + u.hash; } catch (e) { return fb; }
+}
 document.getElementById('createBtn').addEventListener('click', async function(){
   var status = document.getElementById('status');
   status.textContent = 'Creando cuenta...';
@@ -329,9 +333,9 @@ document.getElementById('createBtn').addEventListener('click', async function(){
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
       body: '{}'
     });
-    if (res.redirected) { window.location.href = res.url; return; }
+    if (res.redirected) { window.location.href = safeRedirectTarget(res.url, '/'); return; }
     const data = await res.json().catch(() => ({}));
-    if (data && data.redirect) { window.location.href = data.redirect; return; }
+    if (data && data.redirect) { window.location.href = safeRedirectTarget(data.redirect, '/'); return; }
     window.location.href = '/';
   } catch (e) { status.textContent = 'Error. Inténtalo de nuevo.'; this.disabled = false; }
 });
@@ -357,7 +361,7 @@ document.getElementById('createBtn').addEventListener('click', async function(){
         const u = new URL(returnTo, getBaseUrl(req));
         u.searchParams.set('fivekLink', created ? 'created' : 'linked');
         u.searchParams.set('fivekRunnerId', runnerId);
-        return res.redirect(u.pathname + u.search + u.hash);
+        return res.redirect(safeRedirectTarget(u.pathname + u.search + u.hash, '/landing.html'));
       });
     } catch (err) {
       console.error('[5K link] pending create failed:', err?.message || err);
@@ -385,7 +389,7 @@ document.getElementById('createBtn').addEventListener('click', async function(){
       const u = new URL(returnTo, getBaseUrl(req));
       u.searchParams.set('fivekLink', 'linked');
       u.searchParams.set('fivekRunnerId', runnerId);
-      return res.redirect(u.pathname + u.search + u.hash);
+      return res.redirect(safeRedirectTarget(u.pathname + u.search + u.hash, '/landing.html'));
     } catch (err) {
       console.error('[5K link] pending link failed:', err?.message || err);
       return res.status(500).send('No se pudo vincular la cuenta 5K.');

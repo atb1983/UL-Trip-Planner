@@ -12,6 +12,7 @@ import { describeOAuthFailure } from './oauth-errors.mjs';
 import { getGoogleCallbackUrl } from './passport.mjs';
 import { isUnverifiedLogin, UNVERIFIED_LOGIN_ERROR } from './email-verification.mjs';
 import { isDatabaseUnavailable, databaseUnavailableBody } from '../db-availability.mjs';
+import { safeRedirectTarget } from '../redirect-target.mjs';
 
 // Express is proxy-aware in production (`trust proxy` = 1), so `req.protocol`
 // is https behind Render's TLS terminator. Resolving the callback per request
@@ -389,7 +390,7 @@ export function createAuthRouter({
           console.error('Login error:', err);
           return res.status(500).type('html').send(authHtml('Login failed', '<p>Login failed. Please try again.</p><p><a href="/login.html">Go to Login</a></p>'));
         }
-        return res.redirect(user && user._welcomeNewAccount ? '/?welcome=1' : '/');
+        return res.redirect(safeRedirectTarget(user && user._welcomeNewAccount ? '/?welcome=1' : '/', '/'));
       });
     })(req, res, next);
   });

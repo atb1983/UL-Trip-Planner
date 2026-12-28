@@ -114,6 +114,12 @@ console.log('\n── 3. the sanctioned escape hatch is accepted, and labelled �
   ok(r.sites.length === 1 && r.sites[0].verdict === 'safe-helper',
     '…and is reported as a safe-helper site, not a literal');
 }
+{
+  const r = scanFixture({
+    'server/good-external.js': "app.get('/x', (req, res) => res.redirect(safeExternalRedirectTarget(authorizeUrl, providerOrigin, '/')));",
+  });
+  ok(r.findings.length === 0, 'safeExternalRedirectTarget(...) is not a finding');
+}
 
 console.log('\n── 4. comments and strings are not sites ──');
 {

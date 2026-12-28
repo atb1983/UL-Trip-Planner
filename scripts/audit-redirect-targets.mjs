@@ -159,6 +159,7 @@ function classify(arg) {
   // right reason but reported "0 via safeRedirectTarget()" for a site that is
   // plainly using it, which is the kind of wrong number people stop reading.
   if (new RegExp('\\b' + SAFE_HELPER + '\\s*\\(').test(a)) return 'safe-helper';
+  if (/\bsafeExternalRedirectTarget\s*\(/.test(a)) return 'safe-helper';
   // A quoted string anywhere in the argument list is a literal.
   const parts = a.split(',').map((p) => p.trim());
   for (const p of parts) {

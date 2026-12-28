@@ -13,7 +13,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { isSafeRelativeTarget, safeRedirectTarget } from './redirect-target.mjs';
+import { isSafeRelativeTarget, safeRedirectTarget, safeExternalRedirectTarget } from './redirect-target.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -132,6 +132,18 @@ check('a value that only differs from safe by its prefix is refused', () => {
   assert.equal(isSafeRelativeTarget('/safe/../..'), true, 'traversal within a path is not a redirect risk');
   assert.equal(isSafeRelativeTarget('/safe//evil'), true,
     'a double slash INSIDE a path segment cannot move the authority — the host is already fixed by the leading slash');
+});
+
+// ─── 7. Configured external redirects (OAuth provider) ─────────────────────
+check('an external URL is allowed only for a configured origin', () => {
+  assert.equal(safeExternalRedirectTarget('https://provider.example/auth?x=1', ['https://provider.example'], '/landing.html'),
+    'https://provider.example/auth?x=1');
+  assert.equal(safeExternalRedirectTarget('https://evil.example/auth', ['https://provider.example'], '/landing.html'),
+    '/landing.html', 'a different origin falls back');
+  assert.equal(safeExternalRedirectTarget('javascript:alert(1)', ['https://provider.example'], '/landing.html'),
+    '/landing.html', 'a non-http scheme falls back');
+  assert.equal(safeExternalRedirectTarget('https://provider.example.evil.com/x', ['https://provider.example'], '/landing.html'),
+    '/landing.html', 'a look-alike origin falls back');
 });
 
 // ─── Report ────────────────────────────────────────────────────────────────
