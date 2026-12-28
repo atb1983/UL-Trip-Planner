@@ -257,7 +257,7 @@
 /* Mode explanation banner — one note per mode (manual/recommended/ultralight),
    dismissible forever via the ✕. The any-temp relocation is explained here. */
 .gop-mode-note {
-  display: flex; align-items: center; gap: 10px; margin: 14px 20px 16px;
+  display: flex; align-items: center; gap: 10px; margin: 0;
   background: var(--gop-cyan-soft); border: 1px dashed rgba(34,211,238,0.4); border-radius: var(--radius, 14px);
   padding: 10px 14px; font-size: 12px; color: var(--text-secondary, #9aa7b8);
 }

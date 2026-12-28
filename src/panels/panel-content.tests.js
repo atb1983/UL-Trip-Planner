@@ -13556,6 +13556,10 @@ async function runTests() {
       t.assert(html.indexOf('id="gop-mode-switch"') !== -1
         && html.indexOf('id="gop-mode-switch"') < popAt,
         'the three-way mode switch is rendered in the hero, not duplicated in the popover');
+      const modeNoteAt = html.indexOf('id="gop-mode-note"');
+      t.assert(modeNoteAt > html.indexOf('id="gop-mode-switch"')
+        && modeNoteAt < html.indexOf('id="gop-hero-cov"'),
+        'the mode note sits inside the hero directly below the mode switch');
       t.assert(html.indexOf('gop-hero-strategy') === -1,
         'the separate rotating strategy chip is gone — one control owns the mode');
       t.assert(popAt !== -1

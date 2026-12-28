@@ -7982,6 +7982,21 @@
         ' data-mode="' + modeOption.key + '">' + modeOption.icon + ' ' + _esc(modeOption.label) + '</button>';
     }
 
+    // Mode explanation banner — one note per mode (manual/recommended/ultralight),
+    // dismissible forever via the ✕. Sits directly below the mode switch in the
+    // hero (user request), not further down the panel. The any-temp relocation
+    // is explained here.
+    var modeNoteHtml = '';
+    if (!_modeNoteDismissed && !_searchQ) {
+      var noteTxt = _mode === 'recommended'
+        ? '✨ <strong>' + _t('panel.gearOptimizer.modeRecommended', 'Best fit') + '</strong> ' + _t('panel.gearOptimizer.noteRecommended', '— auto-fills temperature gaps with comfortable, condition-appropriate suggestions; reuse is reserved for Ultralight.')
+        : _mode === 'ultralight'
+          ? '🪶 <strong>' + _t('panel.gearOptimizer.modeUltralight', 'Ultralight') + '</strong> ' + _t('panel.gearOptimizer.noteUltralight', '— one lightest pick per layer; any-temp items appear in every row, so the “Any temperature” group is hidden.')
+          : '🖐️ <strong>' + _t('panel.gearOptimizer.modeManual', 'Your Pack') + '</strong> ' + _t('panel.gearOptimizer.noteManual', '— your closet only. No suggestions or reuse; every cell shows exactly what you own.');
+      modeNoteHtml = '<div class="gop-mode-note" id="gop-mode-note">' + noteTxt +
+        '<button type="button" class="gop-note-dismiss" id="gop-note-dismiss" title="' + _t('panel.gearOptimizer.noModeTips', 'Don’t show mode tips again') + '" aria-label="' + _t('panel.gearOptimizer.dismissModeTips', 'Dismiss mode tips') + '">✕</button></div>';
+    }
+
     var viewControlsHtml = kit ? '' :
       '<div class="gop-segmented" id="gop-view-switch">' +
           '<button type="button" class="gop-segment' + (_viewMode === 'table' ? ' active' : '') + '" data-view="table" aria-pressed="' + (_viewMode === 'table') + '"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('grid','📋') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.viewFullMatrix', 'Full Matrix'))) + '</button>' +
@@ -8074,6 +8089,7 @@
             overflowHtml +
           '</div>' +
         '</div>' +
+        modeNoteHtml +
         '<div class="gop-hero-cov" id="gop-hero-cov"' + ((_searchQ || !_showGaps) ? ' hidden' : '') + '>' +
           // The WHOLE bar is one dialog trigger (user request: "if I click here …").
           // A real <button> so Enter/Space and the focus ring are the platform's,
@@ -8159,17 +8175,6 @@
     var ctxSearchHidden = !_searchQ || (matrixOnScreen && simNoticeHtml !== '');
     html += '<div class="gop-ctx-search" id="gop-ctx-search"' + (ctxSearchHidden ? ' hidden' : '') + '>' + searchModeTxt + '</div>';
 
-    var modeNoteHtml = '';
-    if (!_modeNoteDismissed && !_searchQ) {
-      var noteTxt = _mode === 'recommended'
-        ? '✨ <strong>' + _t('panel.gearOptimizer.modeRecommended', 'Best fit') + '</strong> ' + _t('panel.gearOptimizer.noteRecommended', '— auto-fills temperature gaps with comfortable, condition-appropriate suggestions; reuse is reserved for Ultralight.')
-        : _mode === 'ultralight'
-          ? '🪶 <strong>' + _t('panel.gearOptimizer.modeUltralight', 'Ultralight') + '</strong> ' + _t('panel.gearOptimizer.noteUltralight', '— one lightest pick per layer; any-temp items appear in every row, so the “Any temperature” group is hidden.')
-          : '🖐️ <strong>' + _t('panel.gearOptimizer.modeManual', 'Your Pack') + '</strong> ' + _t('panel.gearOptimizer.noteManual', '— your closet only. No suggestions or reuse; every cell shows exactly what you own.');
-      modeNoteHtml = '<div class="gop-mode-note" id="gop-mode-note">' + noteTxt +
-        '<button type="button" class="gop-note-dismiss" id="gop-note-dismiss" title="' + _t('panel.gearOptimizer.noModeTips', 'Don’t show mode tips again') + '" aria-label="' + _t('panel.gearOptimizer.dismissModeTips', 'Dismiss mode tips') + '">✕</button></div>';
-    }
-    html += modeNoteHtml;
     html += '<div class="gop-cat-rail" id="gop-cat-rail">' + _catRailHtml() + '</div>';
     // This comparison is strategy status, not a matrix-only filter: keep it
     // visible in Compact and Kit layouts too, where the simulator band notice
