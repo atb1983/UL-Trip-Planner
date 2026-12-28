@@ -1375,7 +1375,8 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 /* The collapse caret reuses `.gop-mcp-close`'s box (same header row, same
    weight) and only adds the caret colour. */
-.gop-sim-collapse { font-size: 12px; line-height: 1; }
+.gop-sim-collapse { font-size: 12px; line-height: 1; background: rgba(255,255,255,0.06); }
+.gop-sim-collapse:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.2); color: var(--text-primary, #f8fafc); }
 .gop-sim-autohide-btn.is-on { color: var(--accent, #22d3ee); border-color: rgba(34,211,238,0.45); }
 .gop-sim-drawer .sim-cockpit-grid { grid-template-columns: 1fr; }
 .gop-sim-hint {
