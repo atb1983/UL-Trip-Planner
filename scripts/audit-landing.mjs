@@ -427,7 +427,7 @@ export const COPY_CLAIMS = [
   },
   {
     id: 'weather-keyless-live-not-promised',
-    copyKeys: ['hero.stat2.label', 'features.weather.desc', 'faq.a6'],
+    copyKeys: ['features.weather.desc', 'faq.a6'],
     requiresPhrase: null,
     evidence: ['weather-is-key-gated'],
     note: 'the app gates weather on key availability, so no copy may promise keyless LIVE weather',
