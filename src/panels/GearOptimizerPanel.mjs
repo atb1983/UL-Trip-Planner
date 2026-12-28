@@ -472,6 +472,7 @@
       lab: '<path d="M9 3h6"></path><path d="M10 3v6L5 18a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 18l-5-9V3"></path><path d="M8 14h8"></path>',
       backpack: '<path d="M9 5a3 3 0 0 1 6 0"></path><rect x="5" y="6" width="14" height="14" rx="3"></rect><path d="M9 13h6"></path><path d="M5 11h14"></path>',
       chevronDown: '<path d="m6 9 6 6 6-6"></path>',
+      chevronLeft: '<path d="m15 18-6-6 6-6"></path>',
       chevronRight: '<path d="m9 18 6-6-6-6"></path>',
       x: '<path d="M18 6 6 18"></path><path d="M6 6l12 12"></path>',
       bulb: '<path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12c.6.6 1 1.3 1 2h6c0-.7.4-1.4 1-2A7 7 0 0 0 12 2z"></path>',
@@ -6282,8 +6283,8 @@
           // CLOSING the simulator and losing its ON state. A real button with
           // `aria-expanded` + `aria-controls`, and a decorative caret — the
           // button's own name says what it does.
+          '<button type="button" class="gop-mcp-close td-side-drawer__action td-side-drawer__action--collapse gop-sim-collapse" id="btn-collapse-sim-drawer" data-td-side-drawer="collapse" aria-expanded="' + (simCollapsed ? 'false' : 'true') + '" aria-controls="gop-sim-body" title="' + _escAttr(simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '" aria-label="' + _escAttr(simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '"><span aria-hidden="true">' + _gopSvg(simCollapsed ? 'chevronRight' : 'chevronLeft', simCollapsed ? '▸' : '◀') + '</span></button>' +
           '<button type="button" class="gop-mcp-close td-side-drawer__action td-side-drawer__action--autohide gop-sim-autohide-btn' + (_simAutoHide ? ' is-on' : '') + '" id="btn-autohide-sim-drawer" data-td-side-drawer="autohide" aria-pressed="' + (_simAutoHide ? 'true' : 'false') + '" title="' + _escAttr(_t('panel.gearOptimizer.autoHideSim', 'Auto-hide drawer')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.autoHideSim', 'Auto-hide drawer')) + '">' + _gopSvg('panelRight', '◧') + '</button>' +
-          '<button type="button" class="gop-mcp-close td-side-drawer__action td-side-drawer__action--collapse gop-sim-collapse" id="btn-collapse-sim-drawer" data-td-side-drawer="collapse" aria-expanded="' + (simCollapsed ? 'false' : 'true') + '" aria-controls="gop-sim-body" title="' + _escAttr(simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '" aria-label="' + _escAttr(simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '"><span aria-hidden="true">' + _gopSvg(simCollapsed ? 'chevronRight' : 'chevronDown', simCollapsed ? '▸' : '▾') + '</span></button>' +
           '<button type="button" class="gop-mcp-close td-side-drawer__action td-side-drawer__action--close" id="btn-close-sim-drawer" data-td-side-drawer="close" title="' + _escAttr(_t('panel.gearOptimizer.closeSim', 'Close Simulator')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.close', 'Close')) + '">' + _gopSvg('x','✕') + '</button>' +
         '</div>' +
       '</div>' +

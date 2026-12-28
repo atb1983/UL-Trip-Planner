@@ -136,9 +136,9 @@ test('the canonical side-drawer CSS pins the drawer, collapses it to a rail, and
     'desktop layout reserves the left column for the drawer');
   assert.match(css, /\.td-side-drawer-layout--collapsed,[\s\S]{0,160}grid-template-columns:\s*var\(--td-side-drawer-rail-width,\s*54px\)\s+minmax\(0,\s*1fr\)/,
     'collapsed drawer shrinks to a narrow left rail');
-  assert.match(css, /\.td-side-drawer-layout \.td-side-drawer-main\s*\{[\s\S]{0,80}grid-column:\s*2/,
+  assert.match(css, /\.td-side-drawer-layout > \.td-side-drawer-main\s*\{[\s\S]{0,80}grid-column:\s*2/,
     'main content sits in the right column');
-  assert.match(css, /\.td-side-drawer-layout \.td-side-drawer\s*\{[\s\S]{0,80}grid-column:\s*1/,
+  assert.match(css, /\.td-side-drawer-layout > \.td-side-drawer\s*\{[\s\S]{0,80}grid-column:\s*1/,
     'the drawer sits in the left column');
   assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer:hover\)/,
     'auto-hide expands the drawer on pointer hover');
