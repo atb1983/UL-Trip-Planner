@@ -88,6 +88,7 @@ APP_BASE_URL=https://your-domain.com
 # not be the demo key. Missing or demo values fail closed at boot.
 TURNSTILE_SITE_KEY=<your-site-key-from-cloudflare-dashboard>
 TURNSTILE_SECRET_KEY=<your-secret-key-from-cloudflare-dashboard>
+TURNSTILE_HOSTNAMES=<your-production-hostname>   # e.g. trip-dialed-app.onrender.com; never localhost in production
 ```
 
 ## Deployment Checklist

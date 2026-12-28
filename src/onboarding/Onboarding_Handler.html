@@ -304,8 +304,8 @@ async function handleFirstRun() {
       if (localStorage.getItem('plugin_adventureTeam') === null) {
         localStorage.setItem('plugin_adventureTeam', 'false');
       }
-      // Offline Support preference (PreferencesPanel/NetworkMonitor): default
-      // disabled for first-time users. Only seed when no stored network mode.
+      // Offline Support preference (PreferencesPanel/NetworkMonitor): enabled
+      // by default for first-time users. Only seed when no stored network mode.
       var _nmRaw = null;
       try {
         if (window.Storage && window.Storage.network && typeof window.Storage.network.getMode === 'function') {
@@ -313,7 +313,7 @@ async function handleFirstRun() {
         }
       } catch (_) {}
       if (_nmRaw == null || _nmRaw === '') {
-        var _nm = { allowMobileData: true, allowOfflineSupport: false };
+        var _nm = { allowMobileData: true, allowOfflineSupport: true };
         try {
           if (window.Storage && window.Storage.network && typeof window.Storage.network.setMode === 'function') {
             window.Storage.network.setMode(JSON.stringify(_nm));

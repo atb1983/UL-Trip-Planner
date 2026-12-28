@@ -127,6 +127,17 @@ function validateEnvironment(env = process.env) {
     fail(['TURNSTILE_SITE_KEY'], 'TURNSTILE_SITE_KEY must not be the Cloudflare demo key (1x00000000000000000000AA) in production.');
   }
 
+  // Turnstile siteverify requires an expected frontend hostname. Production
+  // must name it explicitly and must never accept a loopback host.
+  const turnstileHostnames = hasValue(env.TURNSTILE_HOSTNAMES)
+    ? env.TURNSTILE_HOSTNAMES.split(',').map((hostname) => hostname.trim().toLowerCase()).filter(Boolean)
+    : [];
+  if (production && turnstileHostnames.length === 0) {
+    fail(['TURNSTILE_HOSTNAMES'], 'TURNSTILE_HOSTNAMES is required in production (comma-separated hostnames siteverify accepts, e.g. trip-dialed-app.onrender.com).');
+  } else if (production && turnstileHostnames.some((hostname) => hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1')) {
+    fail(['TURNSTILE_HOSTNAMES'], 'TURNSTILE_HOSTNAMES must not include localhost or 127.0.0.1 in production.');
+  }
+
   // User-supplied provider keys are encrypted at rest (PR-R1.1) with an
   // application key managed outside MongoDB. Fail closed in production so
   // secrets can never be stored in plaintext by a misconfigured deployment.
@@ -200,6 +211,9 @@ function describeConfigFailure(variables = []) {
   }
   if (names.includes('TURNSTILE_SITE_KEY')) {
     lines.push('TURNSTILE_SITE_KEY is the public Cloudflare Turnstile site key injected into /login.html (not the VITE_ prefix — this is a Node serve-time value).');
+  }
+  if (names.includes('TURNSTILE_HOSTNAMES')) {
+    lines.push('TURNSTILE_HOSTNAMES is the comma-separated list of frontend hostnames Turnstile siteverify accepts in production (never localhost/127.0.0.1).');
   }
   lines.push('Documented in .env.example and docs/runbooks/production-deploy.md.');
   return lines;

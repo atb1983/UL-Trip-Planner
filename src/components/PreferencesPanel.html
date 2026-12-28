@@ -2496,7 +2496,7 @@
               <span class="pref-sidenav-icon">${item.icon}</span>
               <span class="pref-sidenav-label">${_t(item.i18nKey, item.label)}</span>
               ${countHtml}
-              ${item.devOnly ? '<span class="pref-sidenav-pro pref-sidenav-pro--dev">DEV</span>' : (isLocked ? '<span class="pref-sidenav-pro">PRO</span>' : '')}
+              ${item.devOnly ? '<span class="pref-sidenav-pro pref-sidenav-pro--dev">DEV</span>' : (isLocked ? '<span class="pref-sidenav-pro">ADV</span>' : '')}
             </a>
           `;
     }).join('')}
@@ -5998,8 +5998,11 @@
 .pref-upsell-cta {
   flex-shrink: 0;
   position: relative;
-  background: linear-gradient(135deg, #22d3ee 0%, #fbbf24 100%);
-  color: #0b1021;
+  /* Solid fallback keeps the dark label readable when a render mode clears
+     the gradient (flat minimal sets background-image: none on buttons). */
+  background-color: #22d3ee;
+  background-image: linear-gradient(135deg, #22d3ee 0%, #fbbf24 100%);
+  color: #0b1021 !important;
   border: none;
   padding: 10px 18px;
   border-radius: 8px;
@@ -6020,6 +6023,11 @@
 .pref-upsell-cta:focus-visible {
   outline: 2px solid #22d3ee;
   outline-offset: 2px;
+}
+html[data-render-mode="flat"] .pref-upsell-cta {
+  background-color: var(--accent, #06b6d4) !important;
+  background-image: none !important;
+  color: #0b1021 !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .pref-upsell-cta { transition: none !important; }

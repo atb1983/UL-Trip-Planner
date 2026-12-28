@@ -457,6 +457,10 @@ function _announceMutationDomain(method) {
 // every caller in the same outage, so ten widgets failing together cost one
 // poll schedule, not ten.
 let _dbRecovery = null;
+// True while the last read attempt proved the database is down. New reads wait
+// for the shared recovery probe instead of sending another failing /api/rpc
+// (a polling surface would otherwise flood the server with 503s).
+let _dbOutageActive = false;
 
 function _probeDatabase() {
   return offlineAwareFetch(API_BASE_URL + '/health', {
@@ -479,6 +483,7 @@ _dbRecovery = _defaultDbRecovery;
 
 /** Test seam: swap the shared recovery loop (pass null to restore the default). */
 export function _setDbRecoveryForTest(recovery) {
+  _dbOutageActive = false;
   _dbRecovery = recovery || _defaultDbRecovery;
 }
 
@@ -498,11 +503,17 @@ async function _rpcResume(method, args, firstError) {
       break; // out of time: surface the outage, not a synthetic timeout
     }
     try {
-      return await _rpcOnce(method, args);
+      const result = await _rpcOnce(method, args);
+      _dbOutageActive = false;
+      return result;
     } catch (err) {
       // A different failure (validation, permissions, a real bug) is the answer.
-      if (!isDatabaseUnavailableError(err)) throw err;
+      if (!isDatabaseUnavailableError(err)) {
+        _dbOutageActive = false;
+        throw err;
+      }
       lastError = err;
+      _dbOutageActive = true;
     }
   }
   throw lastError;
@@ -590,10 +601,20 @@ export async function rpc(method, ...args) {
     throw new Error('API.rpc: method name must be a non-empty string');
   }
   const resolvedArgs = resolveWeatherRpcArgs(method, args);
+  const resumable = isResumableRead(method);
+  if (_dbOutageActive && resumable) {
+    // The outage is already known: wait for the one shared probe instead of
+    // sending another read that can only answer 503.
+    await _dbRecovery.waitForAvailable(DB_RESUME_BUDGET_MS);
+    _dbOutageActive = false;
+  }
   try {
-    return await _rpcOnce(method, resolvedArgs);
+    const result = await _rpcOnce(method, resolvedArgs);
+    _dbOutageActive = false;
+    return result;
   } catch (err) {
-    if (!isResumableRead(method) || !isDatabaseUnavailableError(err)) throw err;
+    if (!resumable || !isDatabaseUnavailableError(err)) throw err;
+    _dbOutageActive = true;
     return _rpcResume(method, resolvedArgs, err);
   }
 }

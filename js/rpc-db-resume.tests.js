@@ -237,6 +237,41 @@ test('a write keeps its retryable error and is never replayed', async () => {
   }
 });
 
+test('a read arriving during an outage waits for recovery instead of hitting /api/rpc', async () => {
+  const api = await apiMod;
+  const seen = installFetch([
+    jsonResponse(503, OUTAGE),
+    jsonResponse(200, { result: 'one' }),
+    jsonResponse(200, { result: 'two' })
+  ]);
+  let release;
+  const gate = new Promise(function (resolve) { release = resolve; });
+  const calls = [];
+  const recovery = {
+    calls: calls,
+    waitForAvailable: async function (timeoutMs) {
+      calls.push(timeoutMs);
+      await gate;
+      return true;
+    }
+  };
+  api._setDbRecoveryForTest(recovery);
+  try {
+    const p1 = api.rpc('getTripDraft');
+    await new Promise(function (resolve) { setTimeout(resolve, 0); });
+    const p2 = api.rpc('getCrewMembers');
+    await new Promise(function (resolve) { setTimeout(resolve, 0); });
+    assert.equal(seen.length, 1, 'a read during the outage waits instead of sending another failing RPC');
+    release();
+    assert.equal(await p1, 'one');
+    assert.equal(await p2, 'two');
+    assert.equal(seen.length, 3, 'both reads resume once after recovery');
+  } finally {
+    api._setDbRecoveryForTest(null);
+    restoreFetch();
+  }
+});
+
 test('a 503 without the outage contract is not resumed', async () => {
   const api = await apiMod;
   const seen = installFetch([jsonResponse(503, { error: 'bad gateway' })]);

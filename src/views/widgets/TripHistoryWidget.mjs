@@ -53,7 +53,7 @@ function _thwTripKm(rec, fallback) {
   // ─── Templates ────────────────────────────────────────────────────────
   var EMPTY_TEMPLATE = (
 function () {
-    var h = window.BaseWidget.header('<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>', 'Trip History', '0 trips', { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
+    var h = window.BaseWidget.header('<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>', 'Trip History', null, { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
     return window.BaseWidget.container(
       h +
       '<div class="widget-mini-preview">'+
@@ -324,11 +324,9 @@ function () {
     var items = (props && Array.isArray(props.items)) ? props.items : getTripLogs();
 
     if (!items || !items.length) {
-      // No trips yet — render friendly empty state with CTA. The header's
-      // '0 trips' meta badge has no data-i18n hook, so translate it here
-      // (mirrors the populated branch's count-badge replacement).
-      var emptyTripsLabel = _t('widget.trip.trips', 'trips');
-      slotEl.innerHTML = applyI18n(EMPTY_TEMPLATE, locale).replace('0 trips', '0 ' + emptyTripsLabel);
+      // No trips yet — render friendly empty state with CTA. The empty header
+      // carries no count meta badge (user request: hide the 0-trips pill).
+      slotEl.innerHTML = applyI18n(EMPTY_TEMPLATE, locale);
       var ctaBtn = slotEl.querySelector('#trip-history-empty-cta');
       if (ctaBtn) {
         ctaBtn.addEventListener('click', function () {

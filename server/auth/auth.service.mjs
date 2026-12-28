@@ -30,9 +30,16 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
     return { nasa: 'DEMO_KEY' };
   }
 
-  /** Verify a Cloudflare Turnstile captcha token. */
-  async function verifyTurnstileToken(req) {
-    const secret = process.env.TURNSTILE_SECRET_KEY;
+  /**
+   * Verify a Cloudflare Turnstile token against canonical siteverify.
+   *
+   * Requires success === true, the expected widget action, and a hostname from
+   * TURNSTILE_HOSTNAMES. Production fails closed when the allowlist is empty;
+   * local development also accepts the loopback hosts (localhost, 127.0.0.1,
+   * ::1) so the form works on a dev server.
+   */
+  async function verifyTurnstileToken(req, expectedAction) {
+    const secret = (process.env.TURNSTILE_SECRET_KEY || '').trim();
     if (!secret) {
       if (process.env.NODE_ENV === 'production') {
         console.error('[Turnstile] TURNSTILE_SECRET_KEY is not set in production — captcha is DISABLED.');
@@ -43,12 +50,33 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
     }
 
     const token = req.body && req.body.captchaToken;
-    if (!token) {
+    if (typeof token !== 'string' || token.length === 0 || token.length > 2048) {
       return { ok: false, error: 'Captcha token is required. Please complete the human verification check.' };
     }
 
-    if (process.env.NODE_ENV !== 'production' && typeof token === 'string' && token.startsWith('XXXX.')) {
+    if (process.env.NODE_ENV !== 'production' && token.startsWith('XXXX.')) {
       return { ok: true, skipped: true };
+    }
+
+    if (typeof expectedAction !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/.test(expectedAction)) {
+      console.error('[Turnstile] Expected action is missing or invalid.');
+      return { ok: false, error: 'Captcha verification could not be completed. Please try again.' };
+    }
+
+    const production = process.env.NODE_ENV === 'production';
+    const configuredHostnames = String(process.env.TURNSTILE_HOSTNAMES || '')
+      .split(',')
+      .map((hostname) => hostname.trim().toLowerCase())
+      .filter(Boolean);
+    const expectedHostnames = new Set(configuredHostnames);
+    if (!production) {
+      expectedHostnames.add('localhost');
+      expectedHostnames.add('127.0.0.1');
+      expectedHostnames.add('::1');
+    }
+    if (expectedHostnames.size === 0) {
+      console.error('[Turnstile] TURNSTILE_HOSTNAMES is empty — refusing to verify.');
+      return { ok: false, error: 'Captcha is not configured on the server. Please contact the site administrator.' };
     }
 
     try {
@@ -64,12 +92,16 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: formBody.toString(),
-          timeoutMs: 5000
+          timeoutMs: 10000
         }
       );
+      if (!verifyRes || !verifyRes.ok) {
+        throw new Error('siteverify HTTP ' + ((verifyRes && verifyRes.status) || 'error'));
+      }
       const verifyData = await verifyRes.json();
-      if (!verifyData.success) {
-        console.warn('[Turnstile] Verification failed:', verifyData['error-codes'] || verifyData);
+      const hostname = typeof verifyData.hostname === 'string' ? verifyData.hostname.toLowerCase() : '';
+      if (!verifyData.success || verifyData.action !== expectedAction || !expectedHostnames.has(hostname)) {
+        console.warn('[Turnstile] Verification failed:', (verifyData['error-codes'] || ['action-or-hostname-mismatch']).join(','));
         return { ok: false, error: 'Captcha verification failed. Please try again.' };
       }
       return { ok: true };
@@ -81,7 +113,7 @@ export function createAuthService({ emailService, getBaseUrl, deleteUserData, ve
 
   /** Register a new local user. Returns { user } or throws. */
   async function register(req) {
-    const captchaCheck = await verifyTurnstileToken(req);
+    const captchaCheck = await verifyTurnstileToken(req, 'register');
     if (!captchaCheck.ok) throw Object.assign(new Error(captchaCheck.error), { status: 400 });
 
     const { password } = req.body;

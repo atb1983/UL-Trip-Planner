@@ -1272,8 +1272,8 @@
           </div>
           <!-- Real captcha: Cloudflare Turnstile -->
           <div class="turnstile-host">
-            <div class="cf-turnstile" data-sitekey="__TURNSTILE_SITE_KEY__" data-callback="onTurnstileSuccess"
-              data-error-callback="onTurnstileError" data-expired-callback="onTurnstileExpired"></div>
+            <div class="cf-turnstile" data-sitekey="__TURNSTILE_SITE_KEY__" data-action="login" data-callback="onTurnstileLoginSuccess"
+              data-error-callback="onTurnstileLoginError" data-expired-callback="onTurnstileLoginExpired"></div>
           </div>
           <p class="turnstile-note" data-turnstile-note hidden data-i18n="auth.captcha.notRequired">Human check is off on this server.</p>
           <input type="hidden" id="login-turnstile-token" name="cf-turnstile-response">
@@ -1332,8 +1332,8 @@
           </div>
           <!-- Real captcha: Cloudflare Turnstile -->
           <div class="turnstile-host">
-            <div class="cf-turnstile" data-sitekey="__TURNSTILE_SITE_KEY__" data-callback="onTurnstileSuccess"
-              data-error-callback="onTurnstileError" data-expired-callback="onTurnstileExpired"></div>
+            <div class="cf-turnstile" data-sitekey="__TURNSTILE_SITE_KEY__" data-action="register" data-callback="onTurnstileRegisterSuccess"
+              data-error-callback="onTurnstileRegisterError" data-expired-callback="onTurnstileRegisterExpired"></div>
           </div>
           <p class="turnstile-note" data-turnstile-note hidden data-i18n="auth.captcha.notRequired">Human check is off on this server.</p>
           <input type="hidden" id="register-turnstile-token" name="cf-turnstile-response">
@@ -1742,29 +1742,33 @@
       scheduleCaptchaUnavailableCheck(8000);
     }
     // ── Turnstile callbacks ───────────────────────────────────────────────
-    function onTurnstileSuccess(token) {
-      activeTurnstileToken = token;
+    // Each form has its own widget/action, so each token lands only in its own
+    // hidden input. Sharing one callback wrote the login token into the
+    // register form (and back), which siteverify then rejected on action.
+    function syncTurnstileActiveToken() {
       const loginInput = document.getElementById('login-turnstile-token');
       const registerInput = document.getElementById('register-turnstile-token');
-      if (loginInput) loginInput.value = token;
-      if (registerInput) registerInput.value = token;
+      const loginVal = loginInput ? String(loginInput.value || '') : '';
+      const registerVal = registerInput ? String(registerInput.value || '') : '';
+      activeTurnstileToken = loginVal || registerVal || null;
+    }
+    function setTurnstileField(id, token) {
+      const input = document.getElementById(id);
+      if (input) input.value = token || '';
+      syncTurnstileActiveToken();
+    }
+    function onTurnstileLoginSuccess(token) {
+      setTurnstileField('login-turnstile-token', token);
       clearCaptchaUnavailableNotice();
     }
-    function onTurnstileError() {
-      activeTurnstileToken = null;
-      const loginInput = document.getElementById('login-turnstile-token');
-      const registerInput = document.getElementById('register-turnstile-token');
-      if (loginInput) loginInput.value = '';
-      if (registerInput) registerInput.value = '';
+    function onTurnstileRegisterSuccess(token) {
+      setTurnstileField('register-turnstile-token', token);
+      clearCaptchaUnavailableNotice();
     }
-    function onTurnstileExpired() {
-      activeTurnstileToken = null;
-      const loginInput = document.getElementById('login-turnstile-token');
-      const registerInput = document.getElementById('register-turnstile-token');
-      if (loginInput) loginInput.value = '';
-      if (registerInput) registerInput.value = '';
-      // Cloudflare will automatically re-render the widget; nothing else to do.
-    }
+    function onTurnstileLoginError() { setTurnstileField('login-turnstile-token', ''); }
+    function onTurnstileRegisterError() { setTurnstileField('register-turnstile-token', ''); }
+    function onTurnstileLoginExpired() { setTurnstileField('login-turnstile-token', ''); }
+    function onTurnstileRegisterExpired() { setTurnstileField('register-turnstile-token', ''); }
     // ── Tab switching ──────────────────────────────────────────────────────
     function switchTab(tab) {
       const loginForm = document.getElementById('login-form');

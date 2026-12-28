@@ -327,6 +327,7 @@ setupViteDevMiddleware({}).then(async (vite) => {
     API_KEY_ENCRYPTION_KEY: 'encryption-' + 'y'.repeat(32),
     TURNSTILE_SECRET_KEY: 'turnstile-test-secret',
     TURNSTILE_SITE_KEY: '0x4AAAAAAAproductionSiteKey',
+    TURNSTILE_HOSTNAMES: 'tripdialed.example',
   });
   assert.equal(production.ok, true, 'production environment passes with required secrets');
 

@@ -151,7 +151,7 @@ export function createAuthRouter({
   // IP one). Both must pass.
   router.post('/login', rateLimits.login, rateLimits.loginAccount, validateBody(loginSchema), async (req, res, next) => {
     try {
-      const captchaCheck = await authService.verifyTurnstileToken(req);
+      const captchaCheck = await authService.verifyTurnstileToken(req, 'login');
       if (!captchaCheck.ok) {
         return res.status(400).json({ error: captchaCheck.error });
       }

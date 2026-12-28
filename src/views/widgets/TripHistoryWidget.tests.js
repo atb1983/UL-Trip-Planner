@@ -281,9 +281,11 @@ function mkSlot() {
 // (gallery, empty state, populated timeline) reads identically.
 {
   const popHeader = /BaseWidget\.header\([\s\S]*?, 'Trip History', meta/.test(MODULE);
-  const emptyHeader = /BaseWidget\.header\([\s\S]*?, 'Trip History', '0 trips'/.test(MODULE);
+  const emptyHeader = /BaseWidget\.header\([\s\S]*?, 'Trip History', null/.test(MODULE);
   assert.ok(popHeader && emptyHeader,
     'populated + empty headers both fall back to "Trip History" (populated: ' + popHeader + ', empty: ' + emptyHeader + ')');
+  assert.ok(!/BaseWidget\.header\([\s\S]*?, 'Trip History', '0 trips'/.test(MODULE),
+    'empty header carries no 0-trips meta badge');
   assert.ok(!/BaseWidget\.header\([\s\S]*?, 'Trip Timeline'/.test(MODULE),
     "populated header no longer falls back to 'Trip Timeline'");
 }

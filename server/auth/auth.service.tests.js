@@ -76,7 +76,7 @@ async function main() {
     const getBaseUrl = () => 'http://localhost:3000';
     const deleteUserData = async () => { calls.deleteUserData++; return opts.deletion || { users: 1, collections: {} }; };
     const verifyUserDataDeleted = async () => { calls.verifyUserDataDeleted++; return opts.remaining || {}; };
-    const externalFetch = opts.externalFetch || (async () => ({ ok: true, json: async () => ({ success: true }) }));
+    const externalFetch = opts.externalFetch || (async () => ({ ok: true, json: async () => ({ success: true, action: 'login', hostname: 'localhost' }) }));
     const toPublicUser = (u) => ({ id: String(u._id || u.id), username: u.username, email: u.email });
     const db = {};
 
@@ -114,30 +114,62 @@ async function main() {
   {
     const { service } = makeHarness();
     delete process.env.TURNSTILE_SECRET_KEY;
-    const skipped = await service.verifyTurnstileToken(req({}));
+    const skipped = await service.verifyTurnstileToken(req({}), 'login');
     ok(skipped.ok === true && skipped.skipped === true, 'turnstile: dev without secret is skipped');
 
     process.env.TURNSTILE_SECRET_KEY = 'test-secret';
-    const missing = await service.verifyTurnstileToken(req({}));
+    const missing = await service.verifyTurnstileToken(req({}), 'login');
     ok(missing.ok === false && /token is required/i.test(missing.error), 'turnstile: missing token rejected');
 
-    const okRes = await service.verifyTurnstileToken(req({ body: { captchaToken: 't1' } }));
+    const okRes = await service.verifyTurnstileToken(req({ body: { captchaToken: 't1' } }), 'login');
     ok(okRes.ok === true, 'turnstile: siteverify success passes');
 
     const failH = makeHarness({
       externalFetch: async () => ({ ok: true, json: async () => ({ success: false, 'error-codes': ['bad'] }) }),
     });
-    const failRes = await failH.service.verifyTurnstileToken(req({ body: { captchaToken: 't1' } }));
+    const failRes = await failH.service.verifyTurnstileToken(req({ body: { captchaToken: 't1' } }), 'login');
     ok(failRes.ok === false, 'turnstile: siteverify failure rejected');
+
+    const wrongActionH = makeHarness({
+      externalFetch: async () => ({ ok: true, json: async () => ({ success: true, action: 'register', hostname: 'localhost' }) }),
+    });
+    const wrongAction = await wrongActionH.service.verifyTurnstileToken(req({ body: { captchaToken: 't1' } }), 'login');
+    ok(wrongAction.ok === false, 'turnstile: action mismatch rejected');
+
+    const wrongHostH = makeHarness({
+      externalFetch: async () => ({ ok: true, json: async () => ({ success: true, action: 'login', hostname: 'evil.example' }) }),
+    });
+    const wrongHost = await wrongHostH.service.verifyTurnstileToken(req({ body: { captchaToken: 't1' } }), 'login');
+    ok(wrongHost.ok === false, 'turnstile: hostname mismatch rejected');
+
+    const regRes = await makeHarness({
+      externalFetch: async () => ({ ok: true, json: async () => ({ success: true, action: 'register', hostname: 'localhost' }) }),
+    }).service.verifyTurnstileToken(req({ body: { captchaToken: 't1' } }), 'register');
+    ok(regRes.ok === true, 'turnstile: register action passes with matching action');
+
+    const longToken = await makeHarness().service.verifyTurnstileToken(req({ body: { captchaToken: 'a'.repeat(2049) } }), 'login');
+    ok(longToken.ok === false, 'turnstile: oversized token rejected');
 
     const throwRes = await makeHarness({
       externalFetch: async () => { throw new Error('net down'); },
-    }).service.verifyTurnstileToken(req({ body: { captchaToken: 't1' } }));
+    }).service.verifyTurnstileToken(req({ body: { captchaToken: 't1' } }), 'login');
     ok(throwRes.ok === false, 'turnstile: fetch exception degrades to rejection');
 
     process.env.NODE_ENV = 'production';
+    process.env.TURNSTILE_HOSTNAMES = 'trip-dialed-app.onrender.com';
+    const prodLocalHostH = makeHarness({
+      externalFetch: async () => ({ ok: true, json: async () => ({ success: true, action: 'login', hostname: 'localhost' }) }),
+    });
+    const prodLocalHost = await prodLocalHostH.service.verifyTurnstileToken(req({ body: { captchaToken: 't1' } }), 'login');
+    ok(prodLocalHost.ok === false, 'turnstile: production rejects localhost hostname');
+    const prodHostOkH = makeHarness({
+      externalFetch: async () => ({ ok: true, json: async () => ({ success: true, action: 'login', hostname: 'trip-dialed-app.onrender.com' }) }),
+    });
+    const prodHostOk = await prodHostOkH.service.verifyTurnstileToken(req({ body: { captchaToken: 't1' } }), 'login');
+    ok(prodHostOk.ok === true, 'turnstile: production accepts configured hostname');
+    delete process.env.TURNSTILE_HOSTNAMES;
     delete process.env.TURNSTILE_SECRET_KEY;
-    const prodNoSecret = await makeHarness().service.verifyTurnstileToken(req({}));
+    const prodNoSecret = await makeHarness().service.verifyTurnstileToken(req({}), 'login');
     ok(prodNoSecret.ok === false, 'turnstile: production without secret fails closed');
     delete process.env.NODE_ENV;
     process.env.TURNSTILE_SECRET_KEY = 'test-secret';
