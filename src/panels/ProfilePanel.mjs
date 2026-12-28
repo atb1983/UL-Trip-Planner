@@ -266,7 +266,7 @@
   function _buildHtml(props) {
     var p = _readProfile();
     var tierLabel = p.isPro ? 'PRO' : (p.isDeveloper ? 'DEV' : 'Basic');
-    var tierCls = p.isPro ? 'prof-tier-badge--pro' : (p.isDeveloper ? 'prof-tier-badge--dev' : '');
+    var tierCls = p.isPro ? 'prof-tier-badge--pro' : (p.isDeveloper ? 'prof-tier-badge--dev' : 'prof-tier-badge--basic');
 
     // ── Condensed view ──
     // PR-N simplification: the condensed sheet is a read-only identity card.

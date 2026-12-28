@@ -2404,17 +2404,11 @@ async function runTests() {
       && /sl-footer/.test(pickerSrc),
       'component renders the full picker surface (header, status, input, validation, chips, map preview, footer)');
 
-    // The source/precision hint is the panel's TOP strip (user request): it is
-    // emitted as a sibling BEFORE `.sl-root-inner`, not trailing the status
-    // card inside the column.
+    // The source/precision hint was removed (user request): it must no longer
+    // render above the picker.
     {
-      var hintAt = pickerSrc.indexOf('sl-status-hint');
-      var innerAt = pickerSrc.indexOf('<div class="sl-root-inner">');
-      t.assert(hintAt !== -1 && innerAt !== -1 && hintAt < innerAt,
-        'the status hint renders at the top of .sl-root, before the inner column');
-      t.assert(/sl-status-hint/.test(pickerSrc)
-        && new RegExp('\\.sl-status-hint \\{[^}]*background:').test(readSrc(path.join(__dirname, '..', 'components', 'SetLocationPicker.css'), 'utf8')),
-        'the status hint carries the grey card treatment (background + border)');
+      t.assert(pickerSrc.indexOf('sl-status-hint') === -1,
+        'the status hint is no longer rendered');
     }
 
     // Edit mode seeds the field with the location being edited (user request):

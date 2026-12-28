@@ -488,12 +488,8 @@
     // a member of it — the inner column's 10px gap would otherwise place it on
     // the same rhythm as the status card and the input.
     var html = '<div class="' + rootClass + '">'
-      // NOT role="status": this is static metadata about the current value,
-      // not something that changes while the panel is open. A live region here
-      // is announced on mount as if it were an update, then again for every
-      // re-render — noise that teaches screen-reader users to ignore the
-      // region that DOES matter (the validation row).
-      + (statusHint ? '<div class="sl-status-hint">' + _esc(statusHint) + '</div>' : '')
+      // The source/precision hint was removed (user request): it added noise
+      // above the picker. The sl-root-inner column starts directly.
       + '<div class="sl-root-inner">';
 
     // Header — full custom markup when given, else structured title/sub.
@@ -507,6 +503,17 @@
           + '</div>';
       }
     }
+
+    // Reverse-lookup availability badge — 📍 / 🌍 resolve coords to names
+    // via reverseGeocode, which needs the IP Geolocation extension + a
+    // reverse-lookup API key. When either is missing the badge warns
+    // (hidden until render) and deep-links to Preferences so the user can
+    // enable it. Rendered first (user request: API key request above status).
+    html += '<div class="sl-revgeo-badge" id="' + id('revgeo-badge') + '" hidden>'
+      + '<span class="sl-revgeo-badge-ico" aria-hidden="true">' + _slIco('svgAlert') + '</span>'
+      + '<span class="sl-revgeo-badge-txt" id="' + id('revgeo-badge-txt') + '"></span>'
+      + '<button type="button" class="sl-revgeo-badge-link" id="' + id('revgeo-badge-link') + '"></button>'
+      + '</div>'
 
     // Status card (location set). The empty "No home location set" state
     // was removed — when no location is set the picker opens directly in
@@ -525,17 +532,6 @@
         + '</div>'
         ;
     }
-
-    // Reverse-lookup availability badge — sits ABOVE the input card (user
-    // request): 📍 / 🌍 resolve coords to names via reverseGeocode, which
-    // needs the IP Geolocation extension + a reverse-lookup API key. When
-    // either is missing the badge warns (hidden until render) and
-    // deep-links to Preferences so the user can enable it.
-    html += '<div class="sl-revgeo-badge" id="' + id('revgeo-badge') + '" hidden>'
-      + '<span class="sl-revgeo-badge-ico" aria-hidden="true">' + _slIco('svgAlert') + '</span>'
-      + '<span class="sl-revgeo-badge-txt" id="' + id('revgeo-badge-txt') + '"></span>'
-      + '<button type="button" class="sl-revgeo-badge-link" id="' + id('revgeo-badge-link') + '"></button>'
-      + '</div>'
 
     // Smart input card
     html += '<div class="sl-input-card" id="' + id('input-card') + '"'
