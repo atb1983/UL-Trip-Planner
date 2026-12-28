@@ -842,4 +842,26 @@ checkPresent(component, "window.globalRefreshPrefTierUI(null, { wire: false, loa
 checkPresent(component, "window.globalRefreshPrefTierUI() : [];", 'upsell CTA uses the shared root refresh');
 checkPresent(component, "window.globalRefreshPrefTierUI(root);", 'segmented tier switch uses the shared root refresh');
 
+// ── Advanced upgrade celebration modal ─────────────────────────────────
+// Switching to Advanced shows a visual dialog, names the new plugins from the
+// canonical catalog, plays the fanfare through NotificationCenter, and fires
+// the shared confetti owner (which respects reduced motion).
+const celebrateStart = component.indexOf('window.globalCelebrateProUpgrade = function ()');
+const celebrateSrc = celebrateStart < 0 ? '' : component.slice(celebrateStart, celebrateStart + 12000);
+checkPresent(celebrateSrc, "nc.playSound('fanfare')", 'Advanced upgrade plays the fanfare through NotificationCenter');
+checkPresent(celebrateSrc, "globalGetPluginCatalog()", 'Advanced upgrade reads the canonical plugin catalog for its plugin list');
+checkPresent(celebrateSrc, "pl.tier === 'pro'", 'the celebration lists only Advanced plugins');
+checkPresent(celebrateSrc, 'tier-cel-plugins', 'the celebration renders the new-plugin grid');
+checkPresent(celebrateSrc, "t('preferences.tier.celebrate.pluginsTitle'", 'the plugin section has an i18n title');
+checkPresent(celebrateSrc, "setTimeout(function () { try { cf(); } catch (_) {} }, 420)", 'the confetti burst repeats for a fuller celebration');
+[
+  "preferences.tier.celebrate.enabledTitle",
+  "preferences.tier.celebrate.pluginsTitle",
+  "preferences.tier.celebrate.pluginsHint",
+  "preferences.tier.celebrate.count"
+].forEach((key) => {
+  checkPresent(englishDictionary, "'" + key + "':", 'English Advanced celebration key ' + key);
+  checkPresent(spanishDictionary, "'" + key + "':", 'Spanish Advanced celebration key ' + key);
+});
+
 console.log('PreferencesCondensed.tests.js: ' + checks + ' passed, 0 failed');

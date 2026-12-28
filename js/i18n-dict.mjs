@@ -486,12 +486,16 @@ const TD_ATTR_BRIDGE_DICT = {
     // Pro upgrade celebration (basic → pro switch) — shown instead of the
     // plain toast so the upgrade feels earned and points at what Pro unlocks.
     'preferences.tier.celebrate.title': 'Welcome to Advanced mode 👑',
-    'preferences.tier.celebrate.subtitle': 'You just unlocked everything Trip Dialed has to offer.',
-    'preferences.tier.celebrate.benefit1': 'All extensions enabled — map, gear, and workspace plugins',
+    'preferences.tier.celebrate.subtitle': 'You now have access to everything Trip Dialed offers. Your new plugins stay off until you turn them on.',
+    'preferences.tier.celebrate.benefit1': 'Unlocks every Advanced plugin and tool in the app',
     'preferences.tier.celebrate.benefit2': 'Smart alerts for storm windows and celestial events',
     'preferences.tier.celebrate.benefit3': 'Curated trip inspiration and seasonal wildcards',
     'preferences.tier.celebrate.explore': 'Explore Advanced features',
     'preferences.tier.celebrate.dismiss': 'Got it',
+    'preferences.tier.celebrate.enabledTitle': 'What you just enabled',
+    'preferences.tier.celebrate.pluginsTitle': 'New plugins available',
+    'preferences.tier.celebrate.pluginsHint': 'They stay off until you turn them on in Extensions.',
+    'preferences.tier.celebrate.count': '{n} Advanced plugins unlocked',
     // Phase 104 PR-N — geolocation prompt for home location. 12 new keys
     // (confirmation dialog + 5 toast variants + the tooltip update above).
     // Calibrated against the existing dashboard.* en voice (imperative,
@@ -14904,12 +14908,16 @@ const TD_ATTR_BRIDGE_DICT = {
     // lugar del toast simple para que la mejora se sienta especial y muestre
     // qué desbloquea Pro.
     'preferences.tier.celebrate.title': '¡Bienvenido al modo Advanced 👑!',
-    'preferences.tier.celebrate.subtitle': 'Acabas de desbloquear todo lo que Trip Dialed tiene para ofrecer.',
-    'preferences.tier.celebrate.benefit1': 'Todas las extensiones activadas — plugins de mapa, equipo y espacio de trabajo',
+    'preferences.tier.celebrate.subtitle': 'Ya tienes acceso a todo lo que ofrece Trip Dialed. Tus nuevos plugins siguen desactivados hasta que los actives.',
+    'preferences.tier.celebrate.benefit1': 'Desbloquea todos los plugins y herramientas Advanced de la app',
     'preferences.tier.celebrate.benefit2': 'Alertas inteligentes de ventanas de tormenta y eventos celestes',
     'preferences.tier.celebrate.benefit3': 'Inspiración de viajes curada y comodines estacionales',
     'preferences.tier.celebrate.explore': 'Explorar funciones Advanced',
     'preferences.tier.celebrate.dismiss': 'Entendido',
+    'preferences.tier.celebrate.enabledTitle': 'Lo que acabas de activar',
+    'preferences.tier.celebrate.pluginsTitle': 'Nuevos plugins disponibles',
+    'preferences.tier.celebrate.pluginsHint': 'Siguen desactivados hasta que los actives en Extensiones.',
+    'preferences.tier.celebrate.count': '{n} plugins Advanced desbloqueados',
     // Spanish translations of the 12 Phase 104 PR-N keys above.
     // Calibrated against the existing dashboard.* es voice (informal tú,
     // same formal \u00bf\u00bf construction used in the auth pages' i18n helper).
