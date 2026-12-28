@@ -9781,6 +9781,7 @@
     // `_simEnabled` is untouched, so expanding restores the same scenario.
     function onSimCollapse() {
       _simCollapsed = !_simCollapsed;
+      _saveState();
       _softRefreshAll();
     }
     function onSimAutoHide() {
@@ -9798,6 +9799,7 @@
     // it expands the body, so a parked drawer is one tap from the pills.
     function onSimExpand() {
       _simCollapsed = false;
+      _saveState();
       _softRefreshAll();
     }
     var simSideDrawer = (typeof window !== 'undefined' && window.SideDrawer) ? window.SideDrawer : null;
