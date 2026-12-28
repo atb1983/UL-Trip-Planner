@@ -76,6 +76,17 @@ globalThis.tdSyncPluginSections = function tdSyncPluginSections(canvasEl, state,
     // 2026-11-18): the road in the route panel carries the places, and it is
     // not map-owned.
   }
+  // The header's Load route trigger is map-owned too: a saved route lives in
+  // the In-App Map, so with the plugin off the trigger must not stay in the
+  // Where header while its route bar and picker are gone.
+  var routeOpen = canvasEl.querySelector('#td-route-open');
+  if (routeOpen) {
+    if (routeOpen.classList && typeof routeOpen.classList.toggle === 'function') {
+      routeOpen.classList.toggle('td-plugin-off', !mapOn);
+    } else {
+      routeOpen.style.display = mapOn ? '' : 'none';
+    }
+  }
   var routePicker = canvasEl.querySelector('#td-route-picker');
   if (routePicker) routePicker.style.display = mapOn ? '' : 'none';
   var cacheReadiness = canvasEl.querySelector('#td-cache-readiness');

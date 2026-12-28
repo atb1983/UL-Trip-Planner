@@ -18466,6 +18466,35 @@ async function runTests() {
       'a getWeatherForecast entry is measured as the device copy (got ' + readOnly.textContent + ')');
   });
 
+  // User request: with the Route (In-App Map) plugin off, the Where section's
+  // Load route button must leave with the route bar and picker it opens.
+  await tester.group('TripDesignerView: the Load route trigger follows the In-App Map plugin', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const trigger = sb.canvas.querySelector('#td-route-open');
+    t.assert(!!trigger, 'the Load route trigger is in the Where header');
+    t.assert(!trigger.classList.contains('td-plugin-off'),
+      'map on: the trigger is not hidden by the plugin gate');
+    sb.win.localStorage.setItem('plugin_map', 'false');
+    sb.sandbox.tdSyncPluginSections(sb.canvas, sb.sandbox.window.__tripDesignerState, { refresh: false });
+    t.assert(trigger.classList.contains('td-plugin-off'),
+      'map off: the Load route trigger is hidden');
+    t.assert(sb.canvas.querySelector('#td-route-bar').style.display === 'none',
+      'map off: the route bar stays hidden too');
+    t.assert(sb.canvas.querySelector('#td-route-picker').style.display === 'none',
+      'map off: the route picker stays hidden too');
+    const htmlNow = fs.readFileSync(path.join(REPO_ROOT, 'src', 'views', 'TripDesignerView.html'), 'utf8');
+    t.assert(/\.td-sec-load-route\.td-plugin-off\s*\{[^}]*display:\s*none/.test(htmlNow),
+      'the stylesheet collapses the plugin-hidden trigger');
+    t.assert(/\.td-form-section:not\(\.collapsed\) \.td-sec-load-route:not\(\[hidden\]\):not\(\.td-plugin-off\)\s*\+\s*\.td-sec-chevron/.test(htmlNow),
+      'the chevron keeps its right alignment while the trigger is plugin-hidden');
+    sb.win.localStorage.setItem('plugin_map', 'true');
+    sb.sandbox.tdSyncPluginSections(sb.canvas, sb.sandbox.window.__tripDesignerState, { refresh: false });
+    t.assert(!trigger.classList.contains('td-plugin-off'),
+      'map on: the Load route trigger returns');
+  });
+
   // User request: with the map plugin off, the Offline & freshness card drops
   // its map row entirely. "Unavailable · Map plugin is off" spent a line on a
   // feature the user had switched off, and nothing in it can be cached, probed
