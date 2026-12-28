@@ -4997,7 +4997,7 @@ tester.group('Group 17-D2 — the block COVERING a sub-day window is its reading
   // The aggregate only KNOWS the window through the shell bridge; without it
   // it cannot tell "no forecast in this window" from "could not measure", and
   // deliberately keeps the old fallback. So the fixture supplies it.
-  const run = function (draft, days) {
+  const run = function (draft, days, current) {
     const win = makeDefaultSandboxWindow();
     win.WeatherHazards = {
       tripWindowFromDraft: function (d) {
@@ -5029,7 +5029,7 @@ tester.group('Group 17-D2 — the block COVERING a sub-day window is its reading
     };
     const sb = runOrchestratorInSandbox(win);
     return sb.window.atComputeTripScore(draft, {
-      current: { temp: 14, wind: 10, rain: 0, uvi: 1, condition: 'Clouds' },
+      current: current || { temp: 14, wind: 10, rain: 0, uvi: 1, condition: 'Clouds' },
       days: days,
     });
   };
@@ -5054,6 +5054,47 @@ tester.group('Group 17-D2 — the block COVERING a sub-day window is its reading
     'the number is weather, not an intensity heuristic');
   tester.assert(unanswered && unanswered.deductions.some(function (d) { return d && d.icon === '🌧️'; }),
     'and it charges the covering block\'s 87% rain (not the calm current slot)');
+
+  // A window right after "now": Update Start sets the start to now + 5 min
+  // (10:31→12:55) while the provider's next 3-hour block is 13:00 and its
+  // current reading is at 10:26. Current is the head sample of the series —
+  // it covers the minutes before that first future block, so the score must
+  // not read "no forecast in this trip window" (user report 2026-12-28).
+  const nowFlow = {
+    origin: 'Ciudad Real', intensity: 'low',
+    startDate: new Date(2026, 10, 9, 10, 31).toISOString(),
+    durationDays: 0.1,
+  };
+  const justAfterNow = run(nowFlow, [
+    day(2026, 10, 9, [
+      at(2026, 10, 9, 13, { temp: 11, rain: 0, wind: 8 }),
+      at(2026, 10, 9, 16, { temp: 12, rain: 0, wind: 8 }),
+    ]),
+  ], {
+    temp: 10, rain: 0, wind: 8, uvi: 1, condition: 'Clouds',
+    dt: Math.floor(new Date(2026, 10, 9, 10, 26).getTime() / 1000),
+  });
+  tester.assert(justAfterNow && typeof justAfterNow.score === 'number'
+    && !justAfterNow.noWindowForecast && justAfterNow.hasLiveWeather === true,
+    'a window between the current reading and the next block is graded by the current sample (got '
+      + JSON.stringify(justAfterNow && { score: justAfterNow.score, noWindowForecast: justAfterNow.noWindowForecast }) + ')');
+
+  // Current itself sits INSIDE the window (e.g. 11:30 in 10:31→12:55), with
+  // the first future hourly block at 13:00: current is still the in-window
+  // sample rather than an empty score.
+  const nowInside = run(nowFlow, [
+    day(2026, 10, 9, [
+      at(2026, 10, 9, 13, { temp: 11, rain: 0, wind: 8 }),
+      at(2026, 10, 9, 16, { temp: 12, rain: 0, wind: 8 }),
+    ]),
+  ], {
+    temp: 10, rain: 0, wind: 8, uvi: 1, condition: 'Clouds',
+    dt: Math.floor(new Date(2026, 10, 9, 11, 30).getTime() / 1000),
+  });
+  tester.assert(nowInside && typeof nowInside.score === 'number'
+    && !nowInside.noWindowForecast && nowInside.hasLiveWeather === true,
+    'a window containing the current reading and no hourly stamp is graded (got '
+      + JSON.stringify(nowInside && { score: nowInside.score, noWindowForecast: nowInside.noWindowForecast }) + ')');
 
   // The genuinely unanswered shape: the window sits BEFORE the series starts,
   // so no block brackets it and nothing describes those hours.

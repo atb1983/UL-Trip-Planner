@@ -1209,10 +1209,64 @@ function atAggregateWeather(wData, draft) {
     // unanswered (the `!best` branch below states that gap).
     var _bracketSlot = null;
     var _bracketDayIdx = -1;
+    // The CURRENT reading is the head sample of the forecast series. OWM's
+    // /forecast list starts at the NEXT 3-hour block, and the published
+    // hourly array drops blocks at/before now — so a 2-hour trip starting in
+    // five minutes (10:31→12:55 with the next block at 13:00) has no stamped
+    // hourly row after now and before its end. The window lies between the
+    // current reading and that first future block, so current is its covering
+    // sample (user report: score empty right after Update Start). Only used
+    // when its own timestamp is in-window or before the window's start and a
+    // later sample reaches the window's end; a future/past trip still has no
+    // current sample claim.
+    var _curMsAbs = null;
+    try {
+      if (wData.current && wData.current.dt != null) {
+        var _curDt = Number(wData.current.dt);
+        if (isFinite(_curDt) && _curDt > 0) _curMsAbs = _curDt > 1e12 ? _curDt : _curDt * 1000;
+      }
+    } catch (_curErr) { _curMsAbs = null; }
+    var _curDayIdx = -1;
+    var _curInWindow = false;
+    var _curUsable = false;
+    if (_curMsAbs != null && _tripWin) {
+      var _curKey = (_whB && typeof _whB.dateKeyOfDate === 'function')
+        ? _whB.dateKeyOfDate(new Date(_curMsAbs))
+        : _tripWin.startKey;
+      _curInWindow = _curMsAbs >= _tripWin.startMs && _curMsAbs < _tripWin.endMs;
+      // A current reading is a sample of THIS trip's series only when it is
+      // in-window, on the trip's start day, or shortly before the start
+      // (midnight crossing). A reading from days earlier must not stand in for
+      // a future trip's window.
+      _curUsable = _curInWindow || _curKey === _tripWin.startKey
+        || (_curMsAbs <= _tripWin.startMs && (_tripWin.startMs - _curMsAbs) <= 12 * 3600 * 1000);
+      if (_curUsable) {
+        for (var _ci = 0; _ci < days.length && _curDayIdx < 0; _ci++) {
+          var _cd = days[_ci];
+          if (!_cd || typeof _cd !== 'object') continue;
+          var _cdKey = (_whB && typeof _whB.dateKeyOfDate === 'function' && _cd.dt != null && isFinite(Number(_cd.dt)))
+            ? _whB.dateKeyOfDate(new Date(Number(_cd.dt) > 1e12 ? Number(_cd.dt) : Number(_cd.dt) * 1000))
+            : null;
+          if (_cdKey === _curKey) _curDayIdx = _ci;
+        }
+        for (var _ti = 0; _ti < days.length && _curDayIdx < 0; _ti++) {
+          var _td = days[_ti];
+          if (!_td || typeof _td !== 'object') continue;
+          var _tdKey = (_whB && typeof _whB.dateKeyOfDate === 'function' && _td.dt != null && isFinite(Number(_td.dt)))
+            ? _whB.dateKeyOfDate(new Date(Number(_td.dt) > 1e12 ? Number(_td.dt) : Number(_td.dt) * 1000))
+            : null;
+          if (_tdKey === _tripWin.startKey) _curDayIdx = _ti;
+        }
+        if (_curDayIdx < 0) _curDayIdx = 0;
+      }
+    }
     if (_tripWin && _tripWin.subDay && _tripWin.endMs > _tripWin.startMs) {
       var _brBefore = null;
       var _brAfterMs = null;
       var _brInside = false;
+      if (_curUsable && _curMsAbs <= _tripWin.startMs) {
+        _brBefore = { ms: _curMsAbs, slot: wData.current, idx: _curDayIdx };
+      }
       for (var _bi = 0; _bi < days.length && !_brInside; _bi++) {
         var _bDay = days[_bi];
         if (!_bDay || !Array.isArray(_bDay.hourly) || !_bDay.hourly.length) continue;
@@ -1310,6 +1364,10 @@ function atAggregateWeather(wData, draft) {
           // The block that starts at or before the trip covers the window
           // (see the bracket pre-pass): that is the window's reading.
           consider(_bracketSlot);
+        } else if (_curInWindow && di === _curDayIdx) {
+          // Now is inside the trip window and no hourly stamp is: the current
+          // reading is the honest in-window sample.
+          consider(wData.current);
         } else {
           continue; // (a) — stamped, and outside the window
         }
@@ -1327,6 +1385,7 @@ function atAggregateWeather(wData, draft) {
         if (inTripWin(d.start)) consider(d.start);
         if (inTripWin(d.peak)) consider(d.peak);
         if (inTripWin(d.cold)) consider(d.cold);
+        if (_curInWindow && di === _curDayIdx) consider(wData.current);
         var al = Number(d.actualLow); if (isFinite(al) && al < minFeel) minFeel = al;
       }
       if (!isFinite(maxTemp)) continue;
