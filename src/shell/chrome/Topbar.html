@@ -1093,6 +1093,17 @@
     border: 1px solid rgba(255, 255, 255, 0.1) !important;
     background: color-mix(in srgb, var(--accent, #06b6d4) 7%, rgba(255, 255, 255, 0.04)) !important;
   }
+  /* Online hides the state word, so the compact brand button is a 24px
+     square with the LED centred on both axes instead of sitting off-centre
+     in the asymmetrical pill padding. */
+  #shell-topbar.has-crumbs #footer-status-dot[data-status="online"]:not(.topbar-gps-pill) {
+    width: 24px !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    padding: 0 !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
   #shell-topbar.has-crumbs #footer-status-dot::after {
     content: '' !important;
     position: absolute !important;

@@ -2992,6 +2992,8 @@ async function runTests() {
     // trigger, with the state WORD beside the LED (colour alone may not state it).
     t.assert(/#shell-topbar\.has-crumbs #footer-status-dot \{[\s\S]{0,400}?border-radius: 9px !important;/.test(topbarCssSrc),
       'in crumbs mode the network dot becomes the compact brand button in the mark\'s slot');
+    t.assert(/#shell-topbar\.has-crumbs #footer-status-dot\[data-status="online"\]:not\(\.topbar-gps-pill\) \{[\s\S]{0,300}?width: 24px ![\s\S]{0,200}?padding: 0 ![\s\S]{0,160}?align-items: center ![\s\S]{0,120}?justify-content: center !/.test(topbarCssSrc),
+      'the online-only compact button centres the status dot horizontally and vertically');
     t.assert(/#shell-topbar\.has-crumbs #footer-status-dot::after \{[\s\S]{0,200}?position: absolute !important;/.test(topbarCssSrc),
       'and keeps a taller hit area than the 34px strip allows');
 

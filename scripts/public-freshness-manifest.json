@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "91a656cb9a1f2276",
+      "dest": "a192de0d8d084ae5",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -181,7 +181,7 @@
         "src/shell/chrome/RailMounts.mjs": "5b298800b8a3ffdd",
         "src/shell/chrome/Shell.html": "98c4a08cc7804413",
         "src/shell/chrome/SidebarState.mjs": "601893d62577258a",
-        "src/shell/chrome/Topbar.html": "bd778da423fd621b",
+        "src/shell/chrome/Topbar.html": "ce907cd925fba361",
         "src/shell/globalMountShell.mjs": "ffae0577a82b89e3",
         "src/shell/registry.mjs": "ba1b0e5f37cb265f",
         "src/shell/shellMode.mjs": "687dce5f97e4fe48",
