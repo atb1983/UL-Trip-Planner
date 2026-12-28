@@ -3072,6 +3072,8 @@ async function runTests() {
     // (f) Pill renderer creates Pro + Dev pills as direct children.
     t.assert(/'user-avatar-pro-pill'/.test(chromeSrc) && /'user-avatar-dev-pill'/.test(chromeSrc),
       '_renderTopbarUserPill creates Pro + Dev pill elements');
+    t.assert(/proPill\.textContent = 'ADV';/.test(chromeSrc),
+      'the topbar advanced-tier pill reads ADV, not PRO');
     // (g) Pill renderer creates avatar img element when avatarUrl is set.
     t.assert(/'topbar-user-avatar-img'/.test(chromeSrc),
       '_renderTopbarUserPill creates img element when avatarUrl present');

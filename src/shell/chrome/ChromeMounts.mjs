@@ -2668,7 +2668,7 @@ function _resolveUserIdentity() {
  *   <span class="topbar-user-avatar">
  *     <img class="topbar-user-avatar-pic">      (only if avatarUrl)
  *     <span class="topbar-user-avatar-initial">?</span>
- *     <span class="user-avatar-pro-pill">PRO</span>   (only if isPro)
+ *     <span class="user-avatar-pro-pill">ADV</span>   (only if isPro)
  *     <span class="user-avatar-dev-pill">DEV</span>   (only if isDeveloper)
  *   </span>
  *
@@ -2726,7 +2726,7 @@ function _renderTopbarUserPill(userPillEl, identity) {
       if (identity.isPro) {
         var proPill = document.createElement('span');
         proPill.className = 'user-avatar-pro-pill';
-        proPill.textContent = 'PRO';
+        proPill.textContent = 'ADV';
         avatar.appendChild(proPill);
       }
       if (identity.isDeveloper) {
