@@ -688,13 +688,11 @@
   /* Sync status — merged into #topbar-weather pill via #tw-sync */
 
   /* User pill — avatar circle + name.
-     UX fix: was a near-invisible gray alpha-white bg on dark that
-     read as "noise". Now: accent-tinted bg + border using the app's
-     constant --accent token (NOT the mode-driven --shell-chroma, which
-     shifts green/purple/cyan between dashboard, trip designer and active
-     trip — the user pill must keep a stable tint across shell modes). The
-     `cursor: pointer` + subtle hover lift reflect the click-handler wired
-     in ChromeMounts.mjs (mounts the ProfilePanel in the right inspector). */
+     Gray at rest so it stays quiet beside the topbar chrome; hover/focus
+     brings the stable --accent blue tint (NOT the mode-driven --shell-chroma,
+     which shifts green/purple/cyan between dashboard, trip designer and
+     active trip). The `cursor: pointer` reflects the click-handler wired in
+     ChromeMounts.mjs (mounts the ProfilePanel in the right inspector). */
   #shell-topbar .topbar-user-pill {
     display: inline-flex !important;
     align-items: center !important;
@@ -707,13 +705,15 @@
     border-radius: 999px !important;
     font-size: 9.5px !important;
     font-weight: 700 !important;
-    background: color-mix(in srgb, var(--accent, #06b6d4) 10%, transparent) !important;
-    border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 38%, transparent) !important;
-    color: var(--accent, #06b6d4) !important;
+    /* Gray at rest keeps the profile quiet beside the topbar chrome; the
+       blue --accent tint returns on hover/focus (user request). */
+    background: color-mix(in srgb, var(--text-secondary, #94a3b8) 10%, transparent) !important;
+    border: 1px solid color-mix(in srgb, var(--text-secondary, #94a3b8) 38%, transparent) !important;
+    color: var(--text-secondary, #94a3b8) !important;
     white-space: nowrap !important;
     flex-shrink: 0 !important;
     cursor: pointer !important;
-    transition: background 0.18s ease, border-color 0.18s ease !important;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease !important;
   }
 
   /* Neighbours do not move on hover, so the profile does not either: the
@@ -722,6 +722,7 @@
   #shell-topbar .topbar-user-pill:focus-visible {
     background: color-mix(in srgb, var(--accent, #06b6d4) 16%, transparent) !important;
     border-color: color-mix(in srgb, var(--accent, #06b6d4) 58%, transparent) !important;
+    color: var(--accent, #06b6d4) !important;
     outline: 2px solid color-mix(in srgb, var(--accent, #06b6d4) 55%, transparent) !important;
     outline-offset: 1px !important;
   }
@@ -756,13 +757,18 @@
     width: 22px !important;
     height: 22px !important;
     border-radius: 50% !important;
-    background: color-mix(in srgb, var(--accent, #06b6d4) 75%, var(--bg, #0b0f19)) !important;
+    background: color-mix(in srgb, var(--text-secondary, #94a3b8) 75%, var(--bg, #0b0f19)) !important;
     color: var(--bg, #0b0f19) !important;
     font-size: 10px !important;
     font-weight: 800 !important;
     line-height: 1 !important;
     overflow: visible !important;
     flex-shrink: 0 !important;
+    transition: background 0.18s ease !important;
+  }
+  #shell-topbar .topbar-user-pill:hover .topbar-user-avatar,
+  #shell-topbar .topbar-user-pill:focus-visible .topbar-user-avatar {
+    background: color-mix(in srgb, var(--accent, #06b6d4) 75%, var(--bg, #0b0f19)) !important;
   }
 
   #shell-topbar .topbar-user-avatar-img {

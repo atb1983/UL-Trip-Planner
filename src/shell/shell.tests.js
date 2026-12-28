@@ -3102,11 +3102,16 @@ async function runTests() {
     // (k) Bumped avatar size from 16px → 22px to fit Pro/Dev pills.
     t.assert(/#shell-topbar\s+\.topbar-user-avatar\s*\{[^}]*?width:\s*22px/.test(topbarCssSrc),
       'Topbar.html bumps .topbar-user-avatar width to 22px (was 16px)');
-    // (k2) Avatar tint matches the parent pill's stable --accent identity
-    // (NOT the mode-driven --shell-chroma green/purple/cyan that clashes
-    // with the pill between dashboard/designing/deployed modes).
-    t.assert(/#shell-topbar\s+\.topbar-user-avatar\s*\{[^}]*?background:\s*color-mix\(in srgb,\s*var\(--accent/.test(topbarCssSrc),
-      'Topbar.html tints .topbar-user-avatar with the --accent identity (matches #topbar-user pill)');
+    // (k2) The pill + avatar are gray at rest and take the stable --accent
+    // blue tint on hover/focus (NOT the mode-driven --shell-chroma).
+    t.assert(/#shell-topbar\s+\.topbar-user-pill\s*\{[^}]*?background:\s*color-mix\(in srgb,\s*var\(--text-secondary/.test(topbarCssSrc),
+      'Topbar.html keeps .topbar-user-pill gray at rest');
+    t.assert(/#shell-topbar\s+\.topbar-user-pill:hover,\s*#shell-topbar\s+\.topbar-user-pill:focus-visible\s*\{[^}]*?color:\s*var\(--accent/.test(topbarCssSrc),
+      'Topbar.html paints the pill --accent blue on hover/focus');
+    t.assert(/#shell-topbar\s+\.topbar-user-avatar\s*\{[^}]*?background:\s*color-mix\(in srgb,\s*var\(--text-secondary/.test(topbarCssSrc),
+      'Topbar.html keeps .topbar-user-avatar gray at rest');
+    t.assert(/#shell-topbar\s+\.topbar-user-pill:hover\s+\.topbar-user-avatar,\s*#shell-topbar\s+\.topbar-user-pill:focus-visible\s+\.topbar-user-avatar\s*\{[^}]*?background:\s*color-mix\(in srgb,\s*var\(--accent/.test(topbarCssSrc),
+      'Topbar.html tints .topbar-user-avatar with the --accent identity on hover/focus');
     t.assert(!/#shell-topbar\s+\.topbar-user-avatar\s*\{[^}]*?background:\s*var\(--shell-chroma/.test(topbarCssSrc),
       'Topbar.html avatar no longer uses the mode-driven --shell-chroma background');
     // (l) Avatar img class only appears inside _renderTopbarUserPill (dynamic),
