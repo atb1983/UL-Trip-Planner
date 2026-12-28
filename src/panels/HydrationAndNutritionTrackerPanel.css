@@ -140,48 +140,27 @@
 @container (max-width:360px){
   .hnp-card--chosen .hnp-card-head>.hnp-card-meta{display:none}
 }
-/* The Meal plan's fold control is a VERTICAL RAIL on the card's trailing edge,
-   not a chevron on the head (user request: "a vertical sidebar toggle that
-   collapse and expand laterally the component"). It runs the card's full height
-   and the card folds ONTO it: head + body leave the flow, the card narrows to
-   the rail, and the rail carries the rotated title and the expand chevron. The
-   max-width transition is what makes the fold lateral; the body's display change
-   keeps it out of the accessibility tree, exactly as aria-expanded promises. */
-.hnp-card--plan{position:relative;padding-right:30px;max-width:100%;transition:max-width .18s ease,padding .18s ease}
-/* The open rail wears the panel family's disclosure chrome (user request: make
-   it look like the Saved Routes sidebar grip — `.sr-sidebar-toggle` in
-   SavedRoutesPanel.css): a thin bordered translucent chip in the tertiary text
-   colour that advances to the shared accent on hover, instead of a
-   border-less transparent strip dimmed to .72. The FOLDED spine keeps the
-   filled bar from the earlier request (see below); both states are the same
-   control, so both answer the accent on hover and the focus ring. */
-.hnp-card-rail{position:absolute;top:0;right:0;bottom:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;width:24px;margin:0;padding:0;border:1px solid rgba(255,255,255,.10);border-radius:6px;background:rgba(0,0,0,.35);color:var(--text-tertiary,#64748b);font:inherit;cursor:pointer;transition:background .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease}
-.hnp-card-rail:hover{background:rgba(6,182,212,.10);border-color:rgba(6,182,212,.35);color:var(--accent,#06b6d4);box-shadow:0 0 10px rgba(6,182,212,.25)}
-.hnp-card-rail:active{background:rgba(6,182,212,.16)}
-.hnp-card-rail:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-/* The chevron points at the edge the card folds onto (left) while open and out
-   (right) while folded — the sidebar grip's own ‹ / › language. The SVG path is
-   a right chevron, so the OPEN state is the rotated one. */
-.hnp-card-rail-ico{display:flex;align-items:center;justify-content:center;line-height:1;color:inherit;transform:rotate(180deg);transition:transform .18s ease}
-.hnp-card-rail-label{display:none;writing-mode:vertical-rl;text-orientation:mixed;font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase;color:inherit;white-space:nowrap}
-/* Folded: the card IS the rail. min-height gives the spine something to stand
-   on after the head and body leave, and the rail's own horizontal radius keeps
-   the narrow card reading as a rounded tab rather than a clipped box. */
-.hnp-card--plan.is-collapsed{padding:0;max-width:44px;justify-self:start;min-height:190px}
-.hnp-card--plan.is-collapsed .hnp-card-head,
-.hnp-card--plan.is-collapsed .hnp-card-body{display:none}
-/* Folded, the spine is a FILLED bar, not an outlined hairline: an opaque
-   surface like the dashboard's rails reads as a control at 44px wide, where a
-   transparent strip with a 1px border read as a divider. The chevron is centred
-   down the bar's height rather than sitting at its top edge. */
-.hnp-card--plan.is-collapsed .hnp-card-rail{width:100%;border:0;border-radius:14px;padding:0;justify-content:center;gap:0;background:var(--surface-2,#0f1624);color:var(--text-secondary,#94a3b8);opacity:1}
-.hnp-card--plan.is-collapsed .hnp-card-rail:hover{background:color-mix(in srgb,var(--surface-2,#0f1624) 82%,#ffffff);color:var(--text-primary,#f8fafc)}
-.hnp-card--plan.is-collapsed .hnp-card-rail-label{display:none}
-.hnp-card--plan.is-collapsed .hnp-card-rail-ico{transform:none}
-/* A coarse pointer gets a 40px rail (the full card height makes it a 40×190
-   target) and the content column keeps clear of it. */
-@media (pointer:coarse){.hnp-card--plan{padding-right:44px}.hnp-card-rail{width:40px}}
-@media (prefers-reduced-motion:reduce){.hnp-card--plan,.hnp-card-rail,.hnp-card-rail-ico,.hnp-card-rail-label{transition:none}}
+/* The Meal plan is the canonical SideDrawer (src/components/SideDrawer.css +
+   SideDrawer.mjs), placed in the LEFT column beside the trip picks column.
+   The layout and rail behavior are shared; this panel only owns the drawer's
+   visual skin and its left-column width. Each meal card keeps its own width
+   container, so the drawer still responds to its own width when open. */
+.hnp-plan-layout{--td-side-drawer-width-min:340px;--td-side-drawer-width-max:460px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.hnp-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.hnp-card--plan{position:relative;min-width:0;padding:11px 12px}
+.hnp-card--plan .td-side-drawer__top{margin:-9px 0 0;width:100%;align-items:center}
+.hnp-card--plan .td-side-drawer__title-wrap{flex:1;min-width:0;gap:8px}
+.hnp-card--plan .td-side-drawer__title{flex:1;min-width:0}
+.hnp-card--plan .td-side-drawer__actions{align-self:flex-start}
+.hnp-card--plan .td-side-drawer__body{min-width:0}
+.hnp-drawer-toggle{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0;padding:0;border:1px solid rgba(255,255,255,.10);border-radius:8px;background:rgba(0,0,0,.35);color:var(--text-tertiary,#64748b);font:inherit;cursor:pointer;transition:background .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease}
+.hnp-drawer-toggle:hover{background:rgba(6,182,212,.10);border-color:rgba(6,182,212,.35);color:var(--accent,#06b6d4);box-shadow:0 0 10px rgba(6,182,212,.25)}
+.hnp-drawer-toggle:active{background:rgba(6,182,212,.16)}
+.hnp-drawer-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-drawer-chevron{display:flex;align-items:center;justify-content:center;line-height:1;color:inherit;transform:rotate(180deg);transition:transform .18s ease}
+.hnp-drawer-toggle[aria-expanded="false"] .hnp-drawer-chevron{transform:none}
+@media (pointer:coarse){.hnp-drawer-toggle{width:44px;height:44px}}
+@media (prefers-reduced-motion:reduce){.hnp-drawer-toggle,.hnp-drawer-chevron{transition:none}}
 .hnp-slot{margin-top:9px}
 .hnp-slot:first-of-type{margin-top:0}
 .hnp-slot-head{display:flex;align-items:center;gap:7px;margin-bottom:6px}
@@ -1451,26 +1430,23 @@ button.hnp-chosen-warn.hnp-warn-cta{width:100%;justify-content:space-between;ali
    to squeeze a plan, a trip list, a shopping list AND a recipe side by side. */
 @container hnp (min-width:900px){
   .hnp-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;align-items:start}
-  /* The Meals panel is plan | picks, both top-aligned: the plan carries the
-     user's own meals as a section, so the right column holds the trip's picks
-     and the resupply card they imply. */
-  .hnp-card--plan{grid-column:1;grid-row:1}
-  /* The picks column is a STACK, not two grid rows: the plan beside it is far
-     taller, so grid rows pushed the resupply card to the plan's own bottom edge
-     with a wall of empty space between it and the card it belongs to. */
-  .hnp-col{grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:10px;min-width:0}
-  /* The no-trip body is a different arrangement: the simulator is a control
-     STRIP across the top, and below it the read-only preview pairs with the
-     mock picks card — the same plan | picks pair, one row down. */
-  .hnp-body--sim>.hnp-card--sim{grid-column:1 / -1;grid-row:1}
-  .hnp-body--sim>.hnp-card--plan{grid-column:1;grid-row:2}
-  .hnp-body--sim>.hnp-col{grid-column:2;grid-row:2}
-  /* The shopping panel is ONE card now (to buy | I have it are views of the
-     same rows), so it takes the full width — the only-child rule below is what
-     spans it. */
+  /* The Meal plan is ONE SideDrawer layout spanning the panel: the drawer is
+     column 1 (left) and the picks/resupply stack is column 2 (right). */
+  .hnp-body>.hnp-plan-layout{grid-column:1 / -1;grid-row:1;min-width:0}
+  .hnp-plan-layout{display:grid;align-items:start;gap:10px}
+  .hnp-plan-layout.td-side-drawer-layout--open{grid-template-columns:minmax(var(--td-side-drawer-width-min,340px),var(--td-side-drawer-width-max,460px)) minmax(0,1fr)}
+  .hnp-plan-layout.td-side-drawer-layout--collapsed{grid-template-columns:var(--td-side-drawer-rail-width,54px) minmax(0,1fr)}
+  .hnp-plan-layout .td-side-drawer-main{grid-column:2;grid-row:1;min-width:0}
+  .hnp-plan-layout .td-side-drawer{grid-column:1;grid-row:1;position:sticky;top:12px;align-self:start;margin-bottom:0;max-height:calc(100vh - 96px);overflow-y:auto}
+  .hnp-plan-layout .td-side-drawer--collapsed{height:calc(100vh - 96px);padding:10px 6px;align-items:center;gap:8px;overflow:hidden}
+  .hnp-plan-layout .td-side-drawer--collapsed .td-side-drawer__top{flex-direction:column;align-items:center;gap:8px;width:100%;margin:0}
+  .hnp-plan-layout .td-side-drawer--collapsed .td-side-drawer__title-wrap{flex-direction:column;gap:6px}
+  .hnp-plan-layout .td-side-drawer--collapsed .td-side-drawer__title{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;line-height:1.1;letter-spacing:.4px;white-space:nowrap}
+  .hnp-plan-layout .td-side-drawer--collapsed .td-side-drawer__actions{flex-direction:column}
+  .hnp-plan-layout .td-side-drawer--collapsed .td-side-drawer__body{display:none!important}
   /* A panel with a single card (the no-picks hint, the shopping list) still
      spans both columns. */
-  .hnp-body>.hnp-card:only-child,.hnp-body>.hnp-empty:only-child,.hnp-body>.hnp-col:only-child{grid-column:1 / -1}
+  .hnp-body>.hnp-card:only-child,.hnp-body>.hnp-empty:only-child,.hnp-body>.hnp-col:only-child,.hnp-body>.hnp-plan-layout:only-child{grid-column:1 / -1}
 }
 /* A genuinely wide sheet gives the plan a little more room; the right column
    stays the trip cards, so a 1440 desktop does not stretch two boxes across

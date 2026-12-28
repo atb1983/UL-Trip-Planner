@@ -2054,36 +2054,67 @@
    * sits on the head line, before the fold button, rather than inside either
    * section it applies to.
    */
+  function _sideDrawerApi() {
+    return (typeof window !== 'undefined' && window.SideDrawer) ? window.SideDrawer : null;
+  }
+
+  function _planLayoutClass(folded) {
+    var sd = _sideDrawerApi();
+    if (sd && typeof sd.layoutClass === 'function') {
+      return sd.layoutClass({ open: true, collapsed: !!folded });
+    }
+    return 'td-side-drawer-layout ' + (folded
+      ? 'td-side-drawer-layout--collapsed'
+      : 'td-side-drawer-layout--open');
+  }
+
+  function _planDrawerClass(folded) {
+    var sd = _sideDrawerApi();
+    if (sd && typeof sd.drawerClass === 'function') {
+      return sd.drawerClass({ collapsed: !!folded });
+    }
+    return 'td-side-drawer' + (folded ? ' td-side-drawer--collapsed' : '');
+  }
+
   function _cardHtml(kind, title, metaHtml, bodyHtml, packSyncHtml, headExtraHtml) {
     var foldable = kind === 'plan';
     var folded = foldable && _planFolded;
-    var toggleLabel = _t('panel.hydrationNutrition.cardToggle', 'Show or hide {card}').replace('{card}', title);
-    // A vertical rail, not a chevron in the head: it runs the card's full
-    // height on the trailing edge, and when the card folds it BECOMES the card
-    // (rotated title + expand chevron). The stroke chevron points OUT while
-    // folded and turns back toward the card while open, matching the edge the
-    // content leaves through. It is the control in both states, so the collapsed
-    // card is never a dead strip.
-    var railHtml = foldable
-      ? '<button type="button" class="hnp-card-rail" data-hnp-card-toggle="plan"' +
-          ' aria-expanded="' + (folded ? 'false' : 'true') + '"' +
-          ' aria-controls="hnp-card-' + kind + '"' +
-          ' aria-label="' + _esc(toggleLabel) + '" title="' + _esc(toggleLabel) + '">' +
-          '<span class="hnp-card-rail-ico" aria-hidden="true">' +
-            '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">' +
-              '<path d="m9 6 6 6-6 6"></path>' +
-            '</svg>' +
-          '</span>' +
-          '<span class="hnp-card-rail-label" aria-hidden="true">' + _esc(title) + '</span>' +
-        '</button>'
-      : '';
-    return '<div class="hnp-card hnp-card--' + kind + (folded ? ' is-collapsed' : '') + '">' +
+    if (foldable) {
+      // The Meal plan is the canonical SideDrawer: laid out in the LEFT column
+      // by the shared SideDrawer grid (src/components/SideDrawer.css) with the
+      // trip picks as the main column. Collapsing parks the body and lets the
+      // header row become the narrow rail, exactly like the Gear Optimizer's
+      // simulator drawer. The open/closed choice keeps its own persisted key.
+      var toggleLabel = _t('panel.hydrationNutrition.cardToggle', 'Show or hide {card}').replace('{card}', title);
+      return '<aside class="' + _planDrawerClass(folded) + ' hnp-card hnp-card--plan" id="hnp-plan-drawer" aria-label="' + _esc(title) + '">' +
+        '<div class="td-side-drawer__top hnp-card-head">' +
+          '<div class="td-side-drawer__title-wrap">' +
+            '<span class="td-side-drawer__title hnp-card-title">' + _esc(title) + '</span>' +
+            (metaHtml || '') +
+            (headExtraHtml || '') +
+          '</div>' +
+          '<div class="td-side-drawer__actions">' +
+            '<button type="button" class="hnp-drawer-toggle" data-td-side-drawer="collapse"' +
+              ' aria-expanded="' + (folded ? 'false' : 'true') + '"' +
+              ' aria-controls="hnp-card-plan"' +
+              ' aria-label="' + _esc(toggleLabel) + '" title="' + _esc(toggleLabel) + '">' +
+              '<span class="hnp-drawer-chevron" aria-hidden="true">' +
+                '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">' +
+                  '<path d="m9 6 6 6-6 6"></path>' +
+                '</svg>' +
+              '</span>' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="td-side-drawer__body hnp-card-body" id="hnp-card-plan"' + (folded ? ' hidden' : '') + '>' + bodyHtml + (packSyncHtml || '') + '</div>' +
+        '</aside>';
+    }
+    return '<div class="hnp-card hnp-card--' + kind + '">' +
       '<div class="hnp-card-head">' +
         '<span class="hnp-card-title">' + _esc(title) + '</span>' +
         (metaHtml || '') +
 (headExtraHtml || '') +
       '</div>' +
-      railHtml +
       '<div class="hnp-card-body" id="hnp-card-' + kind + '">' + bodyHtml + (packSyncHtml || '') + '</div>' +
       '</div>';
   }
@@ -10581,7 +10612,7 @@
     // What actually differs is stated by the state itself: the simulator card
     // (only without a trip, because it IS the no-trip input), the plan card's
     // title and meta, and the failure sentence.
-    var cards = '';
+    var planCardHtml = '';
     var planTitle = hasTrip
       ? _t('panel.hydrationNutrition.planTitle', 'Meal plan')
       : _t('panel.hydrationNutrition.simPlanTitle', 'Meals for this scenario');
@@ -10597,12 +10628,12 @@
         : (hasTrip
             ? _t('panel.hydrationNutrition.planFailed', 'Could not build a meal plan for this trip — check its dates in the Trip Designer.')
             : _t('panel.hydrationNutrition.simFailed', 'Could not build a preview for this scenario.'));
-      cards += _cardHtml('plan', planTitle, '',
+      planCardHtml = _cardHtml('plan', planTitle, '',
         _planToolsHtml() +
         '<div class="hnp-empty" role="status">' + _esc(why) + '</div>' +
         '<div data-hnp-plan-body="1">' + _slotsHtml(_fallbackPlan(), pantry, chosen) + '</div>');
     } else {
-      cards += _cardHtml('plan', planTitle, '',
+      planCardHtml = _cardHtml('plan', planTitle, '',
         _planToolsHtml() + '<div data-hnp-plan-body="1">' + _slotsHtml(plan, pantry, chosen) + '</div>');
     }
     // The picks are the user's own state, not the planner's output: a planner
@@ -10623,13 +10654,15 @@
     // (what to gather en-route) with its own header. Renders nothing when
     // the need fits inside the carry limit.
     picks += _resupplyCardHtml(scen);
-    cards += picks ? '<div class="hnp-col">' + picks + '</div>' : '';
     var showShop = !!(plan || shopItems.length);
     var shopCards = showShop ? _shopHtml(shopItems, pantry) : '';
     // Both panels are rendered and the inactive one is `hidden` (not merely
     // styled away): the markup stays one state → one DOM, so a repaint cannot
     // desynchronise the tabs, and assistive tech skips the panel it is not on.
-    var planPanel = cards;
+    var planPanel = '<div class="hnp-plan-layout ' + _planLayoutClass(_planFolded) + '">' +
+      planCardHtml +
+      (picks ? '<div class="td-side-drawer-main hnp-col">' + picks + '</div>' : '') +
+      '</div>';
     var consumePanel = _consumptionCardHtml();
     var simCardHtml = hasTrip ? '' : _simHtml();
     h += simCardHtml +
@@ -13203,19 +13236,37 @@
         return;
       }
 
-      // THE MEAL PLAN CARD'S FOLD CONTROL. The state is a preference, so it is
-      // written on the press and read again at render time; the class is toggled
-      // in place (no repaint) so the card keeps its scroll position and any
-      // in-progress toolbar edit. The head title stays a label — only the
-      // vertical rail folds, and folding narrows the card to that rail.
-      var cardToggle = target.closest('[data-hnp-card-toggle]');
-      if (cardToggle) {
+      // THE PLAN SIDE DRAWER'S COLLAPSE CONTROL. The shared SideDrawer markup
+      // carries `data-td-side-drawer="collapse"`; the state is a preference,
+      // written on the press and read again at render time. Classes, the body's
+      // `hidden` attr and aria-expanded are toggled in place (no repaint), so
+      // the drawer keeps its scroll position and any in-progress toolbar edit.
+      var drawerToggle = target.closest('[data-td-side-drawer="collapse"]');
+      if (drawerToggle) {
         _planFolded = _writePref('planFold', _planFolded ? 'open' : 'closed') === 'closed';
-        var foldCard = (typeof cardToggle.closest === 'function') ? cardToggle.closest('.hnp-card') : null;
-        if (foldCard && foldCard.classList && typeof foldCard.classList.toggle === 'function') {
-          foldCard.classList.toggle('is-collapsed', _planFolded);
+        var closestOf = function (node, sel) {
+          return (node && typeof node.closest === 'function') ? node.closest(sel) : null;
+        };
+        var planLayout = closestOf(drawerToggle, '.hnp-plan-layout');
+        var planDrawer = closestOf(drawerToggle, '.td-side-drawer');
+        if (planLayout && planLayout.classList && typeof planLayout.classList.toggle === 'function') {
+          planLayout.classList.toggle('td-side-drawer-layout--collapsed', _planFolded);
+          planLayout.classList.toggle('td-side-drawer-layout--open', !_planFolded);
         }
-        cardToggle.setAttribute('aria-expanded', _planFolded ? 'false' : 'true');
+        if (planDrawer && planDrawer.classList && typeof planDrawer.classList.toggle === 'function') {
+          planDrawer.classList.toggle('td-side-drawer--collapsed', _planFolded);
+        }
+        var planBody = (planDrawer && typeof planDrawer.querySelector === 'function')
+          ? planDrawer.querySelector('.td-side-drawer__body') : null;
+        if (planBody) {
+          if (_planFolded && typeof planBody.setAttribute === 'function') planBody.setAttribute('hidden', '');
+          if (!_planFolded && typeof planBody.removeAttribute === 'function') planBody.removeAttribute('hidden');
+        }
+        var planCollapseBtn = (planDrawer && typeof planDrawer.querySelector === 'function')
+          ? planDrawer.querySelector('[data-td-side-drawer="collapse"]') : drawerToggle;
+        if (planCollapseBtn && typeof planCollapseBtn.setAttribute === 'function') {
+          planCollapseBtn.setAttribute('aria-expanded', _planFolded ? 'false' : 'true');
+        }
         return;
       }
 

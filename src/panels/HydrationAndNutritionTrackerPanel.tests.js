@@ -332,7 +332,7 @@ tester.group('the bridges are resolved at call time (the include-order trap)', (
 
   t.assert(!!api, 'the panel module published its API');
   const html = api.getContent();
-  t.assert(html.indexOf('class="hnp-card-title">Meal plan<') !== -1,
+  t.assert(html.indexOf('hnp-card-title">Meal plan<') !== -1,
     'a later-arriving planner still renders the Meal plan card');
   t.assert(html.indexOf('meal planner has not loaded') === -1,
     'and the panel does NOT claim the engine never loaded');
@@ -810,7 +810,7 @@ tester.group('no trip: the header explains it, the targets follow the scenario',
     'no separate My meals section to scroll past');
   // The picks and the resupply they imply are ONE right-hand stack (the plan
   // beside it is far taller, so grid rows would strand the resupply card).
-  const colStart = html.indexOf('class="hnp-col"');
+  const colStart = html.indexOf('class="td-side-drawer-main hnp-col"');
   const chosenAt = colStart === -1 ? -1 : html.indexOf('hnp-card--chosen', colStart);
   const resupplyAt = colStart === -1 ? -1 : html.indexOf('hnp-card--resupply', colStart);
   t.assert(colStart !== -1 && chosenAt !== -1,
@@ -943,10 +943,11 @@ tester.group('a planned trip: real targets, the plan, the list and the CTA', (t)
     'the separate targets card is gone — the numbers live in the hero');
   t.assert(/class="hnp-body"[^>]*data-hnp-tabpanel="plan"/.test(body),
     'the cards are wrapped in the plan tabpanel (the full sheet grids it)');
-  t.assert(body.indexOf('class="hnp-card hnp-card--plan"') !== -1 &&
+  t.assert(body.indexOf('hnp-card hnp-card--plan') !== -1 &&
+    body.indexOf('td-side-drawer') !== -1 &&
     body.indexOf('class="hnp-card hnp-card--chosen"') !== -1 &&
     body.indexOf('class="hnp-card hnp-card--shop"') !== -1,
-    'each body card carries its layout modifier');
+    'the plan uses the SideDrawer layout and each body card carries its modifier');
   t.assert(/class="hnp-hero-stats">[\s\S]*class="hnp-hero-stat"/.test(body),
     'the four targets render as hero pills');
   // The label and the basis caption are GONE (user request: "remove duplicated
@@ -1549,20 +1550,23 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   const wide = (/@container hnp \(min-width:900px\)\{([\s\S]*?)\n\}/.exec(css) || [])[1] || '';
   t.assert(wide.indexOf('.hnp-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)') !== -1,
     'the cards split into a plan column and a trip/shopping column');
-  // The Meals panel is plan | picks. The library is a SECTION of the plan card,
-  // so the right column holds the trip's picks and the resupply card they imply.
-  t.assert(wide.indexOf('.hnp-card--plan{grid-column:1;grid-row:1}') !== -1,
-    'the plan owns the left column');
-  // The right column is a STACK, so the resupply card follows the picks card by
-  // the ordinary gap instead of waiting for the far taller plan card's row to
-  // end (user: resupply belongs "under the ON this trip's card").
-  t.assert(wide.indexOf('.hnp-col{grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:10px') !== -1,
-    'the picks + resupply stack owns the right column');
+  // The Meals panel is SideDrawer layout | picks. The drawer is column 1
+  // (left) and the picks/resupply stack is column 2 (right) inside the shared
+  // SideDrawer layout, which itself spans the plan panel's full width.
+  t.assert(wide.indexOf('.hnp-body>.hnp-plan-layout{grid-column:1 / -1;grid-row:1;min-width:0}') !== -1,
+    'the SideDrawer layout spans the Meals panel');
+  t.assert(wide.indexOf('.hnp-plan-layout.td-side-drawer-layout--open{grid-template-columns:minmax(var(--td-side-drawer-width-min,340px),var(--td-side-drawer-width-max,460px)) minmax(0,1fr)}') !== -1,
+    'the open plan drawer owns the left column');
+  t.assert(wide.indexOf('.hnp-plan-layout .td-side-drawer-main{grid-column:2;grid-row:1;min-width:0}') !== -1 &&
+    wide.indexOf('.hnp-plan-layout .td-side-drawer{grid-column:1;grid-row:1;position:sticky;top:12px;align-self:start;margin-bottom:0;max-height:calc(100vh - 96px);overflow-y:auto}') !== -1,
+    'the shared SideDrawer places the plan drawer left and the main stack right');
+  t.assert(wide.indexOf('.hnp-plan-layout.td-side-drawer-layout--collapsed{grid-template-columns:var(--td-side-drawer-rail-width,54px) minmax(0,1fr)}') !== -1,
+    'collapsed keeps the shared narrow rail on the left');
   t.assert(wide.indexOf('.hnp-card--chosen{grid-column:') === -1 &&
     wide.indexOf('.hnp-card--resupply{grid-column:') === -1,
     'and neither card is placed as a grid row of its own (that is what stranded resupply)');
-  t.assert(wide.indexOf('.hnp-body--sim>.hnp-col{grid-column:2;grid-row:2}') !== -1,
-    'the no-trip body puts the same stack beside the preview, under the simulator strip');
+  t.assert(css.indexOf('.hnp-card-rail') === -1 && MJS_SRC.indexOf('data-hnp-card-toggle') === -1,
+    'the old custom rail and its selector are retired');
   t.assert(!/\.hnp-plan-acts\{/.test(css),
     'the duplicate action strip under the filters is gone — the hero owns Add meal');
   t.assert(css.indexOf('.hnp-idea .hnp-more-list{top:') !== -1,
@@ -1688,7 +1692,7 @@ tester.group('the journey holds the plan, the picks and the library; Shopping is
     'the plan card and the picks card live in the Meals panel');
   t.assert(planPanel.indexOf('hnp-lib-section') === -1 && planPanel.indexOf('data-hnp-meal-row') !== -1,
     'the plan card lists meals as rows — there is no second list inside it');
-  t.assert(planPanel.indexOf('hnp-card--library') === -1 && planPanel.indexOf('class="hnp-col"') !== -1,
+  t.assert(planPanel.indexOf('hnp-card--library') === -1 && planPanel.indexOf('class="td-side-drawer-main hnp-col"') !== -1,
     'the library is no card of its own \u2014 the only stack is the picks + resupply column');
   // NO action strip under the filters (user request: "remove … Add meal"): the
   // hero carries the same primary action on every tab, so the strip was a
@@ -2626,11 +2630,7 @@ tester.group('no trip: no footer, and the library still works', (t) => {
     'no verdict title without pack rows');
 });
 
-tester.group('only the Meal plan card folds, and its choice persists', (t) => {
-  // User request: make the Meal plan card collapsible and remember the state.
-  // The retired per-card MAP (`td_hnp_collapsed`) stays retired and is never
-  // read — its stale entries must not hide a card — while the plan's own key
-  // holds a closed-set "open"/"closed" value.
+tester.group('the Meal plan is the shared SideDrawer, placed left, and its choice persists', (t) => {
   const storage = withTrip();
   storage['td_hnp_collapsed'] = JSON.stringify({ plan: true });
   const bridged = {
@@ -2640,101 +2640,87 @@ tester.group('only the Meal plan card folds, and its choice persists', (t) => {
   };
   const first = loadPanel({ storage, bridges: bridged });
   const html = first.api.getContent();
-  t.assert(html.indexOf('is-collapsed') === -1,
-    'a stale td_hnp_collapsed never renders a card collapsed');
-  t.assert((html.match(/data-hnp-card-toggle=/g) || []).length === 1,
-    'exactly ONE card carries a fold control');
-  const planAt = html.indexOf('hnp-card--plan');
-  const chosenAt = html.indexOf('hnp-card--chosen');
-  t.assert(planAt !== -1 && chosenAt > planAt
-    && html.slice(planAt, chosenAt).indexOf('data-hnp-card-toggle="plan"') !== -1,
-    'it is the Meal plan card');
-  t.assert(chosenAt !== -1 && html.slice(chosenAt).indexOf('data-hnp-card-toggle') === -1,
-    'no other card folds');
-  t.assert(/data-hnp-card-toggle="plan" aria-expanded="true"/.test(html),
+  t.assert(html.indexOf('td-side-drawer--collapsed') === -1,
+    'a stale td_hnp_collapsed never renders the plan collapsed');
+  t.assert((html.match(/data-td-side-drawer="collapse"/g) || []).length === 1,
+    'exactly ONE plan side drawer carries a collapse control');
+  t.assert(/class="hnp-plan-layout td-side-drawer-layout td-side-drawer-layout--open"/.test(html),
+    'the plan layout uses the shared SideDrawer open layout');
+  t.assert(html.indexOf('class="td-side-drawer hnp-card hnp-card--plan"') !== -1,
+    'the plan is rooted on the shared SideDrawer class with the card skin');
+  t.assert(html.indexOf('class="td-side-drawer__top hnp-card-head"') !== -1 &&
+    html.indexOf('class="td-side-drawer__title-wrap"') !== -1 &&
+    html.indexOf('class="td-side-drawer__title hnp-card-title"') !== -1 &&
+    html.indexOf('class="td-side-drawer__actions"') !== -1 &&
+    html.indexOf('class="td-side-drawer__body hnp-card-body" id="hnp-card-plan"') !== -1,
+    'the drawer uses the canonical top/title/actions/body markup');
+  t.assert(/data-td-side-drawer="collapse" aria-expanded="true"/.test(html),
     'the plan starts open and says so');
-  // The fold control is a full-height RAIL on the card's trailing edge, not a
-  // chevron in the head: collapsed, the rail IS the card, so the component
-  // folds laterally instead of only hiding its rows.
-  t.assert(/class="hnp-card-rail" data-hnp-card-toggle="plan"/.test(html),
-    'the fold control is the vertical rail (got '
-      + html.slice(html.indexOf('data-hnp-card-toggle') - 60, html.indexOf('data-hnp-card-toggle') + 60) + ')');
-  t.assert(html.indexOf('hnp-card-rail-label') !== -1
-    && html.indexOf('hnp-card-rail-ico') !== -1,
-    'the rail carries the rotated card title and its stroke chevron');
-  t.assert(html.indexOf('hnp-card-chevron') === -1
-    && html.indexOf('class="hnp-card-toggle"') === -1,
-    'the old 24px head chevron is gone');
-  t.assert(html.indexOf('<button type="button" class="hnp-card-head"') === -1,
-    'the head is still a label: clicking the title folds nothing');
+  t.assert(html.indexOf('class="td-side-drawer-main hnp-col"') !== -1,
+    'the trip picks stack is the SideDrawer main column');
+  t.assert((html.match(/data-td-side-drawer="collapse"/g) || []).length === 1
+    && html.slice(html.indexOf('hnp-card--chosen')).indexOf('data-td-side-drawer') === -1,
+    'no other card carries a drawer control');
+  const css = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+  const wide = (/@container hnp \(min-width:900px\)\{([\s\S]*?)\n\}/.exec(css) || [])[1] || '';
+  t.assert(wide.indexOf('.hnp-plan-layout.td-side-drawer-layout--open{grid-template-columns:minmax(var(--td-side-drawer-width-min,340px),var(--td-side-drawer-width-max,460px)) minmax(0,1fr)}') !== -1,
+    'the open drawer sits in the left column with its own width tokens');
+  t.assert(wide.indexOf('.hnp-plan-layout .td-side-drawer-main{grid-column:2;grid-row:1;min-width:0}') !== -1 &&
+    wide.indexOf('.hnp-plan-layout .td-side-drawer{grid-column:1;grid-row:1;position:sticky;top:12px;align-self:start;margin-bottom:0;max-height:calc(100vh - 96px);overflow-y:auto}') !== -1,
+    'the drawer is column 1 (left) and the main stack is column 2 (right)');
+  t.assert(wide.indexOf('.hnp-plan-layout .td-side-drawer--collapsed .td-side-drawer__title{writing-mode:vertical-rl;transform:rotate(180deg)') !== -1,
+    'the collapsed rail carries the shared rotated title');
+  t.assert(css.indexOf('.hnp-drawer-toggle:focus-visible') !== -1 &&
+    css.indexOf('.hnp-drawer-toggle:hover') !== -1,
+    'the collapse control has hover and keyboard focus states');
+  t.assert(css.indexOf('.hnp-drawer-chevron{') !== -1 &&
+    css.indexOf('.hnp-drawer-toggle[aria-expanded="false"] .hnp-drawer-chevron{transform:none}') !== -1,
+    'the chevron points into the fold when open and out when collapsed');
 
-  // The folded spine is a FILLED bar with a centred chevron (user request
-  // 2026-11-24): an opaque rail like the dashboard's, not a transparent strip
-  // drawn by a thin outline.
-  const railCss = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
-  const foldedRail = (railCss.match(/\.hnp-card--plan\.is-collapsed \.hnp-card-rail\{[^}]*\}/) || [''])[0];
-  const baseRail = (railCss.match(/^\.hnp-card-rail\{[^}]*\}/m) || [''])[0];
-  t.assert(/background:var\(--surface-2/.test(foldedRail),
-    'the folded rail is an opaque bar, not a transparent strip');
-  t.assert(!/border:1px|border-left:/.test(foldedRail),
-    'the folded spine stays the filled bar, without a hairline');
-  t.assert(/justify-content:center/.test(foldedRail),
-    'the chevron is vertically centred in the bar');
-  // The OPEN rail is the panel family's disclosure chrome (user request: make
-  // it look like the Saved Routes sidebar grip): a bordered translucent chip
-  // that reveals the shared accent on hover, not a dim transparent strip.
-  t.assert(/border:1px solid rgba\(255,255,255,\.10\)/.test(baseRail)
-    && /background:rgba\(0,0,0,\.35\)/.test(baseRail)
-    && /border-radius:6px/.test(baseRail)
-    && !/opacity:\.72/.test(baseRail),
-    'the open rail is the sidebar grip: bordered translucent chip, 6px corners, no dimming');
-  const railHover = (railCss.match(/^\.hnp-card-rail:hover\{[^}]*\}/m) || [''])[0];
-  t.assert(/color:var\(--accent/.test(railHover)
-    && /border-color:rgba\(6,182,212,\.35\)/.test(railHover)
-    && /background:rgba\(6,182,212,\.10\)/.test(railHover),
-    'hover reveals the shared accent, exactly like the sidebar grip');
-  t.assert(/^\.hnp-card-rail:focus-visible\{[^}]*outline-offset:2px/m.test(railCss),
-    'and the focus ring sits outside the chip, like the grip');
-  // The chevron speaks the grip language: towards the fold while open, out
-  // while folded.
-  const railIco = (railCss.match(/^\.hnp-card-rail-ico\{[^}]*\}/m) || [''])[0];
-  const foldedIco = (railCss.match(/\.hnp-card--plan\.is-collapsed \.hnp-card-rail-ico\{[^}]*\}/) || [''])[0];
-  t.assert(/transform:rotate\(180deg\)/.test(railIco) && /transform:none/.test(foldedIco),
-    'the chevron points into the fold when open and out when folded');
-
-  // A stored closed choice reopens folded — the state is a preference, not a
-  // session-only view choice.
+  // A stored closed choice reopens collapsed — the state is a preference.
   const closed = loadPanel({
     storage: Object.assign(withTrip(), { td_hnp_plan_collapsed: 'closed' }),
     bridges: bridged,
   });
   const closedHtml = closed.api.getContent();
-  t.assert(/hnp-card hnp-card--plan is-collapsed/.test(closedHtml),
-    'a stored closed choice reopens the plan folded');
-  t.assert(/data-hnp-card-toggle="plan" aria-expanded="false"/.test(closedHtml),
-    'and the control reports the folded state');
-  t.assert(closedHtml.indexOf('id="hnp-card-plan"') !== -1,
-    'the body stays in the DOM so aria-controls resolves (CSS hides it)');
+  t.assert(/class="td-side-drawer td-side-drawer--collapsed hnp-card hnp-card--plan"/.test(closedHtml),
+    'a stored closed choice reopens the plan as a collapsed SideDrawer');
+  t.assert(/class="hnp-plan-layout td-side-drawer-layout td-side-drawer-layout--collapsed"/.test(closedHtml),
+    'and the layout says collapsed');
+  t.assert(/data-td-side-drawer="collapse" aria-expanded="false"/.test(closedHtml),
+    'and the control reports the collapsed state');
+  t.assert(/id="hnp-card-plan" hidden>/.test(closedHtml),
+    'the drawer body is hidden and stays in the DOM so aria-controls resolves');
 
-  // An unknown value is not a choice: the open default stands rather than a
-  // card nothing can unfold.
+  // An unknown value is not a choice: open stands.
   const junk = loadPanel({
     storage: Object.assign(withTrip(), { td_hnp_plan_collapsed: 'folded' }),
     bridges: bridged,
   });
-  t.assert(junk.api.getContent().indexOf('is-collapsed') === -1,
+  t.assert(junk.api.getContent().indexOf('td-side-drawer--collapsed') === -1,
     'an unknown fold value falls back to open');
 
-  // The press writes the choice and folds in place (no repaint, so the card
-  // keeps its scroll position and any in-progress toolbar edit).
+  // The press writes the choice and updates the shared SideDrawer classes/body
+  // in place (no repaint, so the drawer keeps scroll position and toolbar edits).
   const slot = mkSlot();
   first.api.mount(slot);
-  const card = { folded: false, classList: { toggle(name, on) { if (name === 'is-collapsed') card.folded = !!on; } } };
+  const layout = { toggled: {}, classList: { toggle(name, on) { layout.toggled[name] = !!on; } } };
+  const body = { attrs: {}, setAttribute(k, v) { body.attrs[k] = String(v); }, removeAttribute(k) { delete body.attrs[k]; } };
+  const drawer = {
+    toggled: {},
+    classList: { toggle(name, on) { drawer.toggled[name] = !!on; } },
+    querySelector(sel) {
+      if (sel === '.td-side-drawer__body') return body;
+      if (sel === '[data-td-side-drawer="collapse"]') return toggle;
+      return null;
+    },
+  };
   const toggle = {
     attrs: {},
     closest(sel) {
-      if (sel === '[data-hnp-card-toggle]') return toggle;
-      if (sel === '.hnp-card') return card;
+      if (sel === '[data-td-side-drawer="collapse"]') return toggle;
+      if (sel === '.hnp-plan-layout') return layout;
+      if (sel === '.td-side-drawer') return drawer;
       return null;
     },
     setAttribute(k, v) { toggle.attrs[k] = String(v); },
@@ -2743,13 +2729,19 @@ tester.group('only the Meal plan card folds, and its choice persists', (t) => {
   t.assert(first.win.localStorage.getItem('td_hnp_plan_collapsed') === 'closed',
     'a press writes the folded choice to its own key (got '
       + JSON.stringify(first.win.localStorage.getItem('td_hnp_plan_collapsed')) + ')');
-  t.assert(card.folded === true && toggle.attrs['aria-expanded'] === 'false',
-    'and folds the card in place');
+  t.assert(layout.toggled['td-side-drawer-layout--collapsed'] === true
+    && layout.toggled['td-side-drawer-layout--open'] === false
+    && drawer.toggled['td-side-drawer--collapsed'] === true
+    && body.attrs.hidden === '' && toggle.attrs['aria-expanded'] === 'false',
+    'and collapses the SideDrawer in place');
   slot.clickHandler({ target: toggle });
   t.assert(first.win.localStorage.getItem('td_hnp_plan_collapsed') === 'open',
     'a second press records that the plan is open again');
-  t.assert(card.folded === false && toggle.attrs['aria-expanded'] === 'true',
-    'and unfolds it');
+  t.assert(layout.toggled['td-side-drawer-layout--collapsed'] === false
+    && layout.toggled['td-side-drawer-layout--open'] === true
+    && drawer.toggled['td-side-drawer--collapsed'] === false
+    && body.attrs.hidden === undefined && toggle.attrs['aria-expanded'] === 'true',
+    'and expands it again');
 });
 
 tester.group('the reset action lives at the right of the \u201cOn this trip\u201d control bar', (t) => {
@@ -5152,11 +5144,9 @@ tester.group('the retired collapse map stays retired — one key owns the plan f
   // The retired "collapse all" controls are still inert.
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-collapse-all]' ? {} : null) } });
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-expand-all]' ? {} : null) } });
-  const card = { classList: { toggle() {} } };
   const toggle = {
     closest: (sel) => {
-      if (sel === '[data-hnp-card-toggle]') return toggle;
-      if (sel === '.hnp-card') return card;
+      if (sel === '[data-td-side-drawer="collapse"]') return toggle;
       return null;
     },
     setAttribute() {},
