@@ -1391,7 +1391,7 @@
       if (!raw || raw.charAt(0) !== '/' || raw.startsWith('//') || raw.startsWith('/\\') || /[\u0000-\u001f]/.test(raw)) return fallback;
       return raw;
     }
-    const CLIENT_VERSION_ID = "<?!= include('src/utils/ver'); ?>".trim() || "local-dev";
+    const CLIENT_VERSION_ID = "__CLIENT_VERSION_ID__".trim() || "local-dev";
     // ── i18n — flat-key English + Spanish dict + DOM walker (mirrors src/views/Landing.html pattern) ──
     // Phase 24 PR-N14e: tOr() helper centralises the missing-key guard so the
     // JS-side translations (loading text, resend button, resend status

@@ -11,6 +11,7 @@ import csvDownloadPath from '../csv-download-path.cjs';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import { applyTurnstileSiteKey } from '../turnstile-site-key.js';
+import { applyClientVersion } from '../client-version.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -71,7 +72,7 @@ export function registerStaticRoutes(app, { ensureAuthenticated, runtimeConfig, 
       if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
       // Serve-time Turnstile site key: Login.html ships __TURNSTILE_SITE_KEY__;
       // substitute TURNSTILE_SITE_KEY so the Cloudflare demo key never ships.
-      res.status(200).set({ 'Content-Type': 'text/html' }).end(applyTurnstileSiteKey(html));
+      res.status(200).set({ 'Content-Type': 'text/html' }).end(applyClientVersion(applyTurnstileSiteKey(html)));
     } catch (err) {
       res.status(500).send('Failed to render login page: ' + err.message);
     }

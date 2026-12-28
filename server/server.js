@@ -24,6 +24,7 @@ const { toPublicUser } = require('./user-dto');
 // response-size caps, jittered retries, redacted logging, stable errors).
 const { externalFetch } = require('./external-http');
 const { applyTurnstileSiteKey, turnstileConfigWarning } = require('./turnstile-site-key');
+const { applyClientVersion } = require('./client-version');
 // PR-R1.8 — per-request user context via AsyncLocalStorage. Replaces the
 // mutable globalThis.currentUser mirror: every /api/rpc handler runs inside
 // runWithUser(...) so concurrent requests can never observe each other's
@@ -2845,7 +2846,7 @@ app.get('/login.html', async (req, res) => {
     if (global.__viteDevServer) html = await global.__viteDevServer.transformIndexHtml(req.originalUrl, html);
     // Serve-time Turnstile site key: Login.html ships __TURNSTILE_SITE_KEY__;
     // substitute TURNSTILE_SITE_KEY so the Cloudflare demo key never ships.
-    res.status(200).set({ 'Content-Type': 'text/html' }).end(applyTurnstileSiteKey(html));
+    res.status(200).set({ 'Content-Type': 'text/html' }).end(applyClientVersion(applyTurnstileSiteKey(html)));
   } catch (err) {
     console.error("[static] Failed to render login page:", err.message);
     res.status(500).send("Failed to render login page");
