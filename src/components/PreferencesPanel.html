@@ -594,21 +594,26 @@
       if (window.globalSetUserTierPersist) window.globalSetUserTierPersist('pro');
       if (window.globalApplyProBadgeToAvatars) window.globalApplyProBadgeToAvatars();
       if (window.globalApplyPlugins) window.globalApplyPlugins();
-      var mb = document.getElementById('modal-body');
       var inline = document.getElementById('preferences-inline-container');
-      var root = mb || inline;
-      if (root && typeof getMarkup === 'function') {
-        root.innerHTML = getMarkup();
-        if (inline && typeof window.globalSyncPreferencesSubnav === 'function') {
-          window.globalSyncPreferencesSubnav(true);
-        }
-        // Wire tier buttons + load content on the new DOM so the
-        // user isn't left with a broken interface after the upsell.
-        if (typeof window.globalWirePrefTierSwitcher === 'function') {
-          window.globalWirePrefTierSwitcher();
-        }
-        if (typeof window.globalLoadPreferencesContent === 'function') {
-          window.globalLoadPreferencesContent();
+      var refreshed = (typeof window.globalRefreshPrefTierUI === 'function')
+        ? window.globalRefreshPrefTierUI() : [];
+      if (inline && typeof window.globalSyncPreferencesSubnav === 'function') {
+        window.globalSyncPreferencesSubnav(true);
+      }
+      if ((!refreshed || !refreshed.length) && typeof getMarkup === 'function') {
+        // Fallback for a preferences surface with no mounted [data-pref-root].
+        var mb = document.getElementById('modal-body');
+        var root = mb || inline;
+        if (root) {
+          root.innerHTML = getMarkup();
+          // Wire tier buttons + load content on the new DOM so the
+          // user isn't left with a broken interface after the upsell.
+          if (typeof window.globalWirePrefTierSwitcher === 'function') {
+            window.globalWirePrefTierSwitcher();
+          }
+          if (typeof window.globalLoadPreferencesContent === 'function') {
+            window.globalLoadPreferencesContent();
+          }
         }
       }
       if (typeof window.globalCelebrateProUpgrade === 'function') {
@@ -2920,33 +2925,37 @@
             // and its <style> block atomically; the modal-header is not
             // touched. In inline mode (new dashboard), target the
             // preferences-inline-container instead of modal-body.
-            const mb = document.getElementById('modal-body');
-            if (mb) {
-              mb.innerHTML = getMarkup();
-            } else {
-              // Inline mode fallback: the new TRAILFLOW dashboard mounts
-              // preferences into #preferences-inline-container instead of
-              // the shared-modal's modal-body.
-              const inline = document.getElementById('preferences-inline-container');
-              if (inline) {
-                inline.innerHTML = getMarkup();
-                // Re-sync the dashboard sidebar subnav PRO-lock state after tier switch
-                if (typeof window.globalSyncPreferencesSubnav === 'function') {
-                  window.globalSyncPreferencesSubnav(true);
-                }
+            const inline = document.getElementById('preferences-inline-container');
+            const refreshed = (typeof window.globalRefreshPrefTierUI === 'function')
+              ? window.globalRefreshPrefTierUI(null, { wire: false, load: false })
+              : [];
+            if (refreshed && refreshed.length) {
+              if (inline && typeof window.globalSyncPreferencesSubnav === 'function') {
+                window.globalSyncPreferencesSubnav(true);
               }
+              // Re-establish DOM bindings on the new pref-root.
+              wireTierSwitcher();
+              applyPrefsFullscreenStyles(fullscreenInitial);
+              // Focus reset: soft refresh wipes the old root, dropping keyboard
+              // focus on document.body. Pull focus onto the new prefMain
+              // (set tabindex="-1" in getMarkup) so screen-reader users land
+              // back inside the dialog without re-tabbing from the top.
+              loadContent().then(() => {
+                const newMain = document.querySelector('[data-pref-main]');
+                if (newMain) newMain.focus({ preventScroll: true });
+              });
+            } else {
+              // Fallback for a preferences surface with no mounted pref-root.
+              const mb = document.getElementById('modal-body');
+              const root = mb || inline;
+              if (root) root.innerHTML = getMarkup();
+              wireTierSwitcher();
+              applyPrefsFullscreenStyles(fullscreenInitial);
+              loadContent().then(() => {
+                const newMain = document.querySelector('[data-pref-main]');
+                if (newMain) newMain.focus({ preventScroll: true });
+              });
             }
-            // Re-establish DOM bindings on the new pref-root.
-            wireTierSwitcher();
-            applyPrefsFullscreenStyles(fullscreenInitial);
-            // Focus reset: soft refresh wipes modal-body, dropping keyboard
-            // focus on document.body. Pull focus onto the new prefMain
-            // (set tabindex="-1" in getMarkup) so screen-reader users land
-            // back inside the dialog without re-tabbing from the top.
-            loadContent().then(() => {
-              const newMain = document.querySelector('[data-pref-main]');
-              if (newMain) newMain.focus({ preventScroll: true });
-            });
           }
         });
       });
@@ -8339,6 +8348,60 @@ html[data-render-mode="flat"] .pref-upsell-cta {
   };
 
   /**
+   * Re-render every mounted Preferences root after a tier change, keeping
+   * each root's active section and fullscreen class, then re-wire its
+   * segmented switcher and async content. ONE owner for the modal, inline
+   * and inspector-slot paths: an upsell CTA in the inspector-slot panel used
+   * to update only #modal-body/#preferences-inline-container, leaving the
+   * visible segmented control and side-nav locked on the old tier.
+   *
+   * @param {HTMLElement} [rootEl] — a pref-root (or a container of roots).
+   *   Omit to refresh every mounted [data-pref-root] in the document.
+   * @param {object} [opts] — { wire: false, load: false } lets the modal
+   *   closure apply its own wiring/loading after the DOM swap.
+   * @returns {Array<{root: HTMLElement, section: string}>}
+   */
+  window.globalRefreshPrefTierUI = function (rootEl, opts) {
+    opts = opts || {};
+    var roots = [];
+    if (rootEl) {
+      if (rootEl.matches && rootEl.matches('[data-pref-root]')) roots.push(rootEl);
+      else if (rootEl.querySelectorAll) roots = Array.prototype.slice.call(rootEl.querySelectorAll('[data-pref-root]'));
+    } else if (document.querySelectorAll) {
+      roots = Array.prototype.slice.call(document.querySelectorAll('[data-pref-root]'));
+    }
+    var refreshed = [];
+    roots.forEach(function (root) {
+      try {
+        if (!root || !root.parentNode || typeof getMarkup !== 'function') return;
+        var activeLink = root.querySelector('.pref-sidenav-item.active[data-section-target]');
+        var section = (activeLink && activeLink.getAttribute('data-section-target'))
+          || window.__prefCurrentSection || 'sec-preferences';
+        var parent = root.parentNode;
+        var placeholder = document.createElement('div');
+        placeholder.innerHTML = getMarkup(section);
+        var newRoot = placeholder.querySelector('[data-pref-root]');
+        if (!newRoot) return;
+        if (root.classList && root.classList.contains('pref-root--fullscreen')) {
+          newRoot.classList.add('pref-root--fullscreen');
+        }
+        parent.replaceChild(newRoot, root);
+        placeholder.querySelectorAll('style').forEach(function (styleEl) {
+          newRoot.appendChild(styleEl);
+        });
+        if (opts.wire !== false && typeof window.globalWirePrefTierSwitcher === 'function') {
+          window.globalWirePrefTierSwitcher(newRoot);
+        }
+        if (opts.load !== false && typeof window.globalLoadPreferencesContent === 'function') {
+          window.globalLoadPreferencesContent(newRoot, section);
+        }
+        refreshed.push({ root: newRoot, section: section });
+      } catch (_) { /* one broken root must not block the others */ }
+    });
+    return refreshed;
+  };
+
+  /**
    * Wire the BASIC | PRO tier segmented switcher for a mounted panel.
    * ================================================================
    * The modal open path has its own closure-bound wireTierSwitcher() that
@@ -8440,35 +8503,11 @@ html[data-render-mode="flat"] .pref-upsell-cta {
           if (typeof window.globalApplyProBadgeToAvatars === 'function') window.globalApplyProBadgeToAvatars();
           if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
 
-          // Preserve the current section so the re-render lands on the same
-          // place (fall back to the default landing section).
-          var activeLink = root.querySelector('.pref-sidenav-item.active[data-section-target]');
-          var section = (activeLink && activeLink.getAttribute('data-section-target')) || 'sec-preferences';
-
-          // Re-render the pref-root IN PLACE within its parent container.
-          // getMarkup() rebuilds the shell (side-nav proOnly locks, tier
-          // segment state, tab visibility) atomically with its <style> block.
-          var parent = root.parentNode;
-          if (!parent) return;
-          var placeholder = document.createElement('div');
-          placeholder.innerHTML = getMarkup(section);
-          var newRoot = placeholder.querySelector('[data-pref-root]');
-          if (!newRoot) return;
-          // Preserve the fullscreen sizing class the panel adapter stamps on.
-          if (root.classList.contains('pref-root--fullscreen')) {
-            newRoot.classList.add('pref-root--fullscreen');
+          // Re-render the pref-root IN PLACE (active section, fullscreen class,
+          // side-nav locks, segmented state and style block) and re-wire it.
+          if (typeof window.globalRefreshPrefTierUI === 'function') {
+            window.globalRefreshPrefTierUI(root);
           }
-          // Swap: replace old root, then move any trailing <style> sibling
-          // getMarkup() emits (it lives as a sibling of pref-root in the
-          // template string, captured in the placeholder wrapper).
-          parent.replaceChild(newRoot, root);
-          // Move over the <style> block (sibling of pref-root inside getMarkup).
-          placeholder.querySelectorAll('style').forEach(function (styleEl) {
-            newRoot.appendChild(styleEl);
-          });
-
-          window.globalWirePrefTierSwitcher(newRoot);
-          window.globalLoadPreferencesContent(newRoot, section);
         }
       });
     });

@@ -829,4 +829,17 @@ checkAbsent(component, "localStorage.setItem('td_sound_enabled'",
   checkPresent(spanishDictionary, marker, 'Spanish cached-data translations');
 });
 
+// ── Tier switch refreshes every mounted Preferences root ───────────────
+// Switching to Advanced must update the segmented control AND the side-nav
+// lock state wherever the panel lives (modal, inline container or inspector
+// slot). The upsell CTA used to refresh only #modal-body/inline-container,
+// leaving an inspector-slot panel showing Basic and locked Extensions.
+checkPresent(component, 'window.globalRefreshPrefTierUI = function (rootEl, opts)', 'tier refresh has one exported owner');
+checkPresent(component, "document.querySelectorAll('[data-pref-root]')", 'tier refresh finds mounted roots, including the inspector slot');
+checkPresent(component, "root.classList.contains('pref-root--fullscreen')", 'tier refresh keeps the fullscreen sizing class');
+checkPresent(component, "pref-sidenav-item.active[data-section-target]", 'tier refresh keeps the active section');
+checkPresent(component, "window.globalRefreshPrefTierUI(null, { wire: false, load: false })", 'modal tier switch uses the shared root refresh before its own wiring');
+checkPresent(component, "window.globalRefreshPrefTierUI() : [];", 'upsell CTA uses the shared root refresh');
+checkPresent(component, "window.globalRefreshPrefTierUI(root);", 'segmented tier switch uses the shared root refresh');
+
 console.log('PreferencesCondensed.tests.js: ' + checks + ' passed, 0 failed');

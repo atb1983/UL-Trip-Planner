@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "0e319dec2543240f",
+      "dest": "b102d804e14ebd4f",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -48,7 +48,7 @@
         "src/components/PillPicker.mjs": "3b92e3b9cd1efa81",
         "src/components/PluginCatalog.generated.html": "e819883ccdecccb4",
         "src/components/PluginsManager.html": "527935864b20f241",
-        "src/components/PreferencesPanel.html": "e87228f854c9a10c",
+        "src/components/PreferencesPanel.html": "f4b1ed60432f9408",
         "src/components/PrepSteps.mjs": "003d264c8f6def6f",
         "src/components/RecentLocations.html": "a7ddb48dc5189c37",
         "src/components/SetLocationPicker.css": "a3bbb6764dd10385",
