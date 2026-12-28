@@ -4277,7 +4277,7 @@
       html += '<tr class="gop-temp-group gop-tg-any"><td colspan="' + nCols + '">' +
         '<span class="gop-tg-left">' +
           '<span class="gop-tg-ico">✨</span>' +
-          '<span class="gop-tg-name" style="color:var(--gop-purple)">' + _esc(_t('panel.gearOptimizer.anyTemperature', 'Any temperature')) + '</span>' +
+          '<span class="gop-tg-name" style="color:var(--gop-purple)">' + _esc(_t('panel.gearOptimizer.anyTemperature', 'Any °C')) + '</span>' +
         '</span></td></tr>';
       for (var a = 0; a < acts.length; a++) {
         if (_activeAct !== 'all' && acts[a].key !== _activeAct && acts[a].key !== 'any') continue;
