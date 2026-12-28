@@ -117,23 +117,6 @@
   font-size: 11px; font-weight: 800; letter-spacing: 0.6px;
   text-transform: uppercase; color: var(--text-secondary, #94a3b8);
 }
-.sr-sidebar.collapsed,
-.sr-sidebar.td-side-drawer--collapsed {
-  padding: 10px 6px; gap: 8px; overflow: hidden; align-items: center;
-  background: transparent; border-right-color: transparent; backdrop-filter: none;
-}
-.sr-sidebar.collapsed .sr-sidebar-top,
-.sr-sidebar.td-side-drawer--collapsed .sr-sidebar-top {
-  flex-direction: column; align-items: center; gap: 8px; width: 100%;
-}
-.sr-sidebar.collapsed .td-side-drawer__actions,
-.sr-sidebar.td-side-drawer--collapsed .td-side-drawer__actions { flex-direction: column; }
-.sr-sidebar.collapsed .sr-sidebar-title,
-.sr-sidebar.td-side-drawer--collapsed .sr-sidebar-title {
-  writing-mode: vertical-rl; transform: rotate(180deg);
-  font-size: 11px; line-height: 1.1; letter-spacing: 0.4px; white-space: nowrap;
-}
-.sr-sidebar.collapsed .sr-sidebar-content { display: none; }
 
 /* Sidebar content — the sidebar's own gap only applies to its direct
    children (the single content wrapper), so the main components inside

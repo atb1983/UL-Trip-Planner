@@ -1570,7 +1570,7 @@
       '<div class="td-side-drawer__top sr-sidebar-top">' +
       '<div class="td-side-drawer__title-wrap"><span class="td-side-drawer__title sr-sidebar-title">' + _esc(_t('panel.savedRoutes.title', 'Saved Routes')) + '</span></div>' +
       '<div class="td-side-drawer__actions">' +
-      '<button type="button" class="sr-sidebar-toggle" id="sr-sidebar-toggle" data-td-side-drawer="' + (_sidebarCollapsed ? 'expand' : 'collapse') + '" aria-label="' + _esc(_t('panel.savedRoutes.sidebarToggle', 'Toggle sidebar')) + '" aria-controls="sr-sidebar-content" aria-expanded="' + (sidebarExpanded ? 'true' : 'false') + '"></button>' +
+      '<button type="button" class="sr-sidebar-toggle td-side-drawer__toggle" id="sr-sidebar-toggle" data-td-side-drawer="' + (_sidebarCollapsed ? 'expand' : 'collapse') + '" aria-label="' + _esc(_t('panel.savedRoutes.sidebarToggle', 'Toggle sidebar')) + '" aria-controls="sr-sidebar-content" aria-expanded="' + (sidebarExpanded ? 'true' : 'false') + '"></button>' +
       '</div>' +
       '</div>' +
       '<div class="sr-sidebar-content td-side-drawer__body' + (_sidebarTab === 'pois' ? ' is-pois' : '') + '" id="sr-sidebar-content">' +

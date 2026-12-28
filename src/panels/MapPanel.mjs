@@ -2876,7 +2876,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       // only control is a 28px dot was the complaint). The `›` / `‹` glyph is
       // drawn in CSS ::before, so the button carries no text: its accessible
       // name is the aria-label below, which the panel swaps with the state.
-      + '<button type="button" class="mp-sidebar-grip" id="mp-sidebar-toggle" aria-expanded="' + (_sidebarCollapsed ? 'false' : 'true') + '" aria-controls="mp-sidebar-content" aria-label="'
+      + '<button type="button" class="mp-sidebar-grip td-side-drawer__toggle" id="mp-sidebar-toggle" aria-expanded="' + (_sidebarCollapsed ? 'false' : 'true') + '" aria-controls="mp-sidebar-content" aria-label="'
       + _escM(_sidebarCollapsed ? _t('panel.map.expandSidebar', 'Expand sidebar') : _t('panel.map.collapseSidebar', 'Collapse sidebar')) + '" title="'
       + _escM(_sidebarCollapsed ? _t('panel.map.expandSidebar', 'Expand sidebar') : _t('panel.map.collapseSidebar', 'Collapse sidebar')) + '"'
       + ' data-td-side-drawer="' + (_sidebarCollapsed ? 'expand' : 'collapse') + '"></button>'

@@ -9140,15 +9140,6 @@
   .at-side-drawer-body {
     display: flex; flex-direction: column; gap: 12px; min-width: 0;
   }
-  .at-canvas-grid.side-collapsed .at-canvas-side .td-side-drawer__top {
-    flex-direction: column; align-items: center; gap: 8px; width: 100%;
-  }
-  .at-canvas-grid.side-collapsed .at-canvas-side .td-side-drawer__actions { flex-direction: column; }
-  .at-canvas-grid.side-collapsed .at-canvas-side .td-side-drawer__title {
-    writing-mode: vertical-rl; transform: rotate(180deg);
-    font-size: 11px; line-height: 1.1; letter-spacing: 0.4px; white-space: nowrap;
-  }
-  .at-canvas-grid.side-collapsed .at-canvas-side .td-side-drawer__body { display: none !important; }
   .at-side-drawer-title {
     font-family: 'Sora', sans-serif;
     font-size: 11px;
@@ -9157,53 +9148,8 @@
     text-transform: uppercase;
     color: var(--text-secondary, #94a3b8);
   }
-  #at-side-collapse-btn {
-    position: relative; top: auto; left: auto; right: auto;
-    z-index: 10; display: inline-flex; align-items: center; justify-content: center;
-    width: 32px; height: 32px; min-width: 32px; min-height: 32px;
-    margin: 0; padding: 0;
-    border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;
-    background: rgba(24, 33, 54, 0.85);
-    backdrop-filter: blur(8px);
-    color: var(--text-secondary, #94a3b8);
-    cursor: pointer; font-size: 14px; font-weight: 700; line-height: 1;
-    transition: background 0.15s, color 0.15s;
-  }
-  #at-side-collapse-btn:hover {
-    background: rgba(24, 33, 54, 0.95);
-    color: var(--text-primary, #f8fafc);
-  }
-  #at-side-collapse-btn:focus-visible,
-  #at-side-expand-tab:focus-visible {
-    outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
-  }
-  .at-side-collapse-arrow {
-    display: inline-block;
-    transition: transform 0.2s ease;
-  }
+  .at-side-collapse-btn { margin: 0; }
   .at-canvas-grid.side-collapsed #at-side-collapse-btn { display: none; }
-  /* Expand action inside the canonical collapsed rail. */
-  #at-side-expand-tab {
-    position: static; top: auto; right: auto;
-    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-    width: auto; min-height: 32px; padding: 0 8px;
-    border-radius: 8px;
-    border: 1px solid rgba(255,255,255,0.12);
-    background: rgba(24, 33, 54, 0.85);
-    color: var(--text-secondary, #94a3b8);
-    font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
-    cursor: pointer; white-space: nowrap;
-    transition: background 0.15s, color 0.15s;
-  }
-  #at-side-expand-tab:hover {
-    background: rgba(24, 33, 54, 0.95);
-    color: var(--text-primary, #f8fafc);
-  }
-  .at-side-expand-arrow {
-    display: inline-block;
-    font-size: 14px;
-    line-height: 1;
-  }
   /* Keep the JS-driven hidden attribute authoritative. */
   .at-side-expand-tab[hidden] { display: none; }
   /* Collapsed state: the drawer becomes the canonical narrow right rail. */

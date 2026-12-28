@@ -318,7 +318,7 @@
 .mp-body {
   --td-side-drawer-width-min: 230px;
   --td-side-drawer-width-max: 320px;
-  --td-side-drawer-rail-width: 45px;
+  --td-side-drawer-rail-width: 54px;
   flex: 1; min-height: 0; position: relative;
   display: grid; align-items: stretch;
   grid-template-columns: minmax(0, 1fr) clamp(230px, 24%, 320px);
@@ -382,69 +382,22 @@
 .mp-sidebar button { margin: 0; }
 
 /* ── Sidebar collapse grip ───────────────────────────────────────────
-   The grip is the canonical SideDrawer collapse action inside the top row.
-   `›` / `‹` are drawn in ::before, so the accessible name is the aria-label
-   the panel sets. */
+   The grip uses the canonical SideDrawer toggle style and arrow pair
+   (src/components/SideDrawer.css). The map only keeps the grid contract. */
 .mp-sidebar .td-side-drawer__top { gap: 8px; }
 .mp-sidebar .td-side-drawer__title {
   font-family: 'Sora', sans-serif;
   font-size: 11px; font-weight: 800; letter-spacing: 0.6px;
   text-transform: uppercase; color: var(--text-secondary, #94a3b8);
 }
-.mp-sidebar-grip {
-  position: relative; z-index: 2;
-  width: 36px; height: 36px; min-width: 36px; min-height: 36px;
-  margin: 0; padding: 0;
-  border: 1px solid rgba(255,255,255,0.12);
-  border-radius: 8px;
-  background: rgba(24,33,54,0.85);
-  color: var(--text-secondary, #94a3b8);
-  cursor: pointer; font-family: inherit; line-height: 1;
-  font-size: 14px; font-weight: 800;
-  display: inline-flex; align-items: center; justify-content: center;
-  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-}
-.mp-sidebar-grip::before { content: '\203A'; }
-.mp-sidebar-grip::after { content: ''; position: absolute; inset: -4px; }
-.mp-sidebar-grip:hover {
-  color: var(--text-primary, #f8fafc);
-  border-color: rgba(6,182,212,0.35);
-  background: rgba(6,182,212,0.14);
-}
-.mp-sidebar-grip:active { background: rgba(6,182,212,0.20); }
-.mp-sidebar-grip:focus-visible {
-  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
-}
-/* The rail: the canonical top title and its expand action. `display: none`
-   (not `hidden`) keeps this a pure layout decision — nodes stay in the DOM. */
+/* The rail keeps the canonical 54px track at every breakpoint, including the
+   phone layout, so the shared toggle and title stay readable. */
 .mp-body--collapsed .mp-sidebar-content,
 .mp-body--collapsed .mp-sidebar-footer { display: none; }
-.mp-body--collapsed .mp-sidebar { padding: 10px 6px; gap: 0; align-items: center; }
-.mp-body--collapsed .mp-sidebar .td-side-drawer__top {
-  flex-direction: column; align-items: center; gap: 8px; width: 100%;
-}
-.mp-body--collapsed .mp-sidebar .td-side-drawer__actions { flex-direction: column; }
-.mp-body--collapsed .mp-sidebar .td-side-drawer__title {
-  writing-mode: vertical-rl; transform: rotate(180deg);
-  font-size: 11px; line-height: 1.1; letter-spacing: 0.4px; white-space: nowrap;
-}
-.mp-body--collapsed .mp-sidebar-grip {
-  color: var(--accent, #06b6d4);
-}
-.mp-body--collapsed .mp-sidebar-grip::before { content: '\2039'; }
-/* The second grid track owns the rail width, and `.mp-body.mp-body--collapsed`
-   (two classes) outranks the responsive `.mp-body` rules at every breakpoint, so
-   the rail is the same on a phone as on a desktop — the touch target, not a
-   sliver. The track is the control's 44px PLUS the sidebar's own 1px left
-   separator: measured against a 44px track, a 44px button in a bordered box
-   overflowed by exactly that 1px. */
-.mp-body.mp-body--collapsed { grid-template-columns: minmax(0, 1fr) 45px; }
+.mp-body.mp-body--collapsed { grid-template-columns: minmax(0, 1fr) 54px; }
 .mp-body .mp-sidebar.td-side-drawer {
   position: relative; top: auto; align-self: stretch;
   max-height: none; overflow: visible;
-}
-.mp-body .mp-sidebar.td-side-drawer--collapsed {
-  height: auto; padding: 10px 6px; align-items: center;
 }
 
 /* Sub-content wrapper — search, the two list tabs, the route page. */

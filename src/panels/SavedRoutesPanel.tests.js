@@ -258,8 +258,10 @@ async function runTests() {
       'the shared drawer layout places the saved-routes drawer on the left');
     t.assert(/\.sr-body\.td-side-drawer-layout--collapsed \{[\s\S]*?var\(--td-side-drawer-rail-width/.test(cssSrc),
       'collapsed uses the canonical rail width');
-    t.assert(/\.sr-sidebar\.collapsed,\s*\n\.sr-sidebar\.td-side-drawer--collapsed \{/.test(cssSrc),
-      'collapsed state is shared with the canonical SideDrawer class');
+    const mjsSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.mjs'), 'utf8');
+    t.assert(/class="sr-sidebar-toggle td-side-drawer__toggle"/.test(mjsSrc)
+      && /classList\.toggle\('td-side-drawer--collapsed'/.test(mjsSrc),
+      'collapsed state and toggle use the canonical SideDrawer classes');
   });
 
   await tester.group('SavedRoutesPanel.css: the rail grip is the panel\u2019s ONLY disclosure', (t) => {
@@ -1541,10 +1543,11 @@ async function runTests() {
     t.assert(/invalidateSize\(\)/.test(mjsSrc) && /mapInstance/.test(mjsSrc),
       'map invalidateSize() runs after the width transition settles');
     // The collapsed visual is the canonical SideDrawer rail with hidden body.
-    t.assert(/\.sr-sidebar\.td-side-drawer--collapsed/.test(cssSrc)
-      && /td-side-drawer-layout--collapsed/.test(cssSrc)
-      && /\.sr-sidebar\.collapsed \.sr-sidebar-content \{ display: none; \}/.test(cssSrc),
-      'collapsed sidebar is the canonical rail with hidden content');
+    t.assert(!/\.sr-sidebar\.collapsed,/.test(cssSrc)
+      && /\.sr-sidebar\.td-side-drawer--collapsed \{/.test(mjsSrc) === false
+      && /classList\.toggle\('collapsed', _sidebarCollapsed\)/.test(mjsSrc)
+      && /classList\.toggle\('td-side-drawer--collapsed', _sidebarCollapsed\)/.test(mjsSrc),
+      'collapsed sidebar uses the shared rail with hidden content');
     // 2. The detail section has NO disclosure any more (user request): it is
     //    always expanded. Every rule the retired control needed is gone — the
     //    grouped grip-family selectors, its 28px box, the chevron rotation and

@@ -75,6 +75,139 @@
   outline-offset: 2px;
 }
 
+/* Unified controls and collapsed rail.
+   Every consumer uses the same compact 36px header control, the same vertical
+   title and the same transparent, borderless rail as Saved Routes. */
+.td-side-drawer__toggle {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: visible;
+  color: var(--text-tertiary, #64748b);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+.td-side-drawer__toggle > * { display: none !important; }
+.td-side-drawer__toggle::before { content: '\2039'; }
+.td-side-drawer__toggle::after { content: ''; position: absolute; inset: -4px; }
+.td-side-drawer__toggle:hover {
+  color: var(--accent, #06b6d4);
+  border-color: rgba(6, 182, 212, 0.35);
+  background: rgba(6, 182, 212, 0.10);
+  text-shadow: 0 0 10px rgba(6, 182, 212, 0.4);
+}
+.td-side-drawer__toggle:active { background: rgba(6, 182, 212, 0.16); }
+.td-side-drawer__toggle:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+/* Right-hand drawers point into the page when open and back out when parked. */
+.td-side-drawer-layout--right .td-side-drawer:not(.td-side-drawer--collapsed) .td-side-drawer__toggle::before { content: '\203A'; }
+.td-side-drawer-layout--right .td-side-drawer--collapsed .td-side-drawer__toggle::before {
+  content: '\2039';
+  color: var(--accent, #06b6d4);
+}
+/* Left-hand drawers keep the Saved Routes arrow pair. */
+.td-side-drawer-layout:not(.td-side-drawer-layout--right) .td-side-drawer--collapsed .td-side-drawer__toggle::before {
+  content: '\203A';
+  color: var(--accent, #06b6d4);
+}
+/* Canonical header actions: auto-hide, collapse, close. */
+.td-side-drawer__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary, #94a3b8);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.td-side-drawer__action svg { width: 14px; height: 14px; }
+.td-side-drawer__action:hover {
+  background: rgba(6, 182, 212, 0.14);
+  border-color: rgba(6, 182, 212, 0.35);
+  color: var(--text-primary, #f8fafc);
+}
+.td-side-drawer__action:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+.td-side-drawer__action--autohide[aria-pressed="true"] {
+  color: var(--accent, #06b6d4);
+  border-color: rgba(6, 182, 212, 0.45);
+}
+.td-side-drawer__action--close:hover {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #ff7675;
+}
+/* Collapsed rail — the Saved Routes look, shared at every width. */
+.td-side-drawer-layout .td-side-drawer.td-side-drawer--collapsed {
+  height: auto;
+  min-height: 0;
+  padding: 10px 6px;
+  gap: 8px;
+  align-items: center;
+  overflow: hidden;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__top {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border-bottom: 0;
+}
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__title-wrap {
+  flex-direction: column;
+  gap: 6px;
+}
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__title {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 11px;
+  line-height: 1.1;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__actions { flex-direction: column; }
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__peek { display: none; }
+.td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__body { display: none !important; }
+
 @media (min-width: 1100px) {
   .td-side-drawer-layout--open,
   .td-side-drawer-layout--collapsed,
@@ -129,43 +262,6 @@
   }
   .td-side-drawer-layout--right .td-side-drawer {
     grid-column: 2;
-  }
-  /* Collapsed rail — the same narrow sidebar language as the main rail.
-     It fills the available viewport height instead of shrinking to its top
-     controls. */
-  .td-side-drawer-layout .td-side-drawer--collapsed {
-    height: calc(100vh - 96px);
-    padding: 10px 6px;
-    align-items: center;
-    gap: 8px;
-    overflow: hidden;
-  }
-  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__top {
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-  }
-  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__title-wrap {
-    flex-direction: column;
-    gap: 6px;
-  }
-  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__title {
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
-    font-size: 11px;
-    line-height: 1.1;
-    letter-spacing: 0.4px;
-    white-space: nowrap;
-  }
-  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__actions {
-    flex-direction: column;
-  }
-  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__peek {
-    display: none;
-  }
-  .td-side-drawer-layout .td-side-drawer--collapsed .td-side-drawer__body {
-    display: none !important;
   }
   /* Auto-hide away state — a quiet full-height rail with just a right arrow.
      Hover, or focus inside the header/body, expands the drawer. */

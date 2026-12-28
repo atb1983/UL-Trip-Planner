@@ -2668,8 +2668,9 @@ tester.group('the Meal plan is the shared SideDrawer, placed left, and its choic
   t.assert(wide.indexOf('.hnp-plan-layout .td-side-drawer-main{grid-column:2;grid-row:1;min-width:0}') !== -1 &&
     wide.indexOf('.hnp-plan-layout .td-side-drawer{grid-column:1;grid-row:1;position:sticky;top:12px;align-self:start;margin-bottom:0;max-height:calc(100vh - 96px);overflow-y:auto}') !== -1,
     'the drawer is column 1 (left) and the main stack is column 2 (right)');
-  t.assert(wide.indexOf('.hnp-plan-layout .td-side-drawer--collapsed .td-side-drawer__title{writing-mode:vertical-rl;transform:rotate(180deg)') !== -1,
-    'the collapsed rail carries the shared rotated title');
+  t.assert(html.indexOf('hnp-drawer-toggle td-side-drawer__toggle') !== -1 &&
+    wide.indexOf('.hnp-plan-layout .td-side-drawer--collapsed .td-side-drawer__title{') === -1,
+    'the collapsed rail uses the shared SideDrawer title and toggle contract');
   t.assert(css.indexOf('.hnp-drawer-toggle:focus-visible') !== -1 &&
     css.indexOf('.hnp-drawer-toggle:hover') !== -1,
     'the collapse control has hover and keyboard focus states');

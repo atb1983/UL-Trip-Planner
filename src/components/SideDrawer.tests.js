@@ -95,7 +95,32 @@ test('SideDrawer CSS owns the desktop grid, rail, hover/focus reveal and reduced
   assert.match(css, /\.td-side-drawer-layout--open\.td-side-drawer-layout--autohide:has\(\.td-side-drawer__body :focus\)/);
   assert.match(css, /\.td-side-drawer__reveal\s*\{/);
   assert.match(css, /\.td-side-drawer-layout--autohide\.td-side-drawer-layout--open[\s\S]{0,300}\.td-side-drawer__reveal\s*\{\s*display: flex;/);
-  assert.match(css, /\.td-side-drawer--collapsed\s*\{[\s\S]{0,160}height:\s*calc\(100vh - 96px\)/);
+  assert.match(css, /\.td-side-drawer-layout \.td-side-drawer\.td-side-drawer--collapsed\s*\{[\s\S]{0,300}height:\s*auto/);
+  assert.match(css, /\.td-side-drawer-layout \.td-side-drawer\.td-side-drawer--collapsed\s*\{[\s\S]{0,400}background:\s*transparent/);
+  assert.match(css, /\.td-side-drawer__toggle\s*\{/);
+  assert.match(css, /\.td-side-drawer__action\s*\{/);
+  assert.match(css, /\.td-side-drawer__action--autohide\[aria-pressed="true"\]/);
+  assert.match(css, /\.td-side-drawer__action--close:hover/);
   assert.match(css, /\.td-side-drawer\[hidden\]\s*\{\s*display: none !important;\s*\}/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+});
+
+test('SideDrawer actions builds the canonical auto-hide, collapse and close cluster', () => {
+  const SD = loadSideDrawer();
+  const html = SD.actions({
+    autoHide: true,
+    collapsed: false,
+    bodyId: 'test-body',
+    labels: { autoHide: 'Auto-hide drawer', collapse: 'Collapse panel', close: 'Close panel' },
+    ids: { autoHide: 'btn-autohide', collapse: 'btn-collapse', close: 'btn-close' },
+    close: true,
+  });
+  assert.match(html, /class="td-side-drawer__action td-side-drawer__action--autohide is-on[^"]*" id="btn-autohide" data-td-side-drawer="autohide" aria-pressed="true"/);
+  assert.match(html, /class="td-side-drawer__action td-side-drawer__action--collapse[^"]*" id="btn-collapse" data-td-side-drawer="collapse" aria-expanded="true" aria-controls="test-body"/);
+  assert.match(html, /class="td-side-drawer__action td-side-drawer__action--close[^"]*" id="btn-close" data-td-side-drawer="close"/);
+  assert.match(html, /aria-label="Auto-hide drawer"/);
+  assert.match(html, /aria-label="Close panel"/);
+  const collapseOnly = SD.actions({ autoHide: false, close: false, labels: { collapse: 'Collapse x' } });
+  assert.equal((collapseOnly.match(/<button/g) || []).length, 1);
+  assert.match(collapseOnly, /data-td-side-drawer="collapse"/);
 });

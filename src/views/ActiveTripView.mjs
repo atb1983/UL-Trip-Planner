@@ -3038,10 +3038,10 @@ var AT_CANVAS_TEMPLATE =
       '<div class="td-side-drawer__top at-side-drawer-top">' +
         '<div class="td-side-drawer__title-wrap"><span class="td-side-drawer__title at-side-drawer-title" data-at-side-drawer-title data-i18n="at.sidebar.previewTab">Briefing</span></div>' +
         '<div class="td-side-drawer__actions">' +
-          '<button type="button" class="at-side-collapse-btn" id="at-side-collapse-btn" data-td-side-drawer="collapse" aria-label="Collapse sidebar" title="Collapse sidebar" data-i18n-aria-label="at.sidebar.collapse" data-i18n-title="at.sidebar.collapse" aria-expanded="true"><span class="at-side-collapse-arrow" aria-hidden="true">›</span></button>' +
+          '<button type="button" class="at-side-collapse-btn td-side-drawer__toggle" id="at-side-collapse-btn" data-td-side-drawer="collapse" aria-label="Collapse sidebar" title="Collapse sidebar" data-i18n-aria-label="at.sidebar.collapse" data-i18n-title="at.sidebar.collapse" aria-expanded="true"><span class="at-side-collapse-arrow" aria-hidden="true">›</span></button>' +
           // The visible label names the panel the reader lands on, and it is REWRITTEN
           // per panel by atSetSideTabLabel (`data-at-side-tab-label` is the stable hook).
-          '<button type="button" class="at-side-expand-tab" id="at-side-expand-tab" data-td-side-drawer="expand" aria-controls="at-canvas-side" aria-label="Expand sidebar" title="Expand sidebar" data-i18n-aria-label="at.sidebar.expand" data-i18n-title="at.sidebar.expand" hidden><span class="at-side-expand-arrow" aria-hidden="true">‹</span> <span data-at-side-tab-label data-i18n="at.sidebar.previewTab">Briefing</span></button>' +
+          '<button type="button" class="at-side-expand-tab td-side-drawer__toggle" id="at-side-expand-tab" data-td-side-drawer="expand" aria-controls="at-canvas-side" aria-label="Expand sidebar" title="Expand sidebar" data-i18n-aria-label="at.sidebar.expand" data-i18n-title="at.sidebar.expand" hidden><span class="at-side-expand-arrow" aria-hidden="true">‹</span> <span data-at-side-tab-label data-i18n="at.sidebar.previewTab">Briefing</span></button>' +
         '</div>' +
       '</div>' +
       '<div class="td-side-drawer__body at-side-drawer-body" id="at-canvas-side-body">' +

@@ -2073,9 +2073,10 @@ async function runTests() {
   // onto #mp-sidebar itself — stays retired. Collapsing is expressed as ONE
   // class on .mp-body, which is what lets the grid track own the rail width and
   // what keeps the read-only rules (which hide the sidebar wholesale) intact.
-  t.assert(/\.mp-sidebar-grip \{/.test(mapPanelCss) && !/\.mp-sidebar\.collapsed/.test(mapPanelCss)
-    && !/\.mp-sidebar-head/.test(mapPanelCss),
-    'the collapse control exists (the edge grip), and neither the retired #mp-sidebar.collapsed mechanism nor the retired head row comes back');
+  t.assert(!/\.mp-sidebar\.collapsed/.test(mapPanelCss)
+    && !/\.mp-sidebar-head/.test(mapPanelCss)
+    && mapPanelCss.indexOf('.mp-sidebar .td-side-drawer__top') !== -1,
+    'the sidebar uses the canonical drawer chrome, and neither the retired #mp-sidebar.collapsed mechanism nor the retired head row comes back');
   // Inner components get breathing room (user request): the outer sidebar
   // gap and the .mp-sidebar-content gap both carry the increased values.
   t.assert(/\.mp-sidebar\s*\{[^}]*gap:\s*12px/.test(mapPanelCss),
@@ -2129,7 +2130,7 @@ async function runTests() {
     'the sidebar width is owned by the body grid rather than a conflicting child width');
   t.assert((mpSrc.match(/id="mp-sidebar-toggle"/g) || []).length === 1
     && (mpSrc.match(/sidebarToggle\.addEventListener\('click'/g) || []).length === 1
-    && /class="mp-sidebar-grip" id="mp-sidebar-toggle"/.test(mpSrc)
+    && /class="mp-sidebar-grip td-side-drawer__toggle" id="mp-sidebar-toggle"/.test(mpSrc)
     && !/mp-sidebar-head/.test(mpSrc),
     'exactly one sidebar toggle — the edge grip — wired once, with no second control and no header row');
   // Context-menu items neutralise the legacy unscoped `button { margin-top:
@@ -2156,7 +2157,7 @@ async function runTests() {
   t.assert(/@media \(max-width: 960px\) \{[\s\S]*?\.mp-body\.td-side-drawer-layout \{ grid-template-columns: minmax\(0, 1fr\) clamp\(215px, 28%, 300px\); \}/.test(mapPanelCss)
     && /@media \(max-width: 560px\) \{[\s\S]*?\.mp-body\.td-side-drawer-layout \{ grid-template-columns: minmax\(0, 1fr\) clamp\(150px, 38%, 220px\); \}/.test(mapPanelCss),
     'the narrow blocks only narrow the sidebar grid column');
-  t.assert(/\.mp-body\.mp-body--collapsed \{ grid-template-columns: minmax\(0, 1fr\) 45px; \}/.test(mapPanelCss),
+  t.assert(/\.mp-body\.mp-body--collapsed \{ grid-template-columns: minmax\(0, 1fr\) 54px; \}/.test(mapPanelCss),
     'the rail width comes from that one body class, not per-breakpoint copies');
 
   // ── Calculated-route page: narrow columns never scroll sideways ───────
@@ -7239,7 +7240,7 @@ async function runTests() {
   t.assert(/class="mp-body td-side-drawer-layout td-side-drawer-layout--right td-side-drawer-layout--open"/.test(collapsedHtml)
     && collapsedHtml.indexOf('mp-body--collapsed') === -1,
     'the sidebar opens EXPANDED by default (no stored preference) in the canonical right-side drawer');
-  t.assert(/class="mp-sidebar-grip" id="mp-sidebar-toggle" aria-expanded="true" aria-controls="mp-sidebar-content"/.test(collapsedHtml),
+  t.assert(/class="mp-sidebar-grip td-side-drawer__toggle" id="mp-sidebar-toggle" aria-expanded="true" aria-controls="mp-sidebar-content"/.test(collapsedHtml),
     '...with a real disclosure control on the column edge, expanded');
   // The glyph is CSS-drawn (::before), so the button carries NO text: a glyph
   // inside it would be read out by a screen reader on top of the aria-label.
@@ -7320,26 +7321,11 @@ async function runTests() {
     'the head button drives that applier (no second copy of the flip)');
   t.assert(/\.mp-body--collapsed \.mp-sidebar-content,\s*\n\.mp-body--collapsed \.mp-sidebar-footer \{ display: none; \}/.test(stopCss),
     'the rail hides exactly the content + footer (the toggle stays reachable)');
-  // Measured in Chromium: a 44px track overflows by exactly 1px (the sidebar's
-  // own left separator sits INSIDE its border box), so the track is the 44px
-  // control plus that 1px — and the collapsed width is identical on a phone.
-  t.assert(/\.mp-body\.mp-body--collapsed \{ grid-template-columns: minmax\(0, 1fr\) 45px; \}/.test(stopCss),
-    'the rail is a 44px control + its 1px separator — the touch target, not a sliver');
-  // The grip is full-height, so the touch-target question is its WIDTH: on a
-  // phone it widens (and the column's inner padding follows) instead of staying
-  // a 14px line a thumb cannot hit. Collapsed it spans the whole 44px rail.
-  t.assert(stopCss.split('@media').some(function (b) {
-    return b.indexOf('(max-width: 560px)') !== -1 && /\.mp-sidebar-grip \{ width: 36px; \}/.test(b)
-      && /\.mp-sidebar \{ padding-left: 8px; \}/.test(b);
-  }), 'on a phone the grip keeps its touch size and the column pads evenly');
-  t.assert(/\.mp-body--collapsed \.mp-sidebar-grip \{[\s\S]{0,80}?color: var\(--accent/.test(stopCss),
-    'collapsed, the grip remains the canonical rail action');
-  t.assert(/\.mp-sidebar-grip \{[\s\S]{0,220}?position: relative;[\s\S]{0,120}?width: 36px;/.test(stopCss)
-    && /\.mp-sidebar \{[\s\S]{0,600}?padding: 10px 10px 10px 10px;/.test(stopCss),
-    'the grip is the canonical top action and the content pads evenly');
-  t.assert(/\.mp-body--collapsed \.mp-sidebar-grip::before \{ content: '\\2039'; \}/.test(stopCss)
-    && /\.mp-sidebar-grip::before \{ content: '\\203A'; \}/.test(stopCss),
-    'both directions are drawn in CSS (› expanded, ‹ collapsed) \u2014 one control, two states');
+  t.assert(/\.mp-body\.mp-body--collapsed \{ grid-template-columns: minmax\(0, 1fr\) 54px; \}/.test(stopCss),
+    'the rail uses the shared 54px SideDrawer track at every width');
+  t.assert(!/\.mp-sidebar-grip\s*\{[^}]*border-radius/.test(stopCss)
+    && !/\.mp-sidebar-grip::before/.test(stopCss),
+    'the grip uses the canonical SideDrawer toggle style rather than a local copy');
   t.assert(/'panel\.map\.collapseSidebar': 'Collapse sidebar',/.test(i18nDict)
     && /'panel\.map\.collapseSidebar': 'Contraer barra lateral',/.test(i18nDict)
     && /'panel\.map\.expandSidebar': 'Expand sidebar',/.test(i18nDict)

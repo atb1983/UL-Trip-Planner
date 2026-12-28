@@ -2111,7 +2111,7 @@
           (headExtraHtml || '') +
         '</div>' +
         '<div class="td-side-drawer__actions">' +
-          '<button type="button" class="hnp-drawer-toggle" data-td-side-drawer="collapse"' +
+          '<button type="button" class="hnp-drawer-toggle td-side-drawer__toggle" data-td-side-drawer="collapse"' +
             ' aria-expanded="' + (folded ? 'false' : 'true') + '"' +
             ' aria-controls="' + bodyId + '"' +
             ' aria-label="' + _esc(toggleLabel) + '" title="' + _esc(toggleLabel) + '">' +
