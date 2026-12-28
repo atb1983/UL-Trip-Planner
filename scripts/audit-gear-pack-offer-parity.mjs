@@ -2,7 +2,7 @@
 /**
  * The autofill button's promise is the pack's action.
  *
- * Every Apply row states a number of gear rows ("Add 19 recommended gear rows").
+ * Every Apply row states a number of gear rows ("Add 19 best-fit gear rows").
  * That number used to be computed by the engine's WEIGHT model
  * (`_strategyModeWeights().items`) while the press wrote `strategyPickRows`, and
  * the card drew a third list — so a button could promise rows the press did not

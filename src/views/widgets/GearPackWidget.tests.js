@@ -5870,7 +5870,7 @@ async function runTests() {
     // not have travelled with the rows.
     // A LIST THAT NAMES TWO CANDIDATES FOR ONE SLOT IS NOT TWO ROWS. The live
     // simulator draws one row per layer, so the pack must too — this is the
-    // press's own promise ("Add 19 recommended gear rows") against the 25 rows
+    // press's own promise ("Add 19 best-fit gear rows") against the 25 rows
     // the reported card drew.
     const oneLayerBefore = Object.keys(checklist()).length;
     sb.sandbox.gearPackChecklistMutation('listApply', {
@@ -6088,7 +6088,7 @@ async function runTests() {
     const countOnButton = (mode) => {
       const re = mode === 'ultralight'
         ? /Add (\d+) ultralight gear rows/
-        : /Add (\d+) recommended gear rows/;
+        : /Add (\d+) best-fit gear rows/;
       const m = re.exec(slot._innerHTML || '');
       return m ? Number(m[1]) : 0;
     };
@@ -11459,7 +11459,7 @@ async function runTests() {
     // The label is read from inside its own button: a fixed character window
     // broke the moment the row gained its leading stroke icon.
     const afOpt = (mode) => (new RegExp('data-gp-af-apply="' + mode + '"[\\s\\S]*?</button>').exec(sheet) || [''])[0];
-    t.assert(/Add (?:\d+ )?recommended gear rows/.test(afOpt('recommended')),
+    t.assert(/Add (?:\d+ )?best-fit gear rows/.test(afOpt('recommended')),
       'the first says how many recommended rows it adds (got ' + afOpt('recommended') + ')');
     t.assert(/Add (?:\d+ )?ultralight gear rows/.test(afOpt('ultralight')),
       'the second says the same for ultralight (got ' + afOpt('ultralight') + ')');
@@ -11514,7 +11514,7 @@ async function runTests() {
     sb.sandbox.window.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
     const attrs = {};
     const classes = new Set();
-    const label = { textContent: 'Add 20 recommended gear rows' };
+    const label = { textContent: 'Add 20 best-fit gear rows' };
     const pressed = {
       disabled: false,
       getAttribute: (k) => (k === 'data-gp-af-apply' ? 'recommended' : (attrs[k] || null)),
@@ -11532,7 +11532,7 @@ async function runTests() {
     t.assert(pressed.disabled === true && attrs['aria-busy'] === 'true',
       'the pressed button is disabled and aria-busy while it waits');
     t.assert(classes.has('is-applying'), 'and wears the spinner state class');
-    t.assert(/^Adding \d+ recommended gear rows\u2026$/.test(label.textContent),
+    t.assert(/^Adding \d+ best-fit gear rows\u2026$/.test(label.textContent),
       'the button text names what is being added (got ' + label.textContent + ')');
     t.assert(frames.length > 0, 'a paint frame was requested');
     while (frames.length) frames.shift()();
@@ -12735,7 +12735,7 @@ async function runTests() {
     sbWt.sandbox.window.mountGearPackWidget(slotWt);
     const wtHtml = slotWt._innerHTML;
     const sheet = (/<div[^>]*id="gp-af-pop"[^>]*>[\s\S]*?<\/div>/.exec(wtHtml) || [''])[0];
-    t.assert(/Add (?:\d+ )?recommended gear rows/.test(sheet),
+    t.assert(/Add (?:\d+ )?best-fit gear rows/.test(sheet),
       'the sheet names the row count it will add (got ' + sheet + ')');
     t.assert(/class="gp-af-net"[^>]*>≈ [\d.]+ (?:kg|g) carried/.test(sheet),
       'and states the gear weight the list carries (got ' + sheet + ')');
@@ -25442,7 +25442,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       const html = String(slot._innerHTML);
       const missing = (html.match(/data-gp-missing="([^"]+)"/g) || [])
         .map((s) => s.slice(17, -1));
-      const sheet = (html.match(/Add (\d+) recommended gear rows/) || [])[1];
+      const sheet = (html.match(/Add (\d+) best-fit gear rows/) || [])[1];
       return { sb: sb, slot: slot, html: html, missing: missing, sheet: sheet };
     };
 
@@ -25778,7 +25778,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
 
     // The list holds EXACTLY the rows the Apply row promises: same source, one
     // number. Slice the recommended <ol> so the ultralight list cannot inflate it.
-    const promised = Number((dev.html.match(/Add (\d+) recommended gear rows/) || [])[1]);
+    const promised = Number((dev.html.match(/Add (\d+) best-fit gear rows/) || [])[1]);
     const listAt = dev.html.indexOf('id="gp-af-dev-list-recommended"');
     const listEnd = dev.html.indexOf('</ol>', listAt);
     const block = dev.html.slice(listAt, listEnd);
@@ -25861,7 +25861,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const listAt2 = html.indexOf('id="gp-af-dev-list-recommended"');
     const listedBlock = listAt2 === -1 ? '' : html.slice(listAt2, html.indexOf('</ol>', listAt2));
     const listed2 = [...listedBlock.matchAll(/class="gp-af-dev-name">([^<]*)</g)].map((m) => decode(m[1]));
-    const promised2 = Number((html.match(/Add (\d+) recommended gear rows/) || [])[1]);
+    const promised2 = Number((html.match(/Add (\d+) best-fit gear rows/) || [])[1]);
     t.assert(recDrawn.length > 0 && listed2.length > 0,
       'precondition: the card draws recommended rows and the sheet names a list (drew '
         + recDrawn.length + ', listed ' + listed2.length + ')');
@@ -25901,7 +25901,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     });
 
     const before = mount();
-    const promised = Number((before.html.match(/Add (\d+) recommended gear rows/) || [])[1]);
+    const promised = Number((before.html.match(/Add (\d+) best-fit gear rows/) || [])[1]);
     t.assert(promised > 0, 'precondition: the sheet offers a list (got ' + promised + ')');
     pressRecommended(before.slot);
 
@@ -26915,7 +26915,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const previewBlock = html.slice(html.indexOf('id="gp-af-dev-list-recommended"'), html.indexOf('</ol>', html.indexOf('id="gp-af-dev-list-recommended"')));
     t.assert(previewBlock.indexOf('Backpack Naturehike - Rain Cover') !== -1,
       'and the preview names it');
-    const promised = Number((html.match(/Add (\d+) recommended gear rows/) || [])[1]);
+    const promised = Number((html.match(/Add (\d+) best-fit gear rows/) || [])[1]);
     t.assert(promised === built.names.length,
       'the CTA count is the list\u2019s own length (promised ' + promised + ', list ' + built.names.length + ')');
     sb.sandbox._gpSwitchModeWithList('recommended');
@@ -27176,10 +27176,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = String(slot._innerHTML);
-    t.assert(/Add recommended gear rows/.test(html),
+    t.assert(/Add best-fit gear rows/.test(html),
       'the first paint does not wait for the offer count');
     t.assert(frames.length === 0, 'the paint does not queue an offer scan');
-    const label = { textContent: 'Add recommended gear rows' };
+    const label = { textContent: 'Add best-fit gear rows' };
     const weight = { innerHTML: '', hidden: true };
     const btn = {
       querySelector: (sel) => (sel === '.gp-af-opt-t' ? label : (sel === '.gp-af-opt-w' ? weight : null)),
@@ -27193,7 +27193,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       target: { closest: (sel) => (sel === '[data-gp-autofill]' ? { disabled: false } : null) },
     });
     t.assert(pop.hidden === false, 'the sheet opens');
-    t.assert(/Add \d+ recommended gear rows/.test(label.textContent),
+    t.assert(/Add \d+ best-fit gear rows/.test(label.textContent),
       'opening the sheet fills the count (got "' + label.textContent + '")');
     t.assert(weight.hidden === false && weight.innerHTML.indexOf('gp-af-net') !== -1,
       'and fills the carried weight line');
@@ -27207,7 +27207,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountGearPackWidget(slot2);
-    const label2 = { textContent: 'Add recommended gear rows' };
+    const label2 = { textContent: 'Add best-fit gear rows' };
     const weight2 = { innerHTML: '', hidden: true };
     slot2._els['[data-gp-af-apply="recommended"]'] = {
       querySelector: (sel) => (sel === '.gp-af-opt-t' ? label2 : (sel === '.gp-af-opt-w' ? weight2 : null)),
@@ -27220,7 +27220,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       target: { closest: (sel) => (sel === '[data-gp-autofill]' ? { disabled: false } : null) },
     });
     t.assert(pop2.hidden === false, 'the sheet opens');
-    t.assert(/Add \d+ recommended gear rows/.test(label2.textContent),
+    t.assert(/Add \d+ best-fit gear rows/.test(label2.textContent),
       'opening the sheet computes the offer count before it is shown (got "' + label2.textContent + '")');
   });
 
@@ -27288,7 +27288,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const rdAt = html.indexOf('id="gp-af-dev-list-recommended"');
     const block = rdAt === -1 ? '' : html.slice(rdAt, html.indexOf('</ol>', rdAt));
     const listed = [...block.matchAll(/class="gp-af-dev-name">([^<]*)</g)].map((m) => decode(m[1]));
-    const promised = Number((html.match(/Add (\d+) recommended gear rows/) || [])[1]);
+    const promised = Number((html.match(/Add (\d+) best-fit gear rows/) || [])[1]);
     t.assert(recDrawn.length > 0 && listed.length > 0,
       'precondition: the card draws recommended rows and the sheet names a list');
     const missingFromList = recDrawn.filter((n) => listed.indexOf(n) === -1);
@@ -27318,7 +27318,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
   await tester.group('each offered list already includes that mode\u2019s own card extras (2026-12-23)', (t) => {
     // User report 2026-12-23: the card drew 21 rows (Backpack Naturehike - Rain
     // Cover, \u2728 Optional, was row 21) while the sheet's Recommended option
-    // said "Add 20 recommended gear rows" and its preview left the rain cover
+    // said "Add 20 best-fit gear rows" and its preview left the rain cover
     // out. The sheet offers BOTH lists while the card paints one mode, and the
     // list for the mode not on screen was missing that mode's own extras.
     const CLOSET = [
@@ -27363,7 +27363,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         const at = html.indexOf('id="gp-af-dev-list-' + mode + '"');
         const block = at === -1 ? '' : html.slice(at, html.indexOf('</ol>', at));
         lists[mode] = [...block.matchAll(/class="gp-af-dev-name">([^<]*)</g)].map((m) => decode(m[1]));
-        counts[mode] = Number((html.match(new RegExp('Add (\\d+) ' + mode + ' gear rows')) || [])[1]);
+        counts[mode] = Number((html.match(new RegExp('Add (\\d+) ' + (mode === 'recommended' ? 'best-fit' : mode) + ' gear rows')) || [])[1]);
       }
       const drawn = [...html.matchAll(/class="gp-item gp-item-rec[^"]*" data-gp-item="([^"]*)"/g)].map((m) => decode(m[1]));
       return { sb, html, lists, counts, drawn };

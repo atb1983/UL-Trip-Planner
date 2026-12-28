@@ -2915,7 +2915,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     if (n > 0) {
       return mode === 'ultralight'
         ? _tGpFormat('widget.gearpack.autofill.applyingUltralight', 'Adding {n} ultralight gear rows\u2026', { n: String(n) })
-        : _tGpFormat('widget.gearpack.autofill.applyingRecommended', 'Adding {n} recommended gear rows\u2026', { n: String(n) });
+        : _tGpFormat('widget.gearpack.autofill.applyingRecommended', 'Adding {n} best-fit gear rows\u2026', { n: String(n) });
     }
     return _tGp('widget.gearpack.autofill.applying', 'Applying\u2026');
   }
@@ -10938,7 +10938,7 @@ function _mountGearPackWidgetInner(slotEl, props) {
       // rows deliver — so the row states how many rows the list puts in the
       // pack, not how many candidates it considered.
       // The item count is NOT repeated where the caller already prints it (the
-      // apply sheet's CTA says "Add 19 recommended gear rows"; a second "19
+      // apply sheet's CTA says "Add 19 best-fit gear rows"; a second "19
       // items" under it is the same fact twice — user report 2026-12-01).
       var net = (w.items > 0 && !noItems)
         ? _tGpFormat('widget.gearpack.strategy.itemsNetCarried',
@@ -11016,11 +11016,11 @@ function _mountGearPackWidgetInner(slotEl, props) {
       if (n > 0) {
         return mode === 'ultralight'
           ? _tGpFormat('widget.gearpack.autofill.addUltralight', 'Add {n} ultralight gear rows', { n: String(n) })
-          : _tGpFormat('widget.gearpack.autofill.addRecommended', 'Add {n} recommended gear rows', { n: String(n) });
+          : _tGpFormat('widget.gearpack.autofill.addRecommended', 'Add {n} best-fit gear rows', { n: String(n) });
       }
       return mode === 'ultralight'
         ? _tGp('widget.gearpack.autofill.addUltralightNoCount', 'Add ultralight gear rows')
-        : _tGp('widget.gearpack.autofill.addRecommendedNoCount', 'Add recommended gear rows');
+        : _tGp('widget.gearpack.autofill.addRecommendedNoCount', 'Add best-fit gear rows');
     };
     // Each list wears its own stroke icon and its own tint (user request
     // 2026-12-04: "use stroke svgs and tint if needed"): the sparkle is what an
@@ -11042,7 +11042,7 @@ function _mountGearPackWidgetInner(slotEl, props) {
         + '</button>';
     };
     // DEV-ONLY PREVIEW OF THE LIST THE PRESS WILL WRITE (user request
-    // 2026-12-02). The Apply row says "Add 19 recommended gear rows"; a
+    // 2026-12-02). The Apply row says "Add 19 best-fit gear rows"; a
     // developer reviewing the engine needs to see WHICH nineteen, filed where,
     // at what weight. It is a DISCLOSURE, not an action — the press still
     // happens on the Apply row above it — and it reads the same list that row
