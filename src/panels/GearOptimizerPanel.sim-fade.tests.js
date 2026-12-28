@@ -32,13 +32,15 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { loadPanelHarness } = require('../../scripts/audit-gear-parity.mjs');
 
 const H = loadPanelHarness();
 const PANEL = process.env.TD_GOP_PANEL || 'GearOptimizerPanel.mjs';
 
 /** The simulator is ON and the mode is not manual, so the drawer renders. */
-function storageFor(mode) {
+function storageFor(mode, extra) {
   return {
     getItem: (k) => ({
       td_gop_cat: 'Clothing',
@@ -49,14 +51,15 @@ function storageFor(mode) {
       td_gop_weather: 'clear',
       td_gop_style: 'overnight',
       td_gop_act: 'hiking',
+      ...(extra || {}),
     }[k] || null),
     setItem() {}, removeItem() {},
   };
 }
 
-function loadPanel(mode) {
+function loadPanel(mode, extraStorage) {
   return H.loadPanel(PANEL, {
-    localStorage: storageFor(mode),
+    localStorage: storageFor(mode, extraStorage),
     cachedGearItems: [],
     globalShowToast() {}, globalShowConfirmDialogV2() {},
     globalShowAddGearModalWithPrefilledItem() {}, API: null,
@@ -101,4 +104,38 @@ test('the fade is a TRANSITION: it comes back only after the drawer was hidden',
   // so this paint is the hidden one and must not carry the enter class.
   const hidden = win.GearOptimizerPanel.getContent({ mode: 'manual' });
   assert.equal(fadesIn(hidden), false, 'a hidden drawer never asks to fade in');
+});
+
+test('the simulator sits in a right-side drawer with collapse and auto-hide controls', () => {
+  const win = loadPanel('recommended');
+  const html = win.GearOptimizerPanel.getContent({});
+  assert.match(html, /class="gop-layout[^"]*\bgop-layout--sim-open\b/,
+    'the simulator opens in the side-drawer layout');
+  const drawerAt = html.indexOf('id="trip-simulator-drawer"');
+  const mainAt = html.indexOf('class="gop-main"');
+  assert.ok(drawerAt !== -1 && mainAt !== -1 && drawerAt < mainAt,
+    'the drawer precedes the main column in the DOM (above it on narrow screens)');
+  assert.match(html, /id="btn-collapse-sim-drawer"[^>]*aria-expanded="true"[^>]*aria-controls="gop-sim-body"/,
+    'the drawer keeps its collapse/expand disclosure');
+  assert.match(html, /id="btn-autohide-sim-drawer"[^>]*aria-pressed="false"/,
+    'auto-hide is offered as a toggle and starts off');
+
+  const autoWin = loadPanel('recommended', { td_gop_simautohide: '1' });
+  const autoHtml = autoWin.GearOptimizerPanel.getContent({});
+  assert.match(autoHtml, /class="gop-layout[^"]*\bgop-layout--sim-autohide\b/,
+    'a stored auto-hide preference puts the layout in its auto-hide state');
+  assert.match(autoHtml, /id="btn-autohide-sim-drawer"[^>]*aria-pressed="true"/,
+    'the auto-hide toggle reflects the stored preference');
+});
+
+test('the right-drawer CSS pins the drawer, collapses it to a rail, and reveals on hover/focus', () => {
+  const css = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.css'), 'utf8');
+  assert.match(css, /\.gop-layout--sim-open\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(280px,\s*340px\)/,
+    'desktop layout reserves a right column for the simulator');
+  assert.match(css, /\.gop-layout--sim-collapsed\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+54px/,
+    'collapsed drawer shrinks to a narrow right rail');
+  assert.match(css, /\.gop-layout--sim-open\.gop-layout--sim-autohide:has\(\.gop-sim-drawer:hover\)/,
+    'auto-hide expands the drawer on pointer hover');
+  assert.match(css, /\.gop-layout--sim-open\.gop-layout--sim-autohide:has\(\.gop-sim-drawer:focus-within\)/,
+    'and on keyboard focus');
 });

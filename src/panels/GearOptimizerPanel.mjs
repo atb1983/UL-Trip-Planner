@@ -183,6 +183,10 @@
   // why is folded away. Expanding applies the scenario; collapsing parks it
   // again without losing any of it.
   var _simCollapsed = true;
+  // The right-side simulator drawer can auto-hide to a narrow rail when the
+  // pointer/focus leaves it (user request: collapse/expand + auto-hide).
+  // Explicit toggle, persisted beside the other simulator settings.
+  var _simAutoHide = false;
   // ONE Matrix Guides toggle (user: "remove required slot badges option, show
   // the gaps and the required-slot badges all in 1"): Show Gaps controls the
   // gold required-cell wash, the coverage badges, the compact missing labels
@@ -301,6 +305,8 @@
       var sc = ls.getItem(STORAGE_PREFIX + 'simcollapsed');
       if (sc === '0' || sc === 'false') _simCollapsed = false;
       else if (sc === '1' || sc === 'true') _simCollapsed = true;
+      var sah = ls.getItem(STORAGE_PREFIX + 'simautohide');
+      if (sah === '1' || sah === 'true') _simAutoHide = true;
       var st = ls.getItem(STORAGE_PREFIX + 'temp');
       if (st && !isNaN(Number(st))) _simTemp = Number(st);
       var sw = ls.getItem(STORAGE_PREFIX + 'weather');
@@ -399,6 +405,7 @@
       ls.setItem(STORAGE_PREFIX + 'mode', _mode);
       ls.setItem(STORAGE_PREFIX + 'sim', _simEnabled ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'simcollapsed', _simCollapsed ? '1' : '0');
+      ls.setItem(STORAGE_PREFIX + 'simautohide', _simAutoHide ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'temp', String(_simTemp));
       ls.setItem(STORAGE_PREFIX + 'weather', _simWeather);
       ls.setItem(STORAGE_PREFIX + 'style', _simTripStyle);
@@ -450,6 +457,7 @@
       feather: '<path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path>',
       hand: '<path d="M18 11V7a2 2 0 1 0-4 0"></path><path d="M14 10V6a2 2 0 1 0-4 0v8"></path><path d="M10 9.5V5a2 2 0 1 0-4 0v10"></path><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-3 0-4.5-1.5-6.4-4.2L3 14"></path>',
       pin: '<path d="M12 21s7-5.1 7-11a7 7 0 1 0-14 0c0 5.9 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle>',
+      panelRight: '<rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16"></path><path d="m10 9-3 3 3 3"></path>',
       edit: '<path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>',
       trash: '<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path>',
       copy: '<rect x="9" y="9" width="11" height="11" rx="2"></rect><rect x="4" y="4" width="11" height="11" rx="2"></rect>',
@@ -6245,6 +6253,7 @@
           // CLOSING the simulator and losing its ON state. A real button with
           // `aria-expanded` + `aria-controls`, and a decorative caret — the
           // button's own name says what it does.
+          '<button type="button" class="gop-mcp-close gop-sim-autohide-btn' + (_simAutoHide ? ' is-on' : '') + '" id="btn-autohide-sim-drawer" aria-pressed="' + (_simAutoHide ? 'true' : 'false') + '" title="' + _escAttr(_t('panel.gearOptimizer.autoHideSim', 'Auto-hide drawer')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.autoHideSim', 'Auto-hide drawer')) + '">' + _gopSvg('panelRight', '◧') + '</button>' +
           '<button type="button" class="gop-mcp-close gop-sim-collapse" id="btn-collapse-sim-drawer" aria-expanded="' + (simCollapsed ? 'false' : 'true') + '" aria-controls="gop-sim-body" title="' + _escAttr(simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '" aria-label="' + _escAttr(simCollapsed ? _t('panel.gearOptimizer.expandSim', 'Expand simulator') : _t('panel.gearOptimizer.collapseSim', 'Collapse simulator')) + '"><span aria-hidden="true">' + _gopSvg(simCollapsed ? 'chevronRight' : 'chevronDown', simCollapsed ? '▸' : '▾') + '</span></button>' +
           '<button type="button" class="gop-mcp-close" id="btn-close-sim-drawer" title="' + _escAttr(_t('panel.gearOptimizer.closeSim', 'Close Simulator')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.close', 'Close')) + '">' + _gopSvg('x','✕') + '</button>' +
         '</div>' +
@@ -8081,8 +8090,6 @@
       '</div>' +
     '</div>';
 
-    html += _renderSimulatorDrawer();
-
     html += '<div class="gop-act-row">' +
       // The activity row is NOT matrix-only. Kit categories can carry activity-
       // rated rows too (Backpack's running belt), and switching tabs must not
@@ -8204,6 +8211,19 @@
     }
     html += emptyViewHtml;
     html += activeViewHtml;
+
+    // The simulator is a right-side drawer beside the matrix (user request:
+    // move it to a right drawer that collapses, expands and auto-hides). The
+    // drawer renders first in the DOM so narrow screens keep it above the
+    // content; the desktop grid places it in the right column.
+    var fullSimOn = _simEnabled;
+    var fullLayoutCls = 'gop-layout'
+      + (fullSimOn ? (_simCollapsed ? ' gop-layout--sim-collapsed' : ' gop-layout--sim-open') : ' gop-layout--sim-off')
+      + ((_simAutoHide && fullSimOn) ? ' gop-layout--sim-autohide' : '');
+    html = '<div class="' + fullLayoutCls + '">' +
+      _renderSimulatorDrawer() +
+      '<div class="gop-main">' + html + '</div>' +
+      '</div>';
 
     html += _renderAnatomyModal();
     html += _renderPackSummaryModal();
@@ -9729,6 +9749,14 @@
     if (simCollapseBtn) {
       simCollapseBtn.addEventListener('click', function () {
         _simCollapsed = !_simCollapsed;
+        _softRefreshAll();
+      });
+    }
+    var simAutoHideBtn = container.querySelector('#btn-autohide-sim-drawer');
+    if (simAutoHideBtn) {
+      simAutoHideBtn.addEventListener('click', function () {
+        _simAutoHide = !_simAutoHide;
+        _saveState();
         _softRefreshAll();
       });
     }

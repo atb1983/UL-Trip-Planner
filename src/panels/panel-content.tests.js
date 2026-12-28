@@ -18899,6 +18899,13 @@ async function runTests() {
       slot.querySelector('#btn-collapse-sim-drawer').dispatchEvent(evt('click', { target: slot.querySelector('#btn-collapse-sim-drawer') }));
       t.assert(slot.querySelector('#gop-sim-body').hasAttribute('hidden'),
         'collapsing parks the cockpit body again');
+      const autoHideBtn = slot.querySelector('#btn-autohide-sim-drawer');
+      t.assert(autoHideBtn !== null && autoHideBtn.getAttribute('aria-pressed') === 'false',
+        'the right drawer offers an auto-hide toggle (off by default)');
+      autoHideBtn.dispatchEvent(evt('click', { target: autoHideBtn }));
+      t.assert(slot.querySelector('#btn-autohide-sim-drawer').getAttribute('aria-pressed') === 'true'
+        && /gop-layout--sim-autohide/.test(String(slot.innerHTML)),
+        'pressing auto-hide turns it on in the drawer layout');
 
       // 1a. The score is an accessible button that opens its own explanation
       //     dialog, rather than presenting an unexplained percentage.

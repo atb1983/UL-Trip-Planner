@@ -1344,6 +1344,12 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 
 /* 3. Trip Simulator Drawer & v2 Cockpit */
+/* The simulator lives beside the matrix as a right-side drawer (user request:
+   move it to a right drawer that collapses, expands and auto-hides). Base
+   layout is single-column so narrow screens keep the drawer above the content;
+   the desktop grid below pins it to the right on ≥1100px. */
+.gop-layout { display: flex; flex-direction: column; }
+.gop-main { min-width: 0; }
 .gop-sim-drawer {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1371,10 +1377,79 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 /* The collapse caret reuses `.gop-mcp-close`'s box (same header row, same
    weight) and only adds the caret colour + the parked drawer's tightening. */
 .gop-sim-collapse { font-size: 12px; line-height: 1; }
+.gop-sim-autohide-btn.is-on { color: var(--accent, #22d3ee); border-color: rgba(34,211,238,0.45); }
 .gop-sim-drawer--collapsed { padding-bottom: 10px; }
 /* The cockpit body is a disclosure panel, not a second drawer: `hidden` is the
    state the button's `aria-expanded` describes. */
 .gop-sim-body[hidden] { display: none !important; }
+
+@media (min-width: 1100px) {
+  .gop-layout--sim-open,
+  .gop-layout--sim-collapsed,
+  .gop-layout--sim-autohide {
+    display: grid;
+    align-items: start;
+    gap: 16px;
+  }
+  .gop-layout--sim-open { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); }
+  .gop-layout--sim-collapsed { grid-template-columns: minmax(0, 1fr) 54px; }
+  .gop-layout--sim-autohide { grid-template-columns: minmax(0, 1fr) 54px; }
+  .gop-layout--sim-open.gop-layout--sim-autohide:has(.gop-sim-drawer:hover),
+  .gop-layout--sim-open.gop-layout--sim-autohide:has(.gop-sim-drawer:focus-within) {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  }
+  .gop-layout .gop-main { grid-column: 1; grid-row: 1; min-width: 0; }
+  .gop-layout .gop-sim-drawer {
+    grid-column: 2; grid-row: 1;
+    position: sticky; top: 12px; align-self: start;
+    margin-bottom: 0;
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+  }
+  .gop-layout .gop-sim-drawer .sim-cockpit-grid { grid-template-columns: 1fr; }
+  /* Collapsed rail — the same narrow sidebar language as the main rail.
+     Auto-hide uses the same rail when the pointer/focus is away. */
+  .gop-layout .gop-sim-drawer--collapsed,
+  .gop-layout--sim-autohide.gop-layout--sim-open .gop-sim-drawer:not(:hover):not(:focus-within) {
+    padding: 10px 6px;
+    align-items: center;
+    gap: 8px;
+    overflow: hidden;
+  }
+  .gop-layout .gop-sim-drawer--collapsed .sim-cockpit-top,
+  .gop-layout--sim-autohide.gop-layout--sim-open .gop-sim-drawer:not(:hover):not(:focus-within) .sim-cockpit-top {
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .gop-layout .gop-sim-drawer--collapsed .sim-cockpit-title-wrap,
+  .gop-layout--sim-autohide.gop-layout--sim-open .gop-sim-drawer:not(:hover):not(:focus-within) .sim-cockpit-title-wrap {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .gop-layout .gop-sim-drawer--collapsed .sim-cockpit-title,
+  .gop-layout--sim-autohide.gop-layout--sim-open .gop-sim-drawer:not(:hover):not(:focus-within) .sim-cockpit-title {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-size: 11px;
+    line-height: 1.1;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+  .gop-layout .gop-sim-drawer--collapsed .sim-cockpit-top-actions,
+  .gop-layout--sim-autohide.gop-layout--sim-open .gop-sim-drawer:not(:hover):not(:focus-within) .sim-cockpit-top-actions {
+    flex-direction: column;
+  }
+  .gop-layout .gop-sim-drawer--collapsed .sim-peek,
+  .gop-layout--sim-autohide.gop-layout--sim-open .gop-sim-drawer:not(:hover):not(:focus-within) .sim-peek {
+    display: none;
+  }
+  .gop-layout .gop-sim-drawer--collapsed .gop-sim-body,
+  .gop-layout--sim-autohide.gop-layout--sim-open .gop-sim-drawer:not(:hover):not(:focus-within) .gop-sim-body {
+    display: none !important;
+  }
+}
 .gop-sim-hint {
   margin: -4px 0 0;
   font-size: 10.5px;
@@ -2504,5 +2579,5 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .scab-ico { display:inline-flex; align-items:center; justify-content:center; }
 .scab-ico .ul-ico-svg { width:18px; height:18px; }
 .gop-mcp-close .ul-ico-svg, .gop-search-clear .ul-ico-svg, .dh-close .ul-ico-svg { width:14px; height:14px; }
-.gop-sim-collapse .ul-ico-svg { width:14px; height:14px; }
+.gop-sim-collapse .ul-ico-svg, .gop-sim-autohide-btn .ul-ico-svg { width:14px; height:14px; }
 .dh-detail-btn, .gp-dpa { display:inline-flex; align-items:center; gap:6px; }
