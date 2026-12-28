@@ -14050,6 +14050,42 @@ async function runTests() {
       'non-REQUIRED item still carries the temp chip (Any temp)');
   });
 
+  await tester.group('Running trip explains the static layer is for stops or emergencies (user)', (t) => {
+    // A running trip recommends the Static insulation layer for the rest
+    // break in the cold or an emergency — never for the run itself. Its item
+    // details carry that sentence. A non-running trip, or a row outside the
+    // static layer, does not.
+    const runDraft = JSON.stringify({ origin: 'Sierra', activity: 'running', durationDays: 1, tempHigh: 12, tempLow: 5 });
+    const sb = buildSandbox({
+      gear: [{ name: 'Fleece / Grid Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Static', weight: 250 }],
+      storage: { 'td_gear_pack_strategy': 'recommended', 'td_shell_designer_draft': runDraft },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    const rowStart = html.indexOf('data-gp-item="Fleece / Grid Jacket"');
+    const popStart = html.indexOf('class="gp-detail-pop', rowStart);
+    const actionsIdx = html.indexOf('gp-dp-actions', popStart);
+    const popRegion = html.slice(popStart, actionsIdx);
+    t.assert(rowStart !== -1 && popStart !== -1,
+      'fixture renders the Fleece / Grid Jacket row and its detail popover');
+    t.assert(popRegion.indexOf('gp-run-stop-note') !== -1
+      && popRegion.indexOf("stop for a while so you don't get cold, or as an emergency") !== -1,
+      'running trip item details explain the static row is for a stop or emergency');
+
+    const hikeDraft = JSON.stringify({ origin: 'Sierra', activity: 'hike', durationDays: 1, tempHigh: 12, tempLow: 5 });
+    const sb2 = buildSandbox({
+      gear: [{ name: 'Fleece / Grid Jacket', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Static', weight: 250 }],
+      storage: { 'td_gear_pack_strategy': 'recommended', 'td_shell_designer_draft': hikeDraft },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    sb2.sandbox.window.mountGearPackWidget(slot2);
+    t.assert(slot2._innerHTML.indexOf('gp-run-stop-note') === -1,
+      'non-running trip renders no stop-or-emergency note');
+  });
+
   await tester.group('Swap / Edit / Full Details close the item-details popover (user)', (t) => {
     const sb = buildSandbox({
       packedItems: { 'Puffy Jacket': true },

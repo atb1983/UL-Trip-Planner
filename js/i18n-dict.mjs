@@ -2939,6 +2939,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.recReason.essentials': 'Safety {tier} · Basic safety & comfort kit',
     'widget.gearpack.recReason.other': 'Kit {tier} · Useful item for the trip',
     'widget.gearpack.recReason.otherItem': 'Kit {tier} · {item} for this trip',
+    'widget.gearpack.runStaticNote': "Added only if you plan to stop for a while so you don't get cold, or as an emergency.",
     'widget.gearpack.seg.edit': 'Edit Pack',
     'widget.gearpack.seg.deadweight': 'Dead Weight',
     'widget.gearpack.seg.summary': 'Summary',
@@ -17480,6 +17481,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.recReason.essentials': 'Seguridad {tier} · Kit básico de seguridad y confort',
     'widget.gearpack.recReason.other': 'Kit {tier} · Artículo útil para el viaje',
     'widget.gearpack.recReason.otherItem': 'Kit {tier} · {item} para el viaje',
+    'widget.gearpack.runStaticNote': "Añadido solo si planeas parar un rato para no coger frío, o como emergencia.",
 
     'widget.gearpack.strategy.apply': 'Añadir a mi lista',
     'widget.gearpack.strategy.applyHint': 'Añade los {n} elementos que le faltan a este viaje. Entran sin preparar — márcalos según los metas en la mochila.',

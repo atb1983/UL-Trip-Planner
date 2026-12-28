@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { gearPackPickTier, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _subDisplayLabel, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _checklistPresentSet, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackPlanSectionOrder, gearPackHydrationKeyForName, gearPackPlanMirrorRows, gearPackDrawnSubjectSet, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
+import { gearPackPickTier, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _subDisplayLabel, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _tripActivityKey, _checklistKeyFor, _checklistPresentSet, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionPacked, gearPackPlanSectionOrder, gearPackHydrationKeyForName, gearPackPlanMirrorRows, gearPackDrawnSubjectSet, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -1746,6 +1746,23 @@ function _tierWord(which) {
     return html;
   }
 
+  // A RUNNING trip adds the STATIC insulation layer for the stop, not for the
+  // run: while moving the body makes its own heat, so the fleece exists only
+  // for a rest break in the cold or an emergency. State that in the item
+  // details whenever the trip's activity is running and the row is that layer.
+  function _runStaticNoteHtml(item) {
+    var act = 'any';
+    try { act = _tripActivityKey ? _tripActivityKey() : 'any'; } catch (_) { act = 'any'; }
+    if (act !== 'running') return '';
+    var lyr = null;
+    try { lyr = _layer(item || {}); } catch (_) { lyr = null; }
+    if (!lyr || lyr.cls !== 'insulation') return '';
+    return '<div class="gid-meta-row gid-meta-row--plain gp-run-stop-note"><span class="gid-meta-left">' +
+      _giIco('alert') + ' ' + _esc(_gprT('widget.gearpack.runStaticNote',
+        "Added only if you plan to stop for a while so you don't get cold, or as an emergency.")) +
+      '</span></div>';
+  }
+
   function _activityChipHtml(item) {
     var raw = item && (item.bestForActivity != null ? item.bestForActivity : (item.bestForActivities != null ? item.bestForActivities : item.activities));
     var arr = Array.isArray(raw) ? raw : (raw ? String(raw).split(',') : []);
@@ -3195,6 +3212,7 @@ function _buildFilterBar(categorized, rowCounts, activeFilter) {
                 '<div class="gid-meta-row"><span class="gid-meta-left">' + _activityChipHtml(match || m) + '</span>' +
                   (mWt ? '<span class="gid-wt">' + (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) + '</span>' : '') +
                 '</div>' +
+                _runStaticNoteHtml(match || m) +
                 '<div class="gid-meta-row gid-meta-row--plain"><span class="gid-meta-left">&#9888;&#65039; ' + _esc(m._reason || _gprT('widget.gearpack.autoFlagged', 'Auto-flagged')) + '</span></div>' +
                 // A recommendation the user already OWNS (closet match) gets
                 // the same green in-your-closet badge as owned rows; truly
@@ -3632,6 +3650,7 @@ function _buildFilterBar(categorized, rowCounts, activeFilter) {
                 '<div class="gid-meta-row"><span class="gid-meta-left">' + _activityChipHtml(g) + '</span>' +
                   '<span class="gid-wt">' + wtStr + '</span>' +
                 '</div>' +
+                _runStaticNoteHtml(g) +
                 (g.brand ? '<div class="gid-meta-row gid-meta-row--plain"><span class="gid-meta-left">' + _giIco('tag') + ' ' + _esc(g.brand) + '</span></div>' : '') +
                 // OWNED rows only. A ghost IS a packed NOT-IN-CLOSET
                 // placeholder, so this line contradicted the NOT IN CLOSET badge
