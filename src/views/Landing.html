@@ -714,6 +714,107 @@
     .mockup-item-weight {
       font-weight: 600;
     }
+    /* New hero mockup content */
+    .mockup-trip-name {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: 0.5px;
+      margin-bottom: 16px;
+    }
+    .mockup-weight-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      margin-bottom: 16px;
+    }
+    .mockup-weight-col {
+      text-align: center;
+    }
+    .mockup-weight-num {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1;
+    }
+    .mockup-weight-unit {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-left: 2px;
+    }
+    .mockup-weight-caption {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+    .mockup-weight-col--after .mockup-weight-num {
+      color: var(--accent-secondary);
+    }
+    .mockup-weight-arrow {
+      font-size: 22px;
+      color: var(--text-secondary);
+    }
+    .mockup-readiness {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .mockup-readiness-score {
+      font-family: var(--font-display);
+      font-size: 36px;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1;
+    }
+    .mockup-readiness-lbl {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-secondary);
+      font-weight: 600;
+      margin-top: 4px;
+    }
+    .mockup-advice {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .mockup-advice-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background-color: rgba(255, 255, 255, 0.03);
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text);
+    }
+    .mockup-advice-ico {
+      font-size: 14px;
+    }
+    .mockup-benefit-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 20px;
+    }
+    .mockup-chip {
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
     /* Small decorative floating card */
     .floating-accent-card {
       position: absolute;
@@ -2126,35 +2227,37 @@
             </div>
             <span class="mockup-title" data-i18n="mockup.title">Trip Dialer &middot; Today</span>
           </div>
-          <div class="mockup-weight-circle">
-            <div class="mockup-weight-circle-content">
-              <div class="mockup-weight-display">87</div>
-              <div class="mockup-weight-lbl" data-i18n="mockup.readiness">Departure Ready</div>
+          <div class="mockup-trip-name">Alpine Ridge &middot; 2 days</div>
+          <div class="mockup-weight-row">
+            <div class="mockup-weight-col mockup-weight-col--before">
+              <div class="mockup-weight-num">8.4<span class="mockup-weight-unit">kg</span></div>
+              <div class="mockup-weight-caption">Before</div>
+            </div>
+            <div class="mockup-weight-arrow">&rarr;</div>
+            <div class="mockup-weight-col mockup-weight-col--after">
+              <div class="mockup-weight-num">4.9<span class="mockup-weight-unit">kg</span></div>
+              <div class="mockup-weight-caption">Dialed</div>
             </div>
           </div>
-          <div class="mockup-item-list">
-            <div class="mockup-item">
-              <div class="mockup-item-info">
-                <span class="mockup-item-color"></span>
-                <span data-i18n="mockup.weather">Weather Window &middot; 18&deg; &middot; Partly Cloudy</span>
-              </div>
-              <span class="mockup-item-weight">&#9748;&#65039;</span>
+          <div class="mockup-readiness">
+            <div class="mockup-readiness-score">87</div>
+            <div class="mockup-readiness-lbl" data-i18n="mockup.readiness">Departure Ready</div>
+          </div>
+          <div class="mockup-advice">
+            <div class="mockup-advice-row">
+              <span class="mockup-advice-ico">&#9748;&#65039;</span>
+              <span>18&deg; &middot; Partly cloudy &rarr; Drink 1.2 L</span>
             </div>
-            <div class="mockup-item">
-              <div class="mockup-item-info">
-                <span class="mockup-item-color"></span>
-                <span data-i18n="mockup.tips">Trail Tips &middot; 3 fresh tips</span>
-              </div>
-              <span class="mockup-item-weight">&#128161;</span>
+            <div class="mockup-advice-row">
+              <span class="mockup-advice-ico">&#128085;</span>
+              <span>Wear: light shell + base layer</span>
             </div>
           </div>
         </div>
-        <div class="floating-accent-card">
-          <div class="floating-card-icon">&#10003;</div>
-          <div class="floating-card-text">
-            <span data-i18n="mockup.baseWeight">Base Weight 4.2 kg</span>
-            <span data-i18n="mockup.dialed">Pack Status: Dialed</span>
-          </div>
+        <div class="mockup-benefit-chips">
+          <span class="mockup-chip">&minus;3.5 kg saved</span>
+          <span class="mockup-chip">Hydration plan ready</span>
+          <span class="mockup-chip">Weather-matched layering</span>
         </div>
       </div>
     </div>
