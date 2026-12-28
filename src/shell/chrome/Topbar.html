@@ -626,6 +626,14 @@
     opacity: 0.7;
   }
 
+  /* When only the "Home base" fallback is shown (no real place name), the
+     prefix already says "HOME BASE" and the name span is hidden, so the
+     separating dot must not render either (user request: say it once). */
+  #shell-topbar .topbar-loc-badge.loc-homebase-only .topbar-loc-prefix::after {
+    content: '' !important;
+    margin: 0 !important;
+  }
+
   /* Pencil affordance — the badge is an editable control (it opens the
      set-location panel), but nothing in a static pill says so. It stays in the
      DOM at opacity 0 and appears on hover AND keyboard focus, and is absent in

@@ -2154,9 +2154,11 @@ function globalMountTopbar(container) {
               if (hasRealName) {
                 span.style.display = '';
                 span.textContent = loc;
+                locEl.classList.remove('loc-homebase-only');
               } else {
                 span.style.display = 'none';
                 span.textContent = '';
+                locEl.classList.add('loc-homebase-only');
               }
             }
             locEl.setAttribute('title', _topbarT('shell.topbar.homeBaseTitle', 'Home base: {loc}. Change home base').replace('{loc}', loc));
@@ -2165,6 +2167,7 @@ function globalMountTopbar(container) {
             locEl.setAttribute('data-td-loc-set', 'false');
             locEl.removeAttribute('data-td-loc-name');
             locEl.classList.add('loc-unset');
+            locEl.classList.remove('loc-homebase-only');
             if (span) {
               span.setAttribute('data-i18n', 'shell.topbar.location');
               span.style.display = '';
@@ -2240,9 +2243,11 @@ function globalMountTopbar(container) {
           if (hasRealName) {
             span.style.display = '';
             span.textContent = loc;
+            locEl.classList.remove('loc-homebase-only');
           } else {
             span.style.display = 'none';
             span.textContent = '';
+            locEl.classList.add('loc-homebase-only');
           }
         }
         locEl.setAttribute('title', _topbarT('shell.topbar.homeBaseTitle', 'Home base: {loc}. Change home base').replace('{loc}', loc));
