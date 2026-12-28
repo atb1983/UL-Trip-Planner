@@ -74,9 +74,10 @@ const kinds = (findings) => findings.map((f) => f.kind);
     const targets = collectTargets(srcs);
     t.assert(rules.length > 1000, `harvested ${rules.length} display rules (expected > 1000)`);
     t.assert(targets.size > 100, `found ${targets.size} JS hidden-toggle targets (expected > 100)`);
-    // The three tokens that motivated the contract must be tracked, or the
+    // The tokens that motivated the contract must be tracked, or the
     // gate is silently blind to the very elements this change fixed.
-    for (const tok of ['sr-title-rename', 'topbar-mock-select', 'gp-detail-pop']) {
+    // (topbar-mock-select was removed with the topbar mock scenario select.)
+    for (const tok of ['sr-title-rename', 'gp-detail-pop']) {
       t.assert(targets.has(tok), `tracks the ${tok} toggle target`);
     }
   });
@@ -165,6 +166,12 @@ const kinds = (findings) => findings.map((f) => f.kind);
       .includes('hidden-ineffective'), 'a descendant !important rule is reported');
     t.assert(decide('.item.open .pop { display: block !important; } .item.open .pop[hidden] { display: none !important; }', descendant).length === 0,
       'the matching descendant guard clears it');
+
+    // A selector LIST shares one declaration, but specificity is per selector:
+    // summing the list's ids/classes would overstate it and defeat the guard.
+    const listCss = '#a .b .c, #a .b .d { display: flex !important; } #a .b[hidden] { display: none !important; }';
+    t.assert(decide(listCss, sources('document.getElementById("b").hidden = true;')).length === 0,
+      'a selector-list declaration is scored per selector');
 
     // A toggle with no display rule at all is not a finding (nothing to beat).
     t.assert(decide('.other { display: flex !important; }').length === 0,

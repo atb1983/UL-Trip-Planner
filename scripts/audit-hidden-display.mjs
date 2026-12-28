@@ -121,6 +121,24 @@ export function harvestCss(files) {
   return parts;
 }
 
+/** Split a selector list on top-level commas (not inside :is(...) etc). */
+function splitSelectors(selector) {
+  const out = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < selector.length; i++) {
+    const ch = selector[i];
+    if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    else if (ch === ',' && depth === 0) {
+      out.push(selector.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  out.push(selector.slice(start).trim());
+  return out.filter(Boolean);
+}
+
 /** Every rule that declares display, with its selector + importance. */
 export function collectRules(parts) {
   const out = [];
@@ -131,7 +149,12 @@ export function collectRules(parts) {
       if (/^\s*@/.test(selector)) continue;
       const decl = /display\s*:\s*([a-z-]+)\s*(!important)?/i.exec(m[2]);
       if (!decl) continue;
-      out.push({ file: part.file, selector, display: decl[1], important: !!decl[2] });
+      // A selector LIST shares one declaration but each selector has its own
+      // specificity. Summing the list's ids/classes would overstate it and
+      // let a descendant selector in the list defeat an element's [hidden] guard.
+      for (const one of splitSelectors(selector)) {
+        out.push({ file: part.file, selector: one, display: decl[1], important: !!decl[2] });
+      }
     }
   }
   return out;
