@@ -2163,7 +2163,8 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
  *  advisory, the weight-breakdown card) rendered an unstyled control unless it
  *  happened to load that one panel's stylesheet.
  * ───────────────────────────────────────────────────────────────────── */
-.br-card-toggle {
+.br-card-toggle,
+.td-sec-chevron {
   background: transparent;
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
   color: var(--text-secondary, #94a3b8);
@@ -2182,7 +2183,7 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   box-sizing: border-box;
   border-radius: 6px;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   transition: all 0.15s ease;

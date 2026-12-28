@@ -62,7 +62,8 @@
     -webkit-user-select: none;
   }
   .td-canvas-map-toggle:hover .td-sec-chevron {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--td-text-primary, #f8fafc);
   }
   .td-canvas-map-toggle:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
@@ -71,7 +72,7 @@
   }
   .td-canvas-map-card.collapsed .td-sec-chevron {
     transform: rotate(-90deg);
-    color: var(--td-text-tertiary, #64748b);
+    color: var(--td-text-secondary, #94a3b8);
   }
   .td-canvas-map-card.collapsed .td-canvas-map-body {
     display: none;
@@ -484,6 +485,14 @@
   }
   .td-env-lunar-open:hover {
     background: rgba(167,139,250,0.2);
+  }
+  .td-env-lunar-toggle:hover .td-sec-chevron {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--td-text-primary, #f8fafc);
+  }
+  .td-canvas-lunar-card.collapsed .td-sec-chevron {
+    transform: rotate(-90deg);
+    color: var(--td-text-secondary, #94a3b8);
   }
   .td-canvas-lunar-card.collapsed .td-env-lunar-body { display: none; }
 
@@ -2041,7 +2050,8 @@
     border-radius: 8px;
   }
   .td-risk-card-h:hover .td-sec-chevron {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--td-text-primary, #f8fafc);
   }
   .td-risk-card-title {
     font-size: 9px;
@@ -2055,7 +2065,7 @@
   }
   .td-risk-card.collapsed .td-sec-chevron {
     transform: rotate(-90deg);
-    color: var(--td-text-tertiary, #64748b);
+    color: var(--td-text-secondary, #94a3b8);
   }
   .td-risks-count-badge {
     font-family: 'Sora', system-ui, sans-serif;
@@ -2812,7 +2822,8 @@
     -webkit-user-select: none;
   }
   .td-canvas-off-card .td-off-head-toggle:hover .td-sec-chevron {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--td-text-primary, #f8fafc);
   }
   .td-canvas-off-card .td-off-head-toggle:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
@@ -2827,7 +2838,7 @@
   }
   .td-canvas-off-card.collapsed .td-sec-chevron {
     transform: rotate(-90deg);
-    color: var(--td-text-tertiary, #64748b);
+    color: var(--td-text-secondary, #94a3b8);
   }
   .td-canvas-off-card.collapsed .td-off-body {
     display: none;
@@ -2867,7 +2878,8 @@
     -webkit-user-select: none;
   }
   .td-canvas-env-card .td-env-head-toggle:hover .td-sec-chevron {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--td-text-primary, #f8fafc);
   }
   .td-canvas-env-card .td-env-head-toggle:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
@@ -2876,7 +2888,7 @@
   }
   .td-canvas-env-card.collapsed .td-sec-chevron {
     transform: rotate(-90deg);
-    color: var(--td-text-tertiary, #64748b);
+    color: var(--td-text-secondary, #94a3b8);
   }
   .td-canvas-env-card.collapsed .td-env-content {
     display: none;
@@ -2923,7 +2935,8 @@
     -webkit-user-select: none;
   }
   .td-canvas-sun-card .td-env-sun-toggle:hover .td-sec-chevron {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--td-text-primary, #f8fafc);
   }
   .td-canvas-sun-card .td-env-sun-toggle:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
@@ -2932,7 +2945,7 @@
   }
   .td-canvas-sun-card.collapsed .td-sec-chevron {
     transform: rotate(-90deg);
-    color: var(--td-text-tertiary, #64748b);
+    color: var(--td-text-secondary, #94a3b8);
   }
   .td-canvas-sun-card.collapsed .td-env-sun-body {
     display: none;
@@ -3643,12 +3656,13 @@
   }
 
   .presets-banner-h:hover .td-sec-chevron {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--td-text-primary, #f8fafc);
   }
 
   .presets-banner.collapsed .td-sec-chevron {
     transform: rotate(-90deg);
-    color: var(--td-text-tertiary, #64748b);
+    color: var(--td-text-secondary, #94a3b8);
   }
   /* Collapsed = whole card is one big tap target (JS toggles on any
      banner click outside the header/next-step callout) — pointer over
@@ -5658,30 +5672,19 @@
     user-select: none;
   }
 
+  /* Shared visual style lives in _panel-primitives.css with .br-card-toggle. */
   .td-sec-chevron {
-    font-size: 13px;
-    font-weight: 800;
-    color: var(--td-accent, #06b6d4);
-    transition: transform 0.2s ease, background 0.15s ease;
     margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
-    flex-shrink: 0;
   }
 
   .td-form-section:hover .td-sec-chevron {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--td-text-primary, #f8fafc);
   }
 
   .td-form-section.collapsed .td-sec-chevron {
     transform: rotate(-90deg);
-    color: var(--td-text-tertiary, #64748b);
+    color: var(--td-text-secondary, #94a3b8);
   }
 
   @media (max-width: 640px) {
@@ -7357,7 +7360,8 @@
     margin-bottom: auto;
   }
   .td-summary-card .td-summary-head-toggle:hover .td-sec-chevron {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 25%, transparent);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--td-text-primary, #f8fafc);
   }
   .td-summary-card .td-summary-head-toggle:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
@@ -7366,7 +7370,7 @@
   }
   .td-summary-card.collapsed .td-sec-chevron {
     transform: rotate(-90deg);
-    color: var(--td-text-tertiary, #64748b);
+    color: var(--td-text-secondary, #94a3b8);
   }
   .td-summary-card.collapsed .td-insp-summary {
     display: none;

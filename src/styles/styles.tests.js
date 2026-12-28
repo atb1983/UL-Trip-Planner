@@ -461,7 +461,8 @@ assert(toggleOwners.length === 1 && toggleOwners[0] === '_panel-primitives.css',
   + 'one owner, one rule set');
 const primitives = partials.find((p) => p.name === '_panel-primitives.css');
 if (primitives) {
-  assert(/\.br-card-toggle\s*\{/.test(primitives.css), '_panel-primitives.css declares the .br-card-toggle base');
+  assert(/\.br-card-toggle,\s*\.td-sec-chevron\s*\{/.test(primitives.css),
+    '_panel-primitives.css declares ONE base shared by .br-card-toggle and the decorative .td-sec-chevron');
   // `\s*\{` matters: a bare `/\.br-card-toggle:hover/` also matches
   // `.br-card-toggle:hover-DISABLED`, so the prefix form could not tell the
   // state from its own deletion.
@@ -475,8 +476,8 @@ if (primitives) {
   assert(!/\.br-card-toggle\s*\{/.test(briefingCss.replace(/\/\*[\s\S]*?\*\//g, '')),
     'BriefingPanel.css does NOT re-declare .br-card-toggle (it says where the rules live instead)');
 }
-assert(/\.br-card-toggle\s*\{/.test(composedClean),
-  'composed Styles.html carries the shared .br-card-toggle rule (run: npm run sync:styles)');
+assert(/\.br-card-toggle,\s*\.td-sec-chevron\s*\{/.test(composedClean),
+  'composed Styles.html carries the shared collapse-control rule (run: npm run sync:styles)');
 
 // ── A trip chip's icon and its label share ONE optical centre ────────────────
 // User report: the hero's Journal tool chip and the `1/16 packed` gear chip are

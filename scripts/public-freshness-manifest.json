@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "a192de0d8d084ae5",
+      "dest": "0e319dec2543240f",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -190,7 +190,7 @@
         "src/stores/pendingDeletes.mjs": "521ebefd2695494a",
         "src/stores/userPreferencesStore.js": "6d09bfde810d7f54",
         "src/styles/JournalWidget.css": "4a3ca3ecd23f5caa",
-        "src/styles/Styles.html": "06ad84b4b57891c1",
+        "src/styles/Styles.html": "70c63d4737975f4a",
         "src/styles/styles/_active-trip-sos.css": "62d6cec0e97ca2ee",
         "src/styles/styles/_animations.css": "41f69c87233a6189",
         "src/styles/styles/_base.css": "1440966b5e3b08d8",
@@ -209,7 +209,7 @@
         "src/styles/styles/_mission-card.css": "6c1a06304cd3d84c",
         "src/styles/styles/_mobile-shell.css": "44958ec06fe4add6",
         "src/styles/styles/_overrides.css": "08c988ab433d8ee6",
-        "src/styles/styles/_panel-primitives.css": "62926ba6d1c60cab",
+        "src/styles/styles/_panel-primitives.css": "83899cf4c7a043a2",
         "src/styles/styles/_preamble.css": "b30d6e3e9bcf6587",
         "src/styles/styles/_settings.css": "378ff6c6b7e1d346",
         "src/styles/styles/_shared-ui.css": "56aec883d7b0057f",
@@ -246,7 +246,7 @@
         "src/views/EnvironmentView.html": "dbb643fa5ac1012a",
         "src/views/JournalView.html": "0ff491c7e691fe70",
         "src/views/PackingView.html": "441112ead5402d17",
-        "src/views/TripDesignerView.html": "daa20d6754c69dcb",
+        "src/views/TripDesignerView.html": "d2a52820e4752d0a",
         "src/views/active-trip/calculations.mjs": "d4bfa6f6f7ffd786",
         "src/views/active-trip/state.mjs": "57f39c96a5f6362c",
         "src/views/index-shell.html": "342f7ec070a5e16b",
@@ -339,7 +339,7 @@
     "src/styles/Styles.html": {
       "kind": "generated",
       "fix": "npm run sync:styles",
-      "dest": "06ad84b4b57891c1",
+      "dest": "70c63d4737975f4a",
       "inputs": {
         "scripts/rebuild-styles.mjs": "0979fb991924988f",
         "src/styles/styles/_active-trip-sos.css": "62d6cec0e97ca2ee",
@@ -360,7 +360,7 @@
         "src/styles/styles/_mission-card.css": "6c1a06304cd3d84c",
         "src/styles/styles/_mobile-shell.css": "44958ec06fe4add6",
         "src/styles/styles/_overrides.css": "08c988ab433d8ee6",
-        "src/styles/styles/_panel-primitives.css": "62926ba6d1c60cab",
+        "src/styles/styles/_panel-primitives.css": "83899cf4c7a043a2",
         "src/styles/styles/_preamble.css": "b30d6e3e9bcf6587",
         "src/styles/styles/_settings.css": "378ff6c6b7e1d346",
         "src/styles/styles/_shared-ui.css": "56aec883d7b0057f",
