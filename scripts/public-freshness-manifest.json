@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "35b9952246b5a06b",
+      "dest": "6817cb52ceb0fd5d",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -128,7 +128,7 @@
         "src/panels/LanguagePanel.mjs": "ab56081aa0e723c0",
         "src/panels/LunarForecastPanel.css": "8f02c9a8de2cd522",
         "src/panels/LunarForecastPanel.mjs": "2a14abbc7acb83a2",
-        "src/panels/MapPanel.css": "cadacacb5a111ef9",
+        "src/panels/MapPanel.css": "ba92b43cc90b7ad7",
         "src/panels/NetworkConfigPanel.css": "40fb079cf96e2b2a",
         "src/panels/NetworkConfigPanel.mjs": "aef6bf7dbf818f08",
         "src/panels/NotificationFeedPanel.css": "33860c28288a0c56",

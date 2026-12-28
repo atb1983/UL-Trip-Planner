@@ -3144,6 +3144,10 @@
     max-height: none !important;
   }
   .mp-body.mp-phone-panel .mp-sidebar-footer { display: flex !important; }
+  /* The sheet rules above use !important, so they beat the [hidden] attribute.
+     Keep a collapsed sidebar and a hidden footer actually hidden. */
+  .mp-body.mp-phone-panel .mp-sidebar-content[hidden],
+  .mp-body.mp-phone-panel .mp-sidebar-footer[hidden] { display: none !important; }
   .mp-body.mp-phone-panel .mp-sidebar .td-side-drawer__top {
     flex-direction: row; align-items: center; width: auto;
   }
