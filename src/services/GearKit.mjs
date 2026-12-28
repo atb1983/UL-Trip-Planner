@@ -1238,7 +1238,7 @@ const SAMPLE_SUBCAT_BY_LAYER = Object.freeze({
   // — separate from the `power` role in Essentials, which is the lamp/battery/
   // cable a trip needs. `hygiene` is the dental/wash kit, moved here from
   // Essentials (user request 2026-11-26) with its role unchanged.
-  'Other': Object.freeze({ electronics: 'Electronics', hygiene: 'Hygiene' })
+  'Other': Object.freeze({ electronics: 'Electronics', hygiene: 'Hygiene', Other: 'Any' })
 });
 
 /** Canonical subcategory name for a catalog row, or '' when the catalog owns no
