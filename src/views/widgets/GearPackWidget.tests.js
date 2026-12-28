@@ -12689,7 +12689,7 @@ async function runTests() {
       'the autofill preference is a three-cell segmented control (got ' + seg[0] + ')');
     t.assert(/data-gp-autofill-seg="off"[^>]*aria-pressed="true"/.test(seg[0]),
       'OFF is pressed when nothing is armed');
-    t.assert(/data-gp-autofill-seg="recommended"[^>]*>Recommendations</.test(seg[0])
+    t.assert(/data-gp-autofill-seg="recommended"[^>]*>Best fit</.test(seg[0])
       && /data-gp-autofill-seg="ultralight"[^>]*>Ultralight</.test(seg[0]),
       'and the two lists are named on the other cells');
     t.assert(/id="gp-strat-seg-lbl"/.test(m0),

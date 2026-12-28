@@ -11142,7 +11142,7 @@ function _mountGearPackWidgetInner(slotEl, props) {
       + '<div class="gp-strat-row">'
       + '<div class="gp-strat-seg" role="group" aria-label="' + _esc(_tGp('widget.gearpack.autofill.autoCreate', 'Fill new trips')) + '">'
       + afSeg('off', _tGp('widget.gearpack.autofill.segOff', 'Off'))
-      + afSeg('recommended', _tGp('widget.gearpack.autofill.segRecommended', 'Recommendations'))
+      + afSeg('recommended', _tGp('widget.gearpack.autofill.segRecommended', 'Best fit'))
       + afSeg('ultralight', _tGp('widget.gearpack.autofill.segUltralight', 'Ultralight'))
       + '</div>'
       + '</div>'

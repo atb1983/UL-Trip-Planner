@@ -7772,7 +7772,7 @@
     var weatherLabel = _simWeatherLabel().toUpperCase();
     var strategyIcon = _mode === 'manual' ? '🖐️' : _mode === 'recommended' ? '✨' : '🪶';
     var strategyModeKey = 'panel.gearOptimizer.mode' + _mode.charAt(0).toUpperCase() + _mode.slice(1);
-    var strategyModeFallback = _mode === 'manual' ? 'Manual' : _mode === 'recommended' ? 'Recommended' : 'Ultralight';
+    var strategyModeFallback = _mode === 'manual' ? 'Manual' : _mode === 'recommended' ? 'Best fit' : 'Ultralight';
     var strategyLabel = _t('panel.gearOptimizer.strategyUsed', 'Strategy: {mode}')
       .replace('{mode}', _t(strategyModeKey, strategyModeFallback));
     // The SAME label the simulator pill states — one owner, two consumers (see
@@ -7962,7 +7962,7 @@
       // algorithm word it used to carry (user request: "rename this to 'Your
       // Pack'"). The internal mode key stays 'manual': it is persisted state.
       { key: 'manual', icon: _gopSvg('hand','🖐️'), label: _t('panel.gearOptimizer.modeManual', 'Your Pack') },
-      { key: 'recommended', icon: _gopSvg('sparkles','✨'), label: _t('panel.gearOptimizer.modeRecommended', 'Recommended') },
+      { key: 'recommended', icon: _gopSvg('sparkles','✨'), label: _t('panel.gearOptimizer.modeRecommended', 'Best fit') },
       { key: 'ultralight', icon: _gopSvg('feather','🪶'), label: _t('panel.gearOptimizer.modeUltralight', 'Ultralight') },
     ];
     for (var mo = 0; mo < modeOptions.length; mo++) {
@@ -8155,7 +8155,7 @@
     var modeNoteHtml = '';
     if (!_modeNoteDismissed && !_searchQ) {
       var noteTxt = _mode === 'recommended'
-        ? '✨ <strong>' + _t('panel.gearOptimizer.modeRecommended', 'Recommended') + '</strong> ' + _t('panel.gearOptimizer.noteRecommended', '— auto-fills temperature gaps with comfortable, condition-appropriate suggestions; reuse is reserved for Ultralight.')
+        ? '✨ <strong>' + _t('panel.gearOptimizer.modeRecommended', 'Best fit') + '</strong> ' + _t('panel.gearOptimizer.noteRecommended', '— auto-fills temperature gaps with comfortable, condition-appropriate suggestions; reuse is reserved for Ultralight.')
         : _mode === 'ultralight'
           ? '🪶 <strong>' + _t('panel.gearOptimizer.modeUltralight', 'Ultralight') + '</strong> ' + _t('panel.gearOptimizer.noteUltralight', '— one lightest pick per layer; any-temp items appear in every row, so the “Any temperature” group is hidden.')
           : '🖐️ <strong>' + _t('panel.gearOptimizer.modeManual', 'Your Pack') + '</strong> ' + _t('panel.gearOptimizer.noteManual', '— your closet only. No suggestions or reuse; every cell shows exactly what you own.');
