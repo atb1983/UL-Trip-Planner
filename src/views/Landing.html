@@ -604,16 +604,67 @@
     }
     .mockup-card {
       background: var(--card-bg);
-      border: 1px solid var(--border);
+      border: 1px solid rgba(59, 130, 246, 0.35);
       border-radius: 24px;
       padding: 24px;
       width: 100%;
       max-width: 440px;
-      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.05) inset, 0 0 40px rgba(59, 130, 246, 0.18);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       position: relative;
       z-index: 2;
+    }
+    .mockup-live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6);
+      animation: livePulse 1.8s ease-out infinite;
+      margin-right: 8px;
+      display: inline-block;
+      vertical-align: middle;
+    }
+    @keyframes livePulse {
+      0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); }
+      70% { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+    .mockup-readiness-score {
+      font-family: var(--font-display);
+      font-size: 36px;
+      font-weight: 800;
+      color: #22c55e;
+      line-height: 1;
+    }
+    .mockup-chip {
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      cursor: default;
+    }
+    .mockup-chip:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 6px 16px rgba(16, 185, 129, 0.25);
+    }
+    .mockup-weight-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      margin: 4px 0 16px;
+    }
+    .mockup-weight-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ef4444 0%, #22c55e 100%);
+      transition: width 0.6s ease;
     }
     .mockup-header {
       display: flex;
@@ -2225,36 +2276,38 @@
               <span class="mockup-dot"></span>
               <span class="mockup-dot"></span>
             </div>
+            <span class="mockup-live-dot" aria-hidden="true"></span>
             <span class="mockup-title" data-i18n="mockup.title">Trip Dialer &middot; Today</span>
           </div>
-          <div class="mockup-trip-name">Alpine Ridge &middot; 2 days</div>
+          <div class="mockup-trip-name" id="mockup-trip-name">Alpine Ridge &middot; 2 days</div>
           <div class="mockup-weight-row">
             <div class="mockup-weight-col mockup-weight-col--before">
-              <div class="mockup-weight-num">8.4<span class="mockup-weight-unit">kg</span></div>
+              <div class="mockup-weight-num" id="mockup-before">8.4<span class="mockup-weight-unit">kg</span></div>
               <div class="mockup-weight-caption">Before</div>
             </div>
             <div class="mockup-weight-arrow">&rarr;</div>
             <div class="mockup-weight-col mockup-weight-col--after">
-              <div class="mockup-weight-num">4.9<span class="mockup-weight-unit">kg</span></div>
+              <div class="mockup-weight-num" id="mockup-after">4.9<span class="mockup-weight-unit">kg</span></div>
               <div class="mockup-weight-caption">Dialed</div>
             </div>
           </div>
+          <div class="mockup-weight-bar"><div class="mockup-weight-bar-fill" id="mockup-bar" style="width:58%"></div></div>
           <div class="mockup-readiness">
-            <div class="mockup-readiness-score">87</div>
+            <div class="mockup-readiness-score" id="mockup-score">87</div>
             <div class="mockup-readiness-lbl" data-i18n="mockup.readiness">Departure Ready</div>
           </div>
           <div class="mockup-advice">
             <div class="mockup-advice-row">
               <span class="mockup-advice-ico">&#9748;&#65039;</span>
-              <span>18&deg; &middot; Partly cloudy &rarr; Drink 1.2 L</span>
+              <span id="mockup-weather">18&deg; &middot; Partly cloudy &rarr; Drink 1.2 L</span>
             </div>
             <div class="mockup-advice-row">
               <span class="mockup-advice-ico">&#128085;</span>
-              <span>Wear: light shell + base layer</span>
+              <span id="mockup-wear">Wear: light shell + base layer</span>
             </div>
           </div>
         </div>
-        <div class="mockup-benefit-chips">
+        <div class="mockup-benefit-chips" id="mockup-chips">
           <span class="mockup-chip">&minus;3.5 kg saved</span>
           <span class="mockup-chip">Hydration plan ready</span>
           <span class="mockup-chip">Weather-matched layering</span>
@@ -2262,6 +2315,41 @@
       </div>
     </div>
   </section>
+  <script>
+  (function () {
+    var scenarios = [
+      { trip: 'Alpine Ridge \u00b7 2 days', before: '8.4', after: '4.9', score: 87, weather: '18\u00b0 \u00b7 Partly cloudy \u2192 Drink 1.2 L', wear: 'Wear: light shell + base layer', chips: ['\u22123.5 kg saved', 'Hydration plan ready', 'Weather-matched layering'], bar: 58 },
+      { trip: 'Desert Loop \u00b7 3 days', before: '9.1', after: '5.6', score: 92, weather: '32\u00b0 \u00b7 Sunny \u2192 Drink 2.4 L', wear: 'Wear: sun hoodie + hat', chips: ['\u22123.5 kg saved', 'Heat plan ready', 'Sun exposure tracked'], bar: 62 },
+      { trip: 'Forest Overnight \u00b7 1 day', before: '7.2', after: '4.3', score: 78, weather: '12\u00b0 \u00b7 Rain \u2192 Drink 0.9 L', wear: 'Wear: rain shell + fleece', chips: ['\u22122.9 kg saved', 'Rain-ready pack', 'Shelter picked'], bar: 60 },
+      { trip: 'Skyline Ridge \u00b7 4 days', before: '10.0', after: '6.1', score: 84, weather: '8\u00b0 \u00b7 Windy \u2192 Drink 1.0 L', wear: 'Wear: wind shell + mid layer', chips: ['\u22123.9 kg saved', 'Wind alerts on', 'Camp spots scored'], bar: 61 }
+    ];
+    var i = 0;
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function apply(s) {
+      var trip = document.getElementById('mockup-trip-name');
+      var before = document.getElementById('mockup-before');
+      var after = document.getElementById('mockup-after');
+      var score = document.getElementById('mockup-score');
+      var weather = document.getElementById('mockup-weather');
+      var wear = document.getElementById('mockup-wear');
+      var bar = document.getElementById('mockup-bar');
+      var chips = document.getElementById('mockup-chips');
+      if (trip) trip.textContent = s.trip;
+      if (before) before.innerHTML = s.before + '<span class="mockup-weight-unit">kg</span>';
+      if (after) after.innerHTML = s.after + '<span class="mockup-weight-unit">kg</span>';
+      if (score) score.textContent = s.score;
+      if (weather) weather.textContent = s.weather;
+      if (wear) wear.textContent = s.wear;
+      if (bar) bar.style.width = s.bar + '%';
+      if (chips) {
+        chips.innerHTML = s.chips.map(function (c) { return '<span class="mockup-chip">' + c + '</span>'; }).join('');
+      }
+    }
+    if (!reduced) {
+      setInterval(function () { i = (i + 1) % scenarios.length; apply(scenarios[i]); }, 4000);
+    }
+  })();
+  </script>
   <!-- Features Section -->
   <section class="features" id="features" role="region" aria-labelledby="h-features">
     <div class="container">
