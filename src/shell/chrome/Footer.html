@@ -84,9 +84,9 @@
   /* Live current date + time (user request): the active-trip hero's now-clock
      moved into the footer. It is the LEFT half of the combined pill, so the
      group owns the capsule chrome — this control is transparent at rest and
-     only tints on hover. Purple text keeps it reading as a status chip,
-     always ticking while in the deployed mode (hidden in every other mode so
-     the strip stays quiet). */
+     only tints on hover. Gray text keeps it quiet beside the other footer
+     chrome; hover brings back the purple. It always ticks while in the
+     deployed mode (hidden in every other mode so the strip stays quiet). */
   #shell-footer .footer-datetime {
     display: inline-flex !important;
     align-items: center !important;
@@ -96,7 +96,7 @@
     font-size: 9px !important;
     font-weight: 800 !important;
     letter-spacing: 0.8px !important;
-    color: #c4b5fd !important;
+    color: var(--text-secondary, #94a3b8) !important;
     background: transparent !important;
     border: 0 !important;
     flex-shrink: 0 !important;
@@ -104,10 +104,11 @@
     font-family: var(--font-mono, monospace) !important;
     /* Tap-to-toggle affordance (user request): the pill flips 12h/24h. */
     cursor: pointer !important;
-    transition: background 0.15s ease !important;
+    transition: background 0.15s ease, color 0.15s ease !important;
   }
   #shell-footer .footer-datetime:hover {
     background: rgba(139, 92, 246, 0.16) !important;
+    color: #c4b5fd !important;
   }
 
   /* Alarms half of the combined pill: the group owns the capsule, so this
@@ -139,7 +140,8 @@
   }
 
   #shell-footer .footer-datetime-sep {
-    color: rgba(196, 181, 253, 0.5);
+    color: inherit;
+    opacity: 0.65;
   }
 
   /* Alarms button (combined control, user request): one button right of
