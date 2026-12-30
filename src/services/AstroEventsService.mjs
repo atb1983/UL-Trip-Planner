@@ -497,9 +497,13 @@ export const AstroEventsService = {
   _computeEnrichedSky(searchSource, lat, lon, dateStr, weather, bortleClass) {
     if (typeof Body === 'undefined' || typeof Observer === 'undefined') return null;
     if (lat == null || lon == null) return null;
+    const latNum = Number(lat);
+    const lonNum = Number(lon);
+    if (!Number.isFinite(latNum) || !Number.isFinite(lonNum)) return null;
+    if (latNum < -90 || latNum > 90 || lonNum < -180 || lonNum > 180) return null;
 
     try {
-      const observer = new Observer(lat, lon);
+      const observer = new Observer(latNum, lonNum);
       const dayStart = new Date(dateStr + 'T00:00:00Z');
       const noon = new Date(dateStr + 'T12:00:00Z');
       const timestamp = noon;
@@ -595,7 +599,7 @@ export const AstroEventsService = {
       let moonParallacticAngle = null;
       try {
         if (moonAlt != null && moonAz != null) {
-          const latRad = lat * Math.PI / 180;
+          const latRad = latNum * Math.PI / 180;
           const altRad = moonAlt * Math.PI / 180;
           const azRad = moonAz * Math.PI / 180;
           const cosAlt = Math.cos(altRad);
@@ -657,8 +661,8 @@ export const AstroEventsService = {
       return {
         date: dateStr,
         location: searchSource,
-        lat: lat,
-        lon: lon,
+        lat: latNum,
+        lon: lonNum,
         // Computed above but previously dropped from the payload, which left
         // getSunTimes().sunrise/.sunset null on every source and several
         // browser read sites empty.

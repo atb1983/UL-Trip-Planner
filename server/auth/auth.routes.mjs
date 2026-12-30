@@ -470,10 +470,34 @@ export function createAuthRouter({
     try {
       const { deletion, hadErrors, pending } = await authService.deleteAccount(req);
 
+      const clearAuthSession = (status, body) => {
+        const clearCookie = () => {
+          try { res.clearCookie('tripdialed.sid', getSessionClearCookieOptions(process.env)); } catch (_) {}
+          return res.status(status).json(body);
+        };
+        if (req.session && typeof req.session.destroy === 'function') {
+          req.session.destroy((sessionError) => {
+            if (sessionError) {
+              // Data is already deleted; still clear the browser cookie.
+              clearCookie();
+              return;
+            }
+            clearCookie();
+          });
+          return;
+        }
+        clearCookie();
+      };
+
       req.logout((err) => {
-        if (err) return res.status(500).json({ error: 'Failed to clear session.' });
+        if (err) {
+          // The account data is already deleted; force-clear the cookie so
+          // the browser does not keep an orphaned auth session.
+          try { res.clearCookie('tripdialed.sid', getSessionClearCookieOptions(process.env)); } catch (_) {}
+          return res.status(500).json({ error: 'Failed to clear session.' });
+        }
         if (hadErrors || pending.length > 0) {
-          return res.status(500).json({
+          return clearAuthSession(500, {
             success: false,
             message: 'Account deletion is incomplete. Please contact support or retry.',
             pending,
@@ -484,7 +508,7 @@ export function createAuthRouter({
             },
           });
         }
-        res.json({
+        return clearAuthSession(200, {
           success: true,
           message: 'Account deleted.',
           deletion: {

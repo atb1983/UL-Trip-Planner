@@ -242,6 +242,42 @@
     display: none !important;
   }
 
+  .dashboard-demo-weather-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.24);
+    color: var(--text-secondary, #94a3b8);
+    font: 500 12px/1.4 var(--font-body, Inter, system-ui, -apple-system, sans-serif);
+    max-width: 100%;
+  }
+  .dashboard-demo-weather-note[hidden] { display: none !important; }
+  .dashboard-demo-weather-note__icon { flex: 0 0 auto; font-size: 13px; line-height: 1; }
+  .dashboard-demo-weather-note__text { min-width: 0; }
+  .dashboard-demo-weather-note__btn {
+    flex: 0 0 auto;
+    margin-left: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--warning, #f59e0b);
+    font: 700 12px/1.4 var(--font-body, Inter, system-ui, -apple-system, sans-serif);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .dashboard-demo-weather-note__btn:hover { filter: brightness(1.1); }
+  .dashboard-demo-weather-note__btn:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
   /* Heavy view swaps (Resume / Plan New Trip) can take a beat; show a spinner
      on the pressed CTA and lock repeat clicks until the shell swaps views. */
   .dashboard-hero-actions .ul-cta[aria-busy="true"] {
@@ -1867,6 +1903,8 @@
     'dashboard.tooltip.statSos': { en: 'Safety and emergency status.', es: 'Estado de seguridad y emergencias.' },
     'dashboard.hero.action.planFirst': { en: 'PLAN YOUR FIRST TRIP', es: 'PLANEAR TU PRIMER VIAJE' },
     'dashboard.hero.ctaHint.startHere': { en: 'Start here', es: 'Empieza aquí' },
+    'dashboard.hero.demoWeather.note': { en: 'Using demo weather — add an OpenWeather key for real forecast & warnings.', es: 'Usando clima de demostración: añade una clave de OpenWeather para pronóstico y avisos reales.' },
+    'dashboard.hero.demoWeather.action': { en: 'Add key', es: 'Añadir clave' },
     'dashboard.hero.subquote.newuser': {
       en: '"Plan your first trip — forecast, pack list and stats come together here."',
       es: '"Planifica tu primer viaje: la previsión, la lista de equipo y las estadísticas se juntan aquí."',

@@ -215,6 +215,71 @@ function _persistHomeToServer() {
   } catch (_) { /* fetch may not exist / blocked in sandboxed test envs */ }
 }
 
+var _homeNameResolveInFlight = false;
+function _locT(key, fallback) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var v = window.globalT(key);
+      if (v && v !== key) return v;
+    }
+  } catch (_) {}
+  return fallback;
+}
+
+function resolveHomeLocationNameInBackground(opts) {
+  opts = opts || {};
+  if (_homeNameResolveInFlight) return Promise.resolve({ ok: false, reason: 'busy' });
+  var loc = getHomeLocationFlat();
+  if (!loc || typeof loc.lat !== 'number' || typeof loc.lon !== 'number') {
+    return Promise.resolve({ ok: false, reason: 'no-coords' });
+  }
+  var currentName = String(loc.name || '');
+  if (!isCoordLikeName(currentName) && stripGeocoderFallbackName(currentName)) {
+    return Promise.resolve({ ok: false, reason: 'already-named' });
+  }
+  if (typeof window === 'undefined' || !window.API || typeof window.API.rpc !== 'function') {
+    return Promise.resolve({ ok: false, reason: 'no-api' });
+  }
+  _homeNameResolveInFlight = true;
+  var progress = (typeof window !== 'undefined' && window.DiscoveryPanel && typeof window.DiscoveryPanel.showBackgroundProgress === 'function')
+    ? window.DiscoveryPanel.showBackgroundProgress.bind(window.DiscoveryPanel)
+    : null;
+  if (progress) {
+    try {
+      progress(_locT('location.home.resolve.progress', 'Updating home location name…'), {
+        sub: _locT('location.home.resolve.sub', 'Using OpenWeather reverse lookup'),
+        percent: 20
+      });
+    } catch (_) {}
+  }
+  return Promise.resolve(window.API.rpc('reverseGeocode', { lat: loc.lat, lon: loc.lon }))
+    .then(function (res) {
+      var name = res && typeof res.name === 'string' ? String(res.name).trim() : '';
+      var latest = getHomeLocationFlat();
+      if (!latest || Math.abs(latest.lat - loc.lat) > 0.0001 || Math.abs(latest.lon - loc.lon) > 0.0001) {
+        if (progress) try { progress(_locT('location.home.resolve.moved', 'Home location changed — skipped name update.'), { state: 'error', percent: 100, sub: '' }); } catch (_) {}
+        return { ok: false, reason: 'moved' };
+      }
+      if (!name || isCoordLikeName(name) || /^unknown/i.test(name)) {
+        if (progress) try { progress(_locT('location.home.resolve.unresolved', 'Could not resolve home location name yet.'), { state: 'error', percent: 100, sub: _locT('location.home.resolve.manual', 'You can still set it manually.') }); } catch (_) {}
+        return { ok: false, reason: 'unresolved' };
+      }
+      setHomeLocation({ lat: loc.lat, lon: loc.lon }, name);
+      if (progress) try { progress(_locT('location.home.resolve.done', 'Home location updated to {name}.').replace('{name}', name), { state: 'success', percent: 100, sub: '' }); } catch (_) {}
+      try {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+          window.dispatchEvent(new Event('homeLocationChanged'));
+        }
+      } catch (_) {}
+      return { ok: true, name: name };
+    })
+    .catch(function () {
+      if (progress) try { progress(_locT('location.home.resolve.failed', 'Could not resolve home location name.'), { state: 'error', percent: 100, sub: '' }); } catch (_) {}
+      return { ok: false, reason: 'error' };
+    })
+    .finally(function () { _homeNameResolveInFlight = false; });
+}
+
 function onChange(callback) {
   if (typeof window !== 'undefined' && window.globalAppEventBus) {
     return window.globalAppEventBus.on('location:changed', callback);
@@ -252,9 +317,11 @@ export const globalLocationStore = {
   homeLabel,
   isHomeCoords,
   setHomeLocation,
+  resolveHomeLocationNameInBackground,
   onChange
 };
 
 if (typeof window !== 'undefined') {
   window.globalLocationStore = globalLocationStore;
+  window.globalResolveHomeLocationNameInBackground = resolveHomeLocationNameInBackground;
 }

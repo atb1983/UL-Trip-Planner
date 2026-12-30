@@ -4939,6 +4939,20 @@
         if (keyName === 'openweather' && typeof window.globalRefreshWeatherSurfaces === 'function') {
           try { window.globalRefreshWeatherSurfaces(); } catch (e) { /* weather surfaces are best-effort */ }
         }
+        // OpenWeather key configured: hide the "connect API key" nudges
+        // (Trip Dialer suggestion is condition-based; dashboard hero note too)
+        // and, if home base is coords-only, resolve a real place name in the
+        // background (reverse geocode now available).
+        if (keyName === 'openweather' && statusEntry.configured) {
+          try {
+            if (typeof window.globalRefreshDashboardView === 'function') window.globalRefreshDashboardView();
+          } catch (e) { /* dashboard refresh is best-effort */ }
+          try {
+            if (typeof window.globalResolveHomeLocationNameInBackground === 'function') {
+              window.globalResolveHomeLocationNameInBackground({ source: 'openweather-key-save' });
+            }
+          } catch (e) { /* background name resolution is best-effort */ }
+        }
         // Targeted plugin-tile refresh: if the user is currently inside the
         // prefs modal looking at the plugins section, the matching tile is
         // in its key-locked state and needs the yellow tint stripped +

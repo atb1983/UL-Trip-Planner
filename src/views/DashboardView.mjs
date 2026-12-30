@@ -529,6 +529,11 @@ var HERO_TEMPLATE = `
           <span data-i18n="dashboard.hero.action.plan" id="dw-plan-cta-label"></span>
         </button>
       </div>
+      <div class="dashboard-demo-weather-note" id="dashboard-demo-weather-note" hidden>
+        <span class="dashboard-demo-weather-note__icon" aria-hidden="true">⚠️</span>
+        <span class="dashboard-demo-weather-note__text" data-i18n="dashboard.hero.demoWeather.note">Using demo weather — add an OpenWeather key for real forecast &amp; warnings.</span>
+        <button type="button" class="dashboard-demo-weather-note__btn" id="dashboard-demo-weather-note-btn" data-i18n="dashboard.hero.demoWeather.action">Add key</button>
+      </div>
     </div>
   </div>
 </section>
@@ -3359,6 +3364,7 @@ function globalMountDashboardView(canvasEl, props) {
     if (isEl(resumeCta)) resumeCta.hidden = false;
     _setWarn(true);
     window.globalClearDashboardStartHere();
+    _dashSyncDemoWeatherNote(false);
   } else {
     // UX1: plan-first button consolidated into plan-new — both new-user
     // ("Plan Your First Trip") and returning ("Plan New Trip") profiles
@@ -3370,6 +3376,7 @@ function globalMountDashboardView(canvasEl, props) {
     if (isEl(resumeCta)) resumeCta.hidden = true;
     _setWarn(false);
     window.globalArmDashboardStartHere();
+    _dashSyncDemoWeatherNote(_dashMissingWeatherKey());
   }
 
   // Wire hero action buttons.
@@ -3508,6 +3515,14 @@ function globalMountDashboardView(canvasEl, props) {
         }
       }
     } catch (_) { /* best-effort */ }
+  }
+
+  const demoNoteBtn = heroRoot.querySelector('#dashboard-demo-weather-note-btn');
+  if (demoNoteBtn && typeof demoNoteBtn.addEventListener === 'function') {
+    demoNoteBtn.addEventListener('click', function (e) {
+      try { if (e && e.preventDefault) e.preventDefault(); } catch (_) {}
+      _dashOpenWeatherApiKey();
+    });
   }
 
   const planNew = heroRoot.querySelector('#dashboard-btn-plan-new');
@@ -4166,6 +4181,47 @@ function _dashSpotlightHide() {
     if (el.parentNode) el.parentNode.removeChild(el);
   }, 450);
 }
+function _dashMissingWeatherKey() {
+  try {
+    if (typeof window === 'undefined') return false;
+    var PKA = window.PluginKeyAvailability;
+    if (PKA && typeof PKA.computeStatus === 'function') {
+      var weatherEnabled = true;
+      try {
+        var pm = window.PluginManager;
+        if (pm && typeof pm.isEnabled === 'function') weatherEnabled = pm.isEnabled('weather') !== false;
+      } catch (_) {}
+      if (!weatherEnabled) return false;
+      var st = PKA.computeStatus('weather');
+      return !!(st && st.available === false);
+    }
+    var statusMap = window.__apiKeyStatus || {};
+    var entry = statusMap.openweather;
+    return !!(entry && entry.configured === false);
+  } catch (_) { return false; }
+}
+
+function _dashSyncDemoWeatherNote(show) {
+  if (typeof document === 'undefined') return;
+  var note = document.getElementById('dashboard-demo-weather-note');
+  if (!note) return;
+  note.hidden = !show;
+}
+
+function _dashOpenWeatherApiKey() {
+  try {
+    if (typeof window !== 'undefined' && window.DemoDataDialog &&
+        typeof window.DemoDataDialog.openApiKeyConfig === 'function') {
+      window.DemoDataDialog.openApiKeyConfig('openweather');
+      return;
+    }
+    if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+      window.globalOpenPreferencesModal('apikeys');
+      return;
+    }
+  } catch (_) {}
+}
+
 function globalClearDashboardStartHere() {
   if (_dashCtaAttentionTimer) {
     try { clearTimeout(_dashCtaAttentionTimer); } catch (_) {}

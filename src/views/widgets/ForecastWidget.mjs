@@ -130,10 +130,12 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-hero-sub.fc-rain-yellow{color:var(--warning,#f59e0b);font-weight:800}'
     + '.fc-day-rain.fc-rain-red{color:#ff6b6b}'
     + '.fc-day-rain.fc-rain-yellow{color:var(--warning,#f59e0b)}'
-    + '.wt-haz-chip{display:none;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;font-family:var(--font-mono,monospace);letter-spacing:0.4px;text-transform:uppercase;cursor:default;border:1px solid transparent;background:transparent;width:auto;margin:0 0 0 auto;box-sizing:border-box;flex-shrink:0;}'
+    + '.wt-haz-chip{display:none;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;font-family:var(--font-mono,monospace);letter-spacing:0.4px;text-transform:uppercase;cursor:pointer;border:1px solid transparent;background:transparent;width:auto;margin:0 0 0 auto;box-sizing:border-box;flex-shrink:0;appearance:none;-webkit-appearance:none;line-height:1.2;}'
     + '.wt-haz-chip.show{display:inline-flex;}'
     + '.wt-haz-chip.yellow{color:var(--warning,#f59e0b);background:var(--warning-soft,rgba(245,158,11,0.12));border-color:var(--warning-border,rgba(245,158,11,0.35));}'
     + '.wt-haz-chip.red{color:var(--critical,#ef4444);background:var(--critical-soft,rgba(239,68,68,0.12));border-color:var(--critical-border,rgba(239,68,68,0.35));box-shadow:0 0 12px rgba(239,68,68,0.25);}'
+    + '.wt-haz-chip:hover{filter:brightness(1.15);}'
+    + '.wt-haz-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
     + '.wt-haz-chip.show + .w-meta{margin-left:0;}'
     + '.fc-day-card:hover{background:rgba(6,182,212,0.07);border-color:rgba(6,182,212,0.25)}'
     + '.fc-day-today{background:rgba(6,182,212,0.10);border-color:rgba(6,182,212,0.28)}'
@@ -621,7 +623,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var h = window.BaseWidget.header('🌤️', 'Forecast', null, {
       titleId: 'forecast-widget-title',
       i18nKey: 'widget.title.forecast',
-      metaHtml: '<span class="wt-haz-chip" data-bind="fc-haz-chip" role="img" hidden></span><span class="w-meta" data-bind="fc-meta">' + _esc(_t('widget.forecast.status.live', 'Live data')) + '</span>',
+      metaHtml: '<button type="button" class="wt-haz-chip" data-bind="fc-haz-chip" aria-haspopup="dialog" hidden></button><span class="w-meta" data-bind="fc-meta">' + _esc(_t('widget.forecast.status.live', 'Live data')) + '</span>',
       // Segmented mode switcher + trend toggle button (mockup: Today is the
       // active default; the user's last choice persists under td_fc_view_mode).
       actionsHtml: '<div class="fc-mode-switcher" role="group" aria-label="' + _esc(_t('widget.forecast.mode.group', 'Forecast display mode')) + '">' +
@@ -1494,7 +1496,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             }
             hazChipEl.className = 'wt-haz-chip show ' + hazSev;
             hazChipEl.setAttribute('title', hazDetail);
-            hazChipEl.setAttribute('aria-label', hazLabel);
+            hazChipEl.setAttribute('aria-label', hazLabel + '. Tap for details');
+            hazChipEl.setAttribute('data-haz-detail', hazDetail);
+            hazChipEl.setAttribute('data-haz-severity', hazSev);
             hazChipEl.textContent = '⚠️ ' + hazCount;
             if (hazChipEl.removeAttribute) hazChipEl.removeAttribute('hidden');
             hazChipEl.hidden = false;
@@ -1506,6 +1510,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             hazChipEl.setAttribute('hidden', '');
             hazChipEl.hidden = true;
             hazChipEl.textContent = '';
+            hazChipEl.removeAttribute('data-haz-detail');
+            hazChipEl.removeAttribute('data-haz-severity');
+            hazChipEl.removeAttribute('title');
+            hazChipEl.removeAttribute('aria-label');
           }
         }
       } catch (_) { /* hazard chip is progressive enhancement */ }
@@ -2227,6 +2235,76 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     } catch (_) { /* best-effort */ }
   }
 
+  function _escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function _showHazardDialog(detail, severity) {
+    var show = (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function')
+      ? window.globalShowConfirmDialogV2 : null;
+    var text = String(detail || '').trim();
+    if (!text) return;
+    var title = _t('widget.forecast.hazards.title', 'Weather hazards');
+    var closeLabel = _t('common.close', 'Close');
+    if (!show) {
+      try { if (typeof console !== 'undefined' && console.warn) console.warn('[ForecastWidget] hazard dialog unavailable'); } catch (_) {}
+      return;
+    }
+    var sev = severity === 'red' ? 'red' : 'yellow';
+    var accent = sev === 'red' ? 'var(--critical, #ef4444)' : 'var(--warning, #f59e0b)';
+    var accentBg = sev === 'red' ? 'rgba(239,68,68,0.10)' : 'rgba(245,158,11,0.10)';
+    var accentBorder = sev === 'red' ? 'rgba(239,68,68,0.28)' : 'rgba(245,158,11,0.28)';
+    var lines = text.split(/\n+/).map(function (line) { return line.trim(); }).filter(Boolean);
+    var messageHtml = '<div style="text-align:left;display:flex;flex-direction:column;gap:10px;margin-top:4px;">' +
+      lines.map(function (line) {
+        var parts = String(line).split(' · ');
+        var when = parts.length > 1 ? parts.shift() : '';
+        var body = parts.join(' · ');
+        var whenHtml = when
+          ? '<div style="font:700 11px/1.3 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);letter-spacing:0.02em;color:' + accent + ';margin-bottom:4px;">' + _escHtml(when) + '</div>'
+          : '';
+        var bodyText = body || line;
+        return '<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:' + accentBg + ';border:1px solid ' + accentBorder + ';">' +
+          '<span aria-hidden="true" style="flex:0 0 auto;width:8px;height:8px;margin-top:5px;border-radius:999px;background:' + accent + ';box-shadow:0 0 0 3px ' + accentBg + ';"></span>' +
+          '<div style="min-width:0;flex:1;">' +
+            whenHtml +
+            '<div style="font:500 13px/1.55 var(--font-body, Inter, system-ui, -apple-system, sans-serif);color:var(--text-primary, #f8fafc);">' + _escHtml(bodyText) + '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('') +
+    '</div>';
+    show({
+      title: title,
+      messageHtml: messageHtml,
+      type: sev === 'red' ? 'danger' : 'warning',
+      iconHtml: '⚠️',
+      closeOnly: true,
+      confirmLabel: closeLabel,
+      confirmTone: 'secondary'
+    });
+  }
+
+  function _wireHazardChipDialog(slotEl) {
+    if (!slotEl || slotEl.__fcHazChipWired || typeof slotEl.addEventListener !== 'function') return;
+    slotEl.__fcHazChipWired = true;
+    var handler = function (event) {
+      var target = event && event.target;
+      var chip = target && target.closest ? target.closest('[data-bind="fc-haz-chip"]') : null;
+      if (!chip || chip.hidden) return;
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      var detail = chip.getAttribute('data-haz-detail') || chip.getAttribute('title') || chip.textContent || '';
+      var severity = chip.getAttribute('data-haz-severity') || '';
+      _showHazardDialog(detail, severity);
+    };
+    slotEl.__fcHazChipClick = handler;
+    slotEl.addEventListener('click', handler);
+  }
+
   // One shared card-tap → full-panel listener for BOTH the live and demo
   // states. Binding on the slot (not per day-card/hour-chip) means a tap
   // anywhere on the card background opens Forecast Detail on EVERY host —
@@ -2257,6 +2335,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     _clearDemoInteraction(slotEl);
     if (!slotEl || typeof slotEl.setAttribute !== 'function') return;
     slotEl.setAttribute('data-forecast-demo', reason);
+    _wireHazardChipDialog(slotEl);
     _bindCardTapToFull(slotEl);
   }
 
@@ -2741,6 +2820,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var tripAware = _resolveTripSurface(slotEl, props);
 
     _wireLocationChange(slotEl);
+    _wireHazardChipDialog(slotEl);
 
     var homeLocation = props.homeLocation || getHomeLocation();
     // Canonical forecast location (unification), ON A TRIP SURFACE ONLY: the
@@ -3034,6 +3114,13 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       if (slotEl.__fcNowFeelClick) {
         try { delete slotEl.__fcNowFeelClick; } catch (_) { slotEl.__fcNowFeelClick = null; }
         slotEl.__fcNowFeelWired = false;
+      }
+      if (slotEl.__fcHazChipClick && typeof slotEl.removeEventListener === 'function') {
+        try { slotEl.removeEventListener('click', slotEl.__fcHazChipClick); } catch (_) {}
+      }
+      if (slotEl.__fcHazChipClick) {
+        try { delete slotEl.__fcHazChipClick; } catch (_) { slotEl.__fcHazChipClick = null; }
+        slotEl.__fcHazChipWired = false;
       }
       _clearDemoInteraction(slotEl);
       if (typeof window !== 'undefined' && window.PluginEventBus &&
