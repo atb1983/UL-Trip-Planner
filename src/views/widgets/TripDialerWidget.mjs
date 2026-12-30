@@ -3671,9 +3671,15 @@ function buildDashboardSuggestions(locale, draft, opts) {
       // never misattributes the gap.
       var apiKeyCopyKey = 'dashboard.widget.tripDialerDash.apiKeyMissing';
       var apiKeyCopy = 'Connect your API keys to unlock live weather and sky data.';
+      var apiKeyIcon = _tpI('svgKey', _tpI('svgSettings', '🔑'));
+      var apiKeyActionKey = 'dashboard.widget.tripDialerDash.actAddApiKey';
+      var apiKeyAction = 'Connect API Key';
       if (missingKey.id === 'weather') {
-        apiKeyCopyKey = 'dashboard.widget.tripDialerDash.apiKeyMissingWeather';
-        apiKeyCopy = 'Connect your OpenWeather API key to unlock live weather data.';
+        apiKeyCopyKey = 'dashboard.hero.demoWeather.note';
+        apiKeyCopy = 'Using demo weather — add an OpenWeather key for real forecast & warnings.';
+        apiKeyIcon = '⚠️';
+        apiKeyActionKey = 'dashboard.hero.demoWeather.action';
+        apiKeyAction = 'Add key';
       } else if (missingKey.id === 'celestial') {
         apiKeyCopyKey = 'dashboard.widget.tripDialerDash.apiKeyMissingCelestial';
         apiKeyCopy = 'Connect your NASA API key to unlock live sky data.';
@@ -3682,9 +3688,9 @@ function buildDashboardSuggestions(locale, draft, opts) {
         apiKeyCopy = 'Connect your OpenRouteService API key to unlock live route data.';
       }
       push({
-        cls: 'tp-tint-sky', icon: _tpI('svgKey', _tpI('svgSettings', '🔑')), id: 'tp-dash-sug-apikey',
+        cls: 'tp-tint-sky', icon: apiKeyIcon, id: 'tp-dash-sug-apikey',
         html: _t(locale, apiKeyCopyKey, apiKeyCopy),
-        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actAddApiKey', 'Connect API Key'), actionId: 'tp-dash-act-apikey',
+        actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, apiKeyActionKey, apiKeyAction), actionId: 'tp-dash-act-apikey',
         dismissId: 'tp-dash-dsm-apikey', rule: 'api_key_missing',
         // TODO 16: for new users the missing key is the most important first
         // task — the card leads the feed above the setup-gap cards (100) and
