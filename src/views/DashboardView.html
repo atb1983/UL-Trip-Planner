@@ -246,7 +246,8 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    margin-top: 10px;
+    flex: 0 0 100%;
+    margin-top: 2px;
     padding: 7px 10px;
     border-radius: 10px;
     background: rgba(245, 158, 11, 0.08);
@@ -254,6 +255,7 @@
     color: var(--text-secondary, #94a3b8);
     font: 500 12px/1.4 var(--font-body, Inter, system-ui, -apple-system, sans-serif);
     max-width: 100%;
+    justify-content: flex-start;
   }
   .dashboard-demo-weather-note[hidden] { display: none !important; }
   .dashboard-demo-weather-note__icon { flex: 0 0 auto; font-size: 13px; line-height: 1; }

@@ -528,11 +528,11 @@ var HERO_TEMPLATE = `
           <span class="dashboard-cta-hint" id="dashboard-cta-hint" aria-hidden="true"><span data-i18n="dashboard.hero.ctaHint.startHere">Start here</span></span>
           <span data-i18n="dashboard.hero.action.plan" id="dw-plan-cta-label"></span>
         </button>
-      </div>
-      <div class="dashboard-demo-weather-note" id="dashboard-demo-weather-note" hidden>
-        <span class="dashboard-demo-weather-note__icon" aria-hidden="true">⚠️</span>
-        <span class="dashboard-demo-weather-note__text" data-i18n="dashboard.hero.demoWeather.note">Using demo weather — add an OpenWeather key for real forecast &amp; warnings.</span>
-        <button type="button" class="dashboard-demo-weather-note__btn" id="dashboard-demo-weather-note-btn" data-i18n="dashboard.hero.demoWeather.action">Add key</button>
+        <div class="dashboard-demo-weather-note" id="dashboard-demo-weather-note" hidden>
+          <span class="dashboard-demo-weather-note__icon" aria-hidden="true">⚠️</span>
+          <span class="dashboard-demo-weather-note__text" data-i18n="dashboard.hero.demoWeather.note">Using demo weather — add an OpenWeather key for real forecast &amp; warnings.</span>
+          <button type="button" class="dashboard-demo-weather-note__btn" id="dashboard-demo-weather-note-btn" data-i18n="dashboard.hero.demoWeather.action">Add key</button>
+        </div>
       </div>
     </div>
   </div>
