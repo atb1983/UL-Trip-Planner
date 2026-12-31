@@ -376,7 +376,7 @@
 /* The row's ⋯ sits at the same weight as the ＋ beside it, and a touch
    narrower: the row is name + meta + fit + two 40px controls, and at 320px every
    pixel of the name is worth having. */
-.hnp-idea-more .hnp-more-toggle{min-width:30px;height:26px;min-height:26px;padding:0}
+.hnp-idea-more .hnp-more-toggle{min-width:30px;height:26px;min-height:26px;padding:0;margin-right:4px}
 .hnp-idea-more{grid-column:6;grid-row:1 / span 2;align-self:stretch;align-items:center;height:100%;min-height:34px}
 /* Rows open their menu DOWNWARD: the row menu has the whole card below it,
    while the details pane's footer menu (which this shares) has nothing. */
