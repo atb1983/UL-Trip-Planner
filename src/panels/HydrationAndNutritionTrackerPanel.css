@@ -1440,6 +1440,9 @@ button.hnp-chosen-warn.hnp-warn-cta{width:100%;justify-content:space-between;ali
   .hnp-body>.hnp-plan-layout{grid-column:1 / -1;grid-row:1;min-width:0}
   .hnp-body>.hnp-sim-layout{grid-column:1 / -1;grid-row:1;min-width:0}
   .hnp-plan-layout{display:grid;align-items:start;gap:10px}
+  .hnp-plan-layout--split{grid-template-columns:minmax(var(--td-side-drawer-width-min,340px),var(--td-side-drawer-width-max,460px)) minmax(0,1fr)}
+  .hnp-plan-layout--split > .hnp-card--plan{grid-column:1;grid-row:1;min-width:0;align-self:start}
+  .hnp-plan-layout--split > .td-side-drawer-main{grid-column:2;grid-row:1;min-width:0}
   .hnp-plan-layout.td-side-drawer-layout--open{grid-template-columns:minmax(var(--td-side-drawer-width-min,340px),var(--td-side-drawer-width-max,460px)) minmax(0,1fr)}
   .hnp-plan-layout.td-side-drawer-layout--collapsed{grid-template-columns:var(--td-side-drawer-rail-width,54px) minmax(0,1fr)}
   .hnp-plan-layout .td-side-drawer-main{grid-column:2;grid-row:1;min-width:0}
@@ -1456,8 +1459,8 @@ button.hnp-chosen-warn.hnp-warn-cta{width:100%;justify-content:space-between;ali
   .hnp-sim-layout{display:grid;align-items:start;gap:10px}
   .hnp-sim-layout.td-side-drawer-layout--right.td-side-drawer-layout--open{grid-template-columns:minmax(0,1fr) minmax(var(--td-side-drawer-width-min,280px),var(--td-side-drawer-width-max,340px))}
   .hnp-sim-layout.td-side-drawer-layout--right.td-side-drawer-layout--collapsed{grid-template-columns:minmax(0,1fr) var(--td-side-drawer-rail-width,54px)}
-  .hnp-sim-layout .td-side-drawer-main{grid-column:1;grid-row:1;min-width:0}
-  .hnp-sim-layout .td-side-drawer{grid-column:2;grid-row:1;position:sticky;top:12px;align-self:start;margin-bottom:0;max-height:calc(100vh - 96px);overflow-y:auto}
+  .hnp-sim-layout > .td-side-drawer-main{grid-column:1;grid-row:1;min-width:0}
+  .hnp-sim-layout > .td-side-drawer{grid-column:2;grid-row:1;position:sticky;top:12px;align-self:start;margin-bottom:0;max-height:calc(100vh - 96px);overflow-y:auto}
 }
 /* A genuinely wide sheet gives the plan a little more room; the right column
    stays the trip cards, so a 1440 desktop does not stretch two boxes across

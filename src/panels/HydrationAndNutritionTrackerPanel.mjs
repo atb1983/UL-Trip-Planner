@@ -2128,12 +2128,11 @@
   }
 
   function _cardHtml(kind, title, metaHtml, bodyHtml, packSyncHtml, headExtraHtml) {
-    if (kind === 'plan' || kind === 'sim') {
-      // The Meal plan and the no-trip scenario are canonical SideDrawers: the
-      // plan sits in the left drawer, and the scenario dials sit in a right
-      // drawer beside the plan/picks layout. Collapsing parks each body and
-      // lets its header row become the narrow rail. Each choice keeps its own
-      // persisted key.
+    if (kind === 'sim') {
+      // The no-trip scenario is a canonical SideDrawer: the scenario dials sit
+      // in a right drawer beside the plan/picks layout. Collapsing parks its
+      // body and lets its header row become the narrow rail. The choice keeps
+      // its own persisted key.
       return _drawerCardHtml(kind, title, metaHtml, bodyHtml, packSyncHtml, headExtraHtml);
     }
     return '<div class="hnp-card hnp-card--' + kind + '">' +
@@ -10686,7 +10685,7 @@
     // Both panels are rendered and the inactive one is `hidden` (not merely
     // styled away): the markup stays one state → one DOM, so a repaint cannot
     // desynchronise the tabs, and assistive tech skips the panel it is not on.
-    var planPanel = '<div class="hnp-plan-layout ' + _planLayoutClass(_planFolded) + '">' +
+    var planPanel = '<div class="hnp-plan-layout hnp-plan-layout--split">' +
       planCardHtml +
       (picks ? '<div class="td-side-drawer-main hnp-col">' + picks + '</div>' : '') +
       '</div>';

@@ -944,10 +944,9 @@ tester.group('a planned trip: real targets, the plan, the list and the CTA', (t)
   t.assert(/class="hnp-body"[^>]*data-hnp-tabpanel="plan"/.test(body),
     'the cards are wrapped in the plan tabpanel (the full sheet grids it)');
   t.assert(body.indexOf('hnp-card hnp-card--plan') !== -1 &&
-    body.indexOf('td-side-drawer') !== -1 &&
     body.indexOf('class="hnp-card hnp-card--chosen"') !== -1 &&
     body.indexOf('class="hnp-card hnp-card--shop"') !== -1,
-    'the plan uses the SideDrawer layout and each body card carries its modifier');
+    'the plan/chosen/shop body cards carry their modifiers');
   t.assert(/class="hnp-hero-stats">[\s\S]*class="hnp-hero-stat"/.test(body),
     'the four targets render as hero pills');
   // The label and the basis caption are GONE (user request: "remove duplicated
@@ -2630,119 +2629,30 @@ tester.group('no trip: no footer, and the library still works', (t) => {
     'no verdict title without pack rows');
 });
 
-tester.group('the Meal plan is the shared SideDrawer, placed left, and its choice persists', (t) => {
-  const storage = withTrip();
-  storage['td_hnp_collapsed'] = JSON.stringify({ plan: true });
+tester.group('the plan card renders in the main canvas (no left drawer) beside the trip picks', (t) => {
   const bridged = {
     MealLibrary: mkMealLibrary(),
     MealPlanner: mkMealPlanner(),
     HydrationScenarioCalculator: scenarioBridge(),
   };
-  const first = loadPanel({ storage, bridges: bridged });
-  const html = first.api.getContent();
-  t.assert(html.indexOf('td-side-drawer--collapsed') === -1,
-    'a stale td_hnp_collapsed never renders the plan collapsed');
-  t.assert((html.match(/data-td-side-drawer="collapse"/g) || []).length === 1,
-    'exactly ONE plan side drawer carries a collapse control');
-  t.assert(/class="hnp-plan-layout td-side-drawer-layout td-side-drawer-layout--open"/.test(html),
-    'the plan layout uses the shared SideDrawer open layout');
-  t.assert(html.indexOf('class="td-side-drawer hnp-card hnp-card--plan"') !== -1,
-    'the plan is rooted on the shared SideDrawer class with the card skin');
-  t.assert(html.indexOf('class="td-side-drawer__top hnp-card-head"') !== -1 &&
-    html.indexOf('class="td-side-drawer__title-wrap"') !== -1 &&
-    html.indexOf('class="td-side-drawer__title hnp-card-title"') !== -1 &&
-    html.indexOf('class="td-side-drawer__actions"') !== -1 &&
-    html.indexOf('class="td-side-drawer__body hnp-card-body" id="hnp-card-plan"') !== -1,
-    'the drawer uses the canonical top/title/actions/body markup');
-  t.assert(/data-td-side-drawer="collapse" aria-expanded="true"/.test(html),
-    'the plan starts open and says so');
+  const html = loadPanel({ storage: withTrip(), bridges: bridged }).api.getContent();
+  t.assert(html.indexOf('class="hnp-card hnp-card--plan"') !== -1,
+    'the plan is a normal card in the main canvas (not a side drawer)');
+  t.assert(html.indexOf('id="hnp-plan-drawer"') === -1,
+    'no plan side drawer wrapper');
+  t.assert((html.match(/data-td-side-drawer="collapse"/g) || []).length === 0,
+    'no plan collapse control (plan drawer removed)');
+  t.assert(html.indexOf('class="hnp-plan-layout hnp-plan-layout--split"') !== -1,
+    'the plan layout is a plain split canvas layout');
   t.assert(html.indexOf('class="td-side-drawer-main hnp-col"') !== -1,
-    'the trip picks stack is the SideDrawer main column');
-  t.assert((html.match(/data-td-side-drawer="collapse"/g) || []).length === 1
-    && html.slice(html.indexOf('hnp-card--chosen')).indexOf('data-td-side-drawer') === -1,
-    'no other card carries a drawer control');
+    'the trip picks stack remains the main column');
+  const planStart = html.indexOf('hnp-card--plan');
+  const colStart = html.indexOf('class="td-side-drawer-main hnp-col"');
+  t.assert(planStart !== -1 && colStart !== -1 && planStart < colStart,
+    'the plan card sits left of the picks column');
   const css = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
-  const wide = (/@container hnp \(min-width:900px\)\{([\s\S]*?)\n\}/.exec(css) || [])[1] || '';
-  t.assert(wide.indexOf('.hnp-plan-layout.td-side-drawer-layout--open{grid-template-columns:minmax(var(--td-side-drawer-width-min,340px),var(--td-side-drawer-width-max,460px)) minmax(0,1fr)}') !== -1,
-    'the open drawer sits in the left column with its own width tokens');
-  t.assert(wide.indexOf('.hnp-plan-layout .td-side-drawer-main{grid-column:2;grid-row:1;min-width:0}') !== -1 &&
-    wide.indexOf('.hnp-plan-layout .td-side-drawer{grid-column:1;grid-row:1;position:sticky;top:12px;align-self:start;margin-bottom:0;max-height:calc(100vh - 96px);overflow-y:auto}') !== -1,
-    'the drawer is column 1 (left) and the main stack is column 2 (right)');
-  t.assert(html.indexOf('hnp-drawer-toggle td-side-drawer__toggle') !== -1 &&
-    wide.indexOf('.hnp-plan-layout .td-side-drawer--collapsed .td-side-drawer__title{') === -1,
-    'the collapsed rail uses the shared SideDrawer title and toggle contract');
-  t.assert(css.indexOf('.hnp-drawer-toggle:focus-visible') !== -1 &&
-    css.indexOf('.hnp-drawer-toggle:hover') !== -1,
-    'the collapse control has hover and keyboard focus states');
-  t.assert(css.indexOf('.hnp-drawer-chevron{') !== -1 &&
-    css.indexOf('.hnp-drawer-toggle[aria-expanded="false"] .hnp-drawer-chevron{transform:none}') !== -1,
-    'the chevron points into the fold when open and out when collapsed');
-
-  // A stored closed choice reopens collapsed — the state is a preference.
-  const closed = loadPanel({
-    storage: Object.assign(withTrip(), { td_hnp_plan_collapsed: 'closed' }),
-    bridges: bridged,
-  });
-  const closedHtml = closed.api.getContent();
-  t.assert(/class="td-side-drawer td-side-drawer--collapsed hnp-card hnp-card--plan"/.test(closedHtml),
-    'a stored closed choice reopens the plan as a collapsed SideDrawer');
-  t.assert(/class="hnp-plan-layout td-side-drawer-layout td-side-drawer-layout--collapsed"/.test(closedHtml),
-    'and the layout says collapsed');
-  t.assert(/data-td-side-drawer="collapse" aria-expanded="false"/.test(closedHtml),
-    'and the control reports the collapsed state');
-  t.assert(/id="hnp-card-plan" hidden>/.test(closedHtml),
-    'the drawer body is hidden and stays in the DOM so aria-controls resolves');
-
-  // An unknown value is not a choice: open stands.
-  const junk = loadPanel({
-    storage: Object.assign(withTrip(), { td_hnp_plan_collapsed: 'folded' }),
-    bridges: bridged,
-  });
-  t.assert(junk.api.getContent().indexOf('td-side-drawer--collapsed') === -1,
-    'an unknown fold value falls back to open');
-
-  // The press writes the choice and updates the shared SideDrawer classes/body
-  // in place (no repaint, so the drawer keeps scroll position and toolbar edits).
-  const slot = mkSlot();
-  first.api.mount(slot);
-  const layout = { toggled: {}, classList: { toggle(name, on) { layout.toggled[name] = !!on; } } };
-  const body = { attrs: {}, setAttribute(k, v) { body.attrs[k] = String(v); }, removeAttribute(k) { delete body.attrs[k]; } };
-  const drawer = {
-    toggled: {},
-    classList: { toggle(name, on) { drawer.toggled[name] = !!on; } },
-    querySelector(sel) {
-      if (sel === '.td-side-drawer__body') return body;
-      if (sel === '[data-td-side-drawer="collapse"]') return toggle;
-      return null;
-    },
-  };
-  const toggle = {
-    attrs: {},
-    closest(sel) {
-      if (sel === '[data-td-side-drawer="collapse"]') return toggle;
-      if (sel === '.hnp-plan-layout') return layout;
-      if (sel === '.td-side-drawer') return drawer;
-      return null;
-    },
-    setAttribute(k, v) { toggle.attrs[k] = String(v); },
-  };
-  slot.clickHandler({ target: toggle });
-  t.assert(first.win.localStorage.getItem('td_hnp_plan_collapsed') === 'closed',
-    'a press writes the folded choice to its own key (got '
-      + JSON.stringify(first.win.localStorage.getItem('td_hnp_plan_collapsed')) + ')');
-  t.assert(layout.toggled['td-side-drawer-layout--collapsed'] === true
-    && layout.toggled['td-side-drawer-layout--open'] === false
-    && drawer.toggled['td-side-drawer--collapsed'] === true
-    && body.attrs.hidden === '' && toggle.attrs['aria-expanded'] === 'false',
-    'and collapses the SideDrawer in place');
-  slot.clickHandler({ target: toggle });
-  t.assert(first.win.localStorage.getItem('td_hnp_plan_collapsed') === 'open',
-    'a second press records that the plan is open again');
-  t.assert(layout.toggled['td-side-drawer-layout--collapsed'] === false
-    && layout.toggled['td-side-drawer-layout--open'] === true
-    && drawer.toggled['td-side-drawer--collapsed'] === false
-    && body.attrs.hidden === undefined && toggle.attrs['aria-expanded'] === 'true',
-    'and expands it again');
+  t.assert(css.indexOf('.hnp-plan-layout--split{grid-template-columns:minmax(var(--td-side-drawer-width-min,340px),var(--td-side-drawer-width-max,460px)) minmax(0,1fr)}') !== -1,
+    'the split layout places the plan left and the picks right');
 });
 
 tester.group('the no-trip scenario card is a right SideDrawer with its own persisted fold', (t) => {
@@ -2767,13 +2677,13 @@ tester.group('the no-trip scenario card is a right SideDrawer with its own persi
   t.assert(html.indexOf('class="hnp-sim-layout') !== -1 && simAt !== -1 &&
     html.indexOf('td-side-drawer-main') < simAt,
     'the plan and picks are the main column and the scenario is the drawer');
-  t.assert((html.match(/data-td-side-drawer="collapse"/g) || []).length === 2,
-    'both the plan and the scenario drawers expose one fold control');
+  t.assert((html.match(/data-td-side-drawer="collapse"/g) || []).length === 1,
+    'only the scenario drawer exposes a fold control (plan is in the main canvas)');
 
   const css = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
   t.assert(css.indexOf('.hnp-sim-layout.td-side-drawer-layout--right.td-side-drawer-layout--open{grid-template-columns:minmax(0,1fr) minmax(var(--td-side-drawer-width-min,280px),var(--td-side-drawer-width-max,340px))}') !== -1 &&
     css.indexOf('.hnp-sim-layout.td-side-drawer-layout--right.td-side-drawer-layout--collapsed{grid-template-columns:minmax(0,1fr) var(--td-side-drawer-rail-width,54px)}') !== -1 &&
-    css.indexOf('.hnp-sim-layout .td-side-drawer{grid-column:2;grid-row:1;position:sticky;top:12px;') !== -1,
+    css.indexOf('.hnp-sim-layout > .td-side-drawer{grid-column:2;grid-row:1;position:sticky;top:12px;') !== -1,
     'the scenario drawer owns the right column and its rail');
 
   const closed = loadPanel({ storage: { td_hnp_sim_collapsed: 'closed' }, bridges: bridged }).api.getContent();
