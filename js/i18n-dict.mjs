@@ -8257,7 +8257,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.noFull': 'Full version not available',
 
     // Phase 169 PR-N — Stats panel i18n keys (en)
-    'panel.stats.title': 'Lifetime Stats',
+    'panel.stats.title': 'Your Stats',
     'panel.stats.openFullAch': 'Open Achievements',
     'panel.stats.searchAch': 'Search achievements\u2026',
     'panel.stats.unlockedOnly': 'Unlocked Only',
@@ -22174,7 +22174,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.noFull': 'Versión completa no disponible',
 
     // Phase 169 PR-N — Stats panel i18n keys (es)
-    'panel.stats.title': 'Estadísticas de por vida',
+    'panel.stats.title': 'Tus Estadísticas',
     'panel.stats.openFullAch': 'Abrir Logros',
     'panel.stats.searchAch': 'Buscar logros\u2026',
     'panel.stats.unlockedOnly': 'Solo desbloqueados',
