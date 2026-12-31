@@ -276,7 +276,7 @@ console.log('\n\n── §6.3a: the documented build/dev/lint loop matches the r
   // The generated-artifact split: public/ ignored, the named files tracked.
   ok(/^public\/\*/m.test(fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8')),
     'public/* really is gitignored, as documented');
-  ['scripts/public-freshness-manifest.json', 'proposal/styles/theme.css',
+  ['scripts/public-freshness-manifest.json', 'src/styles/theme.css',
     'src/styles/Styles.html'].forEach((f) => {
     ok(fs.existsSync(path.join(ROOT, f)), 'tracked-but-generated file exists: ' + f);
   });
