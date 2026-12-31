@@ -214,7 +214,7 @@
    like the two glyphs — spanning both rows centred it on the card instead, and
    the taller the facts line the further it drifted below the emoji beside it.
    The label still fills row 1, so its hit area is the row's full height. */
-.hnp-idea-pick{grid-column:1;grid-row:1 / span 2;align-self:center;display:grid;place-items:center;flex:0 0 auto;width:30px;min-height:34px;margin:0;cursor:pointer}
+.hnp-idea-pick{position:absolute;left:6px;top:6px;z-index:2;display:grid;place-items:center;width:28px;min-height:28px;margin:0;cursor:pointer}
 .hnp-idea-pick input[type="checkbox"]{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent,#06b6d4)}
 .hnp-idea-pick input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:3px}
 /* The checkbox is BATCH-SELECT chrome, not row identity. Six visible empty boxes
@@ -232,8 +232,8 @@
 @media (prefers-reduced-motion:reduce){.hnp-idea-pick{transition:none}}
 /* Meal icon + pantry cart badge sit between the checkbox and the name, as one
    left-aligned group. Same vertical centre as the row. */
-.hnp-idea-ico{grid-column:2;grid-row:1 / span 2;align-self:center;font-size:15px;line-height:1;flex-shrink:0}
-.hnp-idea-cart{position:relative;margin:0;border:0;background:transparent;font:inherit;cursor:pointer;grid-column:3;grid-row:1 / span 2;align-self:center;font-size:11px;line-height:1;opacity:.45;color:var(--text-tertiary,#64748b);
+.hnp-idea-ico{grid-column:1;grid-row:1 / span 2;align-self:center;font-size:15px;line-height:1;flex-shrink:0}
+.hnp-idea-cart{position:relative;margin:0;border:0;background:transparent;font:inherit;cursor:pointer;grid-column:2;grid-row:1 / span 2;align-self:center;font-size:11px;line-height:1;opacity:.45;color:var(--text-tertiary,#64748b);
   /* Side inset so the cart is not pinned flush against the meal icon on its
      left and the meal name on its right: the row's grid gap is 1px, and the
      glyph sat directly on the column edges (user request: "add some left and
@@ -249,7 +249,7 @@
    the padded box: 0 keeps the badge on the GLYPH's corner exactly where the
    unpadded box put it at -4px. (.hnp-row-ready has no padding and keeps -4px.) */
 .hnp-idea-cart.is-ready::after{right:0}
-.hnp-idea-main{grid-column:4;grid-row:1;display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:20px;align-self:center;padding:0;text-align:left;border:0;border-radius:0;background:transparent;color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0}
+.hnp-idea-main{grid-column:3;grid-row:1;display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:20px;align-self:center;padding:0;text-align:left;border:0;border-radius:0;background:transparent;color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0}
 
 /* Two sibling buttons, never nested: the row SELECTS the meal into the details
    pane, the ＋ quick-adds it to this trip. *//* The row is TWO lines INSIDE one container (`hnp-idea-row`): the controls and
@@ -276,14 +276,14 @@
 /* No trailing inset (user request 2026-12-07: "remove the right gap" of the
    row's ⋯ button): the last column is the kebab, so the row's right padding was
    empty space between it and the border. */
-.hnp-idea-row{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto;grid-template-rows:auto auto;align-items:center;gap:1px;min-width:0;padding:2px 0 2px 8px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
+.hnp-idea-row{position:relative;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;grid-template-rows:auto auto;align-items:center;gap:1px;min-width:0;padding:2px 0 2px 8px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
 .hnp-idea-row:hover{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.35)}
 .hnp-idea-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-idea.is-selected .hnp-idea-row{border-color:rgba(56,189,248,.65);background:rgba(56,189,248,.14)}
 /* A BATCH-SELECTED row (its checkbox) reads in the selection violet, so it is
    distinguishable from the row the details pane is showing. */
 .hnp-idea.is-pick-checked .hnp-idea-row{border-color:rgba(167,139,250,.55);background:rgba(167,139,250,.08)}
-.hnp-idea-add{grid-column:5;grid-row:1 / span 2;align-self:center;width:40px;height:26px;min-height:26px;flex-shrink:0;display:grid;place-items:center;border-radius:8px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#bae6fd;font:700 12px/1 Inter,system-ui,sans-serif;cursor:pointer;margin:0 6px 0 0;padding:0;transition:background .15s ease,border-color .15s ease}
+.hnp-idea-add{grid-column:4;grid-row:1 / span 2;align-self:center;width:40px;height:26px;min-height:26px;flex-shrink:0;display:grid;place-items:center;border-radius:8px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#bae6fd;font:700 12px/1 Inter,system-ui,sans-serif;cursor:pointer;margin:0 6px 0 0;padding:0;transition:background .15s ease,border-color .15s ease}
 .hnp-idea-add:hover{background:rgba(56,189,248,.2);border-color:rgba(56,189,248,.55)}
 .hnp-idea-add:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-idea-star{margin-right:4px;color:#fbbf24;font-size:10px}
@@ -297,7 +297,7 @@
    right edge (the old `nowrap` + `overflow:hidden` silently swallowed the fit
    verdict and the pantry answer on a phone). The row grows in height; the
    controls beside it stay centred because they span both grid lines. */
-.hnp-idea-meta{grid-column:4;grid-row:2;display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;min-width:0;font-size:9.5px;line-height:1.15;font-weight:700;color:var(--text-tertiary,#64748b)}
+.hnp-idea-meta{grid-column:3;grid-row:2;display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;min-width:0;font-size:9.5px;line-height:1.15;font-weight:700;color:var(--text-tertiary,#64748b)}
 /* The facts line is ALSO a door into the meal's detail pane (user request: the
    kcal/servings line should open the same detail view as the row's name button).
    It is a transparent hit area layered on top of the pills, sized to clear the
@@ -312,7 +312,7 @@
    a div with `role="button"` — and being later in the sheet it overrode the meta
    line's size, weight and tertiary colour, so the kcal/servings line rendered as
    plain body text (user report: "the kcal labels don't have style"). */
-.hnp-idea-cta{grid-column:4 / 5;grid-row:2;align-self:stretch;display:flex;align-items:center;gap:3px 5px;min-width:0;cursor:pointer;padding:2px 4px;border:0;background:transparent;border-radius:6px}
+.hnp-idea-cta{grid-column:3 / 4;grid-row:2;align-self:stretch;display:flex;align-items:center;gap:3px 5px;min-width:0;cursor:pointer;padding:2px 4px;border:0;background:transparent;border-radius:6px}
 .hnp-idea-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
 .hnp-idea-cta *{pointer-events:none}
 .hnp-idea-pantry{position:relative;z-index:1}
@@ -377,7 +377,7 @@
    narrower: the row is name + meta + fit + two 40px controls, and at 320px every
    pixel of the name is worth having. */
 .hnp-idea-more .hnp-more-toggle{min-width:30px;height:26px;min-height:26px;padding:0;margin-right:4px}
-.hnp-idea-more{grid-column:6;grid-row:1 / span 2;align-self:stretch;align-items:center;height:100%;min-height:34px}
+.hnp-idea-more{grid-column:5;grid-row:1 / span 2;align-self:stretch;align-items:center;height:100%;min-height:34px}
 /* Rows open their menu DOWNWARD: the row menu has the whole card below it,
    while the details pane's footer menu (which this shares) has nothing. */
 .hnp-idea .hnp-more-list{top:calc(100% + 6px);bottom:auto;min-width:180px}
