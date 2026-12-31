@@ -3876,7 +3876,7 @@ function _maybeShowFirstTripProUpsell() {
     var body = t('dashboard.upsell.firstTrip.body', 'Switch to Advanced to unlock more tools. You choose which plugins to turn on.');
     var cta = t('dashboard.upsell.firstTrip.cta', 'Change to ADVANCED');
     var later = t('dashboard.upsell.firstTrip.later', 'Maybe later');
-    var _proBadge = '<span style="display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;background:rgba(167,139,250,0.18);border:1px solid rgba(167,139,250,0.45);color:#c4b5fd;font-weight:800;font-size:11px;letter-spacing:0.04em;vertical-align:baseline;">PRO</span>';
+    var _proBadge = '<span style="display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;background:rgba(167,139,250,0.18);border:1px solid rgba(167,139,250,0.45);color:#c4b5fd;font-weight:800;font-size:11px;letter-spacing:0.04em;vertical-align:baseline;">ADV</span>';
     var _safeBody = String(body).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\bPRO\b/g, _proBadge).replace(/\bPro\b/g, _proBadge);
     var bodyHtml = '<p style="margin:0;line-height:1.6;color:var(--text-secondary,#94a3b8);font-size:13px;">' + _safeBody + '</p>';
 

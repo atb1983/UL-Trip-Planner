@@ -254,11 +254,11 @@
   // `td_gop_pack` keys get.
 
   // ── Full Matrix row sort (table view) ──
-  // Temperature bands: 'asc' = coldest first (canonical default), 'desc' =
-  // warmest first. Activities within each band: 'order' = canonical default,
+  // Temperature bands: 'asc' = coldest first, 'desc' = warmest first (default
+  // for new users). Activities within each band: 'order' = canonical default,
   // 'asc' = A–Z, 'desc' = Z–A. Only the Full Matrix (table) view consumes
   // these; compact/kit views keep their own canonical order.
-  var _sortTempDir = 'asc';   // 'asc' | 'desc'
+  var _sortTempDir = 'desc';  // 'asc' | 'desc'
   var _sortActDir = 'order';  // 'order' | 'asc' | 'desc'
 
   // ═══ Persistence keys ═══════════════════════════════════════════════════
