@@ -83,9 +83,9 @@
   // Back-compat alias (existing widget body/header/modal still reference this name).
   var _sptCoffeeSvg = _sptHeartSvg;
   var SUPPORT_MINI = '<div class="widget-mini-preview">'
-    + '<span style="font-size:15px;display:inline-flex;align-items:center;color:#fb7185;" aria-hidden="true">' + _sptHeartSvg + '</span>'
-    + '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" data-i18n="dashboard.widget.support.title">Enjoying Trip Dialed?</span>'
-    + '<a class="ul-cta ul-cta--ghost ul-cta--sm" href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:4px;color:var(--warning,#f59e0b);">' + _sptMugSvg + '<span data-i18n="dashboard.widget.support.cta">Buy a Coffee</span></a>'
+    + '<span style="font-size:14px;display:inline-flex;align-items:center;color:var(--text-tertiary,#94a3b8);" aria-hidden="true">' + _sptHeartSvg + '</span>'
+    + '<span style="font-size:11px;font-weight:600;color:var(--text-secondary,#cbd5e1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" data-i18n="dashboard.widget.support.title">Enjoying Trip Dialed?</span>'
+    + '<a class="ul-cta ul-cta--ghost ul-cta--sm" href="https://www.buymeacoffee.com/atb1983" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:4px;color:var(--text-secondary,#94a3b8);">' + _sptMugSvg + '<span data-i18n="dashboard.widget.support.cta">Buy a Coffee</span></a>'
     + '</div>';
 
   var TEMPLATE = (function () {
