@@ -1021,7 +1021,6 @@ function minimalI18nDict() {
     'designer.where.dest.edit': { en: 'Edit end point', es: 'Editar punto final' },
     'designer.where.dest.clear': { en: 'Clear end point', es: 'Borrar punto final' },
     'designer.where.dest.cleared': { en: 'End point cleared', es: 'Punto final borrado' },
-    'designer.presets.startHere': { en: 'Start here', es: 'Empieza aquí' },
     'designer.presets.title': { en: 'Quick Trip Presets', es: 'Preajustes rápidos' },
     'designer.presets.notSet': { en: '— Not set', es: '— Sin definir' },
     'designer.where.dest.empty': { en: 'Add end point (optional)', es: 'Añadir punto final (opcional)' },
@@ -1937,7 +1936,7 @@ async function runTests() {
   // Logger instead of vanishing, the '👇 Start here' gate badge pauses its
   // auto-dismiss while the user is engaged, and a denied/failed GPS read says
   // so instead of leaving an empty start point unexplained.
-  await tester.group('PR-19 seams: listener errors logged, gate hint pauses, GPS failure announced', async (t) => {
+  await tester.group('PR-19 seams: listener errors logged and GPS failure announced', async (t) => {
     // (a) The state store's emitter: one bad subscriber must not abort the
     //     others, and must not be swallowed silently.
     const sbStore = buildSandbox();
@@ -1962,38 +1961,6 @@ async function runTests() {
     store.set('destination', 'Whitney Portal');
     t.assert(goodCalls === 2,
       'without a Logger the store still emits to every listener (got ' + goodCalls + ')');
-
-    // (b) Gate badge: hover and focus pause the auto-dismiss timer; leaving
-    //     re-arms it without counting as another show (the cap is per arm).
-    const sbGate = buildSandbox();
-    runDesigner(sbGate);
-    sbGate.sandbox.window.globalMountTripDesignerView(sbGate.canvas);
-    await new Promise(function (r) { setTimeout(r, 10); });
-    const hintNode = sbGate.canvas.querySelector('#td-gate-hint');
-    const bannerNode = sbGate.canvas.querySelector('#td-presets-banner');
-    t.assert(hintNode && hintNode._clickHandlers.mouseenter &&
-      hintNode._clickHandlers.focusin &&
-      bannerNode && bannerNode._clickHandlers.mouseenter && bannerNode._clickHandlers.focusin,
-      'the gate badge wires hover/focus pause listeners on the hint and the banner');
-    t.assert(sbGate.canvas._tdGateHintTimer !== null,
-      'a fresh arm starts with the dismiss timer running');
-    (hintNode._clickHandlers.mouseenter || []).forEach(function (fn) { fn({}); });
-    t.assert(sbGate.canvas._tdGateHintTimer === null,
-      'hovering the badge disarms the auto-dismiss timer (it cannot hide under the cursor)');
-    (hintNode._clickHandlers.mouseleave || []).forEach(function (fn) { fn({}); });
-    t.assert(sbGate.canvas._tdGateHintTimer !== null,
-      'leaving re-arms the timer for a still-live badge');
-    t.assert(sbGate.win.localStorage.getItem('td_designer_gate_hint_shown') === '1',
-      'a paused read is not another show (got ' +
-        sbGate.win.localStorage.getItem('td_designer_gate_hint_shown') + ')');
-    // A badge that is already gone must not come back when focus leaves.
-    (bannerNode._clickHandlers.focusin || []).forEach(function (fn) { fn({}); });
-    clearTimeout(sbGate.canvas._tdGateHintTimer);
-    sbGate.canvas._tdGateHintTimer = null;
-    hintNode.classList.add('td-gate-hint-out');
-    (bannerNode._clickHandlers.focusout || []).forEach(function (fn) { fn({}); });
-    t.assert(sbGate.canvas._tdGateHintTimer === null,
-      'a dismissed (or retired) badge is not resurrected by focus leaving');
 
     // (c) GPS: the failure handler exists, and a denial/unavailable answer is
     //     announced with the manual path instead of leaving the field blank

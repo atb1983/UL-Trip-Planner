@@ -82,12 +82,7 @@ globalThis.PRESETS_BANNER_TEMPLATE = `
 <section class="presets-banner" aria-label="Quick trip presets" data-i18n-aria-label="designer.presets.label" id="td-presets-banner">
   <div class="presets-banner-h" id="td-presets-toggle" role="button" tabindex="0" aria-expanded="true" aria-label="Toggle quick presets" data-i18n-aria-label="designer.presets.toggleAria">
     <span class="presets-banner-title"><span class="presets-banner-ico" aria-hidden="true">⚡</span> <span data-i18n="designer.presets.title">Quick Trip Presets</span></span>
-    <!-- Starting-point gate hint: an OVERLAY that floats above the
-         banner (CSS positions it absolutely over the title) while the
-         banner is the ACTIVE gate — fresh plan / after Reset. Bigger than
-         a header pill, bounces, and auto-dismisses after a few seconds.
-         aria-hidden: decorative; the banner header is the toggle. -->
-    <span class="td-gate-hint" id="td-gate-hint" aria-hidden="true">👇 <span data-i18n="designer.presets.startHere">Start here</span></span>
+
     <span class="td-preset-picked" id="td-preset-picked" hidden></span>
     <span class="td-preset-notset" id="td-preset-notset" data-i18n="designer.presets.notSet" hidden>— Not set</span>
     <button type="button" class="td-presets-config-btn" id="td-presets-config" aria-label="Idea settings" title="Idea settings" data-i18n-aria-label="designer.presets.configAria" data-i18n-title="designer.presets.configAria"><span class="td-presets-config-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></span></button>
@@ -110,7 +105,6 @@ globalThis.PRESETS_BANNER_TEMPLATE = `
     </section>
     `;
 globalThis.TD_PRESETS_FLASH_MS = 3600;
-globalThis.TD_GATE_HINT_DISMISS_MS = 4800;
 globalThis.TD_PRESETS_ENTRY_FLASH_DELAY_MS = 450;
 globalThis.WHERE_TEMPLATE = `
   <section class="td-form-section collapsed" role="region" aria-labelledby="td-where-title" id="td-sec-where">

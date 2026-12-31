@@ -813,9 +813,6 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
         canvasEl._tdEntryFlashTimer = null;
         tdFlashPresetsBanner(canvasEl, { scroll: false });
       }, flashDelay);
-      // The '👇 Start here' overlay floats above the banner while the gate
-      // is active; auto-dismiss it after a few seconds (Reset re-arms).
-      tdArmGateHintDismiss(canvasEl);
     }
 
     // Last-preset auto-restore removed (user request): the designer always
@@ -895,18 +892,6 @@ globalThis.globalUnmountTripDesignerView = function globalUnmountTripDesignerVie
   if (canvasEl._tdEntryFlashTimer) {
     try { clearTimeout(canvasEl._tdEntryFlashTimer); } catch (_) {}
     canvasEl._tdEntryFlashTimer = null;
-  }
-  // Clear the pending gate-hint auto-dismiss timer — a stray dismissal
-  // must never fire against a torn-down view (or a different one).
-  if (canvasEl._tdGateHintTimer) {
-    try { clearTimeout(canvasEl._tdGateHintTimer); } catch (_) {}
-    canvasEl._tdGateHintTimer = null;
-  }
-  // Release the gate hint's hover/focus pause listeners — they close over the
-  // torn-down canvas's nodes (same reason the timer above is cleared).
-  if (canvasEl._tdGateHintUnwire) {
-    try { canvasEl._tdGateHintUnwire(); } catch (_) {}
-    canvasEl._tdGateHintUnwire = null;
   }
   // Clear pending section-toggle settle timers — a stray scroll restore
   // must never fire against a torn-down view (or a different one).

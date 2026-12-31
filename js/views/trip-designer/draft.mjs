@@ -485,9 +485,6 @@ globalThis.resetDraft = function resetDraft(canvasEl) {
   // Blank-slate reset lands back at the top of the designer with the
   // Quick Presets banner pulsing so the user sees the next action.
   tdFlashPresetsBanner(canvasEl);
-  // Re-show + re-arm the '👇 Start here' overlay — Reset returns to the
-  // starting-point gate (A), so the hint re-explains where to begin.
-  tdArmGateHintDismiss(canvasEl);
   var st = typeof tdGetState === 'function' ? tdGetState() : null;
   if (st && typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, st);
   if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
