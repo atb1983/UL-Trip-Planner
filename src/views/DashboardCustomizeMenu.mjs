@@ -623,7 +623,12 @@
     if (!grids.focus || !grids.sec) return false;
 
     var stale = document.getElementById(MENU_ID);
-    if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+    if (stale) {
+      if (typeof stale._dismiss === 'function') stale._dismiss();
+      else if (stale.parentNode) stale.parentNode.removeChild(stale);
+      // Toggle: tapping the anchor again closes the open menu.
+      return true;
+    }
 
     var menu = _buildMenu(opts);
     document.body.appendChild(menu);

@@ -2572,6 +2572,21 @@ function globalUpdateCanvasTools() {
     toolsBar.dataset.dwFilterWired = 'true';
     toolsBar.addEventListener('click', function (ev) {
       var t = ev.target;
+      // If the customize overflow menu is open, tapping anywhere in the
+      // canvas-tools bar (except the customize button, which toggles itself)
+      // closes it instead of triggering filters.
+      var menu = (typeof document !== 'undefined') ? document.getElementById('dw-customize-menu') : null;
+      if (menu) {
+        var custBtn = document.getElementById('dashboard-btn-customize');
+        var onCustBtn = custBtn && (t === custBtn || (custBtn.contains && custBtn.contains(t)));
+        if (!onCustBtn) {
+          if (typeof menu._dismiss === 'function') menu._dismiss();
+          else if (menu.parentNode) menu.parentNode.removeChild(menu);
+          ev.preventDefault();
+          ev.stopPropagation();
+          return;
+        }
+      }
       // Resolve the pill even when the click lands on its label/count spans
       // (the [data-i18n] label and .cat-count are siblings inside the
       // button). Without closest(), a click on the label text silently did
