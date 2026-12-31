@@ -4,13 +4,13 @@
     "public/ApiKeyManager.js": {
       "kind": "mirror",
       "fix": "npm run build",
-      "dest": "ae37746580588bb2",
+      "dest": null,
       "inputs": {}
     },
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "cee013de341412e5",
+      "dest": "0e1ee2580d319e0c",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -48,7 +48,7 @@
         "src/components/PillPicker.mjs": "3b92e3b9cd1efa81",
         "src/components/PluginCatalog.generated.html": "e819883ccdecccb4",
         "src/components/PluginsManager.html": "527935864b20f241",
-        "src/components/PreferencesPanel.html": "e87228f854c9a10c",
+        "src/components/PreferencesPanel.html": "adb2eea35fc34722",
         "src/components/PrepSteps.mjs": "003d264c8f6def6f",
         "src/components/RecentLocations.html": "a7ddb48dc5189c37",
         "src/components/SetLocationPicker.css": "a3bbb6764dd10385",
@@ -78,15 +78,15 @@
         "src/components/gearLibraryStore.js": "d4349aa2b8eca212",
         "src/components/gearValidator.js": "432a3dc3f71e654f",
         "src/components/inspirationWidget.js": "68d64372f71e9652",
-        "src/components/mapLeaflet.js": "17de7c46e48e0dae",
-        "src/controllers/DashboardController.html": "cf0cd8cd27dbc533",
+        "src/components/mapLeaflet.js": "046e81e785c240b7",
+        "src/controllers/DashboardController.html": "32e71e38eb4c995c",
         "src/controllers/ModalsController.html": "efa8cdf34423c7d9",
         "src/controllers/NavigationController.html": "ad1fb767de2d6963",
         "src/controllers/QuickEditorsController.html": "9faa4b8bf141e620",
         "src/controllers/SystemController.html": "a1d203743c9ae9f9",
-        "src/onboarding/Onboarding_Handler.html": "442c60179c4c6f3b",
+        "src/onboarding/Onboarding_Handler.html": "df82ce5353d57c98",
         "src/onboarding/Onboarding_Shell.html": "6bcb4b1e409cf8a2",
-        "src/onboarding/Onboarding_Welcome.html": "190dc45117cd8455",
+        "src/onboarding/Onboarding_Welcome.html": "6f6f061fba77f6f4",
         "src/panels/AchievementsPanel.mjs": "3acc99e12302bc55",
         "src/panels/ActivitiesConfigPanel.css": "2616114df2b270b6",
         "src/panels/ActivitiesConfigPanel.mjs": "dc432d98306b1af9",
@@ -138,7 +138,7 @@
         "src/panels/PreferencesPanel.css": "f9f1bf4b02e133b1",
         "src/panels/PreferencesPanel.mjs": "4f31ed7218c92164",
         "src/panels/ProfilePanel.css": "64887f28c6a0e033",
-        "src/panels/ProfilePanel.mjs": "7aa7231e6b62052d",
+        "src/panels/ProfilePanel.mjs": "342ee5bfda0908fc",
         "src/panels/RightConfigPanel.css": "8938bb5bb93a4d72",
         "src/panels/SavedRoutesPanel.css": "867d4b3c4f3da2a6",
         "src/panels/SetLocationPanel.mjs": "2b7523e99123cc0f",
@@ -156,7 +156,7 @@
         "src/panels/WeatherConfigPanel.css": "ae14773242df30ca",
         "src/panels/WeatherConfigPanel.mjs": "6e2572889753d4a3",
         "src/panels/WidgetPanel.css": "69cb29447a7fad91",
-        "src/panels/WidgetPanel.mjs": "8b306a25cea7a44c",
+        "src/panels/WidgetPanel.mjs": "580db9e08704efa2",
         "src/panels/_shared-panel.mjs": "d1ef3a281b3c9c7a",
         "src/presenters/PluginsPresenter.js": "78bc19dc3387760a",
         "src/repositories/AchievementRepository.mjs": "be5d7553bc68b52f",
@@ -235,12 +235,12 @@
         "src/utils/UiKit.html": "979dbab397847a80",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "a7fc8cff8b38b27e",
+        "src/utils/ver.html": "d9d42f9655d41b6c",
         "src/views/ActiveTripView.html": "deb7791e9f0624d1",
         "src/views/ActiveTripView.mjs": "49b16c7d05658296",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
-        "src/views/DashboardView.html": "2a19d69348c3b92e",
-        "src/views/DashboardView.mjs": "2717c67699d5ea44",
+        "src/views/DashboardView.html": "e14c7564995de482",
+        "src/views/DashboardView.mjs": "61cfce8ce58c6cb5",
         "src/views/EnvironmentView.html": "dbb643fa5ac1012a",
         "src/views/JournalView.html": "0ff491c7e691fe70",
         "src/views/PackingView.html": "441112ead5402d17",
@@ -252,15 +252,15 @@
         "src/widgets/ids.mjs": "1f045705ed5ea08a",
         "src/widgets/widget-catalogue.mjs": "1da9724569dd724e",
         "src/widgets/widget-persistence.mjs": "2f080a121707302c",
-        "src/widgets/widget-renderer.mjs": "28f1f2f5bdfac243"
+        "src/widgets/widget-renderer.mjs": "e9a665e47e1159ce"
       }
     },
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "5934080103297226",
+      "dest": "599f7a0812ab38b4",
       "inputs": {
-        "src/views/Landing.html": "91c1be946f0b51f1"
+        "src/views/Landing.html": "97099b721d187605"
       }
     },
     "public/modals.html": {
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "c6928a8a0b1b89e8",
+      "dest": "bbe1476be19a5d79",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"
