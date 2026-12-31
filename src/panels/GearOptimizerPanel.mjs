@@ -58,9 +58,9 @@
   // ═══ Module state ═══════════════════════════════════════════════════════
   var _activeCat = 'Clothing';     // canonical category key (Taxonomy order)
   var _compactAll = false;         // Compact Spans only: show every category
-  var _activeAct = 'all';          // 'all' | activity key
-  var _viewMode = 'compact';       // 'table' | 'compact' (compact is the default landing view)
-  var _mode = 'manual';            // 'manual' | 'recommended' | 'ultralight'
+  var _activeAct = 'hiking';       // 'all' | activity key (hiking is the default landing activity)
+  var _viewMode = 'table';         // 'table' | 'compact' (table is the default landing view)
+  var _mode = 'recommended';       // 'manual' | 'recommended' | 'ultralight'
   var _searchQ = '';
   var _expandedCells = {};         // matrix cell keys the user expanded past +N
   var _matrixCtx = [];             // { layer, tempKey, actKey, cellKey } per add-button
@@ -287,12 +287,12 @@
         else if (t === 'clothing') _activeCat = 'Clothing';
       }
       // THE STORE OWNS THE FILTER, MEMORY DOES NOT. A mount that finds no
-      // stored activity starts at All Activities instead of inheriting whatever
-      // the last mount left in module state: one surface's filter used to follow
+      // stored activity starts at Hiking instead of inheriting whatever the
+      // last mount left in module state: one surface's filter used to follow
       // the reader into the next mount (and into every later one in a test run),
       // which reads as a category that quietly hides rows.
       var a = ls.getItem(STORAGE_PREFIX + 'act');
-      _activeAct = a || 'all';
+      _activeAct = a || 'hiking';
       var m = ls.getItem(STORAGE_PREFIX + 'mode');
       if (m === 'manual' || m === 'recommended' || m === 'ultralight') _mode = m;
       // The simulator defaults ON (collapsed) — see the state declarations.

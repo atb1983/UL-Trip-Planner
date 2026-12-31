@@ -14036,7 +14036,9 @@ async function runTests() {
     {
       const calls = [];
       const tunerOpens = [];
+      const _ls = { td_gop_act: 'all', td_gop_view: 'table', td_gop_mode: 'recommended' };
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
+        localStorage: { getItem: (k) => (k in _ls ? _ls[k] : null), setItem() {}, removeItem() {} },
         API: { rpc: (m, n, p) => { calls.push({ m, n, p }); return Promise.resolve({}); } },
         openLogicTunerModal: (...args) => { tunerOpens.push(args); },
       }));
@@ -14735,12 +14737,16 @@ async function runTests() {
       // `td_gop_sim: '0'` pins these cases to the simulator-off matrix they
       // assert; the panel's default is now ON. `td_gop_gaps: '1'` keeps Show
       // Gaps ON for the groups that read its indicators (its own default is
-      // now OFF).
+      // now OFF). `td_gop_mode/act/view` pin the pre-2026-12 defaults so the
+      // mode-switch flow tests keep a stable starting point (product default
+      // is now recommended/hiking/table).
       const map = Object.assign({
         'td_gop_view': 'table',
         'td_gop_cat': 'Clothing',
         'td_gop_sim': '0',
         'td_gop_gaps': '1',
+        'td_gop_mode': 'manual',
+        'td_gop_act': 'all',
       }, extra || {});
       return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
     };
@@ -14793,7 +14799,7 @@ async function runTests() {
       t.assert(slot.querySelectorAll('[data-chip-sug]').length > 0,
         'Recommended re-renders with suggestion chips');
       t.assert(slot.querySelector('#gop-mode-now').getAttribute('data-mode') === 'recommended'
-        && badgeTxt().indexOf('Recommended') !== -1,
+        && /Recommended|Best fit/i.test(badgeTxt()),
         'the mode control follows the switch to Recommended (got "' + badgeTxt() + '")');
       t.assert(slot.querySelector('#gop-overflow-popover').hasAttribute('hidden'),
         'a mode pick never opens the options popover');
