@@ -14991,6 +14991,10 @@
       _simFolded = _writePref('simFold', 'closed') === 'closed';
       refresh();
     };
+    if (slotEl.__hnpSimOver) slotEl.removeEventListener('mouseover', slotEl.__hnpSimOver);
+    if (slotEl.__hnpSimOut) slotEl.removeEventListener('mouseout', slotEl.__hnpSimOut);
+    slotEl.__hnpSimOver = onSimOver;
+    slotEl.__hnpSimOut = onSimOut;
     slotEl.addEventListener('mouseover', onSimOver);
     slotEl.addEventListener('mouseout', onSimOut);
     // The simulator's picker is dismissed like a dialog, and a click OUTSIDE
@@ -15060,6 +15064,10 @@
       slotEl.removeEventListener('change', onChange);
       slotEl.removeEventListener('input', onInput);
       slotEl.removeEventListener('keydown', onKey);
+      if (slotEl.__hnpSimOver) slotEl.removeEventListener('mouseover', slotEl.__hnpSimOver);
+      if (slotEl.__hnpSimOut) slotEl.removeEventListener('mouseout', slotEl.__hnpSimOut);
+      slotEl.__hnpSimOver = null;
+      slotEl.__hnpSimOut = null;
       if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
         document.removeEventListener('click', onDocClick);
       }
