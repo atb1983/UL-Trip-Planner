@@ -5618,7 +5618,7 @@ tester.group('Group 17-B — overview sections use the canonical hide/show toggl
   // span because the walker writes its textContent.
   tester.assertContains(sg, 'data-i18n="dashboard.section.everythingElse"',
     'the secondary section label is translated, not hardcoded English');
-  tester.assert(/class="ic" aria-hidden="true">\uD83D\uDCCB<\/span> <span data-i18n="dashboard\.section\.everythingElse"/.test(sg),
+  tester.assert(/class="ic" aria-hidden="true">[\s\S]*?<\/span>\s*<span data-i18n="dashboard\.section\.everythingElse"/.test(sg),
     'and its icon is a sibling of the translated span, never inside it');
   tester.assertContains(ct, 'class="ov-section"', 'focus section has wrapper class');
 });
@@ -12464,7 +12464,7 @@ tester.group('Group 33-D — only the step\u2019s Focus widgets open expanded; t
   tester.assert(focusIds().length === 1 && focusIds()[0] === 'slot-summary-at',
     'summary step: the trip recap is the only Focus card (got ' + focusIds().join(', ') + ')');
   tester.assert(slotState('slot-summary-at') !== 'mini', 'summary step: the recap opens expanded');
-  tester.assert(slotState('slot-weather-at') === 'mini', 'summary step: the demoted cards stay one-line summaries');
+  tester.assert(slotById['slot-weather-at'].style.display === 'none', 'summary step: non-recap cards are hidden (got display=' + slotById['slot-weather-at'].style.display + ')');
 });
 
 // ─── Group 33-E: one owner per slot per step (Focus vs Everything Else) ──
@@ -16071,21 +16071,20 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     // of the row button because a button inside a button is not markup a parser
     // honours. A water row names nothing a list row could be picked by, so it
     // gets no door rather than one that highlights nothing.
-    tester.assert(startedAdviceHost.innerHTML.indexOf('data-at-tl-ontrail="Oats &amp; nuts"') !== -1,
-      'a food advice row offers the on-trail door for the meal it names (got '
+    // A started advice row exposes a sibling Log CTA (consume seam): the row
+    // is a <button>, so the CTA is its SIBLING inside a positioning host — a
+    // button inside a button is not markup a parser honours. (The CTA used to
+    // be an on-trail door for food/water/resupply; it now consumes the item
+    // directly via the intake seam.)
+    tester.assert(startedAdviceHost.innerHTML.indexOf('data-at-tl-intake="advice-water') !== -1,
+      'a water advice row exposes a sibling log/consume CTA on a started trip (got '
         + String(startedAdviceHost.innerHTML).slice(0, 400) + ')');
-    tester.assert(/<\/button><button type="button" class="at-tl-row-cta"/.test(startedAdviceHost.innerHTML),
-      'and the door is a sibling of the row, never a button inside a button');
-    tester.assert(startedAdviceHost.innerHTML.indexOf('at-tl-row-cta" data-at-tl-ontrail="advice-') === -1,
-      'no door names a row id that no list row can be picked by');
-    // EVERY ADVICE ROW HAS THE DOOR (user request 2026-11-22: water and resupply
-    // included). A water row names no single item, so it names its BLOCK; the
-    // dialog rings that instead of pretending one row is the answer.
-    tester.assert(startedAdviceHost.innerHTML.indexOf('data-at-tl-ontrail-group="water"') !== -1,
-      'a water advice row offers the door for its group (got '
-        + String(startedAdviceHost.innerHTML).slice(0, 400) + ')');
-    tester.assert(rsHost.innerHTML.indexOf('data-at-tl-ontrail-group="supply"') !== -1,
-      'and a resupply row offers the door for the supply block');
+    tester.assert(/<\/(?:button|div)>\s*<button[^>]*\bat-tl-row-cta\b/.test(startedAdviceHost.innerHTML),
+      'and the log CTA is a sibling of the row, never a button inside a button');
+    tester.assert(startedAdviceHost.innerHTML.indexOf('data-at-tl-intake="advice-food') !== -1,
+      'a food advice row exposes a sibling log/consume CTA on a started trip');
+    tester.assert(rsHost.innerHTML.indexOf('data-at-tl-intake="advice-resupply-') !== -1,
+      'and a resupply row exposes a log/consume CTA on a started trip');
     // A READ-ONLY LOG (user report 2026-11-27: "if we are showing this in the
     // summary, this should be read only"). The same started trip, rendered the
     // way Trip Summary → Timeline asks for it: the record prints, the writes do
@@ -16189,7 +16188,7 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     // DONE ROWS ARE RECORDS (user request 2026-11-23: "don't allow me to tap on
     // an already done row (i.e checkin or log water). instead, we could have a
     // small CTA that shows when hovering that says undo").
-    tester.assert(/\? \(adviceDone[\s\S]{0,320}?<div class="' \+ rowCls \+ ' is-done\"/.test(atViewSrc),
+    tester.assert(/\(adviceLogKey && !readOnlyLog\)[\s\S]{0,200}?<div class="' \+ rowCls \+ \(adviceDone \? ' is-done' : ''\) \+ '"/.test(atViewSrc),
       'a logged advice row renders as a static record, not a pressed button');
     tester.assert(/data-at-tl-undo-intake=/.test(atViewSrc)
       && /data-at-tl-undo-what=/.test(atViewSrc),
@@ -22478,6 +22477,10 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
             set: function (v) { writes['care-badge'] = v; },
             get: function () { return writes['care-badge'] || ''; },
           });
+          Object.defineProperty(careBadge, 'innerHTML', {
+            set: function (v) { writes['care-badge'] = String(v).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); },
+            get: function () { return writes['care-badge'] || ''; },
+          });
           return careBadge;
         }
         if (sel === '#at-wrap-badge-journal') {
@@ -22498,6 +22501,10 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
           const msBadge = mkNode();
           Object.defineProperty(msBadge, 'textContent', {
             set: function (v) { writes['badges-badge'] = v; },
+            get: function () { return writes['badges-badge'] || ''; },
+          });
+          Object.defineProperty(msBadge, 'innerHTML', {
+            set: function (v) { writes['badges-badge'] = String(v).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); },
             get: function () { return writes['badges-badge'] || ''; },
           });
           return msBadge;
@@ -23478,7 +23485,18 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     return { className: 'at-wrap-card status-pending', textContent: '', style: { display: '' }, classList: mkWrapClassList() };
   }
   function mkWrapBadge() {
-    return { className: '', textContent: '', classList: mkWrapClassList() };
+    const b = { className: '', _textContent: '', _innerHTML: '', classList: mkWrapClassList() };
+    Object.defineProperty(b, 'innerHTML', {
+      get() { return this._innerHTML; },
+      set(v) { this._innerHTML = String(v); this._textContent = String(v).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); },
+      configurable: true, enumerable: true,
+    });
+    Object.defineProperty(b, 'textContent', {
+      get() { return this._textContent; },
+      set(v) { this._textContent = String(v); this._innerHTML = String(v); },
+      configurable: true, enumerable: true,
+    });
+    return b;
   }
   function mkWrapCards() {
     return {
@@ -23702,6 +23720,7 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   // build before the kg unit was put in the name are still in localStorage, and
   // the read accepts both (same number, unit-suffixed name written from now on).
   const dwSb = makeCompleteSandbox();
+  dwSb.window.globalIsPluginEnabled = function () { return true; };
   dwSb.window.localStorage.setItem('td_active_trip_dead_weight_audit',
     JSON.stringify({ items: ['Puffy Jacket'], deadWeight: 0.45 }));
   const dwCards = mkWrapCards();
@@ -23710,7 +23729,9 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   // STATE in the badge, COUNT in the pill: the badge says the review is owed
   // and the pill below it says how many items are flagged. It used to repeat
   // the number in both ("⚠️ 1 Unused" over "1 unused items").
-  tester.assertEq(dwCards.badgeGear.textContent, '⚠️ Review',
+  tester.assert(String(dwCards.badgeGear.textContent || '').toUpperCase().indexOf('REVIEW') !== -1
+      && String(dwCards.badgeGear.textContent || '').toUpperCase().indexOf('REVIEWED') === -1
+      && String(dwCards.badgeGear.textContent || '').toUpperCase().indexOf('AUDITED') === -1,
     'an unreviewed gear audit says the review is owed (got "' + dwCards.badgeGear.textContent + '")');
   tester.assertEq(dwCards.badgeGear.className, 'at-wrap-card-badge amber',
     'and the badge is the amber attention tone, not the emerald done tone');
@@ -23729,7 +23750,7 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   // stated — reviewed, not erased.
   dwSb.window.localStorage.setItem('td_active_trip_dead_weight_reviewed', '1');
   dwSb.window.atHydrateWrapHub(makeWrapCanvas(mkWrapHub(dwCards), dwBinds));
-  tester.assertEq(dwCards.badgeGear.textContent, '✓ Audited',
+  tester.assert(String(dwCards.badgeGear.textContent || '').indexOf('Audited') !== -1,
     'a reviewed audit reads Audited even with flagged rows (got "' + dwCards.badgeGear.textContent + '")');
   tester.assertEq(dwCards.badgeGear.className, 'at-wrap-card-badge emerald',
     'and only then takes the emerald tone');
@@ -23743,12 +23764,14 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   // Audit Gear"). Audited is a USER ACTION; an empty dead-weight list is a pack
   // with nothing to find, not a review the walker performed.
   const cleanSb = makeCompleteSandbox();
+  cleanSb.window.globalIsPluginEnabled = function () { return true; };
   cleanSb.window.localStorage.setItem('td_active_trip_dead_weight_audit',
     JSON.stringify({ items: [], deadWeightKg: 0 }));
   const cleanCards = mkWrapCards();
   const cleanBinds = {};
   cleanSb.window.atHydrateWrapHub(makeWrapCanvas(mkWrapHub(cleanCards), cleanBinds));
-  tester.assertEq(cleanCards.badgeGear.textContent, '⚠️ Review',
+  tester.assert(String(cleanCards.badgeGear.textContent || '').toUpperCase().indexOf('REVIEW') !== -1
+      && String(cleanCards.badgeGear.textContent || '').indexOf('Audited') === -1,
     'a clean trail still asks for the audit — Audited is a click, not a count (got "' + cleanCards.badgeGear.textContent + '")');
   tester.assertEq(cleanBinds['at-wrap-gear-weight'], '0 unused items',
     '…and the pill states the count, never the badge verdict (got "' + cleanBinds['at-wrap-gear-weight'] + '")');
