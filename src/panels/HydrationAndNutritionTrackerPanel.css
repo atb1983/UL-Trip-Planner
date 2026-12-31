@@ -1440,7 +1440,7 @@ button.hnp-chosen-warn.hnp-warn-cta{width:100%;justify-content:space-between;ali
   .hnp-body>.hnp-plan-layout{grid-column:1 / -1;grid-row:1;min-width:0}
   .hnp-body>.hnp-sim-layout{grid-column:1 / -1;grid-row:1;min-width:0}
   .hnp-plan-layout{display:grid;align-items:start;gap:10px}
-  .hnp-plan-layout--split{grid-template-columns:minmax(var(--td-side-drawer-width-min,340px),var(--td-side-drawer-width-max,460px)) minmax(0,1fr)}
+  .hnp-plan-layout--split{grid-template-columns:minmax(0,1.5fr) minmax(320px,420px)}
   .hnp-plan-layout--split > .hnp-card--plan{grid-column:1;grid-row:1;min-width:0;align-self:start}
   .hnp-plan-layout--split > .td-side-drawer-main{grid-column:2;grid-row:1;min-width:0}
   .hnp-plan-layout.td-side-drawer-layout--open{grid-template-columns:minmax(var(--td-side-drawer-width-min,340px),var(--td-side-drawer-width-max,460px)) minmax(0,1fr)}

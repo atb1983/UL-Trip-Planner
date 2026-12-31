@@ -2651,8 +2651,8 @@ tester.group('the plan card renders in the main canvas (no left drawer) beside t
   t.assert(planStart !== -1 && colStart !== -1 && planStart < colStart,
     'the plan card sits left of the picks column');
   const css = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
-  t.assert(css.indexOf('.hnp-plan-layout--split{grid-template-columns:minmax(var(--td-side-drawer-width-min,340px),var(--td-side-drawer-width-max,460px)) minmax(0,1fr)}') !== -1,
-    'the split layout places the plan left and the picks right');
+  t.assert(css.indexOf('.hnp-plan-layout--split{grid-template-columns:minmax(0,1.5fr) minmax(320px,420px)}') !== -1,
+    'the split layout gives the plan the main canvas and keeps picks as a side column');
 });
 
 tester.group('the no-trip scenario card is a right SideDrawer with its own persisted fold', (t) => {
