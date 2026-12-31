@@ -68,6 +68,7 @@ function _apTripKm(rec, fallback) {
     var paths = {
       trophy: '<path d="M8 4h8v3a4 4 0 0 1-8 0V4z"></path><path d="M6 5H4a2 2 0 0 0 0 4h2"></path><path d="M18 5h2a2 2 0 0 1 0 4h-2"></path><path d="M10 14h4"></path><path d="M12 11v3"></path><path d="M9 20h6"></path><path d="M10 17h4v3h-4z"></path>',
       chart: '<path d="M4 20h16"></path><rect x="6" y="11" width="3" height="6" rx="1"></rect><rect x="11" y="8" width="3" height="9" rx="1"></rect><rect x="16" y="5" width="3" height="12" rx="1"></rect>',
+      fullscreen: '<path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>',
       list: '<path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><circle cx="4" cy="6" r="1"></circle><circle cx="4" cy="12" r="1"></circle><circle cx="4" cy="18" r="1"></circle>',
       medal: '<circle cx="12" cy="13" r="5"></circle><path d="M8.5 3.5 10 8"></path><path d="M15.5 3.5 14 8"></path><path d="M12 10.5v3"></path><path d="m10.8 13 1.2 1.2 2.2-2.4"></path>',
       grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect>',
@@ -410,7 +411,7 @@ function _apTripKm(rec, fallback) {
     }
 
     // CTA
-    html += S.buildOpenFullBtn('achievements-panel-open-full', _t('panel.stats.openFullAch', 'Open Achievements'), _achSvg('trophy','🏆'))
+    html += S.buildOpenFullBtn('achievements-panel-open-full', _t('panel.stats.openFullAch', 'Open Achievements'), _achSvg('fullscreen','⛶'))
       + '</div>'; // end condensed
 
     // ── Full-only view ──
