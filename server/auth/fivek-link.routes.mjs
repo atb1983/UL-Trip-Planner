@@ -103,7 +103,6 @@ export async function findOrCreateFiveKUser(User, runnerId, email) {
   const usernameBase = (localPart || `5k_${normalized.toLowerCase()}`).slice(0, 40);
   let username = usernameBase;
   for (let i = 0; i < 20; i++) {
-    // eslint-disable-next-line no-await-in-loop
     const exists = await User.findOne({ username });
     if (!exists) break;
     username = `${usernameBase}_${crypto.randomInt(1000, 9999)}`;

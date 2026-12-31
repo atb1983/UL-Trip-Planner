@@ -369,6 +369,18 @@ export const SURFACES = [
       'verifyUserDataDeleted(), so incompleteness is surfaced rather than claimed. No read half — ' +
       'the whole point is that nothing of this user remains to be painted.',
   },
+  {
+    id: 'rate-limit-store-reset',
+    label: 'Server — rate-limit counter reset (operational)',
+    kind: 'server-only',
+    record: null,
+    writes: [
+      { file: 'server/rate-limit-store.js', marker: 'return collection.deleteMany({});' },
+    ],
+    read: [],
+    tests: [],
+    note: 'Operational reset of the shared rate_limits collection (all counters). Server-only; no client read half and no per-user record to keep from reappearing.',
+  },
 ];
 
 // ─── ANTI-NO-OP FLOORS ──────────────────────────────────────────────────────
