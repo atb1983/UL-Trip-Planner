@@ -19303,7 +19303,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.map.openFullAria': 'Abrir el mapa completo',
     'widget.map.openFullAriaActive': 'Abrir el mapa completo de la ubicación actual del viaje',
     'widget.map.openPlaceAria': 'Abrir los detalles de la ubicación actual del viaje',
-    'widget.title.lifetimeTelemetry': 'Telemetría de por Vida',
+    'widget.title.lifetimeTelemetry': 'Tus estadísticas',
 
     'widget.title.gearCloset': 'Armario de Equipo',
     'widget.title.gearProgress': 'Progreso de Equipo',
