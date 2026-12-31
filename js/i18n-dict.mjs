@@ -6194,8 +6194,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.discovery.map': 'Map',
     'panel.discovery.plan': 'Plan trip',
     'panel.history.title': 'Trip History',
-    'panel.history.offlineReady': 'Trip history available offline from this device',
-    'panel.discovery.offlineReady': 'Discoveries available offline from this device',
+
     'panel.sky.offlineReady': 'Sky data available offline from this device',
     'panel.sky.timesAria': 'Sky times',
     'tripTime.duration.h': 'h',
@@ -20211,8 +20210,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.discovery.map': 'Mapa',
     'panel.discovery.plan': 'Planificar viaje',
     'panel.history.title': 'Historial de Viajes',
-    'panel.history.offlineReady': 'Historial de viajes disponible sin conexión en este dispositivo',
-    'panel.discovery.offlineReady': 'Descubrimientos disponibles sin conexión en este dispositivo',
+
     'panel.discovery.searchingShort': 'Buscando…',
     'panel.sky.offlineReady': 'Datos del cielo disponibles sin conexión en este dispositivo',
     'panel.sky.timesAria': 'Horas del cielo',

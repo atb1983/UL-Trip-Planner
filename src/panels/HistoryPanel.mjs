@@ -493,11 +493,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
   var _sElev = (typeof stats.elevation === 'number' && !isNaN(stats.elevation)) ? stats.elevation : 0;
   var _sHrs = (typeof stats.hours === 'number' && !isNaN(stats.hours)) ? stats.hours : 0;
 
-  var html = '<div class="sheet-condensed"><div class="panel-condensed panel-hero-tint--slate">'
-    // `_escH` is this panel's escaper; `_esc` only exists as a legacy global
-    // in the full bundle, so a sandboxed/partial mount threw ReferenceError
-    // before it could paint the digest.
-    + '<div class="panel-data-status hist-data-status" role="status" aria-live="polite">' + _escH(S && S.t ? S.t('panel.history.offlineReady', 'Trip history available offline from this device') : 'Trip history available offline from this device') + '</div>';
+  var html = '<div class="sheet-condensed"><div class="panel-condensed panel-hero-tint--slate">';
 
   // Hero header — mirrors the full hero's slate tint + title (same
   // panel-condensed-header pattern as Favourites/Celestial).
