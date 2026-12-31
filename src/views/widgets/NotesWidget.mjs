@@ -330,7 +330,7 @@ function _renderMiniPreview(notes) {
   var noteSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path><path d="M9 13h6"></path><path d="M9 17h4"></path></svg>';
   return '<div class="widget-mini-preview nt-mini-preview" aria-hidden="true">'
     + '<span class="nt-mini-emoji">' + noteSvg + '</span>'
-    + '<span class="nt-mini-title">' + _esc(_t('widget.title.notes', 'My Notes')) + '</span>'
+    + '<span class="nt-mini-title">' + _esc(_t('widget.notes.miniTitle', 'Notes & reminders')) + '</span>'
     + '<span class="nt-mini-stat">' + open + ' / ' + total + ' ' + _esc(_t('widget.notes.open', 'open')) + '</span>'
     + '</div>';
 }
