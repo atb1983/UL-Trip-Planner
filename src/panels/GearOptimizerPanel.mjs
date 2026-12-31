@@ -490,6 +490,7 @@
       tag: '<path d="M20.6 13.4 12 22l-9-9V4h9l8.6 8.6a1.4 1.4 0 0 1 0 2z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle>'
     };
     var ul = icons['svg' + name.charAt(0).toUpperCase() + name.slice(1)];
+    if (name === 'pin') ul = null; // use local thumbtack/chincheta, not the map-pin icon
     if (name === 'box' && icons.svgBox) ul = icons.svgBox;
     if (name === 'layers' && icons.svgLayers) ul = icons.svgLayers;
     if (name === 'thermometer' && icons.svgThermometer) ul = icons.svgThermometer;
