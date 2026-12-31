@@ -4630,7 +4630,8 @@ tester.group('Group 14-C — started trip locks the ← Trip Designer badge', fu
       _wired: null,
       _ariaDisabled: null,
       _lockedCls: false,
-      textContent: '← Trip Designer',
+      _textContent: '← Trip Designer',
+      _innerHTML: '',
       title: '',
       _classes: {},
       getAttribute: function (n) {
@@ -4646,6 +4647,16 @@ tester.group('Group 14-C — started trip locks the ← Trip Designer badge', fu
         remove: function (c) { if (c === 'at-qa-btn--locked') btn._lockedCls = false; },
       },
     };
+    Object.defineProperty(btn, 'innerHTML', {
+      get() { return this._innerHTML; },
+      set(v) { this._innerHTML = String(v); this._textContent = String(v).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); },
+      configurable: true, enumerable: true,
+    });
+    Object.defineProperty(btn, 'textContent', {
+      get() { return this._textContent; },
+      set(v) { this._textContent = String(v); this._innerHTML = String(v); },
+      configurable: true, enumerable: true,
+    });
     return btn;
   }
 
@@ -22548,8 +22559,8 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
   const unreviewed = hydrateJournal(sandboxWindow(), function (win) {
     win.globalIsPluginEnabled = function () { return true; };
   }, true);
-  tester.assert(String(unreviewed['journal-badge'] || '').indexOf('Review') !== -1
-    && String(unreviewed['journal-badge'] || '').indexOf('Reviewed') === -1,
+  tester.assert(String(unreviewed['journal-badge'] || '').toLowerCase().indexOf('review') !== -1
+    && String(unreviewed['journal-badge'] || '').toLowerCase().indexOf('reviewed') === -1,
     'before it is opened the badge asks for the review, not the ✓ (got "' + unreviewed['journal-badge'] + '")');
   // THE MARK NAMES ITS TRIP (user request: "don't mark this as reviewed unless
   // the user taps on it at least once"). A bare '1' left by the previous trip
@@ -22571,8 +22582,8 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
     ]));
     win.localStorage.setItem('td_active_trip_journal_reviewed', '9001');
   }, true);
-  tester.assert(String(journalStale['journal-badge'] || '').indexOf('Review') !== -1
-    && String(journalStale['journal-badge'] || '').indexOf('Reviewed') === -1,
+  tester.assert(String(journalStale['journal-badge'] || '').toLowerCase().indexOf('review') !== -1
+    && String(journalStale['journal-badge'] || '').toLowerCase().indexOf('reviewed') === -1,
     'a mark written for the PREVIOUS trip does not pre-tick this one (got "' + journalStale['journal-badge'] + '")');
 
   // A TAP ON THE CARE CARD IS THE REVIEW (user request): the card stops asking

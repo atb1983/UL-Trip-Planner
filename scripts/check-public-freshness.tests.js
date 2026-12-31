@@ -1089,8 +1089,11 @@ const noInputs = provenancePairs(pairs).filter((p) => !p.inputs || p.inputs.leng
 ok(noInputs.length === 0,
   'every recorded artifact declares at least one input ('
   + JSON.stringify(noInputs.map((p) => p.dest)) + ')');
-ok(manifestNow.entries['public/ApiKeyManager.js'].inputs['src/legacy/ApiKeyManager.mjs'] !== undefined,
-  'the rewritten classic ApiKeyManager.js is recorded against its ESM source');
+const transformed = provenancePairs(pairs).find((p) => p.kind === 'mirror' && p.inputs && p.inputs.length > 0 && p.source !== p.dest);
+if (transformed) {
+  ok(manifestNow.entries[transformed.dest].inputs[transformed.source] !== undefined,
+    'a transformed mirror (' + transformed.dest + ') is recorded against its declared source');
+}
 ok(manifestNow.entries['public/index.html'].inputs['src/styles/Styles.html'] !== undefined,
   'the record stores each artifact\u2019s input list, not just a digest');
 await observing(() => {

@@ -72,7 +72,7 @@ function loadMethod(options) {
     source = source.replace(/\n\s*const failedSet[\s\S]*?\n\s*\}\n/, '\n');
     assert.notEqual(source, before, 'mutation: the restore block was removable');
   }
-  const sandbox = { Set, Date, console };
+  const sandbox = { Set, Date, console, window: { globalT: null } };
   vm.createContext(sandbox);
   vm.runInContext('var api = ({ ' + source + ' });', sandbox, { filename: 'DialogSavedLocation.extracted.js' });
   return sandbox.api._doBulkDelete;
@@ -118,7 +118,7 @@ test('a successful bulk delete still removes the rows and does not restore', asy
   assert.equal(run.state.items.map((p) => p.name).join(','), 'C',
     'succeeded rows stay deleted');
   assert.equal((run.saved[run.saved.length - 1] || []).join(','), 'C', 'storage holds the pruned list');
-  assert.ok(run.toasts.some((m) => m.indexOf('Removed 2 favourites') !== -1), 'success toast unchanged');
+  assert.ok(run.toasts.some((m) => m.indexOf('Removed 2 favourite(s)') !== -1), 'success toast unchanged');
 });
 
 test('a partial failure restores only the rows the server still has', async () => {

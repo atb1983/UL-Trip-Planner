@@ -169,9 +169,6 @@ export const FILE_MIRRORS = [
   // mirror: it is compared after that one trailing line is removed.
   ['src/sw.js', 'public/sw.js', { stamped: true }],
   ['src/presenters/PluginsPresenter.js', 'public/src/presenters/PluginsPresenter.js'],
-  // The compatibility URL keeps its classic-script name while its payload is
-  // generated from the canonical ESM source (stripEsmKeywords) — mtime only.
-  ['src/legacy/ApiKeyManager.mjs', 'public/ApiKeyManager.js', { transformed: true }],
 ];
 
 /**

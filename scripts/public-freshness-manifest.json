@@ -1,12 +1,6 @@
 {
   "version": 1,
   "entries": {
-    "public/ApiKeyManager.js": {
-      "kind": "mirror",
-      "fix": "npm run build",
-      "dest": "ae37746580588bb2",
-      "inputs": {}
-    },
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
