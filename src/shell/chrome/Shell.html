@@ -388,6 +388,16 @@
     font-size: 16px;
   }
 
+  /* Right-drawer mode: panels render their own hero/title, so the generic
+     sheet title block duplicates it. Hide it for any panel in the drawer;
+     keep the title available in fullscreen. */
+  .rail-sheet-wrapper:not(.fullscreen) .rail-sheet-head .h {
+    display: none;
+  }
+  .rail-sheet-wrapper:not(.fullscreen) .rail-sheet-head .actions {
+    margin-left: auto;
+  }
+
   .rail-sheet-head .h .sub {
     font-size: 11px;
     font-weight: 600;
