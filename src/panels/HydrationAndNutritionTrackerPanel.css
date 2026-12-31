@@ -2051,3 +2051,19 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 .hnp-toggle.is-on{border-color:color-mix(in srgb,var(--hnp-toggle-tint) 45%,transparent);background:color-mix(in srgb,var(--hnp-toggle-tint) 13%,transparent);color:color-mix(in srgb,var(--hnp-toggle-tint) 22%,#f8fafc)}
 .hnp-toggle.is-on .hnp-toggle-track{background:color-mix(in srgb,var(--hnp-toggle-tint) 58%,transparent)}
 .hnp-toggle.is-on .hnp-toggle-knob{background:#f8fafc}
+
+/* Sim drawer GOP-style actions */
+.hnp-sim-top-actions{display:flex;align-items:center;gap:6px}
+.hnp-drawer-action{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0;padding:0;border:1px solid rgba(255,255,255,.10);border-radius:8px;background:rgba(0,0,0,.35);color:var(--text-tertiary,#64748b);font:inherit;cursor:pointer;transition:background .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease}
+.hnp-drawer-action:hover{background:rgba(6,182,212,.10);border-color:rgba(6,182,212,.35);color:var(--accent,#06b6d4);box-shadow:0 0 10px rgba(6,182,212,.25)}
+.hnp-drawer-action:active{background:rgba(6,182,212,.16)}
+.hnp-drawer-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-drawer-action .ul-ico-svg{width:14px;height:14px;display:block}
+.hnp-sim-autohide-btn.is-on{color:var(--accent,#22d3ee);border-color:rgba(34,211,238,.45);background:rgba(6,182,212,.10)}
+.hnp-sim-reveal{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0;padding:0;border:1px solid rgba(255,255,255,.10);border-radius:8px;background:rgba(0,0,0,.35);color:var(--text-tertiary,#64748b);cursor:pointer}
+.hnp-sim-reveal:hover{background:rgba(6,182,212,.10);border-color:rgba(6,182,212,.35);color:var(--accent,#06b6d4)}
+.hnp-sim-layout--closed,.hnp-sim-layout.td-side-drawer-layout--closed{grid-template-columns:minmax(0,1fr) auto;align-items:start}
+@media (pointer:coarse){.hnp-drawer-action,.hnp-sim-reveal{width:44px;height:44px}}
+@media (prefers-reduced-motion:reduce){.hnp-drawer-action{transition:none}}
+.hnp-sim-top-actions .td-side-drawer__action--collapse .ul-ico-svg{transition:transform .18s ease}
+.hnp-sim-top-actions .td-side-drawer__action--collapse[aria-expanded="false"] .ul-ico-svg{transform:rotate(180deg)}

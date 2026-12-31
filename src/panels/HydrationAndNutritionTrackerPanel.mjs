@@ -151,6 +151,8 @@
     sort: 'td_hnp_plan_sort',
     planFold: 'td_hnp_plan_collapsed',
     simFold: 'td_hnp_sim_collapsed',
+    simAutohide: 'td_hnp_sim_autohide',
+    simClosed: 'td_hnp_sim_closed',
     sweet: 'td_hnp_plan_sweet',
     fitOnly: 'td_hnp_plan_fit_only',
     autoFillOnCreate: 'td_hnp_plan_autofill_on_create',
@@ -168,6 +170,8 @@
     // hand-edited value can never hide the plan on first load.
     planFold: ['open', 'closed'],
     simFold: ['open', 'closed'],
+    simAutohide: ['off', 'on'],
+    simClosed: ['open', 'closed'],
     // The two plan switches: "always include something sweet" and "only food
     // that fits". Both default OFF, so a stale or hand-edited key cannot
     // narrow every list on first load.
@@ -250,6 +254,8 @@
   // per-card MAP) is never read: its stale entries must not hide a card.
   var _planFolded = _readPref('planFold', 'open') === 'closed';
   var _simFolded = _readPref('simFold', 'open') === 'closed';
+  var _simAutoHide = _readPref('simAutohide', 'off') === 'on';
+  var _simClosed = _readPref('simClosed', 'open') === 'closed';
   // Which ideas the Plan offers: everything the planner ranked ('blend'), only
   // the user's own meals ('myMealsOnly'), or only the bundled recommendations.
   // Filtering happens in _slotListHtml on EVERY render — see _modeAllows.
@@ -2081,12 +2087,18 @@
 
   function _simLayoutClass(folded) {
     var sd = _sideDrawerApi();
+    var cls = '';
     if (sd && typeof sd.layoutClass === 'function') {
-      return sd.layoutClass({ right: true, open: true, collapsed: !!folded });
+      cls = sd.layoutClass({ right: true, open: true, collapsed: !!folded, autoHide: !!_simAutoHide });
+    } else {
+      cls = 'td-side-drawer-layout td-side-drawer-layout--right ' + (folded
+        ? 'td-side-drawer-layout--collapsed'
+        : 'td-side-drawer-layout--open');
     }
-    return 'td-side-drawer-layout td-side-drawer-layout--right ' + (folded
-      ? 'td-side-drawer-layout--collapsed'
-      : 'td-side-drawer-layout--open');
+    if (_simAutoHide && !folded && cls.indexOf('td-side-drawer-layout--autohide') === -1) {
+      cls += ' td-side-drawer-layout--autohide';
+    }
+    return cls;
   }
 
   function _simDrawerClass(folded) {
@@ -2103,13 +2115,27 @@
     var bodyId = kind === 'sim' ? 'hnp-card-sim' : 'hnp-card-plan';
     var drawerClass = kind === 'sim' ? _simDrawerClass(folded) : _planDrawerClass(folded);
     var toggleLabel = _t('panel.hydrationNutrition.cardToggle', 'Show or hide {card}').replace('{card}', title);
-    return '<aside class="' + drawerClass + ' hnp-card hnp-card--' + kind + '" id="' + drawerId + '" aria-label="' + _esc(title) + '">' +
-      '<div class="td-side-drawer__top hnp-card-head">' +
-        '<div class="td-side-drawer__title-wrap">' +
-          '<span class="td-side-drawer__title hnp-card-title">' + _esc(title) + '</span>' +
-          (metaHtml || '') +
-          (headExtraHtml || '') +
-        '</div>' +
+    var actionsHtml;
+    if (kind === 'sim') {
+      var simCollapseLabel = folded
+        ? _t('panel.hydrationNutrition.expandSim', 'Expand scenario')
+        : _t('panel.hydrationNutrition.collapseSim', 'Collapse scenario');
+      var simAutoHideLabel = _t('panel.hydrationNutrition.autoHideSim', 'Auto-hide drawer');
+      var simCloseLabel = _t('panel.hydrationNutrition.closeSim', 'Close scenario');
+      actionsHtml =
+        '<div class="td-side-drawer__actions sim-cockpit-top-actions hnp-sim-top-actions">' +
+          '<button type="button" class="hnp-drawer-action td-side-drawer__action td-side-drawer__action--collapse" id="btn-collapse-hnp-sim-drawer" data-td-side-drawer="collapse" aria-expanded="' + (folded ? 'false' : 'true') + '" aria-controls="' + bodyId + '" title="' + _esc(simCollapseLabel) + '" aria-label="' + _esc(simCollapseLabel) + '">' +
+            '<span aria-hidden="true"><svg class="ul-ico-svg hnp-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"></path></svg></span>' +
+          '</button>' +
+          '<button type="button" class="hnp-drawer-action td-side-drawer__action td-side-drawer__action--autohide hnp-sim-autohide-btn' + (_simAutoHide ? ' is-on' : '') + '" id="btn-autohide-hnp-sim-drawer" data-td-side-drawer="autohide" aria-pressed="' + (_simAutoHide ? 'true' : 'false') + '" title="' + _esc(simAutoHideLabel) + '" aria-label="' + _esc(simAutoHideLabel) + '">' +
+            '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg>' +
+          '</button>' +
+          '<button type="button" class="hnp-drawer-action td-side-drawer__action td-side-drawer__action--close" id="btn-close-hnp-sim-drawer" data-td-side-drawer="close" title="' + _esc(simCloseLabel) + '" aria-label="' + _esc(simCloseLabel) + '">' +
+            '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12"></path><path d="m18 6-12 12"></path></svg>' +
+          '</button>' +
+        '</div>';
+    } else {
+      actionsHtml =
         '<div class="td-side-drawer__actions">' +
           '<button type="button" class="hnp-drawer-toggle td-side-drawer__toggle" data-td-side-drawer="collapse"' +
             ' aria-expanded="' + (folded ? 'false' : 'true') + '"' +
@@ -2121,7 +2147,16 @@
               '</svg>' +
             '</span>' +
           '</button>' +
+        '</div>';
+    }
+    return '<aside class="' + drawerClass + ' hnp-card hnp-card--' + kind + '" id="' + drawerId + '" aria-label="' + _esc(title) + '">' +
+      '<div class="td-side-drawer__top hnp-card-head">' +
+        '<div class="td-side-drawer__title-wrap">' +
+          '<span class="td-side-drawer__title hnp-card-title">' + _esc(title) + '</span>' +
+          (metaHtml || '') +
+          (headExtraHtml || '') +
         '</div>' +
+        actionsHtml +
       '</div>' +
       '<div class="td-side-drawer__body hnp-card-body" id="' + bodyId + '"' + (folded ? ' hidden' : '') + '>' + bodyHtml + (packSyncHtml || '') + '</div>' +
       '</aside>';
@@ -10690,10 +10725,20 @@
       (picks ? '<div class="td-side-drawer-main hnp-col">' + picks + '</div>' : '') +
       '</div>';
     if (!hasTrip) {
-      planPanel = '<div class="hnp-sim-layout ' + _simLayoutClass(_simFolded) + '">' +
-        '<div class="td-side-drawer-main hnp-col">' + planPanel + '</div>' +
-        _simHtml() +
-        '</div>';
+      if (_simClosed) {
+        var revealLabel = _t('panel.hydrationNutrition.revealSim', 'Show scenario');
+        planPanel = '<div class="hnp-sim-layout td-side-drawer-layout td-side-drawer-layout--right td-side-drawer-layout--closed">' +
+          '<div class="td-side-drawer-main hnp-col">' + planPanel + '</div>' +
+          '<button type="button" class="hnp-sim-reveal td-side-drawer__action td-side-drawer__action--reveal" data-td-side-drawer="reveal" aria-label="' + _esc(revealLabel) + '" title="' + _esc(revealLabel) + '">' +
+            '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"></path></svg>' +
+          '</button>' +
+          '</div>';
+      } else {
+        planPanel = '<div class="hnp-sim-layout ' + _simLayoutClass(_simFolded) + '">' +
+          '<div class="td-side-drawer-main hnp-col">' + planPanel + '</div>' +
+          _simHtml() +
+          '</div>';
+      }
     }
     var consumePanel = _consumptionCardHtml();
     h +=
@@ -13267,47 +13312,67 @@
         return;
       }
 
-      // THE PLAN SIDE DRAWER'S COLLAPSE CONTROL. The shared SideDrawer markup
-      // carries `data-td-side-drawer="collapse"`; the state is a preference,
-      // written on the press and read again at render time. Classes, the body's
-      // `hidden` attr and aria-expanded are toggled in place (no repaint), so
-      // the drawer keeps its scroll position and any in-progress toolbar edit.
-      var drawerToggle = target.closest('[data-td-side-drawer="collapse"]');
-      if (drawerToggle) {
+      // SIDE DRAWER ACTIONS (sim). Collapse toggles the body in place; autohide
+      // persists a preference and toggles classes; close hides the sim drawer and
+      // reveals a small bring-back control.
+      var drawerAction = target.closest('[data-td-side-drawer]');
+      if (drawerAction) {
+        var action = drawerAction.getAttribute ? drawerAction.getAttribute('data-td-side-drawer') : '';
         var closestOf = function (node, sel) {
           return (node && typeof node.closest === 'function') ? node.closest(sel) : null;
         };
-        var simLayout = closestOf(drawerToggle, '.hnp-sim-layout');
-        var planLayout = simLayout ? null : closestOf(drawerToggle, '.hnp-plan-layout');
-        var folded;
-        if (simLayout) {
-          _simFolded = _writePref('simFold', _simFolded ? 'open' : 'closed') === 'closed';
-          folded = _simFolded;
-        } else {
-          _planFolded = _writePref('planFold', _planFolded ? 'open' : 'closed') === 'closed';
-          folded = _planFolded;
+        var simLayout = closestOf(drawerAction, '.hnp-sim-layout');
+        var planLayout = simLayout ? null : closestOf(drawerAction, '.hnp-plan-layout');
+        if (action === 'autohide' && simLayout) {
+          _simAutoHide = _writePref('simAutohide', _simAutoHide ? 'off' : 'on') === 'on';
+          if (drawerAction.classList && drawerAction.classList.toggle) drawerAction.classList.toggle('is-on', _simAutoHide);
+          if (drawerAction.setAttribute) drawerAction.setAttribute('aria-pressed', _simAutoHide ? 'true' : 'false');
+          if (simLayout.classList && simLayout.classList.toggle) simLayout.classList.toggle('td-side-drawer-layout--autohide', _simAutoHide && !_simFolded);
+          return;
         }
-        var layout = simLayout || planLayout;
-        var drawer = closestOf(drawerToggle, '.td-side-drawer');
-        if (layout && layout.classList && typeof layout.classList.toggle === 'function') {
-          layout.classList.toggle('td-side-drawer-layout--collapsed', folded);
-          layout.classList.toggle('td-side-drawer-layout--open', !folded);
+        if (action === 'close' && simLayout) {
+          _simClosed = _writePref('simClosed', 'closed') === 'closed';
+          refresh();
+          return;
         }
-        if (drawer && drawer.classList && typeof drawer.classList.toggle === 'function') {
-          drawer.classList.toggle('td-side-drawer--collapsed', folded);
+        if (action === 'reveal' && simLayout) {
+          _simClosed = _writePref('simClosed', 'open') !== 'closed';
+          _simFolded = _writePref('simFold', 'open') === 'closed';
+          refresh();
+          return;
         }
-        var drawerBody = (drawer && typeof drawer.querySelector === 'function')
-          ? drawer.querySelector('.td-side-drawer__body') : null;
-        if (drawerBody) {
-          if (folded && typeof drawerBody.setAttribute === 'function') drawerBody.setAttribute('hidden', '');
-          if (!folded && typeof drawerBody.removeAttribute === 'function') drawerBody.removeAttribute('hidden');
+        if (action === 'collapse') {
+          var folded;
+          if (simLayout) {
+            _simFolded = _writePref('simFold', _simFolded ? 'open' : 'closed') === 'closed';
+            folded = _simFolded;
+          } else {
+            _planFolded = _writePref('planFold', _planFolded ? 'open' : 'closed') === 'closed';
+            folded = _planFolded;
+          }
+          var layout = simLayout || planLayout;
+          var drawer = closestOf(drawerAction, '.td-side-drawer');
+          if (layout && layout.classList && typeof layout.classList.toggle === 'function') {
+            layout.classList.toggle('td-side-drawer-layout--collapsed', folded);
+            layout.classList.toggle('td-side-drawer-layout--open', !folded);
+            if (simLayout) layout.classList.toggle('td-side-drawer-layout--autohide', _simAutoHide && !folded);
+          }
+          if (drawer && drawer.classList && typeof drawer.classList.toggle === 'function') {
+            drawer.classList.toggle('td-side-drawer--collapsed', folded);
+          }
+          var drawerBody = (drawer && typeof drawer.querySelector === 'function')
+            ? drawer.querySelector('.td-side-drawer__body') : null;
+          if (drawerBody) {
+            if (folded && typeof drawerBody.setAttribute === 'function') drawerBody.setAttribute('hidden', '');
+            if (!folded && typeof drawerBody.removeAttribute === 'function') drawerBody.removeAttribute('hidden');
+          }
+          var collapseBtn = (drawer && typeof drawer.querySelector === 'function')
+            ? drawer.querySelector('[data-td-side-drawer="collapse"]') : drawerAction;
+          if (collapseBtn && typeof collapseBtn.setAttribute === 'function') {
+            collapseBtn.setAttribute('aria-expanded', folded ? 'false' : 'true');
+          }
+          return;
         }
-        var collapseBtn = (drawer && typeof drawer.querySelector === 'function')
-          ? drawer.querySelector('[data-td-side-drawer="collapse"]') : drawerToggle;
-        if (collapseBtn && typeof collapseBtn.setAttribute === 'function') {
-          collapseBtn.setAttribute('aria-expanded', folded ? 'false' : 'true');
-        }
-        return;
       }
 
       // THE PLAN'S SWITCHES. Buttons announce a click, not a change, so

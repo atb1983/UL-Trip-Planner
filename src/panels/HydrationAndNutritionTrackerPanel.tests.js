@@ -2674,6 +2674,10 @@ tester.group('the no-trip scenario card is a right SideDrawer with its own persi
     'the scenario has the canonical title row and body');
   t.assert(/data-td-side-drawer="collapse" aria-expanded="true" aria-controls="hnp-card-sim"/.test(html),
     'the scenario drawer reports its open state');
+  t.assert(html.indexOf('id="btn-autohide-hnp-sim-drawer"') !== -1 && html.indexOf('data-td-side-drawer="autohide"') !== -1,
+    'the scenario drawer exposes an autohide action');
+  t.assert(html.indexOf('id="btn-close-hnp-sim-drawer"') !== -1 && html.indexOf('data-td-side-drawer="close"') !== -1,
+    'the scenario drawer exposes a close action');
   t.assert(html.indexOf('class="hnp-sim-layout') !== -1 && simAt !== -1 &&
     html.indexOf('td-side-drawer-main') < simAt,
     'the plan and picks are the main column and the scenario is the drawer');
